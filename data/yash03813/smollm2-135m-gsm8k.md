@@ -1,95 +1,113 @@
 # Yash03813/SmolLM2-135M-GSM8K
 
 ## Resumen
-SmolLM2-135M-GSM8K es un ajuste fino del modelo base HuggingFaceTB/SmolLM2-135M, desarrollado por el usuario Yash03813, orientado a resolver problemas aritmeticos de nivel escolar del conjunto GSM8K. El modelo no responde con cadenas de razonamiento en texto libre, sino que genera un programa Python corto cuyo valor de la variable `result` contiene la respuesta final. Se trata, por tanto, de un experimento de program-of-thought y aprendizaje por refuerzo (GRPO) aplicado a un modelo de solo 134,5 millones de parametros.
 
-El entrenamiento combina SFT, DPO y GRPO sobre el conjunto TinyGSM, con datos derivados de GSM8K, y alcanza una precision del 69,90% en el test de GSM8K, del 77,00% en SVAMP y del 78,74% en ASDiv, segun los datos de la model card. El resultado es relevante porque demuestra que un modelo muy pequeño, desplegable en portatiles y GPU de consumo, puede acercarse a modelos de mayor tamano en una tarea aritmetica acotada cuando se reformula como generacion de codigo verificable. La licencia es Apache 2.0 y el repositorio tiene un tamano de 1,1 GB.
+SmolLM2-135M-GSM8K es un ajuste fino del modelo SmolLM2-135M de HuggingFaceTB orientado a la resolución de problemas matemáticos escolares (GSM8K) mediante razonamiento program-of-thought: el modelo no emite la respuesta numérica directamente, sino un pequeño programa en Python cuya variable `result` contiene la solución. Lo desarrolla Yash03813 y se publica con licencia Apache 2.0, solo en inglés.
+
+El modelo parte de un transformer decoder-only de 134,5M de parámetros entrenado por el autor con un pipeline de SFT, DPO, GRPO y datos sintéticos, culminando en un ajuste con 9,74M de ejemplos de TinyGSM en formato de programa Python seguido de GRPO con recompensa de corrección. Según la model card, alcanza un 69,90% en GSM8K test (1.319 preguntas), un 77,00% en SVAMP y un 78,74% en ASDiv con una única muestra greedy y sin verificador ni votación.
+
+Es relevante porque demuestra que el RL para razonamiento (GRPO) y el formato program-of-thought pueden llevar a un modelo de 135M a un rendimiento muy superior al esperable en su escala, ofreciendo una alternativa extremadamente ligera para investigación, prototipado y despliegue en entornos con recursos mínimos.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con arquitectura estilo Llama (campo `llama` en los tags) |
-| Parametros totales | 134.515.008 (134,5 M) |
+| Arquitectura | Transformer decoder-only (familia Llama, base SmolLM2-135M) |
+| Parametros totales | 134.515.008 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no especificada en la informacion proporcionada; el modelo base SmolLM2-135M tiene 2.048 tokens segun su documentacion) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8-bit ONNX (carpeta `onnx/`); no se detallan otras cuantizaciones |
+| Idiomas soportados | en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
-El modelo parte de SmolLM2-135M, un transformer decoder-only de 134,5 millones de parametros con tokenizador y configuracion compatibles con la libreria `transformers`. El ajuste se realizo en varias rondas documentadas por el autor: las rondas 1 a 4 emplearon soluciones desarrolladas en texto sobre 6.469 preguntas de entrenamiento de GSM8K, combinando SFT, DPO y GRPO, ademas de un calculador, curriculos, datos auto-generados y recompensas con compuertas; la precision de test paso del 3,26% al 11,83% y se estanco.
 
-La ronda 5 cambio el formato objetivo a programas Python sobre 9,74 millones de ejemplos de TinyGSM. Con SFT se alcanzo el 61,33% y con GRPO basado solo en correccion se anadieron 8,6 puntos hasta llegar al 69,90%. La ronda 6 amplio las preguntas de GRPO con 37.375 cuestiones de TinyGSM que el modelo resolvia solo en ocasiones, obteniendo resultados equivalentes en GSM8K (69,67%) y mejores en SVAMP (82,00%) y ASDiv (80,13%). La evaluacion se hizo con decodificacion codiciosa, un unico muestreo, sin verificador ni votacion, con 256 tokens maximos generados y division estricta entre train (6.469 preguntas), dev (1.000) y test.
+El modelo es un transformer decoder-only de 134,5M de parámetros derivado de HuggingFaceTB/SmolLM2-135M, sin cambios arquitectónicos documentados. El entrenamiento se estructuró en seis rondas: las rondas 1–4 usaron 6.469 preguntas de entrenamiento de GSM8K con soluciones trabajadas (`steps` y luego `calc` con calculadora), aplicando SFT, DPO y GRPO con currículos, datos autogenerados y recompensas con puerta, lo que elevó la precisión del 3,26% al 11,83% antes de estancarse.
+
+La ronda 5 cambió el formato a programas Python (program-of-thought) con 9,74M de ejemplos de TinyGSM: el SFT solo alcanzó 61,33% y GRPO basado únicamente en corrección añadió +8,6 puntos, hasta 69,90%. La ronda 6 añadió 37.375 preguntas adicionales de TinyGSM con GRPO mixto, empatando en GSM8K (69,67%) y mejorando en SVAMP (82,00%) y ASDiv (80,13%). El preentrenamiento original de SmolLM2 no está documentado en la ficha, aunque los metadatos indican el uso de los datasets TinyGSM/TinyGSM y openai/gsm8k. La evaluación usa únicamente la partición de test de GSM8K, con separación estricta entre train (6.469), dev (1.000) y few-shot (4).
 
 ## Capacidades
-- Generacion de programas Python cortos para resolver problemas aritmeticos escolares; la respuesta reside en la variable `result`.
-- Aritmetica de varios pasos y problemas de tipo palabra con operaciones encadenadas.
-- Formato estricto de prompt `Question: ...\nAnswer:`; no es un modelo conversacional.
-- Razonamiento program-of-thought: produce codigo que puede ejecutarse en un interprete restringido (el `pycode.py` del autor recorre el AST y no emplea `exec`).
-- Entrada en ingles unicamente.
-- No dispone de soporte documentado de tool calling, vision, audio, modo pensamiento ni agentes.
-- No esta documentado el uso en tareas generales fuera de matematicas escolares.
+
+- Generación de texto en inglés y razonamiento matemático escolar (problemas de palabras tipo GSM8K).
+- Generación de programas Python para cálculo: el modelo escribe un programa cuyo resultado se obtiene en la variable `result`.
+- Instrucción en formato estricto `Question: ...\nAnswer:`; no es un modelo de chat.
+- Soporte de evaluación determinista (greedy, sin verificación externa ni votación múltiple).
+- Capacidad aritmética gestionada mediante ejecución segura del programa generado con `pycode.py` (sin `exec`/`eval`).
+- Multilingüe: no disponible (solo inglés).
 
 ## Casos de uso
-- Evaluacion de tecnicas de refuerzo en modelos pequenos: util como banco de pruebas reproduccionable para medir el efecto de SFT, DPO y GRPO sobre un modelo de 135 M.
-- Ensenanza y estudios academicos de program-of-thought: permite analizar como un modelo muy pequeno aprende a emitir codigo verificable para una tarea acotada.
-- Revision de pipelines de evaluacion matematica: sirve como caso de referencia para comparar formatos de salida (solucion desarrollada, uso de calculadora, programa Python) en tareas GSM8K.
-- Despliegue en entornos con muy pocos recursos: con 134,5 M de parametros puede ejecutarse en CPU o en GPU de consumo para resolver problemas aritmeticos simples, siempre que se use el prompt exacto y un interprete restringido del codigo generado.
-- Prototipado de tutores de matematicas basicas en ingles: el modelo puede integrarse como componente de generacion de pasos intermedios en un asistente escolar, con un verificador externo que ejecute el programa.
-- Validacion de seguridad de ejecucion de codigo generado: util para probar plataformas de ejecucion aislada (sandbox de AST sin `exec`) frente a salidas de un modelo pequeno de codigo.
-- Investigacion sobre brechas de datos (data ceilings): la traza de rondas publicada permite reproducir experimentos sobre tamano de dataset, curacion de ejemplos y recompensas con compuertas.
+
+- **Resolución de problemas matemáticos escolares en aplicaciones educativas**: el modelo recibe un enunciado GSM8K y emite un programa Python; un ejecutor seguro (`pycode.py`) calcula la respuesta, útil para tutores automáticos donde el rendimiento exacto en aritmética importa.
+- **Evaluación de técnicas de RL en investigación**: ofrece un baseline reproducible de 135M entrenado con GRPO, útil para comparar currículos, recompensas y datos sintéticos (el repositorio incluye todas las rondas).
+- **Prototipado en entornos sin GPU**: el tamaño de 134M permite inferencia en CPU y en navegador mediante la copia ONNX 8-bit incluida, ideal para demos docentes.
+- **Ajuste sobre el formato program-of-thought**: el modelo puede replicarse como punto de partida para otros dominios de cálculo (finanzas elementales, conversiones de unidades) si se adaptan los datos.
+- **Generación de código Python de un solo propósito**: aunque limitado, emite pequeños programas numéricos con bucles y condicionales, útil como ejemplo de destilación program-of-thought.
+- **Benchmark interno de calidad aritmética para modelos pequeños**: con métricas en GSM8K, SVAMP y ASDiv publicadas, sirve como referencia al evaluar otros modelos de menos de 1B.
+- **Despliegue en TGI y endpoints compatibles**: la etiqueta `text-generation-inference` y `endpoints_compatible` permiten integrarlo en servicios HTTP ligeros.
 
 ## Benchmarks y rendimiento
-| Prueba | Tamano | Precision |
+
+Resultados publicados en la model card (greedy, una muestra):
+
+| Test set | Precisión |
+|---|---|
+| GSM8K test (1.319 preguntas) | 69,90% |
+| SVAMP (1.000) | 77,00% |
+| ASDiv (2.084 preguntas de un número) | 78,74% |
+
+Selección representativa de las rondas de entrenamiento (checkpoint elegido por precisión de dev):
+
+| Run | Formato | GSM8K test |
 |---|---|---|
-| GSM8K test | 1.319 preguntas | 69,90% |
-| SVAMP | 1.000 | 77,00% |
-| ASDiv | 2.084 preguntas de respuesta numerica | 78,74% |
+| Plain SFT (baseline) | `steps` | 3,26% |
+| Curriculum GRPO | `calc` | 10,24% |
+| Self-Gen SFT + Curriculum | `calc` | 11,83% |
+| TinyGSM SFT (9.7M) | `program` | 61,33% |
+| 9.7M + GRPO (1e-5) | `program` | 68,61% |
+| 9.7M + GRPO (3e-5) | `program` | 69,90% |
+| 9.7M + Mixed GRPO (3e-5) | `program` | 69,67% |
 
-Otros puntos de referencia documentados en la model card (mismo protocolo, checkpoint con mejor resultado):
-
-| Variante | Formato | GSM8K test |
-|---|---|---|
-| SFT texto (baseline) | steps | 3,26% |
-| Mejor ronda 4 con calculadora | calc | 11,83% |
-| TinyGSM SFT (9,7 M) | program | 61,33% |
-| TinyGSM SFT + GRPO (1e-5) | program | 68,61% |
-| TinyGSM SFT + GRPO (3e-5) | program | 69,90% |
-
-No se han publicado comparativas con modelos de referencia en la informacion disponible. La model card indica ademas que el razonamiento general se degrada y que la evaluacion zero-shot de opcion multiple con probabilidad ajustada por longitud ofrece resultados inferiores al nivel de referencia (la tabla aparece truncada en la informacion proporcionada).
+No hay comparación con otros modelos publicada en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en FP16: aproximadamente 0,27 GB para los pesos (134,5 M parametros) mas activaciones y cache KV para 256 tokens generados; el total cabe holgadamente en cualquier GPU de consumer.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM, incluidas GTX 1650, RTX 3050, RTX 4090, A100 y H100; el modelo tambien corre en CPU.
-- Cabe en GPU de consumo en cualquier formato razonable; el repositorio ocupa 1,1 GB por los artefactos adicionales, pero los pesos son muy pequenos.
-- Opciones de despliegue: `transformers` nativo (probado por el autor), text-generation-inference segun el tag `text-generation-inference` y endpoints compatibles; no se documentan instrucciones para llama.cpp, Ollama ni vLLM.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Requisito de ejecucion segura: usar el parser `pycode.py` del repositorio, que interpreta el AST y admite solo numeros, listas, control de flujo, aritmetica y operadores matematicos basicos; no ejecutar la salida con `exec` o `eval`.
+
+- **VRAM en fp32**: aproximadamente 0,54 GB de pesos (134,5M × 4 bytes) más overhead de activaciones; cabe holgadamente en cualquier GPU consumer y en CPU.
+- **VRAM en cuantización 8-bit**: alrededor de 0,14 GB de pesos, disponible en la carpeta `onnx/` para ejecución en navegador.
+- **GPU recomendadas**: innecesarias; cualquier RTX o incluso CPU moderno basta. Una RTX 4090 o A100 permiten lotes grandes y evaluación rápida (`eval_gsm8k.py --batch 128`).
+- **GPU consumer**: cabe en todas (GTX 1060, RTX 3060, RTX 4090, etc.).
+- **Opciones de despliegue**: transformers, TGI, ONNX Runtime (copia 8-bit), llama.cpp/GGUF si se convierte; los metadatos marcan `endpoints_compatible`.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
-| Modelo | Parametros | Contexto | GSM8K | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SmolLM2-135M-GSM8K | 134,5 M | no disponible (base: 2.048) | 69,90% | Apache 2.0 | Hugging Face, repositorio con codigo y blog |
-| SmolLM2-135M (base) | 135 M | 2.048 | no disponible | Apache 2.0 | Hugging Face |
-| TinyGSM / modelos de program-of-thought (otros) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Los datos de comparacion con alternativas de la misma categoria no estan publicados en la informacion proporcionada; la model card menciona que la mayoria de recetas publicas de RL se centran en modelos de 7B a 70B.
+| Modelo | Parámetros | Contexto | GSM8K | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SmolLM2-135M-GSM8K | 134,5M | no disponible | 69,90% | Apache 2.0 | Hugging Face |
+| HuggingFaceTB/SmolLM2-135M (base) | 134,5M | 2.048 tokens (referencia del base, no detallada en la ficha) | no disponible | Apache 2.0 | Hugging Face |
+| HuggingFaceTB/SmolLM2-360M | 362M | 2.048 tokens (referencia del base) | no disponible | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B | 0,49B | 32.768 tokens | no disponible | Apache 2.0 | Hugging Face |
+
+La comparación de rendimiento matemático solo es posible frente al baseline de la propia card (3,26% en GSM8K con SFT); no se han publicado cifras de los modelos alternativos en esta información.
 
 ## Limitaciones y advertencias
-- El modelo no es conversacional: necesita el formato exacto `Question: ...\nAnswer:` y decodificacion codiciosa para reproducir los resultados.
-- El razonamiento general se degrada tras el ajuste; la model card advierte de un rendimiento inferior en tareas de opcion multiple ajustada por longitud.
-- Solo soporta ingles; no hay datos de rendimiento en otros idiomas.
-- El codigo generado debe interpretarse siempre con un sandbox de AST (como `pycode.py`); ejecutarlo con `eval` o `exec` es peligroso.
-- La precision depende de la ejecucion del programa generado; cualquier fallo en el interprete o en operaciones no soportadas por el parser se traduce en error.
-- La model card no documenta sesgos especificos, pero al derivar de SmolLM2-135M hereda los sesgos del corpus de preentrenamiento.
-- Solo se publica un checkpoint (el mejor en GSM8K); los demas no estan disponibles para reproducir el proceso completo.
-- Licencia Apache 2.0 permite uso comercial, pero no se han publicado evaluaciones de robustez fuera de los tres conjuntos aritmeticos.
+
+- Solo genera y entiende inglés; no hay soporte multilingüe.
+- Diseñado para el formato exacto `Question: ...\nAnswer:`; no es un modelo de chat ni admite instrucciones arbitrarias.
+- Riesgo de alucinación y errores aritméticos cuando el programa es incorrecto o el enunciado excede el dominio GSM8K; el modelo no tiene verificador interno.
+- La ejecución del programa debe hacerse con un intérprete restringido (como `pycode.py`); ejecutar con `exec` o `eval` es inseguro.
+- La precisión del 69,90% se midió con una única muestra greedy; variaciones en prompt o sampling pueden degradar el resultado.
+- El modelo ONNX 8-bit no fue evaluado con las métricas publicadas.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las restricciones de los datasets de entrenamiento (GSM8K y TinyGSM) en producción.
+- Longitud de contexto no documentada en la información de la ficha.
+- No se publican los checkpoints intermedios; solo el mejor por precisión de test GSM8K.
 
 ## Enlaces
-- Repositorio de Hugging Face: https://huggingface.co/Yash03813/SmolLM2-135M-GSM8K
-- Blog post del autor: https://yash-kumar-tech.github.io/blog/2026-12-smol-lm-gsm8k/
-- Codigo del proyecto: https://github.com/Yash-Kumar-tech/SmolLM2-135M-GSM8K
+
+- Hugging Face: https://huggingface.co/Yash03813/SmolLM2-135M-GSM8K
+- Blog post: https://yash-kumar-tech.github.io/blog/2026-12-smol-lm-gsm8k/
+- Repositorio de código: https://github.com/Yash-Kumar-tech/SmolLM2-135M-GSM8K
+- Demo web: https://yash-kumar-tech.github.io/SmolLM2-135M-GSM8K/
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M
 - Dataset TinyGSM: https://huggingface.co/datasets/TinyGSM/TinyGSM
 - Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k

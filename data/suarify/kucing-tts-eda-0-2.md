@@ -1,96 +1,89 @@
 # Suarify/kucing-tts-eda-0.2
 
 ## Resumen
+Eda es una voz femenina de la serie Kucing TTS, un sistema de text-to-speech (TTS) compacto para malayo desarrollado por Suarify. El modelo se distribuye como un unico fichero ONNX de 8,46 MB (8.461.467 bytes) con pesos cuantizados a int8 y constantes en fp16, lo que permite inferencia en el navegador (WebGPU o WASM) o en un solo hilo de CPU en Node.js y Python.
 
-Kucing TTS: Eda es un modelo de síntesis de voz (text-to-speech) en malayo desarrollado por Suarify, publicado como parte de la serie Kucing TTS. Se trata de un modelo compacto de una sola voz femenina, descrito por el autor como "suave y cálida", empaquetado en un único fichero ONNX de 8,46 MB que puede ejecutarse en navegador (WebGPU o WASM) o en un solo hilo de CPU en Node.js y Python.
+Su propuesta de valor es el despliegue en entornos con recursos minimos: el repositorio completo ocupa unos 8,7 MB, incluyendo el front end de G2P basado en reglas, configuracion y codigo de inferencia. El modelo forma parte de una arquitectura source-filter compacta para sintetizar voz en malayo, sin depender de un backend GPU ni de APIs externas.
 
-El modelo resuelve el problema de generar voz en malayo con un despliegue mínimo: el repositorio completo ocupa unos 8,7 MB e incluye el grafo de conversión grafema-fonema (G2P) basado en reglas, la configuración y el código de inferencia. Su relevancia radica en el tamaño (unos 7,9 millones de pesos en int8) y en la velocidad declarada: aproximadamente 24 veces tiempo real en un hilo de CPU con ONNX Runtime y 4,4 veces en navegador sobre WASM.
-
-La arquitectura es un decodificador compacto de tipo fuente-filtro (source-filter) para habla malaya, con salida de audio float32 a 24 kHz. La versión 0.2 introduce un grafo seguro para WebGPU (sin operaciones float64 y con límites de slice int64 acotados), manteniendo los pesos de la versión 0.1.
+Es relevante ahora por su enfoque de TTS local y ligero (8,46 MB, unos 7,9M de pesos) frente a modelos TTS difusion o de codigo abierto de mayor tamano. La version 0.2 mantiene los pesos de 0.1 e incorpora un grafo seguro para WebGPU: sin operaciones float64 y con limites de slice int64 acotados.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador compacto source-filter para habla malaya |
-| Parametros totales | Aproximadamente 7,9 M (7.795.388 pesos int8) |
+| Arquitectura | Decoder source-filter compacto para voz en malayo; front end de G2P basado en reglas |
+| Parametros totales | Aproximadamente 7,9M (7.795.388 pesos int8, contados desde el ONNX publicado) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrada de texto con troceado automático) |
-| Tipos de cuantizacion | int8 en pesos, constantes fp16, bases DFT generadas |
+| Longitud de contexto | No disponible (no aplica a un modelo TTS; el texto largo se trocea en chunks) |
+| Tipos de cuantizacion | int8 en pesos, fp16 en constantes; bases DFT generadas |
 | Idiomas soportados | Malayo (ms) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`onnx/model_quantized.onnx`, 8,46 MB) |
+| Formato de pesos | ONNX (`onnx/model_quantized.onnx`, 8.461.467 bytes / 8,46 MB / 8,07 MiB) |
+| Frecuencia de muestreo de salida | 24 kHz, float32 |
+| Tamano del repositorio | Aproximadamente 8,7 MB (repo declarado 0,0 GB) |
+| Descargas / likes | 133 descargas, 0 likes (a 28-12-2026) |
 
 ## Arquitectura y entrenamiento
+Eda emplea un decoder source-filter compacto orientado a sintesis de voz en malayo. El front end de texto es un G2P (grapheme-to-phoneme) basado en reglas propio del proyecto. El modelo se exporta a ONNX con pesos int8 y constantes fp16, y la version 0.2 introduce un grafo seguro para WebGPU: elimina operaciones float64 y acota los limites de slice de int64, manteniendo los pesos sin cambios respecto a 0.1.
 
-El modelo emplea un decodificador compacto de tipo fuente-filtro (source-filter) orientado a habla malaya. El front-end de texto es un sistema G2P (grafema-fonema) basado en reglas desarrollado por el propio proyecto. El fichero de pesos publicado contiene 7.795.388 pesos en int8, con constantes en fp16 y bases DFT generadas, lo que da un total de 8.461.467 bytes (8,46 MB, 8,07 MiB). El repositorio completo, incluyendo G2P, configuración y código de inferencia, ocupa unos 8,7 MB.
-
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens o muestras utilizadas, ni sobre si se aplicaron técnicas de ajuste como RLHF o DPO. La versión 0.2 no modifica los pesos respecto a la 0.1: el cambio se limita a hacer el grafo seguro para WebGPU, eliminando operaciones float64 y acotando los límites de slice int64.
+La model card no proporciona informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, si se uso RLHF/DPO ni sobre tecnicas como decodificacion especulativa o attention lineal. La senal de velocidad se midio en el modelo Elena (mismo proyecto) y no de forma independiente para Eda.
 
 ## Capacidades
-
-- Síntesis de voz en malayo a partir de texto, con salida de audio float32 a 24 kHz.
-- Voz única femenina ("Eda"), descrita como suave y cálida.
-- Ejecución en navegador mediante WebGPU o WASM.
-- Ejecución en Node.js y Python en un solo hilo de CPU con ONNX Runtime.
-- Front-end G2P basado en reglas para la conversión de texto malayo a fonemas.
-- Troceado automático de textos largos (puede alterar el ritmo de la locución).
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
+- Sintesis de voz (text-to-speech) en malayo con salida float32 a 24 kHz.
+- Voz femenina de timbre suave y calido (edicion Eda) dentro de la serie Kucing TTS.
+- Inferencia en el navegador mediante WebGPU o WASM.
+- Inferencia en un solo hilo de CPU en Node.js y Python con ONNX Runtime.
+- API en Python (`Kucing.from_pretrained("Suarify/kucing-tts-eda-0.2")`) y en JavaScript (`speak(...)` desde `@suarify/kucing-tts`).
+- Troceado automatico de texto largo en chunks.
+- No dispone de vision, audio de entrada, tool calling ni modo de razonamiento; no aplica a un modelo TTS.
 
 ## Casos de uso
-
-- Lectura de avisos y notificaciones en aplicaciones web: el modelo puede integrarse en el navegador vía WASM o WebGPU para leer mensajes en malayo sin depender de servicios en la nube, gracias a su tamaño de 8,46 MB y su velocidad de 4,4 veces tiempo real en WASM.
-- Asistentes de voz embebidos en dispositivos con recursos limitados: al ejecutarse en un solo hilo de CPU a unas 24 veces tiempo real con ONNX Runtime, es adecuado para Raspberry Pi, routers o dispositivos IoT que necesiten locución en malayo.
-- Accesibilidad en interfaces web: lectura en voz alta de contenido para usuarios con discapacidad visual en sitios en malayo, aprovechando la ejecución local en el navegador sin enviar texto a terceros.
-- Generación de audiolibros o podcasts de bajo coste: para textos largos en malayo, el modelo trocea automáticamente la entrada y puede procesarse por lotes en CPU; conviene revisar el ritmo en los puntos de corte.
-- Prototipado rápido de productos de voz: el paquete de 8,7 MB con G2P, configuración y código de inferencia permite poner en marcha una demo funcional en minutos con `Kucing.from_pretrained`.
-- Locución de contenido educativo o informativo en malayo: para anuncios, tutoriales o resúmenes hablados donde no se requiera calidad de estudio y se acepte la naturaleza sintética de la voz.
-- Pruebas de integración continua de pipelines de audio: el modelo puede usarse como generador determinista de audio en tests automatizados de aplicaciones de voz, dado su reducido tamaño y su ejecución en CPU.
+- Aplicaciones web orientadas a malayo: el modelo corre en el navegador con WebGPU o WASM, lo que permite integrar lectura de texto sin backend y sin exponer la peticion a un servicio externo.
+- Asistentes y lectura de pantalla en movil o escritorio: con ~24x tiempo real en un hilo de CPU (ONNX Runtime), es adecuado para narracion local de respuestas generadas por otro modelo en un dispositivo sin GPU.
+- Servicio de narracion en Node.js: el paquete `@suarify/kucing-tts` permite generar WAV (`speak('...', { voice: 'eda' })`) dentro de un servidor ligero para leer notificaciones o resumenes.
+- Herramientas de accesibilidad: sintetizar avisos y confirmaciones en interfaz en malayo con un coste de memoria muy bajo (modelo de ~8,5 MB), compatible con entornos en contenedores pequenos.
+- Prototipado de IVR o menus telefonicos en malayo: generacion offline de locuciones con el front end de G2P incluido, ajustable en fases tempranas antes de pasar a un TTS de mayor calidad.
+- Generacion de audio en lote en CPU: con ~24x tiempo real por hilo, se pueden sintetizar guiones cortos en pipelines de procesado batch sin depender de acelerador.
+- Despliegue en entornos air-gapped: al distribuirse como un unico ONNX con licencia Apache 2.0 y sin llamadas de red, encaja en sistemas cerrados que requieren sintesis local en malayo.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de calidad en la informacion disponible. La model card indica explicitamente que no se ha medido CER para Eda y que no se ha publicado puntuacion por ese motivo; tampoco hay UTMOS ni prueba de escucha humana.
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no se ha medido el CER (tasa de error de caracteres) para la voz Eda, ni UTMOS, ni pruebas de escucha humana. Los únicos datos de rendimiento publicados son de velocidad, medidos sobre la voz Elena y no cronometrados por separado para Eda:
-
-| Metrica | Valor | Nota |
-|---|---|---|
-| Velocidad en CPU (ONNX Runtime) | ~24x tiempo real | Un solo hilo de CPU |
-| Velocidad en navegador (WASM) | ~4,4x tiempo real | Medido sobre la voz Elena |
-| CER | No disponible | No medido para Eda |
-| UTMOS | No disponible | No medido |
-| Prueba de escucha humana | No disponible | No realizada |
+| Metric | Valor |
+|---|---|
+| CER | No medido; no publicado |
+| UTMOS | No medido |
+| Prueba de escucha humana | No realizada |
+| Velocidad (CPU, 1 hilo, ONNX Runtime) | Aproximadamente 24x tiempo real (medido en Elena, no por voz) |
+| Velocidad (navegador, WASM) | Aproximadamente 4,4x tiempo real |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no aplica en CPU; en GPU el modelo es tan pequeño (8,46 MB en int8) que la memoria necesaria es mínima, aunque no se publican cifras concretas.
-- GPU recomendadas: no se especifican; el modelo está diseñado para ejecutarse en CPU o en navegador con WebGPU.
-- Cabe en cualquier GPU de consumo y en CPU de un solo hilo; no requiere acelerador dedicado.
-- Opciones de despliegue: ONNX Runtime (Python y Node.js), navegador con WebGPU o WASM mediante `@suarify/kucing-tts`, y el paquete Python `kucing` (`Kucing.from_pretrained`).
-- Latencia y throughput: aproximadamente 24 veces tiempo real en un hilo de CPU con ONNX Runtime y 4,4 veces en navegador sobre WASM (medido sobre la voz Elena).
+- VRAM estimada para inferencia: practicamente nula; el modelo es un fichero ONNX de 8,46 MB con pesos int8 y corre en CPU o en navegador (WebGPU/WASM).
+- GPU recomendadas: no se requiere GPU dedicada. Para WebGPU basta una GPU compatible con el navegador; en CPU funciona en un solo hilo.
+- Compatibilidad con GPU de consumo: si, cabe en cualquier equipo, incluso sin GPU dedicada, y consume ~8,5 MB de peso.
+- Opciones de despliegue: ONNX Runtime en Python y Node.js, paquete `@suarify/kucing-tts`, navegador via WebGPU o WASM. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
+- Latencia y throughput: aproximadamente 24x tiempo real en un hilo de CPU con ONNX Runtime (medido en Elena) y aproximadamente 4,4x en navegador con WASM; no se ha medido por voz.
 
 ## Comparativa con modelos similares
+No se han publicado comparativas frente a otros modelos TTS en la informacion disponible. Los datos propios de Eda (8,46 MB ONNX, ~7,9M de pesos int8, salida a 24 kHz, licencia Apache 2.0, uso en navegador/CPU) no se pueden contrastar con alternativas sin datos de la fuente.
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / idioma | Calidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kucing TTS: Eda | ~7,9 M (int8) | No disponible | CER no medido; ~24x RT en CPU | Apache 2.0 | Hugging Face (ONNX) |
-| Alternativas de TTS en malayo | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Suarify kucing-tts-eda-0.2 | ~7,9M (int8) | No aplica; malayo (ms) | No medida | Apache 2.0 | ONNX, HF |
+| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- Calidad no verificada: el autor no ha medido CER, UTMOS ni realizado pruebas de escucha humana; recomienda escuchar el resultado antes de desplegarlo.
-- No es calidad de estudio: la voz es sintética y compacta, con las limitaciones propias de un modelo de 7,9 millones de parámetros.
-- Pronunciación de nombres propios, acrónimos y préstamos del inglés: el G2P basado en reglas puede equivocarse en estos casos.
-- Sin puntuación publicada de code-switching (cambio de idioma): no se conoce su comportamiento con texto mixto malayo-inglés.
-- El troceado de textos largos puede alterar el ritmo de la locución en los puntos de corte.
-- Solo soporta malayo (ms); no hay soporte multilingüe documentado.
-- Obligación de transparencia: el autor solicita indicar explícitamente que la voz es sintética cuando se utilice.
-- Licencia Apache 2.0: permite uso comercial, pero deben respetarse las atribuciones indicadas en el fichero `NOTICE` del repositorio.
-- Repositorio con 88 descargas y 0 likes en el momento de la consulta: ecosistema y validación comunitaria muy limitados.
+- Calidad no verificada: no hay CER publicado, ni UTMOS, ni prueba de escucha humana; la model card recomienda escuchar el resultado antes de ponerlo en produccion.
+- No es calidad de estudio: la voz tiene limitaciones propias de un modelo compacto source-filter.
+- Pronunciacion de G2P basado en reglas: nombres, siglas y prestamos del ingles pueden pronunciarse de forma incorrecta; no hay puntuacion publicada de code-switching.
+- Troceado de texto largo: puede alterar el ritmo de la locucion.
+- Licencia: Apache 2.0 permite uso comercial y modificaciones, pero la model card incluye un aviso de ausencia total de garantia (AS IS) y declara que Suarify no ofrece cobertura de responsabilidad por ningun uso.
+- Uso de voz sintetica: la model card pide indicar explicitamente cuando se use voz sintetica.
+- Sesgos y alucinacion: no hay datos publicados sobre sesgos; al ser TTS no genera texto, pero la calidad de la voz en entradas fuera de dominio malayo puede degradarse.
+- Tamano aproximado de 0,0 GB reportado en el repo, con aproximadamente 8,7 MB reales segun la model card.
+- Version 0.2: pesos identicos a 0.1; los cambios se limitan a compatibilidad de grafo en WebGPU.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Suarify/kucing-tts-eda-0.2
-- Demo en navegador (Hugging Face Spaces): https://huggingface.co/spaces/Suarify/kucing-tts-web
-- Paquete npm: `@suarify/kucing-tts`
-- Paquete Python: `kucing`
+- Demo en navegador (Space): https://huggingface.co/spaces/Suarify/kucing-tts-web
+- Paquete JavaScript: `@suarify/kucing-tts`
+- Terminos y atribucion: ficheros `LICENSE` y `NOTICE` del repositorio del modelo

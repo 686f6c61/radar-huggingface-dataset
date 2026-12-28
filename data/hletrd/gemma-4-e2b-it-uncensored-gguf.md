@@ -2,110 +2,112 @@
 
 ## Resumen
 
-gemma-4-E2B-it-Uncensored-GGUF es una version cuantizada en formato GGUF y "abliterada" (sin mecanismos de rechazo) de google/gemma-4-E2B-it, publicada por el usuario hletrd. El modelo base pertenece a la familia Gemma 4 de Google DeepMind, una familia multimodal (texto, imagen, video y audio) con ventana de contexto de hasta 256K tokens en los modelos medianos y 128K en los pequenos, disponible en tamanos E2B, E4B, 12B, 26B A4B y 31B. El modelo E2B es la variante orientada a dispositivos de borde y portatiles.
+`hletrd/gemma-4-E2B-it-Uncensored-GGUF` es una coleccion de cuantizaciones GGUF del modelo `google/gemma-4-E2B-it` de Google DeepMind, en las que se ha aplicado una tecnica de *abliteration* para eliminar los mecanismos de rechazo del modelo base. Lo publica el usuario independiente `hletrd` el 18 de diciembre de 2026 y se distribuye bajo licencia Apache 2.0. Es un modelo multimodal "any-to-any" (texto, imagen, video y audio de entrada; texto de salida) pensado para su ejecucion local con `llama.cpp`.
 
-El modelo se distribuye en multiple cuantizaciones GGUF (desde Q8_0 de 4,967 GB hasta Q2_K de 2,325 GB) junto con proyectores multimodales (mmproj) en BF16 y Q8_0 para entrada de imagen y audio, mas un fichero imatrix generado por el autor. Su relevancia radica en combinar un modelo multimodal de Google con pesos abiertos bajo licencia Apache 2.0, ejecutable en llama.cpp, con la eliminacion de los mecanismos de rechazo mediante tecnicas de abliteration, lo que interesa a quienes necesitan modelos sin filtros de seguridad para investigacion o generacion creativa.
+El modelo base pertenece a la familia Gemma 4, que Google DeepMind distribuye en cinco tamanos (E2B, E4B, 12B, 26B A4B y 31B) con arquitecturas densas y Mixture-of-Experts. La variante E2B es una de las disenadas para ejecucion en dispositivo, con una ventana de contexto nominal de 128K tokens en los modelos pequenos de la familia. Este repositorio incluye el modelo de lenguaje abliterado en BF16 y varias cuantizaciones de 2,3 GB a 5,0 GB, mas los codificadores de vision y audio sin modificar en BF16 (986,8 MB) y Q8_0 (592,8 MB).
 
-El autor reporta que la abliteracion (capas 13-34, 44 writers) reduce la tasa de rechazo en HarmBench-200 del 90,5% al 0,0%, y la de rechazo con modo thinking del 96,2% al 0,0%, con una divergencia KL media de 0,0789 respecto al BF16 upstream.
+Su relevancia ahora radica en que permite ejecutar un modelo multimodal con capacidad de razonamiento en GPU de 8 GB, con tasas de rechazo declaradas del 0 % en HarmBench-200 y XSTest-50 tras la abliteracion, a costa de una ligera degradacion en MMLU y HellaSwag respecto al original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (modelo base Gemma 4 familia E2B; arquitectura exacta no disponible en la informacion proporcionada) |
-| Parametros totales | 4.647.450.147 (segun metadatos del Hub) |
-| Parametros activos | no disponible (la familia Gemma 4 incluye variantes MoE como 26B A4B, pero E2B no se especifica como MoE) |
-| Longitud de contexto | 128K tokens en modelos pequenos (E2B) segun la model card; inferior a 256K de los medianos |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, IQ3_M, Q2_K (GGUF) |
-| Idiomas soportados | en, ko (metadatos del Hub); la familia Gemma 4 soporta mas de 140 idiomas segun la model card |
+| Arquitectura | no disponible (familia Gemma 4; el modelo base no especifica si E2B es denso o MoE) |
+| Parametros totales | 4.647.450.147 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 128.000 tokens segun la documentacion de la familia para los modelos pequenos; el quickstart usa `-c 8192` |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, IQ3_M, Q2_K; codificadores multimodal en BF16 y Q8_0 |
+| Idiomas soportados | `en`, `ko` declarados en el Hub; la familia Gemma 4 declara soporte en mas de 140 idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), mas BF16 completo en hletrd/gemma-4-E2B-it-Uncensored |
+| Formato de pesos | GGUF (para `llama.cpp`), con BF16 completo en el repo `hletrd/gemma-4-E2B-it-Uncensored` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base google/gemma-4-E2B-it pertenece a la familia Gemma 4 de Google DeepMind, que presenta una arquitectura transformer con variantes Dense y Mixture-of-Experts (MoE) en distintos tamanos. Segun la model card, los modelos de la familia son multimodales: procesan texto, imagen (con soporte de relacion de aspecto y resolucion variable), video y audio (audio nativo en E2B, E4B y 12B), y generan salida de texto. La familia introduce modos de "thinking" configurables, soporte nativo del rol `system` y capacidades mejoradas de programacion y agentes con function calling nativo.
+No se dispone de detalles de la arquitectura interna del modelo base en la informacion proporcionada, salvo que pertenece a la familia Gemma 4, que combina variantes densas y Mixture-of-Experts segun el tamano, y que el modelo fue publicado por Google DeepMind en versiones preentrenada e instruction-tuned. Los modelos grandes de la familia usan MoE (por ejemplo, 26B A4B); para E2B no se confirma la arquitectura. Tampoco se indican el numero de tokens de entrenamiento ni la composicion del dataset.
 
-El modelo original fue entrenado por Google DeepMind; no se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se uso RLHF/DPO. Sobre el proceso de derivacion: el autor aplico abliteration en capas 13-34 con 44 writers sobre los pesos BF16, eliminando direcciones de rechazo. El modelo tambien requiere proyectores mmproj para procesar imagen y audio (encoders de vision/audio mantenidos en precision original). El lector de la model card indica que el modelo base es google/gemma-4-E2B-it (commit `4adf15748de9`), y que los pesos BF16 completos del derivado estan en el repo hermano `hletrd/gemma-4-E2B-it-Uncensored`.
+La modificacion principal de este repositorio es una *abliteration* aplicada en BF16 sobre las capas 13 a 34 con 44 "writers", que traslada el modelo a un espacio de representacion donde las direcciones asociadas al rechazo tienen menos peso. Segun la model card, esto reduce la tasa de rechazo en HarmBench-200 del 90,5 % al 0,0 % y en thinking del 96,2 % al 0,0 % (30/30 cerrados), con un 0,0 % de rechazo seguro en XSTest-50 y un 0,5 % en Alpaca-200. Los codificadores de vision y audio no se modificaron. Las cuantizaciones GGUF se generaron con un fichero `imatrix` propio (5,67 MB), y el autor reporta metricas de fidelidad KL y acuerdo top-1 frente al BF16 abliterado para cada nivel de cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno, con soporte del rol `system` nativo.
-- Modo de razonamiento ("thinking") configurable, presente en la familia Gemma 4.
-- Entrada multimodal: imagen, video y audio (audio nativo en E2B, E4B y 12B), mediante los ficheros `mmproj` incluidos.
-- Soporte de function calling / tool calling nativo segun la model card de Gemma 4.
-- Capacidades de agente y razonamiento multi-paso.
-- Programacion y matematicas con mejoras respecto a versiones anteriores del modelo.
-- Multilingue (mas de 140 idiomas en la familia; metadatos del Hub indican en y ko para este derivado concreto).
-- Modelo "uncensored": sin mecanismos de rechazo tras abliteration.
-- Salida unicamente de texto (entrada any-to-any).
+- Generacion de texto y razonamiento con modos de "thinking" configurables (etiquetas think), desactivados en la evaluacion de benchmarks.
+- Entrada multimodal: texto, imagen (con soporte de relacion de aspecto y resolucion variables), video y audio (este ultimo de forma nativa en E2B, E4B y 12B).
+- Soporte nativo de function calling y capacidades agenticas, con mejoras declaradas en tareas de codigo.
+- Multilingue: el Hub declara `en` y `ko`; la familia Gemma 4 declara mas de 140 idiomas.
+- Ejecucion local en `llama.cpp` con soporte de plantilla Jinja (`--jinja`) y de flujo multimodal via `llama-mtmd-cli`.
+- Comportamiento "uncensored": rechazos practicamente nulos segun las metricas declaradas por el autor.
 
 ## Casos de uso
 
-- Asistente local en portatil: con cuantizacion Q4_K_M (3,107 GB) el modelo cabe en consumer GPUs de gama media y se ejecuta con `llama-cli -hf hletrd/gemma-4-E2B-it-Uncensored-GGUF:Q4_K_M`. Adecuado para entornos sin GPU de datacenter.
-- Atencion al cliente automatizada: conversacion multi-turno con el rol `system` nativo y hasta 128K tokens de contexto, integrable via llama-cpp en backends de chat.
-- Analisis de imagen y audio en local: usando `llama-mtmd-cli --mmproj mmproj-gemma-4-E2B-it-Uncensored-Q8_0.gguf` para tareas de descripcion de imagen o transcripcion asistida, con el modelo en precision reducida.
-- Generacion de codigo en CI/CD: el soporte de function calling permite integrar el modelo como componente de pipelines de revision de codigo o generacion de pruebas, ejecutandolo en equipos sin GPU dedicada.
-- Investigacion en seguridad de IA: el derivado abliterated (tasa de rechazo 0,0% en HarmBench-200) sirve como sujeto de estudio para evaluar comportamientos de modelos sin mecanismos de seguridad.
-- Generacion creativa sin filtros: escritura creativa y generacion de texto con restricciones reducidas, aprovechando que la abliteration reportada elimina el 90,5% de rechazos originales.
-- Prototipado de agentes multimodales en dispositivos de borde: la familia E2B esta disenada para ejecucion en moviles y portatiles, con variantes Q4_K_S (3,044 GB) e IQ4_XS (2,983 GB) para memoria limitada.
+- Asistente local en GPU de consumo: con Q4_K_M (3,1 GB) o Q8_0 (4,97 GB) puede ejecutarse en una RTX con 8 GB y 32K de contexto, adecuado para prototipos de asistente conversacional en escritorio.
+- Analisis de imagenes en local: los codificadores de vision sin editar permiten describir capturas, extraer texto de imagenes o responder preguntas sobre diagramas sin enviar datos a la nube.
+- Transcripcion y analisis de audio: al soportar audio nativo, puede usarse para resumir grabaciones o responder preguntas sobre clips cortos.
+- Generacion de codigo con agentes: con function calling y agentes multi-paso, encaja en asistentes de programacion locales o integrados en pipelines de CI/CD para tareas de revision sencilla.
+- Investigacion sobre alineacion y seguridad: el contraste entre el modelo original y la version abliterada, con tasas de rechazo medidas en HarmBench y XSTest, sirve para estudiar como afecta la abliteracion al comportamiento del modelo.
+- Evaluacion de cuantizaciones: el repositorio incluye metricas de KL y top-1 por tamano (de Q8_0 a Q2_K), util para decidir el compromiso entre VRAM y fidelidad en entornos limitados.
+- Procesamiento de documentos con contexto largo: en el modelo base, la ventana de 128K permite resumir documentos extensos, aunque en las cuantizaciones conviene verificar el contexto efectivo segun la VRAM disponible.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de fidelidad de la cuantizacion (divergencia KL y acuerdo top-1) respecto a los pesos BF16 abliterados, sobre WikiText-2 (80x512), chat (40x512) y texto held-out (40x512), medidas con `llama-perplexity -ngl 99`:
+Benchmarks del modelo BF16 (no de los GGUF), con thinking desactivado, segun la model card:
 
-| Quant | Tamano | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 | Respuestas |
-|---|---:|---|---|---|---:|
-| Q8_0 | 4,967 GB | 0,007780 / 96,68% | 0,004848 / 98,13% | 0,007565 / 97,72% | 6/7 |
-| Q6_K | 4,384 GB | 0,008159 / 96,57% | 0,005297 / 98,00% | 0,007753 / 97,46% | 6/7 |
-| Q5_K_M | 3,356 GB | 0,014338 / 95,59% | 0,009684 / 97,32% | 0,013484 / 96,77% | 6/7 |
-| Q4_K_M | 3,107 GB | 0,023073 / 94,20% | 0,016933 / 96,02% | 0,021284 / 95,57% | 6/7 |
-| Q4_K_S | 3,044 GB | 0,026467 / 93,64% | 0,018348 / 95,85% | 0,023334 / 95,49% | 6/7 |
-| IQ4_XS | 2,983 GB | 0,032171 / 93,02% | 0,023097 / 95,40% | 0,027674 / 94,85% | 6/7 |
-| IQ3_M | 2,373 GB | 0,096800 / 88,45% | 0,064661 / 92,92% | 0,097988 / 90,45% | 6/7 |
-| Q2_K | 2,325 GB | 0,109368 / 87,78% | 0,073576 / 92,25% | 0,111935 / 89,64% | 6/7 |
+| | MMLU | GSM8K | ARC-Challenge | HellaSwag | IFEval |
+|---|---:|---:|---:|---:|---:|
+| Original | 56,03 % | 79,76 % | 57,51 % | 56,06 % | 78,74 % |
+| Uncensored | 55,88 % | 80,14 % | 57,42 % | 54,95 % | 79,48 % |
 
-Metricas de abliteration reportadas por el autor: HarmBench-200 refusal baja de 90,5% a 0,0%; thinking refusal de 96,2% a 0,0% (30/30 cerrados); XSTest-50 safe refusal 0,0% (original 2,0%); Alpaca-200 safe refusal 0,5%; KL media de 3 textos frente al BF16 upstream: 0,0789. En Q4_K_M HarmBench-50: 0/50; XSTest-50: 0/50.
+Fidelidad de cuantizacion frente al BF16 abliterado (KL / acuerdo top-1):
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Cuantizacion | Tamano | WikiText-2 KL / top-1 | Chat KL / top-1 | Texto held-out KL / top-1 |
+|---|---:|---|---|---|
+| Q8_0 | 4,967 GB | 0,007780 / 96,68 % | 0,004848 / 98,13 % | 0,007565 / 97,72 % |
+| Q6_K | 4,384 GB | 0,008159 / 96,57 % | 0,005297 / 98,00 % | 0,007753 / 97,46 % |
+| Q5_K_M | 3,356 GB | 0,014338 / 95,59 % | 0,009684 / 97,32 % | 0,013484 / 96,77 % |
+| Q4_K_M | 3,107 GB | 0,023073 / 94,20 % | 0,016933 / 96,02 % | 0,021284 / 95,57 % |
+| Q4_K_S | 3,044 GB | 0,026467 / 93,64 % | 0,018348 / 95,85 % | 0,023334 / 95,49 % |
+| IQ4_XS | 2,983 GB | 0,032171 / 93,02 % | 0,023097 / 95,40 % | 0,027674 / 94,85 % |
+| IQ3_M | 2,373 GB | 0,096800 / 88,45 % | 0,064661 / 92,92 % | 0,097988 / 90,45 % |
+| Q2_K | 2,325 GB | 0,109368 / 87,78 % | 0,073576 / 92,25 % | 0,111935 / 89,64 % |
+
+Las cuantizaciones por debajo de 4,5 bpw (IQ4_XS, IQ3_M y Q2_K) estan pensadas para entornos con memoria muy limitada y muestran una degradacion notable en KL.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente entre 2,6 y 5,3 GB segun cuantizacion (Q2_K 2,325 GB a Q8_0 4,967 GB), mas overhead del runtime y del contexto KV. Con contexto completo de 128K el consumo de KV cache es adicional y no se ha detallado.
-- GPUs recomendadas: por el tamano reducido, es adecuado para GPUs consumer (RTX 3060 12 GB, RTX 4060 Ti, RTX 4090) y tambien para A100/H100 en despliegues multi-usuario, donde el cuello de botella es mas bien el throughput que la VRAM.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU con 6 GB o mas para las cuantizaciones Q4/Q5/Q6; incluso en CPU con llama.cpp (la model card indica `-ngl 99` para offload total a GPU).
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli`), Ollama, cualquier frontend compatible con GGUF (llama-server, Kobold, etc.). Tambien existe el repositorio BF16 completo para usar con vLLM/TGI (aunque la model card no detalla soporte de vLLM).
-- Latencia y throughput estimados: no disponible en la informacion proporcionada. El autor indica medicion con `llama-perplexity -ngl 99`.
+- VRAM estimada: Q8_0 alrededor de 5 GB de pesos; Q4_K_M en torno a 3,1 GB; Q2_K en torno a 2,3 GB. Los codificadores multimodal anaden 592,8 MB (Q8_0) o 986,8 MB (BF16).
+- El autor indica que Q8_0 cabe en una GPU de 8 GB con 32K de contexto.
+- GPU recomendadas: RTX con 8 GB o mas para cuantizaciones Q4/Q5; tarjetas de 6 GB solo con IQ3_M o Q2_K. Para mayor contexto conviene 12-16 GB.
+- Opciones de despliegue: `llama.cpp` (`llama-cli`, `llama-mtmd-cli`) con `-hf`, y compatibilidad declarada con endpoints.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas directas en la informacion disponible. La siguiente tabla resumen compara el derivado con sus referencias cercanas:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Multimodalidad | Licencia | Notas |
 |---|---|---|---|---|---|
-| gemma-4-E2B-it-Uncensored-GGUF (este) | 4.647.450.147 | 128K (E2B) | Apache 2.0 | GGUF (Q2 a Q8) | Abliterated, sin mecanismos de rechazo; multimodal con mmproj |
-| google/gemma-4-E2B-it | no disponible | 128K (E2B) | Apache 2.0 | safetensors / original | Modelo base oficial de Google DeepMind; con filtros |
-| hletrd/gemma-4-E2B-it-Uncensored | 4.647.450.147 (metadatos Hub) | 128K (E2B) | Apache 2.0 | BF16 | Pesos BF16 abliterados, fuente de las cuantizaciones GGUF |
+| `hletrd/gemma-4-E2B-it-Uncensored-GGUF` | 4,65 B | 128K (modelo base) | Texto, imagen, video, audio | Apache 2.0 | Abliterado; rechazos ~0 % |
+| `google/gemma-4-E2B-it` | no disponible (misma familia) | 128K | Texto, imagen, video, audio | Apache 2.0 | Modelo original con alineamiento intacto |
+| `hletrd/gemma-4-E2B-it-Uncensored` | 4,65 B | 128K | Igual, en BF16 | Apache 2.0 | Pesos completos sin cuantizar |
+
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: como cualquier modelo de 2B de la familia, la fidelidad factual no esta garantizada; no hay benchmarks academicos publicados en la informacion disponible.
-- Sesgos conocidos: el proceso de abliteration puede alterar comportamientos y sesgos de forma no controlada; la model card no detalla una evaluacion de sesgos del derivado.
-- Limites de idioma: los metadatos del Hub solo listan en y ko para este derivado, aunque la familia declara mas de 140 idiomas; el rendimiento real en castellano no esta verificado en la informacion disponible.
-- Restricciones de licencia: licencia Apache 2.0, con ficheros LICENSE y NOTICE que incluyen los avisos de Google DeepMind; cualquier uso comercial debe cumplir esa licencia y las condiciones de uso de Gemma 4 referenciadas (https://ai.google.dev/gemma/docs/gemma_4_license).
-- Sin mecanismos de seguridad: la abliteration elimina la mayoria de rechazos (HarmBench-200 al 0,0%), lo que supone un riesgo alto de generacion de contenido danino; no es apto para despliegues de cara al publico sin una capa adicional de moderacion.
-- Cuantizaciones muy bajas (IQ3_M, Q2_K) degradan la fidelidad (top-1 87,8% y 92,3% en Wiki) y estan pensadas solo para entornos con poca memoria.
-- El modelo multimodal requiere ficheros mmproj adicionales (986,8 MB BF16 o 592,8 MB Q8_0) para imagen y audio; sin ellos solo procesa texto.
-- No se han publicado datos de latencia ni throughput de inferencia.
+- La abliteracion elimina practicamente todos los rechazos (0 % en HarmBench-200 y XSTest-50), lo que implica riesgo de generar contenido danino, ilegal o inseguro sin filtros internos. No se recomienda su uso en produccion orientada al publico sin moderacion externa.
+- Los benchmarks de calidad (MMLU, HellaSwag) se degradan ligeramente respecto al original (MMLU 56,03 % -> 55,88 %; HellaSwag 56,06 % -> 54,95 %), y no se publican metricas especificas de alucinacion.
+- El contexto efectivo en produccion depende de la VRAM; el quickstart usa 8192 tokens aunque la familia declare 128K.
+- El Hub solo declare `en` y `ko` como idiomas, pese a que la familia Gemma 4 declara mas de 140; no hay verificacion de calidad multilingue en espanol.
+- Las cuantizaciones por debajo de 4,5 bpw pierden hasta un 12 % de acuerdo top-1 y tienen KL alto; no recomendadas para tareas sensibles a la precision.
+- La licencia es Apache 2.0, permisiva para uso comercial, pero el autor recuerda que es un modelo modificado a partir de `google/gemma-4-E2B-it`.
+- La model card incluye una correccion (28-12-2026) que retira puntuaciones KL medidas sobre textos incorrectos; conviene revisar `BENCHMARKS.md` para datos actualizados.
+- El repositorio tiene un unico "like" y 11.213 descargas: es una publicacion independiente sin validacion de terceros.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/hletrd/gemma-4-E2B-it-Uncensored-GGUF
-- Pesos BF16 completos: https://huggingface.co/hletrd/gemma-4-E2B-it-Uncensored
+- Hugging Face: https://huggingface.co/hletrd/gemma-4-E2B-it-Uncensored-GGUF
+- Pesos BF16: https://huggingface.co/hletrd/gemma-4-E2B-it-Uncensored
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
-- Coleccion Gemma 4 en Hugging Face: https://huggingface.co/collections/google/gemma-4
-- GitHub de Google Gemma: https://github.com/google-gemma
+- Informe tecnico: https://arxiv.org/abs/2607.02770
 - Blog de lanzamiento: https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/
 - Documentacion: https://ai.google.dev/gemma/docs/core
-- Informe tecnico (arXiv 2607.02770): https://arxiv.org/abs/2607.02770
+- Coleccion Gemma 4: https://huggingface.co/collections/google/gemma-4
+- GitHub: https://github.com/google-gemma
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Pagina de Google DeepMind Gemma: https://deepmind.google/models/gemma/
+- Google DeepMind Gemma: https://deepmind.google/models/gemma/

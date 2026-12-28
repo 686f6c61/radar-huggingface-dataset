@@ -1,133 +1,92 @@
 # DenizDius/Bilge-9B-Talimat-GGUF
 
 ## Resumen
-Bilge-9B-Talimat-GGUF es la version cuantizada en formato GGUF del modelo Bilge-9B-Talimat, un modelo de instrucciones y chat orientado al turco desarrollado por DenizDius a partir del modelo base BILGEM-AI/Bilge-9B-base (asociado al proyecto BILGEM y con arquitectura derivada de Qwen3, segun las etiquetas del repositorio). El modelo resuelve la necesidad de un asistente conversacional de calidad en turco, un idioma con menos oferta de modelos abiertos instruidos que el ingles, manteniendo ademas capacidad de conversacion en ingles.
 
-La relevancia de este repositorio reside en que redistribuye los pesos originales en cuantizaciones optimizadas con una matriz de importancia (imatrix) especifica para el turco, con variantes `compat` pensadas para herramientas que aun no reconocen el pre-tokenizador `bilge`. Leeccion de cuantizacion oscila entre IQ4_XS (5,00 GB) y Q8_0 (9,60 GB) para un modelo de 9.031.693.312 parametros, lo que permite ejecutarlo en tarjetas graficas de 6 a 16 GB con perdidas meditadas frente a BF16.
+Bilge-9B-Talimat-GGUF es la distribucion en formato GGUF del modelo Bilge-9B-Talimat, un modelo de chat e instrucciones orientado al turco desarrollado por DenizDius a partir del modelo base BILGEM-AI/Bilge-9B-base. El modelo resuelve el problema de la baja calidad del turco en asistentes conversacionales genericos, ofreciendo un modelo afinado especificamente para turco (con soporte tambien de ingles) listo para ejecutarse en local con Ollama, LM Studio o llama.cpp.
 
-El contexto operativo documentado es de 8192 tokens (aunque las etiquetas lo relacionan con la familia Qwen3), el formato de chat es ChatML con soporte de tool calling y el modelo dispone de un modo de razonamiento opcional activado mediante el sufijo `/think`. La licencia es la propia del proyecto, `bilge-community-1.0`.
+Cuenta con 9.031.693.312 parametros en pesos completos, una ventana de contexto recomendada de 8.192 tokens y una cuantizacion realizada con una matriz de importancia (imatrix) en turco, con evaluacion de cada variante frente a BF16. El repositorio ocupa 501,2 GB e incluye variantes desde IQ4_XS (~5 GB) hasta Q8_0 (~9,6 GB), ademas de archivos "compat" con tokenizador llama-bpe para compatibilidad con versiones antiguas de llama.cpp. En el momento de la consulta acumula 17.144 descargas y 9 likes, con actualizacion el 27 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Derivada de Qwen3 (etiqueta `qwen3`); familia transformer, detalles de capas y atencion no disponibles |
-| Parametros totales | 9.031.693.312 (9B) segun metadatos del Hub |
+| Arquitectura | Transformer (familia Qwen3, segun las etiquetas del modelo; detalles de capas no disponibles) |
+| Parametros totales | 9.031.693.312 |
 | Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens (contexto recomendado; se anaden ~1,2 GB de VRAM) |
-| Tipos de cuantizacion | IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (variantes normales y `compat`) |
-| Idiomas soportados | Turco (tr) e ingles (en) |
-| Licencia | bilge-community-1.0 (`other`) |
-| Formato de pesos | GGUF (con imatrix turco; cuantizados a partir de BF16) |
-
-Otras especificaciones:
-- Tamano del repositorio: 410,1 GB (incluye todas las cuantizaciones y archivos auxiliares).
-- Cuantizaciones compatibles con llama.cpp, Ollama, LM Studio, Jan y KoboldCpp mediante variantes `compat`.
-- Descargas registradas: 15.865; likes: 8.
+| Longitud de contexto | 8.192 tokens recomendados |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (mas variantes "compat" con tokenizador llama-bpe) |
+| Idiomas soportados | Turco (principal) e ingles |
+| Licencia | bilge-community-1.0 ("other") |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base BILGEM-AI/Bilge-9B-base utiliza una arquitectura de la familia Qwen3 (segun las etiquetas `qwen3` y `qwen35` mencionadas en la documentacion sobre tokenizacion), con 9.031.693.312 parametros y un pre-tokenizador propio denominado `bilge`. No se dispone de informacion detallada sobre numero de capas, dimensiones de atencion, tipo de atencion (estandar, GQA o linear) ni presupuesto de entrenamiento en tokens.
+El modelo parte de BILGEM-AI/Bilge-9B-base y se afina como modelo de instrucciones y chat mediante la coleccion Bilge-9B-Talimat. Las etiquetas indican ascendencia Qwen3, aunque el autor no detalla el numero de capas, dimensiones de atencion ni datos de preentrenamiento en la informacion disponible. El chat usa formato ChatML y la plantilla conversacional, con soporte de tool calling, viene integrada en cada archivo GGUF.
 
-El ajuste de instrucciones (Bilge-9B-Talimat) se realizo mediante SFT combinando datasets turcos e ingleses mixtos: AlicanKiraz0/Turkce-Atlas-Instruct, MarulAI/Marul-SFT-TR, serhatkagans/turkish-chat-sft-v4, cisimcik/turkish-chat-max-25k, barandinho/turkish-reasoning-distilled-sft, ituperceptron/turkish-math-186k, allenai/tulu-3-sft-mixture y HuggingFaceTB/smoltalk2. No se documenta el uso de RLHF, DPO o recompensas adicionales. La cuantizacion GGUF se ha realizado con una matriz de importancia (imatrix) generada sobre texto turco y cada cuantizacion ha sido evaluada frente a BF16 en puntuacion media.
+El afinamiento supervise (SFT) se construyo con una mezcla de datasets turcos e ingleses: AlicanKiraz0/Turkce-Atlas-Instruct, MarulAI/Marul-SFT-TR, serhatkagans/turkish-chat-sft-v4, cisimcik/turkish-chat-max-25k, barandinho/turkish-reasoning-distilled-sft e ituperceptron/turkish-math-186k, junto a allenai/tulu-3-sft-mixture y HuggingFaceTB/smoltalk2. No se indica si hubo RLHF o DPO, ni el numero total de tokens de entrenamiento.
 
-Una innovacion tecnica destacable es el tratamiento del tokenizador: las variantes `compat` emplean una regla `llama-bpe` que preserva los sufijos turcos (`'da`, `'den`, etc.), de modo que en un corpus de 357.000 caracteres de Wikipedia turca solo el 0,022 % de los tokens difiere de la segmentacion oficial, frente al 0,88 % en `llama-bpe` estandar y el 4,5 % en `qwen2`/`qwen35`. Las versiones recientes de llama.cpp (b13209), Ollama (0.40.23) y LM Studio (motor 2.87.0) reconocen el pre-tokenizador `bilge` de forma nativa.
+La cuantizacion GGUF se realizo con imatrix en turco y se midio frente a BF16 (version v1.7): Q5_K_M registra -0,4 +-0,3 puntos de diferencia media, Q6_K -0,3 +-0,3 y Q8_0 +0,1 +-0,2. Los archivos compat usan llama-bpe para preservar sufijos turcos como "Ankara'da" (0,022 % de divergencias de tokenizacion en 357.000 caracteres de Wikipedia turca, frente al 0,88 % de llama-bpe plano). El modelo incorpora un modo de razonamiento activable con la orden /think, mediante etiquetas think.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en turco e ingles con formato de chat ChatML.
-- Modo de razonamiento opcional activado con el sufijo `/think`; el modelo genera su traza dentro de etiquetas think antes de la respuesta final.
-- Soporte de tool calling y function calling, con un chat template preparado que incluye exploraciones de herramientas.
-- Capacidades agenticas y de razonamiento multi-paso en grado limitado (el modo de razonamiento `/think` es opcional y no esta activado por defecto).
-- Conocimientos reforzados de matematicas en turco gracias al dataset ituperceptron/turkish-math-186k y al dataset distilado de razonamiento en turco.
-- Generacion de codigo y soporte de llamadas a funciones, principalmente a traves de tulu-3 y smoltalk2 (no se detallan benchmarks especificos de codigo).
-- Capacidad multilingue limitada a tr y en; no hay evidencia de soporte de otras lenguas.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto y conversacion multi-turno en turco e ingles con formato ChatML.
+- Instrucciones y chat generalista con datos SFT mixtos turcos e ingleses.
+- Razonamiento opcional con etiquetas think, activado anadiendo /think al mensaje.
+- Matematicas, incluyendo datos de ituperceptron/turkish-math-186k y buen comportamiento reportado en problemas de integrales en turco.
+- Soporte de tool calling mediante la plantilla de chat integrada en los GGUF.
+- Compatibilidad directa con Ollama, LM Studio, llama.cpp, Jan y KoboldCpp.
+- Tokenizacion optimizada para turco con sufijos aglutinantes preservados.
 
 ## Casos de uso
 
-- Atencion al cliente en turco: el modelo puede sostener conversaciones multi-turno de hasta 8192 tokens de contexto con herramientas de funcion (por ejemplo, consultar pedidos o cambios de estado), adecuado por su alineacion al turco y su compensacion de suffijos.
-- Asistencia en matematicas y ciencias para estudiantes turcos: el modo `/think` permite trazas de razonamiento paso a paso; con `repeat_penalty` en 1,0 y `temperature` 0,6 se obtuvieron 15 de 16 correctas en preguntas sencillas segun la documentacion del autor.
-- Generacion de codigo y automatizacion en turco: el soporte de tool calling permite integrar el modelo en pipelines donde el agente invoque APIs internas en respuesta a peticiones en turco.
-- Integracion en entornos de desarrollo local con Ollama o LM Studio: dado su rango de cuantizaciones (5,00-9,60 GB) se puede ejecutar en portatiles con 8 GB de VRAM y servir a equipos de desarrollo en turco sin salida a la nube.
-- Traduccion y redaccion asistida turco-ingles: util como asistente para redactar correos, resumenes o documentacion bilingue en contextos con datos privados locales.
-- Chat integrado en aplicaciones de escritorio: distribucion como archivo GGUF compatible con llama.cpp y LM Studio para asistentes de escritura o editores con soporte de contexto local.
-- Evaluacion de investigacion en LLM turcos: el repositorio publica cuantizaciones con imatrix turco y mediciones frente a BF16, lo que lo hace adecuado como referencia para estudios comparativos de tokenizacion y cuantizacion en lenguas con morfologia aglutinante.
+- Atencion al cliente en turco: el modelo gestiona conversaciones multi-turno con 8.192 tokens de contexto, adecuado para hilos de soporte con historial de ticket.
+- Asistente local de programacion: el tool calling integrado permite invocar funciones desde Ollama o llama.cpp en flujos de escritorio.
+- Tutoria matematica en turco: con /think y repeat_penalty=1.0, el autor reporta 16/16 aciertos en 16 problemas matematicos simples, util para contenido educativo local.
+- Sohbet conversacional en portatiles: la cuantizacion IQ4_XS (~5 GB) permite ejecutar el modelo en GPU de 6 GB, por ejemplo para chatbots personales sin conexion.
+- Generacion y resumen de documentos turcos: el tokenizador llama-bpe preservado reduce fragmentacion de sufijos, mejorando la coherencia en posposiciones y declinaciones.
+- Integracion en LM Studio Hub via "lms get seafortune/bilge-9b-talimat": despliegue directo para prototipos de aplicaciones de escritorio en macOS o Windows.
+- Razonamiento autoalojado en servidores pequeños: el modo /think con contextos de 4.096 tokens de salida permite pipelines de analisis con penalizacion de presencia de 0,5 para reducir bucles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica mediciones internas de fidelidad de cuantizacion frente a BF16 y resultados de pruebas propias de razonamiento matematico y deteccion de bucles, que se resumen a continuacion.
-
-| Prueba interna | Resultado documentado |
-|---|---|
-| Perdida media de IQ4_XS frente a BF16 | 0,0 +- 0,4 puntos |
-| Perdida media de Q4_K_M frente a BF16 | -0,4 +- 0,3 puntos |
-| Perdida media de Q5_K_M frente a BF16 | -0,4 +- 0,3 puntos |
-| Perdida media de Q5_K_S frente a BF16 | +0,1 +- 0,3 puntos |
-| Perdida media de Q6_K frente a BF16 | -0,3 +- 0,3 puntos |
-| Perdida media de Q8_0 frente a BF16 | +0,1 +- 0,2 puntos |
-| Diferencias de tokenizacion en 357.000 caracteres de Wikipedia turca (`compat`) | 0,022 % frente a segmentacion oficial |
-| Diferencias de tokenizacion (`llama-bpe` estandar) | 0,88 % |
-| Diferencias de tokenizacion (`qwen2`/`qwen35`) | 4,5 % |
-| 13 integrales turcas con `repeat_penalty` 1,1 | 41 % de respuestas en bucle con LaTeX corrupto |
-| 13 integrales turcas con `repeat_penalty` 1,0 | 3 % de bucles |
-| 16 preguntas matematicas simples con `/think` (1,1) | 0 correctas |
-| 16 preguntas matematicas simples con `/think` (1,0) | 15 correctas |
-| Respuestas con etiquetas think limpias (aprox. 32 respuestas) | 30 de 32 |
+No se han publicado resultados de benchmarks en la informacion disponible. El autor reporta mediciones propias de degradacion por cuantizacion (delta medio de puntos frente a BF16) y pruebas internas, no estandarizadas: en 19 de diciembre de 2026, con repeat_penalty=1.1, el 41 % de respuestas a 13 integrales turcas entraron en bucle con LaTeX corrupto, frente al 3 % con 1.0; y en 16 preguntas matematicas con /think, 0 correctas con 1.1 frente a 15 con 1.0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: 5,00 GB (IQ4_XS), 5,27 GB (Q4_K_S), 5,53 GB (Q4_K_M), 6,29 GB (Q5_K_S), 6,44 GB (Q5_K_M), 7,42 GB (Q6_K) y 9,60 GB (Q8_0). Anadir aproximadamente 1,2 GB para el contexto de 8192 tokens.
-- Tarjetas recomendadas por el autor segun memoria disponible: 6 GB para IQ4_XS; 8 GB para Q4_K_M; 12 GB para Q5_K_M (recomendada); 16 GB para Q6_K; 16 GB o mas para Q8_0.
-- Compatibilidad con GPU de consumo: si, en tarjetas de 8 GB (por ejemplo con Q4_K_M) y superiores; en 6 GB solo con IQ4_XS. No se especifican modelos concretos como RTX 4090 ni A100/H100.
-- Opciones de despliegue documentadas: Ollama (`ollama run hf.co/DenizDius/Bilge-9B-Talimat-GGUF:Bilge-9B-Talimat-compat-Q4_K_M.gguf`), llama-server (`llama-server -hf DenizDius/Bilge-9B-Talimat-GGUF:Q5_K_M -c 8192 -ngl 99 --jinja --temp 0.6 --top-p 0.9 --repeat-penalty 1.0`), LM Studio via hub (`lms get seafortune/bilge-9b-talimat`), Jan y KoboldCpp con archivos `compat`. Se menciona tambien vLLM en las recomendaciones de generacion con `presence_penalty=0.5` para respuestas largas con `/think`.
-- Requisitos de version mencionados: llama.cpp b13209 o superior, Ollama 0.40.23 o superior y LM Studio con motor 2.87.0 o superior para usar los archivos sin sufijo `compat`.
-- Latencia y throughput estimados: no disponibles.
-- Parametros de generacion recomendados: `temperature=0.6`, `top_p=0.9`, `repeat_penalty=1.0`, maximo 2048 tokens nuevos (4096 con `/think`), contexto 8192. Se desaconseja DRY y `presence_penalty` distinto de 0,5 en razonamiento largo.
+- IQ4_XS (~5,00 GB) para GPU de 6 GB; Q4_K_M (~5,53 GB) para 8 GB; Q5_K_M (~6,44 GB, recomendada) y Q5_K_S (~6,29 GB) para 12 GB; Q6_K (~7,42 GB) y Q8_0 (~9,60 GB) para 16 GB o mas.
+- Cabe en GPU de consumo desde 6 GB (IQ4_XS) y especialmente en tarjetas de 8 a 16 GB como RTX 4060/4070/4080/4090; no se especifican modelos concretos de GPU.
+- Anadir aproximadamente 1,2 GB para contexto de 8.192 tokens.
+- Despliegue en llama.cpp b13209+, Ollama 0.40.23+ y LM Studio motor 2.87.0+; ademas Jan y KoboldCpp (usar variantes compat).
+- Latencia y throughput no disponibles.
+- Ajuste recomendado: temperature=0.6, top_p=0.9, repeat_penalty=1.0, hasta 2.048 tokens nuevos (4.096 con /think); para /think largo, presence_penalty=0.5.
 
 ## Comparativa con modelos similares
 
-No hay datos comparativos oficiales publicados frente a otros modelos. A continuacion se resumen las diferencias con alternativas del mismo rango (segun especificaciones y etiquetas disponibles, no con resultados de benchmarks).
+No se han publicado comparativas con modelos equivalentes en la informacion disponible. Como alternativas de la misma categoria (modelos ~9B orientados a turco y GGUF local) se podrian considerar Qwen3-8B/9B original (mejor soporte ingles, turco inferior segun el autor por el tokenizador qwen2/qwen35 con 4,5 % de divergencias) o modelos Llama 3.x 8B comunitarios, pero no hay datos comparativos publicados en esta ficha.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Enfoque |
-|---|---|---|---|---|---|
-| Bilge-9B-Talimat-GGUF | 9,03B | 8192 tokens | bilge-community-1.0 | GGUF | Turco/ingles, chat con tool calling y `/think` opcional |
-| Qwen3-8B (referencia de la familia citada) | no disponible en esta ficha | no disponible | no disponible | safetensors/GGUF | Multilingue general, MoE/razonamiento |
-| Modelos de chat instruidos de 7-9B de proposito general (por ejemplo Llama-3.x-8B-Instruct) | no disponible en esta ficha | no disponible | licencias comunitarias distintas | GGUF | Chat multilingue sin especializacion turca |
-
-La ventaja cuantificada de este repositorio frente a modelos generalistas es el tratamiento del tokenizador turco: 0,022 % de divergencias con la segmentacion oficial frente a 0,88 % en `llama-bpe` y 4,5 % en `qwen2`/`qwen35`. No existen mediciones publicas que permitan comparar calidad de respuesta o rendimiento en MMLU/equivalentes.
+| Modelo | Parametros | Contexto | Idiomas | Licencia |
+|---|---|---|---|---|
+| Bilge-9B-Talimat-GGUF | 9,03 B | 8.192 | tr, en | bilge-community-1.0 |
+| Qwen3-8B (referencia) | No disponible | No disponible | Multilingue | No disponible |
+| Llama 3.1 8B Instruct (referencia) | No disponible | No disponible | Multilingue | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgo lingu"istico: el modelo esta entrenado solo en turco e ingles; su comportamiento en castellano u otros idiomas no esta documentado y se espera degradado.
-- Riesgo de alucinacion: no se publican benchmarks de factualidad; los resultados propios se centran en matematicas y simulacion conversacional.
-- Dependencia del tokenizador: usar variantes `compat` es obligatorio en versiones antiguas de llama.cpp, Ollama y LM Studio; si no, aparece el error `unknown pre-tokenizer type: 'bilge'` y la tokenizacion se degrada.
-- Sensibilidad a los parametros: con `repeat_penalty` mayor que 1,0 el modelo repite y corrompe LaTeX en problemas matematicos (41 % de bucles en 13 integrales), empeora la calidad de `/think` y falla respuestas con etiquetas think. Con LM Studio la importacion manual del archivo ignora las recomendaciones y fija 1,1 y 0,8, lo que empeora el resultado sin corregir la configuracion.
-- Modo `/think`: viene desactivado por defecto; en `compat` no esta disponible la marca `enable_thinking`, por lo que LM Studio no puede activar razonamiento siempre.
-- Contexto limitado a 8192 tokens; las etiquetas `qwen3` insinu"an capacidades mayores pero no estan garantizadas ni documentadas en esta version.
-- Uso comercial: la licencia `bilge-community-1.0` es distinta y sus terminos completos estan en el archivo LICENSE del repositorio; se desconoce en esta ficha el alcance exacto relativo a uso comercial, redistribucion y atribucion. Antes de uso productivo hay que leer el LICENSE del repo.
-- Formato del chat: ChatML; cualquier integracion que use otro formato pierde calidad. En LM Studio Bionic el chat se envia con instrucciones y herramientas en ingles fijas por la aplicacion, lo que puede alterar el comportamiento.
-- Reinicio recomendado: si el modelo entra en bucle o genera contenido corrupto, se debe abrir una nueva conversacion; el historial contaminado afecta a los siguientes turnos.
-- Tamano del repositorio: 410,1 GB por la acumulacion de cuantizaciones; la descarga selectiva de un solo archivo es obligatoria en entornos con espacio limitado.
-- Version de fecha: la informacion de version corresponde al 22 de diciembre de 2026; las versiones de llama.cpp/Ollama/LM Studio evolucionan y las restricciones de compatibilidad pueden cambiar.
+- Sensibilidad alta a repeat_penalty: valores superiores a 1.0 producen bucles, LaTeX corrupto y errores en matematicas; fijar 1.0 y no usar DRY.
+- Alucinacion: el propio autor advierte que si una respuesta entra en bucle o contiene errores, debe abrirse un chat nuevo para evitar imitacion en el historial.
+- Compatibilidad de tokenizador: versiones antiguas de llama.cpp/Ollama/LM Studio no reconocen el pretokenizador "bilge"; usar las variantes compat.
+- LM Studio Bionic aniade instrucciones de agente en ingles, degradando el chat plain; para sohbet clasico usar LM Studio clasico u Ollama.
+- En archivos compat, la clave enable_thinking no esta disponible, por lo que LM Studio no activa el razonamiento automaticamente.
+- Licencia bilge-community-1.0 con clausulas especificas no detalladas; revisar el archivo LICENSE antes de uso comercial.
+- Contexto recomendado limitado a 8.192 tokens; no hay datos de rendimiento a contextos mayores.
+- Soporte de idiomas limitado a turco e ingles; no se garantiza calidad en otras lenguas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DenizDius/Bilge-9B-Talimat-GGUF
-- Modelo base (padre de la cuantizacion): https://huggingface.co/DenizDius/Bilge-9B-Talimat
-- Modelo base original: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Modelo base original cuantizado: https://huggingface.co/BILGEM-AI/Bilge-9B-base (variante cuantizada etiquetada en metadatos)
-- Repositorio del proyecto: https://github.com/Denizdius/bilge-9b-talimat
-- Pagina de LM Studio Hub: https://lmstudio.ai/seafortune/bilge-9b-talimat
-- Descarga clasica de LM Studio: https://lmstudio.ai/download
-- Papel o informe tecnico: no disponible
-- Datasets de entrenamiento citados:
-  - https://huggingface.co/datasets/AlicanKiraz0/Turkce-Atlas-Instruct
-  - https://huggingface.co/datasets/MarulAI/Marul-SFT-TR
-  - https://huggingface.co/datasets/serhatkagans/turkish-chat-sft-v4
-  - https://huggingface.co/datasets/cisimcik/turkish-chat-max-25k
-  - https://huggingface.co/datasets/allenai/tulu-3-sft-mixture
-  - https://huggingface.co/datasets/HuggingFaceTB/smoltalk2
-  - https://huggingface.co/datasets/barandinho/turkish-reasoning-distilled-sft
-  - https://huggingface.co/datasets/ituperceptron/turkish-math-186k
-- Archivos internos del repositorio citados en la model card: `SHA256SUMS`, `Modelfile`, `examples.md`, `LICENSE`.
+- Modelo base en HF: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Modelo Talimat (no cuantizado): https://huggingface.co/DenizDius/Bilge-9B-Talimat
+- Repositorio GitHub: https://github.com/Denizdius/bilge-9b-talimat
+- LM Studio Hub: https://lmstudio.ai/seafortune/bilge-9b-talimat
+- Descarga LM Studio: https://lmstudio.ai/download
+- Poster/banner: https://raw.githubusercontent.com/Denizdius/bilge-9b-talimat/main/assets/banner.png

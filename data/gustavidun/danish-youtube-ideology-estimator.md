@@ -2,83 +2,93 @@
 
 ## Resumen
 
-`danish-youtube-ideology-estimator` es un modelo publicado por el usuario `gustavidun` en Hugging Face el 25 de diciembre de 2026. Por su identificador, el propósito declarado es estimar la ideología política de contenido de YouTube en danés, presumiblemente a partir de transcripciones o metadatos de vídeos. No obstante, la model card publicada se limita a la declaración de licencia MIT y no incluye ninguna descripción funcional, arquitectura ni datos de entrenamiento.
+`danish-youtube-ideology-estimator` es un modelo bi-encoder derivado de `BAAI/bge-m3` que estima la posicion ideologica de videos de YouTube en danes a lo largo de tres ejes continuos: Overall (izquierda/derecha), Economic (redistribucion/mercado libre) y GAL-TAN (verde-alternativo-libertario/tradicional-autoritario-nacionalista). Lo desarrolla el usuario de Hugging Face `gustavidun` y se distribuye bajo licencia MIT con 567.754.752 parametros y un tamano de repositorio de 2,3 GB.
 
-El repositorio no registra descargas ni "likes" en el momento de la consulta, y no declara pipeline, idiomas soportados ni formato de pesos. Se trata, por tanto, de un artefacto sin documentación técnica verificable, lo que impide evaluar su calidad, su tamaño o su comportamiento real.
+El problema que resuelve es la clasificacion ideologica a gran escala de contenido audiovisual en danes, un idioma con recursos limitados. En lugar de etiquetas discretas, el modelo puntua cada video con valores continuos mediante una cabeza de ranking entrenada con perdida de pares Bradley-Terry (RankNet). Los datos de entrenamiento consisten en 177.264 pares de comparaciones generados por destilacion de `GLM-5.3-Flash` sobre 39.769 videos unicos de YouTube en danes.
 
-Su relevancia actual es limitada desde el punto de vista técnico: resulta útil únicamente como referencia de un experimento incipiente o como punto de partida para quien quiera reproducir una tarea de clasificación ideológica multilingüe, pero no es un modelo apto para producción sin una auditoría previa del autor y de los pesos.
+Es relevante ahora porque combina tres tendencias activas: destilacion de jueces LLM para crear datos de preferencia, fine-tuning de encoders multilingues (bge-m3) con perdidas de ranking, y analisis computacional de opinion politica en idiomas no ingleses con un coste de inferencia mucho menor que el de un LLM juez.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (el nombre sugiere danés) |
+| Arquitectura | Transformer bi-encoder (base BAAI/bge-m3, XLM-RoBERTa) con cabeza multi-tarea de ranking |
+| Parametros totales | 567.754.752 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens (max_seq_length) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documenta GGUF ni cuantizaciones) |
+| Idiomas soportados | danes (`da`) segun metadatos |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card ni en los metadatos del repositorio. No consta si se trata de un transformer encoder para clasificación, de un modelo generativo ajustado con instrucciones, de un clasificador basado en embeddings o de un pipeline completo que combine un modelo de reconocimiento automático del habla con un clasificador. Tampoco se especifica si es un modelo denso o de mezcla de expertos.
+El modelo parte de `BAAI/bge-m3`, un encoder multilingue tipo XLM-RoBERTa con `max_seq_length = 1024`. Sobre el se anade una cabeza multi-tarea que puntua cada video en tres dimensiones: `overall_ranked_task`, `economic_ranked_task` y `galtan_ranked_task`. La entrada se formatea durante el entrenamiento con los campos `Channel`, `Channel Description`, `Title`, `Description` y `Tags`, y la API `model.estimate(...)` acepta directamente esos metadatos sin formateo manual.
 
-Respecto al entrenamiento, no hay datos sobre el volumen de tokens, la composición del corpus (canales de YouTube, periodo temporal, criterios de etiquetado ideológico), la existencia de ajuste supervisado, RLHF o DPO, ni sobre validación humana de las etiquetas. Toda esta información se considera no disponible.
+El entrenamiento usa perdida logistica por pares (Bradley-Terry / RankNet) con objetivos suaves de confianza del profesor y regularizacion L2 sobre los scores (`1e-3`), muestreando en round-robin las tres tareas. Los datos provienen de 177.264 pares generados por `GLM-5.3-Flash` sobre 39.769 videos de YouTube en danes, con separacion video-level 90/10 y exclusion de todos los IDs de validacion humana. Hiperparametros: 1 epoca, batch efectivo 128 (64 x 2 de acumulacion de gradientes), `lr = 5e-5` con 5% de warmup, `bf16` y `adamw_torch_fused`. El codigo se publica en el repositorio `gustavidun/youtube-ideology-classifier`.
 
 ## Capacidades
 
-- Estimación de orientación ideológica de contenido en danés (inferida del nombre del repositorio; no documentada en la model card).
-- Generación de texto: no confirmada.
-- Razonamiento, matemáticas y código: no confirmadas.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; el identificador sugiere un alcance restringido al danés.
-- Capacidades de visión, audio o pensamiento extendido: no disponibles.
+- Puntuacion continua de ideologia politica en tres ejes independientes (Overall, Economic, GAL-TAN).
+- Clasificacion y ranking por pares de videos de YouTube en danes a partir de metadatos (canal, descripcion del canal, titulo, descripcion y etiquetas).
+- Inferencia por lotes mediante `model.estimate(tokenizer, videos=[...])`.
+- Modelo bi-encoder: permite precomputar embeddings y comparar video-video o video-perfil ideologico.
+- Soporte de `trust_remote_code=True` con `AutoModel`, con logica de estimacion personalizada embebida en el repositorio.
+- No se documentan capacidades de generacion de texto, tool calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Análisis exploratorio de polarización en YouTube danés: se podría aplicar el modelo a transcripciones de canales políticos para obtener una puntuación ideológica agregada por canal, siempre que el autor documente el rango de salida y las métricas de validación. Adecuado solo tras auditar el repositorio.
-- Investigación académica en comunicación política: uso como clasificador de referencia en estudios comparados sobre discurso en plataformas, con la cautela de que no hay benchmarks publicados ni acuerdo interanotadores.
-- Monitorización de campañas electorales: seguimiento de la evolución de la orientación ideológica de vídeos publicados por un conjunto de canales durante un periodo electoral, requiriendo validación manual de una muestra.
-- Filtrado y curación de datasets: etiquetado previo de grandes volúmenes de transcripciones para construir subconjuntos equilibrados ideológicamente antes de entrenar otros modelos.
-- Análisis de recomendaciones: combinación con registros de impresiones para estudiar si la exposición a contenido ideológicamente extremo varía según el perfil del usuario.
-- Prototipado de paneles de transparencia: integración en una herramienta interna que muestre a periodistas la orientación estimada de una muestra de vídeos, con avisos explícitos de que la salida es una estimación automatizada y no un juicio editorial.
+- Analisis computacional de opinion politica: puntuar lotes de videos de YouTube daneses en los tres ejes para construir series temporales de polarizacion por canal o tema. El encoder de 567 M de parametros permite procesar decenas de miles de videos a bajo coste frente a usar un LLM juez.
+- Moderacion y recomendacion editorial: ordenar contenido por posicion ideologica estimada para politicas de diversidad de puntos de vista o para etiquetar contenido en plataformas y agregadores.
+- Investigacion en ciencias sociales: construir datasets etiquetados de forma continua en un idioma con recursos limitados (danes) y usar los scores como variables dependientes en estudios longitudinales.
+- Deteccion de derivas ideologicas de canales: al comparar los scores de videos publicados en distintos periodos se detectan cambios en el discurso economico o GAL-TAN de un canal.
+- Filtrado y busqueda semantica ideologica: dado un perfil ideologico objetivo, ordenar un corpus por cercania en el espacio de los tres ejes para sistemas de recomendacion o recuperacion de contenido.
+- Validacion humana asistida: priorizar pares de videos de frontera (cerca de la decision del profesor) para revision humana y construir conjuntos de gold standard con menos anotaciones.
+- Analisis comparativo de marcos economicos y culturales: disociar el eje economico del GAL-TAN permite estudiar combinaciones que un clasificador binario izquierda/derecha no captura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Precision por pares (con intervalos de confianza bootstrap al 95%) sobre videos de YouTube daneses no vistos en entrenamiento:
+
+| Dimension | Validacion humana (542 pares) | Test del profesor (2.244 pares) |
+|---|---:|---:|
+| GAL-TAN | 79,34% [76,20; 82,47] | 80,97% [79,37; 82,58] |
+| Overall | 77,31% [73,99; 81,00] | 86,19% [84,67; 87,61] |
+| Economic | 74,35% [70,85; 77,86] | 83,91% [82,35; 85,43] |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamaño del modelo.
-- GPU recomendadas: no disponibles.
-- Viabilidad en GPU de consumo: no determinable sin conocer los parámetros.
-- Opciones de despliegue: no se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI; tampoco se indica el formato de pesos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en `bf16`: aproximadamente 1,1 GB solo de pesos, mas activaciones y tokenizacion; con longitud de contexto de 1024 tokens, un presupuesto practico de 2-4 GB por lote pequeno.
+- Cabe con holgura en GPU de consumo como RTX 3060 (6 GB), RTX 4060 (8 GB) y RTX 4090 (24 GB); tambien en CPU para lotes pequenos, con mayor latencia.
+- GPU recomendadas: RTX 4090 o A100/H100 para procesar lotes grandes a alta velocidad; cualquier GPU consumer de 6 GB o mas es suficiente para inferencia.
+- Opciones de despliegue: `transformers` con `AutoModel` y `trust_remote_code=True`; al ser un `sentence-transformers`-compatible, puede integrarse en pipelines de embeddings de `sentence-transformers`; no se documenta soporte de GGUF, Ollama, vLLM ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| gustavidun/danish-youtube-ideology-estimator | no disponible | no disponible | no disponible | MIT | Hugging Face, 0 descargas |
-| Modelos de clasificación política multilingüe publicados en Hugging Face | no disponible | no disponible | no disponible | variable | no disponible |
-| Modelos de reconocimiento de habla en danés (para el paso previo de transcripción) | no disponible | no disponible | no disponible | variable | no disponible |
+| Modelo | Parametros | Contexto | Tarea | Licencia |
+|---|---:|---:|---|---|
+| gustavidun/danish-youtube-ideology-estimator | 567.754.752 | 1024 | Puntuacion ideologica continua en danes | MIT |
+| BAAI/bge-m3 (modelo base) | ~568 M | hasta 8192 en su configuracion original | Embeddings multilingues generales | MIT |
+| No disponible | - | - | - | - |
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas.
+El autor no documenta comparativas con otros clasificadores ideologicos o modelos especificos de danes; los unicos los datos comparativos son frente al profesor `GLM-5.3-Flash` en las metricas de precision por pares mostradas arriba.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay arquitectura, tamaño, datos de entrenamiento ni métricas publicadas, por lo que no es posible verificar su funcionamiento.
-- Riesgo elevado de alucinación o de etiquetado erróneo: al no existir validación documentada, las puntuaciones ideológicas pueden ser arbitrarias.
-- Sesgos desconocidos: el etiquetado ideológico depende de la definición de referencia del autor y del corpus utilizado, ambos no publicados; puede reproducir sesgos de anotación o de selección de canales.
-- Limitación idiomática probable: el identificador sugiere uso exclusivo en danés; no hay declaración de idiomas soportados.
-- Restricciones de licencia: la licencia MIT permite uso comercial y modificación, pero no exime de la necesidad de auditar los pesos y los datos subyacentes por posibles derechos de terceros sobre transcripciones de YouTube.
-- Caveat para producción: con 0 descargas y 0 "likes", el repositorio no muestra evidencia de uso ni de mantenimiento; se recomienda no desplegarlo en entornos productivos sin una evaluación independiente.
-- Riesgo reputacional y legal: emitir juicios ideológicos automatizados sobre personas o medios puede tener implicaciones legales y éticas; cualquier aplicación debería incluir revisión humana y avisos claros.
+- Los scores derivan de etiquetas generadas por `GLM-5.3-Flash`, por lo que heredan sus sesgos y errores: la precision sobre el test del profesor (83-86%) no equivale a precision frente a un gold standard humano (74-79%).
+- Riesgo de alucinacion y sobreconfianza: aunque la tarea es de ranking, el modelo puede asignar valores extremos a videos con metadatos pobres o ambiguos.
+- Dependencia de los metadatos: si faltan titulo, descripcion, etiquetas o descripcion del canal, la puntuacion puede degradarse.
+- Cobertura idiomatica limitada al danes; su uso fuera de ese idioma no esta validado.
+- Licencia MIT permisiva para uso comercial, pero sin garantias de idoneidad ni soporte del autor.
+- `trust_remote_code=True` implica ejecutar codigo del repositorio; conviene revisarlo antes de desplegar en produccion.
+- Los ejes son definiciones operativas del modelo, no verdades absolutas sobre la ideologia de los autores o personas.
+- El modelo no genera texto ni responde preguntas; es unicamente un estimador de scores.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/gustavidun/danish-youtube-ideology-estimator
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Hugging Face: https://huggingface.co/gustavidun/danish-youtube-ideology-estimator
+- Modelo base: https://huggingface.co/BAAI/bge-m3
+- Repositorio de codigo: https://github.com/gustavidun/youtube-ideology-classifier

@@ -1,109 +1,93 @@
 # mlboydaisuke/gemma-3-4b-it-CoreAI-official
 
 ## Resumen
+Gemma 3 4B IT CoreAI Official es una exportación preconvertida del modelo google/gemma-3-4b-it al formato .aimodel de Apple Core AI, el runtime de inferencia en dispositivo que sustituye a Core ML en iOS 27 y macOS 27. La publica el usuario mlboydaisuke a partir de la receta oficial no modificada de apple/coreai-models, de modo que el artefacto es una build reproducible con hashes publicados.
 
-Gemma 3 4B IT — Core AI official es la exportación preconvertida del modelo Gemma 3 4B IT de Google al formato `.aimodel` de Core AI, el runtime de aprendizaje automático en dispositivo de Apple que sustituye a Core ML en iOS 27 y macOS 27. El artefacto lo publica el usuario mlboydaisuke a partir de la receta de exportación oficial del repositorio apple/coreai-models, sin modificaciones, e incluye hashes y entorno de conversión verificables.
+El modelo base es un transformer de 4.000 millones de parámetros ajustado para instrucciones (IT), convertido en esta versión con cuantización int4 y cómputo en bfloat16 para ejecutarse en GPU o Neural Engine de silicio de Apple. Resuelve la necesidad de desplegar un LLM de tamaño medio de forma local y offline en macOS sin depender de la nube, algo relevante ahora que Core AI permite exportar modelos de PyTorch con coreai-torch y ejecutarlos con rendimiento medido de 141,5 tok/s en decodificación sobre un M4 Max.
 
-El interés de esta ficha no reside en el modelo base —Gemma 3 4B IT, un transformer denso de 4.000 millones de parámetros con ventana de contexto de 128.000 tokens— sino en el empaquetado: un bundle int4 con cómputo en bfloat16 que se ejecuta sobre la GPU o el Neural Engine de los chips Apple Silicon. Según las mediciones publicadas, decodifica a 141,5 tokens por segundo en un M4 Max con un consumo pico de memoria de 4,5 GB.
-
-Es relevante ahora porque Core AI acaba de aparecer en las betas de macOS 27 e iOS 27, y los artefactos `.aimodel` no son reproducibles de forma determinista: la misma receta de exportación produjo un binario 2,2 veces más lento al cruzar la frontera entre macOS 26 y macOS 27 beta. Disponer de bundles alojados con hashes públicos permite trabajar con una base reproducible mientras el ecosistema de herramientas madura.
+El repositorio ocupa 4,4 GB y la descarga en Mac se cifra en unos 2.223 MB. La ficha se centra en la versión Core AI; para las especificaciones originales del modelo base (contexto, idiomas, licencia Gemma) se remite a google/gemma-3-4b-it.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Gemma 3), exportado a bundle `.aimodel` de Core AI |
-| Parametros totales | 4.000 millones (modelo base Gemma 3 4B IT) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Gemma 3 4B IT soporta 128.000 tokens) |
-| Tipos de cuantizacion | int4 con computo en bfloat16 (unico bundle publicado: `macos/`) |
+| Arquitectura | Transformer (base: google/gemma-3-4b-it) |
+| Parametros totales | 4B (modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no indicada en la información proporcionada; consultar el modelo base) |
+| Tipos de cuantizacion | int4 con cómputo en bfloat16 (bundle macos/) |
 | Idiomas soportados | no disponible |
-| Licencia | Gemma (terminos de uso de Google) |
-| Formato de pesos | `.aimodel` (bundle de Core AI con `main.mlirb` como artefacto principal) |
-| Tamano del repositorio | 4,4 GB |
-| Tamano de descarga en primera ejecucion | ~2.223 MB en Mac |
-| SHA-256 de `main.mlirb` | `68b103aa2994ed50b9bb14f32bd9f746afc7eebae4b65d28c913a72dbd5fce91` |
-| Entorno de exportacion | macOS 27.0 beta (26A5353q), Xcode 27.0 (27A5194q), coreai-core 1.0.0b1, coreai-torch 0.4.0, coreai-opt 0.2.0, torch 2.9.0, apple/coreai-models @ b1cb71b |
+| Licencia | gemma |
+| Formato de pesos | .aimodel (bundle Apple Core AI con main.mlirb); exportado desde PyTorch con coreai-torch |
 
 ## Arquitectura y entrenamiento
+La arquitectura subyacente es la de Gemma 3 4B IT, un transformer de 4.000 millones de parámetros ajustado para instrucciones por Google. Esta ficha no proporciona datos sobre el entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO), por lo que esos detalles deben consultarse en la model card original de google/gemma-3-4b-it.
 
-El modelo subyacente es Gemma 3 4B IT, un transformer denso de Google con 4.000 millones de parámetros afinado para instrucciones. La model card de este repositorio no documenta el entrenamiento del modelo base: no hay datos sobre número de tokens, composición del dataset ni si se emplearon RLHF o DPO. Toda esa información corresponde a la model card original de google/gemma-3-4b-it, no incluida en la información proporcionada.
-
-La contribución técnica de este artefacto es la cadena de exportación. Los modelos PyTorch se convierten con `coreai-torch` —para LLM, mediante `coreai.llm.export`— en bundles `.aimodel` que el runtime de Apple ejecuta sobre GPU o Neural Engine. El bundle publicado se generó con el preset de registro `gemma3-4b-it` en bfloat16 y cuantización int4. La model card advierte de que un `.aimodel` es un artefacto de compilación y no una función pura de la receta: la misma orden de exportación produjo un binario 2,2 veces más lento entre macOS 26 y macOS 27 beta, de ahí que se distribuyan artefactos alojados con hashes en lugar de solo instrucciones de conversión. La conversión requiere un Mac con mucha RAM (la exportación del modelo de 20B se hizo en una máquina de 128 GB); la ejecución solo necesita memoria suficiente para mapear el artefacto.
+La innovación de esta versión reside en el proceso de conversión: Apple Core AI es el runtime de ML en dispositivo de iOS 27 y macOS 27, sucesor de Core ML, y los modelos PyTorch se exportan con coreai-torch mediante coreai.llm.export a bundles .aimodel que se ejecutan en GPU o Neural Engine. El bundle macos/ es dinámico, int4 con cómputo bf16, y su artefacto principal main.mlirb tiene el hash SHA-256 600024be98c68be92499644d38afde87652bfbeeb900c2e1d37138c00f086869. El entorno de exportación documentado es macOS 27.0 beta (26A5353q), Xcode 27.0 (27A5194q), coreai-core 1.0.0b1 (metadata.json indica 1.0.0b2), coreai-torch 0.4.0, coreai-opt 0.2.0, torch 2.9.0 y apple/coreai-models en el commit b1cb71b.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno: el `ChatSession` de CoreAIKit conserva el historial y `streamResponse(to:)` emite tokens conforme se decodifican.
-- Modo instruct/chat heredado de Gemma 3 4B IT; el bundle se invoca con prompts de chat a través del runner oficial `llm-runner`.
-- Resumen y operaciones de tarea de alto nivel mediante la API `CoreAI.summarize(text, options: .model("gemma-3-4b-it"))` de CoreAIOps.
-- Ejecución totalmente en dispositivo y sin conexión una vez descargado el bundle (~2.223 MB en Mac), lo que permite escenarios offline.
-- Integración en apps Swift mediante SPM (producto CoreAIKit, versión exacta 0.8.0), sin Info.plist ni entitlements adicionales en macOS.
-- Ejecución headless para agentes y automatización mediante el CLI `chat-cli` en macOS.
-- Capacidades de tool calling, agentes, visión, audio o modo de razonamiento extendido: no disponible en la información proporcionada para este bundle.
+- Generación de texto conversacional e instrucciones (modelo IT) ejecutándose completamente en dispositivo.
+- Funciones de resumen y otras tareas mediante CoreAIOps, por ejemplo CoreAI.summarize con el modelo gemma-3-4b-it.
+- Diálogo multiturno con ChatSession, que mantiene el historial y permite streaming de tokens.
+- Ejecución offline y sin peticiones a la nube, tanto en app con GUI como en modo agente o headless con chat-cli.
+- No se ha documentado en la información proporcionada soporte específico de tool calling, visión o modo thinking para esta exportación.
 
 ## Casos de uso
-
-- Asistentes conversacionales integrados en apps macOS: el bundle se carga desde la caché local tras la primera descarga y responde en dispositivo con 141,5 tok/s de decodificación en M4 Max, suficiente para una experiencia de chat fluida sin llamadas a red.
-- Procesamiento de texto confidencial sin salida a la nube: al ejecutarse íntegramente sobre GPU o Neural Engine locales, es adecuado para resumir documentos o correos que no pueden enviarse a un proveedor externo.
-- Funciones de resumen dentro de apps iOS 27 y macOS 27: la API `CoreAI.summarize` de CoreAIOps permite añadir resumen de texto con una sola línea de Swift, sin gestionar sesiones ni plomería de modelo.
-- Automatización headless y pipelines de agentes en macOS: el CLI `chat-cli --model gemma-3-4b-it --prompt ...` permite invocar el modelo desde scripts y flujos de trabajo por lotes.
-- Prototipado de funciones de IA en dispositivo para equipos Swift: el ChatDemo de CoreAIKit 0.8.0 sirve como referencia ejecutable y el código de `QuickStart.swift` se puede copiar directamente en una app.
-- Evaluación comparativa de runtimes en Apple Silicon: al estar medido con el protocolo oficial `llm-benchmark` (512p/1024g, greedy) y con hashes publicados, sirve como referencia reproducible frente a MLX u otras pilas de inferencia local.
-- Desarrollo de demos offline para ferias o entornos sin conectividad: el modelo se descarga una vez y después funciona desde la caché de Application Support.
+- Asistentes conversacionales locales en macOS: con ChatSession se mantiene el historial entre turnos y se genera la respuesta en el dispositivo, lo que encaja en apps que no pueden enviar datos a servidores externos.
+- Resumen de documentos sin conexión: la operación CoreAI.summarize permite resumir texto localmente en pocas líneas de código, adecuada para procesar contenido sensible que no debe salir del equipo.
+- Agentes headless en pipelines de macOS: chat-cli permite lanzar el modelo desde scripts de terminal en modo release, útil para automatizar tareas de línea de comandos.
+- Prototipado rápido de apps Swift con IA: CoreAIKit 0.8.0 y el ejemplo ChatDemo permiten integrar el modelo con SPM y una única función QuickStart.swift, sin gestión manual de sesiones.
+- Procesamiento por lotes en Apple Silicon: sus 141,5 tok/s de decodificación en M4 Max y una carga en caliente de 0,32 s lo hacen apropiado para tareas repetidas donde la latencia inicial importa.
+- Despliegue en dispositivos sin conexión fiable: al ser un bundle que se descarga una vez (~2.223 MB) y se carga desde caché local, resulta apto para entornos con red intermitente.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas en la model card con el benchmark oficial de Apple (`llm-benchmark`, decodificación greedy, protocolo 512p/1024g):
+Mediciones de Apple con llm-benchmark oficial (decodificación greedy, protocolo 512p/1024g):
 
-| Bundle | Dispositivo | Decode (tok/s) | Prefill | Carga en caliente | RSS pico |
+| Bundle | Protocolo | Decode tok/s | Prefill | Carga (en caliente) | RSS pico |
 |---|---|---:|---:|---:|---:|
-| `macos/` | M4 Max | 141,5 | 1.669 | 0,32 s | 4,5 GB |
+| macos | M4 Max, 512p/1024g | 141,5 | 1.669 | 0,32 s | 4,5 GB |
 
-Dato de contexto adicional de la model card: Qwen3-8B en 4 bits decodifica a 94 tok/s en GPU de M4 Max con Core AI, frente a 90 tok/s con MLX bajo el mismo protocolo (macOS 27 beta 26A5353q, 2026-06-11).
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Nota: las velocidades se midieron en junio de 2026 sobre archivos anteriores; los hashes SHA-256 publicados corresponden a los archivos actuales. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible para esta exportación.
 
 ## Requisitos de hardware
-
-- VRAM/memoria unificada: el bundle ocupa ~2.223 MB en descarga y registra un RSS pico de 4,5 GB durante la ejecución en M4 Max; se recomienda al menos 8 GB de memoria unificada para dejar margen al sistema.
-- GPU recomendadas: Apple Silicon con GPU o Neural Engine compatibles con Core AI (macOS 27 / iOS 27). La medición publicada corresponde a un M4 Max.
-- Cabe en equipos de consumo: sí, en Macs con Apple Silicon; no está pensado para GPUs NVIDIA ni AMD, ya que el runtime es exclusivo de Apple.
-- Despliegue: Core AI (runtime del sistema), CoreAIKit 0.8.0 vía SPM, runner oficial `llm-runner` y `llm-benchmark` desde un checkout de coreai-models, o ChatDemo (GUI y CLI). No hay soporte de vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: 141,5 tok/s de decodificación y 1.669 tok/s de prefill en M4 Max; carga en caliente de 0,32 s. Compilar en Release: en Debug el trabajo por token en host es aproximadamente 3 veces más lento.
-- La conversión (no la ejecución) requiere un Mac con gran cantidad de RAM; la exportación del modelo de 20B se realizó en una máquina de 128 GB.
+- VRAM equivalente: bundle int4 dinámico; en M4 Max el uso pico de memoria (RSS) medido es de 4,5 GB.
+- GPU recomendadas: chips de Apple Silicon con Core AI en iOS 27/macOS 27; la medición de referencia es M4 Max.
+- Ejecución en GPU o Neural Engine según el bundle .aimodel; no se documenta compatibilidad con GPU no Apple.
+- Despliegue mediante Apple Core AI en macOS 27 beta / iOS 27, Xcode 27 (27A5194q; la guía indica build 27A266a) y CoreAIKit 0.8.0 con Swift Package Manager.
+- Rendimiento medido en M4 Max: 141,5 tok/s en decodificación, prefill 1.669 y carga en caliente de 0,32 s; en Debug los cálculos por token son aproximadamente tres veces más lentos, por lo que se recomienda medir en Release.
+- Requiere un Mac con RAM suficiente para mapear el artefacto; la conversión original requiere un Mac de RAM grande, motivo por el que se distribuyen bundles preconvertidos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma 3 4B IT — Core AI (este) | 4.000 M | no disponible en la ficha | `.aimodel` / Core AI (Apple) | Gemma | Hugging Face, 92 descargas |
-| Gemma 3 4B IT (google) | 4.000 M | 128.000 tokens (modelo base) | safetensors / PyTorch, transformers | Gemma | Hugging Face oficial |
-| Qwen3-8B 4-bit en Core AI | 8.000 M | no disponible | `.aimodel` / Core AI | no disponible | Referenciado en la model card, 94 tok/s en M4 Max |
-| Qwen3-8B 4-bit en MLX | 8.000 M | no disponible | MLX | no disponible | Referenciado en la model card, 90 tok/s en M4 Max |
+| gemma-3-4b-it-CoreAI-official | 4B | no disponible | 141,5 tok/s decode, prefill 1.669 (M4 Max, 512p/1024g) | gemma | HF, bundle macOS |
+| Qwen3-8B 4-bit (Core AI) | 8B | no disponible | 94 tok/s decode en M4 Max GPU | no disponible | referencia de la model card |
+| Qwen3-8B 4-bit (MLX) | 8B | no disponible | 90 tok/s decode en el mismo protocolo | no disponible | referencia de la model card |
+| google/gemma-3-4b-it (original) | 4B | consultar modelo base | no disponible en la información proporcionada | gemma | HF |
 
-La comparación relevante es de runtime más que de calidad: este bundle ofrece el modelo de 4B de Google en el runtime nativo de Apple, mientras que las alternativas de la misma categoría en Apple Silicon pasan por MLX o por llama.cpp. No hay datos de calidad comparada en la información disponible.
+La comparación con Qwen3-8B proviene del benchmark apple-silicon-llm-bench citado en la model card (macOS 27 beta 26A5353q, 2026-06-11).
 
 ## Limitaciones y advertencias
-
-- Artefacto no reproducible de forma determinista: la model card documenta que la misma receta de exportación generó un binario 2,2 veces más lento al cambiar de versión de macOS; conviene fijar el hash `68b103aa...` y no regenerar el bundle salvo necesidad.
-- Dependencia de versiones muy concretas: macOS 27.0 beta (26A5353q), Xcode 27.0 (27A5194q) y CoreAIKit exactamente 0.8.0. Fuera de ese entorno, el comportamiento y el rendimiento no están garantizados.
-- Exclusivo de Apple Silicon y de las versiones de sistema indicadas; no es desplegable en Linux, Windows ni GPUs NVIDIA.
-- Solo se publica un bundle para macOS; no hay variante para iOS en la información disponible, pese a que el runtime lo soporta.
-- Licencia Gemma: el uso comercial está sujeto a los términos de uso de Gemma de Google, que imponen obligaciones de atribución y restricciones de uso aceptable; conviene revisarlos antes de distribuir una app.
-- Sesgos y riesgo de alucinación del modelo base: no documentados en esta ficha; son los propios de Gemma 3 4B IT y deben evaluarse con la model card original de Google.
-- Idiomas soportados no declarados en este repositorio; la cobertura multilingüe debe verificarse contra el modelo base.
-- El repositorio tiene 92 descargas y 0 likes, sin fila en el leaderboard DeviceMark: no hay validación independiente de la comunidad sobre este artefacto concreto.
-- La primera ejecución descarga ~2.223 MB; en entornos con red restringida hay que preaprovisionar la caché de Application Support.
+- Modelo base de 4B: tiene la capacidad y el riesgo de alucinación habituales en este rango de tamaño; conviene validar las salidas en producción.
+- Sesgos y composición de datos: no se ha documentado información específica en la información proporcionada; remitirse a la model card de google/gemma-3-4b-it.
+- Idiomas soportados: no disponible en esta ficha; hay que verificar la cobertura idiomática del modelo base.
+- Longitud de contexto: no disponible en esta ficha; confirmarla en el modelo base antes de diseñar flujos con contexto largo.
+- Licencia gemma: existen términos de uso de Google asociados, por lo que debe revisarse su compatibilidad con el uso comercial previsto.
+- Dependencia de plataforma: el bundle .aimodel requiere Core AI en iOS 27/macOS 27 y silicio de Apple; no es portable a CUDA, vLLM ni llama.cpp.
+- La exportación no es determinista entre versiones del sistema (los artefactos y hashes son la referencia reproducible); las velocidades citadas corresponden a archivos anteriores a los hashes actuales.
+- En compilación Debug el rendimiento es aproximadamente tres veces peor por el trabajo en host por token; medir siempre en Release.
+- El modelo no tiene fila en DeviceMark, por lo que no hay una entrada contrastada en el ranking de LLM en dispositivo.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/gemma-3-4b-it-CoreAI-official
-- Modelo base: https://huggingface.co/google/gemma-3-4b-it
-- Repositorio oficial de recetas de exportación de Apple: https://github.com/apple/coreai-models
-- CoreAIKit 0.8.0: https://github.com/john-rocky/coreai-kit
-- ChatDemo (GUI y CLI): https://github.com/john-rocky/coreai-kit/tree/0.8.0/Examples/ChatDemo
+- Hugging Face: https://huggingface.co/mlboydaisuke/gemma-3-4b-it-CoreAI-official
+- Repositorio oficial de recetas de exportación: https://github.com/apple/coreai-models
+- CoreAIKit 0.8.0: https://github.com/john-rocky/coreai-kit/tree/0.8.0
+- Ejemplo ChatDemo: https://github.com/john-rocky/coreai-kit/tree/0.8.0/Examples/ChatDemo
 - QuickStart.swift: https://github.com/john-rocky/coreai-kit/blob/0.8.0/Examples/ChatDemo/Sources/QuickStart.swift
-- Cookbook de operaciones: https://github.com/john-rocky/coreai-kit/blob/0.8.0/docs/COOKBOOK.md
-- Benchmark de LLM en Apple Silicon: https://github.com/john-rocky/apple-silicon-llm-bench
-- Metodología de exportación de Core AI: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/methodology/coreai-export-lowering.md
+- Cookbook de CoreAIKit: https://github.com/john-rocky/coreai-kit/blob/0.8.0/docs/COOKBOOK.md
+- Benchmark apple-silicon-llm-bench: https://github.com/john-rocky/apple-silicon-llm-bench
+- Metodología de exportación: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/methodology/coreai-export-lowering.md
+- Modelo base: https://huggingface.co/google/gemma-3-4b-it
 - Leaderboard DeviceMark: https://devicemark.github.io/

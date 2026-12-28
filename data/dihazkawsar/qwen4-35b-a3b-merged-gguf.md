@@ -1,70 +1,88 @@
 # dihazkawsar/Qwen4-35B-A3B-Merged-GGUF
 
 ## Resumen
-`dihazkawsar/Qwen4-35B-A3B-Merged-GGUF` es un repositorio de pesos en formato GGUF publicado por el usuario dihazkawsar el 25 de diciembre de 2026. Por su nombre, corresponde a una version fusionada ("Merged") y cuantizada en GGUF de un hipotetico modelo Qwen4 con 35.000 millones de parametros totales y 3.000 millones activos, lo que sugiere una arquitectura de mezcla de expertos (MoE). El repositorio se distribuye bajo licencia Apache 2.0.
 
-La model card publicada es practicamente vacia: solo contiene la linea de licencia en el encabezado YAML, sin descripcion tecnica, sin datos de entrenamiento, sin resultados de evaluacion y sin instrucciones de uso. El repositorio registra cero descargas y cero "likes", y no declara idiomas soportados ni pipeline.
+Qwen4-35B-A3B-Merged-GGUF es un conjunto de cuantizaciones GGUF publicadas por el usuario dihazkawsar a partir del merge Qwen4-35B-A3B-Merged, un modelo multimodal de tipo mixture-of-experts con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token (según la nomenclatura A3B). El paquete incluye builds de 1, 2 y 4 bits cuantizadas con `llama.cpp` y una matriz de importancia proporcionada por ThinkingCap, además del proyector de visión BF16 (`mmproj`) necesario para entrada de imagen y vídeo.
 
-Su relevancia practica es, por tanto, muy limitada tal como esta publicado. Un desarrollador o investigador que lo encuentre debe tratarlo como un artefacto no verificado: no hay evidencia en la informacion disponible de que los pesos correspondan al modelo que sugiere el nombre, de que la fusion haya sido validada o de que las cuantizaciones sean correctas.
+El modelo está etiquetado con rasgos de modelo híbrido con módulo Engram, cabeza MTP (multi-token prediction) y una variante «abliterated/uncensored» según los tags del repositorio. Resuelve el problema de ejecutar un modelo MoE multimodal de gran contexto en hardware local con memoria limitada, ofreciendo desde una versión de 19,01 GiB hasta 33,60 GiB. Es relevante ahora por la combinación de soporte multimodal (imagen-texto), ventana gestionada de hasta 32.768 tokens en el ejemplo de ejecución, y disponibilidad directa en ecosistemas como Ollama y LM Studio.
 
-## Especificaciones tecnicas
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE segun el nombre del repositorio (no verificada; no disponible en la model card) |
-| Parametros totales | 35B segun el nombre del repositorio (no disponible en la model card) |
-| Parametros activos | 3B segun el nombre del repositorio (no disponible en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (el nombre indica formato GGUF; niveles concretos no disponibles) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer MoE multimodal con módulo Engram y cabeza MTP (según descripción del autor) |
+| Parámetros totales | 56.376.690.560 (metadatos del Hub, incluye pesos de visión); el nombre del modelo indica 35B |
+| Parámetros activos | No disponible (la nomenclatura A3B sugiere ~3B activos) |
+| Longitud de contexto | Hasta 32.768 tokens en el ejemplo de ejecución con `llama.cpp` (`-c 32768`); máximo de entrenamiento no disponible |
+| Tipos de cuantización | IQ1_M (1 bit), IQ2_XS (2 bits), Q4_K_M (4 bits), todas con imatrix |
+| Idiomas soportados | en, zh, de, fr, es, pt, it, nl, pl, ru, ja, ko, ar, hi, bn, vi, th, id, tr |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (quantizaciones) y mmproj BF16 para el proyector de visión |
 
 ## Arquitectura y entrenamiento
-No hay informacion disponible sobre la arquitectura interna. El nombre del repositorio indica "35B-A3B", notacion habitual para modelos MoE con 35.000 millones de parametros totales y 3.000 millones activos por token, y "Merged", que sugiere una fusion de pesos (por ejemplo, merge de checkpoints o de adaptadores). Ninguno de estos extremos esta confirmado por la model card.
 
-Tampoco se documenta el entrenamiento: no consta el volumen de tokens, la composicion del dataset, el uso de RLHF o DPO, ni si la fusion se realizo mediante tecnicas como SLERP, TIES o DARE. No hay informacion sobre decodificacion especulativa, atencion lineal u otras innovaciones.
+El modelo base sigue una arquitectura de mezcla de expertos (MoE) orientada a inferencia local, con un módulo mencionado en los tags como «engram» y una cabeza de predicción multitoken (MTP). El repositorio GGUF integra en un único archivo los pesos MoE de 35B, la tabla Engram y la cabeza MTP de 2B, lo que simplifica el despliegue sin necesidad de ficheros auxiliares. La modalidad principal es image-text-to-text, con un proyector de visión separado en BF16 de 861 MiB.
+
+No se han publicado en la información disponible detalles del proceso de entrenamiento: número de tokens consumidos, composición del dataset, uso de RLHF, DPO u otras técnicas de alineamiento. Los tags indican rasgos «abliterated» y «uncensored», lo que sugiere ajustes posteriores para reducir rechazos, pero no hay documentación técnica que lo respalde. La cuantización se realizó con `llama.cpp` usando la imatrix de ThinkingCap de bartowski.
 
 ## Capacidades
-- Generacion de texto: no disponible (no documentada en la model card).
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas no esta declarado.
-- Capacidades especiales (modo de razonamiento con etiquetas think, vision, audio): no disponible.
+
+- Generación de texto y razonamiento en modo thinking y no-thinking, con parámetros de muestreo diferenciados.
+- Comprensión de imagen y vídeo mediante el proyector `mmproj` en BF16.
+- Capacidad multimodal de entrada (image-text-to-text) en canal conversacional.
+- Soporte multilingüe en 20 idiomas, incluyendo castellano, árabe, hindi, bengalí, vietnamita, tailandés, indonesio y turco.
+- Cabeza MTP que permite decodificación especulativa integrada para acelerar la generación.
+- Módulo Engram documentado en los tags, sin más detalles técnicos disponibles.
+- Coste de cómputo reducido gracias al diseño MoE (parámetros activos inferiores a los totales).
+- Variante «uncensored» según los tags del autor.
 
 ## Casos de uso
-No se pueden recomendar casos de uso concretos con la informacion disponible. Cualquier aplicacion productiva exigiria primero verificar que los pesos cargan, que la fusion no degrada las capacidades y que la cuantizacion es fiable. Como orientacion generica para un artefacto MoE de esta nomenclatura, los escenarios tipicos serian:
 
-- Ejecucion local en estaciones de trabajo con GPU de consumo: un MoE de 35B con 3B activos y cuantizado en GGUF es teoricamente adecuado para llama.cpp u Ollama, pero la viabilidad real no esta verificada en este repositorio.
-- Despliegue en servidores con VRAM limitada: el reducido numero de parametros activos permitiria mayor throughput que un modelo denso de 35B, sin datos que lo confirmen.
-- Prototipado de asistentes de codigo en local: solo si el modelo base real mantiene capacidades de codigo, extremo no documentado.
-- Experimentacion academica con tecnicas de fusion de pesos: el repositorio podria servir de muestra de un merge publicado, aunque sin metodologia descrita.
-- Evaluacion comparativa de cuantizaciones GGUF: no hay niveles de cuantizacion listados que permitan comparar.
-- Integracion en pipelines de inferencia: desaconsejado hasta que el autor documente el modelo y publique evaluaciones.
+- Asistente local multimodal en escritorio: con Q4_K_M (33,60 GiB) cabe en GPUs profesionales o en sistemas con 64 GB de RAM, permitiendo describir imágenes y mantener diálogo en 20 idiomas.
+- Redacción y traducción multilingüe de documentos: la cobertura de idiomas (es, fr, de, ru, zh, ar, bn, etc.) permite pipelines de traducción sin depender de APIs externas.
+- Análisis de capturas de pantalla o fotografías en entornos sin conexión: el `mmproj` BF16 añade entrada de imagen directamente en `llama.cpp` mediante `llama-mtmd-cli`.
+- Prototipado de agentes con contexto largo: los 32.768 tokens de contexto permiten mantener conversaciones multirronda con historial extenso en máquinas de gama alta.
+- Generación de código y consultas técnicas en entornos aislados: se puede ejecutar vía `llama.cpp` o Ollama en estaciones sin acceso a internet corporativo.
+- Evaluación de variantes de cuantización: el paquete ofrece IQ1_M, IQ2_XS y Q4_K_M para medir el compromiso calidad-memoria en un mismo modelo, útil en estudios de despliegue.
+- Uso embebido con Ollama: `ollama run hf.co/dihazkawsar/Qwen4-35B-A3B-Merged-GGUF:Q4_K_M` simplifica la instalación en portátiles con suficiente memoria unificada.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible con precision. Como referencia puramente teorica para un MoE de 35B, los pesos en FP16 ocuparian aproximadamente 70 GB, en Q8 alrededor de 37 GB y en Q4 alrededor de 20 GB; estas cifras son estimaciones basadas solo en el nombre del repositorio y no en datos del autor.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no verificable; dependeria del nivel de cuantizacion GGUF incluido, que no se especifica.
-- Opciones de despliegue: el formato GGUF es compatible teoricamente con llama.cpp, Ollama y servidores basados en llama.cpp; no hay confirmacion de compatibilidad ni de versiones soportadas.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia: ~33,60 GiB con Q4_K_M, ~21,15 GiB con IQ2_XS y ~19,01 GiB con IQ1_M; añadir ~861 MiB si se usa entrada de imagen.
+- GPU recomendadas: A100 40/80 GB, H100, RTX A6000 48 GB, RTX 6000 Ada para Q4_K_M; GPUs con 24 GB pueden alojar IQ1_M o IQ2_XS solos o con offload parcial a CPU.
+- En GPUs de consumo: RTX 4090 24 GB consume IQ1_M (19 GB) o IQ2_XS (21 GB) ajustada; Q4_K_M requiere múltiples GPU o descarga de capas a RAM.
+- Opciones de despliegue: `llama.cpp` (llama-cli, llama-mtmd-cli para multimodal), Ollama y LM Studio; también es compatible con endpoints estándar según los tags del Hub.
+- Latencia y throughput: no disponibles; el diseño MoE y la cabeza MTP permiten mayor velocidad que un modelo denso de tamaño equivalente, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
-No disponible. La model card no identifica el modelo base ni ofrece datos que permitan compararlo con alternativas de la misma categoria (por ejemplo, otros MoE de ~35B con ~3B activos). Tampoco se dispone de benchmarks propios con los que situarlo frente a modelos de referencia.
+
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Merged-GGUF | 35B (~3B activos según nombre) | 32.768 en ejemplo | Sí (mmproj) | Apache 2.0 | Hugging Face, Ollama |
+| Qwen3-30B-A3B (referencia de la familia Qwen MoE) | 30B (~3B activos) | hasta 128K en variantes | No en el GGUF base | Apache 2.0 | Hugging Face, Ollama |
+| Mixtral 8x7B | 46,7B (~12,9B activos) | 32K | No | Apache 2.0 | Hugging Face, Ollama |
+| Llama 3.1 70B | 70B denso | 128K | No | Llama 3.1 | Hugging Face |
+
+La comparación se ofrece solo como referencia estructural; no se han proporcionado datos de rendimiento comparativos en la información disponible.
 
 ## Limitaciones y advertencias
-- Model card vacia: no hay descripcion tecnica, metodologia de fusion ni instrucciones de uso.
-- Procedencia no verificada: el nombre sugiere un modelo "Qwen4", pero no hay evidencia en el repositorio de que los pesos provengan de dicho modelo ni de que Qwen4 exista como lanzamiento oficial.
-- Fusion sin validar: los merges de pesos pueden degradar el rendimiento o provocar comportamientos anomalos; no se documenta evaluacion alguna.
-- Cero descargas y cero "likes": sin senales de uso ni de revision por parte de la comunidad.
-- Riesgo de alucinacion, sesgos y calidad multilingue: no evaluables sin datos.
-- Licencia Apache 2.0 declarada: permite uso comercial, pero la licencia no garantiza la procedencia ni la legalidad de los pesos subidos; conviene verificar el modelo base y sus terminos.
-- Fecha de creacion y actualizacion identicas (25/12/2026): el repositorio parece un volcado unico sin mantenimiento.
-- Recomendacion: no usar en produccion sin auditoria previa de los pesos.
+
+- Las cuantizaciones de 1 y 2 bits (IQ1_M, IQ2_XS) degradan sustancialmente la calidad respecto a Q4_K_M y pueden producir razonamiento errático o alucinaciones.
+- La variante «abliterated/uncensored» puede generar contenido que incumpla políticas de uso organizacionales; conviene filtrar y validar antes de exponerla a usuarios.
+- Riesgo de alucinación estándar en modelos de este tamaño, agravado por la cuantización 1-bit y 2-bit.
+- El modelo se distribuye como merge de terceros (dihazkawsar) sobre la familia Qwen; no hay auditoría pública del proceso de merge ni de los modelos fuente empleados.
+- La longitud de contexto efectiva depende del backend: 32.768 es el valor del ejemplo, pero el máximo real entrenado no está indicado.
+- No hay benchmarks oficiales publicados; cualquier decisión en producción debe basarse en mediciones propias.
+- El modelo consume ~19 GiB como mínimo, por lo que no encaja en GPUs de consumo de 16 GB.
+- Los idiomas están listados en la model card sin indicación de niveles de calidad por idioma.
 
 ## Enlaces
-- Repositorio de Hugging Face: https://huggingface.co/dihazkawsar/Qwen4-35B-A3B-Merged-GGUF
-- No se han encontrado otros enlaces (paper, blog, demo o repositorio de codigo) en la informacion disponible.
+
+- Hugging Face: https://huggingface.co/dihazkawsar/Qwen4-35B-A3B-Merged-GGUF
+- Modelo base (merge): https://huggingface.co/dihazkawsar/Qwen4-35B-A3B-Merged
+- GGUF de referencia para la imatrix (bartowski, ThinkingCap Qwen4-35B-A3B): https://huggingface.co/bartowski/bottlecapai_ThinkingCap-Qwen4-35B-A3B-GGUF
+- Repositorio `llama.cpp`: https://github.com/ggml-org/llama.cpp (referencia citada en la model card)

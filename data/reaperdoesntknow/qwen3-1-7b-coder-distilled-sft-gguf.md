@@ -1,92 +1,92 @@
 # reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT-GGUF
 
 ## Resumen
-Qwen3-1.7B-Coder-Distilled-SFT-GGUF es la version cuantizada en formato GGUF del modelo reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT, un modelo de 1.700 millones de parametros derivado de Qwen/Qwen3-1.7B y entrenado en dos etapas: destilacion desde Qwen3-Coder-30B-A3B-Instruct y ajuste fino supervisado sobre un dataset de inferencia logica. Lo publica el usuario reaperdoesntknow (Reaperdoesntrun, Convergent Intelligence LLC: Research Division) y esta pensado para despliegue local y en dispositivos de borde mediante llama.cpp y runtimes compatibles.
+Qwen3-1.7B-Coder-Distilled-SFT-GGUF es la version cuantizada en formato GGUF del modelo ajustado `reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT`, publicado por el usuario `reaperdoesntknow` (Convergent Intelligence LLC: Research Division). Se trata de un modelo de lenguaje de 2.031.739.904 parametros (segun los metadatos del Hub, aproximadamente 1,7 B nominales) derivado de Qwen/Qwen3-1.7B, pensado para ejecucion local y en dispositivos de borde mediante llama.cpp y runtimes compatibles.
 
-El paquete ofrece cuatro cuantizaciones (F16, Q8_0, Q5_K_M y Q4_K_M) que permiten ejecutar el modelo desde en torno a 1,2 GB de pesos en su version Q4_K_M hasta unos 3,8 GB en F16. Con 2.031.739.904 parametros completos segun los metadatos del Hub, el modelo cubre generacion de texto con razonamiento estructurado en los ambitos de matematicas, fisica, logica y codigo (tipo STEM), aunque la propia model card advierte de que no es un generador de codigo pese al profesor Coder.
+El modelo se construye en dos etapas: primero una destilacion desde Qwen3-Coder-30B-A3B-Instruct (un MoE de 30 B en total y 3 B activos) sobre 6.122 muestras STEM con cadenas de razonamiento, y despues un ajuste supervisado sobre el dataset `KonstantinDob/logic_inference_dataset`, compuesto por aproximadamente 54.607 pares de inferencia logica proposicional. El resultado es un modelo pequeno orientado a razonamiento estructurado en dominios STEM y logica, empaquetado en cuantizaciones de entre 1,2 GB y 3,8 GB.
 
-Su relevancia actual radica en la combinacion de tres factores: licencia Apache 2.0, formato GGUF listo para llama.cpp/Ollama/LM Studio y un enfoque de entrenamiento orientado a inferencia logica paso a paso, lo que lo situa como una opcion ligera para tareas de razonamiento simbologico en entornos con recursos limitados.
+La relevancia actual reside en su tamano extremadamente reducido combinado con un proceso explicito de destilacion de conocimiento y SFT de inferencia logica, lo que permite desplegar razonamiento paso a paso en hardware de consumo o entornos embebidos sin depender de API externas. No obstante, la propia model card advierte de que no es un generador de codigo pese al profesor Coder, ni un verificador formal de demostraciones.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3-1.7B; tipo exacto no detallado) |
-| Parametros totales | 2.031.739.904 (metadatos del Hub) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (ejemplos de uso emplean n_ctx=1024) |
+| Arquitectura | Transformer decoder-only derivado de Qwen3-1.7B (detalles de capas, atencion y dimensiones no disponibles en la informacion proporcionada) |
+| Parametros totales | 2.031.739.904 (metadatos del Hub); nominalmente 1,7 B |
+| Parametros activos | No aplica (no es un modelo MoE; el profesor Qwen3-Coder-30B-A3B-Instruct si lo es, con 30 B totales y 3 B activos) |
+| Longitud de contexto | No disponible en la model card; los ejemplos de uso emplean `n_ctx` reducidos (1024 tokens en Python), no se declara un maximo |
 | Tipos de cuantizacion | F16 (~3,8 GB), Q8_0 (~2,1 GB), Q5_K_M (~1,4 GB), Q4_K_M (~1,2 GB) |
-| Idiomas soportados | ingles (en) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); modelo base en precision completa en el repositorio fuente `Qwen3-1.7B-Coder-Distilled-SFT` |
 
 ## Arquitectura y entrenamiento
-El modelo se construye en dos etapas segun la model card. La primera es una destilacion de profesor Coder: Qwen3-1.7B se destila desde Qwen3-Coder-30B-A3B-Instruct sobre 6.122 muestras STEM de cadena de pensamiento (CoT), usando entropia cruzada ponderada por token de derivacion (2,5x → 1,5x) junto con divergencia KL a temperatura T=2.0. Segun el autor, el profesor Coder transfiere patrones de descomposicion estructurada (logica secuencial, seguimiento de estado y razonamiento composicional) a traves del paisaje softmax.
+El modelo parte de Qwen/Qwen3-1.7B, un transformer decoder-only de aproximadamente 1,7 B de parametros. Sobre esa base se aplica una destilacion de conocimiento en dos fases documentadas por el autor. La Fase 1 (distilacion desde Coder Teacher) usa Qwen/Qwen3-Coder-30B-A3B-Instruct como profesor sobre 6.122 muestras STEM con cadenas de pensamiento. La funcion de perdida combina cross-entropy ponderada por demostracion (factor de 2,5x a 1,5x sobre tokens de derivacion) con divergencia KL a temperatura T=2,0, de modo que el modelo estudiante aprende patrones de descomposicion secuencial, seguimiento de estado y razonamiento composicional desde el paisaje softmax del profesor.
 
-La segunda etapa es un ajuste fino supervisado sobre KonstantinDob/logic_inference_dataset, con aproximadamente 54.607 pares de logica proposicional en formato LOGICINFERENCEe, basado en el paper LogicInference de Santiago Ontanon (Google Research). El modelo aprende a realizar la inferencia primero y extraer la conclusion despues. No se menciona en la informacion disponible si hubo RLHF, DPO u otras tecnicas posteriores. La model card hace referencia a fundamentos matematicos (Discrepancy Calculus, Topological Knowledge Distillation) documentados en la ficha del modelo de origen, pero no se aportan detalles tecnicos adicionales.
+La Fase 2 (SFT de inferencia logica) ajusta el estudiante sobre `KonstantinDob/logic_inference_dataset`, con aproximadamente 54.607 pares de logica proposicional en formato LOGICINFERENCE, segun el trabajo "LogicInference" de Santiago Ontanon (Google Research). El objetivo es que el modelo realice la inferencia primero y emita la conclusion despues. La model card menciona asimismo un marco matematico propio del autor ("Discrepancy Calculus" y "Topological Knowledge Distillation") cuyos detalles no se reproducen en el repositorio GGUF: se remite a la model card del modelo fuente.
 
-La cuantizacion GGUF se aplico sobre el modelo fuente reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT; el autor afirma que las fronteras estructurales detectadas durante el entrenamiento quedan codificadas en los pesos y no dependen de la precision numerica, afirmacion no verificable con los datos disponibles.
+La cuantizacion GGUF no modifica la arquitectura; segun el autor, los patrones estructurales aprendidos durante el entrenamiento estan codificados en los pesos y no dependen de la precision. No se documentan en la informacion disponible el numero exacto de tokens de entrenamiento en corpus general, el uso de RLHF o DPO, ni las innovaciones de inferencia (decodificacion especulativa, atencion lineal, etc.).
 
 ## Capacidades
-- Generacion de texto con razonamiento estructurado tipo cadena de pensamiento (etiquetas think segun la familia Qwen3, aunque la model card no las detalla).
-- Razonamiento matematico y fisico mediante derivaciones paso a paso (formato "Proof:").
-- Inferencia logica proposicional en formato LOGICINFERENCEe: inferencia primero y conclusion despues.
-- Seguimiento de instrucciones simples con formato "### Instruction:" / "### Response:".
-- Razonamiento compositional y seguimiento de estado, segun el autor, transferidos desde el profesor Coder.
-- Generacion de codigo limitada: la model card advierte explicitamente de que no es un generador de codigo pese al profesor.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni multilingue.
-- Idiomas: solo ingles segun la model card y las etiquetas del Hub.
+- Generacion de texto en ingles con razonamiento paso a paso (chain-of-thought) para problemas STEM (matematicas, fisica, logica).
+- Inferencia logica proposicional en formato instruccion/respuesta, con el patron "inferir primero, concluir despues".
+- Derivacion matematica estructurada mediante la plantilla "Problem / Proof" de la Fase 1.
+- Seguimiento de instrucciones conversacionales (el repo se marca como `conversational`).
+- Soporte de `endpoints_compatible` para servir el modelo detras de endpoints compatibles con llama.cpp.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni capacidades de codigo (explicitamente desaconsejado).
+- Capacidad multilingue limitada al ingles segun el campo `language`.
 
 ## Casos de uso
-- Resolucion de problemas de logica proposicional en local: el modelo esta ajustado sobre ~54.607 pares de inferencia logica, por lo que puede emplearse para validar argumentos o derivar conclusiones a partir de premisas, ejecutandose en CPU o GPU de borde con Q4_K_M.
-- Tutoria academica de matematicas y fisica en dispositivos sin GPU: con pesos de ~1,2 GB en Q4_K_M cabe en telefonos, Raspberry Pi y portatiles modestos, permitiendo generar derivaciones paso a paso con el formato "Proof:".
-- Motor de razonamiento en asistentes educativos offline: por su licencia Apache 2.0 y tamano reducido, se puede incrustar en aplicaciones de escritorio (LM Studio) o embebidas (llama_cpp Python) para explicar problemas STEM sin conexion.
-- Filtro previo de coherencia logica en pipelines de procesamiento: el modelo puede actuar como primer validador que comprueba consistencia de argumentos antes de pasar a un modelo mayor o a un verificador humano, usando temperatura 0.0 para maximizar determinismo.
-- Prototipado rapido en entornos de investigacion: al ajustarse a llama.cpp y Ollama, permite crear un Modelfile en pocas lineas (ejemplo "logic-reasoner") y probar hipotesis de razonamiento en local sin depender de APIs externas.
-- Demostraciones de razonamiento simbologico en notebooks: la carga en Python via llama_cpp permite integrar el modelo en scripts de experimentacion con prompts "### Instruction:" y evaluar su comportamiento en tareas de inferencia con temperatura 0.
-- Despliegue en contenedores o edge computing con recursos de memoria restringidos (por ejemplo, un entorno con 2-4 GB de RAM), usando Q5_K_M (~1,4 GB) como compromiso entre calidad y tamaño.
+- Tutor de logica proposicional en local: el modelo puede responder a problemas como silogismos o inferencias condicionales en el formato `### Instruction:/### Response:` documentado, ejecutandose en un portatil con GPU de consumo gracias a las cuantizaciones Q4_K_M y Q5_K_M.
+- Generacion de explicaciones STEM en aplicaciones educativas offline: permite mostrar derivaciones paso a paso en entornos sin conectividad, usando la plantilla "Problem / Proof".
+- Asistente de estudio en dispositivos moviles o Raspberry Pi: con Q4_K_M (~1,2 GB), es viable integrarlo en apps de notas o flashcards que necesiten justificaciones logicas.
+- Preprocesado de ejercicios con LLM en pipelines de datos: util para validar o normalizar problemas de logica y matematicas antes de un sistema mayor, siempre con verificacion posterior.
+- Evaluacion comparativa de tecnicas de destilacion: el modelo sirve como referencia reproducible para estudiar el efecto de la destilacion de un profesor MoE de 30 B/3 B activos sobre un estudiante de 1,7 B.
+- Prototipos de agentes locales con warm-up de razonamiento: aunque no hay soporte explicito de tool calling, puede integrarse en flujos de estudio o documentacion que requieran generar pasos intermedios razonados en ingles antes de invocar una herramienta externa.
+- Generacion de conjuntos sinteticos de problemas logicos: el modelo puede producir variantes de inferencias proposicionales para aumentar datasets de entrenamiento o evaluacion, con revision humana.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no aporta cifras de MMLU, HumanEval, GSM8K ni de otros conjuntos, ni comparativas numericas con modelos de tamano similar. Los unicos datos cuantitativos publicados son los tamanos de fichero de cada cuantizacion y los volumenes de datos de entrenamiento (6.122 muestras STEM CoT y ~54.607 pares logicos).
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible como dato del autor. Por tamaño de archivo, se puede estimar aproximadamente 1,2 GB (Q4_K_M), 1,4 GB (Q5_K_M), 2,1 GB (Q8_0) y 3,8 GB (F16) para los pesos; a eso habria que anadir memoria para el contexto y overhead del runtime.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Para modelos de ~2B en GGUF, cualquier GPU consumer con al menos ~3-4 GB libres podria ejecutar Q4_K_M o Q5_K_M; no obstante, el autor no indica GPU objetivo especificas.
-- Cabe en consumer GPU: si, segun los tamaños de los archivos (la model card orienta Q4_K_M a movil y edge, y Q5_K_M a escritorio), aunque no cita modelos concretos.
-- Opciones de despliegue: llama.cpp (CLI y libreria Python llama_cpp), Ollama (mediante Modelfile), LM Studio y runtimes compatibles con GGUF. No se mencionan vLLM ni TGI.
-- Latencia y throughput estimados: no disponibles.
-- Tamano total del repositorio: 9,0 GB (incluye las cuatro cuantizaciones).
+- VRAM estimada para inferencia: F16 ~3,8 GB; Q8_0 ~2,1 GB; Q5_K_M ~1,4 GB; Q4_K_M ~1,2 GB. Hay que anadir memoria para la context window (la documentacion usa `n_ctx=1024` en el ejemplo de Python).
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650 4 GB, RTX 3050, RTX 4060, RTX 4090) puede cargar Q4_K_M o Q5_K_M con contexto moderado. Para F16 se recomienda 6 GB o mas. No hay datos de despliegue en A100/H100 en la informacion proporcionada.
+- Cabe en consumer GPU: si, en cuantizaciones Q4_K_M y Q5_K_M con 4-6 GB de VRAM; el ejemplo de Ollama y LM Studio sugiere tambien ejecucion en CPU.
+- Opciones de despliegue: llama.cpp (CLI y binding `llama_cpp`), Ollama (creando un Modelfile a partir del GGUF), LM Studio; no se mencionan vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
+
 | Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT-GGUF | 2.031.739.904 (pesos completos en metadatos) | no disponible | no publicado | Apache 2.0 | GGUF en HF |
-| reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT | no disponible | no disponible | no publicado | no disponible | HF (modelo fuente en precision completa) |
-| reaperdoesntknow/Qwen3-1.7B-Coder-Distilled | no disponible | no disponible | no publicado | no disponible | HF (solo etapa 1) |
-| reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B-SFT-GGUF | no disponible | no disponible | no publicado | no disponible | GGUF en HF (profesor instruct + SFT legal) |
+| Qwen3-1.7B-Coder-Distilled-SFT-GGUF (este modelo) | ~1,7 B (2.031.739.904 en metadatos) | No disponible | No disponible | Apache 2.0 | GGUF en Hugging Face; fuente en FP en repo hermano |
+| Qwen/Qwen3-1.7B | ~1,7 B | No disponible en la informacion proporcionada | No disponible | Apache 2.0 | Hugging Face (modelo oficial) |
+| Qwen/Qwen3-Coder-30B-A3B-Instruct (profesor) | 30 B totales, 3 B activos | No disponible en la informacion proporcionada | No disponible | Apache 2.0 | Hugging Face |
+| reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B-SFT-GGUF (modelo hermano) | ~1,7 B | No disponible | No disponible | Apache 2.0 | GGUF en Hugging Face |
 
-No se dispone de datos de rendimiento ni de otros modelos externos comparables en la informacion proporcionada; en consecuencia, la comparativa se limita a los modelos relacionados listados por el propio autor, sin cifras de benchmarks.
+La comparativa directa con otros modelos de 1,7 B cuantizados en GGUF (por ejemplo, variantes de Llama 3.2 1B o Gemma 2 2B) no puede realizarse con datos de la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Capacidad limitada: el autor avisa de que es un modelo de 1,7B con limites duros de razonamiento; las inferencias complejas con multiples cuantificadores pueden exceder su capacidad.
-- No es un generador de codigo: pese a haber sido destilado desde un profesor Coder, la model card indica explicitamente que no debe usarse como tal.
-- No es un verificador formal de demostraciones; los resultados criticos deben verificarse manualmente.
-- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados ni evaluacion de factibilidad; la model card recomienda verificar siempre las salidas.
-- Sesgos conocidos: no disponibles (no hay evaluacion de sesgos proporcionada). Al entrenarse en ingles, es probable que su rendimiento en otros idiomas sea limitado o nulo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y mantenimiento del aviso de licencia; no se mencionan restricciones adicionales en la model card.
-- Contexto: no se especifica la longitud de contexto soportada; los ejemplos usan n_ctx=1024, por lo que no debe asumirse contextos largos sin verificacion.
-- Las afirmaciones sobre fundamentos matematicos (Discrepancy Calculus, Topological Knowledge Distillation) y sobre la preservacion de fronteras estructurales tras la cuantizacion proceden solo del autor y no se acompanan de evaluacion reproducible.
-- La ficha del modelo fuente en precision completa no incluye datos de licencia ni de benchmarks en la informacion proporcionada, por lo que conviene consultar el repositorio antes de un uso en produccion.
+- El propio autor indica que, pese al nombre "Coder", el modelo no es un generador de codigo; no debe usarse para tareas de programacion en produccion.
+- No es un verificador formal de demostraciones; las salidas en logica o matematicas requieren revision humana.
+- Con 1,7 B de parametros existen limites duros de capacidad: inferencias con muchos cuantificadores o cadenas de razonamiento largas pueden exceder la capacidad del modelo y producir conclusiones erroneas.
+- Riesgo de alucinacion: como todo modelo generativo de este tamano, puede producir premisas o conclusiones plausibles pero incorrectas; la model card recomienda verificar siempre las salidas criticas.
+- Idioma: solo se declara ingles. El uso en castellano no esta soportado ni validado.
+- Longitud de contexto: no se documenta un maximo declarado; los ejemplos usan `n_ctx=1024`. Ejecuciones con contextos mayores no han sido validadas por el autor.
+- Licencia Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo base Qwen3-1.7B tambien es Apache 2.0; deben revisarse las condiciones de cualquier dependencia adicional del dataset de SFT (`KonstantinDob/logic_inference_dataset`), no detalladas en la informacion proporcionada.
+- El marco matematico autodeclarado ("Discrepancy Calculus", "Topological Knowledge Distillation") no viene acompanado de evaluacion empirica publica en el repositorio; debe considerarse una afirmacion del autor, no un resultado verificado.
+- La cuantizacion introduce perdida de precision adicional; para usos criticos se recomienda Q8_0 o F16 antes que Q4_K_M.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT-GGUF
+- Repositorio GGUF: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT-GGUF
 - Modelo fuente (precision completa): https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT
-- Modelo etapa 1: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Coder-Distilled
-- Modelo relacionado: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B-SFT-GGUF
-- Coleccion del autor: https://huggingface.co/reaperdoesntknow
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Profesor Coder: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
+- Profesor: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
 - Dataset de inferencia logica: https://huggingface.co/datasets/KonstantinDob/logic_inference_dataset
-- Paper LogicInference: https://openreview.net/pdf?id=HAGeIS_Lcg9
+- Paper LogicInference (Ontanon): https://openreview.net/pdf?id=HAGeIS_Lcg9
 - llama.cpp: https://github.com/ggerganov/llama.cpp
 - LM Studio: https://lmstudio.ai/
-- Convergent Intelligence LLC: https://convergentintel.com
+- Modelo hermano (Stage 1): https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Coder-Distilled
+- Modelo hermano (Instruct + legal SFT GGUF): https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B-SFT-GGUF
+- Portfolio del autor: https://huggingface.co/reaperdoesntknow
+- Sitio del desarrollador: https://convergentintel.com

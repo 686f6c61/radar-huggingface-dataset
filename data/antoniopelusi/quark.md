@@ -2,86 +2,95 @@
 
 ## Resumen
 
-Quark (repo `antoniopelusi/quark`) es un modelo de lenguaje pequeño de tipo decoder-only, identificado en su model card como CAST (Character-Awaiting Small Transformer), desarrollado por el autor independiente antoniopelusi. Se trata de un modelo base en inglés entrenado desde cero sobre el dataset CAST-dataset, con 105.426.432 parámetros, 14 capas y una ventana de contexto de 1.472 tokens. Su propósito no es ser un asistente generalista, sino servir de base sin identidad que pueda ser "fundida" en un rol concreto mediante ajuste fino (fine-tuning).
+Quark es el identificador de Hugging Face con el que se publica CAST (Character-Awaiting Small Transformer), un modelo de lenguaje base en inglés de 105.426.432 parámetros entrenado desde cero por antoniopelusi sobre el dataset propio CAST-dataset. Se trata de un transformer decoder-only de arquitectura GPT-NeoX con 14 capas, tamaño oculto de 768, 12 cabezas de atención, RoPE y embeddings atados, pensado como base sin identidad que se especializa posteriormente mediante fine-tuning en personajes concretos.
 
-El modelo emplea una arquitectura transformer convencional con RoPE, Pre-LayerNorm, activación GELU y embeddings de entrada y salida compartidos (tied). Genera conversaciones con la plantilla ChatML y se detiene al emitir el token `<|im_end|>`. Su tamaño reducido lo hace adecuado para experimentación educativa, prototipado rápido y despliegue en entornos con recursos muy limitados.
+El modelo resuelve un caso de uso muy específico: servir como punto de partida ligero para conversaciones de rol y prototipado de chat en entornos con recursos mínimos. Su contexto es de solo 1.472 tokens y su vocabulario de 8.192 tokens BPE a nivel de byte, con plantilla ChatML y tokens especiales `pad`, inicio y fin de turno. La relevancia actual radica en que demuestra que un SLM de este tamaño puede entrenarse íntegramente desde cero, distribuirse en GGUF de 224 MB en F16 (y 64 MB en Q4_0 por personaje) y ejecutarse en el navegador o vía Ollama sin GPU dedicada.
 
-Es relevante ahora como ejemplo de entrenamiento from-scratch reproducible y completamente documentado (el repositorio de GitHub incluye el log de entrenamiento y el código), y porque se distribuye en formato GGUF listo para ejecutarse con llama.cpp u Ollama, además de una demo de chat que corre íntegramente en el navegador. El repositorio ocupa 0,4 GB.
+La ficha corresponde al repositorio `antoniopelusi/quark`, que aloja el modelo base CAST en F16 junto con nueve variantes de personaje cuantizadas a Q4_0 (`beethoven`, `caesar`, `cleopatra`, `hermione`, `martin_luther_king`, `newton`, `socrates`, `spartacus`, `voldemort`). El modelo base se publica bajo Apache 2.0, mientras que las variantes de personaje pasan a CC BY-NC 4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (etiquetada gpt_neox en el repo), Pre-LayerNorm, RoPE, GELU |
-| Parametros totales | 105.426.432 |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only, GPT-NeoX (Pre-LayerNorm, RoPE, embeddings atados) |
+| Parametros totales | 105.426.432 (el recuento de tensores en GGUF es mayor por sesgos a cero y embeddings duplicados) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 1.472 tokens |
-| Tipos de cuantizacion | F16 (matrices en float16, resto en float32) segun el archivo publicado; no disponible otras cuantizaciones |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (`cast-F16.gguf`) y safetensors (tag del repo) |
+| Tipos de cuantizacion | F16 (base, 224 MB) y Q4_0 por bloques de 32 valores con una escala por bloque (variantes de personaje, ~64 MB cada una) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 para el base; CC BY-NC 4.0 para los nueve modelos de personaje |
+| Formato de pesos | GGUF (F16 y Q4_0); el repositorio también incluye `Modelfile` para Ollama |
 
-Notas adicionales de la model card: 14 capas, hidden size 768, 12 cabezas de atencion (head size 64), feed-forward de 4x hidden size, vocabulario de 8.192 tokens BPE byte-level que incluye `<|pad|>`, `<|im_start|>` e `<|im_end|>`. El archivo GGUF contiene tokenizer, plantilla de chat y token de parada. El recuento de parametros declarado no debe usarse de forma infalible para inferir el tamano real de pesos, segun el propio aviso del repo.
+Detalles adicionales de arquitectura: 14 capas, hidden size de 768, 12 cabezas de atención con head size de 64, feed-forward con activación GELU y expansión de 4 × hidden size. En F16 las matrices están en float16 y el resto de parámetros en float32; en Q4_0 las LayerNorm y los sesgos quedan en float32.
 
 ## Arquitectura y entrenamiento
 
-Arquitectura transformer decoder-only de tipo GPT-NeoX, con Pre-LayerNorm, embeddings posicionales rotatorios (RoPE), activacion GELU en el bloque feed-forward (4x el tamano oculto) y embeddings de entrada/salida compartidos. El vocabulario byte-level BPE de 8.192 tokens incluye tokens especiales de plantilla ChatML. El modelo predice el siguiente token de una conversacion formateada con ChatML y finaliza al generar `<|im_end|>`.
+CAST es un transformer decoder-only denso con arquitectura GPT-NeoX. Usa Pre-LayerNorm, embeddings posicionales rotatorios (RoPE), embeddings de entrada y salida atados y un feed-forward GELU de 4 × 768. El vocabulario es de 8.192 tokens BPE a nivel de byte e incluye los tokens especiales `pad`, `im_start` e `im_end`, que definen una plantilla ChatML: `<|im_start|>rol`, salto de línea, mensaje, `<|im_end|>`, salto de línea. El modelo predice el siguiente token de la conversación y detiene la generación al emitir `im_end`.
 
-El entrenamiento fue desde cero (from-scratch) sobre el dataset CAST-dataset en dos etapas: primero con texto, historias y algunas conversaciones; despues, mayoritariamente con conversaciones mas un pequeno replay de texto e historias. Las perdidas de validacion reportadas son 2.113 al final de la etapa 1 y 2.164 al final de la etapa 2 (perplejidad aproximada de 8,7). No se indica en la informacion disponible el uso de RLHF, DPO u tecnicas de alineamiento similares, ni el numero exacto de tokens de entrenamiento.
+El entrenamiento se realizó desde cero en dos etapas sobre CAST-dataset: la primera sobre texto, relatos y algunas conversaciones; la segunda mayoritariamente sobre conversaciones con una pequeña repetición de texto e historias para mitigar el olvido catastrófico. La pérdida de validación fue de 2,113 al final de la etapa 1 y 2,164 al final de la etapa 2 (perplejidad aproximada de 8,7). El modelo se distribuye con la plantilla de chat y el token de parada dentro del archivo GGUF, y al ser de arquitectura GPT-NeoX es compatible tanto con llama.cpp como con Ollama.
 
-El archivo GGUF usa la arquitectura GPT-NeoX, por lo que puede ejecutarse en llama.cpp; los sesgos de atencion y feed-forward se almacenan como ceros y el embedding compartido se guarda dos veces, de modo que las herramientas que cuentan tensores reportan mas de 105.426.432 parametros.
+En el repositorio se incluyen las variables de investigación del autor: el código de entrenamiento y el registro completo (`training.log`) están en el repositorio de GitHub. Las nueve variantes de personaje se obtuvieron mediante fine-tuning en precisión completa del modelo base sobre los ficheros de personaje de CAST-dataset y se guardaron directamente en Q4_0.
 
 ## Capacidades
 
-- Generacion de texto en ingles y mantencion de conversaciones en plantilla ChatML.
-- Modelo base sin identidad, disenado para ser adaptado a roles concretos por fine-tuning.
-- Capacidad conversacional multi-turno dentro del limite de 1.472 tokens de contexto.
-- Detencion controlada al emitir el token `<|im_end|>`.
-- Ejecucion local en llama.cpp, Ollama y demo en navegador.
-- No se reporta soporte de tool calling / function calling.
-- No se reporta soporte nativo de agentes ni razonamiento multi-paso.
-- No se reporta vision, audio ni modo de razonamiento explicito (etiquetas think).
+- Generación de texto en inglés en formato conversacional multi-turno mediante plantilla ChatML.
+- Predicción de siguiente token con parada automática al emitir el token `im_end`.
+- Capacidad de encarnar roles y personajes: el base no tiene identidad fija y las nueve variantes aportan personalidades definidas.
+- Diálogo y respuestas breves de estilo conversacional; no dispone de modo de razonamiento ni de trazas de pensamiento.
+- No se ha publicado soporte de tool calling ni de function calling.
+- No se ha publicado soporte de agentes, planificación multi-paso ni uso de herramientas.
+- Solo inglés; el vocabulario BPE a nivel de byte puede representar otros textos, pero el entrenamiento está orientado a inglés.
+- No incluye visión, audio ni modalidades adicionales.
 
 ## Casos de uso
 
-- Prototipado de personajes conversacionales: el modelo base se puede ajustar para un rol concreto (personaje, asistente tematico) sin partir de un modelo grande, ya que CAST fue construido deliberadamente sin identidad.
-- Experimentacion academica y docencia: permite estudiar el ciclo completo de entrenamiento desde cero (tokenizacion, plantilla, perdidas de validacion) con un modelo pequeno y log de entrenamiento publicado.
-- Chat embebido en el navegador: la demo oficial ejecuta el modelo completamente en el navegador, adecuado para aplicaciones web sin backend.
-- Pruebas de integracion de pipeline GGUF: sirve para validar flujos con llama.cpp u Ollama antes de escalar a modelos mayores.
-- Generacion de respuestas cortas de bajo coste en tareas cerradas, aprovechando la ventana de 1.472 tokens.
-- I+D en eficiencia: base para estudiar tecnicas de cuantizacion o destilacion aplicadas a SLMs.
-- Educacion sobre plantillas ChatML y tokens de parada, al estar integrados en el archivo GGUF.
+- Demostración interactiva en el navegador: con 224 MB en F16 y 64 MB por personaje en Q4_0, el modelo se ejecuta íntegramente en cliente mediante WebAssembly, como muestra la demo del autor, sin servidor ni API.
+- Prototipado rápido de chatbots de rol: partiendo del base CAST o de una de las nueve variantes de personaje, permite validar interfaces conversacionales antes de pasar a modelos mayores.
+- Fine-tuning de personajes concretos en entornos académicos: su tamaño de 105 M de parámetros y su contexto de 1.472 tokens hacen viable reentrenar o adaptar el modelo con una única GPU de consumo en cuestión de horas.
+- Aplicaciones de borde y embebidas: empaquetado en GGUF y Q4_0, el modelo cabe en entornos con menos de 100 MB de pesos y puede ejecutarse sobre CPU sin GPU dedicada vía llama.cpp u Ollama.
+- Generación de diálogo corto en videojuegos y ficción interactiva: la plantilla ChatML y la parada por token `im_end` simplifican la integración en bucles de conversación con intervenciones de pocas líneas.
+- Investigación sobre entrenamiento desde cero en SLM: el repositorio publica código y `training.log`, de forma que sirve como referencia reproducible de un entrenamiento completo en dos etapas con curvas de pérdida documentadas.
+- Experimentos de destilación y evaluación de cuantización: comparar F16 frente a Q4_0 en el mismo modelo base permite medir el impacto de la cuantización en un SLM con pérdida de validación conocida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta perdida de validacion (2.113 al final de la etapa 1 y 2.164 al final de la etapa 2; perplejidad aproximada 8,7).
+No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo de rendimiento publicado es la pérdida de validación de CAST-dataset: 2,113 al final de la etapa 1 y 2,164 al final de la etapa 2, con una perplejidad aproximada de 8,7.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 105.426.432 parametros en float16, el peso ronda los 211 MB (sin contar tokenizer ni overhead de runtime); el repo completo ocupa 0,4 GB.
-- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer reciente o incluso CPU es suficiente.
-- Compatibilidad con consumer GPU: si, cabe en practicamente cualquier GPU consumer (por ejemplo, GTX/RTX con 2 GB o menos de VRAM libre).
-- Opciones de despliegue: llama.cpp (arquitectura GPT-NeoX), Ollama (`ollama run antoniopelusi/cast`), navegador (demo oficial).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Modelo base F16: 224 MB de pesos; con la sobrecarga de contexto y KV cache para 1.472 tokens el consumo de memoria es inferior a 1 GB, por lo que cabe en cualquier CPU moderna y en GPUs de consumo de gama baja.
+- Variantes de personaje Q4_0: aproximadamente 64 MB por fichero, inferencia totalmente viable en CPU y en dispositivos con memoria muy limitada.
+- GPU recomendadas: no hay requisitos publicados; por tamaño, cualquier GPU de consumo (incluso integradas con más de 1 GB de memoria disponible) es suficiente y no se necesita A100, H100 ni RTX 4090 para el modelo base.
+- Opciones de despliegue: Ollama (`ollama run antoniopelusi/cast` y los tags de personaje), llama.cpp por ser formato GGUF con arquitectura GPT-NeoX, y ejecución en navegador vía WebAssembly en la demo oficial del autor.
+- vLLM y TGI: no se documenta compatibilidad con ellas en la información disponible.
+- Latencia y throughput estimados: no disponibles; solo se conoce que el modelo se ejecuta en el navegador en la demo del autor, sin cifras publicadas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria con datos verificables.
+| Modelo | Parametros | Contexto | Idioma | Licencia | Notas |
+|---|---|---|---|---|---|
+| CAST (este modelo) | 105.426.432 | 1.472 tokens | Inglés | Apache 2.0 (base); CC BY-NC 4.0 (personajes) | Entrenado desde cero, GGUF F16 y Q4_0, plantilla ChatML |
+| Alternativas de SLMs alrededor de 100 M | No disponible | No disponible | No disponible | No disponible | No se han proporcionado datos de modelos comparables en la información disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables que permitan una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Modelo muy pequeno (105M) con contexto corto (1.472 tokens); no apto para tareas que requieran razonamiento complejo o contexto largo.
-- Riesgo alto de alucinacion y respuestas poco fundamentadas, al tratarse de un modelo base sin alineamiento reportado.
-- Idioma limitado al ingles; su uso en castellano no esta garantizado.
-- Sesgos no documentados: no se reporta analisis de sesgos ni evaluacion de seguridad.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar el repositorio y la model card completos por si hay condiciones adicionales.
-- El recuento de parametros en el archivo GGUF puede parecer mayor del real por el embedding duplicado y los sesgos almacenados en ceros; tenerlo en cuenta en estimaciones de memoria.
-- La plantilla ChatML y el token `<|im_end|>` forman parte del contrato de inferencia; usar otra plantilla degradara la calidad.
+- Ventana de contexto muy reducida (1.472 tokens): no apta para documentos largos, RAG con contexto extenso ni conversaciones prolongadas sin truncado.
+- Vocabulario de solo 8.192 tokens: más tokens por palabra que vocabularios modernos, lo que encarece en tokens cualquier texto.
+- Modelo entrenado desde cero con 105 M de parámetros: la capacidad factual es limitada y el riesgo de alucinación es alto en preguntas de conocimiento del mundo.
+- Solo inglés: no se ha entrenado para otros idiomas, aunque el BPE a nivel de byte represente caracteres no ingleses.
+- Sesgos: no se documentan análisis de sesgos; el dataset es propio y de procedencia no detallada, y los personajes históricos y de ficción pueden arrastrar estereotipos propios del material de entrenamiento.
+- Restricción de licencia: el base es Apache 2.0, pero las nueve variantes de personaje son CC BY-NC 4.0 y no admiten uso comercial, porque parte de sus datos de entrenamiento tiene esa restricción.
+- La model card lleva la etiqueta "character-awaiting" y el modelo base no tiene identidad: sin plantilla ChatML correcta o sin fine-tuning, las respuestas pueden degradarse.
+- El recuento de parámetros en herramientas que inspeccionan GGUF es mayor que 105.426.432, por sesgos de atención y feed-forward almacenados a cero y por el embedding atado duplicado; no debe inferirse tamaño de modelo a partir de ese recuento.
+- La etiqueta de parámetros en el repositorio no está verificada por el revisor, aunque la model card detalla el desglose de arquitectura.
+- En producción, el modelo no ofrece tool calling ni función de agente: cualquier requisito de automatización con herramientas exigiría un modelo mayor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/antoniopelusi/quark
-- Dataset: https://huggingface.co/datasets/antoniopelusi/cast-dataset
-- Demo de chat en navegador: https://antoniopelusi.github.io/cast/
-- Codigo de entrenamiento y log: https://github.com/antoniopelusi/cast
-- Ollama (comando de la model card): `ollama run antoniopelusi/cast`
+- Repositorio en Hugging Face: https://huggingface.co/antoniopelusi/quark
+- Demo de chat en el navegador: https://antoniopelusi.github.io/cast/
+- Dataset CAST-dataset: https://huggingface.co/datasets/antoniopelusi/cast-dataset
+- Código de entrenamiento y registro completo: https://github.com/antoniopelusi/cast
+- Licencia CC BY-NC 4.0 de los modelos de personaje: https://creativecommons.org/licenses/by-nc/4.0/

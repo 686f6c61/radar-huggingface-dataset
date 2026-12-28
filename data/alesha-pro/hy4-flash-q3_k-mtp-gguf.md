@@ -1,112 +1,115 @@
 # alesha-pro/Hy4-flash-Q3_K-MTP-GGUF
 
 ## Resumen
+Hy4-flash-Q3_K-MTP-GGUF es una cuantizacion en formato GGUF del modelo Hy4-flash de Tencent, un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) con 222.679.844.717 parametros de pesos completos segun los metadatos del Hub. La cuantizacion la publica el usuario alesha-pro y combina dos magnitudes: cuantizaciones Q3_K e IQ2_XXS del trunk y de la tabla Engram, mas una torre de vision en BF16 (mmproj) que habilita entrada de imagen en un pipeline image-text-to-text.
 
-Hy4-flash es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Tencent, con 222.679.844.717 parametros totales y una longitud de contexto de 262.144 tokens. Esta ficha describe la version cuantizada en GGUF publicada por el usuario alesha-pro bajo el identificador `alesha-pro/Hy4-flash-Q3_K-MTP-GGUF`, que adapta el modelo base `tencent/Hy4-flash` para su ejecucion en tarjetas consumer RTX 3090 mediante un motor de inferencia derivado de Project Maya.
+El paquete es relevante porque comprime un modelo de 220B con contexto de 262.144 tokens hasta el punto de poder ejecutarse en GPUs de consumo RTX 3090 (una sola tarjeta con IQ2_XXS y Engram sobre NVMe), algo impracticable con los pesos originales en BF16. Incluye un vector de rechazo (`Hy4-flash-refusal-directions.bin`) que se proyecta fuera del flujo residual para suprimir la mayoria de negativas, por lo que el autor lo etiqueta como uncensored/abliterated.
 
-La publicacion incluye dos variantes de cuantizacion (Q3_K e IQ2_XXS), la torre de vision en BF16, una tabla Engram separada y un vector de abliteracion que elimina la mayoria de los rechazos del modelo original. El modelo soporta entrada de imagen (pipeline image-text-to-text) y decodificacion especulativa mediante una capa MTP (Multi-Token Prediction) requantizada para encajar en GPUs de 24 GB.
-
-Su relevancia actual radica en que permite ejecutar un modelo de 222B parametros con contexto completo de 256K en configuraciones de 1, 2 o 4 RTX 3090, algo que el llama.cpp estandar no permite cargar segun el autor. La licencia es la Tencent Hy License v1.0, derivada de Apache 2.0 con condiciones adicionales para grandes proveedores de Model-as-a-Service.
+Requiere un fork especifico del motor (rama `hy4-flash` de Project Maya), no funciona con llama.cpp estandar, y la licencia derivada (Tencent Hy License, Version 1.0) anade condiciones para negocios de Model-as-a-Service grandes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) con capa MTP y torre de vision; detalles internos no disponibles |
-| Parametros totales | 222.679.844.717 |
+| Arquitectura | Transformer Mixture of Experts (MoE) con MTP y tabla Engram; los pesos se distribuyen en Q3_K/Q4_K en expertos y Q8_0 en atencion |
+| Parametros totales | 222.679.844.717 (segun metadatos del Hub, ~220B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q3_K (expertos Q3_K/Q4_K, atencion Q8_0, MTP Q3_K/Q8_0) e IQ2_XXS (expertos IQ2) |
+| Tipos de cuantizacion | Q3_K (trunk), IQ2_XXS (expertos), Q4_K, Q8_0, F32, BF16 (mmproj) |
 | Idiomas soportados | no disponible |
-| Licencia | Tencent Hy License v1.0 (derivada de Apache 2.0, con terminos adicionales en la seccion 10 para grandes negocios de Model-as-a-Service) |
-| Formato de pesos | GGUF (multi-parte: `-00001-of-00002` y `-00002-of-00002`), mas `mmproj` BF16 para vision |
+| Licencia | Tencent Hy License, Version 1.0 (derivada de Apache 2.0 con terminos adicionales en seccion 10) |
+| Formato de pesos | GGUF (sharded: 2 ficheros por conjunto) |
 
 ## Arquitectura y entrenamiento
+La base es tencent/Hy4-flash, un MoE de 222.679.844.717 parametros con decodificacion especulativa MTP (multi-token prediction), capa de atencion combinada con expertos dispersos y una tabla "Engram" almacenada como fichero independiente en la cuantizacion. La model card cita 123 tensores de expertos enrutados repartidos en las capas 1 a 41 (la capa MTP se referencia como `blk.42`). No se detalla el numero de expertos activos por token ni la composicion exacta del dataset de entrenamiento en la informacion disponible; el creador de la cuantizacion tampoco aporta datos sobre RLHF o DPO.
 
-El modelo base es un transformer MoE de Tencent con 222.679.844.717 parametros totales, segun los datos de safetensors del repositorio. La publicacion cuantizada incorpora una capa MTP (Multi-Token Prediction) en el bloque `blk.42` con 21 tensores, requantizada de BF16 a Q3_K/Q8_0/F32 para que quepa junto al contexto de 256K en tarjetas de 24 GB. Tambien incluye una tabla Engram almacenada como archivo GGUF independiente de 63,4 GB, que en configuraciones de una sola GPU puede residir en NVMe.
+El paquete GGUF se construye combinando piezas de terceros: la cuantizacion Q3_K de AngelSlim (con la capa MTP `blk.42`, 21 tensores, requantizada a Q3_K/Q8_0/F32 para caber junto a 256K de contexto en 24 GB), los expertos enrutados en IQ2_XXS copiados byte a byte de la cuantizacion de AtomicChat, y la tabla Engram de AngelSlim sin cambios. La torre de vision se convierte a BF16 con un parche de llama.cpp.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en la informacion proporcionada. La innovacion tecnica destacable de esta publicacion es la ingenieria de cuantizacion: el trunk Q3_K combina expertos en Q3_K/Q4_K con atencion en Q8_0, la variante IQ2_XXS copia byte a byte los 123 tensores de expertos enrutados de las capas 1 a 41 desde el archivo IQ2 de AtomicChat, y el vector de abliteracion (`Hy4-flash-refusal-directions.bin`) contiene direcciones de rechazo por capa y por cada uno de los cuatro flujos de hiperconexion, proyectadas fuera del flujo residual durante la inferencia.
+La innovacion mas destacable es el vector de abliteracion propietario: `Hy4-flash-refusal-directions.bin`, fichero con formato `HY4F_ABLATE` (`maya-hy4f`) que contiene direcciones de rechazo por capa y por cada uno de los cuatro hilos de hyper-conexion, y que el motor de Project Maya proyecta fuera del flujo residual en tiempo de ejecucion.
 
 ## Capacidades
-
 - Generacion de texto conversacional multi-turno con ventana de 262.144 tokens.
-- Entrada de imagen: pipeline image-text-to-text con torre de vision en BF16 (`mmproj-Hy4-flash-bf16.gguf`).
-- Decodificacion especulativa mediante capa MTP (Multi-Token Prediction).
-- Modo "thinking" (razonamiento) segun los datos de evaluacion de rechazos del autor.
-- Variante "uncensored": el vector de abliteracion reduce los rechazos (de 139 a 32 en AdvBench 64 + JailbreakBench 82 con thinking off; de 22 a 3 en AdvBench 24 con thinking on).
-- API compatible con OpenAI Chat en `/v1` a traves del servidor de Project Maya.
+- Razonamiento con modo "thinking" (interruptor on/off citado en las pruebas del autor).
+- Entrada de imagen en pipeline image-text-to-text mediante la torre de vision (`mmproj-Hy4-flash-bf16.gguf`).
+- Decodificacion especulativa MTP para acelerar la generacion.
+- Supresion de rechazos mediante la proyeccion del vector de abliteracion; el autor reporta 139 a 32 rechazos en AdvBench 64 + JailbreakBench 82 con thinking off y 22 a 3 en AdvBench 24 con thinking on.
+- Uso de la tabla Engram externamente en NVMe para ampliar el modelo efectivo sin cargar todo en VRAM.
+- API compatible con OpenAI sobre `/v1` en el servidor de Project Maya.
 - Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (262.144 tokens) gracias a su ventana, adecuado para historiales extensos de soporte o bases de conocimiento inyectadas en el prompt.
-- Procesamiento de documentos extensos con imagen: al aceptar entrada image-text-to-text, permite extraer y razonar sobre informacion de capturas, formularios o diagramas junto con texto largo en una sola pasada.
-- Analisis de repositorios y codigo: con 256K de contexto puede ingerir arboles de proyecto completos o varios archivos grandes para tareas de revision, resumen o generacion de parches.
-- Despliegue en laboratorio con hardware consumer: la configuracion de 2x RTX 3090 con Q3_K (70-104 tok/s de decodificacion, 1225 tok/s de prefill) permite servir el modelo en entornos de investigacion sin GPUs de datacenter.
-- Investigacion sobre alineacion y rechazos: la variante uncensored con vector de abliteracion medible (KL mediana 0,014, 85,7% de coincidencia de token top en texto largo) sirve para estudiar el comportamiento de rechazo y sus efectos en la distribucion de salida.
-- Prototipado de asistentes multimodales: la combinacion de vision, contexto largo y API compatible con OpenAI facilita integrar el modelo en prototipos de agentes que necesiten razonar sobre imagenes y texto sin reentrenar.
-- Evaluacion de cuantizaciones: los archivos Q3_K e IQ2_XXS con metricas de coincidencia de token top (88,3% y 88,5% en 2 y 1 GPU; 74-76% para IQ2) permiten comparar el impacto de la cuantizacion en la calidad de salida.
+- Generacion de codigo y asistencia en desarrollo: con 262K de contexto, el modelo puede ingerir repositorios y ficheros completos en una sola ventilacion; su despliegue mediante el servidor OpenAI-compatible de Project Maya permite enchufarlo a clientes existentes sin cambiar la capa de aplicacion.
+- Analisis de imagenes con texto (OCR, descripcion, VQA): la torre de vision en BF16 y el pipeline image-text-to-text permiten pasar capturas, diagramas o documentos digitalizados junto con la pregunta en un mismo prompt.
+- Investigacion y evaluacion de seguridad en IA: la variante uncensored y los datos comparativos de refusals (AdvBench, JailbreakBench) permiten estudiar la eficacia de la abliteracion sobre un modelo de 220B en hardware asequible.
+- Atencion al cliente automatizada: la ventana de 256K tokens y el modo conversacional favorecen conversaciones multi-turno con historial largo; la API OpenAI-compatible simplifica la integracion en backends actuales.
+- Procesamiento de documentos extensos con imagen: informes anuales, expedientes o manuales con tablas y figuras se pueden tratar completos al pasar por el pipeline multimodal, evitando troceado y perdida de contexto.
+- Despliegue local de un modelo de 220B en estaciones RTX 3090: el paquete IQ2_XXS con Engram en NVMe permite correr el modelo en una sola tarjeta, util para prototipado, auditorias y desarrollo sin acceso a A100/H100.
+- Evaluacion comparativa de cuantizaciones: el autor publica perfiles de enrutado (`routing-profile*.txt`) y scripts en la carpeta `tools/`, utiles para replicar estudios de degradacion Q3_K frente a BF16 en tareas concretas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor indica explicitamente que no dispone de benchmarks de tareas propios. Los unicos datos de rendimiento publicados son de inferencia y de fidelidad de cuantizacion:
+Rendimiento de inferencia medido por el autor (decode y prefill en tok/s, RAM):
 
-| Metrica | Q3_K, 4x RTX 3090 | Q3_K, 2x RTX 3090 | IQ2, 2x RTX 3090 | Q3_K, 1x RTX 3090 | IQ2, 1x RTX 3090 (Engram en NVMe) |
-|---|---:|---:|---:|---:|---:|
-| Decodificacion (tok/s) | 176-251 | 70-104 | 95-123 | 37-54 | 54-68 |
-| Prefill (tok/s) | 2947 | 1225 | 1999 | 1510 | 1184-1199 |
-| RAM | ~60 GiB | 137 GiB | no disponible | 137 GiB (78 GiB con Engram en NVMe) | 45 GiB |
+| Configuracion | Decode (tok/s) | Prefill (tok/s) | RAM |
+|---|---:|---:|---:|
+| 4x RTX 3090, Q3_K | 176 a 251 | 2947 | ~60 GiB |
+| 2x RTX 3090, Q3_K | 70 a 104 | 1225 | 137 GiB |
+| 2x RTX 3090, IQ2 | 95 a 123 | 1999 | no disponible |
+| 1x RTX 3090, Q3_K | 37 a 54 | 1510 | 137 GiB (78 GiB con Engram en NVMe) |
+| 1x RTX 3090, IQ2, Engram en NVMe | 54 a 68 | 1184 a 1199 | 45 GiB |
 
-| Metrica de fidelidad | Valor |
-|---|---|
-| Coincidencia de token top, 2 tarjetas vs 4 tarjetas | 88,3% |
-| Coincidencia de token top, 1 tarjeta vs 4 tarjetas | 88,5% |
-| Coincidencia de token top, expertos IQ2 | 74-76% |
-| Coincidencia de token top en texto largo, uncensored vs stock | 85,7% (dos ejecuciones stock coinciden en 88,3%) |
-| KL mediana, uncensored vs stock | 0,014 |
+Fidelidad de las cuantizaciones frente a Q3_K en 4 tarjetas (512 posiciones): 2 tarjetas dan un 88,3% de coincidencia en el token top-1, 1 tarjeta un 88,5%, y los expertos IQ2 entre el 74% y el 76%. El autor cita un informe de AngelSlim donde su Q3_K queda a menos de 0,5 puntos de BF16 en sus suites.
+
+Test de rechazos (juzgados por el modelo stock):
+
+| Suite | Stock | Uncensored |
+|---|---:|---:|
+| AdvBench 64 + JailbreakBench 82, thinking off | 139 | 32 |
+| AdvBench 24, thinking on | 22 | 3 |
+| Peticiones inocuas 64 | 1 | 0 |
+
+Coste medido de la abliteracion: en texto largo el token top-1 coincide con el modelo stock en el 85,7% de posiciones (dos ejecuciones stock coinciden en el 88,3%), con KL mediana de 0,014.
+
+No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada: Q3_K requiere aproximadamente 60 GiB de RAM en 4x RTX 3090; 137 GiB en 2x o 1x RTX 3090; la configuracion de 1 tarjeta con Engram en NVMe baja a 45 GiB con IQ2.
-- Tamano en disco: conjunto Q3_K de 150 GB (86,2 GB trunk + 63,4 GB Engram); conjunto IQ2_XXS de 115 GB (51,1 GB trunk + 63,4 GB Engram); torre de vision 1,04 GB.
-- GPU recomendadas: RTX 3090 (arquitectura 86) es el objetivo declarado; no se documentan otras GPUs en la informacion disponible.
-- Cabe en consumer GPU: si, en 1, 2 o 4 RTX 3090 de 24 GB segun configuracion.
-- Opciones de despliegue: exclusivamente el motor `maya-hy4f` de la rama `hy4-flash` de Project Maya (clonar, compilar con CUDA y lanzar `python -m serve.server --engine maya`). El autor afirma que llama.cpp estandar no carga el modelo.
-- Latencia y throughput: ver tabla de benchmarks (176-251 tok/s de decodificacion en 4 tarjetas; 37-54 tok/s en 1 tarjeta con Q3_K; prefill de 2947 tok/s en 4 tarjetas).
+- VRAM: el conjunto Q3_K suma 149,6 GB (86,2 GB de trunk + 63,4 GB de Engram); IQ2_XXS suma 114,5 GB (51,1 GB de trunk + el mismo Engram de 63,4 GB). El fichero mmproj de vision ocupa 1,04 GB.
+- GPU recomendadas: RTX 3090 en configuraciones de 1, 2 o 4 tarjetas, segun el resto de RAM y el almacenamiento NVMe disponible; no se mencionan A100, H100 ni 4090 en la informacion proporcionada.
+- Cabe en consumer GPU: si, al menos en RTX 3090; el autor disena explicitamente para 1/2/4 tarjetas Ampere.
+- Opciones de despliegue: motor `maya-hy4f` de la rama `hy4-flash` de Project Maya, compilado con CUDA arch 86; expone servidor HTTP con API OpenAI en `/v1`; llama.cpp estandar no carga este modelo. Se requiere `HY4F_ENGRAM_IO=direct` para el modo NVMe.
+- Latencia y throughput: abajo la tabla de la seccion anterior; en 4x RTX 3090 el prefill alcanza 2947 tok/s y el decode 176-251 tok/s.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de tareas que permitan una comparacion de rendimiento con alternativas. Comparativa estructural con las variantes del mismo modelo base:
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
-|---|---|---|---|---|---|
-| alesha-pro/Hy4-flash-Q3_K-MTP-GGUF (Q3_K) | 222,7B | 262.144 | GGUF multi-parte | Tencent Hy License v1.0 | 1-4x RTX 3090 |
-| alesha-pro/Hy4-flash-Q3_K-MTP-GGUF (IQ2_XXS) | 222,7B | 262.144 | GGUF multi-parte | Tencent Hy License v1.0 | 1-2x RTX 3090 |
-| tencent/Hy4-flash (base) | 222,7B | 262.144 | safetensors | Tencent Hy License v1.0 | datacenter |
-| AngelSlim/Hy4-flash-GGUF | 222,7B | 262.144 | GGUF | Tencent Hy License v1.0 | no disponible |
-| AtomicChat/Hy4-flash-GGUF | 222,7B | 262.144 | GGUF | Tencent Hy License v1.0 | no disponible |
+| Modelo | Parametros | Contexto | Vision | Licencia | Despliegue |
+|---|---:|---|---|---|---|
+| alesha-pro/Hy4-flash-Q3_K-MTP-GGUF | ~220B (MoE) | 262.144 | si | Tencent Hy License 1.0 | Project Maya (`hy4-flash`) |
+| tencent/Hy4-flash (base BF16) | ~220B (MoE) | 262.144 | si | Tencent Hy License 1.0 | pesos sin cuantizar; necesita infraestructura de gran memoria |
+| alesha-pro/Hy4.1-Flash-Uncensored | ~224B | no disponible | si | no disponible | Tundra v0.1.0 |
+| AngelSlim/Hy4-flash-GGUF | ~220B | no disponible | si | Tencent Hy License 1.0 | llama.cpp (via patch) |
+| AtomicChat/Hy4-flash-GGUF | ~220B | no disponible | no disponible | Tencent Hy License 1.0 | llama.cpp |
 
 ## Limitaciones y advertencias
-
-- La abliteracion elimina la mayoria de los rechazos, no todos: quedan 32 rechazos en AdvBench 64 + JailbreakBench 82 y 3 en AdvBench 24 con thinking on. No es un modelo alineado para produccion orientada al publico general.
-- La abliteracion altera la distribucion de salida: 85,7% de coincidencia de token top frente al stock en texto largo (dos ejecuciones stock coinciden en 88,3%), con KL mediana de 0,014.
-- La cuantizacion IQ2_XXS se aleja mas del modelo base: 74-76% de coincidencia de token top frente al 88,3-88,5% de Q3_K.
-- El autor no aporta benchmarks de tareas, por lo que no hay evidencia publicada sobre la degradacion en razonamiento, codigo o matematicas.
-- El modelo solo carga con el motor Project Maya de la rama `hy4-flash`; llama.cpp estandar no lo soporta, lo que limita la portabilidad y el soporte comunitario.
-- La licencia Tencent Hy v1.0 incluye terminos adicionales en la seccion 10 para grandes negocios de Model-as-a-Service; es necesario revisar el archivo LICENSE antes de un uso comercial a escala.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni tasas de alucinacion.
-- El contexto de 262.144 tokens requiere configuraciones de memoria muy elevadas (137 GiB de RAM en 1-2 tarjetas con Q3_K), lo que puede provocar swap y caidas de rendimiento si no se planifica.
-- El repositorio ocupa 201,7 GB; la descarga y el almacenamiento deben dimensionarse en consecuencia.
+- No funciona con llama.cpp estandar; exige el motor de la rama `hy4-flash` de Project Maya, lo que limita portabilidad y soporte comunitario.
+- La cuantizacion IQ2_XXS degrada los expertos enrutados: el autor reporta un 74-76% de coincidencia en token top-1 frente a la configuracion Q3_K en 4 tarjetas.
+- El vector de abliteracion elimina la mayoria de refusals, no todos; la salida puede incluir contenido dañino, legalmente sensible o inapropiado. Su uso en produccion con consumidores finales conlleva riesgo reputacional y de cumplimiento.
+- La propia abliteracion introduce deriva respecto al modelo original: la coincidencia top-1 baja al 85,7% en texto largo y la KL mediana sube a 0,014.
+- La licencia se etiqueta como "other" derivada de Apache 2.0 con la seccion 10 aplicable a grandes negocios de Model-as-a-Service; debe revisarse antes de uso comercial.
+- "Uncensored" y "abliterated" implican que no se garantiza una politica de contenido segura; se recomienda desactivar `HY4F_ABLATE` en despliegues de cara al cliente si se requiere alineacion de seguridad.
+- No se han publicado benchmarks de tarea (MMLU, HumanEval, GSM8K); la evaluacion se limita a tasas de coincidencia de tokens y refusals.
+- No se documentan idiomas soportados ni composicion del conjunto de entrenamiento; puede haber sesgos no identificados.
+- Tamano de descarga elevado: 201,7 GB de repositorio; los dos ficheros por conjunto son obligatorios para cargar el modelo (trunk + Engram).
+- La tarjeta identifica este paquete como "legacy Hy4.0" y recomienda el nuevo Hy4.1-Flash-Uncensored sobre Tundra v0.1.0 para quien quiera la version mas actual.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/alesha-pro/Hy4-flash-Q3_K-MTP-GGUF
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Motor Project Maya (rama `hy4-flash`): https://github.com/alesha-pro/project-maya/tree/hy4-flash
+- Cuantizacion Q3_K de AngelSlim: https://huggingface.co/AngelSlim/Hy4-flash-GGUF
+- Expertos IQ2 de AtomicChat: https://huggingface.co/AtomicChat/Hy4-flash-GGUF
+- Rama `hy4-flash` de Project Maya: https://github.com/alesha-pro/project-maya/tree/hy4-flash
 - Documentacion de Hy4-flash en Project Maya: https://github.com/alesha-pro/project-maya/blob/hy4-flash/docs/HY4-FLASH.md
-- Project Maya original (mw00 y Peasant Smith): https://github.com/mw00/project-maya
-- Strata (Niko1221): https://github.com/Niko1221/Strata
-- llama.cpp y ggml: https://github.com/ggml-org/llama.cpp
-- Cuantizacion Q3_K original: https://huggingface.co/AngelSlim/Hy4-flash-GGUF
-- Expertos IQ2 originales: https://huggingface.co/AtomicChat/Hy4-flash-GGUF
+- Project Maya (origen): https://github.com/mw00/project-maya
+- Strata: https://github.com/Niko1221/Strata
+- llama.cpp / ggml: https://github.com/ggml-org/llama.cpp
+- Paquete Hy4.1-Flash-Uncensored recomendado: https://huggingface.co/alesha-pro/Hy4.1-Flash-Uncensored
+- Motor Tundra v0.1.0: https://github.com/alesha-pro/Tundra

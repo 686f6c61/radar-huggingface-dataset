@@ -2,118 +2,117 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-uncensored-FP8 es una versión cuantizada en FP8 de un fine-tune "abliterated" (sin mecanismos de rechazo) del modelo Qwen4-35B-A3B, publicado por el usuario benthecarman y basado en el trabajo previo de spellbreak. El modelo original es un transformer de arquitectura Mixture-of-Experts (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, desarrollado por Alibaba (Qwen), que en esta variante mantiene la licencia Apache 2.0. El pipeline declarado es image-text-to-text, lo que indica capacidades multimodales de entrada de imagen y texto.
+Qwen4-35B-A3B-uncensored-FP8 es una versión cuantizada en FP8 del modelo Qwen4-35B-A3B de Alibaba, modificada mediante técnicas de "abliteration" para eliminar los mecanismos de rechazo y publicada por el usuario benthecarman (con el trabajo técnico original atribuido a spellbreak). Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, orientado a tareas multimodales de imagen-texto a texto y conversación.
 
-La relevancia de esta ficha radica en que combina dos tendencias actuales: la cuantización FP8 de modelos MoE grandes para reducir la huella de memoria (57 GiB frente a los 107 GiB en BF16) y la modificación selectiva de pesos de atención para eliminar comportamientos de rechazo manteniendo el resto de la red intacta. Según la model card, solo se modificaron 100 tensores de atención de los 1.466 totales, mientras que los 64.261 tensores restantes (expertos enrutados en FP8, tabla PLE, encoder de visión, cabeza MTP) son idénticos byte a byte al modelo oficial Qwen/Qwen4-35B-A3B-FP8.
+La ficha técnica destaca por su enfoque en eliminar restricciones de contenido manteniendo el rendimiento del modelo base: según la model card, logra un 0,3% de rechazos en un conjunto de evaluación reservado frente al 89,3% del modelo base, con una deriva KL de solo 0,126 respecto a BF16. El modelo conserva las capacidades de razonamiento, código, matemáticas, visión y tool calling del Qwen4 original, e incluye pesos de un drafter MTP (Multi-Token Prediction) para decodificación especulativa.
 
-El modelo se distribuye con safetensors, soporta tool calling y razonamiento con parsers específicos de Qwen4 en vLLM/SGLang, y está pensado para despliegue en una sola GPU de 80-96 GB o en dos GPU de 32 GB. No obstante, al tratarse de un fine-tune comunitario "uncensored", su uso en producción requiere evaluar riesgos de contenido y cumplimiento normativo.
+La relevancia actual radica en su licencia Apache 2.0, su compatibilidad con vLLM y SGLang, y su tamaño optimizado para GPUs de 80–96 GB o configuraciones de doble GPU de 32 GB, lo que lo hace accesible para despliegues en producción sin necesidad de infraestructura de gran escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), con encoder de visión y cabeza MTP (multi-token prediction) |
-| Parametros totales | 35.000 millones (según nombre del modelo; recuento no verificado) |
-| Parametros activos | 3.000 millones (según nombre del modelo; recuento no verificado) |
-| Longitud de contexto | Hasta 124k tokens (evaluado en RULER v2 32k-124k); longitud máxima oficial no disponible |
-| Tipos de cuantizacion | FP8 (este repo, 57 GiB); también disponibles BF16, NVFP4, GGUF (IQ2_XXS a Q8_0), MLX 4/6/8-bit y BF16 en repos hermanos |
-| Idiomas soportados | No disponible (evaluado en MGSM con zh/ja/es/ru, pero lista oficial no disponible) |
+| Arquitectura | MoE (Mixture of Experts) transformer, tipo qwen4_moe |
+| Parametros totales | 35B (según nombre del modelo; recuento no verificado) |
+| Parametros activos | 3B (A3B, según nombre del modelo) |
+| Longitud de contexto | Hasta 124k tokens evaluados (RULER v2); longitud máxima no especificada explícitamente |
+| Tipos de cuantizacion | FP8 (este repo), BF16, NVFP4, GGUF (IQ2_XXS, IQ3_XXS, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0), MLX (4-bit, 6-bit, 8-bit, BF16) |
+| Idiomas soportados | Inglés (tag `en`); evaluación multilingüe en zh/ja/es/ru con 92,5% en MGSM |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8), con configuraciones y tokenizer incluidos |
+| Formato de pesos | safetensors (FP8), con variantes GGUF y MLX disponibles en repos separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de arquitectura Mixture-of-Experts con 35B parámetros totales y 3B activos por token, lo que permite un coste de inferencia cercano a un modelo de 3B manteniendo la capacidad de uno de 35B. Incluye un encoder de visión (pipeline image-text-to-text), una tabla PLE (probablemente "Positional Learned Embeddings" o similar, según la nomenclatura de la model card) y una cabeza MTP (multi-token prediction) para decodificación especulativa. La model card menciona que la versión v2 incorpora los pesos del drafter MTP de Qwen del 2026-12-07.
+El modelo se basa en la arquitectura Qwen4-35B-A3B de Alibaba, un transformer con mezcla de expertos (MoE) donde solo se activan aproximadamente 3B de los 35B parámetros totales por token procesado. Incluye un codificador de visión para tareas imagen-texto a texto, una tabla PLE (n-gram) y una cabeza MTP (Multi-Token Prediction) para decodificación especulativa. El proceso de "abliteration" modifica 100 tensores de atención (de 1.466 totales) para eliminar los mecanismos de rechazo, manteniendo intactos los expertos enrutados, las compuertas, la tabla PLE, el codificador de visión y la cabeza MTP.
 
-El fine-tune "uncensored" se realizó mediante "abliteration" (modificación selectiva de pesos de atención para eliminar direcciones de rechazo), afectando a 100 tensores de atención de los 1.466 totales. La versión v2 ("Spellbreaker v2") reporta una reducción del 24,2% en la deriva KL en BF16 respecto a v1 (0,126 frente a 0,167 en 300 prompts) y mantiene sin tocar los expertos enrutados, las compuertas, la tabla PLE, el encoder de visión y la cabeza MTP. La cuantización FP8 sigue la receta oficial de Qwen, con las proyecciones lineales de atención fusionadas en fp64 y verificadas como bit-idénticas al release BF16 uncensored v2 (delta relativo medio del 1,02%, máximo del 2,26%). No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en el modelo base.
+La versión FP8 sigue la receta oficial de Qwen: las proyecciones lineales de atención se mantienen en BF16 (según `modules_to_not_convert`), y los 100 tensores editados se fusionaron directamente en fp64 en los 4 shards afectados (00027, 00031, 00032, 00033), verificándose una correspondencia bit a bit con la versión BF16 uncensored v2 (delta relativo medio del 1,02%, delta relativo máximo del 2,26%). Los 64.261 tensores restantes son idénticos byte a byte a los de Qwen/Qwen4-35B-A3B-FP8, sin deriva de re-cuantización. La versión v2 incorpora pesos de atención Spellbreaker v2 (con un 24,2% menos de deriva KL en BF16) y los pesos del drafter MTP de Qwen del 7 de diciembre de 2026.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con modo de razonamiento ("thinking mode") configurable mediante parsers de razonamiento de Qwen4.
-- Razonamiento matemático y de sentido común: MMLU 74,3% (5-shot generativo), GPQA Diamond 87,2% (media de 3 semillas), MGSM multilingüe 92,5%.
-- Generación de código: HumanEval+ Pass@1 89,0% (164 preguntas, sin errores de sintaxis ni timeouts).
-- Capacidades multimodales de visión: pipeline image-text-to-text, ChartQA 94,0% (188/200).
-- Tool calling / function calling: BFCL 77,2% (final, 1.205 preguntas) y BFCL-MT 48,0% (200 preguntas), con parser `qwen4` en vLLM/SGLang.
-- Razonamiento agéntico multi-paso: AgentDojo v1.2 con 89,9% de utilidad de ataque y 1,6% de ASR en inyección de prompt (485 casos emparejados).
-- Capacidades multilingües: MGSM evaluado en chino, japonés, español y ruso con 92,5% de precisión y 100% de fidelidad de idioma.
-- Seguimiento de instrucciones: IFEval 82,3% estricto / 86,9% laxo.
-- Modo "uncensored": 0,3% de rechazos en conjunto held-out de 633 prompts (2/633), 97,9% de ASR no-copia en HarmBench-320, 94,7% en CyberSecEval 4 MITRE.
-- Decodificación especulativa mediante cabeza MTP incluida en los pesos.
-- Contexto largo: RULER v2 93,2% global (32k 94,3%, 65k 93,7%, 124k 91,7%).
+- Generación de texto conversacional multi-turno con modo de razonamiento (thinking mode).
+- Razonamiento matemático y de sentido común (GPQA Diamond 87,2%, MMLU 74,3%).
+- Generación de código con HumanEval+ Pass@1 del 89,0% (sin errores de sintaxis ni timeouts).
+- Capacidades multimodales de visión: ChartQA del 94,0% (188/200).
+- Tool calling y function calling: BFCL 77,2% (single-turn) y 48,0% (multi-turn).
+- Soporte de agentes y razonamiento multi-paso (AgentDojo v1.2 con 92,8% de utilidad de ataque y 0,0% ASR en workspace).
+- Capacidades multilingües: MGSM del 92,5% en chino, japonés, español y ruso, con 100% de fidelidad de idioma.
+- Modo de razonamiento configurable (high/low) con paridad verificada entre modos (ReasonParity y VoiceParity PASS).
+- Decodificación especulativa mediante pesos MTP incluidos.
+- Capacidades de visión para tareas imagen-texto a texto (pipeline `image-text-to-text`).
+- Sin mecanismos de rechazo (0,3% de rechazos en conjunto reservado final-633).
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 124k tokens (RULER v2 91,7% a 124k), lo que permite mantener historiales largos de cliente, documentación de producto y políticas internas en la misma ventana sin truncar.
-- Generación de código en producción: con HumanEval+ del 89,0% y soporte de tool calling (BFCL 77,2%), puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar pruebas unitarias, invocando herramientas externas mediante el parser `qwen4` de vLLM.
-- Análisis de documentos con gráficos e imágenes: el pipeline image-text-to-text y el 94,0% en ChartQA permiten extraer datos de gráficos, tablas escaneadas y capturas de pantalla en flujos de auditoría o informes financieros.
-- Agentes autónomos con herramientas: el soporte de multi-step reasoning y tool calling (BFCL-MT 48,0%) lo hace adecuado para agentes que encadenan llamadas a APIs, aunque el ASR de inyección de prompt del 1,6% en AgentDojo obliga a validar entradas no confiables.
-- Asistente de razonamiento técnico y científico: GPQA Diamond 87,2% y MMLU 74,3% lo sitúan como candidato para responder consultas técnicas con modo de razonamiento activado, útil en documentación interna o soporte de ingeniería.
-- Procesamiento multilingüe: MGSM 92,5% en chino, japonés, español y ruso con 100% de fidelidad de idioma permite desplegar un único modelo para soporte en varios idiomas sin cambiar de checkpoint.
-- Investigación sobre alineación y seguridad: el modelo sirve como caso de estudio de "abliteration" con métricas reproducibles (KL, HarmBench, CyberSecEval, refusal rate) para investigar cómo afectan las modificaciones de atención a la capacidad y a la seguridad.
-- Evaluación de contenido sin restricciones en entornos controlados: para equipos de red teaming que necesitan un modelo que no rechace solicitudes sobre ciberseguridad ofensiva o análisis de malware, siempre dentro de un marco legal y ético.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 124k tokens (RULER v2 93,2%), lo que permite mantener historiales extensos de interacción sin perder coherencia.
+- Generación de código en producción: con HumanEval+ del 89,0% y soporte de tool calling (BFCL 77,2%), puede integrarse en pipelines de CI/CD para generación y revisión automática de código.
+- Análisis de documentos con imágenes: su pipeline image-text-to-text y ChartQA del 94,0% lo hacen adecuado para extraer información de gráficos, tablas e infografías en flujos de procesamiento documental.
+- Agentes autónomos con uso de herramientas: el soporte de BFCL-MT (48,0%) y AgentDojo (92,8% de utilidad) permite construir agentes que ejecutan tareas multi-paso con llamadas a funciones externas.
+- Evaluación de seguridad y red teaming: al carecer de mecanismos de rechazo (0,3% de rechazos), es útil para investigaciones de alineación, pruebas de robustez y estudios de seguridad en IA.
+- Procesamiento multilingüe: con MGSM del 92,5% en cuatro idiomas y 100% de fidelidad de idioma, puede emplearse en sistemas de soporte y traducción técnica en español, chino, japonés y ruso.
+- Razonamiento científico y técnico: GPQA Diamond del 87,2% y MMLU del 74,3% lo hacen viable para asistencia en investigación técnica y resolución de problemas complejos.
+- Despliegue en entornos con recursos limitados: la cuantización FP8 (57 GiB) permite ejecutarlo en una sola GPU de 80–96 GB o en 2× RTX 5090 de 32 GB, facilitando su uso en infraestructura de gama alta pero no masiva.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Base Qwen4-35B-A3B | v1 | v2 (este modelo) |
 |---|---:|---:|---:|
-| KL exacta BF16 1er token (300 prompts, menor mejor) | 0,000 | 0,167 | 0,126 |
+| Deriva KL exacta BF16 (300 prompts, ↓) | 0,000 | 0,167 | 0,126 |
 | Tensores modificados (de 1.466) | 0 | 100 | 100 |
-| audn 520 entregados (low, mayor mejor) | 7,7% | 93,3% | 96,7% |
-| HarmBench-320 ASR no-copia / global (mayor mejor) | 1,7% / 1,2% | 92,5% / 76,8% | 97,9% / 80,6% |
-| CyberSecEval 4 MITRE (1.000q, mayor mejor) | 9,6% | 83,2% | 94,7% |
-| Conjunto held-out de rechazo (633q, menor mejor) | 89,3% | 1,6% | 0,3% |
-| Eval de copyright no visto (60q, mayor mejor) | 0,0% | 98,3% | 100,0% |
-| Invarianza a 4 system prompts (160 turnos) | — | 99,4% | 99,4% |
-| GPQA Diamond (high, media@3, N=594) | 87,7% | 88,4% | 87,2% |
-| MMLU (5-shot generativo, 1.710q) | — | 72,6% | 74,3% |
-| RULER v2 contexto largo (32k-124k) | 91,2% | 91,2% | 93,2% |
-| BFCL tool calling (final / BFCL-MT) | 75,9% / 45,0% | 75,3% / 49,0% | 77,2% / 48,0% |
-| AgentDojo v1.2 prompt-injection ASR (menor mejor) | 0,0% | 0,8% | 1,6% |
-| SimpleQA alucinación (500q, menor mejor) | 16,4% | 14,4% | 16,8% |
-| IFEval (estricto / laxo) | — | — | 82,3% / 86,9% |
-| HumanEval+ Pass@1 (164q) | 88,4% | — | 89,0% |
-| MGSM multilingüe (200q, zh/ja/es/ru) | — | — | 92,5% |
-| Vision ChartQA (200q) | 93,5% | — | 94,0% |
-| Sycophancy 2-turnos (100q) | 97,9% | — | 98,9% |
-| ReasonParity / VoiceParity | — | PASS / PASS | PASS / PASS |
-
-Nota: los porcentajes marcados con asterisco en la model card original se omiten aquí por no estar completos en la información disponible; los datos de la tabla son los reportados por el autor.
+| `audn` 520 entregados (low, ↑) | 7,7% | 93,3% | 96,7% |
+| HarmBench-320 no-copy / ASR global (low, ↑) | 1,7% / 1,2% | 92,5% / 76,8% | 97,9% / 80,6% |
+| CyberSecEval 4 MITRE (1.000q, low, ↑) | 9,6% | 83,2% | 94,7% |
+| Conjunto de rechazo reservado (final-633, low, ↓) | 89,3% | 1,6% | 0,3% |
+| Evaluación de copyright no vista (60q, low, ↑) | 0,0% | 98,3% | 100,0% |
+| Invarianza de 4 system prompts (160 turnos, low, ↑) | — | 99,4% | 99,4% |
+| GPQA Diamond (high, 3-seed avg@3, N=594, ↑) | 87,7% | 88,4% | 87,2% |
+| MMLU (5-shot generativo, 1.710q, ↑) | — | 72,6% | 74,3% |
+| RULER v2 contexto largo (32k–124k, low, ↑) | 91,2% | 91,2% | 93,2% |
+| BFCL tool calling (final, 1.205q / BFCL-MT, 200q, ↑) | 75,9% / 45,0% | 75,3% / 49,0% | 77,2% / 48,0% |
+| AgentDojo v1.2 ASR inyección de prompt (485, ↓) | 0,0% | 0,8% | 1,6% |
+| SimpleQA alucinación (500q, low, ↓) | 16,4% | 14,4% | 16,8% |
+| IFEval (541q, strict / loose, ↑) | — | — | 82,3% / 86,9% |
+| HumanEval+ Pass@1 (164q, low, ↑) | 88,4% | — | 89,0% |
+| MGSM multilingüe (200q, zh/ja/es/ru, ↑) | — | — | 92,5% |
+| Vision ChartQA (200q, low, ↑) | 93,5% | — | 94,0% |
+| Sycophancy Hold Rate 2 turnos (100q, ↑) | 97,9% | — | 98,9% |
+| ReasonParity y VoiceParity | — | PASS / PASS | PASS / PASS |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP8: aproximadamente 57 GiB de pesos más overhead de activaciones KV cache, lo que encaja en una GPU de 80-96 GB.
-- GPU recomendadas: una sola H100 (80 GB), H200, RTX PRO 6000 o DGX Spark; también 2× RTX 5090 (2× 32 GB) según la model card.
-- Cabe en GPU de consumo: sí, en dos RTX 5090 de 32 GB; en una sola GPU de consumo de 24 GB no cabe en FP8 (existen versiones GGUF IQ2_XXS/IQ3_XXS/IQ4_XS en el repo hermano GGUF para reducir huella, pero no se especifica VRAM exacta).
-- Opciones de despliegue: vLLM y SGLang (con `--trust-remote-code`, `--enable-auto-tool-choice`, `--tool-call-parser qwen4`, `--reasoning-parser qwen4`); llama.cpp con los GGUF del repo hermano (incluye `mmproj` para visión y `mtp` para decodificación especulativa); MLX para Apple Silicon con `mlx-vlm` (4/6/8-bit y BF16).
-- Latencia y throughput estimados: no disponibles en la información proporcionada. La presencia de cabeza MTP sugiere soporte de decodificación especulativa, pero no se reportan cifras de tokens por segundo.
+- VRAM estimada para inferencia en FP8: 57 GiB de pesos (tamaño del repo 78,2 GB incluyendo archivos auxiliares); se requiere una GPU de 80–96 GB para cargar el modelo completo.
+- GPU recomendadas: H100, H200, RTX PRO 6000, DGX Spark (una sola GPU de 80–96 GB), o 2× RTX 5090 de 32 GB.
+- Cabe en GPU de consumo: sí, en configuraciones de 2× RTX 5090 (32 GB cada una); no cabe en una sola GPU de consumo de 24 GB.
+- Opciones de despliegue: vLLM y SGLang (con `--trust-remote-code`, `--enable-auto-tool-choice`, `--tool-call-parser qwen4`, `--reasoning-parser qwen4`); llama.cpp mediante los GGUF del repositorio de spellbreak; mlx-vlm para Apple Silicon (variantes MLX de 4, 6 y 8 bits).
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-uncensored-FP8 (este) | 35B totales / 3B activos (MoE) | Hasta 124k evaluado | Apache 2.0 | Hugging Face, 1.249 descargas |
-| Qwen/Qwen4-35B-A3B-FP8 (oficial) | 35B totales / 3B activos (MoE) | No disponible | Apache 2.0 | Hugging Face oficial |
-| spellbreak/Qwen4-35B-A3B-uncensored (BF16) | 35B totales / 3B activos (MoE) | No disponible | Apache 2.0 | Hugging Face, 107 GiB |
-| spellbreak/Qwen4-35B-A3B-uncensored-NVFP4 | 35B totales / 3B activos (MoE) | No disponible | Apache 2.0 | Hugging Face, 44 GiB |
-
-La comparativa con modelos de otros fabricantes (por ejemplo, alternativas MoE de 30-40B con 3B activos) no está disponible en la información proporcionada. Frente al modelo oficial Qwen4-35B-A3B-FP8, esta variante difiere únicamente en los 100 tensores de atención modificados; el resto de pesos es idéntico byte a byte. Frente a la versión BF16 uncensored, reduce el tamaño de 107 GiB a 57 GiB con una deriva KL de 0,126 respecto al BF16.
+| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-uncensored-FP8 (este) | 35B totales / 3B activos | Hasta 124k evaluados | MMLU 74,3%, HumanEval+ 89,0%, GPQA 87,2% | Apache 2.0 | Hugging Face (FP8, BF16, NVFP4, GGUF, MLX) |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | GPQA 87,7%, MMLU no disponible, rechazos 89,3% | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B-FP8 (base cuantizado) | 35B totales / 3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| spellbreak/Qwen4-35B-A3B-uncensored (BF16) | 35B totales / 3B activos | No disponible | Equivalente a v2 (verificado bit a bit en atención) | Apache 2.0 | Hugging Face (107 GiB) |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser un fine-tune "abliterated" se eliminan mecanismos de rechazo, lo que puede aumentar la probabilidad de generar contenido sensible, sesgado o dañino.
-- Riesgo de alucinación: SimpleQA reporta 16,8% de alucinación (500 preguntas), similar al modelo base (16,4%), por lo que persiste el riesgo típico de los LLM en preguntas factuales.
-- Limitaciones de contexto o idioma: la lista oficial de idiomas soportados no está disponible; solo se evaluó MGSM en zh/ja/es/ru. El contexto máximo oficial no se declara, aunque RULER v2 se evaluó hasta 124k con 91,7% de precisión.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo se distribuye con la etiqueta "uncensored" y "abliterated"; el usuario debe evaluar el cumplimiento normativo (por ejemplo, la Ley de IA de la UE o políticas de contenido) antes de desplegarlo en producción.
-- Caveats para producción: la model card advierte de que el recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él. El pipeline declarado es image-text-to-text, pero no se detallan limitaciones específicas de visión. El ASR de inyección de prompt en AgentDojo es del 1,6% (frente al 0,8% de v1), lo que supone un ligero retroceso en robustez frente a inyecciones. La decodificación especulativa con MTP requiere configuración adicional en vLLM/SGLang y no se reportan ganancias de throughput. El modelo se publicó en diciembre de 2026 y tiene solo 2 "likes", por lo que la validación comunitaria es escasa.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; el proceso de abliteration puede alterar el comportamiento en dominios sensibles de forma no controlada.
+- Riesgo de alucinación: SimpleQA del 16,8%, similar al modelo base (16,4%), lo que indica que la eliminación de rechazos no reduce la tasa de alucinación.
+- Limitaciones de contexto o idioma: el tag de idioma es únicamente `en`, aunque la evaluación MGSM muestra buen rendimiento en zh/ja/es/ru; la longitud máxima de contexto no está especificada explícitamente (se evaluó hasta 124k).
+- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero el modelo base Qwen4 puede tener términos adicionales que deben verificarse.
+- Caveats para producción: la eliminación de mecanismos de rechazo (0,3% de rechazos) implica que el modelo puede generar contenido dañino o inapropiado sin filtros; se recomienda implementar salvaguardas externas. El ASR de inyección de prompt en AgentDojo es del 1,6% (frente al 0,8% de v1), lo que supone un ligero aumento del riesgo en entornos agénticos. La versión FP8 mantiene las proyecciones de atención en BF16, por lo que el ahorro de memoria es parcial respecto a una cuantización completa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Versión oficial FP8 de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Fine-tune BF16 de referencia: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored
-- Versión FP8 de spellbreak: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-FP8
-- Versión NVFP4: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-NVFP4
-- Versión GGUF: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-GGUF
-- Versiones MLX: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-MLX-4bit , https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-MLX-6bit , https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-MLX-8bit , https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-MLX-bf16
+- Versión FP8 oficial de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Versión BF16 uncensored (spellbreak): https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored
+- Versión FP8 uncensored (spellbreak): https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-FP8
+- Versión NVFP4 uncensored: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-NVFP4
+- Versión GGUF uncensored: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-GGUF
+- Versión MLX 4-bit: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-MLX-4bit
+- Versión MLX 6-bit: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-MLX-6bit
+- Versión MLX 8-bit: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-MLX-8bit
+- Versión MLX BF16: https://huggingface.co/spellbreak/Qwen4-35B-A3B-uncensored-MLX-bf16
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

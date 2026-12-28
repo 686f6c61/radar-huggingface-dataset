@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "hanspeterlyngsoeraaschoujensen/ttt-discover-inkling-2-mini-ahc058-learn-1t-2026-12-28-01-10-27",
+  "slug": "hanspeterlyngsoeraaschoujensen-ttt-discover-inkling-2-mini-ahc058-learn-1t-2026-12-28-01-10-27",
+  "author": "hanspeterlyngsoeraaschoujensen",
+  "url": "https://huggingface.co/hanspeterlyngsoeraaschoujensen/ttt-discover-inkling-2-mini-ahc058-learn-1t-2026-12-28-01-10-27",
+  "created_at": "2026-12-28T09:49:10.000Z",
+  "updated_at": "2026-12-28T09:53:16.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "tinker",
+    "lora",
+    "ttt-discover",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:adapter:thinkingmachines/Inkling-2-Mini",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1484522693,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Top 10 Blockchain-Based Social Media Platforms in 2025",
+      "url": "https://b2binpay.com/en/news/top-10-blockchain-based-social-media-platforms-in-2024",
+      "snippet": "Sep 30, 2024 · Discover the top 10 blockchain-based social media platforms to watch in 2024, from decentralized microblogging …"
+    },
+    {
+      "title": "Best Blockchain-Powered Social Media Platforms In 2026",
+      "url": "https://tradersunion.com/interesting-articles/crypto-social-media/",
+      "snippet": "Nov 25, 2026 · Discover the best blockchain-powered social media platforms, where decentralization meets online networking. …"
+    },
+    {
+      "title": "Social Tokens 2.0: The Latest Evolution of Blockchain Social …",
+      "url": "https://www.gate.com/learn/articles/social-tokens-2-0-the-latest-evolution-of-blockchain-social-economy-and-use-cases/10561",
+      "snippet": "Nov 4, 2026 · Learn about Social Tokens 2.0, the next evolution of blockchain social economy. Explore core features like on-chain …"
+    },
+    {
+      "title": "Crypto Creator Monetization 2026: Tips, Affiliates & Rules",
+      "url": "https://flexe.io/blog/crypto-creator-monetization/",
+      "snippet": "Dec 2, 2026 · Crypto creator monetization runs through four revenue streams: direct tipping, affiliate commissions, paid campaign …"
+    }
+  ]
+}

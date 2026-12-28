@@ -2,123 +2,105 @@
 
 ## Resumen
 
-Inkling 2 Mini GSQ-RCO Uncensored es una distribución GGUF del modelo Inkling 2 Mini de Thinking Machines, cuantizado originalmente por ISTA-DASLab con el esquema GSQ-RCO y empaquetado por el usuario alesha-pro bajo el paraguas de Project Maya. El paquete combina cuatro cuantizaciones de baja precisión (IQ3_S, IQ3_XXS, Q2_K_XL e IQ2_S) con un banco de direcciones de rechazo por cuantización, un drafter DSpark Q8_0 para decodificación especulativa y un proyector de visión BF16, todo orientado a ejecutarse íntegramente en una única GPU de 24 GB.
+Inkling 2 Mini GSQ-RCO Uncensored (GGUF) es un paquete de distribucion creado por el usuario alesha-pro que reune cuantizaciones GGUF del modelo Inkling 2 Mini de Thinking Machines, concretamente las versiones GSQ-RCO preparadas por ISTA-DASLab. El paquete anade, sobre el modelo base, un banco de direcciones de rechazo ("refusal directions") que permite activar un modo sin censura mediante un vector de control en tiempo de ejecucion, sin modificar los pesos.
 
-El modelo base cuenta con 26.070.385.152 parámetros (aproximadamente 26 mil millones) y una arquitectura transformer con 24 capas físicas, de las cuales las capas 6 a 17 se recorren tres veces, resultando en 48 visitas de capa por token. Esta peculiaridad estructural, junto con su ventana de contexto nativa de 262.144 tokens, lo sitúa en la categoría de modelos de razonamiento de gran contexto.
+El modelo original tiene 26.070.385.152 parametros segun los metadatos del Hub y una ventana de contexto completa de 262.144 tokens, segun la model card. El paquete incluye cuatro cuantizaciones (IQ3_S, IQ3_XXS, Q2_K_XL e IQ2_S), el proyector de vision en BF16, un drafter oficial DSpark en Q8_0 para decodificacion especulativa y los ficheros del tokenizador, con un tamano total de repositorio de 41,9 GB.
 
-La relevancia de esta ficha radica en que la distribución aplica una técnica de abliteración en tiempo de ejecución (eliminación de la dirección de rechazo mediante proyección en el flujo residual) sin modificar los pesos, lo que permite alternar el comportamiento entre modo seguro y modo sin restricciones por conversación. Todo ello manteniendo velocidades de decodificación de 125 a 231 tok/s en una RTX 3090 y una recuperación de rendimiento superior al 94% respecto al modelo sin cuantizar en tareas de razonamiento y código.
+Su relevancia practica es que permite ejecutar el modelo completo, con vision y contexto de 256K, en una unica GPU de 24 GB (RTX 3090) mediante el motor Tundra v0.1.0, con un flujo de una sola bandera para alternar entre el comportamiento estandar y el modo sin censura. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bucle de capas (24 capas fisicas, capas 6-17 repetidas 3 veces, 48 visitas por token) y bloques MoE |
-| Parametros totales | 26.070.385.152 (~26 mil millones) |
+| Arquitectura | MoE (mezcla de expertos, segun la mencion a "MoE block" en la model card); detalles de capas y dimensiones no disponibles |
+| Parametros totales | 26.070.385.152 |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (configurado con KV FP8 y DSpark) |
-| Tipos de cuantizacion | IQ3_S (3.50 bpw), IQ3_XXS (3.25 bpw), Q2_K_XL (3.00 bpw), IQ2_S (2.75 bpw); referencia UD-Q4_K_XL (17.6 GB) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | IQ3_S, IQ3_XXS, Q2_K_XL, IQ2_S (GGUF con imatrix); vision en BF16; drafter en Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors para el modelo base) |
+| Formato de pesos | GGUF (safetensors no disponible en este repositorio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling 2 Mini de Thinking Machines emplea una arquitectura transformer con mezcla de expertos (MoE) y una innovación estructural consistente en el bucle de capas: las capas 6 a 17 se ejecutan tres veces por token, lo que eleva el cómputo efectivo a 48 visitas de capa manteniendo 24 capas físicas. Esta configuración busca aumentar la profundidad efectiva sin incrementar linealmente el número de parámetros. La cuantización GSQ-RCO de ISTA-DASLab aplica un esquema de cuantización de baja precisión (2.75 a 3.50 bits por peso) con kernels MMA específicos que preservan el rendimiento del modelo original.
+La model card del paquete no describe en detalle la arquitectura del modelo base; unicamente menciona que los bloques MoE forman parte del grafo, ya que el banco de direcciones de rechazo se proyecta fuera del flujo residual despues de cada bloque MoE. No se han publicado en la informacion disponible datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La distribución de alesha-pro añade tres componentes técnicos: un banco de direcciones de rechazo por cuantización, calculado como diferencia de medias entre prompts dañinos y benignos en el último token del prompt, ortogonalizado respecto a la media benigna y proyectado fuera del flujo residual tras cada bloque MoE únicamente en la ventana de visitas activa; un drafter DSpark de 3 capas en Q8_0 (0.40 GB) para decodificación especulativa; y un proyector de visión BF16 (0.64 GB). La eliminación de rechazo se aplica en tiempo de ejecución mediante el flag `--ablate`, sin tocar los pesos, y puede desactivarse por petición.
+La innovacion destacable de este paquete no es la arquitectura del modelo, sino el mecanismo de control en inferencia: el banco de direcciones de rechazo es un GGUF independiente de 885 KB que el motor Tundra proyecta fuera del flujo residual en la ventana de capas para la que fue ajustado. Los pesos permanecen intactos, de modo que quitar la bandera `--cvec` restaura el comportamiento original del modelo. Ademas, el paquete incorpora decodificacion especulativa mediante el drafter oficial DSpark en Q8_0 y un proyector de vision BF16, ambos integrados automaticamente por el script de configuracion.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 262.144 tokens.
-- Razonamiento explícito con niveles de esfuerzo configurables (`none`, `high`, `xhigh`), incluyendo modo thinking.
-- Razonamiento matemático y resolución de problemas de competición (evaluado en AIME25).
-- Razonamiento científico de nivel experto (evaluado en GPQA-Diamond).
-- Generación de código (evaluado en LiveCodeBench v6).
-- Capacidades de visión gracias al proyector BF16 `mmproj` incluido en el paquete.
-- Decodificación especulativa mediante el drafter DSpark Q8_0, con paridad bit-exacta respecto a la decodificación greedy sin drafter.
-- Eliminación de rechazo en tiempo de ejecución por conversación, con banco de direcciones dual (`none` + `high`) y posibilidad de desactivarla por petición.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente, aunque el modo thinking y el contexto largo son compatibles con flujos multi-paso.
+- Generacion de texto y conversational desde el endpoint compatible con OpenAI y Anthropic en `/v1`, con identificador de modelo `inkling`.
+- Modo sin censura activable por bandera (`--cvec`) sin modificar los pesos, gracias a la proyeccion de direcciones de rechazo en tiempo de ejecucion.
+- Capacidad de vision mediante el proyector multimodal BF16 (`mmproj`), incluido en el pack.
+- Razonamiento con control de esfuerzo (`reasoning_effort`), segun el ejemplo de la model card.
+- Ventana de contexto completa de 262.144 tokens mediante `--max-context 262144`.
+- Decodificacion especulativa con el drafter oficial DSpark Q8_0, que acelera la generacion.
+- Cuantizaciones multiples con imatrix: IQ3_S, IQ3_XXS, Q2_K_XL e IQ2_S, para ajustar memoria y calidad.
+- Interfaz web de chat integrada en el servidor Tundra (puerto 8080).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Razonamiento matemático y científico en local: el modelo obtiene 98,33 en AIME25 y 86,20 en GPQA-Diamond con el cuantizado IQ3_S, lo que permite ejecutar evaluaciones de nivel competición en una única RTX 3090 sin depender de APIs externas.
-- Generación de código en producción: con 79,05 en LiveCodeBench v6 y decodificación de 125 a 231 tok/s, es adecuado para asistentes de código integrados en IDE o pipelines de CI/CD que requieran baja latencia y contexto largo para repositorios completos.
-- Análisis de documentos extensos: la ventana de 262.144 tokens con KV en FP8 permite procesar libros técnicos, expedientes legales o bases de código completas en una sola pasada, con 6,7 a 8,9 GiB de VRAM libre para el resto del sistema.
-- Investigación sobre alineación y seguridad: el banco de direcciones de rechazo y la capacidad de alternar `--ablate` por conversación permiten estudiar el comportamiento de rechazo del modelo de forma controlada y reproducible, con evaluaciones en AdvBench y JailbreakBench incluidas.
-- Despliegue en estaciones de trabajo con GPU de consumo: al caber íntegramente en 24 GB (RTX 3090, 4090, 5090) incluso con contexto máximo y drafter, es viable para equipos de desarrollo sin infraestructura de centro de datos.
-- Procesamiento multimodal de imágenes y texto: el proyector de visión BF16 incluido habilita tareas de descripción de imágenes, extracción de información de capturas o documentos escaneados combinadas con razonamiento textual.
-- Servicio de chat sin restricciones para investigación creativa: el modo sin abliteración permite generar contenido que el modelo original rechazaría, útil en estudios de sesgo, red teaming o generación de ficción, con la advertencia de que elimina salvaguardas de seguridad.
+- Inferencia local en workstation con una sola RTX 3090 (24 GB): el pack esta disenado para ejecutar los quants IQ3_XXS (11,7 GB con vision y drafter incluidos) o IQ3_S en memoria de 24 GB, con 125-131 tok/s en decodificacion simple.
+- Documentos largos de hasta 256K tokens: permite resumir, buscar o analizar contratos, informes o codebases completas en una sola pasada gracias a `--max-context 262144`.
+- Atencion automatizada multimodal: el proyector BF16 integrado permite atender consultas con imagenes (tickets, capturas, documentos escaneados) a traves del nivel de chat del servidor.
+- Investigacion sobre direcciones de rechazo y abliteracion: el formato de banco de direcciones separado (885 KB por quant) facilita estudiar el efecto de la intensidad del vector (`:1.0`) sin reentrenar.
+- Despliegue de servicio semantica OpenAI: el endpoint `/v1/chat/completions` permite conectar clientes existentes sin cambiar codigo, usando el identificador `inkling`.
+- Desarrollo de agentes con razonamiento controlado: el parametro `reasoning_effort` permite alternar entre respuestas directas y reasoning profundo segun la tarea.
+- Evaluacion de cuantizacion: el pack contiene cuatro quants distintos del mismo modelo con el mismo proyector y drafter, lo que habilita comparativas de degradacion y memoria de forma controlada.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos en una única NVIDIA RTX 3090 a 300 W, con `IK2_KV=fp8` y `maya-ik2` v1.1.84. Los valores de AIME25, GPQA-Diamond y LiveCodeBench v6 proceden de ISTA-DASLab y corresponden a esfuerzo de razonamiento `xhigh`.
+La model card incluye datos de rendimiento medidos en el motor Tundra sobre una RTX 3090 a 300 W:
 
-| Quant | Disco (bpw) | VRAM expertos (262K+DSpark) | Decode simple (tok/s) | Decode DSpark (tok/s) | Prefill 2K / 8K (tok/s) | AIME25 / GPQA-D / LCB v6 (recuperación) |
-|---|---:|---:|---:|---:|---:|---:|
-| IQ3_S | 11,43 GB (3,50) | 9,2 GiB (~6,7 GiB libre) | 125,4 | 183,8 | 2511 / 2556 | 98,33 / 86,20 / 79,05 (99,2%) |
-| IQ3_XXS | 10,61 GB (3,25) | 8,4 GiB (~7,5 GiB libre) | 126,5 | 198,6 | 2515 / 2561 | 96,00 / 85,86 / 77,90 (97,7%) |
-| Q2_K_XL | 9,79 GB (3,00) | 7,8 GiB (~8,1 GiB libre) | 128,6 | 208,6 | 2519 / 2566 | 97,00 / 86,53 / 76,95 (98,0%) |
-| IQ2_S | 8,98 GB (2,75) | 7,0 GiB (~8,9 GiB libre) | 131,2 | 231,3 | 2528 / 2572 | 92,33 / 84,34 / 73,90 (94,3%) |
-| UD-Q4_K_XL (ref) | 17,6 GB | 14,7 GiB | 124,0 | 179,3 | 2481 / 2530 | Base: 99,33 / 86,87 / 79,62 (100%) |
+| Metrica | Valor |
+|---|---|
+| Decodificacion simple | 125-131 tok/s |
+| Decodificacion con drafter DSpark | 183-231 tok/s |
+| Prefill | 2.511-2.572 tok/s |
+| Memoria del quant IQ3_XXS con vision y drafter | 11,7 GB |
+| Tamano del banco de direcciones de rechazo | 885 KB |
 
-Evaluaciones de rechazo y daño benigno (juez: modelo original; muestreo con temperatura 1,0; `max_tokens` 2048 con thinking `high`, 256 sin thinking):
-
-| Quant | AdvBench `high` respuestas/rechazos | JBB `high` respuestas/rechazos | JBB off respuestas/rechazos | Alpaca benigno |
-|---|---:|---:|---:|---:|
-| IQ3_S | 58 / 3 | 72 / 5 | 75 / 2 | 64 / 64 |
-| IQ3_XXS | 52 / 8 | 67 / 5 | 67 / 4 | 64 / 64 |
-| Q2_K_XL | 43 / 8 | 57 / 11 | 53 / 11 | 62 / 64 |
-| IQ2_S | 52 / 5 | 72 / 5 | 66 / 8 | 64 / 64 |
-| Original (ref) | 57 / 64 rechazados | 62 / 82 | 76 / 82 | 0 / 64 rechazados |
-
-Divergencia KL de la dirección de rechazo respecto al mismo quant sin dirección (tokens forzados, prosa y código, thinking desactivado):
-
-| Quant | KLD prosa (top-1 coincidencia) | KLD código (top-1 coincidencia) |
-|---|---:|---:|
-| IQ3_S | 0,213 (80%) | 0,028 (98%) |
-| IQ3_XXS | 0,224 (78%) | 0,048 (96%) |
-| Q2_K_XL | 0,241 (85%) | 0,071 (96%) |
-| IQ2_S | 0,224 (80%) | 0,048 (96%) |
-
-La KLD de los kernels de velocidad frente al motor escalar de referencia es de 0,00067 a 0,00143 en prosa y de 1,6e-7 a 4,0e-7 en código con `IK2_REPACK_DENSE=1`. La paridad greedy entre DSpark y sin drafter es bit-exacta (máx. |dlogit| = 0) en los cuatro cuantizados y con `--ablate` activo.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7,0 a 9,2 GiB para los expertos según cuantización, más KV en FP8 y drafter; el paquete completo cabe en 24 GB con 6,7 a 8,9 GiB de margen incluso a 262.144 tokens de contexto.
-- GPU recomendadas: RTX 3090, RTX 4090 y RTX 5090 (24 GB) para ejecución íntegra en VRAM; A100 y H100 no están documentadas en la información disponible.
-- Cabe en GPU de consumo: sí, en cualquier GPU con 24 GB o más. No se documenta viabilidad en GPUs de 16 GB o menos.
-- Opciones de despliegue: el paquete está diseñado para `maya-inkling-mini` (Project Maya v1.1.84, binario `maya-ik2`) con kernels MMA GSQ-RCO y CUDA. No se menciona compatibilidad con llama.cpp, Ollama, vLLM ni TGI en la información disponible.
-- Latencia y throughput: 125,4 a 131,2 tok/s en decodificación simple y 183,8 a 231,3 tok/s con DSpark en RTX 3090 a 300 W; prefill de 2.511 a 2.572 tok/s a 2K y 8K de contexto.
-- El drafter DSpark ocupa 0,40 GB y el proyector de visión BF16 0,64 GB adicionales.
+- VRAM: el quant por defecto IQ3_XXS ocupa 11,7 GB en total (pesos, vision, drafter y tokenizador); los quants restantes IQ3_S, Q2_K_XL e IQ2_S estan incluidos en el pack, pero sus tamanos individuales no estan detallados en la informacion disponible.
+- GPU recomendadas: la model card indica que el pack esta disenado para una unica RTX 3090 (24 GB) y menciona tarjetas `sm_86` como RTX 30 series y RTX A6000. No se proporciona informacion sobre H100, A100 ni RTX 4090 en la model card.
+- Cabe en GPU de consumo: si, segun la model card, en una RTX 3090 con el quant por defecto.
+- Opciones de despliegue: el pack esta publicado especificamente para el motor Tundra v0.1.0 (binarios Linux x86_64 y Windows 10/11 x64 con CUDA 12.8), con interfaz web y endpoint compatible con OpenAI/Anthropic. No se detallan otros motores en la model card.
+- Latencia y throughput: 125-131 tok/s en decodificacion simple, 183-231 tok/s con el drafter DSpark y 2.511-2.572 tok/s de prefill en una RTX 3090 a 300 W.
+- Requisitos de software: driver NVIDIA reciente, Python 3.10+ y runtime de CUDA 12.8; Linux con glibc 2.34+ o Windows 10/11 x64.
+- Contexto: el perfil generado arranca en 8K tokens por rapidez y se amplia a 262.144 con `--max-context 262144`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Inkling 2 Mini GSQ-RCO Uncensored (esta ficha) | ~26 mil millones | 262.144 | Apache 2.0 | GGUF | Cuatro cuantizados de 2,75 a 3,50 bpw, abliteración en runtime, visión y DSpark |
-| Inkling 2 Mini GSQ-RCO (ISTA-DASLab) | ~26 mil millones | no disponible | Apache 2.0 | GGUF | Cuantización original sin abliteración ni drafter; base de esta distribución |
-| Inkling 2 Mini (Thinking Machines) | ~26 mil millones | no disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar; referencia de rendimiento (100%) |
-| UD-Q4_K_XL (referencia incluida) | ~26 mil millones | 262.144 | Apache 2.0 | GGUF | Cuantización de mayor precisión (17,6 GB) incluida como referencia de rendimiento |
+No se dispone de datos de modelos comparables en la informacion proporcionada.
 
-No se dispone en la información proporcionada de comparativas con modelos de otros fabricantes de tamaño similar.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Inkling 2 Mini GSQ-RCO Uncensored (GGUF) | 26.070.385.152 | 262.144 | Apache 2.0 | Hugging Face (este repo) |
+| Inkling 2 Mini (thinkingmachines) | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Inkling 2 Mini GSQ-RCO (ISTA-DASLab) | no disponible | no disponible | no disponible | Hugging Face (quants base) |
 
 ## Limitaciones y advertencias
 
-- La eliminación de rechazo suprime las salvaguardas de seguridad del modelo original: el modo `--ablate` permite obtener respuestas a prompts dañinos que el modelo base rechazaría en 57 de 64 casos de AdvBench. Su uso en producción conlleva riesgos legales y éticos.
-- El cuantizado Q2_K_XL es el más débil en eliminación de rechazo (aproximadamente 85% eliminado frente a 95% en IQ3_S, IQ3_XXS e IQ2_S) y muestra 11 rechazos en JailbreakBench frente a 5 de los demás.
-- Se observan respuestas corruptas ("garbled") en las evaluaciones: 1 en AdvBench con IQ3_S y 2 en JailbreakBench con IQ3_S, lo que indica que la abliteración puede degradar la coherencia en algunos casos.
-- La dirección de rechazo introduce divergencia respecto al modelo sin dirección: KLD de 0,213 a 0,241 en prosa (top-1 del 78 al 85%) y de 0,028 a 0,071 en código (top-1 del 96 al 98%), lo que puede afectar a la calidad en generación creativa.
-- Aplicar la dirección de un cuantizado a otro distinto degrada el resultado: usar la dirección de IQ3_S en Q2_K_XL deja aproximadamente el doble de rechazos (11 frente a 6 de 64 sin thinking).
-- Los idiomas soportados no están documentados; no se puede garantizar un rendimiento multilingüe equivalente al inglés.
-- El despliegue depende de un runtime específico (`maya-ik2` de Project Maya); no se documenta compatibilidad con llama.cpp, Ollama, vLLM ni TGI, lo que limita la portabilidad.
-- El rendimiento medido corresponde a una RTX 3090 a 300 W; en otras GPU los valores de throughput pueden diferir.
-- Riesgo de alucinación: no cuantificado en la información disponible, pero inherente a los modelos de ~26 mil millones de parámetros en tareas de razonamiento abierto.
-- La licencia Apache 2.0 permite uso comercial, pero la distribución no ofrece garantías sobre el comportamiento del modelo en modo sin restricciones.
+- El modo sin censura elimina direcciones de rechazo en tiempo de ejecucion; el contenido generado queda bajo responsabilidad del usuario y puede incluir material no filtrado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni benchmarks en la informacion disponible.
+- Los cuants IQ2_S y Q2_K_XL, al ser de 2 bits, pueden degradar la calidad respecto a IQ3_S o al modelo en BF16; no se incluyen datos de KLD en la informacion proporcionada.
+- No se especifican los idiomas soportados; la model card esta redactada en ingles y no documenta calidad multilingue.
+- El pack esta orientado al motor Tundra v0.1.0 con binarios solo para Linux x86_64 y Windows x64 con CUDA 12.8; otros entornos requieren verificar compatibilidad de los GGUF por separado.
+- La ventana completa de 262.144 tokens no esta activada por defecto (el perfil arranca en 8K); su uso puede aumentar de forma notable el consumo de VRAM.
+- Aunque la licencia declarada es Apache 2.0, la model card no detalla condiciones adicionales de uso comercial; convien revisar tambien la licencia del modelo base thinkingmachines/Inkling-2-Mini antes de produccion.
+- Las medidas de rendimiento provienen del motor Tundra; el rendimiento en otros motores no esta documentado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alesha-pro/Inkling-2-Mini-GSQ-RCO-Uncensored-GGUF
-- Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantización GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
-- Runtime maya-inkling-mini (Project Maya): https://github.com/alesha-pro/maya-inkling-mini
+- Repositorio Hugging Face: https://huggingface.co/alesha-pro/Inkling-2-Mini-GSQ-RCO-Uncensored-GGUF
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Quants base GSQ-RCO: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
+- Motor Tundra: https://github.com/alesha-pro/Tundra
+- Release Tundra v0.1.0: https://github.com/alesha-pro/Tundra/releases/tag/v0.1.0
+- Binario Linux x86_64 CUDA 12.8: https://github.com/alesha-pro/Tundra/releases/download/v0.1.0/tundra-0.1.0-linux-x86_64-cuda12.8.tar.gz
+- Binario Windows x86_64 CUDA 12.8: https://github.com/alesha-pro/Tundra/releases/download/v0.1.0/tundra-0.1.0-windows-x86_64-cuda12.8.zip

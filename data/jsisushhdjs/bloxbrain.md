@@ -2,88 +2,93 @@
 
 ## Resumen
 
-BLOXBRAIN es un modelo de lenguaje de 0,5B parámetros derivado de Qwen/Qwen2.5-Coder-0.5B-Instruct mediante fine-tuning con QLoRA, especializado exclusivamente en la generación de juegos de Roblox en Luau. Lo publica el usuario Jsisushhdjs en Hugging Face y su propósito es muy acotado: dada una idea de juego, el modelo produce primero un plan compacto en JSON y a continuación un script completo de Luau. Esta especialización radical, junto con su tamaño reducido, permite ejecutarlo en dispositivos móviles Android con cuantización Q4_K_M (unos 380 MB).
+BLOXBRAIN es un modelo de lenguaje compacto de 494 millones de parámetros derivado de Qwen/Qwen2.5-Coder-0.5B-Instruct mediante ajuste fino con QLoRA. Lo desarrolla el usuario de Hugging Face Jsisushhdjs y está especializado exclusivamente en generar juegos de Roblox en Luau: dado un enunciado de idea de juego, produce primero un plan compacto en JSON y después un script Luau completo.
 
-El modelo se distribuye únicamente en formato GGUF cuantizado y está pensado para integrarse en la aplicación Android del autor, que lee un `catalog.json` del repositorio y descarga los pesos con verificación SHA-256. También puede cargarse con runners GGUF estándar como llama.cpp, LM Studio u Ollama. La versión recomendada es v0.3, que según la model card acierta el 5/5 de los planes JSON en un conjunto fijo de pruebas y genera scripts completos para simuladores de mascotas, tiendas con validación en servidor, obbies con checkpoints, tower defense y recompensas diarias.
+Su relevancia práctica reside en la combinación de tamaño reducido y cuantización: se distribuye en GGUF Q4_K_M de unos 380 MB, lo que permite ejecutarlo en teléfonos Android, y el autor publica además una aplicación Android con catálogo de modelos (`catalog.json`) que descarga el GGUF con verificación SHA-256. El modelo se entrenó solo con datos de Lua/Roblox (corpus e instrucciones con licencia MIT más ejemplos sintéticos de plan a script) y no incluye juegos copiados ni código ofuscado o de exploits.
 
-Es relevante porque ilustra un patrón de especialización extrema sobre modelos base pequeños: en lugar de competir en capacidades generales, el modelo se restringe a un DSL y un dominio (Luau/Roblox) para maximizar la coherencia de la salida dentro de sus escasos recursos. El proyecto no tiene descargas ni likes en el momento de redactar esta ficha y su licencia es Apache-2.0, heredada del modelo base.
+La versión recomendada por el autor es v0.3, con mejor rendimiento en GGUF bruto (66,8 frente a 59,3 de v0.4 en 15 tareas retenidas con decodificación voraz), aunque v0.4 amplía géneros y sistemas (9.336 filas, 3 épocas). La licencia es Apache-2.0 heredada del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-Coder-0.5B-Instruct); no se detalla configuración interna |
-| Parámetros totales | 494.032.768 (metadatos del Hub) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_M (GGUF); no se listan otras en la información disponible |
-| Idiomas soportados | no disponibles (la model card no declara idiomas) |
+| Arquitectura | Transformer (derivada de Qwen2.5-Coder-0.5B-Instruct); detalles internos no disponibles |
+| Parametros totales | 494.032.768 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (versiones cuantizadas); otras cuantizaciones no disponibles |
+| Idiomas soportados | No disponibles (entrenado con datos de Luau/Lua y ejemplos sintéticos) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (archivos `bloxbrain-v03-q4.gguf`, `bloxbrain-v02-q4.gguf`) |
+| Formato de pesos | GGUF (`bloxbrain-v02-q4.gguf`, `bloxbrain-v03-q4.gguf`, `bloxbrain-v04-q4.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-Coder-0.5B-Instruct, un transformer decoder-only de 0,5B parámetros orientado a generación de código, y se ha ajustado mediante QLoRA. La model card indica que el fine-tuning se realizó únicamente sobre datos de Lua/Roblox: corpus e instrucciones de Luau con licencia MIT, más ejemplos sintéticos del tipo «plan a script». El autor declara explícitamente que no se emplearon juegos con licencia libre de Roblox (uncopylocked), ni código minificado ni código de exploits.
+BLOXBRAIN parte de Qwen/Qwen2.5-Coder-0.5B-Instruct, un transformer de 0,5B parámetros orientado a código, y se ajusta mediante QLoRA exclusivamente sobre datos de Lua/Roblox: datos de instrucción y corpus Luau con licencia MIT, junto con ejemplos sintéticos de pares plan-script. El autor indica que no se emplearon juegos con estado uncopylocked ni código minificado o de exploits.
 
-No consta información sobre el número de tokens de entrenamiento, la composición exacta del dataset, si hubo etapas de RLHF o DPO, ni detalles arquitectónicos adicionales (posición del RoPE, tamaño de capas, heads, etc.). Tampoco se documenta el proceso de cuantización, por lo que la ficha no puede cuantificar pérdidas por cuantización. La única innovación técnica documentada es el formato de salida en dos fases: un plan JSON compacto seguido del script Luau, que el autor recomienda generar con decodificación greedy (temperatura 0) porque a 0,2 un modelo de 0,5B «se desvía e inventa APIs».
+El modelo aprende un formato de salida en dos fases: un plan JSON compacto seguido de un script Luau completo. No hay información pública sobre número total de tokens de entrenamiento, composición detallada del dataset ni si se aplicó RLHF o DPO tras el ajuste. Entre las versiones publicadas, v0.3 se entrenó presumiblemente con menos datos (no se especifica el tamaño de su dataset) y v0.4 con 9.336 filas durante 3 épocas, ampliando géneros y sistemas (tycoon droppers, codes, juegos multisistema). El autor señala que v0.4 produce truncamientos más frecuentes en GGUF bruto, por lo que v0.3 sigue siendo la recomendada.
 
 ## Capacidades
 
-- Generación de código Luau para Roblox a partir de una idea de juego.
-- Producción de un plan estructurado en JSON antes del script (dos fases encadenadas).
-- Generación de scripts completos para patrones concretos documentados: pet simulator, tienda con validación en servidor, obby con checkpoints, tower defense y recompensas diarias.
-- Formato conversacional (`conversational` en los tags).
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, razonamiento de múltiples pasos, visión o audio.
-- El dominio de salida está restringido a Luau/Roblox: el modelo «solo hace juegos de Roblox», según la propia model card.
+- Generación de planes de juego en JSON compacto a partir de una idea en texto.
+- Generación de scripts Luau completos para Roblox: simuladores de mascotas, tiendas con validación en servidor, checkpoints de obby, tower defense y recompensas diarias, según los ejemplos del autor.
+- Conversación básica (el repositorio incluye la etiqueta `conversational`).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Especialización estricta en Luau/Roblox: el prompt de sistema indica que solo genere juegos de Roblox.
+- Sin capacidades conocidas de visión, audio, tool calling, agentes ni razonamiento multietapa; no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Generación de prototipos de minijuegos de Roblox: dado un enunciado como «simulador de mascotas con compra de huevos», el modelo emite el plan JSON y el script Luau base; su tamaño permite iterar rápidamente en local antes de llevar el código a Roblox Studio.
-- Integración en aplicaciones Android: la propia app del autor descarga los GGUF desde el `catalog.json` del repo con verificación SHA-256 y ejecuta el modelo en el dispositivo, de modo que cualquier usuario puede generar scripts sin conexión.
-- Asistente embebido en flujos de creación de contenido para creadores principiantes: con 0,5B parámetros y decodificación greedy, el modelo produce código dentro de un dominio muy limitado y evita la dispersión que aparecería en un modelo generalista mal alineado a Luau.
-- Pruebas de concepto de infraestructura para modelos GGUF cuantizados: sirve como modelo de referencia de 0,5B para validar pipelines de despliegue (llama.cpp, LM Studio, Ollama) con un peso de 380 MB.
-- Evaluación de especialización por dominio: permite comparar, en un caso controlado, cómo un modelo base de 0,5B se especializa mediante QLoRA en un DSL concreto y qué pierde en generalidad.
-- Automatización de plantillas de scripting: para sistemas repetitivos en Roblox (por ejemplo, compras y recompensas diarias con validación en servidor), el modelo puede generar la estructura repetitiva que después se adapta manualmente.
+- Generación rápida de prototipos de juegos de Roblox: el desarrollador describe una idea (por ejemplo, un simulador de mascotas) y obtiene un plan JSON y un script Luau inicial que puede pegar en Roblox Studio para iterar.
+- Asistencia a creadores novatos en dispositivos móviles: al ejecutarse con GGUF Q4_K_M (~380 MB) en Android, permite generar scripts sin GPU ni conexión a servicios en la nube, útil para aprendizaje y prototipado en teléfono.
+- Generación de sistemas concretos con validación: el modelo cubre tiendas con validación en servidor y recompensas diarias según los resultados reportados, escenarios frecuentes en juegos de Roblox de economía interna.
+- Automatización de la fase de diseño: el plan JSON intermedio puede consumirse por una herramienta propia (editor, pipeline de CI o generador de documentación) antes de ejecutar o revisar el script Luau.
+- Integración en apps móviles con catálogo de modelos: la app Android del autor lee `catalog.json` y descarga el GGUF con verificación SHA-256, de modo que el modelo sirve como motor local embebido en ese flujo.
+- Evaluación educativa de generación de código en dominios reducidos: por su tamaño (0,5B) y su entrenamiento acotado a Luau, es un caso de estudio práctico para medir cómo un modelo diminuto se comporta en una tarea cerrada frente a modelos generalistas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+El autor publica un único resultado propio, no comparable con benchmarks estándar (MMLU, HumanEval, etc.):
 
-La única métrica declarada por el autor es del tipo «plan JSON correcto 5/5 sobre un conjunto fijo de prompts de prueba» para la versión v0.3, sin especificación del conjunto ni de los criterios de corrección. Se trata de una evaluación interna, no reproducible con los datos disponibles.
+| Metrica | v0.3 | v0.4 |
+|---|---|---|
+| Puntuación GGUF bruto (15 tareas retenidas, decodificación voraz) | 66,8 | 59,3 |
+| Plan JSON correcto en prompts de prueba fijos | 5/5 | No disponible (7/7 completo en el test de entrenamiento) |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, HumanEval-Luau, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 380 MB con cuantización Q4_K_M (tamaño indicado en la model card); el repo completo ocupa 0,8 GB, lo que incluye las dos versiones (v0.2 y v0.3).
-- Cabe en cualquier GPU consumer actual (incluso con 4 GB de VRAM) y en móviles Android, que es el objetivo declarado del autor.
-- GPU recomendadas: no se publican recomendaciones; por tamaño, cualquier GPU con 2-4 GB de VRAM es sobrada.
-- Opciones de despliegue: llama.cpp, LM Studio, loaders estilo Ollama y la aplicación Android propia del autor, que instala mediante `catalog.json` con verificación SHA-256.
-- Configuración de inferencia recomendada por el autor: prompt de sistema específico, decodificación greedy (temperatura 0) y máximo de 800-1000 tokens para permitir que los scripts terminen.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: ~380 MB para el GGUF Q4_K_M; en la práctica menos de 1 GB de memoria total contando buffers de contexto.
+- GPU recomendadas: no requiere GPU; funciona en CPU y en teléfonos Android (el autor lo diseña explícitamente para Android). Cualquier GPU consumer (RTX 3050, RTX 4060, RTX 4090, etc.) sobra para este tamaño.
+- Cabe en cualquier GPU consumer y en dispositivos móviles.
+- Opciones de despliegue: llama.cpp, LM Studio, cargadores compatibles con GGUF tipo Ollama, y la app Android propia del autor mediante `catalog.json`.
+- Parámetros de ejecución recomendados por el autor: prompt de sistema específico ("You are BLOXBRAIN, an AI that only makes Roblox games in Luau. Output a compact plan, then clean Luau."), decodificación voraz (temperatura 0) y máximo de 800-1000 tokens para que los scripts terminen.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Dominio | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BLOXBRAIN (Jsisushhdjs) | 0,494B | no disponible | Luau / Roblox | Apache-2.0 | GGUF, repo HF |
-| Qwen2.5-Coder-0.5B-Instruct | 0,5B | no disponible en esta ficha | Código general (multilenguaje) | Apache-2.0 | Safetensors y GGUF en HF |
-| Qwen2.5-Coder-1.5B-Instruct | 1,5B | no disponible en esta ficha | Código general | Apache-2.0 | HF |
+| BLOXBRAIN (v0.3) | 0,5B | No disponible | 66,8 en su benchmark propio (15 tareas, voraz) | Apache-2.0 | GGUF en Hugging Face; app Android |
+| Qwen2.5-Coder-0.5B-Instruct (base) | 0,5B | No disponible en esta ficha | Benchmarks estándar de Qwen no incluidos aquí | Apache-2.0 | Hugging Face |
+| Alternativas especializadas en Luau/Roblox | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación relevante es con su propio modelo base. El modelo base ofrece cobertura general de lenguajes de programación pero no está alineado al formato «plan JSON + script Luau»; BLOXBRAIN sacrifica generalidad y capacidad fuera del dominio para producir salidas más predecibles en Luau con decodificación greedy. No se conocen otros modelos públicos específicamente afinados para Luau/Roblox en el rango de 0,5B a partir de la información disponible.
+No se dispone de datos de benchmarks del modelo base en la información proporcionada ni de otros modelos específicos de generación de scripts Luau con los que comparar objetivamente.
 
 ## Limitaciones y advertencias
 
-- El modelo no está diseñado para usos fuera de la generación de código Luau para Roblox; se desconoce su comportamiento en otras tareas.
-- La model card advierte de que con temperatura 0,2 el modelo «se desvía e inventa APIs»; se recomienda explícitamente temperatura 0. En producción conviene validar cualquier API de Roblox que aparezca en la salida.
-- Riesgo de alucinación de APIs de Roblox inherente a un modelo de 0,5B; no se han publicado evaluaciones sistemáticas que lo cuantifiquen.
-- El conjunto de validación es de 5 prompts fijos, lo que no permite extrapolar fiabilidad a entradas arbitrarias.
-- No hay datos de sesgos, idiomas soportados ni contexto máximo, por lo que no puede garantizarse calidad multilingüe.
-- La cuantización Q4_K_M introduce pérdidas no documentadas respecto al modelo sin cuantizar.
-- El repo no tiene descargas ni likes en el momento de esta ficha y la versión v0.4 está anunciada pero no publicada; la madurez del proyecto es baja.
-- Licencia Apache-2.0 permisiva para uso comercial, heredada del modelo base; los datasets declarados son MIT y sintéticos propios, sin datos de juegos uncopylocked, según la model card.
+- Modelo muy pequeño (0,5B): el autor advierte que con temperatura 0.2 "se desvía e inventa APIs", mientras que con decodificación voraz (temperatura 0) la calidad se aproxima a la de entrenamiento. No usarlo con temperatura alta en producción.
+- Riesgo de alucinación de APIs de Roblox/Luau, especialmente fuera del dominio de entrenamiento y con decodificación no voraz.
+- La versión v0.4 trunca scripts con más frecuencia en GGUF bruto (59,3 frente a 66,8); el autor recomienda v0.3.
+- Dominio muy restringido: solo juegos de Roblox en Luau; no es un modelo generalista.
+- Longitud de contexto no documentada; los scripts deben caber en 800-1000 tokens de salida.
+- Idiomas soportados no documentados; se desconoce el rendimiento en castellano u otros idiomas distintos del inglés de los prompts.
+- Sin resultados de benchmarks estándar ni evaluación independiente; los datos de rendimiento son autoinformados por el autor.
+- Licencia Apache-2.0 heredada del base, con datos de entrenamiento MIT y ejemplos sintéticos propios: el uso comercial parece permitido, pero conviene revisar la model card y los términos del modelo base.
+- Autor y repositorio con actividad mínima (0 likes, creado en diciembre de 2026): menor garantía de mantenimiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jsisushhdjs/BLOXBRAIN
+- Hugging Face: https://huggingface.co/Jsisushhdjs/BLOXBRAIN
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct
-- No se han encontrado otros enlaces (paper, blog, repositorio de código o demo) en la información disponible.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

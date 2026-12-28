@@ -2,76 +2,97 @@
 
 ## Resumen
 
-LitRL es un repositorio de modelos de aprendizaje por refuerzo (reinforcement learning) entrenados con LitRL, una implementación de algoritmos de RL sobre PyTorch Lightning y TorchRL. Lo mantiene el usuario c-gohlke y no se trata de un modelo de lenguaje, sino de una colección de agentes entrenados para entornos concretos de control y juegos: CartPole-v1, LunarLander-v2 y ConnectFour-v3.
+LitRL es un repositorio de agentes de aprendizaje por refuerzo (reinforcement learning) entrenados con LitRL, una implementacion de algoritmos de RL sobre PyTorch Lightning y TorchRL. Lo mantiene el usuario c-gohlke y agrupa los resultados de cada ejecucion de entrenamiento en carpetas independientes, de modo que cada run almacena su checkpoint, configuraciones, video de evaluacion y registros de MLflow.
 
-El repositorio agrupa los resultados de cada ejecución de entrenamiento en carpetas organizadas por entorno, algoritmo y run id, e incluye los pesos en formato ONNX (y en algún caso PyTorch `.pt`), la configuración de entrenamiento, grabaciones del agente (`demo.gif`, `demo.mp4`) y los logs de MLflow. Su relevancia es práctica para quien quiera reproducir o reutilizar agentes de RL ya entrenados y comparar algoritmos (SAC, MaSac, AlphaGo) en entornos estándar.
+El repositorio no contiene un modelo de lenguaje, sino politicas y funciones de valor entrenadas para entornos de control clasicos y juegos: CartPole-v1 y LunarLander-v3 con el algoritmo SAC, y ConnectFour-v3 con los algoritmos MaSac y AlphaGo. Su interes practico radica en servir como suite reproducible y comparable de agentes de RL, con artefactos listos para inspeccionar y un demo de Connect Four para jugar contra los agentes desde el navegador.
 
-El tamaño del repositorio es de aproximadamente 0,1 GB, la licencia es MIT y la librería declarada es `litrl`. No hay información sobre idiomas, arquitectura de red detallada ni parámetros, ya que no es un modelo de lenguaje.
+La licencia es MIT, el repositorio ocupa 3,3 GB y se actualiza con regularidad (ultima actualizacion el 28 de diciembre de 2026). No hay informacion de idiomas ni de contextos, porque no aplica a este tipo de artefacto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (agentes de aprendizaje por refuerzo; redes neuronales implementadas con PyTorch Lightning y TorchRL) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica) |
+| Arquitectura | Politicas y funciones de valor en PyTorch (Lightning + TorchRL); no es un transformer |
+| Parametros totales | No disponible (varia por entorno y run) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entornos de RL) |
+| Tipos de cuantizacion | No disponible; exportacion a ONNX segun tags del repositorio |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`model.onnx`) y PyTorch (`model.pt`) |
+| Formato de pesos | `model.pt` (PyTorch); `model_config.yaml`, `env_config.yaml`, `video.gif`, `video.mp4`, `mlruns/` |
 
 ## Arquitectura y entrenamiento
 
-Los agentes se entrenan con LitRL, una implementación de algoritmos de reinforcement learning construida sobre PyTorch Lightning y TorchRL. El repositorio documenta cuatro combinaciones de entorno y algoritmo: CartPole-v1 con SAC (`model.onnx`), LunarLander-v2 con SAC (`model.onnx`), ConnectFour-v3 con MaSac (`model.onnx`) y ConnectFour-v3 con AlphaGo (`model.pt`).
+Cada run de entrenamiento genera una carpeta con el checkpoint (`model.pt`) y las configuraciones de modelo y entorno, lo que permite reconstruir el agente y reproducir la evaluacion. Los algoritmos disponibles segun la tabla del autor son SAC para CartPole-v1 y LunarLander-v3, y MaSac y AlphaGo para ConnectFour-v3. La libreria base es LitRL, publicada en PyPI, que combina PyTorch Lightning para el bucle de entrenamiento con TorchRL para los entornos y utilidades de RL.
 
-Cada ejecución de entrenamiento se almacena en `models/<environment>/<algorithm>/<run id>/` e incluye el fichero del modelo, la configuración usada durante el entrenamiento y, en la mayoría de los casos, una grabación del agente (`demo.gif`, `demo.mp4`) y los logs de MLflow (`mlruns/`). Los ficheros `results.yaml` a nivel de entorno y de algoritmo registran la mejor puntuación de cada algoritmo y de cada run, respectivamente. No se dispone de detalles sobre hiperparámetros, número de pasos de entrenamiento, composición de datos ni técnicas de optimización adicionales.
+El repositorio estructura los resultados en `models/<entorno>/results.yaml` (mejor puntuacion por algoritmo), `models/<entorno>/<algoritmo>/results.yaml` (mejor puntuacion por run) y la carpeta concreta del run. No se detallan en la informacion disponible el numero de pasos de entrenamiento, los hiperparametros ni la composicion de datos, mas alla de la propia configuracion almacenada por run. Los tags mencionan trophy de exportacion ONNX, aunque la model card solo describe checkpoints `.pt`.
 
 ## Capacidades
 
-- Control de entornos clásicos de RL: CartPole-v1 y LunarLander-v2 mediante el algoritmo SAC.
-- Juego de Connect Four (ConnectFour-v3) mediante los algoritmos MaSac y AlphaGo.
-- Exportación de políticas a ONNX para inferencia portable, además de pesos en PyTorch.
-- Reproducción y comparación de ejecuciones mediante ficheros `results.yaml` y logs de MLflow.
-- Grabación de demostraciones del agente en vídeo/GIF para inspección cualitativa.
-- No dispone de generación de texto, razonamiento lingüístico, visión, tool calling ni capacidades multilingües.
+- Control de politicas discretas en entornos Gym/Gymnasium: CartPole-v1, LunarLander-v3 y ConnectFour-v3.
+- Algoritmos RL implementados: SAC, MaSac y AlphaGo (segun tabla del autor).
+- Reproducibilidad de runs mediante configuraciones `model_config.yaml` y `env_config.yaml`.
+- Registro de metricas de entrenamiento en `mlruns/` (compatible con MLflow).
+- Evaluacion visual del agente con `video.gif` y `video.mp4` por run.
+- Carga programatica del mejor checkpoint con `litrl.common.load` (`best_run_id` y `load`).
+- Juego interactivo contra los agentes de Connect Four via demo web.
+- No soporta generacion de texto, razonamiento simbolico general, vision, tool calling ni conversacion multilingue.
 
 ## Casos de uso
 
-- Evaluación de algoritmos de RL: comparar SAC, MaSac y AlphaGo en los entornos incluidos usando los `results.yaml` para seleccionar la mejor ejecución por algoritmo y entorno.
-- Integración de políticas entrenadas en aplicaciones externas: cargar `model.onnx` con ONNX Runtime para ejecutar la política de CartPole o LunarLander sin dependencia de PyTorch.
-- Demostraciones interactivas de Connect Four: el repositorio enlaza una demo en Hugging Face Spaces donde se puede jugar contra los agentes entrenados.
-- Reproducción de experimentos: reentrenar con `pip install "litrl[torchrl]"` y comparar los nuevos resultados con los runs existentes mediante MLflow.
-- Docencia y prototipado en RL: usar los agentes y sus configuraciones como referencia para entender la implementación de SAC y AlphaGo sobre PyTorch Lightning.
-- Análisis cualitativo de políticas: revisar los `demo.gif`/`demo.mp4` para inspeccionar el comportamiento del agente antes de desplegarlo.
+- Reproduccion de experimentos de RL: cada run incluye configuraciones y logs MLflow, lo que permite reproducir un agente SAC en CartPole con la misma configuracion exacta.
+- Ensenanza de RL en cursos y talleres: los entornos CartPole y LunarLander son de referencia; el repositorio ofrece checkpoints y videos ya entrenados para ilustrar el comportamiento de SAC.
+- Comparacion de algoritmos en Connect Four: los dos algoritmos disponibles (MaSac y AlphaGo) se evaluan sobre el mismo entorno, permitiendo contrastar politicas directamente con las puntuaciones en `results.yaml`.
+- Investigacion sobre agentes de juego en tablero: el entorno ConnectFour-v3 sirve como banco de pruebas para variantes de busqueda y self-play.
+- Integracion como baseline en pipelines de RL: cargando el mejor run con `load(GymId.CARTPOLE, ModelId.SAC, best_run_id(...))` se obtiene un punto de partida para comparar nuevos entrenamientos.
+- Demostracion interactiva en web: el demo de Connect Four en Hugging Face Spaces permite que usuarios no tecnicos jueguen contra los agentes.
+- Registro de resultados de entrenamiento en un repositorio de modelos gestionado por carpetas, inmutable por run, util para trazabilidad de experimentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio almacena las mejores puntuaciones por algoritmo y por ejecución en ficheros `results.yaml`, pero no se proporcionan los valores concretos en la información disponible.
+La model card solo indica que los archivos `results.yaml` contienen la mejor puntuacion de cada algoritmo y de cada run. No se han publicado resultados numericos de benchmarks en la informacion disponible.
+
+| Entorno | Algoritmo | Puntuacion |
+|---|---|---|
+| CartPole-v1 | SAC | No disponible en la model card (consulta `models/CartPole-v1/results.yaml`) |
+| LunarLander-v3 | SAC | No disponible en la model card (consulta `models/LunarLander-v3/results.yaml`) |
+| ConnectFour-v3 | MaSac | No disponible en la model card (consulta `models/ConnectFour-v3/results.yaml`) |
+| ConnectFour-v3 | AlphaGo | No disponible en la model card (consulta `models/ConnectFour-v3/results.yaml`) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; los entornos (CartPole, LunarLander, Connect Four) y los modelos asociados son pequeños y previsiblemente ejecutables en CPU, pero no se especifican requisitos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible explícitamente; por el tipo de tarea y el tamaño del repositorio (0,1 GB), es esperable que funcione en hardware modesto, aunque no se confirma en la documentación.
-- Opciones de despliegue: ONNX Runtime para los ficheros `model.onnx`; PyTorch para `model.pt`; el propio paquete `litrl` para entrenamiento e inferencia.
-- Latencia y throughput estimados: no disponible.
+- Vram estimada: no disponible. Los agentes para CartPole, LunarLander y Connect Four son pequenos (MLP o CNN ligeras), por lo que la inferencia puede ejecutarse en CPU.
+- GPU recomendadas: no se especifican; cualquier GPU con soporte CUDA puede acelerar el entrenamiento con PyTorch Lightning.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano de los entornos (verificar tamano de `model.pt` por run).
+- Opciones de despliegue: PyTorch (checkpoints `.pt`), exportacion a ONNX segun los tags, y ejecucion via la demo web de Hugging Face Spaces.
+- Latencia y throughput: no disponibles.
+- Espacio en disco: el repositorio completo ocupa 3,3 GB, por lo que conviene descargar runs individuales en lugar del conjunto entero.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado modelos comparables en la información disponible.
+| Modelo / proyecto | Tipo | Entornos | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LitRL (este repo) | Suite de agentes RL con PyTorch Lightning y TorchRL | CartPole-v1, LunarLander-v3, ConnectFour-v3 | MIT | Hugging Face + `pip install litrl` |
+| Stable-Baselines3 | Libreria de algoritmos RL | Amplio conjunto de entornos Gym | MIT | PyPI, documentacion y zoo de modelos |
+| CleanRL | Implementaciones de un solo archivo | Varios entornos Atari/MuJoCo/Gym | MIT | GitHub y Hugging Face (wandb) |
+| RL Zoo de SB3 | Checkpoints preentrenados de SB3 | Varios entornos | MIT | Hugging Face |
+
+LitRL se distingue por exponer los runs directamente como carpetas en un repositorio de Hugging Face con videos y logs, mientras que SB3 y CleanRL se centran en el codigo de los algoritmos y los zoo ofrecen checkpoints sin tanto detalle por run.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no admite prompts de texto, generación ni tareas lingüísticas.
-- Las políticas están especializadas en entornos concretos (CartPole-v1, LunarLander-v2, ConnectFour-v3) y no generalizan a otros dominios sin reentrenamiento.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones de idioma porque no aplican a este tipo de modelo.
-- La licencia MIT permite uso comercial, modificación y redistribución, siempre que se conserve el aviso de copyright y la licencia.
-- El repositorio agrupa múltiples runs de entrenamiento; es necesario seleccionar explícitamente el algoritmo y el run id adecuados, ya que no existe un único modelo "principal".
-- No se especifican métricas de rendimiento ni requisitos de hardware, por lo que la idoneidad para producción debe validarse empíricamente.
+- No es un modelo de lenguaje: no acepta prompts, no generara texto y no tiene ventana de contexto; la aplicacion de `Longitud de contexto` no tiene sentido aqui.
+- No hay fichas de idioma ni datos de sesgo, porque no se procesa lenguaje natural.
+- Riesgo de sobreajuste a los entornos concretos: los checkpoints estan entrenados para CartPole-v1, LunarLander-v3 y ConnectFour-v3 y pueden no transferirse a variantes.
+- Tamano del repositorio: 3,3 GB acumulados; descargar la totalidad puede ser costoso si solo se necesita un run.
+- Trazabilidad limitada: la model card no incluye metricas ni hiperparametros; hay que bucear en `results.yaml` y `mlruns/` de cada run.
+- Licencia MIT: permite uso comercial y modificaciones, pero no ofrece ninguna garantia.
+- Los tags afirman exportacion ONNX, aunque la documentacion solo describe checkpoints `.pt`; comprobar el contenido de cada run antes de asumir artefactos ONNX.
+- La demo publica de Hugging Face Spaces puede estar caida o limitada por cuotas de la plataforma.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/c-gohlke/LitRL
-- Paquete LitRL en PyPI: https://pypi.org/project/litrl/
+- Modelo en Hugging Face: https://huggingface.co/c-gohlke/LitRL
 - Demo de Connect Four: https://c-gohlke-litrl-demo-frontend.hf.space/folder/ConnectFour
+- Paquete LitRL en PyPI: https://pypi.org/project/litrl/
+- Repositorio de GitHub de LitRL: no disponible en la informacion proporcionada

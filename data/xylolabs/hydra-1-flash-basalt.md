@@ -2,113 +2,112 @@
 
 ## Resumen
 
-Xylolabs/hydra-1-flash-Basalt es un checkpoint cuantizado y empaquetado en formato "Basalt v8" del modelo perplexity-ai/hydra-1-flash, un modelo MoE de 321.000 millones de parámetros (8 de 288 expertos activos por token) orientado a razonamiento multimodal (image-text-to-text), investigación web en agente único y multi-agente.
+Hydra-1-Flash es un modelo de lenguaje multimodal (texto e imagen) de tipo mezcla de expertos (MoE) con 321.000 millones de parámetros totales, de los cuales 8 de 288 expertos se activan por token. Lo desarrolla Perplexity AI a partir de GLM-5.3-Flash de zai-org, mediante un post-entrenamiento de refuerzo puro a gran escala orientado a investigación web en modo agente único y multiagente.
 
-El modelo base fue entrenado por Perplexity a partir de zai-org/GLM-5.3-Flash mediante RL puro a gran escala (LoRA de rango 32, CISPO, ~212.000 millones de tokens en 12.000 sandboxes sobre 1.000 GPUs NVIDIA GB300). Xylolabs distribuye este empaquetado para GPUs Blackwell (sm_120/sm_121), incluyendo el drafter MTP de capa 45 (IQ4_XS) y el codificador visual BF16 (mmproj-BF16.gguf) en cada archivo.
+La versión Basalt, publicada por Xylolabs el 18 de diciembre de 2026, es un empaquetado cuantizado del checkpoint FP8-GPTQ original pensado para GPUs NVIDIA Blackwell. Ofrece tres paquetes con distintos niveles de compresión (IQ2_XXS, IQ3_XXS y NVFP4) y una imagen de divergencia KL respecto al checkpoint FP8 de origen.
 
-La relevancia de esta versión reside en que reduce el peso del modelo base (originalmente glorias FP8-GPTQ) a 186,35 GB (NVFP4) o hasta 107,66 GB (IQ2_XXS), permitiendo servir el modelo en estaciones de trabajo Blackwell mediante el runtime `basalt`. El empaquetado conserva las métricas de KL del checkpoint NVFP4/GGUF fuente y activa decodificación especulativa con el drafter MTP incluido.
+Su relevancia radica en que combina pesos abiertos con licencia MIT, soporte de visión, decodificación especulativa mediante un drafter MTP y un arnés de agentes (harness) en Rust con Code Mode en JavaScript, lo que permite desplegar pipelines de investigación autónoma en infraestructura propia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base GLM-5.3-Flash): 288 expertos por capa, 8 activos por token; componente MTP (drafter de capa 45) y codificador visual BF16 |
-| Parametros totales | 321.000 millones (modelo base) |
-| Parametros activos | 8 de 288 expertos por token (el número absoluto de parámetros activos no está disponible) |
+| Arquitectura | Mezcla de expertos (MoE) transformer, 288 expertos por capa, 8 activos por token; cuantizacion GPTQ FP8 en el checkpoint original y paquetes NVFP4/IQ2_XXS/IQ3_XXS en Basalt |
+| Parametros totales | 321.000 millones |
+| Parametros activos | 8 de 288 expertos por token (el numero absoluto de parametros activos no esta disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (W4A4), IQ3_XXS (~3,4 bits por peso), IQ2_XXS (~2,7 bits por peso); el drafter MTP se empaqueta en IQ4_XS y el encoder visual en BF16 |
+| Tipos de cuantizacion | NVFP4 (186,35 GB), IQ3_XXS (126,17 GB), IQ2_XXS (107,66 GB); checkpoint base en FP8-GPTQ |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (con atribución en NOTICE), heredada de perplexity-ai/hydra-1-flash |
-| Formato de pesos | Basalt v8 (.basalt), archivo único; formatos alternativos del mismo autor: GGUF, NVFP4, MLX (8/6/4/3 bits), Strata |
+| Licencia | MIT |
+| Formato de pesos | Paquetes `.basalt` (formato propio, libreria `basalt`); el modelo base usa pesos FP8-GPTQ fusionados |
+| Tamano del repositorio | 420,2 GB |
+| Pipeline | image-text-to-text (texto e imagen) |
+| Modelo base | perplexity-ai/hydra-1-flash (relacion: cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE post-entrenado a partir de GLM-5.3-Flash (321B totales, 288 expertos por capa, 8 activos por token) mediante RL puro: LoRA de rango 32 sobre la política, algoritmo CISPO con centrado top-k de scores, entrenamiento de esfuerzo mixto y shaping de latencia de camino crítico y coste de herramientas. No se usó supervisión sobre los mensajes entre agentes. El entrenamiento consumió aproximadamente 212.000 millones de tokens repartidos en 12.000 sandboxes sobre 1.000 GPUs NVIDIA GB300 (unos 5 días).
+El modelo parte de zai-org/GLM-5.3-Flash, un MoE de 321.000 millones de parámetros con 288 expertos por capa y 8 activos por token. El post-entrenamiento se hizo con refuerzo puro (pure RL) sin supervisión sobre los mensajes entre agentes: se empleó LoRA de rango 32, CISPO con centrado top-k de puntuaciones, entrenamiento de esfuerzo mixto y modelado de latencia de ruta crítica junto con el coste de herramientas. El entrenamiento consumió aproximadamente 212.000 millones de tokens en 12.000 sandboxes distribuidos sobre 1.000 GPUs NVIDIA GB300 durante unos 5 días.
 
-El empaquetado Basalt v8 de Xylolabs añade tres componentes técnicos: (1) cuantización de los expertos enrutados a NVFP4/IQ3_XXS/IQ2_XXS medidos contra los checkpoints FP8 fuente; (2) un drafter MTP de la capa 45 en IQ4_XS para decodificación especulativa (`--spec 2`); y (3) el codificador visual BF16 (`mmproj-BF16.gguf`) para entrada de imagen. Los tensores de pooling BF16 se ensanchan a FP32 de forma sin pérdida durante el empaquetado.
+La innovación principal es el escalado multiagente: varios peers comparten los mismos pesos de política, ejecutan búsquedas web y código en un sandbox de JavaScript y se coordinan de forma asíncrona mediante un tablón de mensajes compartido. La versión Basalt añade cuantización adicional sobre el checkpoint FP8-GPTQ: NVFP4 para GPUs Blackwell y formatos de baja precisión (por debajo de 4,5 bits por peso) para entornos con memoria limitada. La divergencia KL media frente al checkpoint FP8 de origen es de 0,1326 para NVFP4, 0,3283 para IQ3_XXS y 0,4435 para IQ2_XXS.
 
 ## Capacidades
 
-- Generación de texto multimodal (image-text-to-text): acepta imágenes junto a prompts de texto.
-- Razonamiento configurable por niveles de esfuerzo (`low`, `high`, `max`).
-- Investigación web en agente único y multi-agente (peers con la misma política coordinan búsquedas y ejecutan código en un sandbox JavaScript mediante un tablero de mensajes compartido).
-- Soporte de ejecución de código en sandbox JavaScript (parte del harness de Perplexity).
-- Escalado zero-shot a equipos de K=8 y K=16 agentes (según la evaluación WANDR).
-- Decodificación especulativa mediante el drafter MTP de capa 45 incluido en el paquete (aceptación de borradores del 79,9% en DGX Spark con IQ2_XXS).
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento con niveles de esfuerzo configurables (`low`, `high`, `max`).
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con entrada de imagen activada mediante `--vision dynamic` en el paquete IQ2_XXS.
+- Ejecucion de codigo en sandbox de JavaScript (Code Mode) y busqueda web como herramientas.
+- Soporte de agentes multi-paso y coordinacion multiagente asincrona mediante tablon de mensajes compartido, con escalado de K=1 a K=4, K=8 y K=16 peers.
+- Inferencia compatible con OpenAI Chat Completions a traves del CLI de Perplexity.
+- Decodificacion especulativa con drafter MTP (`--spec 2`).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Investigación web automatizada de un solo agente: el modelo coordina búsquedas web y ejecución de código en un sandbox JavaScript; el entrenamiento RL se realizó específicamente sobre tareas de investigación web, lo que justifica el dominio.
-- Búsqueda multiagente de alto rendimiento: con K=4 en esfuerzo `high`, el modelo incrementa la recompensa media WANDR de 65,5% a 80,6% y reduce la latencia modelada de 97 a 69,3 minutos; útil para pipelines de investigación compleja con presupuesto de latencia controlado.
-- Revisión legal asistida: en Legal Research Bench v2 de Vals AI, el modelo igualó la frontera de Pareto coste-precisión con 55,77% a 0,09 dólares por tarea (frente a 47,60% con GLM-5.3-Flash a 0,23), adecuado para herramientas de análisis de documentos legales.
-- Análisis financiero con herramientas: evaluado en Finance Agent v2.1 de Vals AI con harness y herramientas de recuperación externos; apropiado como motor de agentes financieros con coste por tarea sensible.
-- Procesamiento de documentos con imagen: al incluir codificador visual BF16 y pipeline image-text-to-text, puede extraer información de páginas escaneadas, gráficos o capturas y combinarla con búsqueda web.
-- Despliegue en estación de trabajo Blackwell con VRAM limitada: la variante IQ2_XXS (107,66 GB) permite servir el modelo en DGX Spark a ~14,7 tok/s sin especulación y ~19,1 tok/s con `--spec 2`, viable para prototipado local e investigación.
-- Servicio de decodificación especulativa de baja latencia: con NVFP4 (186,35 GB) y `--spec 2` sobre sm_120/sm_121, orientado a cargas interactivas en los GPUs Blackwell profesionales.
+- Investigacion legal automatizada: con 55,77 % de precision en Legal Research Bench v2 a 0,09 USD por tarea, el modelo puede usarse para revisar jurisprudencia y construir informes citados con coste por debajo de los modelos cerrados de frontera.
+- Analisis financiero de agentes: en Finance Agent v2.1 obtiene 63,52 % a 0,06 USD, adecuado para pipelines de extraccion de datos de mercado y sintesis de informes recurrentes.
+- Investigacion web multiagente: el arnes `perplexityai/hydra` permiten lanzar sesiones con 4 peers (`hydra chat --peers 4`) que dividen la busqueda, comparten hallazgos en el tablon y reducen la latencia modelada de 97 a 69,3 minutos al pasar de K=1 a K=4.
+- Automatizacion de tareas de codigo en produccion: Code Mode en JavaScript permiten que el agente ejecute scripts de analisis y transformacion de datos dentro de un sandbox controlado, integrallo en pipelines CI/CD con el CLI en Rust.
+- Analisis documental con imagenes: al aceptar entrada de imagen, el modelo sirve para extraer informacion de capturas, graficos y escaneos dentro de flujos de investigacion.
+- Despliegue en infraestructura propia con GPUs Blackwell: los paquetes NVFP4 permiten servir el modelo con vLLM o SGLang en modo compatible con OpenAI y apuntar el CLI de Hydra al endpoint local.
+- Entornos con memoria limitada: las variantes IQ2_XXS (107,66 GB) e IQ3_XXS (126,17 GB) permiten ejecutar el modelo donde no caben los pesos FP8, sacrificando precision de forma medida (KL media 0,4435 y 0,3283).
 
 ## Benchmarks y rendimiento
 
-Métricas de fidelidad del empaquetado (KL de expertos enrutados frente al checkpoint FP8 upstream en ventanas de 512 tokens; WikiText-2, chat y texto held-out):
+| Benchmark | Resultado | Referencia |
+|---|---|---|
+| WANDR, recompensa media a K=1, esfuerzo alto | 65,5 % | Escala a 80,6 % con K=4 |
+| WANDR, latencia modelada K=1 vs K=4 | 97 vs 69,3 minutos | Mejora al escalar peers |
+| WANDR, mejora sobre GLM-5.3-Flash a igual esfuerzo | +35 puntos porcentuales | Modelo base |
+| Vals AI Legal Research Bench v2 | 55,77 % a 0,09 USD; #1 open-weight (16 dic 2026) | GLM-5.3-Flash: 47,60 % a 0,23 USD |
+| Vals AI Finance Agent v2.1 | 63,52 % a 0,06 USD | GLM-5.3-Flash: 60,59 % a 0,07 USD |
 
-| Archivo | Tamano | Wiki KL | Chat KL | Held KL | Media KL | Respuestas |
-|---|---:|---:|---:|---:|---:|---:|
-| `Hydra-1-Flash-NVFP4.basalt` | 186,35 GB | 0,071948 | 0,270599 | 0,055372 | 0,132640 | 6/7 (7/7 W4A4) |
-| `Hydra-1-Flash-IQ3_XXS.basalt` | 126,17 GB | 0,283040 | 0,526847 | 0,175156 | 0,328347 | 7/7 |
-| `Hydra-1-Flash-IQ2_XXS.basalt` | 107,66 GB | 0,447519 | 0,608439 | 0,274416 | 0,443458 | 7/7 |
+Divergencia KL de los paquetes Basalt frente al checkpoint FP8 de origen (menor es mejor):
 
-Rendimiento en NVIDIA DGX Spark (GB10, sm_121) con `basalt serve` sobre IQ2_XXS: 7/7 prompts greedy acertados, 14,7 tok/s sin especulación y 19,1 tok/s con `--spec 2` (drafter MTP capa 45, aceptación 79,9%).
+| Archivo | Tamano | Wiki KL | Chat KL | Held KL | Mean KL |
+|---|---:|---:|---:|---:|---:|
+| Hydra-1-Flash-IQ2_XXS.basalt | 107,66 GB | 0,4475 | 0,6084 | 0,2744 | 0,4435 |
+| Hydra-1-Flash-IQ3_XXS.basalt | 126,17 GB | 0,2830 | 0,5268 | 0,1752 | 0,3283 |
+| Hydra-1-Flash-NVFP4.basalt | 186,35 GB | 0,0719 | 0,2706 | 0,0554 | 0,1326 |
 
-Evaluaciones del modelo base (Hydra 1 Flash, no del paquete Basalt):
-- WANDR: Hydra K=1 supera a GLM-5.3-Flash en más de 35 puntos porcentuales a esfuerzo equivalente; K=4 a esfuerzo `high` eleva la recompensa media de 65,5% a 80,6% con latencia modelada de 69,3 minutos; generaliza zero-shot a K=8 y K=16.
-- Vals AI Legal Research Bench v2: #1 modelo open-weight a fecha de 16 de diciembre de 2026; 55,77% a 0,09 USD por tarea frente a 47,60% a 0,23 USD de GLM-5.3-Flash.
-- Vals AI Finance Agent v2.1: evaluado en la frontera de Pareto coste-precisión (números concretos no disponibles en el extracto).
+No se han publicado resultados de MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~186 GB (NVFP4), ~126 GB (IQ3_XXS), ~108 GB (IQ2_XXS), más overhead del runtime, del drafter y del codificador visual BF16.
-- GPUs objetivo: NVIDIA Blackwell (sm_120/sm_121) para el runtime `basalt`; las métricas publicadas se tomaron en DGX Spark (GB10).
-- GPU consumidora: no cabe en RTX 4090 (24 GB) ni en GPUs consumer típicas; solo unidades Blackwell profesionales o sistemas con memoria unificada como DGX Spark.
-- Despliegue: `basalt serve` sobre archivos `.basalt` (`--spec 2` para MTP, `--vision` para imagen); formatos alternativos GGUF, NVFP4, MLX y Strata para otros runtimes.
-- Rendimiento medido: 14,7 tok/s (sin especulación) y 19,1 tok/s (con MTP) en DGX Spark sobre IQ2_XXS; no se han publicado cifras para NVFP4 ni IQ3_XXS.
+- VRAM estimada para inferencia: al menos 186,35 GB para el paquete NVFP4, 126,17 GB para IQ3_XXS y 107,66 GB para IQ2_XXS, mas el margen de KV cache y estado del servidor.
+- GPU recomendadas: NVIDIA Blackwell (GB300, mencionado en el entrenamiento); el paquete NVFP4 esta explicitamente dirigido a GPUs Blackwell.
+- GPU de consumo: no cabe en ninguna GPU consumer actual por tamano del modelo (107,66 GB en el formato mas comprimido).
+- Opciones de despliegue: `basalt serve` (formato `.basalt`), vLLM o SGLang para los pesos FP8-GPTQ con API compatible con OpenAI, y el CLI `perplexityai/hydra` como arnes de agentes.
+- Latencia y throughput: la model card reporta latencia modelada de 97 minutos (K=1) y 69,3 minutos (K=4) en WANDR a esfuerzo alto; no se reporta throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento de referencia |
+| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hydra-1-flash-Basalt | 321B MoE (8/288) | no disponible | MIT | Hugging Face (empaquetado Basalt) | Media KL 0,13–0,44; 19,1 tok/s en DGX Spark |
-| perplexity-ai/hydra-1-flash (base) | 321B MoE (8/288) | no disponible | MIT | Hugging Face (FP8-GPTQ) | Puntuaciones WANDR y Vals AI del modelo base |
-| zai-org/GLM-5.3-Flash | 321B MoE | no disponible | no disponible | Hugging Face | Inferior a Hydra en WANDR (>35 pp) y en Legal Research v2 (47,60% vs 55,77%) |
-| Claude Sonnet 5.5 / Opus 5.5 (referencia cerrada) | no disponible | no disponible | propietaria (API) | no disponible | Hydra K=1 supera a Sonnet 5.5 y empata con Opus 5.5 en WANDR a menor coste |
+| Hydra-1-Flash (y Basalt) | 321B MoE, 8/288 activos | no disponible | Legal Research Bench v2: 55,77 %; Finance Agent v2.1: 63,52 % | MIT | Pesos abiertos en HF |
+| GLM-5.3-Flash | 321B MoE (misma arquitectura base) | no disponible | Legal Research Bench v2: 47,60 %; Finance Agent v2.1: 60,59 % | no disponible en la informacion | Pesos abiertos en HF |
+| Claude Sonnet 5.5 | no disponible | no disponible | Superado por Hydra en WANDR a igual esfuerzo | Propietaria | API |
+| Claude Opus 5.5 | no disponible | no disponible | Igualado por Hydra a menor coste por tarea | Propietaria | API |
+| GPT-6.2 Sol | no disponible | no disponible | Incluido en las fronteras Pareto de Vals AI | Propietaria | API |
 
 ## Limitaciones y advertencias
 
-- Es un empaquetado cuantizado: las variantes IQ3_XXS e IQ2_XXS presentan degradación medible de KL (media 0,33 y 0,44 frente a 0,13 en NVFP4); usar IQ2_XXS solo en entornos con memoria limitada.
-- Las cuantizaciones de menos de 4,5 bits por peso (IQ3_XXS, IQ2_XXS) están pensadas para configuraciones con restricciones de memoria, no como opción por defecto.
-- El runtime `basalt` está dirigido a NVIDIA Blackwell (sm_120/sm_121); no hay soporte indicado para Ampere, Hopper ni GPUs consumer.
-- El modelo base emplea RL puro sin supervisión de mensajes entre agentes; pueden aparecer comportamientos no verificados en interacciones multiagente fuera del harness de Perplexity.
-- Riesgo de alucinación no caracterizado en la información disponible; el modelo está orientado a investigación web con búsqueda y sandbox, lo que sugiere dependencia del harness para verificación.
-- Idiomas y contexto no documentados en la información proporcionada; verificar antes de desplegar en entornos no ingleses o con ventanas largas.
-- Licencia MIT con atribución obligatoria (NOTICE); el uso comercial está permitido siempre que se mantenga la atribución.
-- Los resultados WANDR y Vals AI corresponden al modelo base FP8, no al paquete Basalt cuantizado; el rendimiento real del paquete depende de la variante.
-- Tamaño de repo de 420,2 GB: se requiere almacenamiento significativo y el archivo único debe descargarse completo antes de servir.
+- Los paquetes IQ2_XXS e IQ3_XXS estan por debajo de 4,5 bits por peso y su divergencia KL es notablemente mayor (0,4435 y 0,3283 frente a 0,1326 de NVFP4); estan pensados solo para setups con memoria limitada y pueden degradar tareas sensibles a la precision.
+- El formato `.basalt` requiere el servidor `basalt`; no es directamente consumible por llama.cpp, Ollama o TGI.
+- La inferencia solo esta documentada para GPUs NVIDIA Blackwell en el caso de los paquetes cuantizados; no hay constancia de soporte en otras familias.
+- El modelo es un MoE de 321.000 millones de parametros: el despliegue local requiere hardware de centro de datos, no es viable en GPUs de consumo.
+- No se informa de la longitud de contexto, de los idiomas soportados ni de posibles sesgos; deben validarse por caso de uso antes de produccion.
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion; en tareas de investigacion web el modelo depende de herramientas externas de busqueda y recuperacion, lo que traslada el riesgo a la calidad del retrieval.
+- El entrenamiento con RL puro sin supervisacion en los mensajes entre agentes implica que el comportamiento multiagente puede ser dificil de auditar y de predecir.
+- La licencia MIT permite uso comercial sin restricciones conocidas; debe revisarse el archivo NOTICE del repositorio.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/hydra-1-flash-Basalt
 - Modelo base: https://huggingface.co/perplexity-ai/hydra-1-flash
 - GLM-5.3-Flash: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Formatos alternativos del mismo autor:
-  - https://huggingface.co/Xylolabs/hydra-1-flash-GGUF
-  - https://huggingface.co/Xylolabs/hydra-1-flash-NVFP4
-  - https://huggingface.co/Xylolabs/hydra-1-flash-MLX-8bit
-  - https://huggingface.co/Xylolabs/hydra-1-flash-MLX-6bit
-  - https://huggingface.co/Xylolabs/hydra-1-flash-MLX-4bit
-  - https://huggingface.co/Xylolabs/hydra-1-flash-MLX-3bit
-  - https://huggingface.co/Xylolabs/hydra-1-flash-Strata-tt-model
-- Repositorio del runtime Basalt: https://github.com/jesdga95/basalt
-- Harness y CLI de Perplexity Hydra: https://github.com/perplexityai/hydra
-- Informe técnico de Hydra: https://r2cdn.perplexity.ai/research/perplexity-hydra-1.pdf
-- Repositorio de tensix-bfp-gptq (assets de Xylolabs): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmark Legal Research Bench v2 de Vals AI: https://www.vals.ai/benchmarks/legal_research
-```
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/hydra-1-flash-basalt/
+- Repositorio del servidor basalt: https://github.com/jesdga95/basalt
+- Repositorio tensix-bfp-gptq de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Arnés y CLI de Perplexity Hydra: https://github.com/perplexityai/hydra
+- Informe tecnico: https://r2cdn.perplexity.ai/research/perplexity-hydra-1.pdf
+- Benchmark Vals AI Legal Research Bench v2: https://www.vals.ai/benchmarks/legal_research
+- Benchmark Vals AI Finance Agent v2.1: https://www.vals.ai/benchmarks/fabv2-1

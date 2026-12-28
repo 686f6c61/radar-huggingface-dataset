@@ -2,100 +2,129 @@
 
 ## Resumen
 
-`crf-query-xtract` es un extractor multilingue de terminos de busqueda desarrollado por TigreGotico, pensado para asistentes de voz y sistemas de comprension de consultas. Su funcion es etiquetar, dentro de una frase de usuario, el fragmento minimo que constituye el tema de busqueda (por ejemplo, de "what is the speed of light?" extrae "the speed of light"), y devolver cadena vacia cuando la frase es una orden sin tema ("set volume to fifty").
+`crf-query-xtract` es un extractor multilingue de terminos de busqueda para consultas de asistentes de voz, desarrollado por TigreGotico. No es una red neuronal: es un campo aleatorio condicional (CRF) de cadena lineal entrenado por idioma que etiqueta la parte de la frase que debe enviarse a una base de conocimiento o a un motor de busqueda. Por ejemplo, ante "what is the speed of light" devuelve "speed of light", y ante una orden sin tema ("set the volume to fifty") devuelve una cadena vacia.
 
-No es una red neuronal: se compone de un modelo `sklearn_crfsuite.CRF` independiente por idioma, entrenado sobre caracteristicas ortograficas baratas, sin etiquetador POS ni deep learning. Esto lo hace extremadamente ligero (inferencia en milisegundos en CPU) y facil de integrar en pipelines de voz de baja latencia como OVOS.
+El modelo cubre once idiomas (ca, da, de, en, es, eu, fr, gl, it, nl, pt) y se distribuye como un fichero CRF independiente por idioma en formato `.npz` (carga sin ejecucion de codigo mediante `nupyml`) y, por compatibilidad con la version 0.2.x de la libreria, tambien en `.pkl` (pickles que si ejecutan codigo al cargarse). Su relevancia practica esta en el ambito de Open Voice OS: separar la intencion del termino de consulta es un paso previo habitual antes de resolver una pregunta contra una base de conocimiento local, y hacerlo con un CRF consume una fraccion minima de los recursos de un modelo generativo.
 
-Cubre once idiomas (ca, da, de, en, es, eu, fr, gl, it, nl, pt) y se distribuye bajo licencia Apache 2.0, con pesos en ficheros `.pkl` por idioma que se descargan desde el repositorio de Hugging Face a traves del paquete `crf_query_xtract`.
+Al ser un modelo basado en caracteristicas lexicas y morfologicas en lugar de un transformer, no tiene parametros en el sentido habitual, no maneja contexto conversacional largo y no genera texto: su unica tarea es la clasificacion de tokens (BIO de tres etiquetas) sobre una frase. El repositorio ocupa 0,0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conditional Random Field (CRF) lineal por idioma, implementado con `sklearn_crfsuite` |
-| Parametros totales | no disponible (modelo CRF, no neuronal; los pesos son tablas de transiciones y estados) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (depende de la frase de entrada; no hay ventana fija documentada) |
-| Tipos de cuantizacion | no aplica (modelos discretos en `.pkl`, no cuantizables) |
-| Idiomas soportados | ca, da, de, en, es, eu, fr, gl, it, nl, pt (11 idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.pkl` (pickle de `sklearn_crfsuite`), un fichero `kx_<lang>.pkl` por idioma |
+| Arquitectura | CRF de cadena lineal (`LinearChainCRF`, libreria nupyml) con tres etiquetas: fuera, primer token del termino, token posterior |
+| Parametros totales | No disponible (modelo discriminativo de caracteristicas; no se informa del numero de pesos) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa la consulta completa como secuencia de tokens mediante el tokenizador `quebra_frases`) |
+| Tipos de cuantizacion | No disponible (no aplica cuantizacion; los pesos se almacenan en `.npz` con cabecera JSON o en `.pkl`) |
+| Idiomas soportados | ca, da, de, en, es, eu, fr, gl, it, nl, pt (un CRF por idioma) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.npz` (recomendado, nupyml, sin ejecucion de codigo) y `.pkl` (solo para `crf_query_xtract` 0.2.x; ejecuta codigo al cargar) |
+| Biblioteca | `crf_query_xtract` |
+| Pipeline | token-classification |
+| Tamano del repositorio | 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-Cada idioma tiene su propio modelo `sklearn_crfsuite.CRF` entrenado de forma independiente. La tokenizacion se realiza con el tokenizador regex `quebra_frases`, y cada token se describe con caracteristicas ortograficas economicas: forma en minusculas, prefijos y sufijos de 2 y 3 caracteres, forma de la palabra (word shape), indicadores de mayusculas y digitos, y los tokens vecinos a distancia ±2, ademas de marcas de inicio y fin de secuencia (BOS/EOS). El modelo predice las etiquetas `O`, `B-KW` e `I-KW`, y los tokens contiguos etiquetados como keyword se concatenan para formar el termino extraido. Un estudio de ablacion determino que las caracteristicas POS de Brill no aportaban precision, por lo que se descartaron.
+Cada idioma dispone de un `LinearChainCRF` implementado en la libreria nupyml, con tres etiquetas (fuera, inicio de termino y continuacion de termino), penalizacion L2 de 0,05 y optimizacion mediante L-BFGS. Tras el primer ajuste se realiza un segundo ajuste que conserva solo las caracteristicas cuyos pesos por etiqueta se dispersan mas de 0,05. El tokenizador empleado es `quebra_frases`.
 
-Los datos de entrenamiento provienen del dataset `TigreGotico/search-term-extraction` (licencia CC-BY-4.0, ya que sus filas de `massive` proceden del corpus MASSIVE de Amazon). El entrenamiento es reproducible mediante el script `train/train_from_dataset.py` del repositorio del paquete. El modelo no incluye un fallback forzado: cuando no etiqueta ningun token como keyword, devuelve cadena vacia.
+Las caracteristicas de cada token son: su forma en minusculas, sus 2 y 3 primeros y ultimos caracteres, indicadores de forma y mayusculas, las palabras hasta tres posiciones a izquierda y derecha, la palabra junto con cada vecino, y marcadores de inicio y fin de frase. El entrenamiento se realizo sobre el dataset `TigreGotico/search-term-extraction`.
+
+La evaluacion usa como conjunto gold todas las filas de las configuraciones `-test` de intents-for-eval y massive-templates, sin texto de entrenamiento tras tokenizacion y normalizacion de mayusculas. Se reportan intervalos de confianza del 95% obtenidos con 2.000 muestras bootstrap de las filas gold. El autor advierte que la version anterior de la tabla puntuaba los pickles 0.2.x sobre 1.500 filas por idioma y que ambas tablas no son comparables.
 
 ## Capacidades
 
-- Extraccion del termino de busqueda (search term) a partir de una frase de consulta en once idiomas.
-- Etiquetado de secuencias token a token con esquema BIO (`O`, `B-KW`, `I-KW`).
-- Rechazo de negativos: devuelve cadena vacia en ordenes sin tema de busqueda (por ejemplo, "set volume to fifty").
-- Inferencia en CPU con latencia de milisegundos, apta para pipelines de voz en tiempo real.
-- Integracion con el ecosistema OVOS (skills de common-query, DuckDuckGo y Wikipedia).
-- No es un clasificador de intenciones: asume que la entrada ya es una consulta de busqueda.
+- Extraccion del termino de busqueda en consultas de asistente de voz: devuelve la subcadena relevante para una busqueda o base de conocimiento.
+- Rechazo de consultas sin tema: devuelve cadena vacia en ordenes sin contenido informativo que buscar.
+- Clasificacion de tokens con etiquetado BIO de tres clases.
+- Soporte de once idiomas: catalan, danes, aleman, ingles, espanol, euskera, frances, gallego, italiano, neerlandes y portugues.
+- Integracion con Open Voice OS (etiqueta `ovos`) y flujos de comprension de consultas.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni generacion de texto abierto.
+- No dispone de modo de razonamiento ni de etiquetas think.
 
 ## Casos de uso
 
-- Asistentes de voz con busqueda web: el modelo se coloca entre el clasificador de intenciones y un backend de busqueda (DuckDuckGo, Wikipedia); extrae el termino minimo de la frase del usuario para lanzar la consulta, con latencia de milisegundos en CPU.
-- Skills de conocimiento en OVOS: en una skill de preguntas y respuestas, el extractor aisla el tema de la pregunta ("que es la velocidad de la luz" -> "la velocidad de la luz") y lo envia a la base de conocimiento.
-- Enrutado de consultas en asistentes domesticos: cuando el usuario emite una orden sin tema ("pon el volumen a cincuenta"), el modelo devuelve cadena vacia y el sistema evita lanzar una busqueda innecesaria.
-- Preprocesado de consultas para motores de busqueda internos: se usa para reducir frases conversacionales a su nucleo tematico antes de indexar o consultar un corpus documental.
-- Sistemas de dictado o transcripcion con intencion de busqueda: tras la transcripcion de voz, se extrae el termino para abrir una busqueda en el navegador o en una app.
-- Filtrado de entradas en pipelines de datos: al procesar registros de conversaciones multilingues, se identifica que turnos contienen una consulta con tema y cuales son meras ordenes.
-- Prototipado rapido de interfaces de consulta multilingues: al ser un modelo CRF sin dependencias de GPU, permite desplegar un extractor funcional en once idiomas en un contenedor pequeno.
+- Enrutado de consultas en asistentes de voz: antes de invocar un skill o una base de conocimiento, el modelo aísla el termino de busqueda de la transcripcion, de modo que "que velocidad tiene la luz" se resuelve buscando "velocidad tiene la luz" en lugar de la frase completa.
+- Busqueda local en dispositivos de bajo consumo: al ser un CRF y no una red neuronal, la inferencia es puramente aritmetica sobre caracteristicas y cabe en Raspberry Pi o en un movil sin GPU.
+- Filtrado de comandos sin consulta: las ordenes de control ("sube el volumen a cincuenta") se detectan por rechazo con cadena vacia, evitando busquedas innecesarias en la base de conocimiento.
+- Pipelines de procesamiento de consultas en multiples idiomas: un mismo componente cubre los once idiomas del asistente, lo que simplifica el mantenimiento frente a mantener heuristas o regex por idioma.
+- Preprocesado de consultas para motores de busqueda y catalogos: se puede emplear en un microservicio HTTP que reciba la frase y devuelva el termino extraido antes de consultar un indice.
+- Sistemas de registro y analitica de voz: extraer el termino permite agrupar y analizar que temas consultan los usuarios sin almacenar la transcripcion completa.
+- Deteccion de intencion de busqueda en chatbots de dominio acotado: si el resultado es no vacio, se activa la rama de busqueda; si esta vacio, se deriva a la gestion de comandos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, evaluados sobre el split gold del dataset de entrenamiento. La metrica principal es el subconjunto in-scope (enunciados que contienen termino de busqueda): coincidencia exacta del termino completo y F1 por token, ademas de la tasa de rechazo de negativos (neg-reject) en el resto.
+Resultados sobre el conjunto gold completo (exact: coincidencia exacta sin distinguir mayusculas en filas con termino; F1: F1 de palabras distintas del resultado y del termino; rejection: proporcion de filas sin termino devueltas como cadena vacia). Intervalos de confianza del 95% entre parentesis.
 
-| Idioma | Exact match | F1 | Neg-reject |
+| Idioma | Filas con termino | Filas sin termino | Exact | F1 | Rejection |
+|---|---:|---:|---|---|---|
+| ca | 1.367 | 2.930 | 0,649 (0,622-0,675) | 0,786 (0,767-0,805) | 0,861 (0,847-0,874) |
+| da | 1.365 | 2.946 | 0,683 (0,660-0,708) | 0,836 (0,821-0,852) | 0,873 (0,861-0,885) |
+| de | 1.362 | 2.973 | 0,653 (0,628-0,679) | 0,782 (0,762-0,803) | 0,880 (0,868-0,891) |
+| en | 1.373 | 2.976 | 0,654 (0,629-0,678) | 0,798 (0,779-0,816) | 0,857 (0,845-0,870) |
+| es | 1.337 | 2.977 | 0,609 (0,581-0,636) | 0,759 (0,738-0,780) | 0,844 (0,831-0,857) |
+| eu | 82 | 1.301 | 0,500 (0,397-0,608) | 0,705 (0,611-0,786) | 0,988 (0,982-0,993) |
+| fr | 1.312 | 3.003 | 0,620 (0,594-0,645) | 0,777 (0,756-0,796) | 0,865 (0,852-0,876) |
+| gl | 76 | 1.305 | 0,882 (0,803-0,948) | 0,966 (0,943-0,985) | 0,979 (0,971-0,986) |
+| it | 1.359 | 2.928 | 0,639 (0,613-0,663) | 0,802 (0,784-0,820) | 0,851 (0,838-0,864) |
+| nl | 1.368 | 2.957 | 0,628 (0,603-0,653) | 0,781 (0,760-0,801) | 0,859 (0,846-0,871) |
+| pt | 1.363 | 2.942 | 0,623 (0,598-0,648) | 0,769 (0,751-0,789) | 0,868 (0,856-0,880) |
+
+Diferencia frente a la version 0.2.1a7 (`sklearn_crfsuite`) reentrenada sobre las mismas filas y evaluada en el mismo gold:
+
+| Idioma | Exact | F1 | Rejection |
 |---|---|---|---|
-| ca | 0.81 | 0.91 | 0.88 |
-| da | 0.82 | 0.93 | 0.90 |
-| de | 0.76 | 0.90 | 0.88 |
-| en | 0.77 | 0.90 | 0.86 |
-| es | 0.76 | 0.91 | 0.85 |
-| eu | 0.48 | 0.71 | 0.99 |
-| fr | 0.81 | 0.92 | 0.89 |
-| gl | 0.83 | 0.95 | 0.97 |
-| it | 0.76 | 0.89 | 0.83 |
-| nl | 0.82 | 0.93 | 0.89 |
-| pt | 0.79 | 0.90 | 0.89 |
+| ca | +0,037 (+0,019 a +0,056) | +0,020 (+0,008 a +0,032) | +0,023 (+0,012 a +0,034) |
+| da | +0,012 (-0,007 a +0,031) | +0,006 (-0,003 a +0,016) | +0,014 (+0,004 a +0,023) |
+| de | +0,037 (+0,018 a +0,058) | +0,016 (+0,005 a +0,027) | +0,028 (+0,018 a +0,038) |
+| en | +0,022 (+0,002 a +0,042) | +0,018 (+0,006 a +0,029) | +0,029 (+0,018 a +0,040) |
+| es | +0,026 (+0,005 a +0,048) | +0,007 (-0,007 a +0,020) | +0,021 (+0,010 a +0,033) |
+| eu | +0,024 (+0,000 a +0,063) | -0,008 (-0,038 a +0,012) | +0,011 (+0,005 a +0,019) |
+| fr | +0,011 (-0,007 a +0,030) | +0,004 (-0,007 a +0,017) | +0,012 (+0,002 a +0,022) |
+| gl | +0,066 (+0,000 a +0,139) | +0,023 (+0,002 a +0,049) | +0,015 (+0,007 a +0,023) |
+| it | +0,027 (+0,007 a +0,048) | +0,017 (+0,005 a +0,029) | +0,023 (+0,012 a +0,034) |
+| nl | +0,024 (+0,006 a +0,043) | +0,005 (-0,005 a +0,016) | -0,003 (-0,012 a +0,007) |
+| pt | +0,040 (+0,020 a +0,060) | +0,027 (+0,015 a +0,040) | +0,029 (+0,018 a +0,040) |
 
-El euskera (`eu`) es el punto debil, con datos de entrenamiento escasos: exact match de 0.48 y F1 de 0.71, aunque con un rechazo de negativos de 0.99.
+Notas de comparacion del autor: la version antigua uso `quebra_frases` 0.3.7 y la nueva 0.3.8a11; con 0.3.8a11 en ambos, `ca` cambia en 51 filas y `en` y `fr` en una fila cada uno, siendo la diferencia de exact de `ca` de +0,038. Fuera de `eu` y `gl`, la mayoria de las filas con termino son de MASSIVE, que son mas dificiles: el exact es de 0,59 a 0,67 en ellas y de 0,86 a 0,96 en las filas de intents-for-eval. El fichero `train/results.json` del repositorio del paquete contiene ambos tipos de intervalo, la ejecucion con un unico tokenizador (`retrained_same_tokenizer`) y las puntuaciones de los pickles publicados.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; los modelos CRF en `.pkl` se ejecutan en CPU.
-- GPU recomendadas: no aplica; no hay dependencia de CUDA.
-- Cabe en cualquier equipo consumer: portatiles, Raspberry Pi y contenedores pequenos, dado que el repositorio ocupa 0.0 GB y los ficheros son tablas de pesos discretas.
-- Opciones de despliegue: paquete Python `crf_query_xtract` (`pip install crf_query_xtract`), con carga via `SearchtermExtractorCRF.from_pretrained("en")`; descarga y cachea `kx_<lang>.pkl` desde Hugging Face. Tambien admite `repo_id` personalizado o ruta local.
-- Latencia y throughput: inferencia en milisegundos en CPU segun la model card; no se publican cifras exactas de throughput.
+- VRAM estimada: no disponible; al no emplear GPU, el modelo reside en memoria RAM. El repositorio ocupa 0,0 GB, por lo que la huella se mide en kilobytes por idioma.
+- GPU recomendadas: ninguna; no requiere acelerador.
+- Cabe en cualquier CPU, incluidos dispositivos embebidos como Raspberry Pi o moviles.
+- Opciones de despliegue: libreria `crf_query_xtract` (instalacion con `uv pip install --prerelease=allow crf_query_xtract`) y carga de `.npz` mediante `nupyml.load`, que no ejecuta codigo del fichero. No hay integracion documentada con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un CRF.
+- Latencia y throughput: no disponibles en la informacion proporcionada; el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la informacion disponible. Como referencia estructural, las alternativas tipicas a un extractor de terminos de busqueda serian modelos NER o de token classification basados en transformers (por ejemplo, variantes de BERT multilingue afinadas para extraccion de keywords), pero no se dispone de datos de rendimiento de esas alternativas en la informacion proporcionada para establecer una comparacion numerica.
+| Modelo | Tipo | Parametros | Contexto | Idiomas | Licencia | Rendimiento |
+|---|---|---|---|---|---|---|
+| crf-query-xtract | CRF lineal por idioma | No disponible | No disponible | 11 | Apache-2.0 | Exact 0,50-0,88 segun idioma (tabla superior) |
+| crf-query-xtract 0.2.1a7 (`sklearn_crfsuite`) | CRF lineal por idioma | No disponible | No disponible | 11 | Apache-2.0 | Inferior en la mayoria de idiomas (tabla de diferencias) |
+| NER generico multilingue (p. ej. XLM-R) | Transformer token-classification | Millones de parametros | 512 tokens tipicamente | Decenas | Variable segun checkpoint | No evaluado en esta tarea en la informacion disponible |
+| Modelos de extraccion de palabras clave basados en LLM | Generativo | Miles de millones | Muy largo | Muchos | Variable | No evaluado en esta tarea en la informacion disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| crf-query-xtract | no disponible (CRF) | no disponible | F1 0.71-0.95 segun idioma | Apache 2.0 | Hugging Face + PyPI |
-| Alternativas transformer para extraccion de keywords | no disponible | no disponible | no disponible | no disponible | no disponible |
+La unica comparativa directa con datos publicados es frente a la version 0.2.1a7 del propio modelo, que el autor incluye en la model card. No hay datos comparativos con transformers ni con extractores generativos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El euskera (`eu`) rinde claramente peor que el resto (exact match 0.48, F1 0.71) por falta de datos de entrenamiento.
-- No es un clasificador de intenciones: asume que la entrada ya es una consulta de busqueda; usarlo como detector de intencion daria resultados incorrectos.
-- Entrenado en gran medida con datos templados y plateados (etiquetados por LLM); la model card remite al dataset card para advertencias de procedencia.
-- No tiene fallback forzado: si no etiqueta ningun token como keyword, devuelve cadena vacia, lo que puede producir falsos negativos en frases con tema implicito.
-- Los modelos se distribuyen como ficheros `.pkl` (pickle); cargar pickles de origen no confiable conlleva riesgos de seguridad, por lo que conviene verificar la procedencia del repositorio.
-- Licencia Apache 2.0 en el modelo, pero el dataset de entrenamiento es CC-BY-4.0 por incluir filas de MASSIVE; revisar atribuciones si se redistribuye.
-- No se documentan sesgos especificos ni tasas de alucinacion (al no ser un modelo generativo, no alucina texto, pero puede etiquetar mal el termino).
+- Los ficheros `.pkl` ejecutan codigo al cargarse: el autor indica explicitamente cargarlos solo si se confia en el repositorio. Para produccion se recomienda el formato `.npz` con `nupyml.load`.
+- El modelo no es un transformer y no maneja contexto conversacional ni memoria de turnos: solo procesa la frase que se le entrega.
+- No genera texto, no responde preguntas y no realiza razonamiento: solo etiqueta el termino de busqueda.
+- Rendimiento bajo en euskera (exact 0,500 con intervalo amplio 0,397-0,608) y en gallego el intervalo tambien es amplio (0,882, 0,803-0,948) por tener pocas filas con termino (82 y 76 respectivamente).
+- Los intervalos bootstrap por filas estan subestimados: filas de una misma intencion estan relacionadas, por lo que el intervalo real es mas ancho en la mayoria de casos. El autor senala que, con intervalos por intencion, la mejora de exact en `en` y la mejora de rejection en `fr` no se separan claramente de cero.
+- En la comparativa con 0.2.1a7, `eu` muestra una caida de F1 de -0,008 y `nl` una caida de rejection de -0,003; no son mejoras en todas las metricas e idiomas.
+- El exact en filas de MASSIVE es notablemente inferior (0,59-0,67) que en filas de intents-for-eval (0,86-0,96); esperar rendimiento variable segun la dificultad del dominio.
+- Al ser Apache-2.0, el uso comercial esta permitido con las obligaciones habituales de licencia (incluir el aviso de copyright y la licencia).
+- No hay datos publicados de latencia, throughput ni consumo de memoria en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/TigreGotico/crf-query-xtract
-- Paquete `crf_query_xtract`: https://github.com/TigreGotico/crf_query_xtract
-- Dataset de entrenamiento: https://huggingface.co/datasets/TigreGotico/search-term-extraction
-- Corpus MASSIVE: https://huggingface.co/datasets/AmazonScience/massive
+- Hugging Face: https://huggingface.co/TigreGotico/crf-query-xtract
+- Dataset: https://huggingface.co/datasets/TigreGotico/search-term-extraction
+- Libreria nupyml: https://github.com/TigreGotico/nupyml
+- Repositorio del paquete (referenciado en la card para `train/results.json`): no disponible como URL explicita en la informacion proporcionada
+- Paper, blog o demo: no disponible en la informacion proporcionada

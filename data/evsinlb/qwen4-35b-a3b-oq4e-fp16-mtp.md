@@ -2,120 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-oQ4e-fp16-mtp es una cuantizacion de 4 bits en formato MLX del modelo multimodal Qwen4-35B-A3B, desarrollado originalmente por el equipo Qwen de Alibaba y cuantizado por el usuario evsinlb mediante la herramienta oMLX (oQ) en su version 0.8.6rc1. El objetivo es ofrecer una version ejecutable en Apple Silicon de generacion M1/M2, que carece de soporte nativo para bf16, manteniendo los tensores no cuantizados en float16 para no penalizar la velocidad de prefill en esas maquinas.
+Qwen4-35B-A3B-oQ4e-fp16-mtp es una cuantizacion MLX de 4 bits del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario evsinlb. Se trata de un modelo de lenguaje multimodal (image-text-to-text) con arquitectura MoE (qwen4_moe, Qwen4MoeForConditionalGeneration) de 35.000 millones de parametros totales y 3.000 millones activos, disenado para ejecutarse en Apple Silicon de primera y segunda generacion (M1/M2), donde fp16 es nativo pero bf16 no.
 
-El modelo base es un transformer MoE hibrido con 40 capas, atencion mixta (30 capas de atencion lineal y 10 de atencion completa), 256 expertos con enrutado top-8 mas un experto compartido, vision nativa y una ventana de contexto nativa de 1.048.576 tokens. La cuantizacion conserva la cabeza MTP (multi-token prediction) y el codificador visual, de modo que las capacidades de decodificacion especulativa y de procesamiento de imagen se mantienen tras la compresion.
+La cuantizacion emplea el metodo oQ (oMLX 0.8.6rc1) con calibracion por imatrix (oQe), manteniendo en float16 los tensores no cuantizados y preservando el cabezal MTP (multi-token prediction) y el codificador de vision. El resultado ocupa 33,63 GiB en disco repartidos en 8 shards, con una ventana de contexto nativa de 1.048.576 tokens y una cache KV muy reducida (20 KiB por token en fp16) gracias a que solo 10 de las 40 capas usan atencion completa.
 
-La relevancia de esta ficha radica en que demuestra que un modelo MoE multimodal de gran contexto puede ejecutarse en un unico Mac Studio con 128 GB de memoria unificada a velocidades de decodificacion de 129-138 tok/s y prefill de 1.500-1.800 tok/s, con una puntuacion de 93 sobre 100 en pruebas de uso de herramientas. Es, por tanto, una opcion practica para desarrollo local de agentes y prototipado multimodal sin depender de GPUs dedicadas.
+Es relevante porque ofrece una alternativa de precision mixta optimizada para prefill en chips M1/M2, con velocidades medidas de 1.530-1.790 tok/s en prefill y 129-138 tok/s en decodificacion con MTP sobre un M2 Ultra de 128 GB, y un rendimiento en uso de herramientas (tool-eval-bench) de 93 puntos, equivalente al de la variante de 8 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (`qwen4_moe`, `Qwen4MoeForConditionalGeneration`), 40 capas, atencion mixta (30 lineales + 10 completas), 256 expertos con top-8 y experto compartido, embedding PLE n-gram, cabeza MTP de 1 capa, vision nativa |
-| Parametros totales | 56.823.261.843 (56,8 mil millones, segun safetensors) |
-| Parametros activos | No disponible (el nombre del modelo sugiere ~3B activos, pero no se confirma en la informacion) |
+| Arquitectura | Transformer MoE hibrido (30 capas de atencion lineal + 10 de atencion completa), 40 capas, hidden size 2048, 256 expertos con top-8 routing mas experto compartido, PLE n-gram embedding, cabezal MTP de 1 capa, vision nativa |
+| Parametros totales | 35B (etiqueta del modelo; recuento no verificado) |
+| Parametros activos | 3B (etiqueta A3B del modelo; recuento no verificado) |
 | Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantizacion | Mixta: expertos enrutados y tabla PLE n-gram a 4 bits afines (grupo 64, 32 en 128 tensores); 624 tensores sensibles a 8 bits (experto compartido, proyecciones de atencion y atencion lineal, pesos de hiperconexion); un tensor a 6 bits; tensores no cuantizados en float16 |
-| Idiomas soportados | No disponible (la model card no los enumera; la calibracion usa un corpus `oqe_code_multilingual`) |
+| Tipos de cuantizacion | Mixta: 4-bit affine (grupo 64, 32 en 128 tensores) para expertos enrutados y tabla PLE; 8-bit para 624 tensores sensibles (experto compartido, proyecciones de atencion y atencion lineal, pesos hyper-connection); 1 tensor en 6-bit; tensores no cuantizados en float16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (8 shards, 33,63 GiB en disco) |
+| Formato de pesos | MLX safetensors (8 shards, 33,63 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura MoE hibrida con 40 capas: 30 capas de atencion lineal y 10 de atencion completa, lo que reduce drasticamente el coste de la cache KV. Con solo 10 capas de atencion completa (2 cabezas KV, dimension de cabeza 256), la cache KV en fp16 ocupa 20 KiB por token, es decir, 2,5 GiB a 131K tokens y 5 GiB a 262K. Cada capa contiene 256 expertos con enrutado top-8 mas un experto compartido, y el modelo incorpora un embedding PLE n-gram de gran tamano (11,94 GiB en esta cuantizacion) y una cabeza MTP de una capa que habilita decodificacion especulativa tipo Lightning MTP.
+El modelo base es Qwen4-35B-A3B, un MoE multimodal con 40 capas, hidden size 2048 y 256 expertos con routing top-8 mas un experto compartido. La atencion es hibrida: 30 capas de atencion lineal y 10 de atencion completa (2 KV heads, head dim 256), lo que reduce drasticamente el coste de la cache KV (20 KiB por token en fp16). Incluye un PLE n-gram embedding, un cabezal MTP de una capa para decodificacion especulativa (Lightning MTP) y un codificador de vision nativo.
 
-El proceso de cuantizacion oQe parte del checkpoint de Qwen del 7 de diciembre de 2026 con los pesos MTP actualizados. Se uso una matriz de importancia (imatrix) derivada del corpus `oqe_code_multilingual`, con 512 tokens por muestra extendidos adaptativamente a 1.024 muestras y 785 entradas, incluyendo la cabeza MTP en la calibracion. La cobertura de expertos alcanzo 31.476 de 31.488 (99,96%); los 12 slots no cubiertos por el corpus recurren al oQ estandar. Una pasada de refinamiento sobre 722 tensores redujo el error ponderado por Hessiano un 8,4%. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La cuantizacion oQe se realizo con oMLX 0.8.6rc1 sobre el checkpoint de Qwen del 2026-12-07 con los pesos MTP actualizados. La calibracion imatrix uso el corpus oqe_code_multilingual con 512 tokens por muestra, extendido adaptivamente a 1.024 muestras, con el cabezal MTP incluido en la calibracion (785 entradas). La cobertura de expertos fue de 31.476 sobre 31.488 (99,96%); los 12 slots no cubiertos caen a oQ estandar. Una pasada de refinamiento sobre 722 tensores redujo el error ponderado por Hessian un 8,4%. Los datos de entrenamiento originales del modelo base (numero de tokens, composicion, RLHF/DPO) no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking (por defecto) y no-thinking, con parametros de muestreo recomendados distintos para cada modo.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con codificador visual incluido en la cuantizacion (1,66 GiB).
-- Generacion de codigo, con rendimiento medido en prompts de tipo "Code (Python)" en el benchmark interno.
-- Uso de herramientas (tool calling / function calling): puntuacion de 93 sobre 100 en tool-eval-bench con 69 escenarios.
-- Capacidad de copiar fielmente resultados de herramientas sin alterarlos (5 de 5 ejecuciones superadas en la prueba TC-66).
-- Razonamiento multi-paso y comportamiento agentico, con la advertencia de que a veces actua antes de recibir el resultado de la herramienta.
-- Decodificacion especulativa mediante MTP, con tasas de aceptacion de borradores del 75-84% segun la profundidad de contexto.
-- Capacidades multilingues: no disponibles de forma explicita, aunque la calibracion usa un corpus multilingue de codigo.
-- Soporte de contexto muy largo (hasta 1.048.576 tokens nativos) con cache KV reducida.
+- Generacion de texto multimodal (image-text-to-text) con vision nativa integrada.
+- Razonamiento con modo thinking (etiquetas think) y decodificacion especulativa mediante cabezal MTP.
+- Uso de herramientas (tool calling / function calling): puntuacion de 93 en tool-eval-bench (69 escenarios).
+- Copia fiable de resultados de herramientas: 5 de 5 ejecuciones superaron la prueba TC-66 sin alterar datos.
+- Razonamiento multi-paso y flujos agenticos, con la salvedad de que el modelo a veces actua antes de recibir el resultado de la herramienta.
+- Contexto largo nativo de 1.048.576 tokens con cache KV de bajo coste.
+- Capacidades multilingues: no disponibles como dato explicito, aunque el corpus de calibracion se denomina oqe_code_multilingual.
+- Soporte de batching continuo en oMLX (138,5 tok/s a 2x, 203,1 a 4x, 279,1 a 8x en pp1K/tg128).
 
 ## Casos de uso
 
-- Desarrollo de agentes locales en Mac: el modelo puede gestionar bucles de razonamiento multi-paso con tool calling (puntuacion 93/100) y contexto largo, lo que permite construir asistentes que consultan APIs, leen ficheros y ejecutan acciones en una maquina de sobremesa Apple Silicon sin GPU dedicada.
-- Analisis de documentos extensos: con 1.048.576 tokens de contexto nativo y una cache KV de solo 20 KiB por token, es viable procesar libros completos, expedientes o bases de codigo en una sola pasada, manteniendo un consumo de memoria de aproximadamente 5 GiB de cache a 262K tokens.
-- Generacion y revision de codigo en local: el modelo rinde bien en prompts de codigo y soporta tool calling, por lo que puede integrarse en flujos de edicion asistida, generacion de tests o revision de parches dentro de un IDE o pipeline de CI/CD ejecutado en el propio Mac.
-- Prototipado multimodal: al conservar el codificador visual, permite experimentar con tareas de imagen-texto (descripcion, extraccion de datos de capturas, respuesta a preguntas sobre imagenes) sin salir del entorno local.
-- Servicio de inferencia con batching continuo: las mediciones muestran 138,5 tok/s con 2 peticiones concurrentes, 203,1 con 4 y 279,1 con 8, lo que permite montar un pequeno endpoint interno para un equipo de desarrollo sobre un unico M2 Ultra.
-- Evaluacion y comparacion de cuantizaciones: al existir un hermano de 8 bits (58,6 GiB) con el mismo rendimiento de prefill, este build sirve para medir el impacto real de la cuantizacion 4-bit en tareas de tool use y fidelidad de resultados.
-- Investigacion sobre decodificacion especulativa: la cabeza MTP preservada y las tasas de aceptacion medidas (76-84%) lo convierten en un banco de pruebas para estudiar el equilibrio entre velocidad de decodificacion y precision del borrador.
+- Agentes de codigo en local sobre Mac: el modelo combina tool calling con 93 puntos en tool-eval-bench y decodificacion de ~130 tok/s con MTP en M2 Ultra, lo que permite ciclos iterativos de edicion y ejecucion de herramientas sin salir del equipo.
+- Analisis de repositorios extensos: con 1.048.576 tokens de contexto y cache KV de 20 KiB/token, se pueden cargar arboles de codigo completos (hasta 200K tokens con pico medido de 41,9 GB) para tareas de refactorizacion o auditoria.
+- Asistentes multimodales con imagenes: el pipeline image-text-to-text y el codificador de vision incluido (1,66 GiB) permiten describir capturas, diagramas o interfaces en flujos de documentacion tecnica.
+- Atencion al cliente o soporte tecnico multi-turno: el contexto largo y el bajo coste de cache permiten mantener conversaciones extensas con historial completo en un unico Mac Studio de 128 GB.
+- Procesamiento de documentos largos (contratos, informes, expedientes): el prefill sostenido de 1.530-1.790 tok/s hasta 200K tokens hace viable ingerir documentos extensos en segundos.
+- Pipelines de CI/CD con verificacion automatica: el modelo puede invocarse via oMLX con batching continuo (hasta 279 tok/s a 8x) para revisiones de codigo o generacion de pruebas en lotes.
+- Prototipado de investigacion en IA: al ser Apache 2.0 y ejecutable en Apple Silicon, sirve para experimentar con MoE hibrido, MTP y cuantizacion mixta sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en un Mac Studio M2 Ultra de 128 GB con oMLX 0.8.6rc1, MTP activado, PLE residente, prefill en ANE desactivado y thinking activado.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los datos de rendimiento medidos por el autor son los siguientes:
 
-Prefill (benchmark interno, prompt "Code (Python)", cache de prefijo en frio):
+| Metrica | Valor |
+|---|---|
+| Prefill a 1K tokens | 1.473,8 tok/s (pico 35,0 GB) |
+| Prefill a 4K tokens | 1.723,6 tok/s (pico 35,3 GB) |
+| Prefill a 8K tokens | 1.785,3 tok/s (pico 35,6 GB) |
+| Prefill a 16K tokens | 1.756,3 tok/s (pico 36,0 GB) |
+| Prefill a 32K tokens | 1.729,3 tok/s (pico 36,5 GB) |
+| Prefill a 64K tokens | 1.659,5 tok/s (pico 37,5 GB) |
+| Prefill a 131K tokens | 1.591,4 tok/s (pico 39,5 GB) |
+| Prefill a 200K tokens | 1.534,0 tok/s (pico 41,9 GB) |
+| Decode ~1K tokens (temp 1.0/top_p 0.95/top_k 20) | 137,9 tok/s (aceptacion MTP 76%) |
+| Decode ~1K tokens (greedy) | 138,2 tok/s (aceptacion MTP 75%) |
+| Decode ~16K tokens (temp 1.0/top_p 0.95/top_k 20) | 129,0 tok/s (aceptacion MTP 82%) |
+| Decode ~16K tokens (greedy) | 133,7 tok/s (aceptacion MTP 84%) |
+| Batching continuo pp1K/tg128 | 138,5 tok/s a 2x; 203,1 a 4x; 279,1 a 8x |
+| tool-eval-bench (69 escenarios) | 93 (deployability 89) en M2 Ultra y M5 Ultra |
 
-| Profundidad del prompt | Prefill (tok/s) | Pico de memoria |
-|---|---:|---:|
-| 1K | 1.473,8 | 35,0 GB |
-| 4K | 1.723,6 | 35,3 GB |
-| 8K | 1.785,3 | 35,6 GB |
-| 16K | 1.756,3 | 36,0 GB |
-| 32K | 1.729,3 | 36,5 GB |
-| 64K | 1.659,5 | 37,5 GB |
-| 131K | 1.591,4 | 39,5 GB |
-| 200K | 1.534,0 | 41,9 GB |
-
-Decodificacion (1.024 tokens generados, media de 5 ejecuciones, MTP activado):
-
-| Prompt | temp 1.0 / top_p 0.95 / top_k 20 | Greedy | Aceptacion de borradores MTP |
-|---|---:|---:|---:|
-| ~1K tokens | 137,9 tok/s | 138,2 tok/s | 76% / 75% |
-| ~16K tokens | 129,0 tok/s | 133,7 tok/s | 82% / 84% |
-
-Batching continuo a pp1K/tg128: 138,5 tok/s con 2 peticiones, 203,1 con 4 y 279,1 con 8 (a partir de 4 peticiones oMLX desactiva MTP a mitad de ejecucion).
-
-Tool use (tool-eval-bench, 69 escenarios): puntuacion de 93 sobre 100 en M2 Ultra (desplegabilidad 89, unos 5 minutos) y 93 tambien en M5 Ultra. El hermano de 8 bits obtuvo 90 en la misma prueba.
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Medido en un Mac Studio M2 Ultra de 128 GB con oMLX 0.8.6rc1, MTP activo, PLE residente, ANE prefill desactivado y thinking activo.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 33,63 GiB de pesos en disco; pico medido de 41,9 GB de memoria a 200K tokens de contexto, incluyendo scratch de prefill.
-- GPU recomendadas: Apple Silicon con memoria unificada. Medido en Mac Studio M2 Ultra de 128 GB; segun el autor, deberia caber en un M1/M2 Max de 64 GB, aunque no se ha probado.
-- Compatibilidad de precision: disenado para chips M1/M2 por su soporte nativo de fp16; en M3/M4/M5 se recomienda usar un build bf16.
-- Cabida en GPU de consumo: no aplica a GPUs NVIDIA/AMD; es un build exclusivo para MLX en Apple Silicon.
-- Opciones de despliegue: oMLX 0.8.6rc1 o superior, con `trust_remote_code=True` obligatorio (el tokenizer es codigo personalizado incluido en el repo). No es compatible con vLLM, llama.cpp, Ollama ni TGI por el formato MLX.
-- Latencia y throughput: prefill de 1.534-1.785 tok/s entre 1K y 200K tokens; decodificacion de 129-138 tok/s con MTP; batching continuo de hasta 279,1 tok/s con 8 peticiones.
-- Cache KV: 20 KiB por token en fp16; 2,5 GiB a 131K y 5 GiB a 262K.
+- Peso en disco: 33,63 GiB (8 shards). Pico de memoria medido de 41,9 GB a 200K tokens de contexto en un M2 Ultra.
+- Encaje en memoria: el autor indica que deberia caber en un M1/M2 Max de 64 GB, aunque no lo ha probado. En M2 Ultra de 128 GB funciona con margen amplio.
+- GPU recomendadas: Apple Silicon M1/M2 (fp16 nativo). Para M3/M4/M5 el autor recomienda usar una build bf16 en su lugar.
+- No esta disenado para GPU NVIDIA ni CUDA; el formato es MLX safetensors y la libreria es mlx.
+- Opciones de despliegue: oMLX 0.8.6 o superior (carga con "Trust Remote Code" desactivado, reconociendo los ficheros de tokenizer por hash); versiones anteriores, incluidas las release candidates de 0.8.6, requieren activar trust_remote_code. Otras herramientas pueden necesitar trust_remote_code=True.
+- Latencia y throughput: prefill 1.473,8-1.785,3 tok/s entre 1K y 8K tokens; decodificacion 129-138 tok/s con MTP; batching continuo hasta 279,1 tok/s a 8x (con MTP desactivado parcialmente a partir de 4x).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato | Rendimiento medido |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-oQ4e-fp16-mtp (este) | 56,8 mil millones | 1.048.576 | 4 bits mixta + fp16 | Apache 2.0 | MLX safetensors | 33,63 GiB; 129-138 tok/s decodificacion; tool-eval 93 |
-| Qwen4-35B-A3B-oQ8e-fp16-mtp (hermano) | 56,8 mil millones | 1.048.576 | 8 bits + fp16 | Apache 2.0 | MLX safetensors | 58,6 GiB; prefill igual, decodificacion algo mas lenta; tool-eval 90 |
-| Qwen/Qwen4-35B-A3B (base) | 56,8 mil millones | 1.048.576 | Sin cuantizar | Apache 2.0 | Safetensors | No disponible en la informacion |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-oQ4e-fp16-mtp (este) | 35B totales / 3B activos | 1.048.576 | 4-bit mixta (oQe), fp16 no cuantizado, 33,63 GiB | Apache 2.0 | Hugging Face, MLX |
+| Qwen4-35B-A3B-oQ8e-fp16-mtp | 35B totales / 3B activos | 1.048.576 | 8-bit (oQe), fp16, 58,6 GiB | Apache 2.0 | Hugging Face, MLX |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1.048.576 | Pesos originales del modelo base | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+Frente a la variante de 8 bits del mismo autor, la build de 4 bits ocupa 25 GiB menos, decodifica entre un 3% y un 14% mas rapido con MTP, mantiene el mismo prefill en M2 Ultra (dentro del 1%) y obtiene 93 puntos en tool-eval-bench frente a los 90 de la de 8 bits (93 en su primera release). La build bf16 mencionada por el autor como alternativa para M3/M4/M5 no aparece identificada con enlace en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Exclusivo de Apple Silicon: el formato MLX y la eleccion de fp16 lo hacen inutilizable en GPUs NVIDIA, AMD o en entornos cloud x86 convencionales.
-- Requiere `trust_remote_code=True`: el tokenizer y el procesador son codigo personalizado incluido en el repo; sin esa opcion el modelo no carga en oMLX 0.8.6rc1.
-- Comportamiento agentico arriesgado: como otros modelos Qwen probados, a veces ejecuta una accion antes de recibir el resultado de la herramienta del que depende. Si el modelo puede enviar mensajes o realizar acciones irreversibles, debe anadirse un paso de confirmacion.
-- Cuantizacion de 4 bits: aunque la prueba de fidelidad de resultados de herramientas paso 5 de 5, una cuantizacion anterior de 6 bits del mismo modelo fallo 0 de 5 en esa misma prueba, lo que indica sensibilidad del comportamiento a la compresion.
-- 12 slots de expertos no cubiertos por la calibracion recurren al oQ estandar, lo que puede introducir degradacion localizada no medida.
-- Rendimiento de decodificacion variable: depende de la tasa de aceptacion de borradores MTP, que fluctua con el texto; las cifras de decodificacion de 128 tokens del benchmark interno oscilan entre 72 y 112 tok/s.
-- A partir de 4 peticiones concurrentes oMLX desactiva MTP a mitad de ejecucion, por lo que el throughput de batching no refleja decodificacion especulativa.
-- Sin datos publicados de benchmarks academicos ni de sesgos conocidos, alucinacion o cobertura idiomatica; la model card no los detalla.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Qwen4-35B-A3B y del corpus de calibracion.
-- Repo con 0 descargas y creado el 7 de diciembre de 2026: ecosistema de validacion muy limitado fuera de las pruebas del propio autor.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de fidelidad o alucinacion en la informacion disponible.
+- Comportamiento agentico: el autor advierte de que, como en otros modelos Qwen probados, el modelo a veces ejecuta una accion antes de recibir el resultado de la herramienta del que depende; si puede enviar mensajes o realizar acciones irreversibles, debe anadirse un paso de confirmacion.
+- Restriccion de plataforma: la cuantizacion fp16 esta pensada para M1/M2; en M3/M4/M5 el autor recomienda una build bf16. No es ejecutable en GPU NVIDIA con este formato.
+- Carga con codigo remoto: el tokenizer y los ficheros de procesado son codigo personalizado incluido en el repo; oMLX 0.8.6+ los reconoce por hash, pero versiones anteriores y otras herramientas pueden requerir trust_remote_code=True.
+- Idiomas soportados: no disponibles; no se puede garantizar cobertura multilingue concreta.
+- Recuento de parametros sin verificar: los 35B totales y 3B activos provienen de la etiqueta del modelo, no de un recuento verificado.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen4-35B-A3B.
+- Throughput variable: la decodificacion depende de la aceptacion de borradores MTP, que varia con el texto; el propio autor descarta las cifras de decode de 128 tokens del benchmark integrado por oscilar entre 72 y 112 tok/s.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/evsinlb/Qwen4-35B-A3B-oQ4e-fp16-mtp
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Hermano de 8 bits: https://huggingface.co/evsinlb/Qwen4-35B-A3B-oQ8e-fp16-mtp
-- Herramienta de cuantizacion oQ/oMLX: https://github.com/jundot/omlx
-- Benchmark de tool use: https://github.com/SeraphimSerapis/tool-eval-bench
+- Variante de 8 bits: https://huggingface.co/evsinlb/Qwen4-35B-A3B-oQ8e-fp16-mtp
+- Repositorio oQ (oMLX): https://github.com/jundot/omlx
+- Herramienta de evaluacion de tool use: https://github.com/SeraphimSerapis/tool-eval-bench

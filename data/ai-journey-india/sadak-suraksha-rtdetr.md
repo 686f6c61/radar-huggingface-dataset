@@ -1,113 +1,100 @@
 # ai-journey-india/sadak-suraksha-rtdetr
 
 ## Resumen
+Sadak Suraksha RT-DETRv2 es un modelo de detección de objetos especializado en daños en la carretera (baches y tres tipos de grietas: longitudinal, transversal y piel de cocodrilo) entrenado por Raj Patil y Bhavesh Patil dentro del proyecto ai-journey-india. Se construye sobre el detector RT-DETRv2 con backbone ResNet-18 de PekingU (licencia Apache-2.0) y añade cabezas de clasificación propias para las cuatro clases del dataset RDD2022. El objetivo declarado es didáctico: aprender cómo funciona la detección de objetos y mostrar cuánto depende la puntuación del país de origen de las imágenes.
 
-Sadak Suraksha RT-DETRv2 es un modelo de deteccion de objetos especializado en danos en la carretera (baches y tres tipos de grietas: longitudinal, transversal y piel de cocodrilo) a partir de fotografias de carretera. Lo desarrollan Raj y Bhavesh Patil dentro del proyecto ai-journey-india, y parte de los pesos preentrenados de PekingU/rtdetr_v2_r18vd (RT-DETRv2 con backbone ResNet-18), afinados sobre el conjunto de datos RDD2022.
+Es relevante como ejemplo abierto, pequeño y reproducible de un detector especializado en dominio, entrenado en su totalidad en una única GPU de portátil (RTX 3050 Ti de 4 GB) durante 63 minutos. El repo pesa 0,1 GB (80,5 MB los pesos safetensors y 40,5 MB la versión ONNX en 16 bits), con 20,1 millones de parámetros y entrada fija de 512x512, lo que permite ejecutarlo directamente en navegador o en CPU.
 
-El modelo resuelve la tarea de localizar y clasificar cuatro clases de dano viario en una sola pasada, sin necesidad de supresion de no maximos (NMS), devolviendo hasta 300 cajas con puntuacion por clase. Es relevante porque el proyecto compara explicitamente el rendimiento de dos arquitecturas (SSDLite frente a RT-DETRv2) y documenta de forma transparente la brecha de rendimiento entre India y otros paises, ademas de ofrecer una version ONNX cuantizada a 16 bits pensada para ejecucion en navegador.
+La model card es explícita sobre su alcance: no es una herramienta para inspección oficial de carreteras, planes de reparación o avisos a conductores. En carreteras indias detecta aproximadamente uno de cada cinco daños reales.
 
-El modelo tiene 20.077.024 parametros (20,1 M), un tamano de repositorio de 0,1 GB y entrada fija de 512 x 512 píxeles RGB. La model card lo describe explicitamente como una demostracion educativa y no como una herramienta apta para inspeccion oficial de carreteras.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | RT-DETRv2 con backbone ResNet-18 (R18vd) y nuevas capas de clasificacion |
-| Parametros totales | 20.077.024 (20,1 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 512 x 512 RGB) |
-| Tipos de cuantizacion | ONNX con pesos en 16 bits (40,5 MB); pesos originales en safetensors |
-| Idiomas soportados | en, hi (etiquetas de clase y demo) |
-| Licencia | cc-by-sa-4.0 (codigo MIT) |
-| Formato de pesos | safetensors, ONNX |
-| Version | v0.1.0 |
-| Entrada | Una foto RGB redimensionada a 512 x 512, valores 0 a 1 |
-| Salida | 300 cajas con puntuacion para grieta longitudinal, grieta transversal, grieta piel de cocodrilo y bache; sin NMS |
-| Modelo base | PekingU/rtdetr_v2_r18vd (Apache-2.0, preentrenado en COCO) |
-| Tamano del repositorio | 0,1 GB |
+| Arquitectura | RT-DETRv2 con backbone ResNet-18 (R18vd) y cabezas de clase nuevas |
+| Parámetros totales | 20.112.132 (metadatos del Hub); 20.077.024 según la model card |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; imagen RGB fija de 512x512 con valores en [0, 1] |
+| Tipos de cuantización | ONNX con pesos en 16 bits (model.onnx, 40,5 MB); safetensors en el bloque principal de Transformers |
+| Idiomas soportados | No aplica (modelo de visión); metadatos: en, hi |
+| Licencia | CC BY-SA 4.0 (condición share-alike heredada de RDD2022) |
+| Formato de pesos | safetensors (Transformers) y ONNX (navegador) |
+| Salida | 300 cajas con puntuación para grieta longitudinal, grieta transversal, piel de cocodrilo y bache; sin NMS |
+| Versión | v0.1.0 |
+| Tamaño del repo | 0,1 GB |
 
 ## Arquitectura y entrenamiento
+RT-DETRv2 es un transformer de detección de objetos sin NMS, que predice directamente un conjunto de 300 cajas mediante consultas aprendidas. La base es PekingU/rtdetr_v2_r18vd, preentrenada en COCO, sobre la que se sustituyeron las capas de clase para las cuatro categorías de daño vial. La entrada se estira a 512x512 y se normaliza a valores entre 0 y 1.
 
-RT-DETRv2 es un detector basado en transformer (DETR-like) que elimina la necesidad de NMS gracias a la prediccion directa de conjuntos de cajas mediante consultas aprendidas. El backbone es una ResNet-18 variante R18vd, y sobre el se anaden nuevas capas de clasificacion para las cuatro clases de dano viario. El modelo base fue preentrenado en COCO y afinado posteriormente sobre RDD2022.
-
-El entrenamiento se realizo sobre RDD2022 (fotos de India, Japon, Chequia, Noruega, Estados Unidos y China): 21.455 imagenes de entrenamiento, 3.713 de validacion y 5.757 de test, tras descartar 1.533 imagenes casi duplicadas. Se uso una unica GPU RTX 3050 Ti de portatil (4 GB), precision fp16, batch size 8 con dos pasos de acumulacion de gradiente, optimizador AdamW (1e-4 para el modelo, 1e-5 para el backbone) con schedule coseno, durante 4 epocas y 63 minutos. Aumentacion: ventanas aleatorias, espejo y cambios ligeros de iluminacion. El 80% de las fotos de entrenamiento muestran dano y el 20% son carreteras limpias. Se conservo la epoca con mejor mAP@0.5 en validacion. No se menciona RLHF ni DPO (no aplica a un detector).
+El entrenamiento usa el dataset RDD2022 (Arya et al., 2022, arXiv:2209.08538): 21.455 fotos de entrenamiento, 3.713 de validación y 5.757 de test, procedentes de India, Japón, Chequia, Noruega, Estados Unidos y China. Se excluyeron 1.533 imágenes casi duplicadas de alguna de test y se tomaron las etiquetas del archivo oficial de los autores (la copia dronefreak/RDD2022 del Hub tiene etiquetas incorrectas de baches). Se entrenó durante 4 épocas con una RTX 3050 Ti (4 GB) en fp16, batch 8 con dos pasos de acumulación de gradiente, AdamW (1e-4, y 1e-5 para el backbone) y planificador coseno, en 63 minutos. Se aplicaron aumentos de ventanas aleatorias, espejo horizontal y cambios ligeros de iluminación; el 80% de las fotos de entrenamiento contienen daños y el 20% son carreteras limpias. Se conservó la época con mejor mAP@0.5 en validación.
 
 ## Capacidades
-
-- Deteccion de objetos en imagenes de carretera: localiza baches y tres tipos de grieta (longitudinal, transversal, piel de cocodrilo).
-- Salida directa de hasta 300 cajas con puntuacion por clase, sin NMS.
-- Inferencia con Transformers (`AutoImageProcessor` + `AutoModelForObjectDetection`) y en navegador via ONNX (pesos en 16 bits).
-- Etiquetas y demo disponibles en ingles e hindi.
-- Capacidad educativa: sirve para mostrar como funciona la deteccion de objetos y como el rendimiento depende del pais de origen de los datos.
-- No dispone de tool calling, agentes, modo de razonamiento, vision multimodal generativa ni audio.
+- Detección de baches y tres tipos de grietas (longitudinal, transversal, piel de cocodrilo) en fotos RGB de carretera.
+- Predicción end-to-end de 300 cajas con puntuación por clase, sin necesidad de supresión de no máximos.
+- Exportación a ONNX para inferencia en navegador con pesos en 16 bits.
+- Compatibilidad directa con Transformers vía `pipeline("object-detection")`.
+- No dispone de generación de texto, tool calling, razonamiento multi-paso, agentes ni capacidades multimodales más allá de la entrada de imagen única.
 
 ## Casos de uso
-
-- Aprendizaje y docencia sobre deteccion de objetos: el modelo se carga directamente con Transformers en unas pocas lineas y permite comparar arquitecturas (SSDLite frente a RT-DETRv2) con metricas publicadas.
-- Demostracion interactiva en navegador: la version ONNX (40,5 MB, pesos en 16 bits) permite ejecutar la inferencia en cliente sin servidor, util para prototipos y talleres.
-- Estudio de sesgo geografico en vision por computador: el modelo documenta una diferencia clara entre India (mAP@0.5 de 0,179) y el resto de paises (0,427), lo que lo convierte en un caso de estudio sobre generalizacion por pais.
-- Prototipado de pipelines de inspeccion viaria: puede integrarse como primer eslabon para etiquetado asistido o generacion de candidatos, siempre con revision humana posterior.
-- Investigacion sobre datos RDD2022: permite reproducir experimentos de afinado con el mismo esquema de entrenamiento (fp16, AdamW, 4 epocas) en hardware modesto.
-- Filtrado de imagenes en conjuntos de datos: como detector de dano viario para separar fotos con carretera danada de fotos limpias en tareas de curación de datasets.
-- No es adecuado para planes de reparacion, pagos a contratistas, seguros ni avisos a conductores, segun la propia model card.
+- Práctica didáctica de detección de objetos: ciclo completo de sustitución de cabezas de clase sobre un detector preentrenado y ajuste con un dataset de dominio, reproducible en hardware de consumo.
+- Estudio de sesgo geográfico en visión artificial: el propio autor lo propone para mostrar cómo varía el rendimiento entre India (mAP@0.5 de 0,179) y los otros cinco países del dataset (0,427).
+- Demo web en navegador: el model.onnx de 40,5 MB permite inferencia cliente en el Space asociado al proyecto, sin servidor GPU.
+- Prototipado de clasificación de fotos en campo con filtro grueso: descartar imágenes sin daño o priorizar revisiones manuales, siempre como herramienta de triaje y no como certificación.
+- Benchmark interno de modelos pequeños: comparar SSDLite y RT-DETRv2 sobre el mismo split de RDD2022 para decidir cuál desplegar en un escenario dado.
+- Investigación sobre calidad de etiquetado: el proyecto documenta el impacto de etiquetas inconsistentes y de duplicados casi idénticos en la métrica, útil como caso de estudio reproducible.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor (no verificados) sobre el split de test de RDD2022:
 
-Evaluacion sobre 1.155 fotos de test de India y 4.602 de los otros cinco paises:
+| Conjunto de test | Métrica | SSDLite | RT-DETRv2 |
+|---|---|---|---|
+| India (1.155 fotos) | mAP@0.5 | **0,208** (IC 0,175-0,260) | 0,179 (IC 0,162-0,204) |
+| India | mAP@0.5:0.95 | **0,076** | 0,073 |
+| India | AP@0.5 baches | 0,175 | **0,230** |
+| India | AP@0.5 piel de cocodrilo | **0,488** | 0,353 |
+| India | AP@0.5 grieta longitudinal | 0,089 | **0,119** |
+| Otros cinco países (4.602 fotos) | mAP@0.5 | 0,297 (IC 0,279-0,313) | **0,427** (IC 0,409-0,446) |
+| Otros cinco países | mAP@0.5:0.95 | 0,120 | **0,211** |
+| CPU, ONNX, una foto, p95 | tiempo de inferencia | **35 ms** | 176 ms |
 
-| Metrica | SSDLite | RT-DETRv2 |
-|---|---|---|
-| India, mAP@0.5 | 0,208 (0,175-0,260) | 0,179 (0,162-0,204) |
-| India, mAP@0.5:0.95 | 0,076 | 0,073 |
-| India, AP@0.5 baches | 0,175 | 0,230 |
-| India, AP@0.5 grieta piel de cocodrilo | 0,488 | 0,353 |
-| India, AP@0.5 grieta longitudinal | 0,089 | 0,119 |
-| Otros paises, mAP@0.5 | 0,297 (0,279-0,313) | 0,427 (0,409-0,446) |
-| Otros paises, mAP@0.5:0.95 | 0,120 | 0,211 |
-| Tiempo CPU por foto con ONNX, p95 | 35 ms | 176 ms |
-
-Entre parentesis, el intervalo donde cae el 95% de las puntuaciones al remuestrear las fotos de test. En India ambos modelos no se distinguen con seguridad. El test indio solo tiene 13 grietas transversales, por lo que esa clase no es informativa alli.
+En India la diferencia entre ambos modelos no es concluyente según los intervalos de confianza. El test indio contiene solo 13 grietas transversales, por lo que esa clase no permite conclusiones.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el modelo tiene 20,1 M de parametros; en fp32 ocupa aproximadamente 80 MB de pesos y en fp16 unos 40 MB. Con activaciones y el procesador de imagen, cabe holgadamente en menos de 1 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; se entreno en una RTX 3050 Ti de portatil (4 GB). Para produccion a gran escala, A100, H100 o RTX 4090 no aportan ventaja significativa por el tamano reducido del modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna e incluso en CPU.
-- Opciones de despliegue: Transformers (PyTorch), ONNX Runtime (incluido en navegador), y exportacion a otros runtimes ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector).
-- Latencia y throughput: con ONNX en CPU, p95 de 176 ms por foto para RT-DETRv2 y 35 ms para SSDLite. No se publican cifras de throughput en GPU.
+- VRAM estimada: 4 GB fueron suficientes en entrenamiento (fp16, batch 8 con acumulación) en una RTX 3050 Ti; en inferencia cabe holgadamente en cualquier GPU de consumo, incluidas integradas.
+- GPU recomendadas: cualquiera con al menos 4 GB para reproducción del entrenamiento; para inferencia basta CPU.
+- Inferencia en navegador con ONNX 16 bits; CPU con ONNX: 176 ms p95 por foto.
+- Opciones de despliegue: Transformers (PyTorch), ONNX Runtime (CPU o navegador) y el Space de demonstración del proyecto; no se han publicado configuraciones específicas para vLLM, TGI o llama.cpp, que no aplican a un detector de este tipo.
+- Throughput no disponible; el único dato de latencia publicado es el tiempo CPU con ONNX.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | mAP@0.5 India | mAP@0.5 otros paises | Licencia | Disponibilidad |
+| Modelo | Parámetros | Entrada | Licencia | mAP@0.5 India | mAP@0.5 otros | Notas |
 |---|---|---|---|---|---|---|
-| Sadak Suraksha RT-DETRv2 | 20,1 M | Deteccion de dano viario | 0,179 | 0,427 | CC BY-SA 4.0 | Hugging Face, ONNX |
-| Sadak Suraksha SSDLite | no disponible | Deteccion de dano viario | 0,208 | 0,297 | no disponible | Hugging Face |
-| PekingU/rtdetr_v2_r18vd | no disponible | Deteccion de objetos generica (COCO) | no aplica | no aplica | Apache-2.0 | Hugging Face |
+| sadak-suraksha-rtdetr (este) | 20,1 M | 512x512 | CC BY-SA 4.0 | 0,179 | 0,427 | 176 ms p95 en CPU |
+| sadak-suraksha-ssdlite | No disponible | No disponible | No disponible | 0,208 | 0,297 | 35 ms p95 en CPU |
+| PekingU/rtdetr_v2_r18vd (base) | No disponible en la información | 512x512 | Apache-2.0 | No disponible (COCO) | No disponible (COCO) | Preentrenado en COCO; clase distinta de tareas |
 
-El modelo base RT-DETRv2 R18vd es el punto de partida; SSDLite es el competidor directo dentro del mismo proyecto, con mejor mAP@0.5 en India pero peor en el resto de paises y menor latencia en CPU.
+No se han facilitado resultados de otros detectores de daño vial de terceros para comparar.
 
 ## Limitaciones y advertencias
-
-- En India, con el umbral de confianza optimo del 45%, detecta solo el 21% de los danos y el 21% de los baches; solo el 42% de sus cajas son correctas.
-- Los baches pequenos son los mas dificiles: del quinto mas pequeno (menos del 6% del ancho de la foto) detecta el 14%.
-- Confunde sombras, manchas humedas, lineas de carril desgastadas y regueros de aceite con dano.
-- Nunca aprendio carreteras mojadas: casi todas las fotos indias son de dias secos y soleados.
-- La representacion de India se limita a Delhi, Gurugram y Haryana vistos desde coche; faltan zonas de montana, costa y carreteras rurales.
-- Las etiquetas de RDD2022 no son perfectas: hay dano sin etiquetar y zonas agrietadas con varias cajas, lo que hace las metricas algo estrictas.
-- Puede haber fotos de la misma carretera en entrenamiento y test; en carreteras realmente nuevas el rendimiento sera algo menor.
-- Alrededor del 7% de las cajas duplican el mismo dano.
-- No entiende profundidad, trafico ni urgencia de reparacion; la prioridad de reparacion de la demo es una regla propia de los autores.
-- Los nombres en hindi de la demo no han sido revisados por un ingeniero.
-- Licencia CC BY-SA 4.0 (share-alike): cualquier trabajo derivado debe compartirse bajo los mismos terminos y acreditar el dataset RDD2022. El codigo es MIT.
-- Uso desaconsejado por los propios autores para inspecciones oficiales, planes de reparacion, pagos, seguros o avisos a conductores.
+- Bajo rendimiento en India: con un umbral de confianza del 45% detecta el 21% del daño total y el 21% de los baches, con un 42% de cajas correctas.
+- Los baches pequeños son el caso más difícil: del quinto más pequeño (menos del 6% del ancho de la foto) detecta solo el 14%.
+- Confunde sombras, zonas húmedas, líneas de carril desgastadas y rastros de gotas de aceite con daños.
+- No aprendió carreteras mojadas: casi todas las fotos indias son de días secos y soleados.
+- La representación de India se limita a Delhi, Gurugram y Haryana vistos desde un coche; faltan zonas de montaña, costeras y carreteras rurales.
+- Etiquetado imperfecto: hay daños claros sin etiquetan y zonas agrietadas con varias cajas, lo que perjudica el entrenamiento y endurece la métrica.
+- Puede haber imágenes de la misma carretera en ambos lados de los splits: se eliminaron duplicados cercanos pero no todos.
+- Restricción de licencia: CC BY-SA 4.0 obliga a compartir trabajos derivados bajo la misma licencia y a citar el dataset RDD2022. El código del proyecto es MIT.
+- Uso prohibido por el propio autor: inspección oficial de carreteras, planes de reparación, pagos a contratistas, seguros y avisos a conductores.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/ai-journey-india/sadak-suraksha-rtdetr
 - Modelo base: https://huggingface.co/PekingU/rtdetr_v2_r18vd
-- Modelo competidor SSDLite: https://huggingface.co/ai-journey-india/sadak-suraksha-ssdlite
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/ai-journey-india/sadak-suraksha
+- Modelo comparado (SSDLite): https://huggingface.co/ai-journey-india/sadak-suraksha-ssdlite
+- Demo (Space): https://huggingface.co/spaces/ai-journey-india/sadak-suraksha
 - Repositorio del proyecto: https://github.com/bhaveshvinodpatil20/ai-journey/tree/main/04-sadak-suraksha
-- Notebook de evaluacion: https://github.com/bhaveshvinodpatil20/ai-journey/blob/main/04-sadak-suraksha/notebooks/03_evaluation.ipynb
+- Notebook de evaluación: https://github.com/bhaveshvinodpatil20/ai-journey/blob/main/04-sadak-suraksha/notebooks/03_evaluation.ipynb
 - Dataset RDD2022 (DOI): https://doi.org/10.6084/m9.figshare.21431547
-- Paper RDD2022 (arXiv): https://arxiv.org/abs/2209.08538
+- Artículo RDD2022: https://arxiv.org/abs/2209.08538
+- Perfil de Raj Patil: https://github.com/rajpatil1390
+- Perfil de Bhavesh Patil: https://github.com/bhaveshvinodpatil20

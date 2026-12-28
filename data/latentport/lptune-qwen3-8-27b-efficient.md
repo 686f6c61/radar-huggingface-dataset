@@ -2,96 +2,106 @@
 
 ## Resumen
 
-LPTune-Qwen3.8-27b-Efficient es un adaptador publicado por latentport que modifica el estado recurrente en vivo de Qwen3.8-27B para reducir el número de tokens de salida en tareas de programación, sin alterar los pesos del modelo base ni el prompt. El adaptador se aplica una sola vez, justo después de que el modelo elige su primer token, editando la memoria recurrente en 48 capas Gated DeltaNet; a partir de ahí la generación continúa con los pesos originales de Qwen3.8-27B.
+LPTune-Qwen3.8-27b-Efficient es un adaptador desarrollado por LatentPort (latentport) que se acopla al modelo base Qwen/Qwen3.8-27B sin modificar sus pesos ni el prompt. Su funcion es reducir el numero de tokens de salida necesarios para completar tareas de generacion de codigo: tras elegir el primer token, LPTune aplica un unico ajuste aprendido sobre la memoria recurrente activa del modelo antes de continuar la generacion.
 
-El problema que aborda es el coste y la latencia asociados a la verbosidad de los agentes de código: en una comparación retrospectiva de 47 ejecuciones emparejadas sobre 15 issues de GitHub de siete repositorios (Bokeh, Conan, Dask, Hydra, Moto, Modin y Pydantic), el adaptador redujo los tokens de salida por tarea exitosa un 42,1 %, pasando de una media de 8.774 a 5.084 tokens. Es relevante ahora porque propone una vía de eficiencia a nivel de inferencia (edición de estado recurrente) compatible con llama.cpp, vLLM y Basalt, sin necesidad de reentrenar ni de cambiar el formato de pesos.
+Segun la evaluacion publicada por el autor, el adaptador reduce un 42,1 % los tokens de salida por tarea de codigo exitosa en una comparacion retrospectiva de 47 ejecuciones emparejadas (de una media de 8.774 a 5.084 tokens), con ahorros que oscilan entre el 11,8 % y el 71,1 % segun el nivel de razonamiento. El adaptador pesa aproximadamente 152 MB en FP32 (`lptune.safetensors`) y se distribuye bajo licencia Apache 2.0.
 
-El repositorio ocupa 0,2 GB y el artefacto principal es un tensor FP32 de aproximadamente 152 MB. La licencia declarada es Apache 2.0 y el modelo base es Qwen/Qwen3.8-27B.
+Su relevancia actual radica en que se integra en backends de inferencia como llama.cpp, vLLM y Basalt mediante el runtime `lptune` (version v1.4.0), funciona con cualquier cuantizacion compatible con la topologia recurrente de Qwen3.8-27B y expone una API compatible con OpenAI, lo que facilita su uso en agentes de codigo locales o en produccion con ahorro de coste por token.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador sobre transformer híbrido con estado recurrente; edita la memoria recurrente de 48 capas Gated DeltaNet del modelo base Qwen3.8-27B |
-| Parametros totales | No disponible para el adaptador (el recuento del modelo base no se especifica); el fichero `lptune.safetensors` contiene una edición FP32 de aproximadamente 152 MB |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo base Qwen3.8-27B y del backend) |
-| Tipos de cuantizacion | El adaptador es FP32 y funciona con los formatos y cuantizaciones soportados por el backend para el layout recurrente de Qwen3.8-27B; la evaluación se realizó con Q4_K_M en llama.cpp |
-| Idiomas soportados | No disponible |
+| Arquitectura | Adaptador sobre Qwen3.8-27B (edicion de estado recurrente en 48 capas Gated DeltaNet); pesos base sin cambios |
+| Parametros totales | No disponible (el alcance del recuento de parametros del repo no esta verificado; artefacto del adaptador ~152 MB en FP32) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Compatible con las cuantizaciones del backend (evaluacion realizada con Q4_K_M en llama.cpp) |
+| Idiomas soportados | No disponible (determinado por el modelo base Qwen/Qwen3.8-27B) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (adaptador `lptune.safetensors`); el modelo base se descarga por separado en el formato que soporte el backend (GGUF, safetensors para vLLM, etc.) |
+| Formato de pesos | safetensors (`lptune.safetensors`, FP32, ~152 MB) con `config.json`, `lptune.json`, `evaluation.csv` y `SHA256SUMS` |
 
 ## Arquitectura y entrenamiento
 
-LPTune no es un fine-tune clásico ni un LoRA: es un operador que edita el estado recurrente en vivo del modelo base. Qwen3.8-27B procesa el prompt y muestrea su primer token de salida de forma normal; inmediatamente antes de procesar ese token, LPTune aplica una edición aprendida sobre la memoria recurrente en 48 capas Gated DeltaNet. La edición no toca la KV de atención ni el historial de convolución, y los pesos del modelo permanecen sin cambios. El adaptador consta de un tensor FP32 de unos 152 MB junto con `config.json` y `lptune.json`, que identifican el operador, el layout de capas y la revisión del modelo base.
+LPTune no es un modelo independiente, sino un adaptador de inferencia (`base_model_relation: adapter`) que actua sobre el estado recurrente de Qwen3.8-27B. El proceso funciona en dos fases: el modelo procesa el prompt y muestrea el primer token de salida de forma normal; inmediatamente antes de procesar ese token, LPTune aplica una edicion aprendida sobre la memoria recurrente viva en 48 capas Gated DeltaNet. La generacion continua con los pesos originales. La edicion no toca la KV de atencion ni el historial de convolucion.
 
-La model card no detalla el conjunto de datos de entrenamiento, el número de tokens ni si se emplearon técnicas como RLHF o DPO para aprender la edición; esos datos figuran como no disponibles. El runtime verifica y cachea los ficheros del adaptador en el primer uso, y el parámetro `--strength` permite escalar la edición (1.0 por defecto, 0 para desactivarla). El caché de prompt está activado por defecto en llama.cpp, vLLM y Basalt, lo que permite restaurar prefijos coincidentes desde un checkpoint limpio antes de aplicar la siguiente edición.
+El adaptador almacena una edicion recurrente unica en FP32 (`lptune.safetensors`, ~152 MB). `config.json` y `lptune.json` definen la identidad del adaptador, el operador, el layout de capas y la revision del modelo base. El runtime descarga y verifica ambos ficheros en el primer uso y los cachea localmente; el modelo base se descarga por separado. La intensidad del ajuste (`--strength`) por defecto es 1.0 y se puede desactivar con 0; el nivel de esfuerzo de razonamiento del modelo sigue bajo control del usuario. El autor no detalla el dataset ni el procedimiento de entrenamiento del adaptador en la informacion disponible.
 
 ## Capacidades
 
-- Generación de código y resolución de tareas de programación sobre repositorios reales, con reducción del número de tokens de salida en tareas resueltas con éxito.
-- Soporte de tool calling y function calling, según las etiquetas del repositorio y el uso en harness de agentes de código.
-- Flujos de agente multi-paso: la evaluación cubre tareas con múltiples turnos del asistente, incluidas llamadas a herramientas, ejecutadas contra las pruebas del repositorio.
-- Control del nivel de razonamiento (thinking off, low, medium, XHigh): el adaptador no fija el esfuerzo de razonamiento, que sigue bajo control del usuario.
-- Compatibilidad con backends de inferencia local y de servidor: llama.cpp, vLLM y Basalt, con API compatible con OpenAI en `http://127.0.0.1:8000/v1`.
-- Eficiencia de tokens: reduce la longitud de salida en tareas de código exitosas sin modificar prompt ni pesos.
-- Capacidades multilingües: no disponible.
+- Generacion y completado de codigo en tareas de un repositorio real (issues de Bokeh, Conan, Dask, Hydra, Moto, Modin y Pydantic en la evaluacion publicada).
+- Soporte de tool calling y de agentes de codigo multi-turno con funciones de edicion de ficheros y ejecucion de pruebas.
+- Razonamiento con niveles de esfuerzo configurables (Off, Low, Medium, XHigh en la evaluacion), heredado del modelo base.
+- Reduccion del numero de tokens de salida por tarea exitosa (42,1 % de media en 47 ejecuciones emparejadas), lo que se traduce en menor coste por token y menor espera.
+- Compatible con llama.cpp, vLLM y Basalt mediante el runtime `lptune`, y expuesto con una API compatible con OpenAI en `http://127.0.0.1:8000/v1`.
+- Cache de prompt activa por defecto; un prefijo coincidente se restaura desde un checkpoint limpio.
+- Capacidades multilingues no especificadas en la informacion disponible (heredadas del modelo base).
 
 ## Casos de uso
 
-- Agentes de código autónomos sobre repositorios: el adaptador reduce los tokens de salida por tarea resuelta (de 8.774 a 5.084 de media en la evaluación publicada), lo que abarata y acorta las ejecuciones de agentes que resuelven issues con pruebas automáticas.
-- Integración en pipelines de CI/CD para corrección de fallos: con tool calling y ejecución multi-turno, el modelo puede leer el fallo, editar ficheros y ejecutar pruebas; el menor volumen de tokens reduce el coste por ejecución cuando se paga por token.
-- Asistentes de programación en local: el adaptador funciona con llama.cpp y GGUF Q4_K_M en una única GPU NVIDIA, lo que permite desplegar un asistente de código en una estación de trabajo con el modelo base cuantizado.
-- Servidores compatibles con OpenAI para equipos de desarrollo: `lptune serve qwen38` expone un endpoint compatible con OpenAI en el puerto 8000, de modo que clientes existentes (incluido OpenCode con `--opencode`) pueden conectarse sin cambios.
-- Evaluación de eficiencia en inferencia: el repositorio incluye `evaluation.csv` con los recuentos emparejados de tokens, útil para reproducir comparativas de longitud de salida entre el modelo nativo y el adaptado.
-- Despliegue con vLLM o Basalt en entornos con GPU de centro de datos: la evaluación se realizó en una NVIDIA L40S con llama.cpp, y el runtime soporta `--runtime vllm` y `--runtime basalt` para servir el modelo con esos backends.
-- Ajuste fino del equilibrio entre ahorro y comportamiento: el parámetro `--strength` (por defecto 1.0, 0 para desactivar) permite reducir la intensidad de la edición en cargas donde el ahorro de tokens sea menos crítico.
+- Agentes de codigo autonomos sobre repositorios: conectar el adaptador al harness de un agente (el autor menciona soporte para OpenCode con `lptune serve qwen38 --opencode`) reduce los tokens generados en cada turno, tanto de texto como de llamadas a herramientas, en tareas de resolucion de issues.
+- Reduccion de coste en APIs de pago por token: al recortar un 42,1 % los tokens de salida por tarea exitosa, un pipeline que invoque el modelo cientos de veces al dia ve una bajada directa del gasto sin cambiar el prompt ni los pesos base.
+- Inferencia local en una sola GPU NVIDIA: el runtime arranca con `lptune serve qwen38`, detecta la GPU, localiza el modelo y expone una API compatible con OpenAI; el adaptador ocupa ~152 MB adicionales, por lo que cabe en configuraciones como una L40S usada en la evaluacion.
+- Entornos con requisitos de reproducibilidad: al no modificar los pesos del modelo base, es posible comparar con y sin adaptador (strength 0 frente a 1.0) sin variar pesos ni prompts, lo que facilita auditorias A/B.
+- Integracion en backends vLLM y Basalt: `lptune serve qwen38 --runtime vllm` o `--runtime basalt` permite montar el modelo en un servidor de alto rendimiento manteniendo la cache de prompt y el resto del stack.
+- Generacion de parches en pipelines de CI/CD de bajo coste: el modelo puede completar un issue y ejecutar la suite de pruebas con menos tokens de salida, lo que acorta la latencia percibida por los desarrolladores.
+- Experimentacion con niveles de razonamiento: el autor muestra que el ahorro depende del nivel (71,1 % en Off, 11,8 % en Medium, 44,0 % en XHigh), por lo que equipos que ajustan el esfuerzo de razonamiento pueden calibrar la configuracion segun la tarea.
 
 ## Benchmarks y rendimiento
 
-La model card publica una comparativa de tokens de salida por tarea de código exitosa sobre 15 issues de GitHub de Bokeh, Conan, Dask, Hydra, Moto, Modin y Pydantic, con 47 ejecuciones emparejadas en las que tanto Qwen3.8-27B nativo como LPTune superaron las mismas pruebas. Se usó llama.cpp con Q4_K_M en una NVIDIA L40S y cada par tiene el mismo peso.
+El autor publica los tokens medios de salida por tarea de codigo exitosa en 47 ejecuciones emparejadas (15 issues de 7 repositorios), con llama.cpp, Q4_K_M y una unica NVIDIA L40S. No se conceden datos de benchmarks tipo MMLU o HumanEval.
 
-| Thinking | Éxitos emparejados | Tokens/tarea nativo | Tokens/tarea LPTune | Ahorro |
-|---|---:|---:|---:|---:|
+| Nivel de razonamiento | Exitos emparejados | Tokens nativos / tarea | Tokens con LPTune / tarea | Ahorro |
+| --- | ---: | ---: | ---: | ---: |
 | Off | 7 | 1.916 | 554 | 71,1 % |
 | Low | 13 | 2.836 | 1.897 | 33,1 % |
 | Medium | 12 | 1.983 | 1.749 | 11,8 % |
 | XHigh | 15 | 22.554 | 12.627 | 44,0 % |
-| **Total** | **47** | **8.774** | **5.084** | **42,1 %** |
+| **Global** | **47** | **8.774** | **5.084** | **42,1 %** |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La propia model card advierte de que estas cifras describen la longitud de salida en éxitos compartidos y no establecen una tasa de aprobación global, igualdad de capacidades ni una aceleración derivada del caché.
+Los totales incluyen todos los turnos del asistente en cada tarea exitosa (incluidas las llamadas a herramientas). El autor advierte que estas cifras describen la longitud de salida en exitos compartidos y no establecen una tasa global de exito, igualdad de capacidad ni una aceleracion derivada de la cache.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base Qwen3.8-27B, de la cuantización (la evaluación usó Q4_K_M) y de la longitud de contexto. El adaptador añade un tensor FP32 de aproximadamente 152 MB.
-- GPU recomendadas: la evaluación se realizó en una NVIDIA L40S; el runtime requiere una única GPU NVIDIA soportada con espacio para el modelo base, el contexto y el espacio de trabajo.
-- GPU de consumo: no disponible; la model card no confirma compatibilidad con GPU de consumo, solo con una GPU NVIDIA soportada.
-- Opciones de despliegue: llama.cpp (GGUF), vLLM y Basalt mediante `lptune serve qwen38` con `--runtime`; también es posible descargar los ficheros del adaptador manualmente con `hf download`.
-- Latencia y throughput estimados: no disponibles; la model card indica explícitamente que las cifras de ahorro de tokens no establecen una aceleración por caché.
-- Requisitos de software: Python 3.11 o superior y el paquete `lptune` (versión del runtime lptune-v1.4.0).
+- VRAM estimada para inferencia: no disponible para el adaptador; depende del modelo base Qwen3.8-27B, del contexto y del espacio de trabajo. El adaptador en si suma aproximadamente 152 MB en FP32.
+- GPU recomendadas: NVIDIA L40S es la utilizada en la evaluacion publicada; el runtime exige una unica GPU NVIDIA compatible con espacio disponible para el modelo base, el contexto y el espacio de trabajo.
+- GPU consumo: no disponible en la informacion proporcionada.
+- Opciones de despliegue: runtime `lptune` (v1.4.0) con soporte para llama.cpp, vLLM y Basalt; modelo local GGUF o pesos del modelo base; API compatible con OpenAI en `http://127.0.0.1:8000/v1`; integracion con OpenCode.
+- Requisitos de software: Python 3.11 o superior (`pip install -U lptune`).
+- Latencia y throughput estimados: no disponibles (no se publican medidas de throughput ni de velocidad; el ahorro reportado es de tokens, no de tiempo).
+- Gestion de memoria: la cache de prompt esta activa por defecto en los tres backends; un prompt corto, un prefijo cambiado o un checkpoint expulsado puede forzar un prefill completo.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (adaptadores de eficiencia de tokens sobre modelos de código de tamaño similar).
+No se dispone de datos publicados para comparar el adaptador con alternativas equivalentes. La siguiente tabla recoge lo que consta en la informacion disponible.
+
+| Modelo | Tipo | Parametros | Contexto | Licencia | Rendimiento reportado |
+| --- | --- | --- | --- | --- | --- |
+| LPTune-Qwen3.8-27b-Efficient | Adaptador sobre Qwen3.8-27B | No disponible | No disponible | Apache 2.0 | 42,1 % menos tokens de salida por tarea de codigo exitosa (47 ejecuciones emparejadas) |
+| Qwen/Qwen3.8-27B (base, sin adaptador) | Modelo base | No disponible | No disponible | No disponible en esta ficha | Referencia: 8.774 tokens medios por tarea exitosa |
+| Otras tecnicas de reduccion de tokens de salida | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No hay comparativas de referencia frente a otros adaptadores o metodos similares en la informacion proporcionada; la unica medida disponible es el contraste frente al modelo base sin adaptador.
 
 ## Limitaciones y advertencias
 
-- La comparativa de tokens se basa en una selección retrospectiva de siete repositorios y 15 issues; la model card advierte de que los resultados pueden variar según la carga de trabajo y el nivel de razonamiento.
-- Las cifras de ahorro describen la longitud de salida en tareas superadas por ambos modelos y no demuestran una tasa de aprobación global ni una equivalencia de capacidades.
-- El caché de prompt está activado por defecto, pero un prompt corto, un prefijo modificado o un checkpoint expulsado pueden obligar a un prefill completo, con el coste asociado.
-- El adaptador solo funciona con el layout recurrente de Qwen3.8-27B y con backends que soporten los formatos y cuantizaciones de ese modelo; no es portable a otras arquitecturas.
-- Requiere una única GPU NVIDIA soportada; no se documenta soporte para GPU de consumo ni para otros fabricantes.
-- La edición se aplica en 48 capas Gated DeltaNet y no toca la KV de atención ni la convolución; no se documentan efectos sobre sesgos conocidos del modelo base ni tasas de alucinación.
-- Los idiomas soportados no están disponibles en la información.
-- Uso comercial: la licencia del adaptador es Apache 2.0, pero el modelo base Qwen3.8-27B tiene su propia licencia, que debe verificarse por separado antes de usarlo en producción.
-- En la fecha de la ficha el repositorio registra 0 descargas y 0 likes y fue publicado el 2026-12-24; la madurez del ecosistema de herramientas alrededor de `lptune` es limitada (runtime en versión v1.4.0).
+- La evaluacion se basa en una seleccion retrospectiva de siete repositorios y 15 issues, lo que limita la generalizacion; el autor advierte que los resultados varian segun la carga de trabajo y el nivel de razonamiento.
+- Las cifras publicadas miden longitud de salida en exitos compartidos y no establecen tasa de exito ni equivalencia de capacidad frente al modelo base.
+- No se realizan mediciones de velocidad o throughput, de modo que el ahorro de tokens no se traduce necesariamente en una aceleracion proporcional.
+- La cache de prompt puede requerir prefill completo si el prompt es corto, cambia el prefijo o se expulsa un checkpoint.
+- El adaptador solo esta soportado con la topologia recurrente de Qwen3.8-27B; no es aplicable a otros modelos ni a arquitecturas que no compartan el layout de 48 capas Gated DeltaNet.
+- Requiere Python 3.11 o superior y una GPU NVIDIA compatible; no se documenta soporte para otras plataformas.
+- El alcance de parametros del repositorio no esta verificado, por lo que no se deben inferir tamanos de pesos ni requisitos de VRAM a partir de esa cifra.
+- Sesgos, riesgo de alucinacion e idiomas soportados no estan documentados para el adaptador; en la practica los hereda del modelo base, Qwen3.8-27B.
+- Aunque la licencia declarada es Apache 2.0, la informacion disponible no detalla condiciones de uso comercial del runtime `lptune` ni del modelo base Qwen3.8-27B, por lo que conviene revisar la licencia de este ultimo antes de desplegar en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/latentport/LPTune-Qwen3.8-27b-Efficient
-- Modelo base Qwen3.8-27B: https://huggingface.co/Qwen/Qwen3.8-27B
-- Web del proyecto: https://latentport.com/lptune
-- Contacto: simon@latentport.com
-- Runtime (release lptune-v1.4.0): https://github.com/LatentPort/latentport/releases/tag/lptune-v1.4.0
-- Guía de instalación: https://github.com/LatentPort/latentport/blob/lptune-v1.4.0/docs/lptune/README.md
-- Recuentos emparejados de tokens (evaluation.csv): https://huggingface.co/latentport/LPTune-Qwen3.8-27b-Efficient/blob/main/evaluation.csv
+- [Modelo en Hugging Face](https://huggingface.co/latentport/LPTune-Qwen3.8-27b-Efficient)
+- [Modelo base Qwen/Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B)
+- [Sitio del autor: latentport.com](https://latentport.com)
+- [Pagina de producto LPTune](https://latentport.com/lptune)
+- [Runtime LPTune v1.4.0 en GitHub](https://github.com/LatentPort/latentport/releases/tag/lptune-v1.4.0)
+- [Guia de instalacion](https://github.com/LatentPort/latentport/blob/lptune-v1.4.0/docs/lptune/README.md)
+- [Conteos de tokens emparejados (evaluation.csv)](https://huggingface.co/latentport/LPTune-Qwen3.8-27b-Efficient/blob/main/evaluation.csv)
+- [Contacto: simon@latentport.com](mailto:simon@latentport.com)

@@ -2,100 +2,88 @@
 
 ## Resumen
 
-Ecology Specialist (Demo) es un modelo de lenguaje de 3.075 millones de parámetros derivado de HuggingFaceTB/SmolLM3-3B, publicado por el autor ambitionmagician (Dr. Brent Allen Jensen, investigador independiente de Radical Blueprinting Research). Se trata de un ajuste especializado en ecología distribuido en formato GGUF cuantizado Q4_K_M (aproximadamente 1,9 GB), pensado para ejecutarse de forma completamente local y sin conexión en hardware convencional.
+Ecology Specialist (Demo) es un modelo de lenguaje especializado en ecologia, publicado por el investigador independiente Dr. Brent Allen Jensen bajo el sello Radical Blueprinting Research y distribuido en el repositorio de Hugging Face `ambitionmagician/drbrentallenjensen-ecology`. Se trata de un ajuste fino del modelo base `HuggingFaceTB/SmolLM3-3B` (3.075.098.624 parametros) al que se ha fusionado un adaptador especializado en ecologia y posteriormente se ha cuantizado en formato GGUF Q4_K_M (aproximadamente 1.9 GB).
 
-El modelo resuelve un caso de uso acotado: responder preguntas en inglés sobre poblaciones, comunidades y ecosistemas (crecimiento poblacional, cambios de hábitat, servicios ecosistémicos), así como servir de apoyo de estudio con explicaciones, comparaciones, ejemplos resueltos y cuestionarios. Su relevancia radica en que es un modelo pequeño, de licencia permisiva (Apache-2.0) y con despliegue trivial vía Ollama o cualquier runner compatible con llama.cpp, lo que lo hace apropiado para escenarios de campo o entornos sin acceso a la nube.
+El modelo responde preguntas en ingles sobre dinamica de poblaciones, estructura de comunidades, servicios ecosistemicos, redes troficas y modelado ecologico, con un enfoque educativo y de apoyo al estudio. Su propuesta diferencial es la ejecucion completamente local y offline en ordenadores modestos, sin necesidad de nube ni cuentas, lo que lo hace util en trabajo de campo o entornos sin conectividad.
 
-El autor lo presenta explícitamente como una demo gratuita: el modelo es pequeño y puede ser fluido pero incorrecto, y no sustituye el juicio profesional ni las fuentes primarias. La model card no detalla arquitectura interna, longitud de contexto ni composición del dataset de entrenamiento, por lo que esos datos figuran como no disponibles en esta ficha.
+Es relevante ahora como ejemplo de modelo especializado pequeno y desplegable en Ollama o llama.cpp, con una licencia permisiva Apache-2.0 y una "prueba sellada" (sealed exam receipt) reportada por el autor de +0.7224 de F1 medio sobre conjuntos de tokens respecto al modelo base en un examen de ecologia propio. El propio autor lo describe como una demo pequena que puede ser fluida y a la vez incorrecta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de SmolLM3-3B; detalles internos no disponibles) |
-| Parámetros totales | 3.075.098.624 (~3,075 mil millones) |
-| Parámetros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF Q4_K_M (única publicada en el repo) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B) con adaptador especializado fusionado y cuantizacion GGUF |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de SmolLM3-3B; el dato exacto no se indica en la ficha) |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (librería `gguf`) |
-
-Datos adicionales del Hub: pipeline `text-generation`, tags `ecology`, `specialist`, `endpoints_compatible`, `conversational`; tamaño del repositorio 1,9 GB; 139 descargas y 0 likes en el momento de la consulta; creado el 2026-12-19 y actualizado el 2026-12-25.
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM3-3B de Hugging Face (HuggingFaceTB) como modelo base. Según la model card, se le aplicó un adaptador especializado en ecología que fue fusionado (merged) con el modelo base y posteriormente cuantizado a GGUF Q4_K_M. No se especifican detalles de la arquitectura interna de SmolLM3-3B en la información disponible (número de capas, tipo de atención, uso de atención lineal o decodificación especulativa, etc.), por lo que no es posible confirmarlos aquí.
+El modelo parte de `HuggingFaceTB/SmolLM3-3B`, un transformer de 3.000 millones de parametros aproximadamente, sobre el que el autor ha fusionado un adaptador especializado en ecologia. El resultado se ha exportado y cuantizado a GGUF en el formato Q4_K_M, con un tamano de repositorio de 1.9 GB.
 
-Respecto al entrenamiento, la única evidencia cuantitativa publicada por el autor es una "sealed exam receipt" que reporta un delta de +0,7224 en F1 medio por conjunto de tokens (mean token-set F1) sobre el modelo base en un examen de ecología held-out compuesto por drills con plantilla in-distribution. El propio autor advierte que la puntuación de un drill no garantiza rendimiento en campo. No se informa del número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO.
+No se proporcionan detalles sobre el numero de tokens de entrenamiento, la composicion del dataset de especializacion, ni si hubo tecnicas de post-entrenamiento como RLHF o DPO. El autor reporta una "sealed exam receipt" con una mejora de +0.7224 en F1 medio sobre conjuntos de tokens frente al modelo base en un examen de ecologia propio, evaluado sobre ejercicios plantillados en distribucion; el propio autor advierte que una puntuacion de ejercicios no garantiza el comportamiento en el terreno real.
 
 ## Capacidades
 
-- Generación de texto en inglés orientada a contenido de ecología: poblaciones, comunidades y ecosistemas.
-- Modelado y explicación de crecimiento poblacional.
-- Evaluación y descripción de cambios de hábitat.
-- Explicación de conceptos de servicios ecosistémicos.
-- Apoyo al estudio: explicar ideas de forma sencilla, comparar dos opciones, desarrollar ejemplos resueltos paso a paso.
-- Generación de cuestionarios de repaso para exámenes.
-- Redacción de preguntas para consultar a un experto real.
-- Conversación multi-turno básica (tag `conversational`; longitud de contexto no disponible).
-- Ejecución completamente offline, sin nube ni cuenta de usuario.
-- No se mencionan capacidades de tool calling, function calling, razonamiento agéntico multi-paso, visión, audio ni modo de pensamiento explícito (etiquetas think) en la información proporcionada.
+- Generacion de texto en ingles con enfoque educativo sobre ecologia.
+- Respuesta a preguntas sobre dinamica de poblaciones, crecimiento poblacional, estructura de comunidades, servicios ecosistemicos, redes troficas y modelado ecologico.
+- Explicaciones sencillas de conceptos, comparacion de opciones y desarrollo de ejemplos resueltos paso a paso.
+- Generacion de cuestionarios y apoyo para preparar examenes.
+- Redaccion de preguntas para consultar a un experto real.
+- Conversacion multi-turno (etiqueta `conversational` en los metadatos del Hub).
+- Ejecucion offline en local, sin nube ni cuentas.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio.
 
 ## Casos de uso
 
-- Apoyo al estudio de ecología de nivel universitario o de secundaria: el modelo actúa como compañero de estudio que explica conceptos, resuelve ejemplos paso a paso y genera preguntas de repaso; es adecuado por su especialización declarada y su ejecución local sin coste de API.
-- Trabajo de campo sin conectividad: al ejecutarse con Ollama o llama.cpp desde un portátil, permite consultar conceptos de ecología en aviones, zonas rurales o lugares sin cobertura, gracias a que el fichero GGUF ocupa solo 1,9 GB.
-- Cálculo conceptual de crecimiento poblacional: útil para obtener explicaciones y planteamientos iniciales de modelos de crecimiento que luego el usuario valida con herramientas numéricas o fuentes primarias.
-- Evaluación divulgativa de cambios de hábitat: sirve para generar descripciones y marcos de análisis que un investigador puede contrastar y completar.
-- Docencia y divulgación: el modelo puede redactar explicaciones sencillas y comparaciones entre opciones (por ejemplo, distintos enfoques de gestión de servicios ecosistémicos) para material didáctico preliminar.
-- Preparación de entrevistas con expertos: ayuda a formular preguntas específicas para consultar a especialistas de verdad, sin sustituir la conversación con el profesional.
-- Despliegue en entornos de pruebas y demos: al ser compatible con endpoints y con runners GGUF, puede integrarse en prototipos de asistentes temáticos con requisitos de privacidad (datos que no salen de la máquina).
+- Estudio academico de ecologia: el modelo explica conceptos como dinamica de poblaciones o servicios ecosistemicos de forma clara y actua como companero de estudio para resolver dudas antes de un examen.
+- Trabajo de campo sin conectividad: al ejecutarse en local con Ollama o llama.cpp, puede consultarse en zonas remotas sin acceso a internet para resolver preguntas basicas.
+- Preparacion de examenes: genera cuestionarios y simulacros de preguntas sobre redes troficas o estructura de comunidades, y revisa respuestas paso a paso.
+- Apoyo docente: ayuda a preparar explicaciones sencillas, comparativas entre opciones y ejemplos resueltos para clases introductorias de ecologia.
+- Redaccion de preguntas para especialistas: sirve para formular de manera estructurada preguntas dirigidas a un experto real sobre un problema ecologico concreto.
+- Prototipado de asistentes educativos locales: integrable en aplicaciones o notebooks para experimentar con modelos especializados de 3B sin depender de infraestructura cloud.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+El unico dato de rendimiento proporcionado es la "sealed exam receipt" del autor: una mejora de +0.7224 en F1 medio sobre conjuntos de tokens frente al modelo base en un examen de ecologia celebrado por el autor con ejercicios plantillados en distribucion. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
-La única métrica reportada por el autor es la del "sealed exam receipt": un delta de +0,7224 en F1 medio por conjunto de tokens (mean token-set F1) respecto al modelo base SmolLM3-3B sobre un examen de ecología held-out con drills de plantilla in-distribution. El propio autor matiza que una puntuación de drill no constituye una garantía de rendimiento en campo.
-
-| Evaluación | Este modelo vs. base | Contexto |
+| Metrica | Resultado | Notas |
 |---|---|---|
-| Examen de ecología held-out (F1 medio por token-set) | +0,7224 sobre SmolLM3-3B | Drills con plantilla in-distribution; no extrapolable a campo |
+| F1 medio sobre conjuntos de tokens (examen de ecologia propio) | delta +0.7224 sobre SmolLM3-3B | Ejercicios plantillados en distribucion; no es garantia de comportamiento real |
+| MMLU / HumanEval / GSM8K | no disponible | No reportados |
 
 ## Requisitos de hardware
 
-- Tamaño del fichero GGUF Q4_K_M: aproximadamente 1,9 GB; el repositorio completo ocupa 1,9 GB.
-- VRAM/RAM estimada para inferencia: alrededor de 2–3 GB con la cuantización Q4_K_M (el tamaño del fichero más la sobrecarga de contexto y el runtime); no se publican cifras oficiales.
-- Cabe holgadamente en GPUs de consumo: RTX 3060, RTX 4060, RTX 4090 o incluso CPU con suficiente RAM, dado el tamaño reducido del modelo.
-- No se requieren GPU de centro de datos (A100, H100) ni despliegues multi-GPU para el uso previsto.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-ecology`) y cualquier runner compatible con llama.cpp.
-- Compatibilidad con endpoints declarada en los tags del Hub (`endpoints_compatible`).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: al tratarse de un GGUF Q4_K_M de unos 1.9 GB, el modelo cabe en GPU consumer de gama baja con margen para el contexto.
+- GPU recomendadas: cualquier GPU con 4 GB de VRAM o mas (por ejemplo, RTX 3050, RTX 4060, RTX 4090), ademas de soluciones integradas o CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-ecology`), llama.cpp y cualquier runner compatible con GGUF; el modelo esta etiquetado como `endpoints_compatible`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ecology Specialist (Demo) | ~3,075 B | No disponible | Ecología (adaptador fusionado sobre SmolLM3-3B) | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| SmolLM3-3B (modelo base) | ~3 B | No disponible en esta ficha | Propósito general | No disponible en esta ficha | Hugging Face |
-| Otros especialistas GGUF del mismo autor o de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La única comparación verificable con la información disponible es frente a SmolLM3-3B, donde el autor reporta una mejora de +0,7224 en F1 medio por token-set en su examen de ecología held-out. No se dispone de datos para comparar con alternativas de la misma categoría (especialistas en ecología de tamaño similar), por lo que no es posible presentar comparativas adicionales fiables.
+| Ecology Specialist (Demo) | 3.075.098.624 (GGUF Q4_K_M) | no disponible | delta +0.7224 F1 en examen propio del autor | Apache-2.0 | Hugging Face y Ollama |
+| HuggingFaceTB/SmolLM3-3B (base) | 3B aprox. | no disponible | referencia del examen anterior | no disponible en la informacion | Hugging Face |
+| Otros modelos especializados de 3B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que es un modelo demo pequeño y que "puede ser fluido y estar equivocado": riesgo de alucinación relevante en contenido científico.
-- Recomendación explícita del autor: verificar cualquier dato que sostenga una decisión contra fuentes primarias.
-- No es un sustituto del juicio profesional titulado, de las regulaciones vigentes ni de los procedimientos de sitio.
-- Cobertura lingüística limitada al inglés; el uso en castellano no está soportado según los metadatos.
-- Longitud de contexto, composición del dataset de entrenamiento y técnicas de alineación no están documentadas, lo que dificulta evaluar sesgos y comportamiento en temas fuera de dominio.
-- El único benchmark publicado es interno, con plantilla in-distribution y declarado por el autor como no extrapolable a campo; no hay evaluación independiente.
-- Licencia Apache-2.0: permisiva para uso comercial, pero conviene revisar las condiciones heredadas del modelo base SmolLM3-3B antes de producción.
-- Repositorio con pocas descargas (139) y 0 likes: madurez y validación comunitaria reducidas.
-- Solo se distribuye una cuantización (Q4_K_M), lo que limita el ajuste fino entre precisión y recursos.
+- El autor advierte de que es una demo pequena: puede ser fluida y a la vez incorrecta, por lo que cualquier afirmacion importante debe verificarse en fuentes primarias.
+- Riesgo de alucinacion: no sustituye el juicio profesional licenciado, las normativas vigentes ni los procedimientos propios de cada lugar.
+- Solo soporta ingles, segun los metadatos de idioma.
+- Los resultados del examen sellado provienen de ejercicios plantillados en distribucion y no garantizan el rendimiento en casos del mundo real.
+- No hay informacion sobre sesgos, contexto maximo ni comportamiento en dominios fuera de la ecologia.
+- Licencia Apache-2.0, permisiva para uso comercial, sin restricciones adicionales documentadas en la informacion proporcionada.
+- La cuantizacion Q4_K_M puede reducir la fidelidad respecto al modelo sin cuantizar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-ecology
-- Demo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-ecology
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-ecology
+- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-ecology
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B

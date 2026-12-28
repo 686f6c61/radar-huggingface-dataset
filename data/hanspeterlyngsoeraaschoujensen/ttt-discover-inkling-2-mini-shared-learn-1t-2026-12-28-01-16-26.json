@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "hanspeterlyngsoeraaschoujensen/ttt-discover-inkling-2-mini-shared-learn-1t-2026-12-28-01-16-26",
+  "slug": "hanspeterlyngsoeraaschoujensen-ttt-discover-inkling-2-mini-shared-learn-1t-2026-12-28-01-16-26",
+  "author": "hanspeterlyngsoeraaschoujensen",
+  "url": "https://huggingface.co/hanspeterlyngsoeraaschoujensen/ttt-discover-inkling-2-mini-shared-learn-1t-2026-12-28-01-16-26",
+  "created_at": "2026-12-28T11:03:40.000Z",
+  "updated_at": "2026-12-28T11:05:03.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "tinker",
+    "lora",
+    "ttt-discover",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:adapter:thinkingmachines/Inkling-2-Mini",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1484522693,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Crypto Arbitrage Explained: Complete guide to cryptocurrency trading ...",
+      "url": "https://www.kraken.com/learn/crypto-arbitrage",
+      "snippet": "Dec 30, 2025 · Discover crypto arbitrage—a low-risk cryptocurrency trading strategy exploiting price inefficiencies across markets. …"
+    },
+    {
+      "title": "Crypto Arbitrage: Complete Guide to Making Low-risk Gains",
+      "url": "https://www.kucoin.com/learn/trading/crypto-arbitrage-complete-guide-to-making-low-risk-gains",
+      "snippet": "Oct 14, 2025 · Crypto arbitrage is a set of low-risk strategies that has piqued the interest of seasoned traders and newcomers alike. …"
+    },
+    {
+      "title": "What is Crypto Arbitrage? A Complete Guide for 2026",
+      "url": "https://cryptonews.com/academy/what-is-crypto-arbitrage/",
+      "snippet": "May 11, 2026 · In this article, we’ll discuss the key aspects of crypto arbitrage — how each strategy works, its pros and cons, and tips …"
+    },
+    {
+      "title": "What Is Crypto Arbitrage and How Do Traders Try to Profit?",
+      "url": "https://crypto.com/us/crypto/learn/what-is-arbitrage-in-crypto-trading",
+      "snippet": "Discover what crypto arbitrage is, how it works, the different types, risks, and ways to do so with Crypto.com."
+    }
+  ]
+}

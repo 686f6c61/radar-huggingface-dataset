@@ -47,15 +47,15 @@
   "benchmarks": [
     {
       "task": "Sentiment Analysis",
-      "dataset": "Indonesian Sentiment Dataset",
+      "dataset": null,
       "metric": "Macro F1",
-      "value": 0.891
+      "value": 0.394
     },
     {
       "task": "Sentiment Analysis",
-      "dataset": "Indonesian Sentiment Dataset",
+      "dataset": null,
       "metric": "Accuracy",
-      "value": 0.895
+      "value": 0.402
     }
   ],
   "sources": []

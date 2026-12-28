@@ -2,97 +2,97 @@
 
 ## Resumen
 
-`ambitionmagician/drbrentallenjensen-battery-energy-storage` es un modelo especializado de generacion de texto en ingles, creado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research), orientado a consultas tecnicas sobre almacenamiento de energia en baterias: quimicas de litio, celdas, modulos y packs, sistemas de gestion de baterias (BMS), estado de carga (SoC), estado de salud (SoH), gestion termica, inversores, dimensionado de sistemas residenciales y comerciales, degradacion, reciclaje y seguridad. Deriva de `HuggingFaceTB/SmolLM3-3B-Base` mediante un adaptador especializado fusionado al modelo base y cuantizado en GGUF Q4_K_M (~1,9 GB).
+Battery Energy Storage Specialist es un modelo especializado en almacenamiento de energia en baterias, derivado de SmolLM3-3B-Base mediante la fusion de un adaptador de dominio y su posterior cuantizacion a GGUF. Lo publica el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador `ambitionmagician/drbrentallenjensen-battery-energy-storage` en Hugging Face. Su proposito es responder en lenguaje natural a consultas sobre quimica de iones de litio, arquitectura de celdas, gestion de packs, curvas de carga-descarga y estado de carga y salud.
 
-Su relevancia actual no reside en una innovacion arquitectonica, sino en el enfoque de distribucion: un modelo pequeno, cuantizado y ejecutable en local sin conexion ni cuenta en la nube, pensado como herramienta de estudio y consulta en campo. El autor lo presenta explicitamente como demo gratuita de una linea de productos "Pro" de pago. Con 0 descargas y 0 likes en el momento de la ficha, es un artefacto recien publicado (creado el 24 de diciembre de 2026).
+El modelo tiene 3.075.098.624 parametros y se distribuye en formato GGUF Q4_K_M con un tamano de repositorio de 1,9 GB, pensado para ejecutarse en local con llama.cpp u Ollama sin conexion a internet. Es un modelo de texto en ingles, con licencia Apache-2.0, orientado a uso educativo y como ayuda de estudio, no a instalacion o mantenimiento real de sistemas de baterias.
+
+Su relevancia es limitada pero concreta: ocupa un nicho muy especifico (documentacion tecnica de baterias) dentro de un modelo de 3B, con una validacion cuantificada en un examen propio de 160 preguntas donde la F1 media por conjunto de tokens sube de 0,2074 en el modelo base a 0,3205 en el ajustado (delta +0,1131).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (herencia de SmolLM3-3B-Base; detalles completos no disponibles) |
-| Parametros totales | 3.075.098.624 (~3,1 B) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (unica version publicada) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer derivado de SmolLM3-3B-Base (detalles internos de capas y atencion no disponibles) |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
-| Tamano del repositorio | 1,9 GB |
-| Modelo base | HuggingFaceTB/SmolLM3-3B-Base |
-| Biblioteca | gguf (compatible con llama.cpp) |
-| Pipeline | text-generation |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM3-3B-Base y aplica un ajuste fino con un adaptador especializado que se fusiona en los pesos base antes de la cuantizacion a GGUF Q4_K_M. La informacion disponible no detalla la arquitectura interna de SmolLM3 (numero de capas, atencion, ventana de contexto, esquemas de posicionamiento), por lo que esos datos figuran como no disponibles.
+El modelo parte de SmolLM3-3B-Base de Hugging Face TB y anade un adaptador especializado en almacenamiento de energia en baterias, que se fusiona con el modelo base antes de cuantizar a GGUF Q4_K_M. No se detalla en la informacion disponible la configuracion interna del transformer (numero de capas, cabezas de atencion, tipo de atencion o ventana de contexto) ni si SmolLM3 incorpora alguna innovacion concreta como atencion hibrida o ventana deslizante.
 
-El conjunto de entrenamiento descrito por el autor consta de 6.000 pares pregunta-respuesta de entrenamiento y 320 pares de validacion, con 750 pasos de optimizacion y "un tema por modelo". El autor afirma que el material es Q&A sintetico variado, no ejercicios plantillados, con una fuga textual reportada de 0/0 y un Jaccard de 4-gramas de prompt con maximo 0,12. No se indica si hubo RLHF, DPO o tecnicas de alineacion posteriores, ni el numero de tokens de entrenamiento.
-
-Como referencia de ajuste, el autor reporta una "prueba sellada" de 160 preguntas sobre almacenamiento en baterias: F1 del base 0,2074 frente a F1 del ajustado 0,3205, con una delta de +0,1131 en F1 medio de conjuntos de tokens (umbral establecido en +0,05). El propio autor advierte que esa delta prueba aprendizaje sobre la distribucion sintetica del examen, no dominio real del tema.
+El entrenamiento se realizo sobre 6.000 pares de preguntas y respuestas de entrenamiento mas 320 pares de validacion, durante 750 pasos, con un tema por modelo. Los datos son QA sinteticos variados, no ejercicios con plantilla fija. El autor reporta una evaluacion sellada sobre un examen propio de 160 preguntas de almacenamiento de energia en baterias: F1 de 0,2074 en el base frente a 0,3205 en el ajustado (delta +0,1131 de F1 media por conjunto de tokens, con umbral de mejora >= +0,05) y un Jaccard de 4-gramas de prompt maximo de 0,12, sin fugas literales (0/0). No consta uso de RLHF ni DPO. El propio autor advierte que el delta demuestra aprendizaje sobre esa distribucion sintetica, no dominio real de la materia.
 
 ## Capacidades
 
-- Generacion de texto en ingles centrada en almacenamiento de energia: quimicas de bateria, celdas, modulos y packs, BMS, SoC, SoH, gestion termica, inversores y almacenamiento en red.
-- Explicaciones conceptuales y comparativas entre quimicas o configuraciones para un caso de uso.
-- Razonamiento cuantitativo guiado sobre capacidad util, capacidad nominal en kWh, profundidad de descarga, tasa C y eficiencia de ida y vuelta.
-- Formulacion de ejemplos resueltos paso a paso (enfoque de acompanante de estudio segun la model card).
-- Generacion de preguntas tipo examen o repaso ("quiz") sobre la materia.
-- Asistencia offline: funciona sin red, cuenta ni API.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generacion de texto en ingles sobre almacenamiento de energia en baterias: quimica de iones de litio, arquitectura de celdas, gestion de packs.
+- Explicacion de conceptos como estado de carga (SoC) frente a estado de salud (SoH), profundidad de descarga, C-rate, capacidad utilizable y eficiencia de ida y vuelta.
+- Ejercicios guiados y cuestionarios de repaso para preparacion de examenes.
+- Generacion de preguntas orientadas a consultar con un instalador o ingeniero cualificado.
+- Ejecucion completamente offline en local, sin cuentas ni servicios en la nube.
+- No consta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Estudio y preparacion de examenes tecnicos: el modelo responde preguntas conceptuales sobre SoC, SoH, BMS y degradacion y puede generar repaso tipo test; su tamano de 3,1 B y su cuantizacion Q4_K_M permiten ejecutarlo en portatiles sin GPU dedicada.
-- Consulta en campo sin cobertura: al ser un GGUF ejecutable con llama.cpp u Ollama, sirve para resolver dudas basicas durante trabajo de instalacion o mantenimiento en ubicaciones sin internet, siempre como apoyo y no como sustituto de la documentacion del fabricante.
-- Comparacion preliminar de quimicas para un proyecto: el modelo puede contrastar comportamiento de carga y descarga, profundidad de descarga recomendada y ciclos de vida para orientar conversaciones posteriores con un ingeniero cualificado.
-- Formacion y onboarding interno: util para explicar a personal no especializado el funcionamiento de un pack, el papel del BMS o por que se limita la profundidad de descarga.
-- Busqueda preliminar de contexto para desarrolladores: como componente offline de un asistente local (por ejemplo, integrado en Ollama) que resuelva preguntas frecuentes sobre almacenamiento antes de escalar a un modelo mayor.
-- Preparacion de preguntas para un instalador o ingeniero: ayuda a estructurar consultas tecnicas mas precisas sobre dimensionado residencial o comercial y seguridad de la instalacion.
+- Ayuda de estudio para cursos de quimica o ingenieria de baterias: el modelo explica conceptos en lenguaje llano (SoC frente a SoH, profundidad de descarga) y plantea preguntas de repaso antes de un examen, de forma totalmente offline.
+- Estimacion guiada de capacidad utilizable: a partir de la capacidad nominal en kWh y la profundidad de descarga, el modelo puede acompanar el calculo paso a paso en una conversacion de texto.
+- Comparacion conceptual de quimicas para un caso de uso: el modelo discute ventajas y desventajas de distintas quimicas de litio-ion como companero de estudio, no como fuente certificada.
+- Preparacion de preguntas para profesionales: genera una lista de preguntas que el usuario puede llevar a un instalador o ingeniero cualificado sobre un sistema de almacenamiento.
+- Apoyo en campo o en avion: al ejecutarse con Ollama o llama.cpp y ocupar 1,9 GB, funciona donde no hay cobertura de red.
+- Generacion de documentacion formativa: redaccion de resumenes y notas de estudio sobre gestion de baterias y sistemas de almacenamiento en red, siempre como borrador a revisar.
+- Consultas sobre protecciones que gestiona un BMS: ayuda a entender que protege un sistema de gestion de baterias (sobretension, subtension, temperatura, corriente), con la cautela de que no sustituye a documentacion de fabricante.
 
 ## Benchmarks y rendimiento
 
-La informacion disponible solo incluye la evaluacion interna del autor (examen de 160 preguntas de almacenamiento en baterias, semilla fija):
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | SmolLM3-3B-Base | Modelo ajustado | Delta |
-|---|---|---|---|
-| F1 medio (conjuntos de tokens) | 0,2074 | 0,3205 | +0,1131 |
+El unico dato de evaluacion proporcionado es el examen propio del autor (160 preguntas de almacenamiento de energia en baterias, F1 media por conjunto de tokens):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible. No se dispone de comparacion con modelos de referencia en la misma tarea.
+| Modelo | F1 (examen propio) | Delta |
+|---|---|---|
+| SmolLM3-3B-Base | 0,2074 | -- |
+| Battery Energy Storage Specialist (Q4_K_M) | 0,3205 | +0,1131 |
+
+No hay resultados de MMLU, HumanEval, GSM8K ni de benchmarks estandarizados similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero GGUF Q4_K_M ocupa aproximadamente 1,9 GB; se espera un consumo en torno a 2-3 GB de memoria en funcion del contexto configurado y del backend (estimacion no confirmada por el autor).
-- GPU recomendadas: el autor no especifica ninguna; con esta huella cabe en tarjetas consumer basicas y en CPU. Para mayor velocidad de contexto largo serian deseables GPU con 4 GB o mas de VRAM (por ejemplo, robustas RTX 3060 o superiores), aunque no hay datos de latencia publicados.
-- Cabe en GPU consumer: si, por el tamano del fichero cuantizado, siempre que el runner usado pueda cargar 2-3 GB de memoria; no se especifican modelos concretos probados.
-- Opciones de despliegue: Ollama (el autor publica comando `ollama run ambitionmagician/drbrentallenjensen-battery-energy-storage`) y cualquier runner compatible con llama.cpp en formato GGUF.
-- Latencia y throughput estimados: no disponible.
+- Tamano del archivo GGUF Q4_K_M: aproximadamente 1,9 GB, con 3,075 mil millones de parametros.
+- VRAM estimada para inferencia: entorno a 2-2,5 GB con Q4_K_M, segun la ventana de contexto efectiva (el contexto no esta documentado).
+- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090 sobradamente) y tambien en CPU con llama.cpp u Ollama.
+- GPU recomendadas: no se especifican en la informacion disponible; por tamano, un modelo de 3B en Q4_K_M se ejecuta comodamente en cualquier RTX moderna, A10, L4, A100 o H100.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-battery-energy-storage`), llama.cpp y cualquier runner compatible con GGUF. No consta soporte explicito de vLLM o TGI (estos suelen preferir safetensors).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados para comparar este modelo con alternativas de la misma categoria en la informacion proporcionada. Como referencia estructural, su modelo base es `HuggingFaceTB/SmolLM3-3B-Base`, de la misma familia y con la misma licencia Apache-2.0, pero la informacion de esta ficha no incluye resultados comparativas entre ambos aparte de la prueba interna descrita en la seccion de benchmarks.
+No se dispone en la informacion proporcionada de resultados de otros modelos especializados en el mismo nicho ni de datos comparativos con el modelo base mas alla del examen propio. Los unicos datos comparables son los del propio SmolLM3-3B-Base.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Benchmark comparativo |
+| Modelo | Parametros | Contexto | F1 examen propio (autor) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-battery-energy-storage | 3,1 B | no disponible | Apache-2.0 | GGUF Q4_K_M | F1 0,3205 en examen interno del autor |
-| SmolLM3-3B-Base | 3,1 B | no disponible en esta ficha | Apache-2.0 | safetensors (base) | F1 0,2074 en el mismo examen interno |
-| Otros especialistas de dominio GGUF | no disponible | no disponible | no disponible | GGUF | no disponible |
+| Battery Energy Storage Specialist | 3,075 B | no disponible | 0,3205 | Apache-2.0 | GGUF en HF y Ollama |
+| SmolLM3-3B-Base | 3 B | no disponible | 0,2074 | Apache-2.0 | safetensors en HF |
+| Otros especialistas de dominio de ~3B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion alto declarado por el propio autor: "puede ser fluido y estar equivocado"; recomienda verificar todo dato criticos contra fuentes primarias.
-- Dominio limitado: el ajuste se hizo sobre 6.000 pares sinteticos y 750 pasos; la propia model card advierte que la mejora en F1 prueba aprendizaje sobre la distribucion sintetica, no dominio real de la materia.
-- Uso educativo unicamente: la instalacion y el mantenimiento de sistemas de baterias implican alta tension y riesgo de fuga termica y requieren personal cualificado, normativa aplicable y procedimientos del fabricante.
-- Idioma: solo ingles; no hay evidencia de calidad en castellano ni en otros idiomas.
-- Contexto: la longitud de contexto no esta documentada, por lo que no conviene asumir ventanas largas para documentacion extensa.
-- Licencia Apache-2.0: permite uso comercial con atribucion y sin garantias; no se indican restricciones adicionales.
-- Sin adopcion verificada al publicarse (0 descargas, 0 likes); no es un artefacto contrastado por la comunidad.
-- Es una demo gratuita de un autor que comercializa productos de pago (enlaces a Gumroad en la model card); conviene tratar los datos tecnicos como reportados por el propio autor, no de terceros.
-- No se documenta soporte de function calling ni de integracion con pipelines de agentes.
+- Sesgos conocidos: no se documentan; al estar entrenado exclusivamente en ingles y sobre QA sintetico, cabe esperar sesgo hacia el formato y el vocabulario de ese conjunto.
+- Riesgo de alucinacion: el propio autor advierte que "puede ser fluido y equivocado" y recomienda verificar todo dato critico contra fuentes primarias.
+- Dominio limitado: el delta de F1 se mide sobre una distribucion sintetica propia; no demuestra dominio real de la materia ni valida recomendaciones de diseno o instalacion.
+- Limitaciones de idioma: solo ingles; no hay soporte acreditado de castellano.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo esta declarado como ayuda educativa, no como herramienta de ingenieria.
+- Advertencia de seguridad: la instalacion y el mantenimiento de sistemas de baterias requieren personal cualificado, normativa aplicable y procedimientos de fabricante; existen riesgos de alta tension y fuga termica. El modelo no debe usarse para decisiones de instalacion o servicio.
+- Longitud de contexto no documentada: limita el uso en conversaciones largas o documentos extensos.
+- Modelo pequeno (3B cuantizado a 4 bits): la precision numerica en calculos de capacidad, C-rate o eficiencia debe revisarse manualmente.
+- El autor promociona en la model card kits "Pro" de pago con biblioteca de referencia y ejemplos adicionales; el modelo publicado es la edicion demo gratuita.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-battery-energy-storage
-- Demo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-battery-energy-storage
-- Productos del autor: https://drbrentallenjensen.gumroad.com
+- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-battery-energy-storage
+- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-battery-energy-storage
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base
+- Catalogo del autor (kits Pro, contenido de pago): https://drbrentallenjensen.gumroad.com

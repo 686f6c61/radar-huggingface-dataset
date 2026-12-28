@@ -33,7 +33,7 @@
   "base_model": "Skywork/Matrix-Game-2.0",
   "formats": [],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

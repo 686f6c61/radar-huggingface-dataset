@@ -2,95 +2,113 @@
 
 ## Resumen
 
-`mradermacher/qwen-1.5b-abliterated-GGUF` es una coleccion de cuantizaciones en formato GGUF del modelo `ai-anytime/qwen-1.5b-abliterated`, un Qwen de 1,5 B de parametros sometido a una tecnica de ablacion direccional (*abliteration*) para eliminar componentes de rechazo de la representacion interna. El resultado es un modelo conversacional "sin censura" orientado a investigacion en mecanica de interpretabilidad y en evaluacion de tecnicas de seguridad.
+`qwen-1.5b-abliterated-GGUF` es la version cuantizada en formato GGUF del modelo `ai-anytime/qwen-1.5b-abliterated`, una variante del modelo Qwen de 1.5B a la que se ha aplicado una tecnica de "abliteration" (ablacion direccional). El responsable de la cuantizacion y publicacion en Hugging Face es el usuario mradermacher, mientras que el modelo base sin cuantizar fue publicado por ai-anytime.
 
-La ficha corresponde a la version cuantizada por mradermacher, que distribuye 12 archivos GGUF entre 0,8 GB (Q2_K) y 3,2 GB (f16), todos derivados estaticamente del checkpoint original sin imatrix. Con 1.543.714.304 parametros y licencia Apache 2.0, es adecuado para ejecucion local en GPU de consumo y en CPU, y resulta relevante como caso de estudio reproducible de como la ablacion afecta al comportamiento de rechazo y a la calidad general del modelo.
+El modelo parte de la familia Qwen de 1.5B parametros y se distribuye en doce archivos GGUF, desde Q2_K (0,8 GB) hasta f16 (3,2 GB), lo que lo hace desplegable en equipos de consumo. Su proposito declarado es servir como material de investigacion de seguridad y mecanismos de interpretabilidad, al haber eliminado parcialmente las direcciones del espacio de activaciones asociadas a rechazos y comportamientos "censurados".
 
-Al tratarse de un modelo base pequeno (gama 1,5 B) los usos en produccion son limitados; su interes principal es academico y experimental, mas que como sustituto de modelos instructivos de mayor tamano.
+Su relevancia actual reside en el nicho de modelos pequenos sin filtros de rechazo para experimentacion sobre alineamiento y seguridad, con una licencia Apache 2.0 permisiva. Los metadatos declaran unicamente ingles como idioma soportado, aunque al derivar de Qwen es posible que conserve capacidades multilingues residuales no documentadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen; detalles especificos no disponibles) |
-| Parametros totales | 1.543.714.304 (~1,5 B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (familia Qwen); detalles de configuracion no disponibles |
+| Parametros totales | 1.543.714.304 (segun metadatos del Hub) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizado); el modelo base en transformers no esta incluido en este repo |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (16 bpw); tambien disponibles quants ponderados/imatrix en el repo i1-GGUF |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (transformers / llama.cpp); modelo base en formato HF |
+
+Tabla de cuantizaciones y tamanos:
+
+| Tipo | Tamano (GB) | Nota del autor |
+|---|---:|---|
+| Q2_K | 0,8 | - |
+| Q3_K_S | 0,9 | - |
+| Q3_K_M | 0,9 | calidad inferior |
+| Q3_K_L | 1,0 | - |
+| IQ4_XS | 1,0 | - |
+| Q4_K_S | 1,0 | rapido, recomendado |
+| Q4_K_M | 1,1 | rapido, recomendado |
+| Q5_K_S | 1,2 | - |
+| Q5_K_M | 1,2 | - |
+| Q6_K | 1,4 | muy buena calidad |
+| Q8_0 | 1,7 | rapido, mejor calidad |
+| f16 | 3,2 | 16 bpw, sobredimensionado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer decoder-only de la familia Qwen con 1,543 B de parametros. Sobre ese checkpoint se ha aplicado *directional ablation* (abliteration): se identifica la direccion en el espacio de activaciones asociada al comportamiento de rechazo y se proyecta fuera de los pesos/activaciones, de modo que el modelo pierde la tendencia a negarse a responder. No se dispone de datos sobre el dataset de entrenamiento original, el numero de tokens, ni si hubo fases de RLHF o DPO.
+El modelo deriva de la arquitectura Qwen de 1.5B parametros, un transformer decoder-only con aproximadamente 1.540 millones de parametros segun los metadatos. La innovacion diferencial frente al modelo original no esta en la arquitectura sino en el proceso de alineamiento: la model card etiqueta el modelo con `abliteration`, `directional-ablation`, `uncensored`, `mechanistic-interpretability` y `ablate`.
 
-Las cuantizaciones son "static quants" generadas por mradermacher sin imatrix; la model card indica que las versiones ponderadas por importancia no estaban disponibles en el momento de publicacion. La cuantizacion se realizo presumiblemente con llama.cpp sobre la conversion a formato HF (`convert_type: hf`, `output_tensor_quantised: 1`, `quantize_version: 2`), aunque los parametros concretos del proceso no se detallan.
+La abliteracion direccional consiste en identificar las direcciones del espacio de activaciones responsables de los rechazos y proyectarlas fuera de los pesos y activaciones, de modo que el modelo pierda parcialmente la tendencia a negarse a responder determinadas peticiones. El autor no documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO en el modelo original o en la variante modificada; tampoco se detalla el metodo exacto de ablacion (por ejemplo, cuantas direcciones, en que capas o con que intensidad).
+
+La publicacion de mradermacher corresponde a una cuantizacion estatica (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`) del modelo base sin cuantizar. No se documentan innovaciones adicionales como decodificacion especulativa, atencion lineal u otras tecnicas en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (etiqueta `conversational`).
-- Razonamiento basico y respuesta a preguntas de cultura general, limitada por el tamano de 1,5 B.
-- Generacion de codigo simple y explicaciones tecnicas breves.
-- Comportamiento "uncensored": responde a solicitudes que el modelo original rechazaria, al haberse eliminado la direccion de rechazo.
-- Compatible con endpoints tipo OpenAI (`endpoints_compatible`).
-- No hay evidencia en la informacion disponible de soporte de tool calling, function calling, modo agente, vision, audio ni *thinking mode*.
-- No se documenta soporte multilingue distinto del ingles.
+- Generacion de texto conversacional multiuso, heredada de la familia Qwen de 1.5B.
+- Comportamiento "uncensored": menor probabilidad de rechazo ante peticiones que el modelo original declinaria, fruto de la ablacion direccional.
+- Uso en investigacion de seguridad y mecanismos de interpretabilidad (analisis de direcciones de rechazo, estudios de alineamiento).
+- Conversacion de un solo turno o multi-turno basica en ingles.
+- Capacidades de codigo, matematicas y razonamiento: no disponibles en la documentacion; dado el tamano de 1.5B se esperan limitadas pero no se aportan datos.
+- Tool calling / function calling: no disponible en la documentacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la documentacion.
+- Capacidades multilingues: los metadatos solo declaran ingles; al derivar de Qwen puede conservar algun multilingue residual, pero no esta documentado.
 
 ## Casos de uso
 
-- Investigacion en mecanica de interpretabilidad: analizar como la ablacion direccional modifica las representaciones internas y el comportamiento de rechazo, comparando activaciones antes y despues de la ablacion.
-- Evaluacion de seguridad de modelos: servir como baseline "uncensored" en estudios que comparan tasas de cumplimiento de solicitudes peligrosas frente a modelos alineados.
-- Experimentos academicos de *red teaming*: generar respuestas potencialmente dañinas en un entorno controlado para entrenar clasificadores de seguridad o construir datasets de evaluacion.
-- Prototipado local en CPU/GPU de consumo: con Q4_K_M (~1,1 GB) se puede ejecutar en portatiles sin GPU dedicada, lo que facilita demos rapidas de los efectos de la ablacion.
-- Pruebas de pipelines de cuantizacion: validar el impacto de distintos niveles (Q2_K a f16) en la calidad de un modelo abliterado concreto.
-- Educacion y divulgacion: ilustrar en charlas o talleres como funcionan las tecnicas de ablacion y que trade-offs introducen en un modelo pequeno.
-- Evaluacion comparativa de alineacion: medir el impacto de la ablacion sobre benchmarks estandar (MMLU, HumanEval) frente al Qwen original de 1,5 B.
+- Investigacion de interpretabilidad mecanica: analisis de las direcciones de activacion eliminadas comparando el modelo abliterado con el modelo Qwen original, midiendo el efecto de la ablacion sobre la tasa de rechazos y la calidad general.
+- Estudio de seguridad y alineamiento: evaluacion controlada de como la ablacion direccional degrada o modifica los filtros de seguridad internos del modelo, util para disenar metodos de red-teaming y de defensa.
+- Experimentacion academica con modelos de 1.5B: ejecucion de experimentos de interpretabilidad en portatil o GPU de consumo gracias a los quants de 0,8 a 1,4 GB, sin necesidad de infraestructura de gran tamano.
+- Servicio de chat local en ingles con hardware modesto: despliegue via llama.cpp u Ollama usando Q4_K_M (1,1 GB) para asistencia basica sin filtros de rechazo en entornos controlados.
+- Evaluacion de tecnicas de cuantizacion: comparacion de la degradacion de calidad entre Q2_K, Q4_K_M, Q6_K, Q8_0 y f16 sobre una misma base abliterada para medir perplesividad y tasas de rechazo residual.
+- Generacion de datos sinteticos para investigacion: produccion de respuestas que un modelo alineado declinaria, para construir datasets de evaluacion de seguridad o de desalineamiento (con las cautelas eticas correspondientes).
+- Cliente y pruebas de inferencia locales con `transformers` y `llama.cpp`: el formato GGUF permite integracion directa en aplicaciones de escritorio y scripts de investigacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye MMLU, HumanEval, GSM8K ni ninguna otra metrica, ni comparaciones con el modelo original o con otros modelos de tamano similar.
 
 ## Requisitos de hardware
 
-- VRAM estimada (inferencia, aproximadamente igual al tamano del archivo GGUF mas overhead):
-  - Q2_K (~0,8 GB): ~1 GB.
-  - Q4_K_M (~1,1 GB): ~1,3-1,5 GB.
-  - Q8_0 (~1,7 GB): ~2 GB.
-  - f16 (~3,2 GB): ~3,5-4 GB.
-- GPU recomendadas: cualquier GPU consumer con >=4 GB de VRAM (GTX 1650, RTX 3050, RTX 3060, RTX 4060, RTX 4090) para cuantizaciones Q4-Q8; A100/H100 sobradamente suficientes pero innecesarias.
-- Cabe en GPU de consumo y tambien en CPU; las cuantizaciones Q4_K_S/Q4_K_M estan marcadas como "fast, recommended" en la model card.
-- Opciones de despliegue: llama.cpp (nativo del formato GGUF), Ollama, LM Studio, text-generation-webui y servidores compatibles con la API de OpenAI; no se menciona soporte de vLLM ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (pesos + overhead de contexto): aproximadamente 1,0-1,3 GB con Q4_K_S o Q4_K_M; 0,8-1,0 GB con Q2_K; 1,6-1,8 GB con Q8_0; 3,2-3,5 GB con f16. Los valores son estimaciones a partir del tamano de los archivos, no cifras publicadas por el autor.
+- GPU recomendadas: no hay recomendacion oficial, pero por tamano el modelo cabe en cualquier GPU con al menos 2 GB de VRAM (GTX 1650, RTX 3050, RTX 3060, RTX 4060, RTX 4090, A100, H100). Para uso serio no se necesita GPU de datacenter.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU de consumo actuales y en CPU (incluso en portatiles y Raspberry Pi en cuantizaciones bajas).
+- Opciones de despliegue: `llama.cpp` (formato nativo GGUF), `Ollama`, `LM Studio`, `text-generation-webui`, `koboldcpp`; tambien puede cargarse con `llama-cpp-python`. Al ser GGUF, es directamente compatible con los endpoints definidos en el tags `endpoints_compatible`.
+- Latencia y throughput estimados: no publicados. Para un modelo de 1.5B en Q4_K_M se espera un throughput alto en GPU de consumo, pero no se aportan medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| mradermacher/qwen-1.5b-abliterated-GGUF | 1,54 B | no disponible | Apache 2.0 | GGUF | Version abliterada y cuantizada del Qwen 1,5 B |
-| ai-anytime/qwen-1.5b-abliterated | 1,54 B | no disponible | Apache 2.0 | Transformers | Modelo base sin cuantizar del que deriva esta ficha |
-| Qwen 1,5 B original (Qwen/Qwen2.5-1.5B) | 1,54 B | depende de la version (no disponible aqui) | Apache 2.0 (segun el modelo Qwen 1,5 B, no verificado en esta informacion) | safetensors / GGUF | Version alineada, con rechazos activos |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---:|---|---|---|---|
+| qwen-1.5b-abliterated-GGUF | 1.543.714.304 (1.5B) | no disponible | no disponible (benchmarks no publicados) | Apache 2.0 | Hugging Face (GGUF), 1872 descargas |
+| ai-anytime/qwen-1.5b-abliterated (modelo base) | 1.5B (segun nombre) | no disponible | no disponible | Apache 2.0 | Hugging Face, formato HF |
+| Qwen original 1.5B (familia Qwen, no abliterado) | ~1.5B | no disponible en esta ficha | benchmarks publicados por el autor original, no reproducidos aqui | Apache 2.0 | Hugging Face |
+| mradermacher/qwen-1.5b-abliterated-i1-GGUF | 1.5B | no disponible | no disponible | Apache 2.0 | Hugging Face (quants imatrix) |
 
-No se dispone de otros modelos abliterados de 1,5 B en la informacion proporcionada para comparar de forma mas amplia.
+Los numeros de rendimiento de los modelos comparados no estan disponibles en la informacion proporcionada y no se deben inventar; se recomienda consultar las model cards originales de cada familia para comparar MMLU, HumanEval y GSM8K.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": la ablacion elimina los mecanismos de rechazo, por lo que puede generar contenido danino, ilegal o sensible sin advertencia. Su uso en produccion de cara al publico no es recomendable sin una capa de moderacion adicional.
-- La ablacion suele degradar capacidades generales (razonamiento, coherencia, conocimiento factual); no hay datos en esta informacion para cuantificar el impacto.
-- Modelo de 1,5 B: alta probabilidad de alucinacion, respuestas superficiales y errores en tareas complejas; no apto para tareas que requieran fiabilidad elevada.
-- Solo ingles; no se garantiza comportamiento en castellano u otros idiomas.
-- Contexto maximo no documentado; no asumir ventanas largas.
-- Las cuantizaciones Q2_K y Q3_K_M estan marcadas como de menor calidad; para uso serio, preferir Q4_K_M o superiores.
-- Aunque la licencia es Apache 2.0, el autor del modelo base no aparece en esta informacion; conviene verificar la licencia del checkpoint original antes de uso comercial.
-- Publicado el 2026-12-25 con 0 descargas y 0 likes: sin validacion comunitaria ni evidencia empirica de calidad.
+- Al ser un modelo abliterado, sus filtros de seguridad han sido parcial o totalmente eliminados mediante ablacion direccional: puede generar contenido que un modelo alineado rechazaria. No es apto para produccion de cara al publico sin una capa de moderacion externa.
+- Tamano pequeno (1.5B): esperable menor precision en razonamiento, matematicas y codigo que modelos de mayor escala; no se aportan benchmarks que cuantifiquen la perdida.
+- Sesgos: al derivar de Qwen y sufrir una modificacion de pesos sin documentar, los sesgos del modelo original pueden verse exacerbados o alterados de forma no controlada; no hay evaluacion de sesgos en la informacion disponible.
+- Riesgo de alucinacion: alto por tratarse de un modelo de 1.5B; las respuestas a peticiones sensibles pueden ser inventadas o incoherentes.
+- Limitacion de idioma: la model card solo declara ingles; el comportamiento en espanol no esta garantizado ni evaluado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de cambios; no hay restricciones especificas de uso documentadas, pero la responsabilidad del uso de un modelo "uncensored" recae en el operador.
+- Longitud de contexto: no documentada; cualquier despliegue en produccion deberia verificar el contexto real del modelo base antes de asumir valores.
+- Advertencia de seguridad: la model card asocia este repositorio a investigacion de seguridad y mecanismos de interpretabilidad; su uso fuera de ese contexto debe evaluarse con cautela.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/qwen-1.5b-abliterated-GGUF
-- Modelo base: https://huggingface.co/ai-anytime/qwen-1.5b-abliterated
-- Pagina de descargas rapidas del autor: https://hf.tst.eu/model#qwen-1.5b-abliterated-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Repositorio GGUF en Hugging Face: https://huggingface.co/mradermacher/qwen-1.5b-abliterated-GGUF
+- Modelo base sin cuantizar: https://huggingface.co/ai-anytime/qwen-1.5b-abliterated
+- Quants ponderados/imatrix (i1-GGUF): https://huggingface.co/mradermacher/qwen-1.5b-abliterated-i1-GGUF
+- Pagina de vista general de quants: https://hf.tst.eu/model#qwen-1.5b-abliterated-GGUF
+- Guia de uso de GGUF (README de TheBloke referenciado): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
-- Empresa patrocinadora del autor: https://www.nethype.de/
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor de la cuantizacion: https://www.nethype.de/

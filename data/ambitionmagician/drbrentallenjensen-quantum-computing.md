@@ -1,96 +1,84 @@
 # ambitionmagician/drbrentallenjensen-quantum-computing
 
 ## Resumen
+`ambitionmagician/drbrentallenjensen-quantum-computing` es un modelo especializado en computacion cuantica distribuido en formato GGUF y derivado de `HuggingFaceTB/SmolLM3-3B-Base` (3.075.098.624 de parametros). Lo publica el autor ambitionmagician (atribuido en la model card a Dr. Brent Allen Jensen, investigador independiente de Radical Blueprinting Research) como version demo gratuita de una supuesta linea de kits "Pro". El objetivo declarado es responder de forma concisa sobre qubits, superposicion, entrelazamiento, puertas cuanticas, circuitos, medicion, decoherencia, correccion de errores, algoritmos de Shor y Grover y metodos variacionales, ejecutandose en local sin servicios en la nube.
 
-`drbrentallenjensen-quantum-computing` es un modelo especializado en computación cuántica desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se trata de un fine-tune del modelo base SmolLM3-3B-Base de Hugging Face, con un adaptador especializado fusionado y cuantizado a GGUF Q4_K_M. Resuelve un problema concreto: ofrecer respuestas enfocadas sobre qubits, superposición, entrelazamiento, puertas cuánticas, corrección de errores, algoritmos de Shor y Grover, métodos variacionales (VQE, QAOA) y plataformas de hardware cuántico, en un entorno completamente offline.
-
-El modelo ocupa aproximadamente 1,9 GB en disco gracias a la cuantización Q4_K_M, lo que permite ejecutarlo en hardware convencional sin GPU dedicada, sin conexión a la nube ni cuenta de usuario. Con 3.075 millones de parámetros, está pensado como herramienta de estudio y consulta, no como sistema de producción crítica.
-
-Su relevancia actual radica en que demuestra un patrón de especialización vertical sobre modelos pequeños: un adaptador entrenado con 6.000 pares de preguntas y respuestas sintéticas mejora el rendimiento en el dominio cuántico (F1 de 0,2636 a 0,3501 en un examen propio de 160 preguntas) y se distribuye en un formato portable y ligero.
+El modelo se ofrece como una cuantizacion Q4_K_M de un modelo base de 3B al que se ha fusionado un adaptador especializado. La model card declara un ajuste sobre 6.000 pares de pregunta-respuesta sinteticos de entrenamiento y 320 de validacion, 750/750 pasos y una perdida final de entrenamiento de 0,306, con una mejora de F1 de 0,2636 a 0,3501 en un examen interno de 160 preguntas. Su relevancia es limitada pero practica: ocupa unos 1,9 GB, funciona en hardware de consumo y sirve como ejemplo de especializacion mediante adaptadores fusionados y cuantizacion GGUF orientada a uso offline.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de SmolLM3-3B-Base, con adaptador especializado fusionado) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B-Base; detalles especificos no disponibles) |
 | Parametros totales | 3.075.098.624 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (única cuantización publicada) |
-| Idiomas soportados | en (inglés) |
+| Parametros activos | No aplica (el modelo base no se declara como MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (tamano del repo: 1,9 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `HuggingFaceTB/SmolLM3-3B-Base`, un transformer decoder-only de 3.075.098.624 de parametros, y se distribuye como un adaptador de especializacion fusionado en el modelo base y posteriormente cuantizado a GGUF Q4_K_M. La model card no detalla la configuracion interna de capas, atencion, dimension oculta ni posicionamiento; toda esa informacion queda "no disponible" a nivel de esta ficha, y habria que consultar la del modelo base para conocerla.
 
-El modelo parte de SmolLM3-3B-Base, un transformer denso de 3.075 millones de parámetros. Sobre esa base, el autor fusionó un adaptador especializado en computación cuántica y cuantizó el resultado a GGUF Q4_K_M. La arquitectura interna del modelo base (atención, número de capas, ventana de contexto nativa) no se detalla en la model card.
-
-El entrenamiento del adaptador utilizó 6.000 pares de preguntas y respuestas sintéticas de temática variada (no plantillas repetitivas) más 320 pares de validación, durante 750 pasos, con una pérdida final de entrenamiento de 0,306. El autor reporta un control de fuga: Jaccard máximo de 4-gramas de prompt de 0,12 y 0 verbatim leakage. El modelo fue evaluado en un examen encapsulado de 160 preguntas con un F1 medio de conjunto de tokens que pasó de 0,2636 (base) a 0,3501 (ajustado), una mejora de +0,0865.
+El entrenamiento declarado utiliza datos sinteticos variados (no plantillas repetitivas): 6.000 pares de pregunta-respuesta de entrenamiento y 320 de validacion, con 750/750 pasos y una perdida final de entrenamiento de 0,306. No se mencionan datos de RLHF ni DPO. El autor reporta una evaluacion sellada sobre 160 preguntas de un examen de computacion cuantica con un F1 medio de conjunto de tokens que pasa de 0,2636 en el modelo base a 0,3501 en el ajustado (delta de +0,0865), y afirma que la fuga literal es 0/0 y que la Jaccard maxima de 4-gramas del prompt es 0,12. El propio autor advierte que este delta demuestra aprendizaje sobre esa distribucion sintetica y no dominio real de la materia. El formato de prompt indicado es `### Instruction:` / `### Response:`.
 
 ## Capacidades
-
-- Generación de texto en inglés sobre computación cuántica: explicación de qubits, superposición, entrelazamiento y medidas.
-- Descripción de puertas cuánticas y circuitos, incluyendo seguimiento paso a paso de circuitos.
-- Explicación de algoritmos: Shor, Grover, VQE y QAOA.
-- Discusión de decoherencia, corrección de errores y requisitos de qubits físicos.
-- Comparación de plataformas de hardware: circuitos superconductores, iones atrapados y otras.
-- Preparación de exámenes, entrevistas y preguntas para investigadores en activo.
-- Funcionamiento completamente offline, sin nube ni cuenta.
-- Soporte de tool calling, function calling, agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés.
-- Modo thinking, visión, audio: no disponible.
+- Generacion de texto en ingles orientada a explicaciones concisas de conceptos de computacion cuantica: qubits, superposicion, entrelazamiento, puertas, circuitos, medicion, decoherencia y correccion de errores.
+- Explicacion de algoritmos: Shor, Grover y metodos variacionales, segun la model card.
+- Comparacion de plataformas de hardware cuantico y apoyo a estudio, preparacion de entrevistas o formulacion de preguntas para investigadores.
+- Generacion de ejemplos guiados y uso como apoyo de estudio tipo tutor o sistema de cuestionarios.
+- Ejecucion totalmente offline en local, sin nube ni registro.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales (modo pensamiento, vision, audio): no disponibles.
 
 ## Casos de uso
-
-- Estudio autónomo de fundamentos cuánticos: el modelo puede explicar términos como superposición, entrelazamiento o medición en lenguaje llano, útil para estudiantes que se preparan un examen de introducción a la computación cuántica sin acceso a internet.
-- Repaso y autoevaluación: el autor propone su uso como examinador; funciona para generar preguntas y comparar respuestas en una sesión de estudio sin conexión.
-- Preparación de entrevistas técnicas: permite repasar qué es un qubit, cómo difiere de un bit clásico y comparar plataformas de hardware cuántico, algo útil para candidatos a puestos en investigación o ingeniería cuántica.
-- Redacción de preguntas de investigación: un estudiante o periodista técnico puede pedirle que formule preguntas informadas sobre ventajas cuánticas y luego verificarlas con fuentes primarias, ahorrando tiempo de formulación inicial.
-- Educación en contextos con conectividad limitada: al ejecutarse en un portátil con llama.cpp u Ollama, puede usarse en campo, en avión o en aulas sin red.
-- Primer filtro de conceptos para desarrolladores que se acercan a Qiskit: puede servir para orientar sobre qué algoritmos existen (Shor, Grover, VQE, QAOA) antes de acudir a la documentación oficial, aunque la verificación posterior es imprescindible.
-- Borradores de material didáctico: el modelo puede proponer explicaciones introductorias de circuitos cuánticos que un docente edita y valida antes de publicar.
+- Apoyo de estudio para asignaturas de computacion cuantica: el modelo puede explicar de forma concisa superposicion, entrelazamiento o decoherencia a partir de preguntas en lenguaje natural, con respuestas breves adecuadas para repaso offline.
+- Preparacion de entrevistas tecnicas: sirve para lanzar preguntas sobre qubits, puertas y algoritmos y obtener respuestas de referencia rapidas, sin depender de conexion.
+- Ensayo de preguntas para investigadores: dado un tema concreto (por ejemplo, correccion de errores o ventaja de Grover), el modelo ayuda a redactar preguntas mas precisas que luego se validan con fuentes primarias.
+- Comparacion inicial de plataformas cuanticas: como primer borrador de pros y contras entre tecnologias de qubits, siempre con verificacion posterior por la tendencia a la alucinacion del modelo.
+- Entorno de aprendizaje sin conectividad: al occupy unos 1,9 GB en GGUF Q4_K_M, puede ejecutarse en un portatil con llama.cpp u Ollama en aviones, zonas rurales o laboratorios aislados.
+- Prototipado de asistentes locales especializados: util como base para probar pipelines de generacion offline con formato `### Instruction:` / `### Response:` en aplicaciones de nicho educativo.
+- Documentacion de apoyo para talleres introductorios: permite generar borradores de explicaciones para guiones de clase que el docente revisa y corrige antes de publicar.
 
 ## Benchmarks y rendimiento
+La model card solo reporta una evaluacion interna del autor, no benchmarks publicos estandar (MMLU, HumanEval, GSM8K, etc. no aparecen). Los datos declarados son:
 
-| Benchmark | Base (SmolLM3-3B-Base) | Modelo ajustado | Delta |
+| Metrica | Modelo base | Modelo ajustado | Delta |
 |---|---|---|---|
-| Examen de computación cuántica (160 preguntas, F1 medio de conjunto de tokens) | 0,2636 | 0,3501 | +0,0865 |
+| F1 medio de conjunto de tokens en examen interno de 160 preguntas de computacion cuantica | 0,2636 | 0,3501 | +0,0865 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El único dato de rendimiento corresponde al examen interno del autor, de dominio sintético.
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: unos 2-3 GB adicionales sobre el peso del archivo (1,9 GB en Q4_K_M), suficientes para cargar el modelo en memoria; se recomienda disponer de 4 GB de RAM o VRAM para trabajar con comodidad.
-- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer con al menos 4 GB de VRAM (por ejemplo, una RTX 3050 o superior) puede acelerar la inferencia.
-- Cabe en GPU consumer: sí, en modelos con 4 GB o más de VRAM; también en CPU con 4-8 GB de RAM.
-- Opciones de despliegue: llama.cpp (`llama-cli`), Ollama (`ollama run ambitionmagician/drbrentallenjensen-quantum-computing`) y cualquier runner compatible con GGUF.
-- Latencia y throughput estimados: no disponible. El autor indica `--temp 0.7` y `-n 256` en los ejemplos, pero no publica cifras de velocidad.
-- Formato de prompt: `### Instruction:` / `### Response:`.
+- VRAM estimada para inferencia en Q4_K_M: aproximadamente 2 a 2,5 GB considerando pesos (1,9 GB) y cache de contexto, segun la longitud efectiva de contexto utilizada; los valores exactos no estan disponibles.
+- GPU recomendadas: no hay recomendaciones del autor; por tamano, cabe con holgura en cualquier GPU consumer con 4 GB o mas de VRAM (por ejemplo, GTX 1650 de 4 GB, RTX 3050, RTX 4060, RTX 4090) y tambien en Apple Silicon.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (`ollama run ambitionmagician/drbrentallenjensen-quantum-computing`) y cualquier runner compatible con GGUF; vLLM y TGI no estan indicados explicitamente para este artefacto.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| drbrentallenjensen-quantum-computing | 3.075 M | no disponible | Computación cuántica (inglés) | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| SmolLM3-3B-Base (modelo base) | 3.075 M | no disponible en la información | Generalista, multilingüe | Apache-2.0 | Hugging Face |
-| Otros especialistas GGUF de 3B en el ecosistema | variable | variable | variable | variable | no disponible |
-
-No se dispone de datos de benchmarks públicos para comparar este modelo con alternativas de la misma categoría. La única comparación objetiva es frente a su base, donde el ajuste mejora el F1 en el examen propio en +0,0865.
+| ambitionmagician/drbrentallenjensen-quantum-computing | 3.075.098.624 | No disponible | Especialista en computacion cuantica, GGUF Q4_K_M | Apache-2.0 | Hugging Face y Ollama |
+| HuggingFaceTB/SmolLM3-3B-Base | 3B | No disponible en esta ficha | Modelo base generalista en ingles | Apache-2.0 (segun el repositorio base, por confirmar) | Hugging Face |
+| Otros especialistas GGUF de 3B en nichos tecnicos | No disponible | No disponible | Especializacion por adaptador fusionado | Variable | Variable |
 
 ## Limitaciones y advertencias
-
-- El propio autor advierte que es un modelo pequeño y que "puede ser fluido y estar equivocado". No debe usarse como fuente de verdad sin verificación.
-- El delta de rendimiento demostrado corresponde a una distribución sintética de preguntas y respuestas; no prueba dominio del tema en el mundo real.
-- Riesgo de alucinación en detalles técnicos: nombres de algoritmos, parámetros de hardware, citas de artículos o referencias a Qiskit pueden ser incorrectos.
-- Solo inglés: no hay soporte para español ni otros idiomas.
-- Contexto y arquitectura interna del modelo base no están documentados en la model card; planificar los prompts con margen.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo se presenta como ayuda de estudio; el autor recomienda etiquetar las afirmaciones sobre ventaja cuántica como demostradas, de laboratorio o especulativas.
-- Orientado a educación; no apto para producción crítica sin evaluación y verificación humanas.
-- Distribución gestionada por un autor individual; sin garantía de mantenimiento ni soporte.
+- Riesgo de alucinacion elevado: el propio autor indica que el modelo "puede ser fluido y equivocado" y que es solo una ayuda de estudio y educativa.
+- La mejora medida (F1 de 0,2636 a 0,3501) procede de un examen interno sobre distribucion sintetica; no demuestra dominio real de la materia ni equivalencia con benchmarks publicos.
+- Sesgos conocidos: no se documentan sesgos especificos, pero al derivar de un modelo base en ingles y de datos sinteticos puede arrastrar sesgos del base y de la generacion sintetica; no disponible mas detalle.
+- Idioma: solo ingles; no hay soporte declarado de castellano ni de otros idiomas.
+- Contexto: la longitud de contexto no esta declarada en la informacion disponible, lo que impide garantizar conversaciones largas o documentos extensos.
+- Licencia Apache-2.0, permisiva para uso comercial, pero el autor califica el modelo como demo educativa y remite a kits "Pro" de pago para un especialista mayor; conviene revisar los terminos de los kits si se pretende integracion comercial.
+- Las afirmaciones sobre ventaja cuantica y aplicaciones deben etiquetarse como demostradas, de laboratorio o especulativas, segun la propia model card.
+- El modelo se distribuye solo en GGUF Q4_K_M; no hay variantes en safetensors ni otras cuantizaciones disponibles en la informacion proporcionada, lo que limita el ajuste fino posterior.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-quantum-computing
-- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-quantum-computing
+- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-quantum-computing
+- Demo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-quantum-computing
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base
-- Página del autor (kits Pro): https://drbrentallenjensen.gumroad.com
+- Kits "Pro" del autor: https://drbrentallenjensen.gumroad.com

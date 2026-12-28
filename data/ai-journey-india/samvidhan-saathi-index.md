@@ -2,106 +2,104 @@
 
 ## Resumen
 
-Samvidhan Saathi Index es un repositorio de datos e índice de búsqueda semántica para la Constitución de la India, publicado por ai-journey-india (Raj Patil y Bhavesh Patil) como parte del proyecto educativo ai-journey. No es un modelo de lenguaje en sí, sino la capa de recuperación (RAG) de un sistema de preguntas y respuestas legales: contiene 628 fragmentos de la Constitución india (cada artículo y el preámbulo, troceados por cláusulas) junto con sus embeddings de 384 dimensiones.
+Samvidhan Saathi Index es el indice de busqueda que alimenta Samvidhan Saathi, una aplicacion de preguntas y respuestas sobre la Constitucion de la India. Lo desarrollan Raj Patil y Bhavesh Patil dentro del proyecto ai-journey y se publica bajo la organizacion ai-journey-india. No es un modelo de lenguaje en sentido estricto, sino un artefacto de recuperacion: el texto constitucional dividido en 628 fragmentos con un vector de 384 dimensiones por fragmento, generado con intfloat/multilingual-e5-small.
 
-El sistema completo combina búsqueda híbrida —embeddings de `intfloat/multilingual-e5-small` fusionados con BM25 mediante reciprocal rank fusion y reordenados con un cross-encoder MMARCO— y genera respuestas con `Qwen/Qwen3.5-4B` sin ajuste fino, con decodificación voraz, un máximo de 200 tokens nuevos y el modo de razonamiento desactivado. El prompt obliga a responder solo a partir de los cuatro fragmentos recuperados, citar cada frase como [Art. N], responder en el idioma de la pregunta y rechazar con una frase fija cuando los fragmentos no bastan.
+El indice cubre cada articulo y el preambulo, con articulos largos troceados por clausulas, e incorpora metadatos de numero de articulo, titulo, parte, clausulas, texto y notas de enmienda. El sistema completo combina la busqueda vectorial con BM25 mediante fusion por rango reciproco, reordena los 20 mejores candidatos con un cross-encoder y deja que Qwen/Qwen3.5-4B redacte la respuesta citando los articulos. El repositorio tiene un tamano de 0,0 GB y registra 0 descargas y 0 likes en el momento de la consulta.
 
-Su relevancia radica en que documenta de forma transparente un pipeline RAG legal completo, con evaluación pública (60 preguntas, 40 en inglés, 15 en hindi y 5 fuera de tema) y una comparación artículo por artículo entre la fuente oficial y el dataset de origen. El repositorio tiene 0 descargas y 0 likes, y un tamaño de 0,0 GB según la ficha de Hugging Face.
+Su relevancia es doble: por un lado, demuestra un patron de RAG legal reproducible con licencias permisivas; por otro, documenta de forma transparente la brecha de rendimiento entre ingles e hindi en recuperacion sobre un corpus legal indio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal: es un índice de recuperación (chunks.jsonl + embeddings.safetensors). El pipeline usa `intfloat/multilingual-e5-small` (embeddings de 384 dimensiones), BM25 y el reranker `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1`; la generación la realiza `Qwen/Qwen3.5-4B` |
-| Parametros totales | No disponible (el repositorio no contiene pesos de un modelo; el generador externo es Qwen3.5-4B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (el prompt se limita a cuatro fragmentos recuperados; el generador tiene un límite de 200 tokens nuevos) |
-| Tipos de cuantizacion | No disponible (el índice no se cuantiza; el generador se usó en 4 bits en la prueba con RTX 3050 Ti) |
-| Idiomas soportados | Inglés (en) e hindi (hi) |
+| Arquitectura | Indice de recuperacion densa (embeddings de 384 dimensiones por fragmento) combinado con BM25 y reordenamiento con cross-encoder; el componente generativo es un LLM externo de 4B |
+| Parametros totales | No aplica al indice; el modelo de embeddings (multilingual-e5-small) y el generador (Qwen3.5-4B) se referencian como componentes separados |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible. El corpus se divide en 628 fragmentos; el generador recibe los cuatro mejores fragmentos y se limita a 200 tokens nuevos |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) e hindi (hi) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | `embeddings.safetensors` (628 filas de 384 números normalizados), `chunks.jsonl` y `manifest.json` |
+| Formato de pesos | safetensors (embeddings.safetensors) y JSONL (chunks.jsonl) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo. Contiene tres artefactos: `chunks.jsonl` con 628 fragmentos (cada artículo y el preámbulo, con los artículos largos cortados por cláusulas, e incluyendo número de artículo, título, parte, cláusulas, texto y notas de enmienda); `embeddings.safetensors` con una fila de 384 números por fragmento, generada por `multilingual-e5-small` (MIT, revisión `614241f6`) a partir de la concatenación `"passage: " + heading + text + notes`, normalizada; y `manifest.json`, que registra el modelo de embeddings, su revisión, los prefijos y la edición del texto.
+El indice no entrena un modelo propio. Cada fragmento se codifica con intfloat/multilingual-e5-small (licencia MIT, revision 614241f6) a partir de la concatenacion `"passage: " + encabezado + texto + notas`, y el vector resultante se normaliza. En consulta, la recuperacion densa se fusiona con BM25 mediante reciprocal rank fusion, y los 20 mejores resultados se reordenan con cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 (Apache-2.0, revision 1427fd65).
 
-La recuperación es híbrida: los resultados de e5 se fusionan con BM25 mediante reciprocal rank fusion, se toman los 20 mejores y se reordenan con `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` (Apache-2.0, revisión `1427fd65`). La generación corre sobre `Qwen/Qwen3.5-4B` (Apache-2.0, revisión `851bf6e8`) sin ajuste fino, con decodificación voraz, como máximo 200 tokens nuevos y etiquetas think desactivadas. El texto fuente es el PDF oficial del Legislative Department, "The Constitution of India [As on 10th September, 2026]", hasta la Constitution (One Hundred and Sixth Amendment) Act, 2023. La estructura de artículos, títulos y partes proviene de `GSMS-B/constitution-of-india-json` (CC BY 4.0, revisión `89ddd020`), cotejada artículo por artículo con la fuente oficial: 372 de 506 artículos coincidían y el resto presentaba notas al pie mezcladas, cláusulas ausentes o solo "Omitted".
+El corpus proviene del PDF oficial del Legislative Department, con fecha 10 de septiembre de 2026, actualizado hasta la Constitution (One Hundred and Sixth Amendment) Act de 2023, con SHA-256 `c2e0f5f7...2608`. La lista de articulos, titulos y partes se toma de GSMS-B/constitution-of-india-json (CC BY 4.0, revision 89ddd020), pero el autor comparo articulo a articulo ambas fuentes y conservo la redaccion oficial: 372 de 506 articulos coincidian y el resto presentaba notas al pie mezcladas, clausulas ausentes o simplemente "Omitted". La generacion la hace Qwen/Qwen3.5-4B (Apache-2.0, revision 851bf6e8) sin ajuste fino, con decodificacion greedy, thinking desactivado, maximo de 200 tokens nuevos y un prompt que exige citar cada frase como [Art. N], responder en el idioma de la pregunta y rechazar con una frase fija cuando los fragmentos no responden.
 
 ## Capacidades
 
-- Búsqueda semántica y léxica (híbrida e5 + BM25 con fusión por reciprocal rank fusion) sobre 628 fragmentos de la Constitución de la India.
-- Reordenación de los 20 mejores candidatos mediante un cross-encoder multilingüe.
-- Preguntas y respuestas en inglés y en hindi sobre el texto constitucional, con respuestas citadas como [Art. N].
-- Rechazo controlado: el prompt indica al generador que responda con una frase fija cuando los fragmentos no responden a la pregunta.
-- Salida con texto citado: la aplicación muestra siempre los fragmentos recuperados para que el lector verifique la respuesta.
-- Cobertura limitada a artículos y preámbulo; los anexos (listas de materias, idiomas, reglas anti-deserción) no están indexados.
-- No dispone de tool calling, capacidades de agente, visión ni audio.
+- Busqueda de articulos constitucionales relevantes en ingles y hindi mediante consulta en lenguaje natural.
+- Recuperacion hibrida: embeddings densos de 384 dimensiones mas BM25 con fusion por rango reciproco.
+- Reordenamiento de los 20 mejores candidatos con un cross-encoder multilingue.
+- Salida estructurada por fragmento: numero de articulo, titulo, parte, clausulas, texto y notas de enmienda.
+- Integracion en un pipeline RAG: el indice devuelve los cuatro fragmentos que el LLM usa para responder con citas.
+- Refusal explicita: el prompt del sistema indica al generador que rechace en una frase fija cuando los fragmentos no contienen la respuesta.
+- Soporte multilingue limitado a ingles e hindi en los datos y en las consultas evaluadas.
+- Sin tool calling, sin modo de razonamiento y sin capacidades de vision o audio declaradas.
 
 ## Casos de uso
 
-- Consulta educativa sobre artículos concretos: un estudiante pregunta en inglés o hindi por un derecho fundamental y el sistema devuelve el artículo pertinente con el texto citado, lo que permite comprobar la fuente sin abrir el PDF oficial.
-- Localización rápida del artículo aplicable: dado un tema (por ejemplo, enmiendas o competencias legislativas), el índice recupera los fragmentos relevantes y el generador indica qué artículo leer, útil para periodistas o docentes que necesitan la referencia normativa.
-- Evaluación de pipelines RAG legales: el repositorio publica 60 preguntas de evaluación y las respuestas en `data/eval_answers.csv`, de modo que un investigador puede reproducir la comparativa entre BM25, e5, fusión y reranking.
-- Prototipado de asistentes legales con rechazo: el comportamiento de rechazo ante preguntas fuera de tema (5/5 en la evaluación) sirve como plantilla para diseñar asistentes que no inventen respuestas cuando la base documental no cubre la consulta.
-- Despliegue en hardware modesto: el sistema completo se ejecutó en un portátil con RTX 3050 Ti en 4 bits (8,2 s en inglés y 9,7 s en hindi por respuesta), lo que permite demostraciones locales sin GPU de centro de datos.
-- Base para ampliaciones documentales: al estar separados `chunks.jsonl`, `embeddings.safetensors` y `manifest.json`, se puede añadir los anexos o nuevas ediciones manteniendo el mismo formato y reindexando con e5.
+- Buscador ciudadano de articulos: el indice permite localizar el articulo concreto que regula un derecho o procedimiento a partir de una pregunta en ingles o hindi, devolviendo el fragmento con su numero y titulo para lectura directa.
+- Asistente RAG con citas: combinado con Qwen3.5-4B, el indice alimenta respuestas que citan cada frase como [Art. N], adecuado para entornos educativos donde la trazabilidad de la fuente es obligatoria.
+- Herramientas de estudio para opositores y estudiantes de Derecho: el particionado en 628 fragmentos con clausulas permite navegar articulos largos sin cargar la Constitucion completa en el contexto.
+- Evaluacion de RAG legal en idiomas de bajos recursos: el repositorio publica 40 preguntas en ingles, 15 en hindi y 5 fuera de tema, con respuestas en data/eval_answers.csv, lo que sirve como conjunto de referencia para comparar estrategias de recuperacion.
+- Integracion en aplicaciones de consulta institucional: el formato JSONL y safetensors encaja en pipelines que ya usen modelos de la familia e5, sin necesidad de infraestructura de GPU para la fase de recuperacion.
+- Analisis de calidad de fuentes legales: la comparacion articulo a articulo entre la fuente oficial y el dataset del Hub (check.csv) sirve como estudio de caso sobre limpieza de corpus legales.
+- Filtrado de preguntas fuera de dominio: la tasa de rechazo del 1,00 sobre 5 preguntas fuera de tema muestra su uso como primera barrera antes de invocar al generador.
 
 ## Benchmarks y rendimiento
 
-Resultados de recuperación sobre 60 preguntas (40 en inglés, 15 en hindi, 5 fuera de tema):
+Resultados declarados por el autor (no verificados), sobre 60 preguntas propias: 40 en ingles, 15 en hindi y 5 fuera de tema. El indice se evalua con BM25, fusionado y reordenado.
 
-| Búsqueda | Inglés Recall@1 | Inglés Recall@5 | Inglés MRR | Hindi Recall@1 | Hindi Recall@5 | Hindi MRR |
+| Configuracion | Ingles Recall@1 | Ingles Recall@5 | Ingles MRR | Hindi Recall@1 | Hindi Recall@5 | Hindi MRR |
 |---|---|---|---|---|---|---|
 | BM25 | 0,62 (25/40) | 0,90 (36/40) | 0,73 | 0,00 (0/15) | 0,00 (0/15) | 0,00 |
 | e5 | 0,62 (25/40) | 0,85 (34/40) | 0,72 | 0,53 (8/15) | 0,67 (10/15) | 0,61 |
-| e5 y BM25 fusionados | 0,70 (28/40) | 0,85 (34/40) | 0,78 | 0,53 (8/15) | 0,67 (10/15) | 0,61 |
-| Fusionados y reordenados (usado) | 0,78 (31/40) | 0,93 (37/40) | 0,83 | 0,67 (10/15) | 0,73 (11/15) | 0,70 |
+| e5 + BM25 fusionados | 0,70 (28/40) | 0,85 (34/40) | 0,78 | 0,53 (8/15) | 0,67 (10/15) | 0,61 |
+| Fusionados y reordenados (sistema usado) | 0,78 (31/40) | 0,93 (37/40) | 0,83 | 0,67 (10/15) | 0,73 (11/15) | 0,70 |
 
-Resultados de las respuestas:
-
-| Respuestas | Solo citar (BM25) | Este sistema |
+| Respuestas | Solo citas (BM25) | Este sistema |
 |---|---|---|
-| Cita un artículo correcto, inglés | 0,62 (25/40) | 0,85 (34/40) |
-| Cita un artículo correcto, hindi | 0,00 (0/15) | 0,67 (10/15) |
+| Cita un articulo correcto, ingles | 0,62 (25/40) | 0,85 (34/40) |
+| Cita un articulo correcto, hindi | 0,00 (0/15) | 0,67 (10/15) |
 | Rechaza una pregunta fuera de tema | 0,40 (2/5) | 1,00 (5/5) |
 | Rechaza una pregunta real | 0,31 (17/55) | 0,11 (6/55) |
-| Toda afirmación respaldada por el texto citado, comprobado a mano | siempre | abierto: 30 respuestas pendientes de comprobación manual |
-
-Tiempos: mediana de 4,4 s de GPU por respuesta en inglés y 4,7 s en hindi en ZeroGPU (10 preguntas); 8,2 s y 9,7 s en un portátil con RTX 3050 Ti en 4 bits (las 60 preguntas).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el índice (los embeddings ocupan 628 × 384 números, un tamaño despreciable). El generador Qwen3.5-4B se ejecutó en 4 bits en una RTX 3050 Ti, lo que indica que cabe en GPUs de consumo con al menos 4-6 GB de VRAM en esa cuantización.
-- GPU recomendadas: no disponible; el autor solo documenta ZeroGPU (Hugging Face Spaces) y una RTX 3050 Ti.
-- Cabe en GPU de consumo: sí, según la prueba en RTX 3050 Ti en 4 bits.
-- Opciones de despliegue: Hugging Face Spaces con ZeroGPU; el repositorio no documenta vLLM, llama.cpp, Ollama ni TGI, aunque el generador Qwen3.5-4B podría servirse con esas herramientas (no verificado en la información disponible).
-- Latencia y throughput: mediana de 4,4 s (inglés) y 4,7 s (hindi) por respuesta en ZeroGPU; 8,2 s y 9,7 s en RTX 3050 Ti en 4 bits.
+- El indice en si (embeddings.safetensors y chunks.jsonl, con un repositorio de 0,0 GB) cabe en CPU y memoria RAM convencional; la recuperacion densa de 628 fragmentos es trivial en coste.
+- El componente que exige GPU es el generador Qwen/Qwen3.5-4B, con un maximo de 200 tokens nuevos por respuesta. Los requisitos exactos de VRAM no estan detallados en la informacion disponible.
+- Opciones de despliegue: la busqueda vectorial puede ejecutarse con transformers o con cualquier motor que cargue safetensors; BM25 y el cross-encoder requieren bibliotecas de recuperacion adicionales no especificadas.
+- No se declaran latencias ni throughput medidos en la informacion proporcionada.
+- El sistema incluye una demo publica en Spaces (rajpatil1390/samvidhan-saathi), lo que sugiere despliegue en hardware de Hugging Face Spaces, sin especificar el tier.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio es un índice de recuperación específico de la Constitución de la India, no un modelo de lenguaje, y no se han publicado comparativas con otros índices o sistemas RAG legales en la información disponible. La única comparación interna es la de las cuatro configuraciones de búsqueda (BM25, e5, fusión y reranking) recogida en la sección de benchmarks.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (indices de recuperacion legal sobre la Constitucion de la India) ni sus parametros, contexto, rendimiento o licencia. El unico punto de comparacion interno son las cuatro configuraciones de recuperacion evaluadas en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Puede inventar: el generador puede añadir afirmaciones que el artículo citado no respalda o citar un artículo incorrecto. La aplicación muestra siempre el texto citado para permitir la verificación.
-- Faltan enmiendas posteriores a la edición del 10 de septiembre de 2026 y también la jurisprudencia, que en la práctica modifica el significado de muchos artículos (por ejemplo, la doctrina de la estructura básica o la sentencia que anuló el NJAC, cuyos artículos 124A a 124C siguen impresos).
-- Solo cubre artículos y preámbulo: los anexos (listas de materias, idiomas, reglas anti-deserción) no están en el índice, por lo que las preguntas sobre ellos reciben un rechazo o un artículo erróneo.
-- Las preguntas en hindi se buscan contra el texto en inglés, lo que limita la recuperación en ese idioma (Recall@1 de 0,67 frente a 0,78 en inglés).
-- No es asesoramiento legal: el propio autor lo declara educativo y lo desaconseja para decidir casos o cualquier situación donde un error tenga consecuencias.
-- Licencia CC BY 4.0: permite uso comercial con atribución; la estructura procede de la copia del Hub y el autor invoca la sección 52(1)(q)(ii) de la Copyright Act, 1957 para la reproducción de textos legislativos, sin que ello constituya asesoramiento legal.
-- Evaluación incompleta: 30 respuestas quedan pendientes de comprobación manual de que cada afirmación esté respaldada por el texto citado.
-- El repositorio tiene 0 descargas y 0 likes, sin señales de adopción ni mantenimiento más allá de la actualización del 22 de diciembre de 2026.
+- No es asesoramiento legal. El autor lo declara explicitamente: sirve para aprender y localizar articulos, no para decidir casos ni para escenarios donde un error tenga consecuencias.
+- Sesgo de idioma marcado: el rendimiento en hindi es sustancialmente inferior al ingles (Recall@1 de 0,67 frente a 0,78; Recall@5 de 0,73 frente a 0,93). En BM25 puro el hindi cae a cero.
+- Tasa de rechazo erroneo del 11 % (6 de 55 preguntas reales rechazadas), lo que puede frustrar consultas legitimas.
+- El conjunto de evaluacion es pequeno (60 preguntas) y lo han escrito los propios autores; los resultados no estan verificados.
+- Riesgo de alucinacion residual en la respuesta generada: el prompt obliga a responder solo con los cuatro fragmentos entregados y a citar, pero el generador no esta ajustado al dominio legal.
+- Dependencia del texto de la fuente: la edicion corresponde al 10 de septiembre de 2026 y llega hasta la 106 Amendment Act de 2023; cambios posteriores no estan cubiertos.
+- La licencia CC BY 4.0 obliga a atribuir y permite uso comercial, pero procede de la estructura tomada del dataset del Hub; el autor cita el articulo 52(1)(q)(ii) del Copyright Act de 1957, y aclara que esa lectura no es asesoramiento legal.
+- La fecha de actualizacion de la fuente (10 de septiembre de 2026) es posterior a la fecha de consulta del repositorio; conviene verificar la edicion exacta antes de reutilizar el indice.
+- Sin descargas ni likes registrados y con una version v0.1.0: el proyecto es muy reciente y no ha sido validado por terceros.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ai-journey-india/samvidhan-saathi-index
-- Demo (Space): https://huggingface.co/spaces/rajpatil1390/samvidhan-saathi
-- Código del proyecto: https://github.com/bhaveshvinodpatil20/ai-journey/tree/main/06-samvidhan-saathi
-- Dataset de origen: https://huggingface.co/datasets/GSMS-B/constitution-of-india-json
+- Demo en Spaces: https://huggingface.co/spaces/rajpatil1390/samvidhan-saathi
+- Codigo del proyecto: https://github.com/bhaveshvinodpatil20/ai-journey/tree/main/06-samvidhan-saathi
+- Respuestas de evaluacion: https://github.com/bhaveshvinodpatil20/ai-journey/blob/main/06-samvidhan-saathi/data/eval_answers.csv
+- Verificacion de texto oficial frente al dataset: https://github.com/bhaveshvinodpatil20/ai-journey/blob/main/06-samvidhan-saathi/data/check.csv
+- Dataset de estructura: https://huggingface.co/datasets/GSMS-B/constitution-of-india-json
 - Modelo de embeddings: https://huggingface.co/intfloat/multilingual-e5-small
-- Reranker: https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
-- Generador: https://huggingface.co/Qwen/Qwen3.5-4B
-- Texto oficial: https://www.legislative.gov.in/constitution-of-india/
-- Comprobación artículo por artículo: https://github.com/bhaveshvinodpatil20/ai-journey/blob/main/06-samvidhan-saathi/data/check.csv
-- Respuestas de evaluación: https://github.com/bhaveshvinodpatil20/ai-journey/blob/main/06-samvidhan-saathi/data/eval_answers.csv
-- Copyright Act, 1957, capítulo XI: https://copyright.gov.in/Copyright_Act_1957/chapter_xi.html
+- Cross-encoder: https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
+- Modelo generador: https://huggingface.co/Qwen/Qwen3.5-4B
+- Texto oficial de la Constitucion: https://www.legislative.gov.in/constitution-of-india/
+- Copyright Act de 1957: https://copyright.gov.in/Copyright_Act_1957/chapter_xi.html

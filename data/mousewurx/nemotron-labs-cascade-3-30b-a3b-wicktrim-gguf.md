@@ -1,108 +1,109 @@
 # MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF
 
 ## Resumen
-Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF es una colección de archivos GGUF cuantizados del modelo nvidia/Nemotron-Labs-Cascade-3-30B-A3B, un modelo Mixture of Experts (MoE) de 31.577.940.288 parámetros diseñado por NVIDIA para tareas de codificación y agentes. Esta versión concreta ha sido producida por MouseWurX mediante el método WickTrim, cuya motivación es reducir el error de cuantización respecto al modelo original frente a las cuantizaciones estándar de llama.cpp, especialmente en rangos de 14 a 17 GB donde no existen archivos oficiales de llama.cpp.
 
-La relevancia práctica es que permite ejecutar localmente un modelo de razonamiento MoE de clase 30B en GPUs de consumo como las de 16 GB de VRAM (introduciendo el archivo de 14,3 GB), con una pérdida de fidelidad menor que las alternativas públicas de tamaño comparable. Los archivos disponibles cubren rangos de 14,3 GB a 22,6 GB e incluyen tipos de cuantización MXFP4, IQ4_NL y Q5_0.
+Wicked Cascade3 30B A3B GGUF es una cuantización en formato GGUF del modelo Nemotron-Labs-Cascade-3-30B-A3B de NVIDIA, desarrollada por MouseWurX mediante su método WickTrim. Se trata de un modelo de lenguaje MoE (mixture of experts) orientado a generación de texto, programación agéntica y razonamiento multi-paso, con aproximadamente 31.578 millones de parámetros totales y 3.000 millones activos por token. La versión de MouseWurX reduce el peso del modelo original hasta unos 14 GB, permitiendo su ejecución en GPUs de consumo como las de 16 GB de VRAM.
 
-Se trata de un derivado cuantizado, no de un modelo entrenado desde cero: hereda la arquitectura Nemotron H y las capacidades del base model, y añade la metodología WickTrim (mezcla de precisión, imatrix y tipos MXFP4) para minimizar la divergencia respecto al original.
+La propuesta de valor de esta cuantización no es solo el tamaño, sino la fidelidad respecto al modelo original: el autor publica métricas de coincidencia en la predicción del siguiente token frente al modelo completo (por ejemplo, 84,7 % en Wikipedia y 94,2 % en código para el archivo de 14,3 GB, frente a 69,1 % y 87,2 % de la versión estándar de llama.cpp). Está pensada para quienes quieren ejecutar localmente un modelo de NVIDIA para tareas de programación y agentes sin disponer de hardware de centro de datos.
+
+El repositorio incluye múltiples archivos cuantizados (desde 14,3 GB en MXFP4 hasta 22,6 GB en Q5_0) pensados para distintos presupuestos de memoria de GPU. La licencia es OpenMDW-1.1 y el pipeline declarado es text-generation, sin capacidades multimodales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), familia Nemotron H (según tags `nemotron_h`) |
-| Parametros totales | 31.577.940.288 |
-| Parametros activos | 3B (según el sufijo A3B del nombre del modelo) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de ejecucion usa `-c 32768`) |
-| Tipos de cuantizacion | MXFP4 (14,3 / 15,2 / 16,0 / 17,0 / 18,0 GB), IQ4_NL (18,9 GB), Q5_0 (22,6 GB); mezcla de precisión y Q2_0 en el método WickTrim |
+| Arquitectura | MoE (mixture of experts), familia Nemotron_H, basada en transformer; pesos en formato GGUF |
+| Parametros totales | 31.577.940.288 (aproximadamente 31,58 B) |
+| Parametros activos | aproximadamente 3 B (según nomenclatura A3B del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4 (14,3 GB, 15,2 GB, 16,0 GB, 17,0 GB, 18,0 GB), IQ4_NL (18,9 GB), Q5_0 (22,6 GB); cuantización mixta con imatrix |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 (tag `license: other`, `license_name: openmdw-1.1`) |
+| Licencia | OpenMDW-1.1 (campo `license: other`, `license_name: openmdw-1.1`) |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo base es nvidia/Nemotron-Labs-Cascade-3-30B-A3B, etiquetado como familia `nemotron_h`, con arquitectura MoE y aproximadamente 31.577.940.288 parámetros totales, de los cuales activa alrededor de 3B por token (según la nomenclatura A3B). NVIDIA lo presenta como modelo de codificación y agentes. No se han proporcionado en esta información los detalles de entrenamiento del base model (número de tokens, composición del dataset, uso de RLHF/DPO), por lo que no están disponibles.
 
-Sobre el modelo base, MouseWurX aplica WickTrim, un proceso de cuantización que combina imatrix, mezcla de precisión (mixed-precision) y el tipo MXFP4, buscando minimizar el error de predicción de siguiente token respecto al modelo completo. El autor reporta error medio de 0,125 a 14,3 GB y de 0,032 a nivel del archivo Q5_0 de 22,6 GB, frente a 0,572 y 0,040 respectivamente en las cuantizaciones estándar de llama.cpp. Los archivos son solo de texto.
+El modelo base es NVIDIA Nemotron-Labs-Cascade-3-30B-A3B, un transformer de tipo mixture of experts etiquetado como `nemotron_h`. Con 31,58 B de parámetros totales y aproximadamente 3 B activos por token, el diseño busca un equilibrio entre capacidad de razonamiento y coste computacional por token. La cuantización de MouseWurX se ha realizado con WickTrim, una técnica que ajusta cuantizaciones mixtas (MXFP4, IQ4_NL, Q5_0) guiadas por una imatrix, combinando distintos tipos de precisión por capa para minimizar la divergencia respecto al modelo original.
+
+El autor no publica en esta ficha detalles sobre el dataset de entrenamiento, el número de tokens, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones de inferencia como decodificación especulativa propias del modelo original. La principal innovación descrita corresponde al método de cuantización: WickTrim compara la coincidencia de la predicción del siguiente token frente al modelo sin cuantizar sobre WikiText-2 y sobre código C/C++ de llama.cpp, con mejoras de entre 15 y 26 puntos porcentuales respecto a las cuantizaciones estándar de llama.cpp en los tamaños más pequeños.
 
 ## Capacidades
-- Generación de texto y razonamiento en el dominio de codificación y agentes (según la model card y los tags del modelo base).
-- Soporte de agentic coding, es decir, tareas de codificación guiadas por agentes.
-- Conversación multi-turno (tag `conversational`).
-- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`) y ejecutable con llama.cpp (con soporte de `--jinja` en la línea de comandos).
-- Capacidades multilingües: no disponibles.
-- Tool calling, function calling y visión: no disponibles en la información proporcionada.
+
+- Generación de texto en modo conversacional (`pipeline_tag: text-generation`, etiqueta `conversational`).
+- Programación agéntica y asistencia de código (etiqueta `agentic-coding`).
+- Razonamiento multi-paso en tareas de programación y agentes.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
+- Ejecución en llama.cpp gracias al formato GGUF.
+- Capacidad multimodal: no soportada (el autor indica explícitamente "Text Only").
+- Idiomas concretos: no disponibles en la información proporcionada.
 
 ## Casos de uso
-- Asistencia de codificación local: ejecutar en una GPU de 16 GB con el archivo de 14,3 GB, usando llama-server con `--jinja` y contexto de hasta 32.768 tokens, para autocompletado y generación de funciones en el entorno de desarrollo del usuario.
-- Agentes de codificación en pipelines locales: el modelo base está orientado a "agentic coding"; con un contexto de 32K (p. ej. `-c 32768`) puede mantener el estado de tareas multi-paso sin salir de la máquina.
-- Pruebas de evaluación de cuantizaciones: usar los distintos archivos (14,3 GB, 18,9 GB, 22,6 GB) para medir el impacto de la cuantización en tareas de código y comparar la pérdida de calidad frente al modelo original.
-- Despliegue en estaciones de trabajo con GPUs de 24 GB o más: usar el archivo IQ4_NL de 18,9 GB o el Q5_0 de 22,6 GB para obtener calidad casi equivalente al modelo completo (error de 0,037 y 0,032 en Wikipedia, respectivamente).
-- Integración en herramientas basadas en llama.cpp: mediante `llama-server` se expone una API compatible con endpoints, lo que permite conectar editores, asistentes de código o scripts internos.
-- Servicio de chat experimental en local: el modelo es de 3B activos por token, lo que reduce la carga computacional por inferencia, adecuado para probar flujos conversacionales con agentes.
+
+- Asistencia de programación local: con 31,58 B totales y 3 B activos, el modelo se puede ejecutar en una GPU de consumo de 16 GB con el archivo de 14,3 GB, permitiendo autocompletado, revisión de código y generación de funciones sin salir de la máquina.
+- Agentes de codificación autónomos: la orientación agéntica del modelo base permite encadenar pasos de lectura, edición y ejecución en pipelines de desarrollo, siempre que el contexto disponible lo permita.
+- Integración en IDE o editor: al distribuirse en GGUF compatible con llama.cpp, puede conectarse a extensiones que hablan con servidores locales, ofreciendo un asistente sin dependencia de APIs externas.
+- Prototipado y evaluación de cuantizaciones: el repositorio aporta métricas de coincidencia frente al modelo original (84,7 %–92,5 % en Wikipedia según archivo), lo que permite comparar el compromiso tamaño/calidad antes de desplegar.
+- Despliegue en laboratorios académicos con hardware limitado: uso en investigación sobre MoE, agentes o programación que no pueden costear A100/H100 pero necesitan un modelo de 30 B con razonamiento sólido.
+- Estudios de reproducibilidad de cuantización: los archivos WickTrim están diseñados para mantener la fidelidad frente al modelo original, útil para trabajos que comparan salidas de modelos cuantizados con la referencia sin cuantizar.
+- Inferencia en servidores de desarrollo modestos: con el archivo Q5_0 (22,6 GB) se obtiene un 92,5 % de coincidencia en Wikipedia y 97,4 % en código, adecuado para entornos con 24 GB de VRAM (por ejemplo, RTX 3090/4090).
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de fidelidad de cuantización (error medio de predicción de siguiente token frente al modelo original) en texto de Wikipedia y en código:
 
-| Archivo | Tamano (GB) | Error Wikipedia (WickTrim) | Error Wikipedia (llama.cpp estándar) |
-|---|---|---|---|
-| WICK-14GB-R-MXFP4 | 14,3 | 0,125 | 0,572 |
-| WICK-15GB-R-MXFP4 | 15,2 | 0,113 | no disponible |
-| WICK-16GB-R-MXFP4 | 16,0 | 0,098 | no disponible |
-| WICK-17GB-R-MXFP4 | 17,0 | 0,078 | no disponible |
-| WICK-18GB-R-MXFP4 | 18,0 | 0,053 | 0,075 |
-| WICK-19GB-R-IQ4_NL | 18,9 | 0,037 | 0,040 |
-| WICK-23GB-R-Q5_0 | 22,6 | 0,032 | 0,032 |
+El autor publica métricas de coincidencia en la predicción del siguiente token frente al modelo completo (100 % sería copia perfecta). No se publican resultados en benchmarks estándar como MMLU, HumanEval o GSM8K en la información disponible.
 
-Error más bajo indica mayor fidelidad al modelo original. En código, el error reportado va de 0,054 a 14,3 GB hasta 0,012 a 22,6 GB en WickTrim, frente a 0,246 y 0,013 en llama.cpp estándar.
+| Archivo | Tamaño | VRAM del modelo | Wikipedia (WickTrim) | Wikipedia (llama.cpp) | Código (WickTrim) | Código (llama.cpp) |
+|---|---|---|---|---|---|---|
+| 14.3GB-MXFP4 | 14,3 GB | 13,9 GB | 84,7 % | 69,1 % | 94,2 % | 87,2 % |
+| 15.2GB-MXFP4 | 15,2 GB | 14,8 GB | 85,6 % | no disponible | 94,5 % | no disponible |
+| 16.0GB-MXFP4 | 16,0 GB | 15,6 GB | 86,4 % | no disponible | 94,8 % | no disponible |
+| 17.0GB-MXFP4 | 17,0 GB | 16,6 GB | 87,9 % | no disponible | 95,5 % | no disponible |
+| 18.0GB-MXFP4 | 18,0 GB | 17,6 GB | 89,9 % | 88,3 % | 96,2 % | 95,8 % |
+| 18.9GB-IQ4_NL | 18,9 GB | 18,5 GB | 91,9 % | 91,3 % | 97,1 % | 97,0 % |
+| 22.6GB-Q5_0 | 22,6 GB | 22,2 GB | 92,5 % | 92,5 % | 97,4 % | 97,3 % |
 
-No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros).
+Como referencia adicional de error frente al modelo original: en Wikipedia, WickTrim pasa de 0,125 (14 GB) a 0,032 (23 GB); en código, de 0,054 a 0,012. El autor no publica datos de benchmarks estándar ni comparaciones frente a otros modelos de la misma categoría.
 
 ## Requisitos de hardware
-- VRAM estimada: entre 14,3 GB y 22,6 GB solo para pesos, según el archivo; hay que reservar memoria adicional para contexto y caché KV.
-- GPU de 16 GB: recomendada la versión 14,3 GB (la model card indica que es "la de las tarjetas de 16 GB").
-- GPU de 17-18 GB: opciones de 15,2 a 18,0 GB.
-- GPU de 24 GB (p. ej. RTX 3090, RTX 4090): caben los archivos de 18,9 GB (IQ4_NL) y 22,6 GB (Q5_0), con margen para contexto reducido.
-- GPUs de centro de datos (A100, H100): pueden cargar el archivo Q5_0 de 22,6 GB con contexto amplio.
-- Opciones de despliegue: llama.cpp (llama-server) y cualquier aplicación basada en llama.cpp; los archivos usan tipos Q2_0 y MXFP4, por lo que la versión de llama.cpp debe soportar el modelo y esos tipos.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada: entre 13,9 GB (archivo 14,3 GB) y 22,2 GB (archivo 22,6 GB) solo para los pesos, sin contar el espacio adicional para el contexto y la caché KV.
+- GPU recomendadas:
+  - 16 GB de VRAM: archivo 14,3 GB con margen para el chat; el autor lo recomienda explícitamente para tarjetas de 16 GB.
+  - 24 GB de VRAM: archivos 18,0 GB o 18,9 GB (IQ4_NL); con margen ajustado cabe el 22,6 GB Q5_0.
+  - 48 GB o más (A6000, A100 80 GB, H100, RTX A6000): cualquier archivo con contexto amplio.
+- GPUs de consumo compatibles: RTX 4060 Ti/4070/4080/4090, RTX 3090, entre otras, según el tamaño de archivo elegido.
+- Opciones de despliegue: llama.cpp (formato GGUF), servidores compatibles con endpoints de Hugging Face, y cualquier backend GGUF (Ollama, llama-server, LM Studio, entre otros, según disponibilidad general del formato).
+- Latencia y throughput: no disponibles en la información proporcionada. Dado que solo 3 B de parámetros están activos por token, el coste computacional es menor que el de un modelo denso de tamaño similar, pero el autor no publica mediciones.
 
 ## Comparativa con modelos similares
-Comparativa con otros archivos GGUF del mismo modelo base, según los datos de la model card en error de Wikipedia y código a tamaños aproximadamente equivalentes:
 
-| Archivo | Tamano (GB) | Error Wikipedia | Error codigo |
-|---|---|---|---|
-| WickTrim WICK-19GB-R-IQ4_NL | 18,9 | 0,037 | 0,015 |
-| Xylolabs IQ4_NL_M | 18,9 | 0,040 | 0,017 |
-| WickTrim WICK-18GB-R-MXFP4 | 18,0 | 0,053 | 0,024 |
-| Xylolabs IQ4_XS | 17,9 | 0,081 | 0,035 |
-| mradermacher i1 IQ4_XS | 18,0 | 0,118 | 0,054 |
-| WickTrim WICK-17GB-R-MXFP4 | 17,0 | 0,078 | 0,032 |
-| Xylolabs Q3_M | 17,0 | 0,105 | 0,045 |
-| FiskQ MXFP4 | 17,1 | 0,099 | 0,054 |
-| netprojects LayerFit Q2_0_L | 16,0 | 0,158 | 0,055 |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF | 31,58 B totales / ~3 B activos | no disponible | 84,7 %–92,5 % de coincidencia con el original según archivo | OpenMDW-1.1 | GGUF, Hugging Face |
+| nvidia/Nemotron-Labs-Cascade-3-30B-A3B | 31,58 B totales / ~3 B activos | no disponible | Modelo de referencia | OpenMDW-1.1 (presumible, según licencia del derivado) | Pesos originales (no descritos) |
+| Cuantizaciones alternativas en GGUF (Xylolabs, netprojects, FiskQ, mradermacher) | Según fabricante | no disponible | Coincidencia inferior o similar según los gráficos del autor (por ejemplo, Xylolabs 17 GB: error 0,105 vs. 0,078 de WickTrim en Wikipedia) | Variable | Hugging Face |
 
-No hay archivos GSQ-RCO de este modelo conocidos por el autor, por lo que no se puede comparar con esa metodología. ISTA DASLab y Unsloth no tienen archivos de este modelo según la model card.
+La comparación se limita a otros cuantizadores del mismo modelo base; no se dispone de datos para comparar con modelos densos de tamaño similar en benchmarks estándar.
 
 ## Limitaciones y advertencias
-- Solo texto: la model card indica explícitamente que estos archivos no soportan modalidades distintas de texto (sin visión ni audio).
-- Sesgos: no disponibles; son heredados del modelo base en la medida en que la cuantización los conserva.
-- Riesgo de alucinación: no documentado para este derivado; aplican las limitaciones del modelo base.
-- Idiomas: no disponibles.
-- Licencia: OpenMDW-1.1; deben revisarse las condiciones de uso comercial en el enlace de licencia antes de desplegar en producción.
-- Compatibilidad: requiere una versión de llama.cpp que soporte el modelo y los tipos Q2_0 y MXFP4; sin ello no será posible cargar los archivos.
-- Contexto: el ejemplo usa `-c 32768`; si se supera la VRAM disponible debe reducirse el contexto.
-- Tamaño de repositorio de 151,9 GB: requiere espacio en disco considerable si se descargan varios archivos.
+
+- Al ser una cuantización, las respuestas difieren del modelo original; el autor reporta coincidencias del 84,7 %–92,5 % en Wikipedia y 94,2 %–97,4 % en código, lo que implica divergencias reales en algunos tokens.
+- El tamaño total del repositorio es de 151,9 GB; hay que seleccionar un único archivo, no descargar el repositorio completo.
+- No es un lanzamiento oficial de NVIDIA: el autor indica explícitamente que NVIDIA no respalda esta versión.
+- Licencia OpenMDW-1.1: conviene revisar sus términos antes de uso comercial, ya que no es una licencia permisiva como Apache 2.0 o MIT.
+- Idiomas soportados: no disponibles; no se puede asegurar calidad multilingüe.
+- Capacidad multimodal: no; solo texto.
+- Longitud de contexto: no disponible, por lo que no se puede garantizar el uso en tareas que requieran ventanas largas.
+- Sesgos y riesgos de alucinación: no documentados por el autor; el modelo base es de NVIDIA y el derivado hereda las limitaciones del original, pero no se detallan.
+- Métricas de coincidencia no equivalen a benchmarks de calidad: son medidas de fidelidad frente al original y no garantizan rendimiento en tareas específicas.
+- No se publican benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Enlaces
-- Hugging Face del modelo: https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF
-- Modelo base (NVIDIA): https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+
+- Repositorio GGUF en Hugging Face: https://huggingface.co/MouseWurX/Nemotron-Labs-Cascade-3-30B-A3B-WickTrim-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Informe técnico WickTrim: https://huggingface.co/spaces/MouseWurX/WickTrim-paper
-- Repositorio de código: https://github.com/MouseWurX/WickTrim
-- Perfil del autor: https://huggingface.co/MouseWurX
+- Informe técnico (Space): https://huggingface.co/spaces/MouseWurX/WickTrim-paper
+- Código WickTrim: https://github.com/MouseWurX/WickTrim
+- Autor en Hugging Face: https://huggingface.co/MouseWurX
 - Vídeo explicativo: https://www.youtube.com/watch?v=_x4YjVZVz5Q
-- Xylolabs GGUF: https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
-- mradermacher i1-GGUF: https://huggingface.co/mradermacher/Nemotron-Labs-Cascade-3-30B-A3B-i1-GGUF
-- FiskQ GGUF: https://huggingface.co/0xref/Nemotron-Labs-Cascade-3-30B-A3B-FiskQ-GGUF
-- netprojects GGUF: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
+- Paper Lightwell: https://huggingface.co/spaces/MouseWurX/Lightwell-paper

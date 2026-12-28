@@ -2,84 +2,91 @@
 
 ## Resumen
 
-AXERA-TECH/A256S-Community-Hub es un repositorio publicado en Hugging Face por AXERA-TECH el 25 de diciembre de 2026 bajo licencia BSD-3-Clause. Por su identificador y por la ausencia de tarjeta de modelo (la model card se limita a la declaración de licencia), no se trata de un modelo de lenguaje con pesos publicados, sino de un espacio o hub comunitario asociado al chip AX256S de Axera, orientado a recursos de despliegue en ese SoC.
+AXERA-TECH/A256S-Community-Hub es un repositorio de Hugging Face que no contiene un modelo de IA, sino un archivador de documentación y recursos para el SoC A256S / A256S Kit de AXERA (爱芯元智). Incluye material de hardware (especificaciones, esquemáticos de la placa de desarrollo, definiciones de interfaces, estructura y disipación) y de software (imágenes de sistema, BSP, SDK, drivers y utilidades).
 
-La información disponible no permite confirmar arquitectura, número de parámetros, ventana de contexto ni formato de pesos, ya que el repositorio no incluye model card técnica ni metadatos de pipeline. Tampoco consta ningún dato de descargas ni de interacciones en el momento de la consulta, lo que sugiere un recurso recién creado o de uso interno para la comunidad.
+El propósito es facilitar a los desarrolladores el acceso en un único lugar a la documentación del SoC y a las herramientas necesarias para implantar modelos de IA en el borde (edge AI). No es un modelo entrenado ni generativo: no tiene pesos propios, arquitectura neural, parámetros, contexto ni capacidades lingüísticas. Tiene un tamaño de repositorio de 0,2 GB y 152 descargas en el momento de redactar esta ficha.
 
-Su relevancia radica en que documenta recursos comunitarios para un acelerador de IA en el borde (edge), un nicho donde la información sobre herramientas de conversión, cuantización y ejecución es escasa. Cualquier evaluación técnica de este repositorio debe hacerse consultando directamente su contenido en Hugging Face, ya que la ficha no puede completarse con los datos disponibles.
+Su relevancia radica en que actúa como punto de entrada oficial para el ecosistema de AXERA: enlaza la página del producto, la documentación online del kit, la cadena de compilación y cuantización Pulsar2 9.0, el repositorio de modelos adaptados (LLM, VLM, voz y visión) y los proyectos de GitHub. Como ficha de "modelo", la mayor parte de los campos técnicos queda "no disponible".
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | No aplica: repositorio de documentación y recursos, no un modelo neural |
+| Parametros totales | No aplica / no disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible / no aplica |
+| Tipos de cuantizacion | No disponible (el repositorio enlaza la herramienta de cuantización Pulsar2 9.0 para A256S) |
+| Idiomas soportados | No disponibles |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | no disponible |
+| Formato de pesos | No aplica (no hay pesos); tamaño de repositorio 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre arquitectura, datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO. La única información técnica presente en el repositorio es la declaración de licencia (BSD-3-Clause) en el frontmatter de la model card.
+No hay arquitectura ni proceso de entrenamiento asociado: el repositorio no aloja un modelo de IA. Su contenido previsto se divide en dos directorios, `hardware/` y `software/`, con documentación del chasis y esquemáticos, e imágenes de sistema, BSP/SDK, drivers y paquetes de utilidades para el SoC A256S y el kit A256S Kit.
 
-El identificador del repositorio apunta a un hub comunitario vinculado al AX256S de Axera, un SoC de visión e inteligencia artificial en el borde. No obstante, no hay en la información proporcionada detalles sobre qué modelos contiene, cómo se convierten o qué herramienta de ejecución (por ejemplo, un SDK propietario o un runtime tipo Pulsar) se emplea.
+El elemento técnico relacionado que sí referencia es Pulsar2 9.0, la cadena de compilación y cuantización de modelos de AXERA, que se utiliza para preparar modelos (LLM, VLM, voz, visión) de modo que puedan ejecutarse en el NPU del A256S. Número de tokens, composición del dataset, RLHF/DPO e innovaciones de entrenamiento: no disponibles.
 
 ## Capacidades
 
-- No se han documentado capacidades de generación de texto, razonamiento, código, matemáticas o visión en la información disponible.
-- No consta soporte de tool calling ni de function calling.
-- No consta soporte de agentes ni de razonamiento multi-paso.
-- No se han declarado capacidades multilingües ni idiomas soportados.
-- No consta ninguna capacidad especial (modo de pensamiento, audio, visión u otras).
+- Archivado y publicación de documentación de hardware del A256S / A256S Kit (especificaciones, esquemáticos, interfaces, estructura y disipación).
+- Distribución de imágenes de sistema, BSP/SDK, drivers y utilidades.
+- Punto de enlace a la documentación oficial de inicio rápido y configuración del sistema.
+- Acceso a la cadena de compilación y cuantización Pulsar2 9.0 para preparar modelos para el NPU.
+- Índice de modelos previamente adaptados a AXERA (LLM, VLM, voz y visión).
+- Enlaces a repositorios de GitHub con frameworks de inferencia, herramientas de gestión y proyectos de ejemplo.
+- Instrucción de descarga mediante Hugging Face CLI (`hf download AXERA-TECH/<repo-name> --local-dir ...`).
+- No incluye capacidades de generación de texto, razonamiento, código, tool calling, agentes, visión ni audio: no es un modelo.
 
 ## Casos de uso
 
-- Integración de modelos de visión en el SoC AX256S: el repositorio se presenta como un hub comunitario, por lo que cabría esperar ejemplos de conversión y ejecución de modelos en este acelerador, con la ventaja de la inferencia en el borde sin dependencia de la nube.
-- Documentación de flujos de cuantización para edge: si el hub incluye scripts o utilidades, serviría para convertir pesos desde safetensors u ONNX a formatos ejecutables por el SDK de Axera.
-- Despliegue en cámaras y dispositivos de vigilancia: el chip AX256S está orientado a visión embebida, de modo que los recursos del hub podrían emplearse en detección de objetos o segmentación sobre vídeo.
-- Prototipado comunitario: investigadores y desarrolladores pueden usar el hub como punto de partida para publicar sus propias conversiones, pesos y recetas de inferencia para esta plataforma.
-- Evaluación de licenciamiento y reproducibilidad: al estar bajo BSD-3-Clause, el repositorio puede servir como referencia para proyectos industriales que necesiten un término de licencia software permisivo.
-- Comparativa de runtimes de inferencia en edge: si el hub documenta tiempos de ejecución o configuración de memoria, permitiría comparar el rendimiento del AX256S con alternativas como Jetson o los NPU de Rockchip.
-- Integración en pipelines de CI para validar exportaciones: un repo comunitario con scripts de conversión puede encajar en tests automáticos que comprueben que los modelos se exportan correctamente para este SoC.
+- Puesta en marcha del kit A256S: un desarrollador accede al directorio `hardware/` y a la documentación online para localizar los esquemáticos, las definiciones de interfaces y la guía de configuración del sistema, evitando la búsqueda dispersa de documentación.
+- Preparación del entorno de inferencia en el NPU: tras descargar el BSP/SDK y las imágenes de sistema del directorio `software/`, el usuario enlaza con Pulsar2 9.0 para compilar y cuantizar modelos destinados a Edge AI.
+- Selección de modelos adaptados: el repositorio apunta a huggingface.co/AXERA-TECH, donde pueden localizarse LLM, VLM, modelos de voz y visión ya portados al hardware, lo que ahorra trabajo de portabilidad.
+- Evaluación de requisitos térmicos y de espacio: el material de estructura y disipación del directorio `hardware/` sirve para estimar el consumo y el diseño mecánico en integraciones empotradas.
+- Integración en pipelines de construcción de firmware: las herramientas y ejemplos de github.com/AXERA-TECH pueden incorporarse como referencia para automatizar la generación de imágenes de sistema y la compilación de drivers.
+- Referencia de licencia y cumplimiento: al declarar BSD-3-Clause, el repositorio simplifica la auditoría legal de la documentación y los ejemplos redistribuidos en productos derivados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene un modelo evaluable; cualquier rendimiento del NPU del A256S debe consultarse en la documentación oficial enlazada.
 
 ## Requisitos de hardware
 
-- VRAM/uso de memoria para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo (RTX 4090, etc.): no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI u otras): no disponible; el identificador apunta al SoC AX256S de Axera, pero no hay documentación de runtime en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- No requiere GPU: no hay inferencia de modelo propio en el repositorio.
+- Para la lectura y el almacenamiento: 0,2 GB de espacio en disco para los recursos descargados.
+- Para la cadena de compilación y cuantización Pulsar2 9.0: no disponible.
+- Para ejecución de los modelos adaptados en el dispositivo: hardware AXERA A256S / A256S Kit con su NPU.
+- Opciones de despliegue del repositorio: descarga con Hugging Face CLI (`hf download`); para los modelos enlazados, las instrucciones y formatos corresponden a los repositorios de AXERA, no disponibles en la información proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Repositorio / plataforma | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AXERA-TECH/A256S-Community-Hub | Hub comunitario para SoC AX256S (según identificador) | no disponible | no disponible | BSD-3-Clause | Hugging Face, 0 descargas |
-| Repositorios de reference-models de NVIDIA Jetson | Recursos de despliegue en edge | no aplica | no aplica | variable según repositorio | NVIDIA GitHub |
-| Modelos para NPU de Rockchip (rknn-toolkit2) | Modelos y utilidades de conversión a RKNN | no aplica | no aplica | Apache-2.0 / variable | GitHub y Hugging Face |
+| Criterio | A256S-Community-Hub | Modelos / repositorios comparables |
+|---|---|---|
+| Tipo | Repositorio de documentación y BSP para SoC | No disponible |
+| Parametros | No aplica | No disponible |
+| Contexto | No disponible | No disponible |
+| Rendimiento | No aplica | No disponible |
+| Licencia | BSD-3-Clause | No disponible |
+| Disponibilidad | Hugging Face, 152 descargas, 0,2 GB | No disponible |
 
-La comparativa se establece por categoría (repositorios de despliegue en aceleradores edge), no por tamano o capacidad de modelo, dado que la información disponible no describe ningún modelo concreto. Los datos de los repositorios comparados son de referencia general y no proceden de la búsqueda proporcionada.
+No hay modelos comparables identificados en la información proporcionada: la categoría de este artefacto es la de repositorio de recursos de hardware, no la de modelo de IA.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card técnica: no se describen arquitectura, datos de entrenamiento, licencia de los pesos (solo la del repositorio) ni limitaciones cognitivas.
-- Posibles sesgos y riesgo de alucinación no evaluables, ya que no figura qué modelo o modelos contiene el hub.
-- Limitaciones de contexto e idioma desconocidas.
-- Aunque la licencia del repositorio es BSD-3-Clause, los modelos contenidos podrían tener licencias propias distintas; conviene verificar cada archivo y su LICENSE antes de uso comercial.
-- El hardware objetivo (AX256S) implica restricciones de memoria y precisión que pueden degradar la calidad frente a ejecuciones en GPU o CPU; no hay cifras que lo cuantifiquen.
-- Repositorio con 0 descargas y 0 interacciones en el momento de la consulta: puede tratarse de un recurso recién publicado, experimental o de uso interno.
-- No confirmado el pipeline de inferencia; la ausencia de metadatos de pipeline impide saber si Hugging Face lo reconoce como modelo.
+- El repositorio no contiene un modelo de IA; no debe citarse como modelo, arquitectura, parámetro o benchmark.
+- La model card está en chino y no ofrece especificaciones técnicas del contenido más allá de la estructura de directorios.
+- Los campos de parámetros, contexto, idiomas, cuantización y capacidades quedan como no disponibles.
+- La licencia BSD-3-Clause afecta al repositorio; las licencias de los modelos y binarios enlazados (Pulsar2, BSP/SDK, modelos de AXERA) deben verificarse por separado antes de un uso comercial.
+- Los contenidos son referencias enlazadas; la sincronización y la vigencia de los directorios `hardware/` y `software/` no están garantizadas en la información disponible.
+- Repositorio recién creado (25 de diciembre de 2026) con 2 likes y 152 descargas: su cobertura documental puede estar todavía incompleta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AXERA-TECH/A256S-Community-Hub
-- Cuenta del autor: https://huggingface.co/AXERA-TECH
-- Sitio de Axera (no verificado en la búsqueda): https://www.axera-tech.com
-- Texto de la licencia BSD-3-Clause: https://opensource.org/license/bsd-3-clause
+- Repositorio: https://huggingface.co/AXERA-TECH/A256S-Community-Hub
+- Página oficial del producto A256S: https://www.axera-tech.com/zh-hans/product/3296.html
+- Documentación online del A256S Kit: https://a256s.readthedocs.io/zh-cn/latest/01_overview/overview.html
+- Cadena de herramientas NPU Pulsar2 9.0: https://huggingface.co/AXERA-TECH/Pulsar2/tree/main/9.0
+- Biblioteca de modelos de AXERA en Hugging Face: https://huggingface.co/AXERA-TECH
+- Organización en GitHub: https://github.com/AXERA-TECH

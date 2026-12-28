@@ -1,104 +1,87 @@
 # chanind-goodfire/bsf-llama-3.1-8b
 
 ## Resumen
+`chanind-goodfire/bsf-llama-3.1-8b` no es un modelo generativo, sino una colección de block-sparse featurizers (BSF), es decir, sparse autoencoders con estructura de bloques entrenados sobre el residual stream de `meta-llama/Llama-3.1-8B` para tareas de interpretabilidad mecanística. Los publica el usuario `chanind-goodfire` en Hugging Face, con la librería `saelens` y compatibilidad desde la versión 6.61.0 de SAELens.
 
-El repositorio `chanind-goodfire/bsf-llama-3.1-8b`, publicado por el usuario chanind-goodfire, no contiene un modelo de lenguaje generativo al uso, sino una coleccion de block-sparse featurizers (BSF, tambien descritos como sparse autoencoders con estructura en bloques) entrenados sobre el residual stream del modelo `meta-llama/Llama-3.1-8B`. Su proposito es la interpretabilidad mecanistica: descomponer las activaciones internas de Llama 3.1 8B en caracteristicas dispersas y legibles que permiten analizar que representaciones internas se activan ante un determinado texto.
+El recurso resuelve el problema de extraer representaciones dispersas y estructuradas (bloques de latentes activados conjuntamente) en puntos intermedios del transformer de Llama 3.1 8B: capas 2, 8, 16 y 23, en los hook points `hook_resid_post`. Cada variante se parametriza por número de bloques (16 384, 32 768 o 65 536), tamaño de bloque (4, 8 o 12 latentes) y nivel de dispersión (L0 de 8 o 32 bloques), lo que da un espacio de búsqueda amplio para estudios de features y circuitos.
 
-Los featurizers se distribuyen como decenas de variantes entrenadas en cuatro capas del backbone (capas 2, 8, 16 y 23), con distintos tamanos de diccionario (16k, 32k y 65k bloques), tamanos de bloque (4, 8 y 12 latentes por bloque) y niveles de dispersion (L0 objetivo de 8 y 32 bloques). La libreria de carga es SAELens, y el repositorio ocupa 429,6 GB, lo que refleja el elevado numero de checkpoints incluidos.
-
-Es relevante ahora porque la interpretabilidad de modelos abiertos de 8B parametros se ha convertido en una linea de trabajo activa, y este tipo de diccionarios de caracteristicas bloque-dispersas permiten estudiar representaciones internas con un coste computacional menor que los sparse autoencoders clasicos al agrupar latentes en bloques. El modelo base subyacente es Llama 3.1 8B, con 8.030 millones de parametros, arquitectura transformer densa y ventana de contexto de 128.000 tokens.
+Es relevante ahora porque la interpretabilidad de modelos abiertos de 8B parámetros se ha convertido en una línea activa de investigación, y disponer de 40 configuraciones BSF preentrenadas con métricas de reconstrucción (FVU, dCE, bloques muertos e inertes) publicadas permite comparar directamente el compromiso entre dispersión, tamaño de bloque y fidelidad de reconstrucción sin reentrenar desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sparse autoencoder con estructura en bloques (block-sparse featurizer) entrenado sobre el residual stream de Llama 3.1 8B (transformer denso); activacion JumpReLU |
-| Parametros totales | Hasta 393.216 latentes por checkpoint (depende de la variante: de 65.536 a 393.216 latentes); el modelo base sobre el que se entrena es Llama 3.1 8B con 8.030 millones de parametros |
+| Arquitectura | Block-sparse featurizer (sparse autoencoder con estructura de bloques) |
+| Parametros totales | No disponible como cifra; el repo ocupa 429,6 GB y alberga 40 configuraciones distintas |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica al featurizer; el modelo base Llama 3.1 8B soporta 128.000 tokens |
+| Longitud de contexto | No disponible (el modelo base Llama 3.1 8B tiene 128 000 tokens, pero la ficha no lo documenta) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (heredados del modelo base Llama 3.1 8B, no declarados en la model card) |
-| Licencia | No disponible |
-| Formato de pesos | Pesos de SAELens (libreria `sae_lens`); no se especifica el formato de fichero concreto (safetensors/GGUF no indicado) |
-
-Adicionalmente, la model card documenta por variante: capa (`layer`), punto de hook (`blocks.N.hook_resid_post`), numero de bloques, tamano de bloque, latentes totales, L0 de bloques, L0 de latentes, FVU, dCE en nats y numero de latentes muertos e inertes.
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible (el campo de licencia no figura en los metadatos; el modelo base Llama 3.1 8B tiene licencia Llama 3.1 Community) |
+| Formato de pesos | Pesos compatibles con `sae_lens` (formato interno de SAELens; el detector no reporta safetensors/GGUF) |
 
 ## Arquitectura y entrenamiento
+Cada BSF es un sparse autoencoder con activaciones agrupadas en bloques de tamaño 4, 8 o 12 latentes, entrenado sobre activaciones del residual stream en `blocks.{2,8,16,23}.hook_resid_post` de Llama 3.1 8B. La nomenclatura de cada carpeta indica la capa, el número de bloques totales (`blocks_16k`, `blocks_32k`, `blocks_65k`), el tamaño de bloque (`size_4`, `size_8`, `size_12`) y el número esperado de bloques activos por token (`l0_8`, `l0_32`). El número de latentes totales es el producto de bloques por tamaño de bloque, de 65 536 hasta 393 216 latentes.
 
-Cada checkpoint es un block-sparse featurizer con activacion JumpReLU entrenado sobre el residual stream (`hook_resid_post`) de una capa concreta de Llama 3.1 8B. La estructura en bloques agrupa latentes en conjuntos de tamano 4, 8 o 12, y el parametro L0 controla cuantos bloques (y por tanto cuantos latentes) se activan por token: con L0 = 8 y tamano de bloque 4 se activan aproximadamente 31,9 latentes por token, mientras que con L0 = 32 y tamano 12 se alcanzan en torno a 383,4 latentes activos por token.
-
-La model card reporta metricas de reconstruccion y calidad por variante. Los mejores valores de FVU aparecen en la capa 2 con diccionarios grandes: 0,101 (dCE 0,024 nats) para `layer_2/blocks_32k_size_12/l0_32` y 0,120 (dCE 0,028 nats) para `layer_2/blocks_16k_size_12/l0_32`. En la capa 16 las variantes de mayor tamano (`blocks_65k`) muestran un numero elevado de latentes muertos e inertes (hasta 13.846, con 12.524 muertos en `layer_16/blocks_65k_size_4/l0_8`), lo que indica que esas configuraciones no convergen satisfactoriamente con el presupuesto de datos o entrenamiento empleado. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de regularizacion o ajuste adicionales.
+La model card publica métricas de reconstrucción y salud de features por configuración: FVU (fracción de varianza no explicada), dCE (cambio en cross-entropy en nats) y recuento de bloques muertos e inertes. Por ejemplo, `layer_2/blocks_16k_size_4/l0_8` alcanza FVU 0,212 y dCE 0,089 nats con 13 bloques muertos y 28 inertes, mientras que `layer_2/blocks_32k_size_12/l0_32` llega a FVU 0,101 y dCE 0,024 nats con 65 bloques muertos y 102 inertes. En capas más profundas la salud empeora: `layer_16/blocks_65k_size_4/l0_8` registra 12 524 bloques muertos y 13 846 inertes. No se documentan detalles del dataset de entrenamiento, el número de tokens vistos ni el esquema de entrenamiento (sin evidencia de RLHF/DPO, que no aplica a este tipo de artefacto).
 
 ## Capacidades
-
-- Extraccion de caracteristicas dispersas sobre el residual stream de Llama 3.1 8B en las capas 2, 8, 16 y 23.
-- Reconstruccion y descomposicion de activaciones: el featurizer mapea activaciones del modelo a una representacion en bloques y las reconstruye, con metricas de FVU y dCE reportadas por variante.
-- Control fino de la dispersion: variantes con L0 de 8 y 32 bloques para ajustar el equilibrio entre interpretabilidad y fidelidad de reconstruccion.
-- Escalado del diccionario: opciones de 16k, 32k y 65k bloques, y de 4, 8 y 12 latentes por bloque (de 65.536 a 393.216 latentes totales).
-- Analisis de latentes muertos e inertes, util para diagnosticar variantes problematicas (por ejemplo, las de la capa 16 con blocks_65k).
-- Integracion con SAELens mediante `SAE.from_pretrained`, requiriendo la version con soporte de block-sparse featurizer (PR abierto en el repositorio de SAELens).
-- No ofrece generacion de texto, tool calling, capacidades de agente, vision ni audio: es un artefacto de interpretabilidad, no un modelo generativo.
+- Extracción de features interpretables en el residual stream de Llama 3.1 8B en cuatro capas (2, 8, 16 y 23).
+- Activaciones dispersas a nivel de bloque: se activan bloques completos de 4, 8 o 12 latentes por token, con L0 medido entre 7,97 y 32,10 bloques.
+- Reconstrucción de la activación del transformer con FVU tan bajo como 0,101 y dCE tan bajo como 0,024 nats en las configuraciones más grandes de la capa 2.
+- Soporte nativo en `sae_lens` mediante `SAE.from_pretrained("chanind-goodfire/bsf-llama-3.1-8b", "<carpeta>")`, requiriendo SAELens 6.61.0 o superior.
+- Diagnóstico de salud de features integrado (recuentos de bloques muertos e inertes por configuración).
+- No es un modelo de generación de texto: no ofrece tool calling, agentes, visión, audio ni capacidades multilingües propias.
 
 ## Casos de uso
-
-- Investigacion de interpretabilidad mecanistica en Llama 3.1 8B: entrenar y analizar diccionarios de caracteristicas bloque-dispersas sobre cuatro capas para localizar representaciones asociadas a conceptos, sintaxis o hechos concretos.
-- Analisis de circuitos y atribucion: usar las features activas por token para estudiar como fluye la informacion entre las capas 2, 8, 16 y 23 durante la generacion.
-- Deteccion de caracteristicas asociadas a seguridad y sesgo: identificar latentes que se activan con contenido sensible o toxico y supervisar su comportamiento en prompts concretos.
-- Comparativa de arquitecturas de diccionarios: las distintas combinaciones de bloques, tamano de bloque y L0 permiten evaluar empiricamente la relacion entre dispersion, FVU y dCE (por ejemplo, el mejor FVU de 0,101 en la capa 2 frente a 0,413 en la capa 8 con la misma configuracion).
-- Diagnostico de salud de diccionarios: el recuento de latentes muertos e inertes documentado por variante permite seleccionar configuraciones utilizables en produccion de analisis (por ejemplo, descartar las configuraciones `blocks_65k` de la capa 16 con miles de latentes muertos).
-- Educacion y docencia: servir como ejemplo practico de carga y uso de sparse autoencoders con SAELens para explicar tecnicas de interpretabilidad a estudiantes de machine learning.
-- Auditoria de modelos base antes de su despliegue: analizar que representaciones internas del modelo base podrian responder a prompts maliciosos o a dominios concretos, informando decisiones de filtrado y mitigacion.
+- Análisis de features en capa temprana: usar `layer_2/blocks_32k_size_12/l0_32` (FVU 0,101, dCE 0,024) como diccionario de alta fidelidad para estudiar cómo se codifican los tokens en las primeras capas del transformer.
+- Monitorización de alucinaciones y comportamientos indeseados: los BSF de capa 23, cerca de la salida, permiten anotar activaciones con features interpretables y correlacionarlas con respuestas incorrectas en tareas de evaluación.
+- Estudio de circuitos y atribución: con L0 de solo 8 o 32 bloques por token, el trazado de features entre capas es computacionalmente más barato que con SAEs de neuronas independientes, lo que facilita construir grafos de atribución.
+- Comparación metodológica de sparse autoencoders: las 40 configuraciones permiten medir el efecto del tamaño de bloque (4 vs 8 vs 12) y del número de bloques (16k vs 32k vs 65k) sobre FVU, dCE y mortalidad de features bajo un mismo pipeline de entrenamiento.
+- Detección de features muertas e inertes como control de calidad: los recuentos publicados (desde 3 hasta 12 524 bloques muertos) sirven para fijar umbrales de aceptación en la formación de nuevos SAE/BSF en proyectos de interpretabilidad.
+- Ingeniería de steering en steering vector studies: al disponer de features agrupadas en bloques de 4 a 12 latentes, resulta viable intervenir bloques concretos y medir el efecto en la salida de Llama 3.1 8B sin afectar a latentes aislados.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la informacion disponible. Las únicas métricas publicadas son de reconstrucción del propio sparse autoencoder, recogidas en la tabla siguiente (extracto representativo de capas 2 y 16):
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card informa de metricas de reconstruccion propias (FVU, dCE, latentes muertos e inertes) por el repositorio, de las que se incluye una muestra representativa:
-
-| Variante | Capa | Bloques | Tamano de bloque | Latentes | L0 bloques | L0 latentes | FVU | dCE (nats) | Muertos | Inertes |
+| Configuracion | Capa | Bloques | Tam. bloque | Latentes | L0 bloques | L0 latentes | FVU | dCE (nats) | Muertos | Inertes |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `layer_2/blocks_16k_size_4/l0_8` | 2 | 16.384 | 4 | 65.536 | 7,98 | 31,9 | 0,212 | 0,089 | 13 | 28 |
-| `layer_2/blocks_16k_size_12/l0_32` | 2 | 16.384 | 12 | 196.608 | 31,95 | 383,4 | 0,120 | 0,028 | 11 | 19 |
-| `layer_2/blocks_32k_size_12/l0_32` | 2 | 32.768 | 12 | 393.216 | 31,96 | 383,5 | 0,101 | 0,024 | 65 | 102 |
-| `layer_8/blocks_16k_size_4/l0_8` | 8 | 16.384 | 4 | 65.536 | 7,98 | 31,9 | 0,413 | 0,372 | 3 | 5 |
-| `layer_16/blocks_16k_size_4/l0_8` | 16 | 16.384 | 4 | 65.536 | 8,00 | 32,0 | 0,361 | 0,391 | 65 | 72 |
-| `layer_16/blocks_65k_size_4/l0_8` | 16 | 65.536 | 4 | 262.144 | 8,02 | 32,1 | 0,328 | 0,312 | 12.524 | 13.846 |
-| `layer_23/blocks_16k_size_4/l0_32` | 23 | 16.384 | 4 | 65.536 | 32,02 | 128,1 | 0,222 | 0,221 | 40 | 82 |
+| `layer_2/blocks_16k_size_4/l0_8` | 2 | 16 384 | 4 | 65 536 | 7,98 | 31,9 | 0,212 | 0,089 | 13 | 28 |
+| `layer_2/blocks_32k_size_12/l0_32` | 2 | 32 768 | 12 | 393 216 | 31,96 | 383,5 | 0,101 | 0,024 | 65 | 102 |
+| `layer_8/blocks_32k_size_12/l0_32` | 8 | 32 768 | 12 | 393 216 | 31,98 | 383,7 | 0,216 | 0,037 | 16 | 35 |
+| `layer_16/blocks_32k_size_12/l0_32` | 16 | 32 768 | 12 | 393 216 | 32,04 | 384,5 | 0,168 | 0,059 | 752 | 885 |
+| `layer_16/blocks_65k_size_4/l0_8` | 16 | 65 536 | 4 | 262 144 | 8,02 | 32,1 | 0,328 | 0,312 | 12 524 | 13 846 |
 
 ## Requisitos de hardware
-
-- Los featurizers son matrices de pesos cuyo tamano depende de la variante; el repositorio completo ocupa 429,6 GB, pero un checkpoint individual es sustancialmente menor. No se proporcionan cifras exactas de VRAM por checkpoint en la informacion disponible.
-- VRAM estimada: no disponible de forma explicita. Como orientacion, un diccionario de 393.216 latentes almacenado en float32 o float16 supone gigabytes por checkpoint; se recomienda cargar una unica variante y consultar el tamano del subdirectorio concreto en Hugging Face.
-- GPU recomendadas: no disponibles. Para el analisis de activaciones sera necesario ejecutar el modelo base Llama 3.1 8B (alrededor de 16 GB en fp16), por lo que se requiere como minimo una GPU de 24 GB (RTX 4090, RTX A5000) o superior (A100, H100) si se procesan lotes grandes de texto.
-- Cabe en GPU de consumo (por ejemplo, RTX 4090 de 24 GB) para el modelo base en fp16, siempre que se utilice una unica variante del featurizer y se gestione la memoria de activaciones.
-- Opciones de despliegue: carga mediante SAELens (`SAE.from_pretrained`) con la rama que incluye el soporte de block-sparse featurizers (PR 844 de SAELens). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
+- VRAM estimada para inferencia: no disponible en la ficha; depende de la configuración seleccionada. El repositorio completo ocupa 429,6 GB, por lo que no es viable cargarlo entero en una GPU consumer.
+- Los diccionarios mayores (393 216 latentes, por ejemplo `blocks_32k_size_12`) requieren mucha más memoria que los de 65 536 latentes (`blocks_16k_size_4`); se recomienda descargar y cargar una única variante con `SAE.from_pretrained(ruta_repo, "carpeta")`.
+- GPU recomendadas: no especificadas por el autor. La carga de una única variante grande con el modelo base Llama 3.1 8B en paralelo exige GPUs de datacenter (A100/H100) para trabajo fluido; las variantes pequeñas pueden razonablemente ejecutarse en RTX 4090 o A6000.
+- Cabeza en GPU consumer: no confirmado por el autor; probablemente sí para configuraciones `blocks_16k_size_4` analizando activaciones por lotes pequeños.
+- Opciones de despliegue: no es un modelo de inferencia de texto; el pipeline estándar es `sae_lens` (>= 6.61.0) junto con `HuggingFaceTB/SmolLM`-style hooks sobre Llama 3.1 8B. vLLM, llama.cpp, Ollama o TGI no aplican.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos sobre otros repositorios de block-sparse featurizers para Llama 3.1 8B ni sobre sparse autoencoders comparables. A continuacion se ofrece una comparativa estructural con los sparse autoencoders clasicos, que es la categoria de artefactos mas cercana, indicando donde hay informacion y donde no.
+| Modelo | Base | Tipo | Configuraciones | Métricas publicadas | Licencia | Disponible en HF |
+|---|---|---|---|---|---|---|
+| `chanind-goodfire/bsf-llama-3.1-8b` | Llama 3.1 8B | BSF (SAE con bloques) | 40 | FVU, dCE, muertos, inertes | No disponible | Sí |
+| SAEs de Llama 3.1 8B en `sae_lens` / Goodfire | Llama 3.1 8B | SAE estándar | No disponible | Varía por release | Varía | Sí |
+| Matryoshka SAEs (publicaciones de Bricken et al.) | Varios | SAE anidado | No disponible | FVU, dCE | Varía | Parcial |
 
-| Aspecto | Este repositorio (BSF, Llama 3.1 8B) | Sparse autoencoders clasicos (referencia generica) |
-|---|---|---|
-| Capas cubiertas | 2, 8, 16 y 23 | Variable segun repositorio; no disponible |
-| Estructura | Bloques de 4, 8 o 12 latentes con JumpReLU | Latentes individuales, tipicamente ReLU o JumpReLU |
-| Tamano de diccionario | 65.536 a 393.216 latentes | Variable; no disponible |
-| Metricas reportadas | FVU, dCE, latentes muertos e inertes | Habitualmente FVU y L0; no disponible de forma comparativa |
-| Licencia | No disponible | Variable; no disponible |
-| Libreria | SAELens (con soporte en PR) | SAELens u otras; no disponible |
+No se dispone de cifras detalladas de los modelos alternativos en la información proporcionada para una comparación numérica rigurosa; la ventaja documentada de esta colección es la estructura en bloques y el conjunto amplio de configuraciones con métricas homogéneas.
 
 ## Limitaciones y advertencias
-
-- Artefacto de interpretabilidad, no un modelo generativo: no debe usarse para generacion de texto, codigo ni atencion al cliente; su funcion es el analisis de activaciones internas.
-- Dependencia de una rama no publicada de SAELens: la carga requiere el PR 844 abierto en SAELens, lo que introduce riesgo de cambios de API y de incompatibilidad hasta que se publique.
-- Variantes con degradacion clara: las configuraciones `layer_16/blocks_65k` presentan miles de latentes muertos e inertes (hasta 13.846 en `layer_16/blocks_65k_size_4/l0_8`), lo que las hace poco fiables para analisis.
-- Calidad variable por capa: el FVU oscila entre 0,101 (capa 2, 32k bloque 12, L0 32) y 0,413 (capa 8, 16k bloque 4, L0 8); usar metricas de reconstruccion sin tener en cuenta la capa y la configuracion puede llevar a conclusiones erroneas.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; ademas, el modelo base Llama 3.1 8B tiene su propia licencia de Meta, que debe respetarse.
-- Sesgos: no se documentan analisis de sesgo del featurizer ni de las representaciones que captura; los sesgos del modelo base pueden quedar reflejados en las caracteristicas extraidas.
-- Riesgo de alucinacion: no aplica a la generacion, pero si a la interpretacion; atribuir significado a latentes sin validacion empirica puede producir explicaciones erroneas.
-- Idiomas: no declarados; aunque el modelo base es multilingue, no hay informacion sobre la cobertura del featurizer por idioma.
-- Tamano del repositorio: 429,6 GB requiere planificacion de almacenamiento y descarga selectiva de las variantes relevantes.
+- No es un modelo de lenguaje: no genera texto, no soporta tool calling ni agentes; usarlo como sustituto de Llama 3.1 8B sería un error de categoría.
+- Licencia no declarada en los metadatos; el modelo base (`meta-llama/Llama-3.1-8B`) tiene licencia Llama 3.1 Community, con restricciones de uso comercial, por lo que conviene aclarar la licencia antes de un uso productivo.
+- Salud de features muy variable: en capas 16 y 23 hay configuraciones con miles de bloques muertos e inertes (hasta 12 524 y 13 846 en `layer_16/blocks_65k_size_4/l0_8`), lo que limita su utilidad interpretativa.
+- La mortalidad de features crece con el tamaño del diccionario (32k, 65k), por lo que configuraciones más grandes no implican necesariamente mejor calidad interpretativa.
+- No se documentan sesgos, composición del dataset de entrenamiento ni cobertura idiomática; estas propiedades heredan del modelo base y no han sido caracterizadas por el autor.
+- Requiere SAELens 6.61.0 o superior; versiones anteriores no cargarán las carpetas correctamente.
+- Riesgo de alucinación: no aplica al BSF en sí, pero cualquier downstream que use las features reconstruidas para analizar respuestas de Llama 3.1 8B hereda las alucinaciones del modelo base.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/chanind-goodfire/bsf-llama-3.1-8b
-- Pull request de soporte en SAELens: https://github.com/decoderesearch/SAELens/pull/844
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B
+- Librería SAELens (requerida, >= 6.61.0): no disponible el enlace en la información proporcionada
+- Paper de block-sparse featurizers / BSF: no disponible el enlace en la información proporcionada
+- Repositorio de código del autor: no disponible el enlace en la información proporcionada

@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Este repositorio contiene un subconjunto de pesos del denoiser del modelo de difusion FLUX.2 klein 4B de Black Forest Labs, preparados por Xylolabs para su ejecucion en NPUs Tenstorrent Tensix (Wormhole y Blackhole). No es un modelo autocontenido ni un checkpoint ejecutable de extremo a extremo: es un paquete de "componentes" en BF16 que debe integrarse con el resto de la arquitectura y del pipeline (codificador de texto, VAE, scheduler y demas piezas) para poder generar imagenes.
+FLUX.2-klein-4B-Tenstorrent-Tensix-Components es un paquete de pesos parciales del modelo de difusion FLUX.2-klein-4B de Black Forest Labs, preparado por Xylolabs para ejecutarse sobre aceleradores Tenstorrent Tensix (Wormhole y Blackhole). No es un modelo nuevo ni un checkpoint completo: contiene unicamente un subconjunto del denoiser en bfloat16 (7,41 GB) empaquetado como "model-components" con un loader en PyTorch y safetensors, mas las instrucciones para integrarlo en un pipeline de image-to-image ya existente.
 
-El modelo base FLUX.2 klein 4B es un modelo de difusion de 4.000 millones de parametros orientado a tareas de imagen a imagen, con pesos publicados en safetensors y bfloat16. La aportacion de Xylolabs es un trabajo de cuantizacion y reempaquetado (`base_model_relation: quantized`) cuyo objetivo es habilitar la inferencia de este denoiser sobre hardware de Tenstorrent, un ecosistema de aceleradores alternativo a GPU convencionales.
+Resuelve un problema de portabilidad: permite llevar un modelo de difusion de 4 mil millones de parametros a NPUs de Tenstorrent en lugar de GPUs NVIDIA/AMD, manteniendo los layouts de tensor documentados en `component.json`. Es relevante para desarrolladores que trabajan con hardware alternativo a CUDA y necesitan piezas de modelo listas para integrar en tt-metal.
 
-Es relevante ahora porque permite evaluar la viabilidad de modelos de difusion de gama 4B en NPUs Tensix, un nicho con soporte de software todavia limitado, y porque el repositorio se publica bajo Apache 2.0 con un loader propio tambien Apache 2.0, lo que facilita su inspeccion e integracion por parte de terceros.
+La informacion disponible es la de la model card y los metadatos de Hugging Face; el autor no publica cifras de benchmarks, contexto (no aplica a un modelo de difusion) ni detalles de entrenamiento propios, porque el modelo base proviene de Black Forest Labs.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion (denoiser FLUX.2 klein); detalles internos de atencion no disponibles en la informacion |
-| Parametros totales | 4 B (segun el nombre del modelo base FLUX.2 klein 4B); el repositorio solo incluye un subconjunto seleccionado de pesos del denoiser |
+| Arquitectura | Modelo de difusion (denoiser de FLUX.2-klein); arquitectura interna concreta no disponible en la informacion proporcionada |
+| Parametros totales | 4B declarados en el nombre y en el modelo base; recuento exacto del paquete de pesos parciales no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (los pesos se distribuyen en bfloat16; el repo se etiqueta como relacion `quantized` respecto al base) |
-| Idiomas soportados | en (segun la model card; el modelo base es de difusion de imagenes) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (carpeta `denoiser-bf16/`, 7,41 GB); incluye `component.json` con los layouts de tensor y un `load_components.py` |
+| Longitud de contexto | no aplica (modelo de imagen); no disponible |
+| Tipos de cuantizacion | bfloat16 (unico formato suministrado); no se documentan otras cuantizaciones |
+| Idiomas soportados | en (prompts en ingles) |
+| Licencia | Apache 2.0 (heredada del release fijado de Black Forest Labs) |
+| Formato de pesos | safetensors (carpeta `denoiser-bf16/`, 7,41 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es FLUX.2 klein 4B, un modelo de difusion de Black Forest Labs orientado a pipelines de imagen a imagen. El repositorio de Xylolabs no reentrena el modelo: extrae y reempaqueta un subconjunto de pesos del denoiser en BF16, con los tensores dispuestos segun los layouts registrados en `component.json`, para que puedan cargarse en NPUs Tenstorrent Tensix (Wormhole y Blackhole). El loader `load_components.py` expone una funcion `iter_component(folder, nombre_componente)` que devuelve nombre, forma y dtype de cada tensor, por ejemplo para el componente `ctx_emb`.
+El paquete contiene "selected denoiser weights" del modelo FLUX.2-klein-4B, es decir, una seleccion de pesos del denoiser en bfloat16 preparada para las NPUs Tensix de Tenstorrent (Wormhole y Blackhole). Los tensores se acompanan de un `component.json` que registra los layouts esperados y de un script `load_components.py` que expone la funcion `iter_component(folder, name)` para recorrer los componentes (por ejemplo `ctx_emb`) e inspeccionar nombre, forma y dtype. La integracion exige preservar esos layouts y aportar el resto de componentes de arquitectura y de pipeline que no vienen en el repositorio.
 
-La model card advierte de que cualquier integracion debe preservar los layouts de tensor documentados y aportar el resto de componentes de la arquitectura y del pipeline. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste preferencial; tampoco se describen innovaciones tecnicas concretas del denoiser. El trabajo de Xylolabs se enmarca en el proyecto `tensix-bfp-gptq`, lo que sugiere un enfoque de cuantizacion post-entrenamiento orientado a Tensix, aunque el detalle del algoritmo no esta disponible en la informacion proporcionada.
+Al tratarse de una redistribucion de pesos y no de un reentrenamiento, no hay datos propios sobre tokens, composicion del dataset ni fases de RLHF/DPO. Las modificaciones respecto al modelo original se limitan al empaquetado, la conversion a BF16 y el adaptado de layouts para Tensix; todo ello se documenta en el archivo `NOTICE`. El loader de Xylolabs se distribuye bajo Apache 2.0 (`CODE_LICENSE`).
 
 ## Capacidades
 
-- Generacion de imagenes a partir de imagen (pipeline `image-to-image`) mediante el denoiser de FLUX.2 klein 4B.
-- Componente de embedding de contexto (`ctx_emb`) accesible a traves del loader incluido.
-- Carga de tensores BF16 en safetensors con layouts explicitos.
-- Orientado a despliegue en NPUs Tenstorrent Tensix: Wormhole y Blackhole.
-- Soporte de PyTorch como entorno de ejecucion (etiqueta `pytorch` y uso de `safetensors`).
-- No se documentan capacidades de generacion de texto, tool calling, agentes, razonamiento multi-paso, vision de entrada arbitraria ni multilingue; el idioma declarado es unicamente en.
+- Generacion de imagenes en modo image-to-image (pipeline declarado: `image-to-image`) a partir de prompts en ingles.
+- Paquete de componentes para integrar el denoiser de FLUX.2 klein 4B en un pipeline de difusion alojado en hardware Tenstorrent Tensix.
+- Carga con PyTorch y safetensors, con introspeccion de tensores por nombre, forma y dtype.
+- Ejecucion prevista sobre Wormhole y Blackhole via tt-metal.
+- No soporta generacion de texto, tool calling, agentes, razonamiento multi-paso, vision de entrada ni audio: es un componente de denoiser.
+- Capacidades multilingues no disponibles (solo `en` declarado).
 
 ## Casos de uso
 
-- Evaluacion de modelos de difusion en NPUs Tenstorrent: permite medir el rendimiento y compatibilidad del denoiser de FLUX.2 klein 4B sobre Wormhole y Blackhole sin tener que partir de los pesos completos del modelo base.
-- Integracion en pipelines de imagen a imagen: el denoiser reempaquetado se puede incrustar en un pipeline existente que aporte codificador de texto, VAE y scheduler, preservando los layouts de `component.json`.
-- Prototipado con el loader incluido: la funcion `iter_component` permite inspeccionar tensores por nombre, forma y dtype, util para validar conversiones antes de pasar a produccion.
-- Investigacion sobre cuantizacion post-entrenamiento en Tensix: el repo forma parte del proyecto `tensix-bfp-gptq`, y sus pesos permiten reproducir y comparar esquemas de cuantizacion frente al checkpoint original en BF16.
-- Pruebas de regresion de calidad de imagen: al comparar salidas del denoiser cuantizado contra las del modelo base `black-forest-labs/FLUX.2-klein-4B`, se puede cuantificar la perdida de fidelidad introducida por el reempaquetado.
-- Guia de referencia para integradores de `tenstorrent/tt-metal`: el repositorio y la guia del Model Zoo de Xylolabs sirven como ejemplo practico de como estructurar componentes de difusion para el stack de Tenstorrent.
+- Despliegue de image-to-image en NPUs Tenstorrent: permite ejecutar la fase de denoising de FLUX.2 klein 4B sobre Wormhole o Blackhole en lugar de GPU CUDA, usando los pesos BF16 ya adaptados.
+- Integracion en pipelines con tt-metal: el script `load_components.py` y `component.json` permiten cargar el denoiser en un runtime propio y conectar el resto de componentes (VAE, text encoder) que el equipo ya tenga.
+- Prototipado en centros de investigacion con hardware no NVIDIA: sirve para evaluar modelos de difusion de 4B en aceleradores Tensix sin necesidad de portar los pesos manualmente.
+- Edicion de imagenes por lotes en entornos de bajo consumo energetico: el paquete esta pensado para NPUs, lo que resulta adecuado en despliegues en el borde o en servidores con tarjetas Tenstorrent.
+- Automatizacion de flujos de trabajo creativos con agentes: la model card incluye un prompt listo para que un agente de codigo descargue los pesos y ejecute el "Slowstart for humans", facilitando la puesta en marcha.
+- Reproducibilidad de pipelines de difusion: al fijar layouts y version de pesos con licencia y `NOTICE` claros, permite archivar y reproducir una configuracion concreta del denoiser.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El repositorio ocupa 7,4 GB y la carpeta `denoiser-bf16/` 7,41 GB en BF16; el resto de componentes del pipeline anadiran memoria adicional.
-- GPU recomendadas: no se indican GPU en la informacion; el destino declarado son NPUs Tenstorrent Tensix (Wormhole y Blackhole).
-- Compatibilidad con GPU de consumo: no disponible; el paquete esta orientado a Tensix, no a CUDA.
-- Opciones de despliegue: carga con PyTorch y safetensors mediante `load_components.py`; el repositorio enlaza la guia del Model Zoo de Xylolabs y `tenstorrent/tt-metal`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (son stacks de LLM, no aplicables aqui).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Almacenamiento: el repositorio ocupa 7,4 GB y la carpeta `denoiser-bf16/` 7,41 GB; se necesita espacio para esos ficheros y para el resto de componentes del pipeline.
+- VRAM: no disponible; el paquete esta orientado a NPUs Tenstorrent, no a GPUs, por lo que no se documenta un requisito de VRAM en la model card.
+- GPU recomendadas: no aplica segun la documentacion; el destino declarado son los aceleradores Tenstorrent Wormhole y Blackhole.
+- Compatibilidad con GPU de consumo: no documentada ni garantizada al estar el paquete parcialmente adaptado a Tensix.
+- Opciones de despliegue: PyTorch + safetensors con el loader `load_components.py` y el runtime tt-metal; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/FLUX.2-klein-4B-Tenstorrent-Tensix-Components (este repo) | 4 B (subconjunto del denoiser) | no disponible | Componentes BF16 de FLUX.2 klein para Tensix | Apache 2.0 | Hugging Face, 29 descargas |
-| black-forest-labs/FLUX.2-klein-4B | 4 B | no disponible | Modelo base de difusion imagen a imagen | Apache 2.0 (segun la release fijada) | Hugging Face |
-| Otras variantes cuantizadas de FLUX.2 klein | no disponible | no disponible | Cuantizacion para otros aceleradores | no disponible | no disponible |
+| FLUX.2-klein-4B-Tenstorrent-Tensix-Components | 4B (paquete parcial del denoiser) | no aplica | no disponible | Apache 2.0 | Hugging Face (Xylolabs) |
+| black-forest-labs/FLUX.2-klein-4B | 4B | no aplica | no disponible en la informacion | Apache 2.0 | Hugging Face (modelo base) |
+| Otros paquetes comunitarios para NPU (safetensors BF16) | no disponible | no disponible | no disponible | variable | Hugging Face |
 
-No hay en la informacion proporcionada datos de rendimiento comparativo entre estas variantes, por lo que la comparativa se limita a alcance, licencia y disponibilidad.
+La comparativa se limita al modelo base del propio autor; no hay datos de rendimiento ni modelos alternativos equivalentes documentados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo completo: solo incluye pesos seleccionados del denoiser en `denoiser-bf16/`. Requiere aportar el resto de la arquitectura y del pipeline para funcionar.
-- La integracion debe respetar los layouts de tensor de `component.json`; ignorarlos puede producir cargas incorrectas silenciosas.
-- El cuantizado/reempaquetado puede degradar la calidad de imagen frente al modelo base original; no se publican metricas que cuantifiquen esa perdida.
-- El idioma declarado es solo ingles (`en`), lo que afecta a las indicaciones de texto que consuma el pipeline.
-- No hay benchmarks, latencias ni throughput publicados; cualquier afirmacion de rendimiento en Tensix debe medirse en el entorno concreto.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc., y las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- Los datos de descargas (29) y likes (0) son muy bajos, por lo que el soporte comunitario y la madurez de la integracion son limitados.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero deben conservarse los avisos de `LICENSE` y `NOTICE` y se recomienda citar la release original de Black Forest Labs.
+- Paquete incompleto: no incluye el modelo completo. Faltan el resto de componentes de arquitectura y de pipeline (VAE, text encoder, scheduler), que el usuario debe aportar.
+- La integracion exige respetar exactamente los layouts de `component.json`; un cambio de forma o de dtype puede invalidar la carga.
+- Unicamente bfloat16: no se ofrecen versiones cuantizadas (int8, fp8, GGUF) y no se documenta cuantizacion adicional.
+- Solo ingles (`en`) en los prompts; el modelo base puede comportarse peor con otros idiomas.
+- Riesgo de alucinacion visual y sesgos heredados del modelo de difusion de Black Forest Labs; no se documentan evaluaciones propias.
+- Licencia Apache 2.0 con `NOTICE` sobre el codigo fuente original; conviene conservar ambos archivos al redistribuir.
+- No hay vinculo oficial: proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.; "Tenstorrent", "Tensix", "Blackhole" y "Wormhole" son marcas registradas de dicha compania.
+- Sin benchmarks publicados ni datos de latencia; la idoneidad para produccion no esta cuantificada.
+- Reputacion limitada del repositorio: 56 descargas y 0 likes en la fecha de los metadatos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/FLUX.2-klein-4B-Tenstorrent-Tensix-Components
+- Hugging Face: https://huggingface.co/Xylolabs/FLUX.2-klein-4B-Tenstorrent-Tensix-Components
 - Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Guia de ejecucion del Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/flux.2-klein-4b-tenstorrent-tensix/
-- Proyecto Tenstorrent tt-metal: https://github.com/tenstorrent/tt-metal
-- Repositorio `tensix-bfp-gptq` de Xylolabs (referenciado en los assets de la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/flux.2-klein-4b-tenstorrent-tensix/
+- Runtime Tenstorrent: https://github.com/tenstorrent/tt-metal
+- Repositorio del loader: https://github.com/XylolabsInc/tensix-bfp-gptq

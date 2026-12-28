@@ -5,7 +5,7 @@
   "author": "SWARM-Lab",
   "url": "https://huggingface.co/SWARM-Lab/ALICE",
   "created_at": "2026-12-26T22:22:13.000Z",
-  "updated_at": "2026-12-26T22:38:20.000Z",
+  "updated_at": "2026-12-27T08:08:33.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": 5851543,
   "parameters_human": "5.9M",

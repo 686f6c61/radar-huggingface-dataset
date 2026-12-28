@@ -1,96 +1,107 @@
 # Xylolabs/PaddleOCR-VL-1.8-MLX-4bit
 
 ## Resumen
-PaddleOCR-VL-1.8-MLX-4bit es una cuantizacion en 4 bits del modelo PaddleOCR-VL-1.8 de PaddlePaddle, publicada por Xylolabs y calibrada para ejecutarse con la libreria mlx-vlm sobre Apple Silicon. El modelo original es un sistema de OCR y parsing de documentos (image-text-to-text) que transforma imagenes de paginas en texto estructurado, por lo que resuelve tareas de extraccion de contenido en documentos escaneados, tablas y formularios.
 
-La relevancia de esta version radica en la eficiencia: los pesos cuantizados ocupan 0,70 GB, frente a 0,90 GB en la variante de 6 bits y 1,09 GB en la de 8 bits del mismo autor, lo que permite desplegar OCR de documentos en portatiles Mac con memoria unificada limitada. El precio a pagar en calidad es sustancial segun las metricas de divergencia del propio autor: la variante 4-bit obtiene un KL medio de 0,467809 y un Top-1 del 53,26 % frente a BF16, mientras que la 6-bit alcanza 0,060223 y 82,21 %, y la 8-bit 0,005431 y 94,68 %.
+PaddleOCR-VL-1.8-MLX-4bit es una cuantización de 4 bits en formato MLX del modelo PaddleOCR-VL-1.8, un modelo multimodal de tipo image-text-to-text especializado en OCR y análisis de documentos. Lo publica Xylolabs, que toma el modelo base de PaddlePaddle (versión `7ce6ff8e4aac`) y lo calibra para `mlx-vlm` en Apple Silicon. El repositorio ocupa 0,7 GB, lo que permite ejecutar OCR de documentos en equipos con memoria unificada limitada.
 
-El contexto y el numero de parametros del modelo base no estan documentados en la informacion disponible; el recuento de parametros del repositorio aparece sin verificar y no debe usarse para inferir el tamano ni el consumo de VRAM.
+El modelo resuelve el problema de extraer texto, estructura y contenido de imágenes de documentos (páginas escaneadas, capturas, tablas, formularios) mediante un único modelo de visión y lenguaje, en lugar de pipelines separados de detección de texto, reconocimiento y reconstrucción de layout. Su relevancia actual radica en que el modelo base PaddleOCR-VL-1.8 se presenta como una versión con mayor precisión, inferencia más rápida y cobertura de idiomas más amplia para el análisis de documentos, y esta variante cuantizada lo hace viable en portátiles Mac.
+
+La cuantización a 4 bits (por debajo de 4,5 bits por peso) implica una degradación medible de la fidelidad respecto al BF16 original: la divergencia KL media es 0,467809 y la coincidencia Top-1 es del 53,26 %, frente al 94,68 % de la variante de 8 bits. Es, por tanto, una opción orientada a entornos con restricciones de memoria, no a máxima precisión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base PaddleOCR-VL-1.8; pipeline image-text-to-text) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica / no disponible |
+| Arquitectura | no disponible (modelo multimodal image-text-to-text; el repositorio declara `paddleocr_vl` y `custom_code`) |
+| Parametros totales | no disponible (el recuento del Hub es sin verificar y no debe usarse para inferir tamaño) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX); el autor publica ademas variantes 6-bit y 8-bit |
-| Idiomas soportados | no disponible (la model card menciona cobertura multilingue "mas amplia" en 1.8, sin lista) |
+| Tipos de cuantizacion | 4 bits MLX (por debajo de 4,5 bpw); existen variantes de 6 bits y 8 bits del mismo autor |
+| Idiomas soportados | no disponible (la model card del base menciona cobertura de idiomas más amplia, sin listado) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX, libreria mlx) |
-
-Otros datos disponibles: tamano del repositorio 0,70 GB; libreria `mlx`; tags `mlx-vlm`, `quantized`, `ocr`, `document-parsing`, `paddleocr`, `custom_code`; revision del modelo base `7ce6ff8e4aac`; creado el 2026-12-20 y actualizado el 2026-12-24; 60 descargas y 0 likes en el momento de la consulta.
+| Formato de pesos | safetensors (formato MLX), librería `mlx` |
+| Tamaño del repositorio | 0,7 GB |
+| Modelo base | PaddlePaddle/PaddleOCR-VL-1.8 (revisión `7ce6ff8e4aac`) |
+| Pipeline | image-text-to-text |
+| Librería / runtime | mlx, mlx-vlm |
 
 ## Arquitectura y entrenamiento
-La ficha describe exclusivamente el proceso de cuantizacion, no la arquitectura interna del modelo base: se indica que la revision 1.8 parte de PaddleOCR-VL-1.6 durante el entrenamiento y que la cuantizacion se ha calibrado para `mlx-vlm` en Apple Silicon. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-La evaluacion de la cuantizacion se realizo en una NVIDIA H200 con PyTorch 2.15.0+cu132 y TF32 desactivado, comparando contra la referencia BF16 sobre tres conjuntos de 40x512 tokens: WikiText-2, chat y texto reservado (held-out). Los resultados de divergencia KL y acuerdo Top-1 se muestran en la seccion de benchmarks.
+No se dispone de detalles sobre la arquitectura interna del modelo base en la información proporcionada (tipo de encoder visual, backbone de lenguaje, número de capas o mecanismo de atención). El repositorio declara la etiqueta `custom_code`, lo que indica que la carga requiere código personalizado y no una clase estándar de transformers. El modelo es de tipo conversacional y multimodal: recibe imagen y texto y genera texto.
+
+Respecto al entrenamiento, la información disponible solo indica que el modelo base PaddleOCR-VL-1.8 se entrena partiendo de PaddleOCR-VL-1.6, según el artículo asociado (arXiv:2612.04209), y que la versión 1.8 se presenta con mayor precisión, inferencia más rápida y mayor cobertura lingüística. No hay datos sobre número de tokens, composición del dataset, ni si se empleó RLHF o DPO. La cuantización de Xylolabs está calibrada para `mlx-vlm` en Apple Silicon; la medición de precisión se realizó en una NVIDIA H200 con PyTorch 2.15.0+cu132 y TF32 desactivado, comparando contra BF16 sobre WikiText-2 (40x512), chat (40x512) y texto reservado (40x512).
 
 ## Capacidades
-- OCR extremo a extremo sobre imagenes de documentos y paginas, con salida en texto conversacional.
-- Parsing de documentos estructurados (bloques de texto, tablas y formularios segun los tags `document-parsing`).
-- Modalidad image-text-to-text: acepta una imagen y un prompt textual (por ejemplo `"OCR:"`).
-- Generacion de hasta 1024 tokens de salida en el ejemplo de referencia.
-- Uso mediante `mlx-vlm` en Apple Silicon, tanto por linea de comandos como en codigo.
-- Tareas de tipo conversacional declaradas en los tags del repositorio.
-- No se documentan capacidades de tool calling, agentes, vision general mas alla de OCR, audio ni modo de razonamiento con etiquetas think.
+
+- OCR de imágenes y páginas de documentos, con salida de texto en formato conversacional.
+- Análisis de documentos (document parsing): extracción de contenido y estructura de páginas escaneadas o capturas.
+- Entrada multimodal imagen + texto con prompts libres (el ejemplo de la model card usa el prompt `OCR:`).
+- Generación de texto condicionada a imagen, con hasta 1024 tokens en el ejemplo de arranque rápido.
+- Ejecución local en Apple Silicon mediante `mlx-vlm`.
+- No se documentan en la información disponible: soporte de tool calling o function calling, modo agente, razonamiento multi-paso, modo thinking, audio ni visión general fuera del ámbito de documentos.
 
 ## Casos de uso
-- Digitalizacion de archivos escaneados en un Mac: ejecutar `mlx_vlm.generate` sobre lotes de imagenes para obtener texto plano sin depender de servicios en la nube, aprovechando los 0,70 GB de pesos.
-- Extraccion de contenido de facturas y recibos: procesar la imagen y emitir el texto con estructura para luego aplicar expresiones regulares y poblar una base de datos contable.
-- Pipelines de OCR en portatiles de desarrollo: validar rapidamente la calidad de un parser de documentos antes de mover el flujo a la variante 6-bit u 8-bit en produccion.
-- Herramientas locales de busqueda en documentacion escaneada: indexar PDF convertidos a imagen y generar texto para un indice de busqueda semantica o lexica en el propio equipo.
-- Preprocesamiento en aplicaciones de escritorio: integrar mlx-vlm en un cliente macOS que permita al usuario arrastrar una imagen y obtener su transcripcion sin salir del entorno local.
-- Prototipado de agentes con limitacion de memoria: usar esta variante cuando el presupuesto total de memoria unificada obliga a un modelo de 0,70 GB y el objetivo es OCR y no razonamiento complejo.
+
+- Digitalización de archivo administrativo en Mac: procesar lotes de páginas escaneadas (facturas, expedientes, actas) con el prompt `OCR:` y volcar el texto a un índice de búsqueda. El tamaño de 0,7 GB permite ejecutarlo en un portátil sin GPU dedicada.
+- Extracción de texto de capturas de pantalla en flujos de soporte: convertir imágenes enviadas por usuarios en texto para clasificación posterior, ejecutando el modelo en local para no enviar documentos sensibles a la nube.
+- Preprocesado de corpus para investigación: generar transcripciones de documentos históricos o técnicos escaneados antes de aplicar modelos de lenguaje de mayor tamaño, aprovechando la inferencia local y la licencia Apache-2.0.
+- Automatización de entrada de datos en macOS: integrar el modelo en un script con `mlx-vlm` que lea formularios y devuelva el texto para validación con reglas o expresiones regulares.
+- Prototipado de pipelines de document parsing en equipos de desarrollo con memoria unificada de 8-16 GB, donde las variantes de 6 u 8 bits no caben junto al resto del entorno.
+- Evaluación comparativa de cuantizaciones: usar esta variante de 4 bits como referencia de mínima huella frente a las de 6 y 8 bits del mismo autor, midiendo el impacto en la calidad de extracción sobre un conjunto propio de documentos.
+- Procesamiento por lotes en servidores Apple Silicon (Mac Studio): desplegar el modelo con `mlx-vlm` para tareas de OCR de baja concurrencia donde no se justifica una GPU NVIDIA.
 
 ## Benchmarks y rendimiento
-Metricas de cuantizacion publicadas por el autor (medidas en NVIDIA H200, PyTorch 2.15.0+cu132, TF32 off, frente a BF16; 40x512 tokens por conjunto):
 
-| Variante | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 |
+La model card publica métricas de fidelidad de la cuantización frente a BF16 (no benchmarks de tareas como MMLU o HumanEval). Medido en NVIDIA H200 con PyTorch 2.15.0+cu132, TF32 desactivado, sobre WikiText-2 (40x512), chat (40x512) y texto reservado (40x512):
+
+| Variante | Tamaño | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 |
 |---|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 4-bit | 0,70 GB | 0,363060 | 0,610685 | 0,429683 | 0,467809 | 53,26 % |
+| Xylolabs MLX 4-bit (esta) | 0,70 GB | 0,363060 | 0,610685 | 0,429683 | 0,467809 | 53,26 % |
 | Xylolabs MLX 6-bit | 0,90 GB | 0,025840 | 0,111693 | 0,043137 | 0,060223 | 82,21 % |
 | Xylolabs MLX 8-bit | 1,09 GB | 0,001888 | 0,004708 | 0,009697 | 0,005431 | 94,68 % |
 
-No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K ni metricas de OCR como CER/WER) en la informacion disponible.
+No se han publicado resultados de benchmarks de tareas (precisión de OCR, MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-- Memoria: el repositorio ocupa 0,70 GB en disco; en Apple Silicon los pesos se cargan en memoria unificada, por lo que el consumo base es de ese orden mas el overhead de mlx-vlm (activaciones y cache KV no documentados).
-- Plataforma recomendada: Apple Silicon (M1/M2/M3/M4), unico entorno soportado por la libreria `mlx`; no hay build para CUDA.
-- Cabe en GPU consumer: si, en cualquier Mac con al menos unos pocos GB libres de memoria unificada; las cifras de GPU dedicadas (RTX 4090, A100, H100) no aplican a esta libreria.
-- Despliegue: `mlx-vlm` como unica via documentada (`pip install -U mlx-vlm`); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+
+- VRAM/memoria estimada para inferencia: el repositorio de pesos ocupa 0,70 GB; el consumo real en memoria unificada será superior por el estado de MLX y el contexto, pero no se proporciona una cifra medida.
+- Hardware objetivo: Apple Silicon (MLX), dado que los pesos están calibrados para `mlx-vlm`. La medición de precisión se hizo en NVIDIA H200, pero esa cifra corresponde a la evaluación, no al despliegue previsto.
+- GPU consumer: cabe en equipos Apple Silicon con memoria unificada moderada; no se especifica el mínimo recomendado.
+- Opciones de despliegue: `mlx-vlm` (comando `python -m mlx_vlm.generate`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Cuantizacion | Mean KL vs BF16 | Top-1 | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| Xylolabs/PaddleOCR-VL-1.8-MLX-4bit | 0,70 GB | 4-bit | 0,467809 | 53,26 % | Apache-2.0 | MLX / Apple Silicon |
-| Xylolabs/PaddleOCR-VL-1.8-MLX-6bit | 0,90 GB | 6-bit | 0,060223 | 82,21 % | Apache-2.0 | MLX / Apple Silicon |
-| Xylolabs/PaddleOCR-VL-1.8-MLX-8bit | 1,09 GB | 8-bit | 0,005431 | 94,68 % | Apache-2.0 | MLX / Apple Silicon |
-| PaddlePaddle/PaddleOCR-VL-1.8 | no disponible | BF16 (referencia) | 0 (referencia) | 100 % | Apache-2.0 | HF / ModelScope, PyTorch |
+| Modelo | Tamaño | Cuantización | Mean KL vs BF16 | Top-1 | Licencia |
+|---|---:|---|---:|---:|---|
+| Xylolabs PaddleOCR-VL-1.8-MLX-4bit | 0,70 GB | 4 bits MLX | 0,467809 | 53,26 % | Apache-2.0 |
+| Xylolabs PaddleOCR-VL-1.8-MLX-6bit | 0,90 GB | 6 bits MLX | 0,060223 | 82,21 % | Apache-2.0 |
+| Xylolabs PaddleOCR-VL-1.8-MLX-8bit | 1,09 GB | 8 bits MLX | 0,005431 | 94,68 % | Apache-2.0 |
+| PaddlePaddle/PaddleOCR-VL-1.8 (BF16) | no disponible | sin cuantizar | referencia | referencia | Apache-2.0 |
 
-La ficha no ofrece comparaciones con builds MLX publicos de terceros; el autor remite a su archivo `BENCHMARKS.md` y a `accuracy-by-size.csv` para esas cifras, que no se han podido consultar aqui.
+No hay datos en la información proporcionada sobre modelos comparables de otros autores (parámetros, contexto o rendimiento en tareas de OCR).
 
 ## Limitaciones y advertencias
-- La degradacion de calidad es alta: con 4-bit y menos de 4,5 bpw la divergencia KL media es de 0,467809 y solo el 53,26 % de las posiciones coinciden con BF16, por lo que los textos extraidos pueden contener errores de caracteres, cifras o estructura.
-- El autor la recomienda explicitamente "para configuraciones con memoria limitada"; la 6-bit es el punto intermedio y la 8-bit la opcion casi sin perdida.
-- Solo funciona con `mlx` sobre Apple Silicon; no hay soporte documentado para CUDA, CPU ni servidores Linux de produccion.
-- El modelo emite requiere `custom_code`: hay que confiar en el codigo remoto del repositorio, lo que implica un riesgo de ejecucion de codigo no auditado.
-- No hay datos publicados sobre sesgos, idiomas concretos soportados ni metricas de OCR (CER/WER), lo que impide verificar la precision real en documentos de produccion.
-- Riesgo de alucinacion en OCR: al no publicarse evaluations especificas de fidelidad de transcripcion, debe validarse con un conjunto propio antes de usarse en documentos legales, medicos o financieros.
-- La licencia Apache-2.0 permite uso comercial, pero conviene revisar el archivo `NOTICE` incluido, que documenta la revision de origen y las modificaciones introducidas.
-- La model card contiene notas internas sin resolver (`TODO` sobre licencia y sobre el modelo base), lo que indica que la documentacion no esta completamente revisada.
+
+- La cuantización de 4 bits degrada notablemente la fidelidad: Mean KL de 0,467809 y Top-1 del 53,26 % frente a BF16. Para extracción de documentos donde los errores de carácter importan, las variantes de 6 u 8 bits son preferibles si la memoria lo permite.
+- Riesgo de alucinación y de omisión de texto en OCR: no se han publicado métricas de precisión de extracción sobre documentos reales en la información disponible.
+- Longitud de contexto no disponible; el ejemplo de la model card limita la generación a 1024 tokens, lo que puede truncar páginas densas.
+- Idiomas soportados no disponibles; aunque el modelo base anuncia mayor cobertura lingüística, no hay listado verificable.
+- Restricciones de licencia: Apache-2.0, permisiva para uso comercial, con obligación de conservar avisos de licencia y el archivo NOTICE del repositorio.
+- Requiere código personalizado (`custom_code`) y la librería `mlx`; no es un checkpoint portable a otros runtimes sin conversión.
+- La model card incluye notas internas del autor sin resolver (confirmación de cadena de licencia y de modelo base), lo que indica documentación incompleta.
+- El recuento de parámetros del Hub está sin verificar; no debe usarse para estimar tamaño ni memoria.
+- El modelo está calibrado para Apple Silicon; su uso en GPU NVIDIA no está documentado como soportado.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/PaddleOCR-VL-1.8-MLX-4bit
-- Modelo base: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8 (revision `7ce6ff8e4aac`)
-- Variante 6-bit: https://huggingface.co/Xylolabs/PaddleOCR-VL-1.8-MLX-6bit
-- Variante 8-bit: https://huggingface.co/Xylolabs/PaddleOCR-VL-1.8-MLX-8bit
-- Benchmarks del autor: BENCHMARKS.md (referenciado en la model card del repositorio)
-- CSV de precision por tamano: accuracy-by-size.csv (referenciado en la model card del repositorio)
-- Repositorio de codigo de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/PaddleOCR-VL-1.8-MLX-4bit
+- Modelo base: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8
+- Revisión del modelo base: https://huggingface.co/PaddlePaddle/PaddleOCR-VL-1.8/tree/7ce6ff8e4aac449e61f6086641912161b09216ae
+- Variante 6 bits: https://huggingface.co/Xylolabs/PaddleOCR-VL-1.8-MLX-6bit
+- Variante 8 bits: https://huggingface.co/Xylolabs/PaddleOCR-VL-1.8-MLX-8bit
+- Guía de ejecución: https://modelzoo.xylolabs.com/m/paddleocr-vl-1.8-mlx-4bit/
+- Runtime mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
 - Repositorio PaddleOCR: https://github.com/PaddlePaddle/PaddleOCR
-- Paper referenciado en los tags: arXiv:2612.04209
-- ModelScope del modelo base: referenciado en la model card del repositorio
+- Artículo citado: arXiv:2612.04209
+- Repositorio de herramientas de cuantización del autor: https://github.com/XylolabsInc/tensix-bfp-gptq

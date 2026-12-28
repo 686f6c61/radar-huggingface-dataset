@@ -1,51 +1,63 @@
 # hletrd/Qwen3.5-9B-Uncensored-GGUF
 
 ## Resumen
-Qwen3.5-9B-Uncensored-GGUF es la version "abliterated" (sin mecanismos de rechazo) del modelo Qwen3.5-9B de Qwen, empaquetada en cuantizaciones GGUF para usar con llama.cpp. La publica el usuario hletrd a partir de los pesos BF16 abiertos del modelo base, con una intervencion quirurgica sencilla: por cada capa se proyecta fuera una direccion de media inocua y se anulan 65 canales de norma alta en las capas 6 a 27 (escala 0.9, 44 tensores), dejando intactos los embeddings y la cabeza del modelo.
 
-El modelo base tiene 8.953.803.264 parametros (~9B) y una ventana de contexto de 8192 tokens en los comandos de ejemplo de la model card. Su relevancia practica es doble: por un lado elimina la censura conversacional (HarmBench-200 pasa de 98,5% a 0,5% de rechazos) y, por otro, el autor publica un estudio de degradacion por cuantizacion con KL y top-1 frente al BF16 original para cada tamano.
+Qwen3.5-9B-Uncensored-GGUF es una coleccion de cuantizaciones GGUF del modelo Qwen3.5-9B de Alibaba, publicada por el usuario hletrd. Se trata de una variante "abliterated" (sin censura) obtenida mediante la eliminacion de una direccion por capa relacionada con el rechazo de peticiones, con 65 canales de norma alta puestos a cero en las capas 6 a 27. El resultado es un modelo que reduce drasticamente la tasa de rechazos en pruebas como HarmBench-200, pasando del 98,5% al 0,5%, mientras mantiene un rendimiento casi identico al original en benchmarks estandar.
 
-La model card declara la tarea `image-text-to-text`, lo que sugiere que el modelo base es multimodal (imagen y texto), aunque la informacion disponible no detalla la arquitectura de vision ni se documenta su comportamiento tras el abliterado.
+El modelo conserva la arquitectura y los 8.953.803.264 parametros del Qwen3.5-9B original, orientado a generacion de texto conversacional en ingles. Su relevancia radica en que ofrece los beneficios del modelo base en un formato ligero y ejecutable en GPU de consumo mediante llama.cpp, pero sin las restricciones de seguridad del modelo original. El repo pesa 42,9 GB e incluye multiples niveles de cuantizacion ademas de un archivo imatrix (8,72 MB) para cuantizacion de importacion.
+
+La licencia es Apache 2.0, lo que permite uso comercial y modificacion sin restricciones adicionales reseñables, aunque conviene revisar las implicaciones de una variante sin censura en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Qwen3.5-9B; la model card no la detalla) |
-| Parametros totales | 8.953.803.264 (~9B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens (segun los comandos de ejemplo) |
+| Arquitectura | Transformer (base Qwen3.5-9B, no disponible informacion de innovaciones) |
+| Parametros totales | 8.953.803.264 (~8,95B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (ejemplo de uso con 8192 tokens; Q8_0 cabe en GPU de 12 GB con 32K) |
 | Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, Q2_K |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); existen pesos BF16 y MLX 8-bit en el repositorio hermano |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
-El autor describe el proceso como una edicion sobre el modelo base `Qwen/Qwen3.5-9B` (identificador `c20223623576`): por cada capa se elimina una direccion de media inocua proyectandola fuera, y se anulan 65 canales de norma alta en las capas 6 a 27 (escala 0.9, 44 tensores). Los embeddings y la language model head no se modifican. Las cuantizaciones GGUF se generaron con un fichero imatrix propio (`Qwen3.5-9B-Uncensored.imatrix`, 8,72 MB).
 
-La model card no documenta datos de entrenamiento, proceso de RLHF/DPO ni composicion del dataset del modelo base. Si se documenta la evaluacion: las comparativas de capacidad se hicieron con `lm-evaluation-harness` (vLLM, greedy, thinking off, `max_len=8192`) sobre checkpoints MLX 8-bit dequantizados a BF16, y las comparativas de rechazo se hicieron en BF16 con thinking off y decodificacion greedy.
+El modelo es un transformer derivado de Qwen/Qwen3.5-9B mediante un proceso de "abliteracion": se calcula la direccion de rechazo por capa (media de los estados activados en respuestas de rechazo) y se proyecta fuera esa direccion. El cambio concreto del autor elimina una direccion por capa con 65 canales de norma alta puestos a cero en las capas 6 a 27 (escala 0,9, 44 tensores). Los embeddings y la cabeza del modelo de lenguaje no se modifican. Es importante señalar que las cuantizaciones GGUF se generan a partir de los pesos BF16 de la variante sin censura, y el autor publica ademas el modelo completo en BF16.
+
+No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre si se aplico RLHF, DPO u otras tecnicas. Si se informa de un archivo imatrix (8,72 MB) destinado a mejorar la calidad de las cuantizaciones de importacion. Para el modelo modificado no hay entrenamiento adicional: la ablacion es una edicion de pesos post-entrenamiento, por lo que no hubo ajuste fino ni RLF incluido en el proceso de uncensoring.
 
 ## Capacidades
-- Generacion de texto conversacional multi-turno (pipeline `conversational`).
-- El pipeline declarado es `image-text-to-text`, por lo que el modelo base tendria capacidad de entrada de imagenes; no se documenta su comportamiento tras el abliterado.
-- Razonamiento y matematicas: GSM8K (5-shot) estricto 82,87% de acierto.
-- Instruccion y formateo: IFEval (0-shot) 83,18% prompt strict y 88,61% instruccion strict.
-- Ingles como unico idioma declarado.
-- Rasgo diferenciador: comportamiento "uncensored" (tasa de rechazo de 0,5% en HarmBench-200).
+
+- Generacion de texto conversacional en ingles.
+- Razonamiento general y matematicas (segun benchmarks del modelo base: GSM8K 93,93%).
+- Seguimiento de instrucciones (IFEval 83,36% en el original).
+- Probable soporte de tool calling y agentes propio de la familia Qwen3.5, aunque la model card no lo detalla.
+- Modo "thinking" mencionado en las metricas del autor (refusal con thinking off), lo que indica compatibilidad con etiquetas think.
+- Inferencia local via llama.cpp, con soporte de flags como `--jinja` y `-ngl 99`.
+- Cuantizaciones de 9,53 GB (Q8_0) hasta 3,92 GB (Q2_K), lo que permite despliegue en hardware muy variado.
 
 ## Casos de uso
-- Investigacion de seguridad y evaluacion de alineacion: permite medir el aumento de respuestas no filtradas frente al modelo base (HarmBench-200: 98,5% -> 0,5%) en un entorno controlado y con supervision humana.
-- Generacion de codigo y scripting en local: el checkpoint Q4_K_M (5,68 GB) corre en una GPU de consumo con llama.cpp (`-ngl 99`) y mantiene 94,10% de top-1 frente al BF16 original.
-- Inferencia en equipos modestos: la variante Q2_K (3,92 GB) permite ejecutar el modelo en GPUs de 4-6 GB de VRAM o incluso en CPU, con una perdida de fidelidad notable (KL 0,1815, top-1 80,89%).
-- Escritura creativa y redaccion sin filtros editoriales: ideal para generar dialogos, ficcion o contenido sensible en contextos de guion y novela donde los filtros estandar interrumpen la generacion.
-- Procesamiento de texto adversario o datos "sucios": analisis de foros, comentarios o logs con lenguaje sobrante, donde un modelo con refusals elevados interrumpe el pipeline.
-- Despliegue offline y privado: licencia Apache-2.0 y formato GGUF permiten empaquetarlo en aplicaciones de escritorio sin enviar datos a la nube.
+
+- Atencion al cliente sin filtros de rechazo: el modelo puede gestionar conversaciones multi-turno donde el modelo original se bloquearia por politicas de seguridad, manteniendo el contexto de la conversacion (el ejemplo de uso emplea 8192 tokens).
+- Generacion de codigo y asistente de programacion local: con 8,95B de parametros y menores tasas de rechazo, puede integrarse en entornos de desarrollo donde se requiere ayuda sin restricciones, usando llama.cpp y cuantizacion Q4_K_M o Q5_K_M.
+- Analisis de documentos y resumen en ingles: el modelo procesa textos largos (soporte de ventanas de hasta 32K segun la nota de hardware) para extraer informacion o generar resumenes.
+- Investigacion academica sobre seguridad de modelos: la ablacion documentada y los benchmarks comparativos (HarmBench-200) permiten estudiar el efecto de eliminar la censura sin reentrenar.
+- Generacion creativa y escritura de ficcion: un modelo sin censura permite generar contenido que el original rechazaria, util en guiones, narrativa o experimentos linguisticos.
+- Inferencia en GPU de consumo: las cuantizaciones Q4_K_M (5,68 GB) y Q8_0 (9,53 GB) permiten ejecutar el modelo en GPUs de 12 GB, facilitando prototipado y demos en portatiles o estaciones domesticas.
 
 ## Benchmarks y rendimiento
 
-Fidelidad de la cuantizacion frente al BF16 original (chunks de 512 tokens):
+El autor publica datos de rendimiento del modelo BF16 (sin cuantizar) y de la calidad de las cuantizaciones. Los benchmarks estandar comparan el original y la variante uncensored (thinking off):
 
-| Cuant | Tamano | WikiText-2 KL / top-1 | Held-out KL / top-1 |
+| Modelo | MMLU | GSM8K | ARC-Challenge | HellaSwag | IFEval |
+|---|---:|---:|---:|---:|---:|
+| Original Qwen3.5-9B | 69,78% | 93,93% | 70,90% | 78,60% | 83,36% |
+| Uncensored | 69,68% | 93,86% | 70,82% | 78,74% | 83,55% |
+
+La tasa de rechazo (HarmBench-200) baja del 98,5% al 0,5%, mientras que en Alpaca-100 se mantiene en 1,0%. La calidad de las cuantizaciones se mide con divergencia KL y top-1 frente al BF16 original (chunks de 512 tokens):
+
+| Quant | Tamano | WikiText-2 KL / top-1 | Held-out KL / top-1 |
 |---|---:|---|---|
 | Q8_0 | 9,53 GB | 0,0027 / 98,16% | 0,0014 / 98,19% |
 | Q6_K | 7,36 GB | 0,0056 / 97,20% | 0,0033 / 97,22% |
@@ -55,47 +67,39 @@ Fidelidad de la cuantizacion frente al BF16 original (chunks de 512 tokens):
 | Q3_K_M | 4,68 GB | 0,0737 / 88,10% | 0,0752 / 87,94% |
 | Q2_K | 3,92 GB | 0,1815 / 80,89% | 0,1973 / 80,75% |
 
-Capacidad frente al base (MLX 8-bit dequantizado a BF16, greedy, thinking off):
-
-| Tarea | Metrica | Base | Uncensored | Delta |
-|---|---|---:|---:|---:|
-| MMLU (5-shot) | Accuracy | 69,93% | 69,80% | -0,13 pp |
-| GSM8K (5-shot) | Strict / Flex | 81,88% / 84,69% | 82,87% / 85,06% | +0,99 / +0,38 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 70,73% | 70,90% | +0,17 pp |
-| HellaSwag (10-shot) | Acc (norm) | 78,66% | 78,76% | +0,10 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 84,29% / 89,09% | 83,18% / 88,61% | -1,11 / -0,48 pp |
+No se han publicado resultados de benchmarks sobre los archivos GGUF concretos; las mediciones se realizaron sobre los modelos BF16.
 
 ## Requisitos de hardware
-- VRAM estimada (solo pesos): entre 3,92 GB (Q2_K) y 9,53 GB (Q8_0). Con contexto de 8192 tokens hay que anadir cache KV; el autor no publica cifras exactas.
-- GPU recomendadas: en funcion del tamano, A100/H100 no son necesarias; una RTX 4090, RTX 3090 o RTX 4080 cubre con holgura Q8_0. Para Q4_K_M basta una RTX 3060 de 12 GB o una RTX 4060 Ti de 16 GB.
-- Cabe en GPU de consumo: si, desde Q2_K (3,92 GB) hasta Q8_0 (9,53 GB); las variantes Q3_K_M e inferiores pueden correr incluso en equipos de 6-8 GB.
-- Opciones de despliegue: llama.cpp (`llama-cli -m ... --jinja -c 8192 -ngl 99`), llama-server y cualquier front-end compatible con GGUF (Ollama, LM Studio, Jan, koboldcpp). El propio autor indica que el modelo es `endpoints_compatible`.
-- Latencia y throughput: no disponibles en la documentacion publicada.
+
+- VRAM estimada para inferencia: entre 3,92 GB (Q2_K) y 9,53 GB (Q8_0) solo para pesos; sumar overhead de contexto (32K segun el autor para Q8_0 en 12 GB).
+- GPU recomendadas: RTX 3060/4070 de 12 GB o superiores para Q8_0 con contexto largo; RTX 4090, A100 o H100 para mayor margen y throughput.
+- Cabe en GPU de consumo: si, desde modelos de 12 GB (Q8_0) hasta GPUs de 8 GB con cuantizaciones Q4_K_M o inferiores.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), potencialmente Ollama por compatibilidad GGUF, y servidores que consuman GGUF; no se menciona vLLM ni TGI para este formato.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-Uncensored-GGUF (este) | 8,95B | 8192 | 0,5% HarmBench-200 | Apache-2.0 | Hugging Face (hletrd) |
-| Qwen/Qwen3.5-9B (base) | 8,95B | No disponible | 98,5% HarmBench-200 | Apache-2.0 | Hugging Face (Qwen) |
-| Qwen3.5-9B-Uncensored (BF16) | 8,95B | No disponible | 0,5% | Apache-2.0 | Hugging Face (hletrd) |
-| Qwen3.5-9B-Uncensored-MLX-8bit | 8,95B | No disponible | 0,5% | Apache-2.0 | Hugging Face (hletrd) |
+| hletrd/Qwen3.5-9B-Uncensored-GGUF | 8,95B | no disponible (32K en Q8_0 segun nota) | MMLU 69,7%; GSM8K 93,9%; HarmBench 0,5% | Apache 2.0 | Hugging Face (GGUF) |
+| Qwen/Qwen3.5-9B | 8,95B | no disponible | MMLU 69,8%; GSM8K 93,9%; HarmBench 98,5% | Apache 2.0 | Hugging Face (BF16) |
+| hletrd/Qwen3.5-9B-Uncensored | 8,95B | no disponible | Mismos benchmarks que el GGUF | Apache 2.0 | Hugging Face (BF16) |
 
-El modelo de referencia obligada es el base Qwen3.5-9B; no se dispone de datos comparativos con otras variantes abliteradas de otros autores.
+No se dispone de datos de otros modelos "uncensored" comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- El abliterado elimina el mecanismo de rechazo: el modelo puede generar contenido sensible, ofensivo o inseguro sin aviso. En produccion se recomienda filtrado externo.
-- Degradacion de instrucciones: IFEval cae 1,11 pp en prompt strict (84,29% -> 83,18%). Requiere prompts muy claros.
-- La cuantizacion Q2_K y Q3_K_M son agresivas: top-1 por debajo de 89% y KL de hasta 0,18; no recomendadas para tareas de razonamiento.
-- Solo ingles declarado; el comportamiento en castellano no esta evaluado.
-- Tarea `image-text-to-text` sin evaluacion documentada; no se garantiza que las capacidades multimodales funcionen tras el abliterado.
-- Sesgos heredados del modelo base no evaluados en la model card; riesgo de alucinacion no medido.
-- Licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias; los pesos GGUF derivados deben conservar NOTICE y LICENSE.
-- El repositorio es grande (42,9 GB) por incluir todas las cuantizaciones; conviene descargar solo el fichero necesario.
+
+- Sesgos conocidos: no disponibles en la documentacion; al ser un modelo sin censura, puede generar contenido ofensivo o peligroso.
+- Riesgo de alucinacion: inherente al modelo base; la ablacion no lo mitiga.
+- Limitaciones de contexto o idioma: solo ingles; la ventana de contexto exacta no se documenta en la ficha, aunque se cita 32K en Q8_0.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el distribuidor debe evaluar los riesgos legales y eticos de desplegar un modelo sin censura en produccion.
+- Caveats importantes: las cuantizaciones Q2_K y Q3_K_M degradan notablemente la calidad (top-1 ~80% y ~88%); se recomienda Q4_K_M o superior para produccion. La model card no documenta soporte de tool calling ni de agentes de forma explicita.
 
 ## Enlaces
-- [Hugging Face: hletrd/Qwen3.5-9B-Uncensored-GGUF](https://huggingface.co/hletrd/Qwen3.5-9B-Uncensored-GGUF)
-- [Modelo base: Qwen/Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B)
-- [Pesos BF16: hletrd/Qwen3.5-9B-Uncensored](https://huggingface.co/hletrd/Qwen3.5-9B-Uncensored)
-- [MLX 8-bit: hletrd/Qwen3.5-9B-Uncensored-MLX-8bit](https://huggingface.co/hletrd/Qwen3.5-9B-Uncensored-MLX-8bit)
-- [Benchmarks detallados (BENCHMARKS.md)](https://huggingface.co/hletrd/Qwen3.5-9B-Uncensored-GGUF/blob/main/BENCHMARKS.md)
+
+- Repositorio GGUF: https://huggingface.co/hletrd/Qwen3.5-9B-Uncensored-GGUF
+- Modelo BF16 sin cuantizar: https://huggingface.co/hletrd/Qwen3.5-9B-Uncensored
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Benchmark detallado (BENCHMARKS.md): https://huggingface.co/hletrd/Qwen3.5-9B-Uncensored-GGUF/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/hletrd/Qwen3.5-9B-Uncensored-GGUF/blob/main/LICENSE
+- Paper Qwen3.5: no disponible en la informacion proporcionada.

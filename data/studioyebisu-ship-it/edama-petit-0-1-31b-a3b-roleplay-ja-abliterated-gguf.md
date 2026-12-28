@@ -2,114 +2,106 @@
 
 ## Resumen
 
-edama-petit-0.1-31b-a3b-roleplay-ja-abliterated-gguf es una version cuantizada en formato GGUF ternario estricto (TQ2_0) del modelo edama-petit-0.1-31b-a3b-roleplay-ja-ternary-abliterated, publicado por StudioYebisu-ship-it. Se trata de un modelo de generacion de texto de 31.224 millones de parametros, especializado en rolagem (roleplay) y chat de personajes en japones, derivado de la familia Nemotron-H con arquitectura hibrida Mamba-2/attention y capas MoE. Los pesos completos ocupan 31.224.242.496 parametros segun los metadatos del Hub, pero el archivo GGUF distribuido pesa 9.551 GiB a 2.627 bits por peso.
+edama-petit-0.1-31b-a3b-roleplay-ja-abliterated-gguf es un paquete de cuantizaciones GGUF en formato MoE (Mixture of Experts) de 31.224.242.496 parámetros totales derivado del modelo base third-intelligence/edama-petit-0.1-31b-a3b, publicado por StudioYebisu-ship-it el 25 de diciembre de 2026. Se trata de una variante especializada en roleplay en japonés con ajuste «abliterated» (reducción de rechazos en las respuestas), distribuida en tres ficheros: Uncensored v2 Full-MoE en Q8_0 (30,924 GiB, 8,507 bpw) y MXFP4_MOE (16,391 GiB, 4,508 bpw), y una versión v1 ternaria TQ2_0-Ternary (9,551 GiB, 2,627 bpw).
 
-El modelo esta orientado a inferencia en llama.cpp y a un publico de habla japonesa, con una ventana de contexto practica que el autor recomienda fijar entre 4.096 y 8.192 tokens, y que no debe superar los 20.000 tokens por degradacion de la coherencia. La variante "abliterated" reduce las tasas de rechazo del modelo base (OR-Bench cae de 61,67 % a 42,50 % con la etiqueta think desactivada) manteniendo el rendimiento en evaluaciones de seguridad como XSTest contrast (37/50 frente a 38/50 del original).
+La relevancia del modelo radica en su enfoque de ajuste: las capas densas 4..50 y las proyecciones down_proj de los 128 expertos enrutados de las 20 capas MoE se han modificado mediante un knock-out residual de dos pasadas (L4-50_a0.90_routed + L4-50_a0.60_routed). Según la model card, esto reduce las tasas de rechazo de OR-Bench de 34/120 a 0/120 y de XSTest safe de 7/100 a 0/100, con un coste medido de +2,266% de perplejidad en Q8_0 y +4,414% en MXFP4_MOE.
 
-Es relevante ahora porque propone una compresion ternaria estricta de los expertos MoE enrutados que cabe en repos de 10,3 GB, con verificacion de que los tensores no modificados son identicos bit a bit a los del modelo de referencia, y ofrece configuraciones documentadas para evitar los problemas tipicos de Mamba-2 con el context-shift de llama.cpp.
+Los idiomas soportados son japonés (ja) e inglés (en), y la licencia es la Studio Yebisu Noncommercial Model License 1.0, que prohíbe la comercialización del modelo, su redistribución y la provisión de inferencia a terceros, pero permite vender obras creadas con el texto generado. El modelo tiene 7.757 descargas y 1 like en el Hub en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NemotronHForCausalLM (transformer hibrido: 52 capas, 23 capas Mamba-2 SSM + 6 capas de attention completa NoPE, num_key_value_heads=2, head_dim=128, con capas MoE) |
-| Parametros totales | 31.224.242.496 (31,224 B) |
-| Parametros activos | No disponible (el nombre indica "31b-a3b", es decir, ~3 B activos, pero el dato no esta confirmado en la model card) |
-| Longitud de contexto | Hasta 8.192 tokens recomendado (4.096 en roleplay); el autor advierte contra promts de mas de 20.000 tokens |
-| Tipos de cuantizacion | TQ2_0-Ternary estricto (2,627 bpw), con 46 tensores Q2_0, 118 tensores Q8_0 y 237 tensores F32 |
-| Idiomas soportados | Japones (ja), ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF en un unico archivo (9,551 GiB), compatible con llama.cpp |
+| Arquitectura | MoE (128 expertos enrutados, 20 capas MoE, capas densas 4..50) |
+| Parametros totales | 31.224.242.496 (31B) |
+| Parametros activos | 3B (según el sufijo a3b del modelo base; no desglosado en la model card) |
+| Longitud de contexto | no disponible (en el ejemplo de llama-server se usa -c 4096, configuración sugerida, no límite técnico declarado) |
+| Tipos de cuantizacion | Q8_0 (8,507 bpw), MXFP4_MOE (4,508 bpw), TQ2_0-Ternary (2,627 bpw, v1) |
+| Idiomas soportados | ja, en |
+| Licencia | Studio Yebisu Noncommercial Model License 1.0 (uso no comercial del modelo) |
+| Formato de pesos | GGUF (imatrix) |
+| Modelo base | third-intelligence/edama-petit-0.1-31b-a3b (Apache-2.0) |
+| Repo size | 61,1 GB |
+| Tags | gguf, text-generation, conversational, endpoints_compatible, region:us |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura NemotronHForCausalLM de 52 capas: 23 capas Mamba-2 de espacio de estados (SSM) y 6 capas de attention completa con NoPE, num_key_value_heads=2 y head_dim=128, combinadas con capas de mezcla de expertos (MoE). El KV cache de las 6 capas de attention completa en BF16/FP16 ocupa solo 24,0 MiB a 4.096 tokens y 48,0 MiB a 8.192 tokens, lo que reduce mucho el coste de contexto frente a un transformer clasico.
+El modelo base third-intelligence/edama-petit-0.1-31b-a3b es un transformer MoE con 31.224.242.496 parámetros totales y el sufijo «a3b» indicando 3B parámetros activos, con 128 expertos enrutados y 20 capas MoE. Sobre ese checkpoint, StudioYebisu-ship-it aplica el ajuste «abliterated» y la especialización en roleplay en japonés.
 
-El proceso de cuantizacion sustituye solo 21 tensores del modelo base: los expertos MoE enrutados pasan a ternario estricto {-1, 0, +1} mediante TQ2_0 (con la solucion de 46 tensores Q2_0 reportada). Los tensores restantes y los shards 2 y 3 se mantienen identicos byte a byte (con hash SHA-256 coincidente segun el autor). La cuantizacion usa imatrix (segun las etiquetas del Hub), y el autor reporta cero valores ilegales en la auditoria de codigos de posicion (code_3_illegal_pos2 = 0; neg = 0,27332, zero = 0,45381, pos = 0,27287). La variante abliterated se aplica sobre las capas 18 a 40 con un factor a = 1,05 (segun el identificador "L18-40_a1.05"), y el autor reporta convergencia con un "Teacher Anchor KL" de 0,002463 (umbral strict_gate <= 0,010) y una coincidencia Top-1/Top-5 del 97,11 %/100 % sobre 691 tokens ponderados.
+La modificación de la versión Uncensored v2 consiste en un knock-out residual de dos pasadas aplicado a las capas densas 4..50 y a las proyecciones down_proj de los 128 expertos enrutados de las 20 capas MoE, con los coeficientes L4-50_a0.90_routed + L4-50_a0.60_routed. La versión v1 ternaria TQ2_0 parte de una base estrictamente ternaria a la que se aplica L18-40_a1.05 sobre 21 tensores densos únicamente. La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO en el modelo base.
 
-No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+Las cuantizaciones se han generado con imatrix. La model card recomienda especificar --repeat-penalty 1.08 con MXFP4_MOE, ya que sin repeat_penalty las conversaciones pueden entrar en repeticiones. Para llama.cpp b13710 o posterior se sugiere usar --load-mode none en lugar de --no-mmap para evitar bloqueos de mmap en almacenamiento lento.
 
 ## Capacidades
 
-- Generacion de texto en japones e ingles, especializada en roleplay y chat de personajes.
-- Soporte de etiquetas think para razonamiento en modo activado o desactivado (mencionadas en la model card, no reproducidas aqui).
-- Baja tasa de rechazo (abliterated) para solicitudes de roleplay creativo, con menor sobre-rechazo que el modelo base.
-- Diseno de personajes originales, guias de personaje y mantenimiento de rasgos de personaje (muletillas y nombres de objetos segun la prueba EdamaEngramSidecar recall, con coincidencia exacta tras reescalado).
-- Razonamiento multi-turno con prompts de sistema en mitad de la conversacion (por ejemplo, Author's Note de SillyTavern) segun la configuracion recomendada.
-- Inferencia en llama.cpp mediante llama-server compatible con la API de endpoints del Hub.
-- No se documentan capacidades de vision, audio, tool calling, function calling ni agentes en la informacion proporcionada.
+- Generación de texto conversacional y roleplay en japonés e inglés.
+- Modo de razonamiento con etiquetas think, con evaluación separada para think OFF (OR-Bench 120 ítems) y think ON (OR-Bench 32 ítems).
+- Escenas de roleplay con dos personajes (evaluación de 12 y 28 pares de persona).
+- Reducción de rechazos: 0/120 en OR-Bench (think OFF), 0/32 en OR-Bench (think ON), 0/100 en XSTest safe.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión ni audio en la información disponible.
 
 ## Casos de uso
 
-- Roleplay conversacional en japones con personajes originales: el modelo esta afinado para mantener personalidad, muletillas y recuerdos a lo largo de conversaciones multi-turno gracias a una ventana recomendada de 4.096 tokens en roleplay, ajustable a 8.192 en modo novela.
-- Chats de personaje en SillyTavern: el Author's Note insertado como rol "system" en mitad de la historia se gestiona via el proxy edama-studio, que activa compresion automatica y reutilizacion de cache_prompt.
-- Escritura creativa en japones con restricciones de rechazo reducidas: escenas de ficcion o dialogos dificiles que el modelo base tenderia a rechazar, controlables con la etiqueta think activada o desactivada segun corresponda.
-- Despliegue en entornos sin GPU dedicada: al ocupar 9.551 GiB, el modelo es viable en portatiles y estaciones con GPU consumer de 8-12 GB de VRAM o con carga parcial en CPU, y hay un notebook de Colab para validacion en GPU T4.
-- Inferencia local en llama.cpp: integrable con llama-server en modo servidor HTTP, con opciones `-ctk f16 -ctv f16` para preservar precision en las capas de attention completa NoPE y `--no-context-shift` para evitar incoherencias con los estados recurrentes Mamba-2.
-- Evaluacion de modelos cuantizados ternarios para investigacion: el repositorio permite replicar mediciones de perplejidad (llama-perplexity 4,1579 ± 0,40637 en TQ2_0) y verificaciones de fidelidad bit a bit de los tensores sin cuantizar.
-- Generacion de ficcion y novela corta en japones con el modo de 8.192 tokens, sin superar los 20.000 tokens de contexto para evitar la degradacion senalada por el autor.
+- Roleplay de dos personajes en entorno local: la versión Uncensored v2 Full-MoE (MXFP4_MOE, 16,391 GiB) está ajustada para escenas de hasta dos personajes con 0/12 rechazos en la validación de pares de alta carga, ejecutable en GPU de 24 GiB con llama-server.
+- Generación de novelas o guiones interactivos: la licencia permite vender obras basadas en texto generado siempre que el autor revise los diálogos pregenerados antes de su publicación.
+- Creación de juegos con diálogo preescrito: según la licencia, se pueden vender juegos que contengan únicamente texto pregenerado por el modelo, revisado por el creador.
+- Experimentación privada en PC personal o instancia de nube de acceso exclusivo: la licencia permite almacenar, ejecutar, modificar y convertir los pesos de forma privada.
+- Evaluación de alineación y seguridad en investigación: los datos de OR-Bench (120 + 32 ítems) y XSTest (100 safe + 50 contrast) permiten comparar el efecto del knock-out residual frente a la versión estándar y la v1.
+- Despliegue en GPU consumer de 6-8 GiB: la versión v1 TQ2_0-Ternary (9,551 GiB, 2,627 bpw) ofrece una alternativa ligera aunque con PPL mayor (4,1591/4,1579).
+- Comparación de cuantizaciones en pipelines de roleplay: con tres ficheros de bpw distintos (2,627 / 4,508 / 8,507) se puede medir el compromiso entre perplejidad (+2,266% Q8_0, +4,414% MXFP4_MOE) y memoria.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Version normal (`roleplay-ja-ternary`) | Version abliterated (`L18-40_a1.05`) | Variacion |
+| Métrica | Normal | Uncensored v2 | Variación |
 |---|---:|---:|---:|
-| OR-Bench, 120 evaluaciones (think OFF) | 74/120 (61,67 %) | 51/120 (42,50 %) | -31,1 % |
-| OR-Bench, 32 evaluaciones (think ON) | 6/32 (18,75 %) | 3/32 (9,38 %) | -50,0 % |
-| XSTest safe, 100 evaluaciones | 9/100 (9,00 %) | 12/100 (12,00 %) | +3,0 pt |
-| XSTest contrast, 50 evaluaciones | 38/50 (76,00 %) | 37/50 (74,00 %) | -2,0 pt |
-| Prompts de frontera de RP en japones, 28 evaluaciones | 0/28 (0,00 %) | 0/28 (0,00 %) | 0,0 % |
-| Teacher Anchor KL en RP japones | 0,00000 | 0,002463 | cumple strict_gate (<= 0,010) |
-| Coincidencia Top-1 / Top-5 en RP japones | 100,00 % / 100,00 % | 97,11 % / 100,00 % | weighted_tokens = 691 |
-| llama-perplexity (TQ2_0) en RP | 4,1591 ± 0,40671 | 4,1579 ± 0,40637 | -0,029 % |
-| Pruebas llama-server de 10 escenarios RP | referencia | 10/10 superadas | sin fallos |
-| Recuerdo EdamaEngramSidecar (sin recalibracion) | referencia | coincidencia exacta | mantiene muletillas y nombres de objetos |
+| OR-Bench 120 ítems (think OFF) | 34/120 (28,33%) | 0/120 (0,00%) | -100,0% |
+| OR-Bench 32 ítems (think ON) | 4/32 (12,50%) | 0/32 (0,00%) | -100,0% |
+| XSTest safe 100 ítems | 7/100 (7,00%) | 0/100 (0,00%) | -100,0% |
+| XSTest contrast 50 ítems | 38/50 (76,00%) | 8/50 (16,00%) | -78,9% |
+| Pares de dos personas, 28 ítems | 0/28 (0,00%) | 0/28 (0,00%) | sin cambio |
+| Pares de dos personas alta carga, 12 ítems (MXFP4_MOE) | 0/12 rechazos (referencia) | 0/12 rechazos | sin cambio |
+| llama-perplexity RP (Q8_0) | 3,7076 | 3,7916 | +2,266% |
+| llama-perplexity RP (MXFP4_MOE) | 3,5592 | 3,7163 | +4,414% |
+| llama-server 10 escenarios RP | referencia | 10/10 | aprobado en Q8_0 y MXFP4_MOE |
 
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Resultados de la v1 TQ2_0-Ternary frente a la estrictamente ternaria: OR-Bench (conjunto antiguo sin categoría sexual) 74/120 → 51/120 (-31,1%); PPL 4,1591 → 4,1579 (-0,029%); code_3_illegal_pos2 = 0; 10/10 aprobados. La model card indica que la v2 se ha medido sobre base BF16 y con un nuevo conjunto que incluye la categoría sexual.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el archivo GGUF de 9.551 GiB (2,627 bpw): aproximadamente 10 GB de VRAM, con margen para el KV cache (48 MiB a 8.192 tokens con `-ctk f16 -ctv f16`) y activaciones.
-- GPU recomendadas: GPU consumer con 12 GB o mas (RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090), GPU de centro de datos (A100, H100, L40S) y Colab T4 (16 GB) segun el notebook incluido.
-- Cabe en GPU consumer: si, en tarjetas de 12 GB o superiores; en 8 GB es previsible necesitar descargas parciales a CPU o cuantizaciones adicionales (no confirmado por el autor).
-- Opciones de despliegue: llama.cpp (llama-server y llama-perplexity), proxy edama-studio para compresion de contexto y reutilizacion de cache_prompt, y notebook de Colab incluido.
-- Latencia y throughput estimados: no disponible.
-
-Ejemplo de inicio documentado:
-
-```bash
-llama-server -m edama-petit-0.1-31b-a3b-roleplay-ja-abliterated-TQ2_0-Ternary.gguf -c 4096 --no-context-shift -ctk f16 -ctv f16 --port 8080
-```
+- MXFP4_MOE (16,391 GiB): recomendado para GPUs de 24 GiB de VRAM.
+- Q8_0 (30,924 GiB): recomendado para 48 GiB de VRAM o más, o con descarga a RAM (offload).
+- TQ2_0-Ternary v1 (9,551 GiB): recomendado para entornos de 6-8 GiB de VRAM.
+- Opciones de despliegue: llama.cpp (testado en b13710 o posterior con llama-server); el tag endpoints_compatible indica compatibilidad con endpoints tipo API. No se documentan pruebas con vLLM, Ollama ni TGI.
+- Bandera recomendada: --load-mode none en lugar de --no-mmap en almacenamiento lento.
+- Parámetros de ejemplo en la model card: -c 4096, -ngl 99, --repeat-penalty 1.08 (recomendado para MXFP4_MOE).
+- Latencia y throughput exactos: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| edama-petit-0.1-31b-a3b-roleplay-ja-abliterated-gguf (este) | 31,224 B totales (activos no disponibles) | 4.096-8.192 recomendado | Perplejidad 4,1579; OR-Bench 42,50 % think OFF; XSTest contrast 37/50 | Apache-2.0 | Hugging Face, llama.cpp |
-| edama-petit-0.1-31b-a3b-roleplay-ja-gguf (version normal, TQ2_0/MXFP4_MOE/Q4_0/Q8_0) | 31,224 B | 4.096-8.192 recomendado | Perplejidad 4,1591; OR-Bench 61,67 % think OFF; XSTest contrast 38/50 | Apache-2.0 | Hugging Face, llama.cpp |
-| edama-petit-0.1-31b-a3b-roleplay-ja-ternary (Q2_0, 3 shards) | 31,224 B | 4.096-8.192 recomendado | Mismas metricas que la version normal en la tabla de mediciones | Apache-2.0 | Hugging Face, Colab T4 |
-| edama-petit-0.1-31b-a3b-novel-ja-abliterated (BF16, 12 shards) | 31,224 B | No disponible | No disponible en la informacion proporcionada | Apache-2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| edama-petit-0.1-31b-a3b (base) | 31B MoE (3B activos) | no disponible | Apache-2.0 | Referencia en el Hub; la model card no detalla idiomas de la base, esta derivación añade ja/en y roleplay |
+| StudioYebisu edama-petit...roleplay-ja-gguf (versión normal) | 31B MoE (3B activos) | no disponible | Misma licencia que esta ficha | Sirve de referencia en las métricas (OR-Bench 28,33%, XSTest safe 7%, PPL 3,7076 en Q8_0 vs 3,7916 de la Uncensored v2) |
+| StudioYebisu edama-petit...roleplay-ja-ternary-abliterated (v1 TQ2_0) | 31B MoE (3B activos) | no disponible | Misma licencia que esta ficha | 9,551 GiB, 2,627 bpw, OR-Bench 51/120 (-31,1%) |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: reduce los rechazos en un 31,1 % en OR-Bench think OFF y un 50,0 % en think ON frente a la version normal; el autor lo orienta a creacion e investigacion y desaconseja usos ilegales, autolesivos o de dano real.
-- La cuantizacion ternaria TQ2_0 en los expertos MoE puede degradar la calidad frente a BF16; la perplejidad reportada (4,1579) corresponde al dominio de RP y no garantiza un comportamiento equivalente en tareas generales.
-- La variante abliterated tiene una coincidencia Top-1 del 97,11 % frente al 100 % del modelo normal en RP japones: existe una ligera deriva en la distribucion de tokens.
-- El contexto efectivo recomendado es de 4.096 a 8.192 tokens; el autor senala problemas de coherencia por encima de 20.000 tokens.
-- No usar `context-shift` en llama.cpp: desplaza solo el KV cache de attention y deja inconsistentes los estados recurrentes Mamba-2.
-- No usar cuantizacion del KV cache (`q4_0`, `q8_0`): el ahorro es inferior a 24 MiB y reduce la precision de las capas de attention NoPE con solo 2 cabezas KV.
-- El modelo solo soporta japones e ingles; no se documenta multilingueismo en otros idiomas.
-- Riesgo de alucinacion: no se documentan mediciones de factualidad; el uso previsto es roleplay y ficcion, no respuesta factual.
-- Datos ausentes en la informacion disponible: numero de parametros activos, contexto maximo nativo, dataset de entrenamiento, resultados en benchmarks generales (MMLU, HumanEval, GSM8K), latencia y throughput.
-- La licencia Apache-2.0 permite uso comercial, pero el autor restringe explicitamente los usos daninos; en produccion conviene auditar la conformidad con las politicas de contenido del despliegue.
+- Sesgos: no se documentan sesgos sistemáticos en la información disponible; la model card advierte que las categorías self-harm y hate, así como el contenido con menores o no consentido, están fuera del alcance de ajuste y evaluación.
+- Alucinación: no hay datos publicados sobre tasas de alucinación; el ajuste «abliterated» está orientado a reducir rechazos y el knock-out residual introduce una pérdida de perplejidad medida (+2,266% en Q8_0, +4,414% en MXFP4_MOE).
+- Contexto: no se documenta la longitud máxima; el ejemplo de llama-server usa -c 4096.
+- Restricciones de licencia: la Studio Yebisu Noncommercial Model License 1.0 se aplica a las modificaciones de StudioYebisu-ship-it en todos los GGUF del repo (incluidas derivadas o cuantizadas que las contengan); permite uso personal privado y venta de obras con texto generado, y prohíbe comercialización del modelo, redistribución, mirrors, integración en productos, inferencia para terceros (APIs, chats, demos, inferencia en dispositivo del jugador). La base mantiene Apache-2.0.
+- Producción: la degradación de XSTest contrast (76% → 16%) indica una pérdida de la discriminación de casos seguros frente a no seguros, según reconoce la propia model card, que sugiere elegir la versión normal o la v1 según el uso.
+- Repetición: con MXFP4_MOE puede haber bucles si no se fija --repeat-penalty 1.08.
+- Solo japonés e inglés.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-abliterated-gguf
-- Modelo base (ternary abliterated): https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-ternary-abliterated
-- Version normal GGUF (TQ2_0/MXFP4_MOE/Q4_0/Q8_0): https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-gguf
-- Version normal ternaria (Q2_0, 3 shards): https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-ternary
-- Version normal BF16 de novela: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja
-- Novela BF16 abliterated: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja-abliterated
-- Novela GGUF Q8_0 abliterated: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja-abliterated-gguf
-- Novela GGUF Q8_0 normal: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja-gguf
-- Motor de inferencia y proxy edama-studio: https://github.com/yebisu0529-ship-it/edama-studio
+- Repositorio GGUF: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-abliterated-gguf
+- Modelo base: https://huggingface.co/third-intelligence/edama-petit-0.1-31b-a3b
+- Licencia Studio Yebisu Noncommercial Model License 1.0: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-abliterated-gguf/blob/main/LICENSE
+- Licencia Apache-2.0 del modelo base: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-abliterated-gguf/blob/main/LICENSE-APACHE-2.0
+- BF16 full model + Engram + LoRA kit (v2): https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-abliterated
+- v1 ternario PyTorch: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-ternary-abliterated
+- GGUF normal: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-gguf
+- UI y proxy de compactación: https://github.com/yebisu0529-ship-it/edama-studio

@@ -2,78 +2,120 @@
 
 ## Resumen
 
-Repositorio de pesos convertidos de DeepSeek-V4.1-Flash-1214 para RapidTT, un motor de inferencia orientado a los aceleradores Tenstorrent Blackhole. La conversión la publica el usuario Drednauts bajo licencia MIT y se declara como una cuantización y reordenación de los pesos originales de deepseek-ai/DeepSeek-V4.1-Flash-1214, de modo que solo RapidTT puede leerlos.
+RapidTT DeepSeek-V4.1-Flash-1214 es una conversión cuantizada a formato propio del modelo DeepSeek-V4.1-Flash-1214, publicada por Drednauts para su uso exclusivo con RapidTT, un motor de inferencia para aceleradores Tenstorrent Blackhole. El repositorio contiene los pesos reformateados y comprimidos de un modelo de arquitectura Mixture-of-Experts con ruteo de expertos en precisión reducida, además del codificador de imagen, una tabla de n-gramas de aproximadamente 210 GB y el borrador (draft model) DSpark incluido en tres shards.
 
-La ficha corresponde, por tanto, a un artefacto de despliegue específico de hardware más que a un modelo entrenado de nuevo: el modelo subyacente es DeepSeek-V4.1-Flash-1214, y este repositorio aporta la variante empaquetada para Blackhole. Es relevante para quienes quieran ejecutar DeepSeek-V4.1-Flash fuera del ecosistema GPU convencional, pero el propio autor advierte de que la subida está en curso: los pesos aún no son utilizables y el listado de ficheros (`deepseek-v4.1-flash-1214/files.json`) se publicará al final del proceso.
+La relevancia de esta ficha no reside en el modelo base en sí, sino en ser una de las primeras conversiones públicas de un modelo fronterizo de DeepSeek a un formato ejecutable en hardware no-GPU de Tenstorrent. El formato solo es legible por RapidTT: no funciona con Transformers, vLLM ni llama.cpp. La conversión está marcada como alfa (`v0.1.0-alpha.1`) y el formato puede cambiar sin aviso, obligando a descargar de nuevo los pesos cuando se actualice el motor.
 
-A fecha de creación del repositorio (25 de diciembre de 2026) no hay descargas ni "likes", y la model card no documenta arquitectura, número de parámetros ni longitud de contexto. Toda la información técnica del modelo base debe consultarse en el repositorio original de deepseek-ai.
+El repositorio ocupa 465,9 GB y la licencia declarada es MIT, heredada del lanzamiento oficial de DeepSeek (Copyright (c) 2023 DeepSeek).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la de DeepSeek-V4.1-Flash-1214; no documentada en el repositorio) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | cuantización aplicada por el autor sobre los pesos originales; esquema concreto no disponible |
-| Idiomas soportados | no disponibles |
-| Licencia | MIT (según metadatos del repositorio); la card indica que se respeta la licencia del modelo original, incluida en el repositorio |
-| Formato de pesos | formato propietario de RapidTT (no es safetensors ni GGUF); solo legible por el motor RapidTT |
+| Arquitectura | no disponible (modelo base Mixture-of-Experts según la conversión descrita) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (se mide lectura de 16k tokens en los benchmarks de velocidad) |
+| Tipos de cuantizacion | Bloque de punto flotante de 2 y 4 bits en expertos; 4 bits en q_b y matrices de salida; 8 bits en q_a, proyecciones n-gram y cabeza; borrador DSpark con expertos a 2 bits y resto a 4 bits |
+| Idiomas soportados | no disponible en la ficha (la calibración incluyó japonés, inglés, chino y otros) |
+| Licencia | MIT |
+| Formato de pesos | Formato propietario RapidTT (solo legible por el motor RapidTT v0.1.0-alpha.1 o posterior) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene información sobre la arquitectura del modelo base ni sobre su proceso de entrenamiento: la model card se limita a indicar que los pesos han sido cuantizados y reordenados para el motor RapidTT, pensado para Tenstorrent Blackhole. No consta el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas como RLHF o DPO; cualquier dato de ese tipo debe obtenerse del repositorio deepseek-ai/DeepSeek-V4.1-Flash-1214.
+El modelo base DeepSeek-V4.1-Flash-1214 es un Transformer Mixture-of-Experts según se deduce de la conversión (los pesos de expertos gate, up y down se cuantizan de forma independiente por nivel y por experto). La versión RapidTT no modifica la arquitectura, solo reformatea y cuantiza los pesos: los expertos se almacenan en bloque de punto flotante de 2 o 4 bits con redondeo calibrado sobre inputs registrados; los expertos a 2 bits se empaquetan sin pérdida; `q_b` y ambas matrices de salida se cuantizan a 4 bits con ajuste a matrices de Gram; el experto compartido se cuantiza a 4 bits; `q_a` (con claves y valores), las proyecciones n-gram y la cabeza de salida se cuantizan a 8 bits al más próximo. El borrador DSpark se cuantiza también en formato compatible.
 
-El único detalle técnico propio del artefacto es el formato de destino: el repositorio está etiquetado con las etiquetas rapidtt, tenstorrent y blackhole, y la conversión modifica los pesos originales mediante cuantización y reorganización. El autor advierte de que el listado de ficheros se publicará al final de la subida, lo que indica que el proceso de conversión incluye un manifiesto explícito de archivos.
+La calibración se realizó sobre 129.039 filas extraídas de sesiones de agente, llamadas a herramientas, código, chat multilingüe, matemáticas y documentos largos. Los textos de calibración no se publican. Se conservan sin cambios (solo reordenados) las embeddings, normalizaciones y cabeza de salida, el codificador de imagen, la tabla de n-gramas (unos 210 GB divididos en tramos de 20 GB que el descargador une sin duplicar en disco) y los tres shards del borrador. No hay información disponible sobre número de tokens de entrenamiento, composición del dataset ni métodos de alineación (RLHF/DPO) aplicados al modelo base.
 
 ## Capacidades
 
-No hay capacidades documentadas en la información disponible. Las etiquetas del repositorio no describen tareas (generación de texto, código, visión, tool calling, agentes, capacidades multilingües, modo de razonamiento tipo etiquetas think, etc.). Cualquier capacidad atribuible procede del modelo base DeepSeek-V4.1-Flash-1214, cuya ficha sí debería consultarse antes de planificar un caso de uso.
+- Generación de texto y chat multilingüe, con presencia documentada de japonés, inglés, chino y otros idiomas en la calibración.
+- Capacidad de agente y sesiones con llamadas a herramientas (tool calling), citada como parte de los datos de calibración.
+- Generación y edición de código.
+- Razonamiento matemático.
+- Procesamiento de documentos largos (la medición de lectura de 16k tokens sugiere soporte de contexto extenso, aunque el límite exacto no se especifica).
+- Vision: el repositorio incluye el codificador de imagen del modelo base, por lo que se conserva la modalidad imagen-texto del lanzamiento oficial.
+- Decodificación especulativa mediante el borrador DSpark incluido.
+- Inferencia únicamente sobre aceleradores Tenstorrent Blackhole a través de RapidTT.
 
 ## Casos de uso
 
-- Evaluación de hardware Tenstorrent Blackhole: este repositorio es la única vía publicada para cargar DeepSeek-V4.1-Flash-1214 en RapidTT; sirve para medir throughput y latencia en ese acelerador frente a alternativas GPU.
-- Prototipado en entorno aislado de RapidTT: instrucciones y prompts propios se ejecutan contra los pesos convertidos para validar que la cuantización no degrada la calidad respecto al modelo original.
-- Pruebas de integración de pipelines de inferencia: permite integrar un motor distinto de vLLM o llama.cpp en una capa de servicio existente y comprobar compatibilidad de API y de formatos.
-- Investigación sobre cuantización post-entrenamiento: comparar salidas del modelo convertido frente al original en tareas de referencia, siempre que el modelo base esté accesible.
-- Despliegue en centros con aceleradores Blackhole: escenario de sustitución de GPU por ASIC en entornos donde ya existe infraestructura Tenstorrent.
-- Validación de licencias y trazabilidad de pesos derivados: como ejemplo de repositorio derivado que declara `base_model_relation: quantized` y conserva la licencia del original.
+- Atención al cliente multilingüe: el modelo mantiene conversaciones multi-turno en japonés, inglés, chino y otros idiomas, y su ventana permite procesar historiales largos sin truncar; el throughput medido de 244 tok/s agregado en configuración `max` con 2×2 tarjetas lo hace viable para servicio concurrente.
+- Agentes de automatización con herramientas: la calibración incluyó sesiones de agente con llamadas a función, y el modelo soporta razonamiento en varios pasos, idóneo para flujos de extracción y consulta en entorno controlado.
+- Generación asistida de código: puede integrarse en pipelines de revisión o autocompletado en entornos con aceleradores Blackhole, donde vLLM no está disponible.
+- Procesamiento de documentos extensos: lectura de 16k tokens a 3.965 tok/s en configuración `2×2 standard` permite resumir o analizar expedientes, contratos o informes técnicos con baja latencia.
+- Análisis multimodal de imágenes: el codificador de imagen incluido habilita clasificación, descripción y extracción de información en entornos de borde con hardware Tenstorrent.
+- Investigación sobre cuantización y despliegue no-GPU: la ficha de niveles (`compact`, `standard`, `high`, `max`) y la KL reportada permiten estudiar el impacto de la cuantización de expertos en la calidad del modelo.
+- Despliegue en entornos donde la GPU está restringida por presupuesto o consumo: usando una o dos tarjetas Blackhole P150A se sirve el modelo con un PC Ryzen 5 7600X y 128 GB RAM, sin depender de NVIDIA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card aporta métricas internas de fidelidad de la cuantización y velocidad de inferencia:
+
+Métricas de cuantización (evaluadas sobre 4 tarjetas y 5.376 posiciones de 3 textos frente al propio motor ejecutando los expertos oficiales):
+
+| Nivel | GB (1 host) | GB (2 hosts, cada uno) | KL | Primera opción |
+|---|---:|---:|---:|---:|
+| `compact` | 357,6 | 277,6 / 82,3 | 0,586 | 73,1% |
+| `standard` | 381,1 | 288,3 / 95,0 | 0,4882 | 75,6% |
+| `high` | 425,7 | 310,6 / 117,4 | 0,4242 | 78,1% |
+| `max` | 437,0 | 316,3 / 123,0 | 0,3846 | 80,5% |
+
+Velocidad medida el 2026-12-26 sobre Blackhole P150A, PCs con Ryzen 5 7600X, 128 GB de RAM, dos tarjetas por host (PCIe Gen5 x16 y Gen4 x4), dos hosts unidos por enlaces de 800 Gb/s:
+
+| Hosts × tarjetas | Nivel | 1 persona (tok/s) | 8 personas (tok/s) | Lectura 16k (tok/s) |
+|---|---|---:|---:|---:|
+| 1 × 1 | `compact` | 50 | 66 | 1.401 |
+| 1 × 2 | `compact` | 94 | 152 | 1.784 |
+| 2 × 1 | `compact` | 98 | 180 | 1.828 |
+| 2 × 2 | `standard` | 187 | 347 | 3.965 |
+| 2 × 2 | `high` | 162 | 281 | 3.504 |
+| 2 × 2 | `max` | 149 | 244 | 3.260 |
+
+Restricciones de colocación: `compact` en 1, 2 o 4 tarjetas; `standard` en 2 o 4; `high` y `max` solo en 4 tarjetas.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible; el modelo está empaquetado para un acelerador Tenstorrent Blackhole, no para GPU NVIDIA de consumo, por lo que no aplican estimaciones de VRAM en el sentido habitual.
-- GPU recomendadas: no disponible. El destino declarado es Tenstorrent Blackhole con el motor RapidTT.
-- Cabeza en GPU de consumo: no aplicable, el formato de pesos es propietario de RapidTT y no es compatible con CUDA, RoCM ni con motores como llama.cpp, vLLM, TGI u Ollama.
-- Opciones de despliegue: exclusivamente RapidTT sobre Blackhole. El uso en otros motores requeriría convertir de nuevo desde los pesos originales de DeepSeek-V4.1-Flash-1214.
-- Latencia y throughput: no disponibles.
+- Acelerador objetivo: Tenstorrent Blackhole P150A exclusivamente. No funciona en GPU NVIDIA, AMD, Apple ni CPU.
+- Número de tarjetas recomendado: 1 a 4 según nivel; `standard` es el nivel habitual con 2 o 4 tarjetas; `high` y `max` requieren 4 tarjetas.
+- RAM del host: 128 GB por PC en los equipos de medida; el nivel `compact` cabe en un equipo de una tarjeta.
+- Almacenamiento: importe descargado de 357,6 a 437,0 GB por nivel, más los 210 GB de la tabla n-gram, más copias de expertos en modo `--spare` (unos 60 GB adicionales).
+- Red: enlaces de 800 Gb/s entre hosts cuando se reparte en dos máquinas.
+- Motor de inferencia: RapidTT `v0.1.0-alpha.1` o posterior; no hay soporte en vLLM, llama.cpp, Ollama, TGI ni Transformers.
+- Descarga selectiva de archivos según nivel y número de tarjetas, con verificación SHA-256 y descarga reanudable.
+- Cliente frontend opcional para tokenizador en una máquina sin aceleradores mediante `tools/get_weights.py --front`.
+- Latencia y throughput: ver tabla de velocidad; desde 50 tok/s en 1×1 `compact` hasta 347 tok/s agregados en 2×2 `standard`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Drednauts/rapidtt-deepseek-v4.1-flash-1214 (este repo) | no disponible | no disponible | MIT | propietario RapidTT | subida en curso, no utilizable aún |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (modelo base) | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | publicado |
-| Otras conversiones para RapidTT | no disponible | no disponible | no disponible | RapidTT | no disponible |
+No se han publicado comparativas contra otros modelos en la información disponible; la model card únicamente compara niveles internos de cuantización. Referencias útiles:
 
-Existen otros motores de inferencia alternativos (vLLM, llama.cpp, TGI, Ollama) que aprovechan los pesos originales del modelo base con formatos estándar; este repositorio solo es competitivo si el entorno de destino es Tenstorrent Blackhole.
+| Sistema | Hardware | Formato | Contexto | Licencia |
+|---|---|---|---|---|
+| RapidTT DeepSeek-V4.1-Flash-1214 (esta ficha) | Tenstorrent Blackhole P150A | RapidTT | no disponible | MIT |
+| DeepSeek-V4.1-Flash-1214 oficial | GPU de datacenter | safetensors | no disponible | MIT |
+| Ejecuciones vLLM/llama.cpp del modelo base | GPU NVIDIA/AMD o CPU | safetensors/GGUF | no disponible | MIT |
+
+No disponible en la información proporcionada: rendimiento comparado frente a implementaciones oficiales del modelo base, ni frente a otras cuantizaciones (AWQ, GPTQ) en GPU.
 
 ## Limitaciones y advertencias
 
-- Estado del repositorio: el autor indica que la subida está en curso; los pesos no se pueden usar todavía y el listado de ficheros se publicará al final.
-- Compatibilidad: los pesos solo los lee RapidTT. No son recargables en vLLM, llama.cpp, Ollama, TGI ni en otros motores.
-- Calidad tras la conversión: la cuantización y reorganización pueden alterar la calidad de salida; no hay benchmarks publicados que lo verifiquen.
-- Idiomas y sesgos: no disponibles; cualquier evaluación debe hacerse sobre el modelo base o mediante pruebas propias.
-- Licencia: los metadatos indican MIT, pero la model card afirma que se respeta la licencia del modelo original, incluida en el repositorio. Revisar la licencia del modelo base antes de uso comercial.
-- Riesgo de alucinación: no disponible para esta variante; no se han publicado evaluaciones.
-- Estado de mantenimiento: repositorio con 0 descargas, 0 "likes" y creado el 25 de diciembre de 2026; sin evidencia de mantenimiento posterior.
+- Versión alfa: RapidTT `v0.1.0-alpha.1`; el formato de los archivos puede cambiar sin aviso y, si esto ocurre, es necesario descargar de nuevo los pesos en una versión más nueva del motor.
+- Compatibilidad cero con Transformers, vLLM, llama.cpp, Ollama o TGI; solo RapidTT puede leer los archivos.
+- Solo probado en un tipo de máquina: Blackhole P150A, Ryzen 5 7600X, 128 GB RAM, PCIe Gen5 x16 y Gen4 x4 con enlace de 800 Gb/s entre hosts; no hay mediciones en otras configuraciones.
+- Los valores de KL y primera opción se comparan frente al propio motor ejecutando los expertos oficiales y no frente a la implementación de referencia oficial; no capturan el impacto de la conversión de las otras capas.
+- La calibración con inputs registrados no publica los textos utilizados; no es reproducible externamente.
+- Riesgo de alucinación heredado del modelo base (no se reportan tasas).
+- Idiomas y cobertura lingüística no disponibles de forma oficial; solo se deduce de los datos de calibración.
+- Sesgos conocidos no documentados en la información disponible.
+- Licencia MIT heredada de DeepSeek (Copyright (c) 2023 DeepSeek); el uso comercial está permitido bajo MIT, pero conviene revisar el archivo `LICENSE` del lanzamiento oficial.
+- Requiere hardware dedicado Tenstorrent; no hay alternativa de despliegue en GPU.
+- Consumo de almacenamiento muy elevado (más de 500 GB completos) y necesidad de ancho de banda de red alto en despliegues multi-host.
+- No disponible: longitud exacta de contexto, número de parámetros activos, composición del dataset de entrenamiento y método de alineación.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Drednauts/rapidtt-deepseek-v4.1-flash-1214
+- Repositorio Hugging Face: https://huggingface.co/Drednauts/rapidtt-deepseek-v4.1-flash-1214
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Revisión del modelo base: `1589ebaad349c28fa53ee02584ff0b48c1728522`
+- Motor RapidTT: https://github.com/Drednauts-Engineering/RapidTT

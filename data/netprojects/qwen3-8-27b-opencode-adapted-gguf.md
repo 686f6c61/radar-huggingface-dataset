@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Qwen3.8-27B-opencode-adapted-GGUF es una cuantización en formato GGUF del modelo harness-hub/Qwen3.8-27B-opencode-adapted, un adaptador LoRA entrenado mediante aprendizaje por refuerzo (AsyncGRPO en TRL) sobre Qwen/Qwen3.8-27B para funcionar como motor del agente de programación OpenCode en tareas de ingeniería de software y terminal. El resultado son ficheros listos para ejecutar con llama.cpp, LM Studio y Ollama, sin necesidad de cargar el LoRA por separado mediante `--lora`.
+`netprojects/Qwen3.8-27B-opencode-adapted-GGUF` es una colección de cuantizaciones GGUF lista para ejecutar en llama.cpp de un modelo derivado de Qwen3.8-27B, adaptado mediante un LoRA entrenado con aprendizaje por refuerzo para actuar como el agente de código OpenCode. El adaptador original, desarrollado por harness-hub (revisión `b4171c0`), se fusionó con el modelo base Qwen/Qwen3.8-27B (revisión `3756181`) y el resultado se convirtió a GGUF, de modo que no hace falta cargar ningún `--lora` en tiempo de ejecución.
 
-El modelo conserva la capa de predicción multi-token (MTP) de Qwen, que llama-server puede aprovechar para acelerar la decodificación, e incluye un proyector multimodal (`mmproj`) que habilita la entrada de imágenes, de ahí su clasificación como `image-text-to-text`. Con 27.320.697.856 parámetros totales y licencia Apache 2.0, está pensado para su uso en local en equipos de sobremesa y portátiles de gama alta.
+El modelo resuelve el problema de tener un agente de programación especializado y autocontenido ejecutable en hardware local: según los resultados publicados por harness-hub con el modo de razonamiento desactivado, mejora SWE-bench Pro (hard 51) del 35,3 % al 51,0 % y Terminal-Bench 2.1 del 46,4 % al 52,4 % frente al modelo base, además de igualar al base con razonamiento en esfuerzo máximo generando aproximadamente una sexta parte de los tokens.
 
-Su relevancia actual radica en que traslada a hardware de consumo un agente de código especializado: según los resultados publicados por el autor del adaptador, con el modo thinking desactivado mejora SWE-bench Pro (hard 51) del 35,3% al 51,0% y Terminal-Bench 2.1 del 46,4% al 52,4% respecto al modelo base, generando además aproximadamente una sexta parte de los tokens.
+Los pesos completos declarados en los metadatos del Hub son 27.320.697.856 parámetros (~27,3 B), el repositorio ocupa 191,0 GB y la licencia es Apache 2.0. Cada archivo conserva la capa de multi-token prediction (MTP) de Qwen, que `llama-server` puede aprovechar para decodificación acelerada, y se distribuye un proyector multimodal (`mmproj-Qwen3.8-27B-opencode-F16.gguf`, 0,9 GB) para entrada de imágenes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.8-27B) con capa de predicción multi-token (MTP) y proyector multimodal para imagen |
-| Parametros totales | 27.320.697.856 |
+| Arquitectura | no disponible (derivada de Qwen3.8-27B; el autor no detalla el tipo exacto en la información disponible) |
+| Parametros totales | 27.320.697.856 (~27,3 B) según metadatos del Hub |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_XL, Q4_K_M, IQ4_XS, Q3_K_XL, Q3_K_M, IQ3_XXS, Q2_K_XL, IQ2_M (imatrix); también builds MLX de 3, 4, 6, 8 bits y bf16 |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | GGUF Q2_K_XL, Q3_K_XL, Q3_K_M, Q4_K_XL, Q4_K_M, Q5_K_M, Q6_K, Q8_0, IQ2_M, IQ3_XXS, IQ4_XS; proyector multimodal en F16; también hay builds MLX de 3, 4, 6, 8 bits y bf16 |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); MLX en repositorios separados |
+| Formato de pesos | GGUF (llama.cpp); MLX en repositorios hermanos |
 
 ## Arquitectura y entrenamiento
 
-La base es Qwen/Qwen3.8-27B (revisión `3756181`), un transformer de 27.320 millones de parámetros al que se le fusionó el adaptador harness-hub/Qwen3.8-27B-opencode-adapted (revisión `b4171c0`). Ese adaptador se entrenó con aprendizaje por refuerzo usando AsyncGRPO en TRL, con el objetivo de convertir el modelo en el motor del agente OpenCode sobre tareas de ingeniería de software y de terminal. La model card del autor del adaptador remite a los detalles de método, datos y resultados completos.
+El modelo base es Qwen/Qwen3.8-27B (revisión `3756181`), sobre el que harness-hub entrenó un LoRA con refuerzo mediante AsyncGRPO en TRL para especializarlo como agente de programación OpenCode en tareas de ingeniería de software y terminal. La versión publicada aquí fusiona ese adaptador (revisión `b4171c0`) en los pesos base y convierte el resultado a GGUF para llama.cpp. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni detalles del proceso de RL más allá del algoritmo citado.
 
-La conversión a GGUF preserva en todos los ficheros la capa MTP original de Qwen, utilizable por llama-server para decodificación más rápida. Las cuantizaciones de la familia `_XL` (Q2_K_XL, Q3_K_XL, Q4_K_XL) emplean una mezcla de tipos por tensor, y varias de ellas se generaron con imatrix, según la etiqueta del repositorio. El autor publica métricas de fidelidad respecto al original: Q8_0 conserva el mismo siguiente token en el 99,5% de los casos con divergencia KL de 0,0002, Q6_K en el 98,7% con KL 0,0197 y Q4_K_XL en el 96,6% con KL 0,0078. El proyector multimodal se distribuye aparte como `mmproj-Qwen3.8-27B-opencode-F16.gguf` (0,9 GB).
+Cada archivo GGUF mantiene la capa de multi-token prediction (MTP) del modelo Qwen, empleada por `llama-server` para decodificación más rápida. Las cuantizaciones etiquetadas como `_XL` usan una mezcla por tensor (per-tensor mix) en lugar de una cuantización uniforme, y las tablas del autor informan de la divergencia KL respecto a bf16 o Q8_0 junto con la tasa de coincidencia de siguiente token: por ejemplo, Q8_0 tiene KL 0,0002 (99,5 %) frente a bf16 en prompts cortos; Q6_K, 0,0197 (98,7 %); Q4_K_XL, 0,0078 (96,6 %) en 16 ventanas de texto frente a Q8_0; Q3_K_XL, 0,0398 (92,0 %); y Q2_K_XL, 0,1316 (85,0 %).
 
 ## Capacidades
 
-- Generación de texto y razonamiento orientado a tareas de ingeniería de software.
-- Edición de código y resolución de incidencias en repositorios reales, evaluado en SWE-bench Pro.
-- Ejecución de tareas de terminal y línea de comandos, evaluado en Terminal-Bench 2.1.
-- Integración como agente de programación en OpenCode, con el modo thinking desactivado tal como se entrenó y evaluó.
-- Entrada de imágenes mediante el proyector `mmproj` (pipeline `image-text-to-text`).
-- Decodificación acelerada mediante la capa MTP en llama-server.
-- Soporte de tool calling y flujos agénticos multi-paso: las etiquetas del repositorio incluyen `agents`, `coding-agent` y `harness-adapter`.
-- Capacidades multilingües: no disponible.
+- Generación de texto conversacional orientada a tareas de agente de código y uso de terminal.
+- Capacidades de agente y razonamiento multi-paso para editar repositorios, ejecutar comandos y resolver incidencias de software.
+- Modo de razonamiento con etiquetas think, del que el autor reporta que, desactivado, iguala al modelo base en esfuerzo máximo con una sexta parte de tokens.
+- Entrada de imágenes mediante el pipeline `image-text-to-text` y el proyector `mmproj-Qwen3.8-27B-opencode-F16.gguf`.
+- Decodificación acelerada mediante la capa MTP en `llama-server`.
+- Compatibilidad con endpoints y con llama.cpp, LM Studio y Ollama.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada (no se menciona explícitamente).
+- Capacidades multilingües: no disponibles (idiomas no declarados).
 
 ## Casos de uso
 
-- Agente de programación en local con OpenCode: el modelo se conecta como backend de OpenCode con thinking desactivado, tal como fue entrenado, y resuelve tareas de edición de código sobre el repositorio del usuario sin enviar código a servicios externos.
-- Resolución automática de incidencias en repositorios: dado un problema descrito en lenguaje natural, el modelo localiza los ficheros relevantes, propone un parche y lo aplica, aprovechando su entrenamiento específico en SWE-bench Pro.
-- Automatización de tareas de terminal: ejecución guiada de secuencias de comandos, diagnóstico de errores de shell y corrección de scripts en un bucle agéntico, respaldado por su rendimiento en Terminal-Bench 2.1.
-- Asistente de código en estaciones de trabajo sin GPU de datacenter: con la cuantización Q4_K_XL (17,7 GB) cabe en equipos de 32 GB de memoria y mantiene el 96,6% de coincidencia en el siguiente token respecto al original.
-- Revisión de capturas y diagramas: gracias al proyector multimodal, el modelo puede recibir imágenes (por ejemplo, capturas de errores o diagramas de arquitectura) junto con el contexto textual para orientar una corrección de código.
-- Despliegue en portátiles Apple Silicon: los builds MLX de 4 y 6 bits permiten ejecutar el agente de código en Mac con memoria unificada, usando llama.cpp, LM Studio u Ollama como alternativas.
-- Integración en pipelines de CI/CD autoalojados: al ser un GGUF con licencia Apache 2.0, puede servirse con llama-server en infraestructura propia para tareas de corrección automática o generación de parches en pull requests.
+- Automatización de mantenimiento de repositorios: el agente puede recibir una incidencia, localizar los archivos afectados y aplicar parches con un bucle de edición y verificación, aprovechando el ajuste específico en SWE-bench Pro del adaptador.
+- Asistente de terminal para operaciones de desarrollo: ejecutar comandos, interpretar salidas y corregir errores en sesiones interactivas, escenario evaluado por el autor en Terminal-Bench 2.1, donde reporta 52,4 % frente al 46,4 % del base.
+- Integración en el propio OpenCode como backend local: al estar fusionado el LoRA y cuantizado a GGUF, basta con arrancar `llama-server` sobre el archivo elegido y apuntar el cliente al endpoint, sin gestionar adaptadores.
+- Revisión de código asistida por razonamiento breve: con el razonamiento desactivado se obtienen respuestas con una sexta parte de tokens que el modelo base en esfuerzo máximo, lo que reduce coste y latencia en revisiones frecuentes.
+- Análisis de capturas de pantalla o diagramas en flujos de desarrollo: descargando el `mmproj` en F16 se habilita entrada de imagen para interpretar errores de interfaz o diagramas de arquitectura junto con texto.
+- Despliegue en estaciones de trabajo sin GPU dedicada: las variantes Q2_K_XL (9,9 GB) y Q3_K_XL (13,1 GB) permiten ejecutar el agente en equipos con 16 GB o 24 GB de memoria unificada o de GPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor del adaptador, bajo OpenCode y con thinking desactivado, frente al modelo base:
+Resultados publicados por harness-hub en la model card original, bajo OpenCode con el razonamiento desactivado:
 
-| Benchmark | Modelo base | Adaptador OpenCode |
-|---|---|---|
-| SWE-bench Pro (hard 51) | 35,3% | 51,0% |
-| Terminal-Bench 2.1 | 46,4% | 52,4% |
+| Benchmark | Modelo base | Adaptador OpenCode | Mejora |
+|---|---|---|---|
+| SWE-bench Pro (hard 51) | 35,3 % | 51,0 % | +15,7 puntos |
+| Terminal-Bench 2.1 | 46,4 % | 52,4 % | +6,0 puntos |
 
-El autor indica además que, con thinking desactivado, el adaptador iguala al modelo base con thinking en su esfuerzo máximo generando aproximadamente una sexta parte de los tokens. No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de otras evaluaciones generales para esta cuantización.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni métricas de rendimiento específicas de las cuantizaciones GGUF más allá de las divergencias KL de la sección anterior.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada según fichero: Q2_K_XL 9,9 GB; IQ2_M 10,2 GB; IQ3_XXS 10,9 GB; Q3_K_XL 13,1 GB; Q3_K_M 13,5 GB; IQ4_XS 15,3 GB; Q4_K_M 16,8 GB; Q4_K_XL 17,7 GB; Q5_K_M 19,5 GB; Q6_K 22,4 GB; Q8_0 29,0 GB.
-- Proyector multimodal adicional: `mmproj-Qwen3.8-27B-opencode-F16.gguf`, 0,9 GB.
-- Guía del autor por memoria del equipo: 16 GB → Q2_K_XL; 24 GB → Q3_K_XL; 32 GB → Q4_K_XL; 48 GB → Q6_K (recomendado); 64 GB o más → Q8_0.
-- Cabe en GPU de consumo: sí, con cuantizaciones de 2 a 4 bits en tarjetas de 16-24 GB de VRAM y con Q6_K/Q8_0 en equipos de 48-64 GB. No se especifican modelos concretos de GPU (A100, H100, RTX 4090) en la información disponible.
-- En Mac con 16 GB, el autor recomienda cerrar otras aplicaciones, limitar el prompt a unos miles de tokens y ampliar el límite de memoria de la GPU con `sudo sysctl iogpu.wired_limit_mb=12800` (efectivo hasta reiniciar).
-- Opciones de despliegue: llama.cpp (llama-server, con soporte de MTP), LM Studio, Ollama y builds MLX para Apple Silicon (3, 4, 6, 8 bits y bf16).
-- Latencia y throughput: no disponibles; el autor solo señala que la capa MTP permite una decodificación más rápida en llama-server.
+- Tamaños de archivo y memoria recomendada por el autor: Q2_K_XL 9,9 GB para 16 GB; Q3_K_XL 13,1 GB para 24 GB; Q4_K_XL 17,7 GB para 32 GB; Q6_K 22,4 GB para 48 GB (recomendado); Q8_0 29,0 GB para 64 GB o más.
+- Para entrada de imagen hay que sumar 0,9 GB del proyector `mmproj-Qwen3.8-27B-opencode-F16.gguf`.
+- En 16 GB el autor advierte de cerrar otras aplicaciones, limitar los prompts a unos pocos miles de tokens y, en macOS, ampliar el límite de memoria cableada de GPU con `sudo sysctl iogpu.wired_limit_mb=12800` (efectivo hasta reiniciar).
+- Cabe en GPU de consumo: con Q4_K_XL (17,7 GB) o Q4_K_M (16,8 GB) se ajusta a GPUs de 24 GB; Q2_K_XL y Q3_K_XL caben en tarjetas de 12–16 GB.
+- Modelos de GPU concretos recomendados: no disponible en la información proporcionada.
+- Opciones de despliegue: llama.cpp (`llama-server`, con soporte de MTP), LM Studio y Ollama; en Mac hay builds MLX de 3, 4, 6 y 8 bits y bf16 publicadas por el mismo autor.
+- Latencia y throughput: no disponibles; el autor solo indica la aceleración cualitativa de decodificación gracias a la capa MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-opencode-adapted (GGUF, este) | 27,3 B | no disponible | Agente de código OpenCode, multimodal | Apache 2.0 | GGUF y MLX en Hugging Face |
-| Qwen/Qwen3.8-27B (base) | 27,3 B | no disponible | Modelo general | no disponible en la información | Hugging Face |
-| harness-hub/Qwen3.8-27B-opencode-adapted (adaptador original) | 27,3 B | no disponible | Agente de código OpenCode (LoRA sin fusionar) | no disponible en la información | Hugging Face |
+| netprojects/Qwen3.8-27B-opencode-adapted-GGUF | ~27,3 B | no disponible | SWE-bench Pro 51,0 %; Terminal-Bench 2.1 52,4 % (con razonamiento desactivado) | Apache 2.0 | GGUF en el Hub, builds MLX del mismo autor |
+| Qwen/Qwen3.8-27B (base) | no disponible en la información | no disponible | SWE-bench Pro 35,3 %; Terminal-Bench 2.1 46,4 % | no disponible | Hugging Face, revisión `3756181` |
+| harness-hub/Qwen3.8-27B-opencode-adapted (LoRA sin fusionar) | adaptador sobre 27,3 B nominales | no disponible | Mismos resultados que la versión GGUF | Apache 2.0 | Hugging Face, revisión `b4171c0`, requiere cargar `--lora` en llama.cpp |
 
-No se dispone de datos sobre otros modelos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de un tercer modelo comparable fuera de esta familia en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador fue entrenado y evaluado con thinking desactivado; el autor recomienda mantenerlo así, por lo que activar el modo thinking puede degradar el comportamiento esperado.
-- Las cuantizaciones agresivas pierden fidelidad: Q2_K_XL solo coincide en el 85,0% del siguiente token con divergencia KL de 0,1316, e IQ2_M en el 89,6% con KL 0,1709; para uso en producción se recomienda Q6_K o superior.
-- En equipos de 16 GB el autor advierte de que hay que cerrar otras aplicaciones y limitar la longitud del prompt, lo que restringe el contexto efectivo en ese escenario.
-- La longitud de contexto y los idiomas soportados no están documentados en la información disponible, lo que impide garantizar un comportamiento multilingüe o contextos largos.
-- No se han publicado datos de sesgos ni de tasa de alucinación para esta cuantización; al ser un modelo orientado a agentes que ejecuta acciones sobre código y terminal, los errores pueden tener consecuencias directas, por lo que conviene supervisar sus ejecuciones.
-- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base Qwen3.8-27B y del adaptador original no se detallan en la información disponible y deben verificarse en sus respectivas model cards.
-- El repositorio ocupa 191,0 GB en total; descargar solo el fichero de cuantización necesario.
+- Las cuantizaciones por debajo de Q4_K_XL degradan la fidelidad de forma medible: Q2_K_XL queda en 85,0 % de coincidencia de siguiente token respecto a Q8_0 (KL 0,1316) y Q3_K_XL en 92,0 %; los resultados de benchmarks del adaptador se publicaron con el modelo completo, no con estas cuantizaciones.
+- Los archivos Q3_K_M e IQ2_M están marcados por el autor como antiguos y superados por Q3_K_XL e Q2_K_XL, que son más pequeños y más fieles.
+- Con 16 GB de memoria hay que limitar el prompt a unos pocos miles de tokens, lo que puede recortar el contexto efectivo en tareas de agente con historial largo.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
+- Idiomas soportados no declarados, por lo que no se garantiza comportamiento fiable fuera de los idiomas del modelo base.
+- Licencia Apache 2.0, que permite uso comercial, pero el modelo base y el adaptador provienen de terceros (Qwen y harness-hub) y no se detallan restricciones adicionales en la información disponible.
+- El modo de razonamiento debe gestionarse de forma explícita (etiquetas think): los resultados destacados se obtuvieron con el razonamiento desactivado.
+- La capa MTP y la entrada de imagen dependen de la versión de llama.cpp y de descargar el `mmproj`; sin él, el modelo funciona solo con texto.
 
 ## Enlaces
 
@@ -95,4 +95,4 @@ No se dispone de datos sobre otros modelos comparables de la misma categoría en
 - Adaptador original: https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - OpenCode: https://opencode.ai
-- Builds MLX: [3-bit](https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-3bit) · [4-bit](https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-4bit) · [6-bit](https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-6bit) · [8-bit](https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-8bit) · [bf16](https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-bf16)
+- Builds MLX: https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-3bit · https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-4bit · https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-6bit · https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-8bit · https://huggingface.co/netprojects/Qwen3.8-27B-opencode-adapted-MLX-bf16

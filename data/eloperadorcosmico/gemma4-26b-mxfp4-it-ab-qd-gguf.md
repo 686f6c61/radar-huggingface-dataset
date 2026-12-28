@@ -1,91 +1,85 @@
 # eloperadorcosmico/GEMMA4-26b-mxfp4-IT-AB-QD.gguf
 
 ## Resumen
+Variante personalizada de tipo MoE derivada de `google/gemma-4-26B-A4B-it`, publicada por el usuario eloperadorcosmico en formato GGUF. El modelo mantiene 25,23 miles de millones de parámetros totales, pero solo activa entre 3,8 y 4 mil millones por token (patrón A4B), lo que reduce el cálculo por token sin abandonar la capacidad del tronco completo. Ha sido ablitarado (se han eliminado las direcciones de rechazo) y purgado de sus proyectores multimodales de visión y audio para operar como modelo estrictamente textual.
 
-Esta ficha describe una compilación GGUF personalizada del modelo `google/gemma-4-26B-A4B-it`, publicada por el usuario eloperadorcosmico bajo licencia Apache 2.0. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 25.233.142.046 parámetros totales (unos 25,2 mil millones) que activa entre 3.800 y 4.000 millones de parámetros por token, según indica la model card. La variante ha sido modificada de tres formas: se han eliminado los proyectores multimodales para dejarla como modelo exclusivamente de texto, se ha "abliterado" para reducir los rechazos automáticos y se ha empaquetado con una cuantización dinámica híbrida que combina MXFP4 en los expertos con Q8_0/BF16 en atención, router y embeddings.
+Se distribuye en dos variantes cuantizadas: una versión `QD` de cuantización dinámica mixta (14,7 GB, ~4,66 BPW) y una versión `QE` de cuantización extrema con ajuste fino mediante imatrix (11,78 GB / 10,971 GiB, ~3,73 BPW) que cabe íntegramente en 12 GB de VRAM. La propuesta es relevante porque demuestra cómo un MoE de 26B puede ejecutarse en GPUs de consumo mediante rotación dinámica de expertos (`-ot` en llama.cpp), descargando los tensores `ffn_*_exps` a CPU/RAM mientras atención, embeddings y router permanecen en GPU.
 
-El objetivo declarado es permitir la ejecución de un MoE de 26B en GPUs de consumo mediante rotación dinámica de expertos: el tronco de atención, el enrutador y los embeddings permanecen en VRAM mientras los bloques FFN de expertos se descargan y rotan desde RAM del sistema. Está pensado para `llama.cpp` y motores compatibles con kernels CUDA y CPU.
+Los idiomas declarados son español e inglés, y la licencia es Apache 2.0 sobre una base Gemma 4 que conviene verificar antes de producción. El repositorio suma 856 descargas y 0 likes en la fecha de consulta.
 
-Es relevante para desarrolladores que quieran evaluar modelos MoE de gran tamaño en hardware modesto (desde 6 GB de VRAM) y para quienes necesiten una variante sin componentes multimodales ni filtros de rechazo. La información disponible procede únicamente de la model card y los metadatos de Hugging Face; no hay benchmarks publicados ni documentación adicional del autor.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, derivada de google/gemma-4-26B-A4B-it |
-| Parametros totales | 25.233.142.046 (25,2B) |
-| Parametros activos | 3,8B–4B por token (según model card) |
-| Longitud de contexto | Hasta 32.768 tokens en los ejemplos de la model card (16.384 en modo rotación) |
-| Tipos de cuantizacion | Dinámica híbrida: MXFP4 en expertos FFN, Q8_0/BF16 en atención, router y embeddings |
+| Arquitectura | Mixture-of-Experts (MoE) basada en transformer, variante 26B-A4B de Gemma 4 |
+| Parámetros totales | 25.233.142.046 (~25,23B) |
+| Parámetros activos | ~3,8B–4B por token (A4B) |
+| Longitud de contexto | No especificada en la ficha; los ejemplos de llama.cpp usan `-c 8192`, `-c 16384` y `-c 32768` |
+| Tipos de cuantización | `QD`: MXFP4 en expertos, F32 en router y RMSNorm, Q8_0/Q6_K en atención y MLP compartido. `QE`: igual base más Q2_K guiado por imatrix en 23/30 bloques `ffn_gate_up_exps` |
 | Idiomas soportados | Español (es), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo gemma4-26b-mxfp4-IT-AB-QD.gguf, ~14,7 GB) |
+| Licencia | Apache 2.0 (modelo base: google/gemma-4-26B-A4B-it) |
+| Formato de pesos | GGUF (dos archivos: `gemma4-26b-mxfp4-IT-AB-QD.gguf` de ~14,7 GB y `gemma4-26b-IT-AB-IMX-QE.gguf` de 11,78 GB) |
 
 ## Arquitectura y entrenamiento
+Se trata de una arquitectura Mixture-of-Experts con 25,23B de parámetros totales y activación en torno a 4B por token. El autor no documenta detalles del entrenamiento original (no hay información sobre número de tokens, composición del dataset ni fases de RLHF/DPO en la información disponible). El trabajo propio del autor consiste en tres intervenciones: eliminación de los proyectores multimodales de visión/audio (`mmproj`) para dejar el modelo en modo texto, ablitar el modelo proyectando activaciones para neutralizar direcciones ortogonales de rechazo, y empaquetar los pesos en dos esquemas de cuantización con conservación selectiva de precisión en las capas críticas.
 
-La arquitectura es un transformer Mixture-of-Experts heredado de `google/gemma-4-26B-A4B-it`, con 25,2B parámetros totales y activación de 3,8B–4B por token. La model card no aporta detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esa información no está disponible en la documentación proporcionada. El autor tampoco documenta el proceso de entrenamiento original, que corresponde a Google.
+Las variantes `QD` y `QE` replican una estrategia de cuantización por capas: routers, escalas y RMSNorm en F32; atención crítica de capas `{0,5,11,17,23,29}` en Q8_0; MLP compartido en Q6_K/Q8_0; 30/30 tensores `ffn_down_exps` en MXFP4; 7/30 anclas de `ffn_gate_up_exps` en MXFP4. En el agresivo `QE`, los 23 bloques restantes de `ffn_gate_up_exps` bajan a Q2_K guiados por una imatrix estratificada, con una reducción de peso del 20,0 % (14,7 GB a 11,78 GB) y un test de coherencia extendido que mantiene 30/30 sin colapsos (Rep3 1,73 %).
 
-Las modificaciones introducidas por el autor son tres. Primero, la eliminación de los tensores de visión y audio (`mmproj`), convirtiendo el modelo en estrictamente de texto. Segundo, la abliteración mediante proyección de activaciones (activation steering) para neutralizar direcciones ortogonales de rechazo. Tercero, una cuantización dinámica que preserva atención, router y embeddings en Q8_0/BF16 mientras reduce los expertos FFN a MXFP4 (Microscaling FP4 de 4 bits). Esta combinación busca mantener estable el enrutamiento de expertos y reducir el peso por experto para facilitar la rotación CPU↔GPU. El diseño está optimizado para `llama.cpp` con Flash Attention (`-fa`), descarga selectiva por expresión regular (`-ot`) y ejecución híbrida.
+La ejecución está pensada para llama.cpp con Flash Attention (`-fa`) y descarga selectiva de expertos por expresión regular (`-ot "\.ffn_.*_exps\.=CPU"`), de modo que los expertos se rotan entre RAM y CPU según los tokens activos.
 
 ## Capacidades
-
-- Generación de texto conversacional en español e inglés.
-- Razonamiento multi-paso y redacción, según la model card tras la abliteración.
-- Generación y análisis de código y tareas de análisis complejo (mencionados como objetivo del modelo de texto).
-- Ejecución en modo solo texto: no conserva capacidades de visión ni audio.
-- Compatibilidad con tool calling y function calling: no documentada en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado explícitamente más allá de la mención al razonamiento.
-- Capacidades multilingües limitadas a español e inglés según los tags.
-- Modo "thinking": no disponible en la información proporcionada.
-- Ejecución híbrida GPU/CPU con rotación de expertos, orientada a hardware de consumo.
+- Generación de texto y conversación multi-turno en español e inglés.
+- Razonamiento multi-paso y análisis de textos largos, potenciado por el tronco de 25B pese a la activación de ~4B.
+- Generación de código y respuesta técnica dentro de un modelo textual puro.
+- Compatible con endpoints y servidores que cargan GGUF vía llama.cpp (`endpoints_compatible`, pipeline `text-generation`).
+- Modo de ejecución híbrido GPU/CPU con rotación de expertos para GPUs de 6–16 GB.
+- Versión ablitarada que reduce rechazos espurios conservando razonamiento y redacción.
+- No dispone de visión ni audio (proyectores eliminados): capacidades estrictamente textuales.
+- No consta soporte de tool calling, function calling ni agentes en la información disponible.
 
 ## Casos de uso
-
-- Asistente conversacional bilingüe en español e inglés: el modelo puede gestionar diálogos multi-turno con hasta 32.768 tokens de contexto en configuraciones con suficiente VRAM, lo que permite mantener historiales largos sin truncar.
-- Despliegue en estaciones de trabajo con GPU de 6–16 GB: mediante rotación de expertos (`-ot "\.ffn_.*_exps\.=CPU"`) se puede servir un MoE de 26B manteniendo el tronco en VRAM y rotando expertos desde RAM, algo inviable con un modelo denso de ese tamaño.
-- Servicio local de generación de texto vía `llama-server`: el ejemplo con `--port 8080` permite exponer una API compatible con endpoints para integrarla en aplicaciones internas.
-- Análisis de documentos largos en español: con contexto de 32.768 tokens y capacidades de redacción, es adecuado para resumir o extraer información de contratos, informes o artículos extensos.
-- Prototipado de agentes y pipelines de razonamiento: la variante abliterada reduce rechazos automáticos en tareas de análisis, lo que puede simplificar flujos de evaluación internos (con las advertencias de la sección de limitaciones).
-- Investigación sobre cuantización y offloading de MoE: el modelo sirve como banco de pruebas para medir el impacto de MXFP4 en expertos y de la rotación dinámica en latencia y calidad.
-- Entornos sin requisitos multimodales: al eliminar los proyectores de visión y audio, libera VRAM que se dedica íntegramente a texto, útil en servidores donde solo se necesita procesamiento lingüístico.
+- Inferencia local en estaciones con GPU de consumo: la variante QE cabe en 12 GB y permite ejecutar un 26B MoE en un equipo doméstico usando llama-server con `-ngl 99 -fa on`.
+- Análisis y resumen de documentación larga en español: los ejemplos admiten contextos de 8.192 a 32.768 tokens, apto para informes, contratos o artículos técnicos extensos.
+- Asistente de desarrollo de código en un equipo sin cluster: la activación de ~4B por token reduce coste por token, manteniendo la calidad del tronco grande.
+- Sistemas de chat conversacional privado: al ser GGUF local, evita enviar datos a APIs externas y permite traducir entre español e inglés.
+- Prototipado de rutas de razonamiento con expertos rotados: útil para experimentar con offloading selectivo de tensores y comparar `QD` frente a `QE` en términos de calidad y velocidad.
+- Evaluación de cuantizaciones agresivas: sirve como referencia para estudiar cuánto degrada un esquema Q2_K guiado por imatrix frente a MXFP4 en un MoE real.
+- Despliegue en servidores de laboratorio donde se prioriza minimizar ocupación de VRAM para coexistir con otros modelos.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La única medida reportada es el test de coherencia extendido del autor para la variante QE: 30/30 en coherencia y Rep3 de 1,73 %, sin colapsos. No hay datos de MMLU, HumanEval, GSM8K ni comparaciones con otros modelos en la ficha.
 
 ## Requisitos de hardware
-
-- VRAM estimada: desde 6 GB en modo rotación de expertos (tronco en GPU, expertos en RAM del sistema); 12–16 GB en modo híbrido parcial; 24 GB o más para carga completa en GPU.
-- El archivo GGUF pesa aproximadamente 14,7 GB, por lo que la carga completa requiere al menos esa cantidad de memoria entre VRAM y RAM.
-- GPUs recomendadas: no se especifican modelos concretos; la model card habla de rangos de VRAM (6–16 GB y 24 GB+), lo que incluye tarjetas de consumo como las de la familia RTX x060/x070/x080 y profesionales tipo A100/H100 para carga completa.
-- Cabe en GPU de consumo en modo rotación o híbrido; la carga completa de 24 GB+ queda fuera de la mayoría de tarjetas de consumo de gama media.
-- Opciones de despliegue: `llama.cpp` (`llama-cli`, `llama-server`) con soporte de Flash Attention, descarga selectiva por regex (`-ot`) y kernels CUDA/CPU. No se documenta compatibilidad con vLLM, TGI, Ollama u otros motores.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM para QE (11,78 GB / 10,971 GiB): cabe íntegramente en GPUs de 12 GB, como RTX 3060 de 12 GB, RTX 4070 Ti, RTX 4080 o RTX 4090.
+- VRAM para QD (~14,7 GB): requiere 16 GB o más; encaja en RTX 4080 de 16 GB, RTX 4090 de 24 GB, A100 y H100.
+- Modo rotación de expertos: funciona con 6–16 GB de VRAM más RAM del sistema, descargando `ffn_*_exps` a CPU mediante `-ot "\.ffn_.*_exps\.=CPU"`.
+- Contextos largos: los ejemplos usan `-c 8192` y `-c 16384` con KV cache en `q8_0`; hasta 32.768 tokens con QD y 16 GB+.
+- Despliegue recomendado: llama.cpp (`llama-server` y `llama-cli`) con Flash Attention. La ficha no menciona compatibilidad verificada con vLLM, Ollama, TGI ni motores CUDA alternativos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Formato | Rendimiento |
 |---|---|---|---|---|---|---|
-| GEMMA4-26b-mxfp4-IT-AB-QD (esta ficha) | 25,2B | 3,8B–4B | hasta 32.768 | Apache 2.0 | GGUF | Solo texto, abliterado, MXFP4, rotación de expertos |
-| google/gemma-4-26B-A4B-it | 25,2B | 3,8B–4B | no disponible | Apache 2.0 | safetensors | Modelo base multimodal original de Google |
-| Alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
+| GEMMA4-26b-mxfp4-IT-AB-QD (QE) | 25,23B | ~4B | 8K–32K (ejemplos) | Apache 2.0 | GGUF | Sin benchmarks; coherencia 30/30 |
+| google/gemma-4-26B-A4B-it | 25,23B | ~4B | No disponible | Apache 2.0 (según repo) | Safetensors | No disponible |
+| Otras variantes GGUF cuantizadas de Gemma 4 26B-A4B | 25,23B | ~4B | No disponible | Apache 2.0 | GGUF | No disponible |
 
-Los datos de rendimiento comparativo no están disponibles; la comparación se limita a parámetros, formato y licencia.
+Las únicas alternativas claras detectadas son el modelo base de Google y otras conversiones GGUF del mismo checkpoint; no se han proporcionado datos de rendimiento ni de contexto para comparar de forma cuantitativa.
 
 ## Limitaciones y advertencias
-
-- La abliteración elimina direcciones de rechazo mediante activation steering; esto puede aumentar la probabilidad de respuestas a solicitudes que el modelo base rechazaría, con implicaciones éticas y de seguridad en producción.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no hay evaluaciones publicadas que cuantifiquen este riesgo en esta variante.
-- Idiomas soportados limitados a español e inglés según los tags; el rendimiento en otros idiomas no está documentado.
-- La eliminación de los proyectores multimodales implica pérdida total de capacidades de visión y audio respecto al modelo base.
-- El modelo no ha sido validado con benchmarks publicados por el autor; la calidad tras la cuantización MXFP4 y la abliteración no está cuantificada.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos del modelo base de Google y las implicaciones del proceso de abliteración.
-- El despliegue depende de `llama.cpp` y de la rotación de expertos; el rendimiento en modo offloading puede degradarse por el ancho de banda PCIe y la RAM del sistema.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni validación por la comunidad.
+- El proceso de abliteración modifica el comportamiento de rechazo del modelo; puede producir respuestas que un modelo alineado rechazaría y plantea riesgos de uso en producción.
+- Al haber eliminado los proyectores multimodales, no hay capacidad de visión, audio ni entrada multiformato.
+- Alcance de idiomas limitado a español e inglés.
+- La variante QE comprime 23/30 bloques de expertos a Q2_K, lo que puede degradar la calidad en tareas específicas aunque el test de coherencia del autor pase.
+- El modelo base pertenece a la familia Gemma 4; la licencia declarada en el repo es Apache 2.0, pero conviene verificar los términos del repositorio de Google antes de uso comercial.
+- No hay benchmarks públicos ni evaluación independiente; el rendimiento real en producción no está validado.
+- Riesgo de alucinación sin mitigaciones documentadas: no se indican técnicas de anclaje ni soporte de tool calling.
+- El repo tiene 856 descargas y 0 likes, y la versión QD ocupa 14,7 GB, por lo que el requisito de VRAM/almacenamiento puede ser limitante en equipos modestos.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/eloperadorcosmico/GEMMA4-26b-mxfp4-IT-AB-QD.gguf
+- Modelo en Hugging Face: https://huggingface.co/eloperadorcosmico/GEMMA4-26b-mxfp4-IT-AB-QD.gguf
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Repositorio de llama.cpp (motor de inferencia recomendado): https://github.com/ggerganov/llama.cpp
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la información proporcionada.
+- Repositorio de llama.cpp (motor de inferencia recomendado): no disponible en la información proporcionada.
+- Paper técnico: no disponible en la información proporcionada.
+- Demo o blog del autor: no disponibles en la información proporcionada.

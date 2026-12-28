@@ -5,7 +5,7 @@
   "author": "TilLabs",
   "url": "https://huggingface.co/TilLabs/pocket-tts-kz",
   "created_at": "2026-12-25T17:49:31.000Z",
-  "updated_at": "2026-12-27T05:38:58.000Z",
+  "updated_at": "2026-12-27T06:16:22.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -32,7 +32,7 @@
     "model-index",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 2,
   "trending_score": 0,
   "parameters": 109502146,

@@ -1,92 +1,94 @@
 # mradermacher/Dragan-4B-Croatian-Qwen3.5-i1-GGUF
 
 ## Resumen
+Dragan-4B-Croatian-Qwen3.5-i1-GGUF es un repositorio de cuantizaciones GGUF creado por mradermacher a partir del modelo base xtools-at/Dragan-4B-Croatian-Qwen3.5, un modelo afinado mediante SFT para croata (húngaro-hrvatski) con capacidades de razonamiento, generación de código, uso de herramientas y conversación. El paquete se publica con 22 niveles de cuantización IQ y K junto con un fichero imatrix para generar cuantizaciones propias, lo que facilita desplegar el modelo en GPUs de consumo y equipos locales.
 
-Dragan-4B-Croatian-Qwen3.5-i1-GGUF es la recopilación de cuantizaciones GGUF generadas por mradermacher a partir del modelo base xtools-at/Dragan-4B-Croatian-Qwen3.5, un modelo de aproximadamente 4.000 millones de parámetros ajustado mediante SFT para razonamiento, programación y uso de herramientas en croata (hr), con soporte adicional de inglés, chino, español, ruso y japonés. La model card lo describe como un modelo de visión.
+El modelo base reúne 4.326.350.848 parámetros (aproximadamente 4,3 B) y su linaje se etiqueta como qwen3_5/qwen3.5, con soporte multilingüe en croata, inglés, chino, español, ruso y japonés. El autor lo posiciona como un modelo "uncensored" y "decensored" entrenado con datos sintéticos de razonamiento en croata y trazas destiladas de modelos propietarios (DeepSeek-V4, Claude Opus 4.6 y 4.7, Gemini 4 Neon).
 
-La relevancia de esta ficha reside en que pone a disposición de equipos con hardware modesto un modelo afinado específicamente para croata con trazas de razonamiento (etiquetas think), capacidad de tool calling y un ajuste denominado "uncensored/decensored/heretic" en las etiquetas del repositorio. Las cuantizaciones con imatrix permiten ejecutar el modelo en GPU de consumo mediante llama.cpp u Ollama, aunque parte de los metadatos de esta ficha están incompletos: el tamaño del repositorio figura como 0.0 GB y el número de parámetros reportado en los metadatos del Hub es inconsistente con la denominación "4B".
-
-Conviene señalar desde el principio que la página analizada no incluye tabla de cuantizaciones descargables (solo el fichero imatrix), ni datos de benchmarks, ni longitud de contexto declarada; todos esos campos se marcan como "no disponible".
+La relevancia inmediata es práctica: es una opción ligera (entre 1,6 y 2,9 GB en las cuantizaciones habituales) para aplicaciones en croata con tool calling y razonamiento, publicada bajo licencia "other" y sin benchmarks oficiales. Los límites de contexto, la arquitectura exacta y el detalle del entrenamiento no vienen documentados en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivada de Qwen 3.5 (según etiquetas del repo; detalle de capas y atención no disponible) |
-| Parametros totales | No disponible de forma fiable: la denominación del modelo indica 4B; los metadatos del Hub reportan 1.613.456 |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF con cuantizaciones ponderadas/imatrix. La model card lista como tipos disponibles: Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL |
-| Idiomas soportados | Croata (hr), inglés (en), chino (zh), español (es), ruso (ru), japonés (ja) |
-| Licencia | other (no se especifican términos en la información disponible) |
-| Formato de pesos | GGUF (safetensors disponible en el repositorio base xtools-at/Dragan-4B-Croatian-Qwen3.5) |
+| Arquitectura | no disponible (linaje qwen3_5, transformer no confirmado) |
+| Parametros totales | 4.326.350.848 (~4,3 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | i1 (imatrix/weighted): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, Q4_0, IQ4_XS, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M (lista anotada por el autor; el README está truncado a partir de Q5_K_S) |
+| Idiomas soportados | croata (hr), inglés (en), chino (zh), español (es), ruso (ru), japonés (ja) |
+| Licencia | other |
+| Formato de pesos | GGUF (repo de cuantizaciones sobre safetensors del modelo base) |
 
 ## Arquitectura y entrenamiento
+No se detalla la arquitectura interna del modelo base en la información disponible; las etiquetas del Hub lo asocian al linaje qwen3_5/qwen3.5 y lo describen como modelo con visión (el autor indica que los ficheros mmproj, si existen, están en el repositorio estático). Los pesos se publican únicamente en GGUF, con cuantizaciones ponderadas mediante imatrix (`convert_type: hf`, `quantize_version: 2`, `output_tensor_quantised: 1` según los metadatos del README).
 
-El modelo es un ajuste fino supervisado (SFT) sobre una base Qwen 3.5, según las etiquetas `qwen3_5`, `qwen3.5` y `sft` del repositorio. No se documenta en la información disponible el número de capas, el mecanismo de atención ni la ventana de contexto nativa. La model card califica el modelo como "vision model", lo que sugiere capacidad de entrada de imágenes, pero los ficheros mmproj, si existen, se alojan en el repositorio de cuantizaciones estáticas (Dragan-4B-Croatian-Qwen3.5-GGUF) y no en este de imatrix.
-
-El entrenamiento combina nueve conjuntos de datos, según los metadatos: trazas sintéticas de razonamiento en croata (Dragan-HR-Croatian-Synthetic-Reasoning-Gemini4-Neon-2200x), datos sintéticos en croata de croguana (hy4-croatian-synthetic-v1), instrucciones de Wikipedia en croata (hr-wiki-instruct), chat de reconocimiento de entidades (hr-ner-chat) y aritmética (hr-arithmetic), junto con destilaciones y trazas de agentes en inglés: DeepSeek-V4-Distill-8000x, trazas de Claude Opus 4.6 y 4.7 (TraceInversion) y lambda/hermes-agent-reasoning-traces. No se indica el número total de tokens de entrenamiento ni si hubo etapas de RLHF o DPO. El modelo emplea un modo de razonamiento con etiquetas think, inferido de las categorías `reasoning` y del origen en trazas de razonamiento de los datasets.
+El entrenamiento del modelo base se realizó mediante SFT. Los conjuntos de datos declarados combinan datos sintéticos en croata (xtools-at/Dragan-HR-Croatian-Synthetic-Reasoning-Gemini4-Neon-2200x, croguana/hy4-croatian-synthetic-v1, croguana/hr-wiki-instruct, croguana/hr-ner-chat, croguana/hr-arithmetic), trazas de destilación de modelos propietarios (Jackrong/DeepSeek-V4-Distill-8000x, Jackrong/Claude-opus-4.6-TraceInversion-9000x, Jackrong/Claude-opus-4.7-TraceInversion-5000x) y trazas de agentes (lambda/hermes-agent-reasoning-traces). No se informa del número total de tokens, la composición exacta ni si hubo RLHF o DPO. Las etiquetas "uncensored", "decensored" y "heretic" sugieren un proceso de retirada de alineación de seguridad del que no hay documentación técnica.
 
 ## Capacidades
-
-- Generación de texto conversacional multilingüe, con foco en croata y cobertura declarada de inglés, chino, español, ruso y japonés.
-- Razonamiento explícito en modo "thinking" mediante etiquetas think.
-- Programación: las etiquetas del repositorio incluyen `coding`.
-- Uso de herramientas y function calling: etiquetas `tool-use` y datos de trazas de agentes (lambda/hermes-agent-reasoning-traces).
-- Razonamiento de varios pasos orientado a agentes, derivado de las trazas destiladas de Claude Opus y DeepSeek V4.
-- Capacidad de visión anunciada de forma indirecta ("This is a vision model"), sujeta a la disponibilidad de ficheros mmproj en el repositorio estático.
-- Aritmética supervisada con datos específicos (croguana/hr-arithmetic) y reconocimiento de entidades en croata (croguana/hr-ner-chat).
-- Ajuste sin censura ni rechazo declarado en etiquetas (`uncensored`, `decensored`, `heretic`), es decir, menor propensión a negativas restrictivas.
+- Generación de texto y conversación multi-turno en croata y otros cinco idiomas (en, zh, es, ru, ja).
+- Razonamiento y resolución de problemas aritméticos, con datos específicos de aritmética en croata del dataset croguana/hr-arithmetic.
+- Generación y asistencia de código (etiqueta "coding").
+- Uso de herramientas y function calling ("tool-use"), incluyendo trazas de agentes del dataset lambda/hermes-agent-reasoning-traces.
+- Reconocimiento de entidades nombradas (NER) en conversación, vía croguana/hr-ner-chat.
+- Instrucción sobre conocimiento general en croata a partir de instrucciones derivadas de Wikipedia (hr-wiki-instruct).
+- Capacidades de visión del modelo base (según nota del autor; los ficheros mmproj se distribuyen en el repositorio estático).
+- Modo "uncensored"/"decensored": el autor elimina o relaja restricciones de seguridad del base model.
 
 ## Casos de uso
-
-- Atención al cliente en croata: modelo de 4B ajustado con datos conversacionales en croata (hr-wiki-instruct, synthetic-v1) que puede gestionar diálogos multi-turno en local; la ventana de contexto no está documentada y debe verificarse antes de desplegar.
-- Asistente de desarrollo con tool calling: integrable en pipelines que requieran llamadas a funciones (por ejemplo, consultas a APIs internas) aprovechando las trazas de agentes del dataset de entrenamiento y la etiqueta `tool-use`.
-- Procesamiento de textos legales o administrativos en croata con extracción de entidades: el ajuste sobre hr-ner-chat lo hace adecuado para tareas de NER en ese idioma, aunque sin benchmarks publicados conviene evaluarlo con un conjunto propio antes de producción.
-- Razonamiento matemático asistido en croata: los datos de hr-arithmetic permiten tareas de cálculo guiado y explicación paso a paso, con etiquetas think para exponer el razonamiento.
-- Despliegue local en entornos con privacidad estricta: al ser GGUF cuantizable a Q4_K_M o inferiores, puede ejecutarse sin conexión en portátiles o estaciones con GPU de 8-12 GB, evitando enviar datos a servicios en la nube.
-- Generación de código en un contexto multilingüe: útil para equipos que trabajan en croata y necesitan asistencia de código con explicaciones en su idioma, si bien se recomienda compararlo con modelos de código especializados porque no hay benchmarks de HumanEval.
-- Traducción o adaptación de contenidos entre croata e inglés/español: el soporte multilingüe declarado lo permite como uso secundario, con calidad no verificada por falta de métricas publicadas.
+- Atención al cliente en croata: el modelo gestiona diálogos multi-turno en croata con un tamaño de 4,3 B que permite despliegue en una única GPU de consumo; adecuado para empresas con base de usuarios en Croacia y su diáspora que necesitan privacidad (inferencia local en GGUF con llama.cpp/Ollama).
+- Asistentes de código en IDE en mercados croatas: gracias a las etiquetas "coding" y "tool-use" y a su tamaño compacto, puede ofrecer autocompletado y generación de funciones con function calling integrado en plugins locales (continúa).
+- Agentes de automatización con tool calling: las trazas del dataset lambda/hermes-agent-reasoning-traces y el entrenamiento en tool-use permiten construir agentes multietapa para tareas de gestión documental, consultas a APIs internas o relleno de formularios, ejecutables en entornos con presupuesto reducido de VRAM.
+- Razonamiento matemático y de negocio en croata: con datos de hr-arithmetic, es adecuado para resolución de problemas cuantitativos (facturas, presupuestos, estadísticas) en aplicaciones locales para PYMES.
+- Extracción estructurada de entidades (NER) en croata: el dataset hr-ner-chat permite construir pipelines de extracción de nombres, lugares, organizaciones y fechas en documentos croatas, desplegables en servidor modesto.
+- Procesamiento de documentos con OCR + visión: si se dispone de los ficheros mmproj del repositorio estático, se puede usar como modelo multimodal ligero para lectura de documentos escaneados en croata y otros idiomas soportados.
+- Prototipado de aplicaciones multilingües para Croacia y Europa Central: idiomas hr, en, zh, es, ru, ja cubren casos como atención en ruso o soporte a turismo en japonés sin requerir varios modelos.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no hay datos publicados. Para un modelo de ~4B parámetros en GGUF, las cifras orientativas serían aproximadamente 8-9 GB en FP16, 4-5 GB en Q8, 2,5-3 GB en Q4_K_M y 1,5-2 GB en Q3 o IQ3, aunque estas cifras no provienen de la model card y deben validarse en el repositorio base.
-- GPU recomendadas: no se especifican en la información disponible. Por tamaño, una RTX 4090 (24 GB) o una A100 (40/80 GB) permitirían ejecutar cuantizaciones altas con margen amplio.
-- GPU de consumo: probablemente cabe en tarjetas de 6-12 GB en cuantizaciones Q4 o menores, sujeto a verificación con el modelo real.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF. Las cuantizaciones son ponderadas con imatrix, lo que favorece la compatibilidad con llama.cpp reciente. vLLM y TGI no están documentados para este repositorio GGUF concreto.
-- Latencia y throughput: no disponibles. La model card menciona la posibilidad de concatenar ficheros multiparte, lo que sugiere que algunos tamaños podrían dividirse, aunque la tabla de cuantizaciones no lista ficheros descargables en esta página.
+- VRAM para inferencia: entre 1,6 y 1,8 GB con cuantizaciones IQ1 (calidad muy baja), 2,1–2,5 GB con IQ2/Q3, 2,7–2,9 GB con Q4/IQ4, y 3,2 GB o más con Q5 y superiores. El repositorio completo ocupa 55,8 GB por incluir todas las cuantizaciones.
+- GPU recomendadas: RTX 3060/4060 8 GB, RTX 4090, A10G, L4 o superior; la cuantización Q4_K_M (2,9 GB) deja margen amplio para el contexto y el caché KV en cualquier GPU con 6–8 GB de VRAM.
+- Consumer GPU: sí, cabe en cualquier GPU con al menos 4 GB de VRAM en Q4 o incluso en 2 GB en cuantizaciones IQ1/IQ2 (con degradación severa de calidad).
+- CPU/Apple Silicon: la cuantización Q4_K_M también es viable en Apple Silicon (M1/M2/M3) y CPUs modernas vía llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF; para GPUs con vLLM o TGI habría que usar el modelo base en safetensors del autor xtools-at/Dragan-4B-Croatian-Qwen3.5.
+- Latencia y throughput: no disponibles. Como referencia orientativa, modelos de ~4 B en Q4 suelen alcanzar decenas de tokens por segundo en RTX 4090 y entre 5 y 15 tokens/s en CPUs modernas; los datos exactos para este modelo no están publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dragan-4B-Croatian-Qwen3.5-i1-GGUF (este) | ~4B (denominación; metadatos inconsistentes) | No disponible | Sin benchmarks publicados | other | GGUF con imatrix en HF; base safetensors en xtools-at |
-| xtools-at/Dragan-4B-Croatian-Qwen3.5 | ~4B | No disponible | Sin benchmarks publicados | other | Modelo base sin cuantizar |
-| mradermacher/Dragan-4B-Croatian-Qwen3.5-GGUF | ~4B | No disponible | Sin benchmarks publicados | other | Cuantizaciones estáticas; aloja mmproj de visión |
-| Qwen 3.5 (modelo original) | Familia no detallada | No disponible | No disponible | Licencia de Qwen (no verificada aquí) | Repositorio de Qwen en HF (no enlazado en la información) |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Dragan-4B-Croatian-Qwen3.5 (base) | 4,3 B | no disponible | hr, en, zh, es, ru, ja | other | safetensors | Hugging Face (xtools-at) |
+| Dragan-4B-Croatian-Qwen3.5-i1-GGUF (este) | 4,3 B | no disponible | hr, en, zh, es, ru, ja | other | GGUF (i1, 22 cuantizaciones) | Hugging Face (mradermacher) |
+| Dragan-4B-Croatian-Qwen3.5-GGUF (static) | 4,3 B | no disponible | hr, en, zh, es, ru, ja | other | GGUF (cuantizaciones estáticas + mmproj) | Hugging Face (mradermacher) |
+| Modelos Qwen 3.5 base | no disponible | no disponible | multilingüe amplio | no disponible | safetensors / GGUF | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Licencia "other": no se detallan condiciones en la información proporcionada, por lo que el uso comercial debe revisarse antes de desplegar; en particular, las restricciones del modelo base Qwen 3.5 y de los datasets destilados de Claude Opus y DeepSeek V4 pueden aplicar.
-- Inconsistencia en los metadatos: el Hub reporta 1.613.456 parámetros y un tamaño de repositorio de 0.0 GB, incompatibles con un modelo de ~4B; conviene verificar los ficheros antes de integrar.
-- Riesgo de alucinación: no hay evaluaciones publicadas; un modelo SFT de 4B con datos sintéticos y destilados tiende a producir contenido fluido pero no siempre verificable.
-- Censura reducida declarada (`uncensored`, `decensored`, `heretic`): menor rechazo a peticiones sensibles, lo que exige filtros o supervisión en aplicaciones orientadas al público.
-- Cobertura lingüística: el foco está en croata; el soporte de español, ruso, chino y japonés es declarado pero sin evaluación publicada, y la calidad puede ser desigual.
-- Visión no verificable en este repositorio: los ficheros mmproj, si existen, están en el repositorio estático, no aquí.
-- Origen en trazas de modelos propietarios destinadas a destilación: revisar implicaciones de licencia y de política de uso.
-- Datos de entrenamiento en su mayoría sintéticos o generados por LLM: riesgo de propagación de sesgos y errores sistemáticos no medidos.
+- Licencia "other": no se han detallado condiciones de uso comercial; es imprescindible revisar los términos completos en el repositorio antes de desplegar en producción.
+- Modelo "uncensored"/"decensored"/"heretic": se han retirado o relajado filtros de seguridad, por lo que puede generar contenido sensible, sesgado o inapropiado; no es recomendable exponerlo directamente a usuarios finales sin una capa de moderación.
+- Riesgo elevado de alucinación: el entrenamiento se apoya en datos sintéticos y en trazas destiladas de modelos propietarios; el modelo puede fabricar hechos en croata especialmente en dominios poco representados.
+- Contexto no documentado: se desconoce la longitud máxima soportada; conviene validarla en pruebas antes de usarlo en casos con contexto largo.
+- Idiomas: aunque se declaran hr, en, zh, es, ru y ja, el foco principal es el croata; el rendimiento en español, ruso o japonés no está documentado y es probable que sea inferior al de un modelo multilingüe dedicado.
+- Visión: la nota sobre mmproj indica que podría tratarse de un modelo multimodal, pero los ficheros mmproj y el soporte real no se han verificado en este repositorio; si se necesita visión, consultar el repositorio estático.
+- Cuantizaciones IQ1/IQ2 (1,6–1,9 GB): viables solo para pruebas; el autor las marca explícitamente como "for the desperate", "mostly desperate" o "lower quality".
+- El README del repositorio está truncado a partir de la entrada i1-Q5_K_S, por lo que no se han podido confirmar las cuantizaciones superiores (Q5_K_M, Q6_K) aunque sí aparecen en las etiquetas.
+- Sin benchmarks: no existen datos públicos de MMLU, HumanEval, GSM8K u otros, lo que impide verificar la calidad declarada en las etiquetas ("reasoning", "coding", "tool-use").
+- Repositorio de 55,8 GB: no es necesario descargar el repo completo; conviene seleccionar únicamente el fichero GGUF requerido.
 
 ## Enlaces
-
-- Repositorio GGUF (imatrix): https://huggingface.co/mradermacher/Dragan-4B-Croatian-Qwen3.5-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Dragan-4B-Croatian-Qwen3.5-i1-GGUF
 - Modelo base: https://huggingface.co/xtools-at/Dragan-4B-Croatian-Qwen3.5
-- Cuantizaciones estáticas y mmproj (si aplica): https://huggingface.co/mradermacher/Dragan-4B-Croatian-Qwen3.5-GGUF
-- Visión general de cuantizaciones de mradermacher: https://hf.tst.eu/model#Dragan-4B-Croatian-Qwen3.5-i1-GGUF
-- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas sobre tipos de cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Datasets citados: xtools-at/Dragan-HR-Croatian-Synthetic-Reasoning-Gemini4-Neon-2200x, croguana/hy4-croatian-synthetic-v1, croguana/hr-wiki-instruct, croguana/hr-ner-chat, croguana/hr-arithmetic, Jackrong/DeepSeek-V4-Distill-8000x, Jackrong/Claude-opus-4.6-TraceInversion-9000x, Jackrong/Claude-opus-4.7-TraceInversion-5000x, lambda/hermes-agent-reasoning-traces (todos en https://huggingface.co/datasets/)
+- Repositorio de cuantizaciones estáticas (incluye mmproj si existe): https://huggingface.co/mradermacher/Dragan-4B-Croatian-Qwen3.5-GGUF
+- Página de índice del autor: https://hf.tst.eu/model#Dragan-4B-Croatian-Qwen3.5-i1-GGUF
+- Guía de uso de GGUF (referencia del autor): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Datasets utilizados:
+  - https://huggingface.co/datasets/xtools-at/Dragan-HR-Croatian-Synthetic-Reasoning-Gemini4-Neon-2200x
+  - https://huggingface.co/datasets/croguana/hy4-croatian-synthetic-v1
+  - https://huggingface.co/datasets/croguana/hr-wiki-instruct
+  - https://huggingface.co/datasets/croguana/hr-ner-chat
+  - https://huggingface.co/datasets/croguana/hr-arithmetic
+  - https://huggingface.co/datasets/Jackrong/DeepSeek-V4-Distill-8000x
+  - https://huggingface.co/datasets/Jackrong/Claude-opus-4.6-TraceInversion-9000x
+  - https://huggingface.co/datasets/Jackrong/Claude-opus-4.7-TraceInversion-5000x
+  - https://huggingface.co/datasets/lambda/hermes-agent-reasoning-traces

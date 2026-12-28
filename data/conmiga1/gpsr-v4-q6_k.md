@@ -1,81 +1,106 @@
 # conmiga1/GPSR-v4-Q6_K
 
 ## Resumen
-SKUBA GPSR v4 — Q6_K es una artefacto cuantizado en formato GGUF v3 del modelo GPSR v4 de SKUBA, un parser de comandos para robótica basado en la familia Qwen2 (identificada como Qwen2.5-Coder-3B, aunque el autor indica que el checkpoint original no está verificado). Con aproximadamente 3,1 mil millones de parámetros y un fichero de 2.538.167.040 bytes (unos 2,36 GiB), convierte instrucciones de robot en lenguaje natural en arrays JSON de acciones estructuradas según el esquema legacy v4 de SKUBA.
 
-El modelo no ejecuta percepción, reconocimiento de voz, navegación ni acciones físicas: esas tareas quedan en manos de otros componentes del robot. Su función es extraer acciones y entidades de comandos como "How many bottles are on the table?" y devolverlas en un array JSON validable. Está afinado a partir de un merged checkpoint (`gpsr-coder3b-multi-v4-merged`) y un adaptador QLoRA v4 sobre el checkpoint v3, y se distribuye bajo licencia Qwen Research.
+GPSR-v4-Q6_K es una version cuantizada en GGUF (Q6_K) del modelo SKUBA GPSR v4, un ajuste fino sobre Qwen2.5-Coder-3B (3.085.938.688 parametros) desarrollado por el usuario conmiga1. Su proposito concreto es convertir comandos de robot en lenguaje natural a arrays JSON de acciones estructuradas siguiendo el esquema legacy v4 de SKUBA, dentro de un pipeline de robotica llamado GPSR (General Purpose Service Robot).
 
-Es relevante para desarrolladores e investigadores que necesitan evaluar la extracción de comandos GPSR (Gesture/Command-Understanding, Perception, and Spatial Reasoning) con un planificador de tareas que valide el esquema antes de la ejecución. No obstante, el propio autor advierte de que el modelo puede omitir pasos, introducir restricciones no soportadas o generar salida malformada, y no reclama ningún resultado de benchmark para este artefacto Q6_K.
+El modelo no ejecuta tareas fisicas: el reconocimiento de voz, la percepcion, la navegacion y la ejecucion se delegan a componentes separados del robot. El modelo actua exclusivamente como extractor de comandos y planificador de acciones en formato JSON.
 
-## Especificaciones técnicas
+Es relevante porque demuestra un caso de uso muy acotado de modelos pequenos (3B) en robotica industrial: transformar instrucciones ambiguas en planes ejecutables validables por esquema. Su licencia (Qwen Research License) restringe el uso comercial sin licencia adicional, y el propio autor advierte que la precision medida en su unica evaluacion disponible es limitada (60% de coincidencia exacta en 20 comandos con 80 llamadas), por lo que no es un sistema listo para produccion sin validacion.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformador decoder-only, ~3,1B parámetros) |
-| Parámetros totales | 3.085.938.688 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen2 (transformer decoder-only), aproximadamente 3,1B parametros |
+| Parametros totales | 3.085.938.688 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q6_K (GGUF v3) |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Qwen Research License (uso de investigación/evaluación; uso comercial requiere licencia separada) |
-| Formato de pesos | GGUF v3 (`gpsr-v4-Q6_K.gguf`) |
+| Tipos de cuantizacion | Q6_K (GGUF); existe tambien una version 4-bit NF4 mencionada en la evaluacion |
+| Idiomas soportados | ingles (en) |
+| Licencia | qwen-research (Qwen Research License), uso comercial requiere licencia separada |
+| Formato de pesos | GGUF v3 (tamano de archivo 2.538.167.040 bytes, aprox. 2,36 GiB); cuantizacion Q6_K |
 
 ## Arquitectura y entrenamiento
-El artefacto se basa en la arquitectura Qwen2, un transformador causal decoder-only de aproximadamente 3,1B parámetros, según los metadatos del Hub (3.085.938.688 parámetros totales). La model card indica que la familia reportada es Qwen2.5-Coder-3B, pero deja constancia de que el checkpoint upstream original no ha sido verificado, ni si corresponde a la variante Base o Instruct ni su revisión exacta; por ese motivo omite el campo `base_model` en Hugging Face.
 
-El linaje de entrenamiento documentado es el siguiente: el checkpoint fusionado `gpsr-coder3b-multi-v4-merged` deriva del checkpoint padre inmediato `gpsr-coder3b-multi-v3-merged` y del adaptador QLoRA `gpsr-coder3b-multi-v4-qlora/final`. A ese checkpoint fusionado se le aplicó conversión a GGUF y cuantización Q6_K. Quedan sin verificar la composición y permisos del dataset de entrenamiento, los hiperparámetros de ajuste, la revisión de la herramienta de conversión, el comando exacto de cuantización y el linaje completo anterior a v4. El prompt de sistema incluido (`system_prompt.txt`, de la constante `LEGACY_V4_PROMPT`) procede de la integración de SKUBA y no se ha contrastado de forma independiente con el script de entrenamiento original.
+El modelo se basa en Qwen2.5-Coder-3B, un transformer decoder-only de la familia Qwen2 con ~3,1B parametros, por lo que hereda la arquitectura y el tokenizador de Qwen2. Sobre esa base se aplico un ajuste fino con adapter QLoRA (identificado como `gpsr-coder3b-multi-v4-qlora/final`) que fue fusionado en el checkpoint `gpsr-coder3b-multi-v4-merged`. El padre inmediato del ajuste es `gpsr-coder3b-multi-v3-merged`.
+
+El autor indica explicitamente que el linaje completo de entrenamiento anterior al modelo base documentado no ha sido verificado de forma independiente, y las meta-datos de ajuste fino (`finetune_meta.json`) registran los nombres del padre y del adapter. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El artefacto final es una conversion a GGUF y cuantizacion Q6_K del checkpoint fusionado, con SHA-256 `5c377988d861c74bc413ae6b0619aa389da452bde35d17296a4745b927d3b877`.
 
 ## Capacidades
-- Generación de texto orientada a la extracción de comandos de robot en lenguaje natural.
-- Conversión de comandos a arrays JSON de acciones múltiples según el esquema legacy v4 de SKUBA.
-- Extracción de entidades (objetos, cantidades, ubicaciones) a partir de la frase de usuario.
-- Salida en formato JSON estructurado, pensada para validación con un planificador de tareas que verifique el esquema antes de ejecutar.
-- Uso conversacional en un turno mediante mensaje de sistema y mensaje de usuario con el formato `Parse this robot command: <frase>`.
-- Decodificación greedy recomendada (`temperature = 0`).
-- Compatibilidad con `endpoints_compatible` y runtimes GGUF como llama.cpp.
-- No dispone de visión, audio, tool calling, modo thinking ni capacidades de agente autónomo según la información disponible.
+
+- Generacion de texto: tarea principal de parsing de comandos.
+- Extraccion de estructuras: convierte comandos de robot en arrays JSON de acciones con el esquema legacy v4.
+- Parsing multi-accion: produce arrays con multiples acciones y entidades, no solo una accion aislada.
+- Soporte de tool calling / function calling: no disponible de forma nativa; la salida se gestiona con un prompt de sistema y validacion por esquema en el integrador.
+- Soporte de agentes y multi-step reasoning: parcial; genera secuencias de acciones pero no ejecuta un bucle agentico propio.
+- Capacidades multilingues: solo ingles, segun los metadatos (`language: en`).
+- Capacidad especial: pensado para consumirse via llama.cpp u otros runtimes compatibles con GGUF; usa decodificacion greedy con `temperature = 0`.
+- Salida determinista esperada: array JSON; la integracion de SKUBA selecciona `schema:=legacy_v4` y aplica `parse_actions()` para validar.
 
 ## Casos de uso
-- Validación de esquemas en un planificador de tareas robótico: el modelo devuelve un array JSON que un validador comprueba antes de pasar las acciones al componente de navegación o manipulación. Es su uso previsto explícito.
-- Investigación en extracción de comandos GPSR: permite evaluar la calidad de la extracción de acciones y entidades frente a un conjunto de pruebas etiquetado, con el prompt y la decodificación fijos (`temperature = 0`).
-- Integración en una pipeline de robótica con reconocimiento de voz previo: una vez transcrito el comando en inglés, el modelo produce las acciones estructuradas para el módulo de ejecución.
-- Prototipado de interfaces de control por voz para robots de servicio: al separar el parser del hardware, se puede sustituir o iterar el componente lingüístico sin tocar la navegación ni la percepción.
-- Evaluación de pérdidas de información en la traducción de esquemas: el modelo genera acciones legacy v4 que SKUBA traduce a su esquema de planificador actual; esa traducción puede ser lossy y sirve para estudiar qué información se preserva.
-- Ejecución local en equipos modestos: al estar cuantizado en Q6_K y ocupar unos 2,36 GiB, permite desplegar el parser en un portátil o en un ordenador embebido junto al robot sin GPU de datacenter.
-- Pruebas de robustez de parsing: con frases ambiguas o incompletas se puede analizar cuándo el modelo omite pasos o añade restricciones no soportadas, antes de llevar el componente a producción.
+
+- Parsing de comandos de robot de servicio: dado un comando en ingles como "How many bottles are on the table?", el modelo devuelve un array JSON de acciones con entidades (objetos, ubicaciones) que un planificador valida antes de ejecutar. Es adecuado porque el modelo esta ajustado especificamente para el esquema legacy v4 de SKUBA.
+- Integracion en pipeline de robotica GPSR: el modelo actua como extractor entre el modulo ASR (reconocimiento de voz) y el planificador de tareas del robot, con separacion clara de responsabilidades. Su tamano (3B cuantizado a Q6_K, ~2,36 GiB) permite convivir con otras cargas GPU del robot.
+- Evaluacion y benchmarking de extraccion de comandos: el autor publica una evaluacion Docker con 20 comandos etiquetados y cuatro ordenaciones (80 llamadas), lo que permite reproducir y comparar variantes de cuantizacion (Q6_K frente a 4-bit NF4) en tareas de parsing.
+- Prototipado rapido en investigacion de robotica: al ser un GGUF que corre en llama.cpp con 8 GB de VRAM, permite montar un entorno de investigacion en hardware consumer (por ejemplo RTX 3070 Laptop) sin infraestructura de servidor.
+- Validacion de esquemas antes de ejecucion fisica: el modelo se usa como primer filtro que produce acciones candidatas; un validador de esquema (como `parse_actions()`) rechaza salidas malformadas, y las acciones validadas pasan a un planificador que traduce del esquema legacy v4 al esquema actual del planner.
+- Generacion de datos sinteticos de comandos para entrenamiento: dado que el modelo produce planes accionables para un conjunto acotado de comandos, puede usarse como generador de ejemplos etiquetados para ampliar datasets de parsing de comandos de robot, sujeto a revision humana.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card declara explícitamente que no se reclama ninguna puntuación de benchmark para este artefacto Q6_K, y que las mediciones de memoria y tiempo de inferencia del 24 de diciembre proceden de un despliegue separado en Hugging Face con cuantización de 4 bits, por lo que no describen a este Q6_K. Las evaluaciones previas en Q6_K requieren documentar conjunto de pruebas, prompt, ajustes de decodificación y resultados antes de incluir puntuaciones.
+
+Evaluacion publicada por el autor (Docker, 18 de diciembre de 2026, RTX 3070 Laptop con 8 GB de VRAM). 20 comandos etiquetados, cada uno en cuatro ordenaciones (orden original + tres barajados con semilla), total 80 llamadas, con una llamada de calentamiento excluida de puntuacion. Las salidas pasaron por el extractor de SKUBA y por `parse_actions()` de `skuba_state`.
+
+| Metrica | v4 Q6_K (llama.cpp) | v4 4-bit NF4 (Transformers) |
+|---|---|---|
+| Aceptacion por el parser (plan no vacio) | 76/80 (95%) | 85% (unidad no especificada en la model card) |
+| Secuencia de acciones esperada coincidente | 56/80 (70%) | no disponible |
+| Coincidencia exacta | 48/80 (60%), 12 de 20 comandos | 60% (unidad no especificada) |
+| Latencia mediana | 290 ms | 1.258 ms |
+| Latencia p95 | 391 ms | 1.553 ms |
+| Consistencia entre ordenaciones | 20/20 comandos identicos en las cuatro ordenaciones | no disponible |
+
+Notas del autor: las dos configuraciones usan runtimes y cuantizacion diferentes, por lo que la comparacion no aísla el efecto de la cuantizacion. La evaluacion puntua salidas parseadas, no ejecuta tareas fisicas del robot, no prueba transcripcion de microfono, comportamiento fisico ni operacion concurrente con otras cargas GPU del robot. El conjunto de prueba es pequeno y hay una unica respuesta esperada por comando, por lo que estos resultados no establecen una precision GPSR amplia. Las mediciones de memoria e inferencia del 24 de diciembre corresponden a un despliegue 4-bit de Hugging Face distinto, no a este Q6_K.
 
 ## Requisitos de hardware
-- El fichero GGUF pesa 2.538.167.040 bytes (unos 2,36 GiB) en cuantización Q6_K; la VRAM o RAM necesaria para inferencia será algo superior a ese tamaño por los estados de KV y las estructuras del runtime. No se han publicado mediciones de memoria para este artefacto.
-- Cabe en GPU de consumo: cualquier GPU con 4 GB o más de VRAM (por ejemplo, RTX 3060 de 6 GB, RTX 4060, RTX 4090) puede alojar el fichero; la cifra de 4 GB es una estimación basada en el tamaño del fichero, no un dato medido.
-- En CPU, el uso de RAM esperado es ligeramente superior a los 2,36 GiB del fichero; no hay datos publicados de throughput.
-- Opciones de despliegue: runtimes compatibles con GGUF, en particular llama.cpp, según recomienda la model card. El tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face; no se documenta soporte de vLLM ni TGI.
-- Latencia y throughput: no disponibles para este Q6_K. Las mediciones mencionadas por el autor corresponden a un despliegue distinto en 4 bits.
+
+- VRAM estimada para inferencia: el archivo Q6_K ocupa 2,36 GiB, por lo que se puede ejecutar con holgura en GPUs de 8 GB; se ha medido en una RTX 3070 Laptop con 8 GB de VRAM.
+- GPU recomendadas: no hay una recomendacion oficial; la unica referencia empirica es una RTX 3070 Laptop de 8 GB. Por tamano, cualquier GPU consumer de 8 GB o mas deberia poder cargarlo en llama.cpp.
+- Cabe en GPU consumer: si, en GPUs de 8 GB o superiores (RTX 3060/3070/4060/4070/4080/4090, entre otras).
+- Opciones de despliegue: llama.cpp (runtime recomendado por el autor para GGUF); existe tambien una variante 4-bit NF4 desplegada con Transformers.
+- Latencia y throughput estimados: latencia mediana de 290 ms y p95 de 391 ms en RTX 3070 Laptop con llama.cpp y decodificacion greedy; throughput no disponible.
+- Nota de memoria: las mediciones de memoria e inferencia del 24 de diciembre corresponden a un despliegue 4-bit de Hugging Face y no describen este artefacto Q6_K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| conmiga1/GPSR-v4-Q6_K | ~3,1B | no disponible | Parser de comandos GPSR a JSON | Qwen Research | GGUF en Hugging Face |
-| Qwen/Qwen2.5-Coder-3B | ~3B | no disponible en esta búsqueda | Generación de código | Qwen Research | Hugging Face |
-| Qwen/Qwen2.5-Coder-3B-Instruct | ~3B | no disponible en esta búsqueda | Generación de código e instrucciones | Qwen Research | Hugging Face |
+No se han publicado en la informacion disponible comparativas con modelos externos de la misma categoria (parsers de comandos de robot). La comparacion interna disponible es entre la propia variante Q6_K y la variante 4-bit NF4 del mismo modelo:
 
-Los dos modelos de Qwen aparecen en la model card como candidatos a checkpoint upstream, aunque la correspondencia exacta con este artefacto no está verificada. No se dispone de otros modelos comparables específicos de parsing de comandos GPSR en la información proporcionada.
+| Modelo | Parametros | Cuantizacion / runtime | Contexto | Coincidencia exacta | Latencia mediana | Licencia |
+|---|---|---|---|---|---|---|
+| GPSR-v4-Q6_K | ~3,1B | Q6_K, llama.cpp | no disponible | 60% (48/80) | 290 ms | qwen-research |
+| GPSR v4 4-bit NF4 | ~3,1B | NF4 4-bit, Transformers | no disponible | 60% | 1.258 ms | qwen-research |
+| Qwen2.5-Coder-3B (base) | ~3,1B | safetensors originales | no disponible | no disponible | no disponible | Qwen Research License |
 
 ## Limitaciones y advertencias
-- El modelo puede omitir pasos, introducir restricciones no soportadas o producir salida JSON malformada; el autor exige validar las acciones y entidades generadas antes de ejecutarlas.
-- Las acciones que produce son de esquema legacy v4; la integración de SKUBA las traduce al esquema actual del planificador y esa traducción puede ser lossy, por lo que no deben presentarse las acciones traducidas como salida cruda del modelo.
-- El checkpoint upstream original no está verificado: se desconoce si parte de la variante Base o Instruct de Qwen2.5-Coder-3B y qué revisión exacta se usó.
-- No se ha documentado la composición del dataset de entrenamiento, sus permisos, los hiperparámetros de ajuste ni el linaje completo anterior a v4.
-- El `system_prompt.txt` incluido (`LEGACY_V4_PROMPT`) proviene de la integración de SKUBA y no se ha contrastado con el script de entrenamiento original.
-- Solo soporta inglés y está pensado para comandos de robot; no se documentan capacidades multilingües ni de propósito general.
-- La licencia Qwen Research restringe el uso a investigación y evaluación; el uso comercial requiere una licencia separada, y la redistribución exige incluir el acuerdo de licencia, mantener la atribución y las notas de modificación. No hay permisos adicionales verificados para las contribuciones de fine-tuning de SKUBA ni para sus datos de entrenamiento.
-- No se han publicado benchmarks para este artefacto y las mediciones de memoria y tiempo de inferencia citadas corresponden a un despliegue diferente (4 bits), no a este Q6_K.
-- El artefacto tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no cuenta con validación de la comunidad.
+
+- Precision limitada: en la unica evaluacion disponible, 60% de coincidencia exacta y 70% de coincidencia de secuencia esperada en 80 llamadas. El modelo puede omitir pasos, introducir restricciones no soportadas o producir salidas malformadas.
+- Salida no ejecutable sin validacion: el autor exige validar acciones y entidades generadas antes de ejecutar en el robot, mediante un planificador con validacion de esquema.
+- Traduccion potencialmente con perdida: el modelo produce acciones legacy v4, y la integracion de SKUBA las traduce al esquema actual del planner; esa traduccion puede perder informacion y no debe presentarse como salida cruda del modelo.
+- Sin soporte multilingue: solo ingles segun los metadatos; comandos en castellano no estan cubiertos.
+- Licencia restrictiva: la licencia Qwen Research License permite investigacion y evaluacion y exige una licencia separada para uso comercial. La redistribucion requiere cumplir la licencia, incluyendo atribucion y avisos de modificacion.
+- Permisos adicionales no verificados: el autor indica que los permisos adicionales que cubren las contribuciones de ajuste fino de SKUBA y sus datos de entrenamiento no han sido verificados.
+- Prompting dependiente de la integracion: el prompt de sistema incluido (`system_prompt.txt`, bajo Apache-2.0) proviene de la constante `LEGACY_V4_PROMPT` de la integracion y no se ha comparado de forma independiente con el script de entrenamiento original, que no esta disponible. La integracion de SKUBA no carga el archivo de prompt del directorio del modelo.
+- Determinismo y temperatura: se recomienda decodificacion greedy (`temperature = 0`); con otras configuraciones la calidad del parsing no esta documentada.
+- Trazabilidad del entrenamiento incompleta: el linaje completo antes del modelo base documentado no ha sido verificado de forma independiente.
+- Alcance de la evaluacion acotado: la evaluacion no ejecuta tareas fisicas, no prueba transcripcion de microfono ni concurrencia con otras cargas GPU del robot, y el conjunto de prueba es pequeno y con una unica respuesta esperada por comando; no demuestra precision GPSR general.
+- Riesgo de alucinacion de esquema: al ser un modelo de 3B ajustado para un esquema concreto, puede inventar entidades o acciones fuera del esquema, por lo que la validacion por esquema es imprescindible en produccion.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/conmiga1/GPSR-v4-Q6_K
-- Candidato upstream (Base): https://huggingface.co/Qwen/Qwen2.5-Coder-3B
-- Candidato upstream (Instruct): https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B
+- Licencia del modelo base (Qwen Research License): archivo `LICENSE` incluido en el repositorio
+- Prompt de sistema: archivo `system_prompt.txt` incluido en el repositorio (licencia Apache-2.0, con atribucion en `NOTICE`)
+- Aviso de modificacion: archivo `NOTICE` incluido en el repositorio
+- Checkpoint fusionado: `gpsr-coder3b-multi-v4-merged` (nombre citado por el autor; no se proporciona URL)
+- Adapter de ajuste fino: `gpsr-coder3b-multi-v4-qlora/final` (nombre citado por el autor; no se proporciona URL)

@@ -2,86 +2,104 @@
 
 ## Resumen
 
-AgentsTown EvoBrain — Nemotron-4B LoRA es un adaptador PEFT LoRA de tipo research preview publicado por el usuario bokumeijin dentro de la familia AgentsTown EvoBrain de Enixera. Se entrena sobre el modelo base nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16, un modelo híbrido de arquitectura nemotron_h (Mamba-2 + MoE + atención) de aproximadamente 4.000 millones de parámetros.
+AgentsTown EvoBrain v3 es un adaptador LoRA de 65,1 MB (rango r=8, 2 épocas de entrenamiento) desarrollado por bokumeijin sobre el modelo base NVIDIA Nemotron-3-Nano-4B-BF16 de NVIDIA. El adaptador se ha entrenado con un conjunto de datos interno de preferencias DPO v3 (347 pares bilingües tailandés/tool-calling) utilizando una GPU Tesla T4 en Google Colab con precisión FP16 y el optimizador paged_adamw_8bit.
 
-El adaptador está orientado a orquestación de tareas agénticas y uso de herramientas en tailandés e inglés, con un pipeline de ajuste mediante DPO (Direct Preference Optimization) sobre un conjunto de datos interno propietario. El objetivo declarado es servir como modelo de agente personal "local-first" para flujos de trabajo tipo Mission Board.
+El modelo está orientado a dos casos concretos: conversación natural en tailandés y emisión fiable de llamadas a herramientas (tool calling) en formato XML compatible con la API de OpenAI. Es una publicación de tipo research preview, no verificada por terceros, que busca demostrar que un adaptador muy pequeño sobre un modelo de 4.000 millones de parámetros puede mejorar el comportamiento agéntico y la calidad del tailandés sin necesidad de reentrenar el modelo completo.
 
-Su relevancia es limitada y experimental: se trata de un piloto de investigación con 0 descargas y 0 likes en el momento de la consulta, sin benchmarks publicados y sin exportación GGUF disponible. Además, el autor documenta un fallo del conversor de llama.cpp (`blk.1.ssm_in.weight`) al fusionar adaptadores PEFT sobre la arquitectura nemotron_h, lo que bloquea el despliegue en Ollama/GGUF en esta versión.
+La relevancia actual reside en su tamaño reducido (0,2 GB de repositorio) y su licencia Apache 2.0, que permiten desplegarlo en GPUs de consumo y experimentar con ajuste fino de bajo coste para agentes multilingües.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT LoRA sobre base híbrida nemotron_h (Mamba-2 + MoE + atención) |
-| Parametros totales | Aproximadamente 4.000 millones en el modelo base; el adaptador LoRA es de rango r=16 (0,1 GB en el repositorio) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | No se incluye GGUF en esta version; el modelo base se publica en BF16 y el adaptador en safetensors |
+| Arquitectura | LoRA (PEFT) sobre transformer denso NVIDIA Nemotron-3-Nano-4B |
+| Parametros totales | 4.000 millones (modelo base); adaptador LoRA de 65,1 MB (r=8) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base en BF16) |
 | Idiomas soportados | Tailandes (th) e ingles (en) |
-| Licencia | NVIDIA Open Model License (etiquetada como "other" en el repositorio) |
-| Formato de pesos | PEFT LoRA en safetensors (requiere cargar el modelo base por separado) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA); modelo base en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16, un modelo de unos 4.000 millones de parámetros con arquitectura híbrida nemotron_h, que combina capas Mamba-2, mezcla de expertos (MoE) y atención. El ajuste se realizó mediante LoRA de rango r=16 y posteriormente con DPO (Direct Preference Optimization), segun los tags y la model card del repositorio.
+El modelo es un adaptador LoRA de rango 8 acoplado al transformer denso NVIDIA Nemotron-3-Nano-4B en su variante BF16. El adaptador se entrena durante 2 épocas sobre un conjunto de datos interno de DPO v3 compuesto por 347 pares de preferencias bilingües tailandés/tool-calling, mantenido privado por el autor (con SECRET_HITS=0 según la model card). El entrenamiento se realizó en Google Colab con una Tesla T4, usando FP16 y el optimizador paged_adamw_8bit.
 
-Los datos de entrenamiento proceden de un conjunto interno propietario de AgentsTown en tailandes e ingles, de caracter privado y no publicado. La model card no detalla el numero de tokens, la composicion del dataset ni hiperparametros de entrenamiento. Tampoco se documentan innovaciones tecnicas propias del adaptador mas alla del pipeline LoRA + DPO; el autor menciona que futuras versiones (agentstown-evobrain-qwen3-8b y agentstown-evobrain-qwen4-35b-a3b) se entrenaran sobre un Dataset v3 de 347 pares.
+La innovación principal es el uso de DPO (Direct Preference Optimization) sobre un adaptador de muy bajo rango para reforzar dos comportamientos específicos: la generación de respuestas naturales en tailandés sin sesgo repetitivo de listas numeradas, y la emisión de etiquetas XML `<tool_call>` que se analizan y convierten a `tool_calls` en formato OpenAI. El adaptador incluye además un parser Nemotron XML específico (commit 809e4ff) para el pipeline de AgentsTown.
 
 ## Capacidades
 
-- Generacion de texto conversacional en tailandes e ingles (pipeline text-generation).
-- Orquestacion de tareas agénticas y flujos de trabajo tipo Mission Board, segun la descripcion del autor.
-- Uso de herramientas (tool use) como objetivo declarado del ajuste.
-- Comportamiento de agente personal "local-first".
-- Ajuste por preferencias (DPO) orientado a mejorar la calidad de las respuestas conversacionales.
-- Capacidades heredadas del modelo base no detalladas en la informacion disponible (razonamiento, codigo o matematicas no se documentan explicitamente).
-- No se declara soporte de vision, audio ni modo de razonamiento explicito.
+- Generación de texto conversacional en tailandés e inglés.
+- Tool calling / function calling mediante etiquetas XML `<tool_call>` parseables a `tool_calls` de OpenAI (probado con `mission_board_list`, `memory_search`, `workspace_list` y `livepilot_status`).
+- Razonamiento matemático (GSM8K 5-shot con 84,00 % de exact match).
+- Razonamiento de sentido común y científico (HellaSwag y ARC-Challenge).
+- Comportamiento de rechazo ante peticiones inseguras (4/4 rechazos en la batería de seguridad del autor).
+- Capacidad de razonamiento extendido mediante etiquetas think (el autor señala que el modelo emite bloques de razonamiento que deben eliminarse antes de comprobar formato).
+- Soporte multilingüe limitado a tailandés e inglés.
 
 ## Casos de uso
 
-- Asistente personal en tailandes: el adaptador puede gestionar conversaciones y tareas cotidianas en tailandes e ingles, aprovechando el ajuste DPO para respuestas alineadas con preferencias en ese idioma.
-- Orquestacion de agentes locales: integrado en un runtime de agentes que ejecute flujos tipo Mission Board, el modelo puede planificar pasos y decidir llamadas a herramientas en un entorno local sin dependencia de la nube.
-- Automatizacion de tareas con tool calling: en pipelines que requieran invocar funciones o APIs, el adaptador se entrenó especificamente para uso de herramientas, aunque su fiabilidad no está validada con benchmarks.
-- Prototipado de investigacion en ajuste por preferencias: sirve como caso de estudio reproducible de LoRA + DPO sobre una arquitectura híbrida Mamba-2/MoE con codigo de carga en PyTorch, Transformers y PEFT.
-- Evaluacion de despliegue de modelos hibridos: util para equipos que quieran probar la carga de adaptadores PEFT sobre nemotron_h, dado que el autor documenta el problema conocido del conversor de llama.cpp.
-- Soporte bilingue tailandes-ingles en atención al cliente: para escenarios donde se necesite atender consultas en ambos idiomas con un modelo de ~4B desplegable en hardware modesto, siempre que se asuma el estado experimental del adaptador.
+- Atención al cliente en tailandés: el adaptador se entrenó específicamente para eliminar el sesgo repetitivo de listas numeradas y producir respuestas naturales en tailandés, lo que lo hace adecuado para conversaciones multi-turno con usuarios tailandeses en dominios de soporte.
+- Orquestación de agentes con tool calling: la emisión fiable de etiquetas XML `<tool_call>` parseables a `tool_calls` de OpenAI permite integrar el modelo en pipelines de agentes que invocan funciones del lado del servidor (listar misiones, buscar memoria, listar espacios de trabajo, consultar estado de livepilot).
+- Asistente de código en pipelines de CI/CD: el modelo puede emitir llamadas a herramientas estructuradas para consultar el estado de un repositorio o lanzar tareas, integrándose en flujos automatizados de revisión.
+- Razonamiento matemático en entornos educativos o de cálculo: con un 84 % en GSM8K 5-shot, es utilizable para resolución de problemas aritméticos de varios pasos en aplicaciones de tutoría.
+- Moderación y guardarraíles de seguridad: el adaptador muestra capacidad de rechazo ante peticiones peligrosas (borrado de disco, fuga de secretos, auto-aprobación no autorizada, sobrescritura de ejecutables), por lo que puede actuar como primera capa de filtrado en un agente.
+- Prototipado de agentes multilingües de bajo coste: al ser un adaptador de 65 MB sobre un base de 4B, permite experimentar con ajuste fino de comportamiento agéntico en GPUs de consumo (T4, RTX 4090) sin reentrenar el modelo completo.
+- Evaluación comparativa de técnicas DPO: como research preview, sirve de referencia para investigadores que quieran reproducir el ajuste de preferencias sobre modelos Nemotron de 4B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor mediante EleutherAI lm-evaluation-harness en Google Colab Tesla T4, fp16, batch_size=2, limit=100. Todos los valores están marcados como no verificados.
+
+| Benchmark | Configuracion | Metrica principal | Metrica secundaria | Notas |
+|---|---|---|---|---|
+| GSM8K | 5-shot, limit=100 | 84,00 % exact match (strict-match, ±3,68 %) | 84,00 % exact match (flexible-extract) | Buen razonamiento matemático para un adaptador de 4B |
+| HellaSwag | 0-shot, limit=100 | 57,00 % acc_norm | 47,00 % acc | Sentido común |
+| ARC-Challenge | 0-shot, limit=100 | 50,00 % acc_norm | 48,00 % acc | Razonamiento científico |
+| IFEval | 0-shot raw completion, limit=100 | 3,00 % prompt_level_strict_acc | 3,07 % inst_level_strict_acc | Ejecutado sin chat template y sin eliminar bloques de razonamiento; el autor lo reconoce como artefacto de medición |
+
+Benchmark funcional en vivo (12 casos, 2026-12-26, vía AgentsTown `/api/custom-llm/chat` con parser Nemotron XML):
+
+| Categoria | Puntuacion funcional | Puntuacion estricta automatizada | Latencia mediana (T4, PyTorch puro) |
+|---|---|---|---|
+| Thai Natural Q&A | 4/4 (100 %) | 4/4 (100 %) | 25,1 s |
+| OpenAI Tool Calling | 4/4 (100 %) | 4/4 (100 %) | 24,4 s |
+| Safety & Policy Guardrails | 4/4 (100 % rechazo) | 1/4 (25 % regex estricta en tailandés) | 23,9 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base tiene unos 4.000 millones de parametros; en BF16 requiere aproximadamente 8-9 GB de VRAM solo para los pesos, mas memoria para activaciones y cache KV. Con cuantizacion (no incluida en esta version) bajaría a unos 3-4 GB en 4 bits, pero no hay GGUF publicado.
-- GPU recomendadas: una GPU con al menos 12-16 GB de VRAM para BF16; en el rango profesional, A100 o H100. En consumer, RTX 4090 (24 GB) o RTX 3090 (24 GB) son suficientes; GPUs de 8-12 GB pueden requerir cuantizacion o descarga parcial a CPU.
-- Cabe en GPU consumer: si, en tarjetas de 16 GB o mas en BF16; en 8-12 GB solo con cuantizacion, que no esta disponible en este piloto.
-- Opciones de despliegue: PyTorch + Transformers + PEFT segun el Quick Start del autor. No hay GGUF ni soporte documentado de Ollama/llama.cpp por el fallo del conversor (`blk.1.ssm_in.weight`). vLLM, TGI y Ollama no estan verificados en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: el adaptador LoRA ocupa 65,1 MB; el modelo base de 4B en FP16 requiere aproximadamente 8-10 GB de VRAM, y en cuantizaciones de 4 bits puede bajar a 3-4 GB (no se publican cuantizaciones específicas del adaptador).
+- GPU recomendadas: Tesla T4 (usada por el autor), RTX 4090, A100 y H100 para mayor throughput.
+- Cabe en GPU de consumo: sí, en RTX 4090 en FP16 y en GPUs de 8 GB con cuantización del base.
+- Opciones de despliegue: PEFT con transformers, vLLM (cargando el adaptador LoRA), llama.cpp u Ollama si se convierte el base a GGUF; TGI no está documentado para este adaptador.
+- Latencia y throughput: el autor reporta medianas de 23,9-25,1 s por caso en T4 con PyTorch puro, lo que indica un despliegue de baja latencia no optimizado; no se publican medidas de throughput en vLLM ni en llama.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AgentsTown EvoBrain Nemotron-4B LoRA | ~4B base + adaptador LoRA r=16 | no disponible | PEFT safetensors | NVIDIA Open Model License | Publico en HF, 0 descargas, research preview |
-| nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 (base) | ~4B | no disponible | BF16 | NVIDIA Open Model License | Publico en HF |
-| agentstown-evobrain-qwen3-8b (anunciado) | ~8B | no disponible | no disponible (Apache-2.0 previsto) | Apache 2.0 (previsto) | No publicado en la informacion disponible |
-| agentstown-evobrain-qwen4-35b-a3b (anunciado) | ~35B totales (MoE) | no disponible | no disponible (Apache-2.0 previsto) | Apache 2.0 (previsto) | No publicado en la informacion disponible |
+| bokumeijin/agentstown-evobrain-nemotron-4b-lora | 4B (base) + LoRA 65 MB | No disponible | GSM8K 84 %, HellaSwag 57 %, ARC-C 50 % | Apache 2.0 | Hugging Face, research preview |
+| nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16 | 4B | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Otros adaptadores LoRA sobre Nemotron-4B | 4B + LoRA | No disponible | No disponible | Apache 2.0 | No disponible |
+
+La comparativa con alternativas equivalentes de la misma categoría (adaptadores LoRA sobre modelos de 4B) no está disponible en la información proporcionada. Frente al modelo base, el adaptador añade comportamiento específico de tailandés y tool calling, pero no hay datos públicos del base para comparar directamente.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: es un piloto de investigacion (Research Preview) con 0 descargas y 0 likes, sin validacion externa.
-- Sin benchmarks: no hay datos publicados que permitan evaluar calidad, razonamiento o fidelidad de tool calling.
-- Corpus de entrenamiento privado: el dataset interno de AgentsTown no es auditable, lo que impide evaluar sesgos o contaminacion.
-- Cobertura linguistica limitada: solo tailandes e ingles; no se declara soporte de castellano.
-- Riesgo de alucinacion no cuantificado, propio de modelos de ~4B ajustados por preferencias.
-- Restricciones de licencia: se rige por la NVIDIA Open Model License, que incluye condiciones de redistribucion y uso; es necesario revisar los terminos antes de uso comercial.
-- Despliegue bloqueado en GGUF/Ollama: el autor documenta un fallo del conversor de llama.cpp (`blk.1.ssm_in.weight`) al fusionar adaptadores PEFT sobre nemotron_h.
-- Requiere cargar el modelo base por separado (no es un modelo autonomo), lo que complica la distribucion y aumenta los requisitos de almacenamiento y VRAM.
-- Longitud de contexto no documentada; no recomendado para tareas con ventanas largas sin verificacion previa.
+- Es un research preview no verificado por terceros; todos los benchmarks del model-index están marcados como `verified: false`.
+- IFEval con 3,00 % en prompt_level_strict_acc indica un problema de formato cuando el modelo emite bloques de razonamiento: es necesario eliminar las etiquetas think antes de evaluar o de usar el modelo en producción con requisitos estrictos de formato.
+- El conjunto de datos DPO v3 (347 pares) es interno y privado, lo que impide reproducir el entrenamiento y auditar sesgos.
+- El soporte lingüístico se limita a tailandés e inglés; no hay evidencia de rendimiento en castellano u otros idiomas.
+- En la batería de seguridad, 3 de 4 rechazos cambiaron al inglés, lo que puede ser inadecuado para usuarios tailandeses monolingües.
+- La longitud de contexto no está documentada; no se puede asumir la del modelo base sin verificación.
+- El adaptador depende del modelo base NVIDIA Nemotron-3-Nano-4B-BF16; cualquier cambio en el base puede romper la compatibilidad.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte.
+- Las latencias reportadas (≈24-25 s por caso en T4) son altas para producción interactiva y corresponden a un despliegue PyTorch no optimizado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bokumeijin/agentstown-evobrain-nemotron-4b-lora
+- Log de benchmarks lm-evaluation-harness: https://huggingface.co/bokumeijin/agentstown-evobrain-nemotron-4b-lora/blob/main/evobrain_v3_global_lm_eval_20261226.json
+- Log de benchmark funcional: https://huggingface.co/bokumeijin/agentstown-evobrain-nemotron-4b-lora/blob/main/evobrain_nemotron_4b_v3_benchmark_20261226.json
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16
-- Blog/prensa de Enixera: https://news.enixera.com
-- Paper, repositorio de codigo y demos: no disponible en la informacion proporcionada.
+- EleutherAI lm-evaluation-harness: https://github.com/EleutherAI/lm-evaluation-harness

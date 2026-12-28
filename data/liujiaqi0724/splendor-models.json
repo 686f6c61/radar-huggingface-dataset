@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "liujiaqi0724/splendor-models",
+  "slug": "liujiaqi0724-splendor-models",
+  "author": "liujiaqi0724",
+  "url": "https://huggingface.co/liujiaqi0724/splendor-models",
+  "created_at": "2026-12-28T04:36:23.000Z",
+  "updated_at": "2026-12-28T04:36:49.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 88347796,
+  "storage_human": "88 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

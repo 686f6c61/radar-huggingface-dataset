@@ -2,91 +2,86 @@
 
 ## Resumen
 
-`alexhegit/microduck-heist-stopgo-rocm` es una política de control para el robot caminante Microduck, publicada como resubmission para el evento `sock-heist-6m` de la Microduck Arena de Pollen Robotics. El modelo recibe 61 observaciones y produce 14 objetivos de posición articular a 50 Hz, lo que lo convierte en un controlador de bucle cerrado de baja latencia para un robot cuadrúpedo de pequeño tamaño.
+`alexhegit/microduck-heist-stopgo-rocm` es un controlador de política de locomoción para el robot caminante Microduck (de Pollen Robotics), entrenado con PPO sobre MuJoCo y exportado en formato ONNX. Recibe 61 observaciones y emite 14 objetivos de posición articular a 50 Hz, lo que lo convierte en un modelo de política robótica compacto pensado para ejecutarse en bucle de control en tiempo real, no en un modelo de lenguaje.
 
-Fue entrenado con PPO (Proximal Policy Optimization) sobre MuJoCo mediante el framework `microduck_rl_unilab`, ejecutando el entrenamiento en una GPU AMD con ROCm. La model card reporta un resultado local de 9,232 s con 5/5 en el evento, lo que sugiere una política capaz de completar la tarea de forma consistente en simulación.
+Según la model card, se trata de una resubmisión ROCm para el evento `sock-heist-6m` de la Microduck Arena, entrenada con `microduck_rl_unilab` sobre una GPU AMD ROCm, con un tiempo local reportado de 9,232 s y 5/5 en la ejecución diaria. El repositorio se mantiene como mirror de la copia mantenida en `alexhegit/microduck-policies` (ruta `heist-stopgo-xl330-unilab-v1`), cuyo `policy.onnx` comparte SHA-256 con el `policy.onnx` de este repositorio.
 
-Su relevancia es acotada pero específica: demuestra un flujo completo de entrenamiento de políticas de robótica en hardware AMD ROCm y su exportación a ONNX, un formato portable para despliegue en inferencia. No es un modelo de lenguaje ni un modelo fundacional, sino un controlador especializado de una tarea concreta.
+No hay información en la model card sobre arquitectura de red, número de parámetros, idiomas ni resultados de benchmarks, y el tamaño del repositorio aparece como 0,0 GB, por lo que la ficha refleja únicamente los datos disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Política de control para robótica (arquitectura de red no detallada en la información disponible) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de 61 observaciones por paso, salida de 14 objetivos de posición articular |
-| Tipos de cuantización | no disponible (pesos en ONNX; no se documentan cuantizaciones) |
-| Idiomas soportados | no aplica (modelo de control robótico, no de lenguaje) |
+| Arquitectura | Red neuronal de política (entrenada con PPO sobre MuJoCo); detalles de capas y estructura no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica; entrada de 61 observaciones por paso, salida de 14 objetivos de posición articular, a 50 Hz |
+| Tipos de cuantizacion | No disponible (exportación a ONNX, cuantización no indicada) |
+| Idiomas soportados | No disponible (modelo de control robótico, no de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX |
-| Frecuencia de control | 50 Hz |
-| Algoritmo de entrenamiento | PPO sobre MuJoCo |
-| Tarea / evento | `sock-heist-6m` en Microduck Arena |
+| Formato de pesos | ONNX (archivo `policy.onnx`; SHA-256 idéntico al de `heist-stopgo-xl330-unilab-v1.onnx` en `alexhegit/microduck-policies`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna de la red (número de capas, dimensiones ocultas ni tipo de capa). Se trata de una política de robótica que mapea un vector de 61 observaciones a 14 objetivos de posición articular, ejecutada a 50 Hz. El formato de distribución es ONNX, lo que permite inferencia portable en distintos runtimes.
+Se trata de una política de control robótico entrenada con aprendizaje por refuerzo (PPO, Proximal Policy Optimization) sobre el simulador MuJoCo, usando el framework `microduck_rl_unilab`. El entrenamiento se realizó en una GPU AMD con ROCm, según indica la model card. No se detalla la arquitectura concreta de la red (tipo de capas, tamaño de representación, observaciones detalladas), ni el número de pasos de entrenamiento, ni la composición del dataset, ni si se aplicaron técnicas adicionales como dominio aleatorizado, currículum de recompensas o regularización.
 
-El entrenamiento se realizó con PPO en el simulador físico MuJoCo, usando el repositorio `microduck_rl_unilab` de rocPAI-Forge, sobre una GPU AMD con ROCm. La model card indica que es una resubmission para el recuento diario de ejecuciones, con un resultado local de 9,232 s y 5/5. No se documentan el número de pasos de entrenamiento, la composición del dataset de simulaciones ni detalles de recompensas o currículo.
+El flujo de inferencia es un bucle de control a 50 Hz: recibe un vector de 61 observaciones del robot y produce 14 objetivos de posición articular. Al estar exportado a ONNX, es portable entre backends de ejecución y compatible con despliegue en distintos runtimes de inferencia, aunque no se especifica si el entrenamiento o la ejecución en el robot usan ONNX Runtime, ROCm u otro backend.
 
 ## Capacidades
 
-- Control de locomoción de un robot caminante Microduck a 50 Hz.
-- Política de bucle cerrado: consume 61 observaciones y emite 14 objetivos de posición articular por paso.
-- Ejecución de la tarea `sock-heist-6m` definida en la Microduck Arena.
-- Exportación a ONNX para despliegue en runtimes de inferencia compatibles.
-- No soporta generación de texto, razonamiento, código, visión, audio ni tool calling.
-- No tiene capacidades multilingües ni modo de razonamiento extendido.
+- Control de locomoción de un robot caminante Microduck: genera 14 objetivos de posición articular a partir de 61 observaciones.
+- Ejecución en bucle de control a 50 Hz, adecuada para políticas ligeras de tiempo real.
+- Exportación a ONNX para portabilidad entre runtimes y plataformas.
+- Entrenamiento con PPO en MuJoCo mediante `microduck_rl_unilab`.
+- Despliegue en hardware AMD ROCm durante el entrenamiento.
+- No es un modelo de lenguaje: no soporta tool calling, generación de texto, agentes, visión ni capacidades multilingües.
 
 ## Casos de uso
 
-- Evaluación en la Microduck Arena: la política se sube al espacio de Pollen Robotics para competir en el evento `sock-heist-6m`, donde se mide el tiempo de ejecución y la tasa de éxito (5/5 en local).
-- Benchmark de entrenamiento en ROCm: sirve como referencia reproducible para validar pipelines de PPO con MuJoCo sobre GPUs AMD, dado que el autor documenta el flujo completo.
-- Control en simulación MuJoCo: se puede cargar en el simulador para reproducir el comportamiento y analizar la política antes de transferirla a hardware.
-- Base para transferencia sim-to-real: al ser una política de posición articular a 50 Hz con salidas acotadas, es un punto de partida para pruebas en el robot físico Microduck, aunque no se documenta validación en hardware real.
-- Integración en pipelines ONNX: el formato ONNX permite incrustar la política en un runtime de inferencia junto con el lazo de control del robot.
-- Estudio comparativo de políticas: permite comparar el rendimiento de esta resubmission con otras políticas del mismo evento dentro de la arena.
+- Evaluación de política en la Microduck Arena: se usa como entrada en el evento `sock-heist-6m` para medir el rendimiento de la política en tareas de locomoción, con el tiempo local reportado de 9,232 s y 5/5 ejecuciones correctas.
+- Benchmarking reproducible de PPO sobre MuJoCo: el hecho de que el `policy.onnx` comparta SHA-256 con la copia mantenida en `microduck-policies` permite reproducir resultados y comparar variantes de entrenamiento.
+- Despliegue en bucle de control real del Microduck: la política de 61 observaciones a 14 acciones a 50 Hz es compatible con un controlador de frecuencia fija en el robot o en un simulador.
+- Integración en pipelines de inferencia ONNX: al estar en ONNX, se puede cargar en ONNX Runtime sobre GPU/CPU y encadenar con otros módulos de percepción, sin depender de un framework de entrenamiento.
+- Portabilidad entre plataformas AMD ROCm y otros backends: la exportación a ONNX permite mover la política de entornos de entrenamiento ROCm a entornos de evaluación o producción con otro hardware.
+- Estudio comparativo de políticas para robots tipo Microduck: sirve como referencia de entrenamiento PPO en MuJoCo frente a otras políticas.ejecutando la misma interfaz de observaciones y acciones.
+- Verificación de integridad de artefactos: el SHA-256 compartido entre mirrors permite auditar que la versión usada en evaluación coincide con la publicada.
 
 ## Benchmarks y rendimiento
 
-La model card solo reporta un resultado local: 9,232 s y 5/5 en el evento `sock-heist-6m`. No se publican tablas de benchmarks comparativos ni métricas adicionales en la información disponible.
-
-| Métrica | Valor |
-|---|---|
-| Tiempo local en `sock-heist-6m` | 9,232 s |
-| Tasa de éxito local | 5/5 |
-| Benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) | no aplica |
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente menciona para esta resubmisión ROCm un tiempo local de 9,232 s y una puntuación de 5/5 en la ejecución diaria del evento `sock-heist-6m`, sin datos adicionales de métricas comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño del repositorio es 0,0 GB y los pesos están en ONNX, pero no se documenta el tamaño del fichero.
-- GPU recomendadas: no disponible; el entrenamiento se realizó en una GPU AMD con ROCm, sin especificar modelo.
-- GPU de consumo: no disponible; por el tamaño reducido de la política (61 entradas, 14 salidas) es plausible que quepa en cualquier GPU de consumo, pero no hay datos que lo confirmen.
-- Opciones de despliegue: runtime ONNX (ONNX Runtime) y, para entrenamiento o simulación, MuJoCo con `microduck_rl_unilab`.
-- Latencia y throughput: la política está diseñada para operar a 50 Hz (20 ms por paso); no se reportan mediciones de latencia real.
+- VRAM estimada para inferencia: no disponible; el tipo de modelo (política ligera en ONNX de 61 entradas y 14 salidas) sugiere requisitos muy bajos, pero no se aportan cifras.
+- GPU recomendadas: no disponibles; el entrenamiento se realizó sobre GPU AMD ROCm, y no se especifica el modelo concreto.
+- Cabida en GPU de consumo: no disponible; no se indica hardware objetivo de despliegue.
+- Opciones de despliegue: ejecución de `policy.onnx` mediante un runtime ONNX (ONNX Runtime u otro), dado que el artefacto publicado es ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de política robótica.
+- Latencia y throughput estimados: no disponibles; se conoce únicamente la frecuencia de control objetivo de 50 Hz.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre otras políticas del evento `sock-heist-6m` ni de modelos comparables en la información proporcionada.
+| Modelo | Tipo | Entrada/Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `alexhegit/microduck-heist-stopgo-rocm` | Política PPO MuJoCo (ONNX) | 61 observaciones / 14 objetivos articulares a 50 Hz | Apache 2.0 | Hugging Face (mirror de `heist-stopgo-xl330-unilab-v1`) |
+| `heist-stopgo-xl330-unilab-v1` (en `alexhegit/microduck-policies`) | Política PPO MuJoCo (ONNX) | Misma interfaz; mismo SHA-256 que `policy.onnx` | Apache 2.0 | Hugging Face (copia mantenida) |
 
-| Modelo | Parámetros | Contexto / E/S | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| microduck-heist-stopgo-rocm | no disponible | 61 obs / 14 salidas a 50 Hz | 9,232 s, 5/5 local | Apache 2.0 | Hugging Face |
-| Otras políticas de Microduck Arena | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos sobre otras políticas de la Microduck Arena ni sobre versiones alternativas de este controlador.
 
 ## Limitaciones y advertencias
 
-- Es una política especializada en una única tarea (`sock-heist-6m`) y un único robot (Microduck); no generaliza a otras tareas ni morfologías.
-- No se documenta validación en hardware físico: el resultado de 9,232 s y 5/5 es local y en simulación.
-- La arquitectura de la red no está descrita, lo que dificulta auditar el modelo o reproducir el entrenamiento.
-- El tamaño del repositorio figura como 0,0 GB, lo que puede indicar que los pesos no están subidos o que el dato está redondeado; conviene verificar los ficheros antes de usarlo.
-- No hay información sobre sesgos, alucinación ni comportamiento fuera de distribución; en robótica, esto se traduce en riesgo de fallos de control ante perturbaciones no vistas en entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo depende de MuJoCo y del entorno de la Microduck Arena, cuyas condiciones deben revisarse por separado.
-- El resultado 5/5 y el tiempo reportado son locales y no equivalentes a una evaluación oficial en la arena.
+- Repositorio mirror: la model card indica que la copia mantenida está en `alexhegit/microduck-policies` (ruta `heist-stopgo-xl330-unilab-v1`) y que este repositorio se conserva por compatibilidad con entradas existentes de la Arena. Las nuevas versiones se publican en el repositorio mantenido.
+- Ausencia de documentación técnica: no se detalla la arquitectura de red, los parámetros totales, el dataset de entrenamiento ni las métricas de rendimiento, lo que dificulta su evaluación.
+- Sin benchmarks publicados: no hay resultados comparativos que permitan valorar su rendimiento frente a otras políticas.
+- Dominio restringido: es un modelo de control de locomoción para el Microduck y el evento `sock-heist-6m`, no un modelo de propósito general; no soporta texto, visión ni lenguaje.
+- Generalización no verificada: al depender de una única métrica reportada (9,232 s, 5/5) en un evento específico, no hay evidencia publicada de robustez fuera de ese escenario.
+- Licencia Apache 2.0: permite uso comercial con atribución y concesión de patentes, pero se debe revisar la procedencia del modelo base y las dependencias de entrenamiento (MuJoCo tiene su propia licencia, independiente de la del modelo).
+- Repositorio de tamaño 0,0 GB y con 0 descargas y 0 likes en el momento de la consulta: disponibilidad y mantenimiento limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/alexhegit/microduck-heist-stopgo-rocm
-- Microduck Arena (Pollen Robotics): https://huggingface.co/spaces/pollen-robotics/microduck-arena
-- Repositorio de entrenamiento (microduck_rl_unilab): https://github.com/rocPAI-Forge/microduck_rl_unilab
+- Hugging Face: https://huggingface.co/alexhegit/microduck-heist-stopgo-rocm
+- Repositorio mantenido de políticas: https://huggingface.co/alexhegit/microduck-policies
+- Copia mantenida de la política: https://huggingface.co/alexhegit/microduck-policies/tree/main/policies/heist-stopgo-xl330-unilab-v1
+- ONNX en el repositorio mantenido: https://huggingface.co/alexhegit/microduck-policies/resolve/main/policies/heist-stopgo-xl330-unilab-v1/heist-stopgo-xl330-unilab-v1.onnx
+- Microduck Arena: https://huggingface.co/spaces/pollen-robotics/microduck-arena
+- Framework de entrenamiento: https://github.com/rocPAI-Forge/microduck_rl_unilab

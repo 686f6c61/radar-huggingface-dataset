@@ -2,94 +2,108 @@
 
 ## Resumen
 
-`mobilint/spnasnet_100_rmsp_in1k` es una conversión y validación del conocido clasificador de imágenes SPNASNet-100 (Single-Path NAS, familia EfficientNet-like) originalmente publicado por `timm` (Hugging Face pytorch-image-models) y entrenado sobre ImageNet-1k. El repositorio lo publica Mobilint como artefacto empaquetado en su formato propietario MXQv7 (`aries-rb/`) para su toolchain de compilación de modelos y aceleradores, no como pesos estándar de PyTorch.
+`mobilint/spnasnet_100_rmsp_in1k` es una conversión y publicación del clasificador de imágenes SPNASNet-100 entrenado con el receta `rmsp_in1k` de la librería `timm` (pytorch-image-models). Lo publica el fabricante de aceleradores mobilint, que distribuye el checkpoint en su formato propietario MXQv7 bajo el directorio `aries-rb/` y acompañado de una verificación de release reproducible. No es un modelo nuevo: es una reempaquetado de un modelo de visión preexistente para su despliegue en el hardware y el toolchain de mobilint.
 
-El modelo resuelve clasificación de imágenes a 1.000 clases con un backbone convolucional muy ligero (unos 5,4 MB de pesos en el artefacto empaquetado), lo que lo hace adecuado para inferencia en el borde. La relevancia de esta ficha es que documenta la reproducibilidad: incluye un release check con precisión top-1 de 0,73826 sobre las 50.000 muestras de validación de ImageNet, con una retención del 99,65 % respecto al checkpoint original, y un SHA-256 verificable.
+El modelo resuelve clasificación de imágenes en ImageNet-1k (1000 clases) con una arquitectura de búsqueda neural (NAS) de la familia SPNASNet, de muy bajo coste computacional. El repositorio ocupa 0,0 GB y el fichero MXQ pesa 5.423.722 bytes (unos 5,4 MB), lo que indica una red compacta. La relevancia actual es acotada pero concreta: interesa a quien necesite ejecutar un clasificador de 1000 clases en el runtime de mobilint (modos `single`, `multi`, `global4` y `global8`) con una exactitud top-1 verificada de 0,73826 sobre las 50.000 muestras de validación de ImageNet.
 
-No aporta innovaciones de arquitectura propias; su valor está en la validación numérica y en la disponibilidad de modos de ejecución (`single`, `multi`, `global4`, `global8`) para distintos esquemas de paralelismo o cuantización en hardware Mobilint.
+La información disponible es únicamente la ficha de Hugging Face y la model card; no hay paper propio ni dataset de entrenamiento distinto de ImageNet-1k declarado.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN de búsqueda neuronal (SPNASNet-100, Single-Path NAS, familia EfficientNet-like) |
-| Parámetros totales | no disponible en la información proporcionada (artefacto MXQ de 5.423.722 bytes) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, clasificación de imagen única) |
-| Tipos de cuantización | no disponible (formato MXQv7 propietario; modos `single`, `multi`, `global4`, `global8`) |
-| Idiomas soportados | no disponible (etiquetas de clase en inglés, derivadas de ImageNet-1k) |
-| Licencia | Apache-2.0 (código timm Apache-2.0; model card del checkpoint declara apache-2.0) |
-| Formato de pesos | MXQv7 (artefacto propietario de Mobilint); el checkpoint upstream es PyTorch/timm |
+| Arquitectura | SPNASNet (red neuronal de arquitectura buscada por NAS, familia Single-Path NAS / spnasnet_100) |
+| Parametros totales | no disponible (el fichero MXQ ocupa 5.423.722 bytes, lo que sugiere una red del orden de ~1-2 M de parametros en cuantizacion, sin dato confirmado) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de visión; entrada de imagen, tamaño no especificado en la informacion disponible) |
+| Tipos de cuantizacion | MXQv7 (formato propietario de mobilint); no se detalla el esquema de cuantizacion |
+| Idiomas soportados | no disponible (clasificacion de imagenes, sin componente de lenguaje) |
+| Licencia | Apache-2.0 (codigo timm Apache-2.0; la model card del checkpoint declara apache-2.0) |
+| Formato de pesos | MXQv7 (directorio `aries-rb/`); el origen es un checkpoint de `timm` |
+
+Otros datos tecnicos:
+
+| Parametro | Valor |
+|---|---|
+| Tarea (pipeline) | image-classification |
+| Dataset de entrenamiento declarado | imagenet-1k |
+| Modos de ejecucion soportados | `single`, `multi`, `global4`, `global8` |
+| Esquema de inferencia (compile) | `all` |
+| Release check | 1.5.1, run `20261205T111608Z-9c9e15c0`, toolchain `2ce0bc8a4676` |
+| SHA-256 | `891ef35edfd335d1f59f95d63b68a0700979a1cfddc9eb7790fd5eab4f62cbfb` |
+| Libreria | mobilint |
 
 ## Arquitectura y entrenamiento
 
-SPNASNet-100 es una red convolucional descubierta mediante Single-Path NAS, una técnica de búsqueda de arquitectura que colapsa el espacio de búsqueda en una única superred y reduce el coste de búsqueda frente a métodos como DARTS. La arquitectura resultante sigue el patrón de EfficientNet: bloques MBConv con expansión, depthwise separable convolutions, squeeze-and-excitation y conexiones residuales, con escalado compuesto de profundidad, ancho y resolución. El modelo original se entrenó con recetas de `timm` sobre ImageNet-1k (1,28 millones de imágenes de entrenamiento, 1.000 clases), con aumentos estándar (RandAugment, Mixup/CutMix según receta) y sin datos adicionales.
+La arquitectura subyacente es SPNASNet-100, una red convolucional obtenida mediante búsqueda de arquitectura neuronal (Single-Path NAS), pensada para maximizar exactitud con un coste de cómputo y número de parámetros muy reducidos. El sufijo `rmsp_in1k` corresponde a la receta de entrenamiento de `timm` sobre ImageNet-1k con aumentado de datos y regularización propios de esa receta (Random Erasing, Mixup/CutMix según la configuración estándar de `timm` para `in1k`). No se documenta en la información disponible el número exacto de épocas, tokens de entrenamiento (no aplica a visión), tamaño de batch, ni el uso de técnicas de refinamiento posteriores.
 
-La contribución de este repositorio no es el entrenamiento sino la conversión: el checkpoint de `timm` se compila a MXQv7 mediante el toolchain de Mobilint (hash `2ce0bc8a4676`, release 1.5.1) y se reevalúa sobre el conjunto de validación completo de ImageNet. El release check reporta top-1 = 0,73826 con 50.000 muestras, lo que supone una retención del 99,65 % frente al modelo de referencia, es decir, una degradación de aproximadamente 0,26 puntos porcentuales atribuible al pipeline de compilación y cuantización.
+La aportación del repositorio no es arquitectónica sino de despliegue: mobilint compila el checkpoint original de `timm` a su formato MXQv7 y verifica la exactitud resultante. El release check reporta una retención del 99,657 % de la exactitud top-1 respecto al modelo de referencia, lo que indica una degradación mínima por la conversión. El fichero resultante de 5.423.722 bytes se puede ejecutar en cuatro modos de paralelismo/agrupación (`single`, `multi`, `global4`, `global8`), orientados a distintos tamaños de lote o dispositivos.
 
 ## Capacidades
 
-- Clasificación de imágenes en 1.000 clases de ImageNet-1k (top-1 = 0,73826 en validación).
-- Inferencia de imagen única (no hay procesamiento de vídeo, texto ni audio).
-- Ejecución en cuatro modos declarados: `single`, `multi`, `global4` y `global8`, orientados a distintos esquemas de agregación o paralelismo en el runtime de Mobilint.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües ni de generación de texto.
-- No dispone de modo de razonamiento ni etiquetas think.
-- No incluye visión generativa, detección de objetos ni segmentación; únicamente etiquetado de clase a nivel de imagen.
+- Clasificación de imágenes en las 1000 clases de ImageNet-1k.
+- Inferencia en los cuatro modos declarados: `single`, `multi`, `global4` y `global8`.
+- Ejecución bajo la librería `mobilint` en el runtime `aries-rb`.
+- No se documentan capacidades de detección, segmentación, generación de texto, visión-lenguaje, tool calling, agentes ni razonamiento multi-paso: es un clasificador puro.
+- No se declaran capacidades multilingües ni de audio.
 
 ## Casos de uso
 
-- Filtrado y moderación de imágenes en el borde: el modelo clasifica cada imagen en una de las 1.000 clases de ImageNet con un artefacto de 5,4 MB, lo que permite descartar o etiquetar contenido en dispositivos con recursos limitados antes de enviarlo a un servidor.
-- Clasificación en cámaras inteligentes y dispositivos IoT: al ser un CNN ligero con modos `single`/`multi`, encaja en SoCs con acelerador NPU donde no cabe un ViT o un ResNet-50 completo.
-- Etiquetado automático de datasets: se puede usar como preetiquetador para generar clases iniciales sobre grandes colecciones de imágenes antes de una revisión humana, aprovechando la ventana de 1.000 clases de ImageNet.
-- Control de calidad en líneas de producción: clasificación de piezas o productos en categorías visuales predefinidas, con latencia baja y sin dependencia de GPU de servidor.
-- Búsqueda y organización de bibliotecas de imágenes: indexación por clase para ordenar o recuperar fotos en aplicaciones de gestión documental o archivos fotográficos.
-- Componente de pipeline de visión en sistemas embebidos: como extractor o clasificador previo en una cadena mayor (por ejemplo, filtrar imágenes candidatas antes de un modelo más pesado de detección o captioning).
-- Validación de despliegues en hardware Mobilint: el repositorio sirve como referencia reproducible (SHA-256 y release check) para verificar que el toolchain de compilación MXQv7 produce resultados consistentes en un modelo conocido.
+- Clasificación de imágenes en el borde (edge): con un fichero MXQ de 5,4 MB y una arquitectura NAS de bajo coste, el modelo es apto para ejecutarse en dispositivos con recursos muy limitados donde no cabe un ResNet-50 o un ViT.
+- Filtrado y moderación de contenido en pipelines de ingestión: etiquetar imágenes entrantes con 1000 clases y descartar automáticamente categorías no permitidas antes de almacenarlas.
+- Etiquetado previo para datasets de visión: generar etiquetas iniciales a gran escala sobre colecciones de imágenes, que luego se revisan manualmente, aprovechando el throughput alto de una red pequeña.
+- Clasificación de producto en catálogos de comercio electrónico: mapear fotografías de producto a categorías gruesas (1000 clases de ImageNet) como primera capa de un sistema de taxonomía más fino.
+- Monitorización de flujos de cámara: clasificación por fotograma en aplicaciones de vigilancia o control de procesos industriales donde la latencia importa más que la precisión fina.
+- Componente de comparación en pipelines de destilación o búsqueda de arquitecturas: sirve como referencia verificada para contrastar la exactitud de modelos más pequeños o más agresivamente cuantizados.
+- Clasificación de imágenes en entornos aislados: el fichero MXQ con SHA-256 publicado y un release check trazable facilitan la auditoría y el despliegue en entornos sin acceso al Hub de `timm`.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Métrica | Valor | Conjunto | Notas |
-|---|---|---|---|---|
-| ImageNet-1k | Top-1 accuracy | 0,73826 | 50.000 muestras (val) | Release check 1.5.1, run `20261205T111608Z-9c9e15c0` |
-| ImageNet-1k | Retención top-1 | 99,6517 % | 50.000 muestras | Respecto al checkpoint upstream |
+Datos disponibles del release check 1.5.1 (run `20261205T111608Z-9c9e15c0`, toolchain `2ce0bc8a4676`) sobre el conjunto de validación de ImageNet (50.000 muestras):
 
-No se han publicado resultados de benchmarks adicionales (top-5, throughput, latencia) en la información disponible.
+| Metrica | Valor |
+|---|---|
+| Top-1 accuracy | 0,73826 |
+| Retencion de top-1 frente a la referencia | 99,657 % |
+| Protocolo | imagenet/imagenet-top1@1 |
+| Conjunto de evaluacion | imagenet/val/all-50000 |
+| Muestras evaluadas | 50.000 |
+
+No se han publicado resultados de benchmarks adicionales (top-5, latencia, throughput, otras tareas) en la información disponible. Tampoco se proporcionan comparaciones con ResNet-50, MobileNet u otros clasificadores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el artefacto MXQv7 ocupa 5.423.722 bytes (unos 5,4 MB), por lo que el peso en memoria es mínimo.
-- GPU recomendadas: no disponible. El formato MXQv7 y la librería `mobilint` apuntan a aceleradores Mobilint (familia `aries-rb`), no a GPU de propósito general.
-- Compatibilidad con GPU de consumo: no confirmada; el repositorio no publica pesos en GGUF, safetensors ni ONNX utilizable directamente, solo el artefacto MXQv7.
-- Opciones de despliegue: runtime y toolchain de Mobilint (librería `mobilint`, formato MXQv7). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas de LLM y no aplican a este clasificador).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM/RAM estimada para inferencia: no disponible. El tamaño del artefacto (5,4 MB) sugiere requisitos muy bajos, compatibles con memoria en el rango de decenas a pocos cientos de MB incluyendo buffers de activación, pero no hay cifras oficiales.
+- GPU recomendadas: no disponible. El runtime objetivo es el ecosistema `aries-rb` de mobilint; no se documenta compatibilidad con GPU de consumo (RTX 4090, etc.) ni con A100/H100 vía CUDA.
+- Cabe en GPU de consumo: no disponible; el formato MXQv7 es propietario y no hay evidencia en la información proporcionada de ejecución en GPUs genéricas.
+- Opciones de despliegue: librería `mobilint` (modos `single`, `multi`, `global4`, `global8`). No se declara soporte de vLLM, llama.cpp, Ollama ni TGI; son herramientas orientadas a modelos de lenguaje y no aparecen en la ficha.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Top-1 ImageNet | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| mobilint/spnasnet_100_rmsp_in1k | no disponible (artefacto 5,4 MB) | imagen 224×224 (receta timm) | 0,73826 (medido en este repo) | Apache-2.0 | Hugging Face, formato MXQv7 |
-| timm/spnasnet_100.rmsp_in1k | ~2,4 M (referencia SPNASNet-100) | imagen 224×224 | no disponible en la información | Apache-2.0 | Hugging Face, PyTorch |
-| EfficientNet-B0 | ~5,3 M | imagen 224×224 | no disponible en la información | Apache-2.0 (timm) | Hugging Face, PyTorch |
-| MobileNetV3-Small | ~2,5 M | imagen 224×224 | no disponible en la información | Apache-2.0 (timm) | Hugging Face, PyTorch |
+No se han publicado comparativas en la información disponible. Como referencia de categoría, los clasificadores ImageNet-1k de tamaño reducido habituales son SPNASNet-100 original de `timm` (misma arquitectura, licencia Apache-2.0), MnasNet, MobileNetV2/V3 y EfficientNet-B0; sin embargo, no se aportan datos de parámetros, contexto ni rendimiento de esos modelos en la información proporcionada para construir una comparativa con cifras verificables.
 
-Nota: los recuentos de parámetros de las alternativas son valores de referencia de la literatura y no se han verificado en la información proporcionada; la precisión de las alternativas no se incluye para no inventar cifras.
+| Modelo | Parametros | Contexto | Top-1 ImageNet | Licencia | Formato |
+|---|---|---|---|---|---|
+| mobilint/spnasnet_100_rmsp_in1k | no disponible | no disponible | 0,73826 (50.000 muestras) | Apache-2.0 | MXQv7 |
+| timm/spnasnet_100.rmsp_in1k (origen) | no disponible | no disponible | no disponible en la informacion | Apache-2.0 | checkpoint timm |
+| Alternativas (MnasNet, MobileNetV3, EfficientNet-B0) | no disponible | no disponible | no disponible | variable | safetensors/ONNX |
 
 ## Limitaciones y advertencias
 
-- El artefacto está en formato propietario MXQv7 y depende de la librería `mobilint`; no es directamente cargable con PyTorch, ONNX Runtime o TensorFlow. Para uso fuera del ecosistema Mobilint hay que recurrir al checkpoint original de `timm`.
-- La precisión reportada (0,73826) corresponde a un release check concreto (toolchain `2ce0bc8a4676`, release 1.5.1); cambios de versión del toolchain pueden alterar el resultado.
-- El modelo está limitado a las 1.000 clases de ImageNet-1k; no generaliza a categorías fuera de ese vocabulario ni detecta múltiples objetos por imagen.
-- Riesgo de sesgo heredado de ImageNet-1k: desequilibrios de clase, sesgos geográficos y culturales en las etiquetas.
-- Riesgo de alucinación en el sentido de clasificaciones erróneas confiadas: al ser un clasificador cerrado, siempre asigna una de las 1.000 clases aunque la imagen no pertenezca a ninguna.
-- La model card no registra términos de uso del dataset de entrenamiento (ImageNet-1k); para uso comercial conviene revisar las condiciones de ImageNet además de la licencia Apache-2.0 del código y del checkpoint.
-- No se documentan métricas de calibración, robustez ante corrupción ni rendimiento en dominios distintos de ImageNet.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño de repo reportado es 0.0 GB, lo que sugiere que el artefacto puede no estar materializado en el repositorio de Hugging Face.
+- Es un clasificador de 1000 clases de ImageNet-1k: no genera texto, no responde preguntas y no detecta objetos ni segmenta. Cualquier uso fuera de clasificación de imagen es inadecuado.
+- Formato propietario MXQv7 y librería `mobilint`: existe dependencia del runtime y del hardware `aries-rb`; la portabilidad fuera de ese ecosistema no está documentada en la información disponible.
+- Exactitud top-1 de 0,73826: adecuada para una red compacta, pero notablemente inferior a modelos de mayor tamaño; puede ser insuficiente en dominios con clases finas o imágenes fuera de la distribución de ImageNet.
+- Sesgos: hereda los sesgos de ImageNet-1k y de la receta de entrenamiento de `timm`; no se documenta ningún análisis de sesgo ni de robustez.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de predicciones erróneas con confianza alta sobre clases no representadas en el conjunto de entrenamiento.
+- Licencia: Apache-2.0 declarada tanto para el código de `timm` como para la model card del checkpoint. La model card advierte de que no se registró un hallazgo de términos del dataset de entrenamiento (ImageNet-1k), por lo que el uso comercial debe revisarse contra los términos de ImageNet.
+- Repositorio con 12 descargas y 0 likes en el momento de la consulta: ecosistema muy poco adoptado, sin comunidad ni soporte documentado fuera del propio autor.
+- No hay documentación sobre el tamaño de entrada esperado, normalización, ni sobre cómo interpretar las salidas en cada modo (`single`, `multi`, `global4`, `global8`).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mobilint/spnasnet_100_rmsp_in1k
-- Checkpoint upstream (timm): https://huggingface.co/timm/spnasnet_100.rmsp_in1k
-- Repositorio pytorch-image-models: https://github.com/huggingface/pytorch-image-models
-- Licencia timm (Apache-2.0): https://github.com/huggingface/pytorch-image-models/blob/5d535d7a2d4b435b1b5c1177fd8f04a12b942b9a/LICENSE
-- Carpeta del modelo en mblt-model-arxiv: https://github.com/mobilint/mblt-model-arxiv/tree/main/models/image_classification/spnasnet_100_rmsp_in1k
+- Modelo de origen en `timm`: https://huggingface.co/timm/spnasnet_100.rmsp_in1k/blob/090f084f490afaed0296b2a37af668b1e2f2b72b/README.md
+- Repositorio `timm` (pytorch-image-models): https://github.com/huggingface/pytorch-image-models
+- Licencia Apache-2.0 de `timm`: https://github.com/huggingface/pytorch-image-models/blob/5d535d7a2d4b435b1b5c1177fd8f04a12b942b9a/LICENSE
+- Directorio de modelos de mobilint (mblt-model-arxiv): https://github.com/mobilint/mblt-model-arxiv/tree/main/models/image_classification/spnasnet_100_rmsp_in1k

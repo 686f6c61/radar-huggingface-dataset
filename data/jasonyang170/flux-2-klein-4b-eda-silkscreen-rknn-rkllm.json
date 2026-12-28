@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "JasonYANG170/FLUX.2-klein-4B-EDA-Silkscreen-RKNN-RKLLM",
+  "slug": "jasonyang170-flux-2-klein-4b-eda-silkscreen-rknn-rkllm",
+  "author": "JasonYANG170",
+  "url": "https://huggingface.co/JasonYANG170/FLUX.2-klein-4B-EDA-Silkscreen-RKNN-RKLLM",
+  "created_at": "2026-12-27T19:18:31.000Z",
+  "updated_at": "2026-12-28T05:52:15.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-to-image",
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "onnx",
+    "gguf",
+    "pcb",
+    "eda",
+    "easyeda",
+    "silkscreen",
+    "rknn",
+    "rk3576",
+    "rk3588",
+    "image-to-image",
+    "zh",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3875544576,
+  "parameters_human": "3.88B",
+  "storage_bytes": 5279245513,
+  "storage_human": "5.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

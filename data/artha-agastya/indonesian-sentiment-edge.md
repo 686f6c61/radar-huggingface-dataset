@@ -2,99 +2,106 @@
 
 ## Resumen
 
-`indonesian-sentiment-edge` es un clasificador de sentimiento en indonesio disenado para despliegue en dispositivos con recursos limitados. Lo desarrolla el usuario de Hugging Face artha-agastya y deriva de un proceso de destilacion de conocimiento desde IndoBERT-base (110M parametros) hacia una arquitectura TinyBERT-4L de 14M parametros con 4 capas y dimension oculta de 312. Clasifica texto en tres etiquetas: positive, negative y neutral.
+`indonesian-sentiment-edge` es un clasificador de sentimiento para indonesio distribuido en formato ONNX por el usuario artha-agastya, pensado para despliegue en dispositivos periféricos (*edge*). Se construye sobre IndoBERT-base (familia BERT, ~110 millones de parámetros) y se exporta a ONNX (opset 14) con un tamaño de repositorio de 0,5 GB, lo que facilita la inferencia con ONNX Runtime en entornos sin GPU o con recursos muy limitados.
 
-El modelo resuelve un problema concreto: obtener analisis de sentimiento en indonesio con latencia baja y huella de memoria reducida en entornos edge (moviles, gateways IoT, servicios embebidos), donde un transformer de 110M parametros resulta demasiado costoso. Segun la model card, sacrifica aproximadamente 3 puntos de precision a cambio de una aceleracion de 20x frente al modelo profesor.
+El punto crítico de esta ficha es que, según la propia model card del autor, **el modelo no ha sido ajustado para clasificación de sentimiento**: se trata del modelo base IndoBERT exportado a ONNX con una cabeza clasificadora inicializada aleatoriamente. Las métricas declaradas (Macro F1 de 0,394 y accuracy de 0,402 sobre el modelo base sin ajustar) confirman un rendimiento cercano al azar en una tarea de tres clases. Es, por tanto, un punto de partida o plantilla de despliegue, no un clasificador listo para producción.
 
-Es relevante ahora porque el indonesio es un idioma con relativamente pocos clasificadores especializados y ligeros, y porque el modelo se distribuye con pesos en formato ONNX listo para `onnxruntime`, lo que simplifica la integracion en produccion sin necesidad de un servidor de inferencia completo. El repositorio es muy reciente (actualizado el 2026-12-25) y no registra descargas ni likes en el momento de la consulta.
+Su relevancia actual es acotada pero concreta: muestra un flujo de trabajo reproducible (descarga desde Hugging Face, tokenizador, ONNX Runtime, servidor FastAPI y contenedor Docker) para llevar un modelo de linguística indonesia a entornos *edge*. Cualquier uso real exige ajuste fino previo sobre un corpus de sentimiento en indonesio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TinyBERT-4L (4 capas, dimension oculta 312) |
-| Parametros totales | 14M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; los ejemplos de uso truncan a `max_length=128` |
-| Tipos de cuantizacion | no disponible (los pesos se publican en ONNX; no se detallan variantes int8/float16) |
+| Arquitectura | IndoBERT-base (transformer tipo BERT) |
+| Parametros totales | ~110 millones |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada; los ejemplos de uso truncan a `max_length=128` |
+| Tipos de cuantizacion | no disponible (solo se distribuye el grafo ONNX sin cuantizar) |
 | Idiomas soportados | indonesio (`id`) |
-| Licencia | MIT |
-| Formato de pesos | ONNX (`model.onnx`); tokenizador compatible con `transformers` |
-| Tarea | Clasificacion de texto (text-classification), 3 clases: negative, neutral, positive |
-| Modelo profesor | IndoBERT-base (110M parametros) |
-| Dataset de entrenamiento | `artha-agastya/indonesian-sentiment-dataset` |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (opset 14), ~498 MB |
+| Etiquetas de salida | negative, neutral, positive |
+| Framework de origen | PyTorch exportado a ONNX |
+| Tamano del repositorio | 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder compacto de tipo TinyBERT con 4 capas y dimension oculta de 312, con 14M de parametros totales. Se entreno mediante destilacion de conocimiento desde IndoBERT-base (110M parametros) combinada con ajuste fino sobre la tarea de clasificacion de sentimiento en tres clases. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de regularizacion adicionales.
+La arquitectura corresponde a IndoBERT-base, un transformer encoder de tipo BERT con unos 110 millones de parámetros. El autor no documenta un proceso de entrenamiento propio: el modelo se obtiene exportando el peso base de IndoBERT a ONNX (opset 14) y añadiendo una cabeza de clasificación con tres etiquetas (negativo, neutro, positivo). No se indica el número de tokens de entrenamiento, la composición del dataset, ni si hubo ajuste fino, RLHF o DPO; la model card afirma explícitamente que no se ha realizado ajuste fino para sentimiento y que la cabeza clasificadora está inicializada de forma aleatoria.
 
-La innovacion tecnica principal es el propio proceso de destilacion orientado a eficiencia: reduce el tamano en aproximadamente 7,8x respecto al profesor (14M frente a 110M) manteniendo un macro F1 de 0,891 en el conjunto de evaluacion de resenas. El modelo se exporta a ONNX, lo que permite ejecutarlo con `onnxruntime` en CPU y en dispositivos de borde sin depender de PyTorch en tiempo de inferencia. La model card indica una aceleracion de 20x frente al profesor, a costa de unos 3 puntos de precision.
+No se describen innovaciones técnicas adicionales (decodificación especulativa, atención lineal, mezcla de expertos, etc.). La aportación práctica es de ingeniería de despliegue: exportación ONNX, tokenizador empaquetado en subcarpeta y scripts de instalación para ONNX Runtime.
 
 ## Capacidades
 
-- Clasificacion de sentimiento en indonesio con tres etiquetas: positive, negative y neutral.
-- Inferencia ligera mediante ONNX Runtime, sin necesidad de GPU.
-- Clasificacion de textos cortos y medianos; los ejemplos de la model card truncan a 128 tokens.
-- Ejecucion en entornos edge y moviles por su huella de 14M de parametros.
-- Servido como API REST mediante FastAPI (`python -m inference.server`), segun la model card.
-- No soporta generacion de texto, razonamiento multi-paso, tool calling ni capacidades de agente: es un modelo discriminativo de clasificacion.
-- No dispone de modo de vision, audio ni thinking mode.
-- Cobertura monoidioma: solo indonesio; no se declaran capacidades multilingues.
+- Clasificación de texto en indonesio con tres etiquetas de sentimiento: `negative`, `neutral`, `positive`.
+- Inferencia sobre ONNX Runtime, con entrada estándar `input_ids` y `attention_mask`.
+- Exportación ONNX (opset 14) optimizada para despliegue en dispositivos periféricos.
+- Servidor de inferencia HTTP con FastAPI (endpoint `/predict`).
+- Empaquetado en Docker para despliegue reproducible.
+- Soporte de truncado y relleno (*padding*) en el tokenizador, con longitud máxima configurable.
+- Capacidad potencial tras ajuste fino: clasificación de sentimiento multietiqueta definida por el usuario, sustituyendo la cabeza aleatoria por una entrenada.
+- No soporta generación de texto, razonamiento abierto, tool calling, agentes, visión ni audio.
+- No es multilingüe: está orientado exclusivamente a indonesio.
 
 ## Casos de uso
 
-- Moderacion y analisis de resenas de comercio electronico: el modelo clasifica resenas de producto en indonesio y permite agregar el sentimiento por producto o vendedor. Su tamano de 14M lo hace viable para procesar lotes grandes en CPU.
-- Monitorizacion de redes sociales en tiempo casi real: al ejecutarse con ONNX Runtime en un gateway o contenedor pequeño, puede puntuar miles de publicaciones por minuto y detectar picos de sentimiento negativo.
-- Atencion al cliente en moviles: integrado en una aplicacion Android o iOS mediante ONNX Runtime Mobile para enrutar automaticamente quejas (negative) frente a consultas neutras o comentarios positivos.
-- Enrutado de tickets en mesas de ayuda: clasificar el tono de un mensaje entrante como paso previo a un sistema de triaje, derivando los mensajes negativos a agentes humanos.
-- Analisis de encuestas y formularios abiertos: procesar respuestas de texto libre en indonesio y convertir cada respuesta en una etiqueta de sentimiento para informes agregados.
-- Deteccion de crisis de marca: alimentar un panel que vigile menciones publicas y dispare alertas cuando el porcentaje de sentimiento negativo supere un umbral.
-- Sistemas offline en zonas con conectividad limitada: al no requerir GPU ni acceso a la nube, encaja en dispositivos desplegados en campo para analisis local de texto.
+- Plantilla de despliegue *edge*: integrar un transformer indonesio en un dispositivo con CPU ARM o un servidor pequeño mediante ONNX Runtime, evitando la dependencia de PyTorch. Es adecuado porque el paquete ONNX elimina el runtime de entrenamiento y reduce la huella de memoria.
+- Punto de partida para ajuste fino: usar el checkpoint base como inicialización y entrenar la cabeza clasificadora con un corpus propio de reseñas o menciones en indonesio. El modelo base IndoBERT ya incorpora representaciones del idioma.
+- Clasificación de reseñas de producto o comercio electrónico: tras el ajuste fino, puntuar automáticamente reseñas en indonesio y agregar el sentimiento a nivel de producto. Requiere validación previa con un conjunto etiquetado propio.
+- Monitorización de menciones en redes sociales: procesar en lote comentarios y publicaciones en indonesio para detectar tendencias negativas. El coste de inferencia es bajo al ejecutarse en CPU.
+- Enrutamiento de tickets de soporte: etiquetar mensajes de clientes como positivos, neutros o negativos para priorizar aquellos con sentimiento negativo. Útil como componente de un pipeline mayor.
+- Servicio interno de análisis de sentimiento: desplegar el servidor FastAPI en un entorno interno (endpoint `/predict`) para ofrecer clasificación a otros servicios sin exponer el modelo en la nube.
+- Prototipado rápido en entornos sin GPU: como el modelo corre sobre ONNX Runtime, permite experimentar con la tubería completa antes de invertir en ajuste fino o en infraestructura.
+- Validación de pipelines de ONNX en CI: comprobar exportación, carga del tokenizador y respuestas del servidor como prueba de humo en un flujo de integración continua.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card (no verificados de forma independiente, `verified: false`):
+Los datos declarados por el autor proceden del `model-index` de la model card. Aviso: el propio autor indica que reflejan el rendimiento del modelo base sin ajustar, con la cabeza clasificadora inicializada aleatoriamente.
 
-| Dataset | Macro F1 | Accuracy |
-|---|---|---|
-| Indonesian Reviews (`artha-agastya/indonesian-sentiment-dataset`) | 0,891 | 0,895 |
-| Indonesian Sarcasm | 0,898 | 0,902 |
-| Indonesian News | 0,885 | 0,890 |
+| Metrica | Valor | Conjunto | Verificado |
+|---|---|---|---|
+| Macro F1 | 0,394 | Base IndoBERT (unfine-tuned) | No |
+| Accuracy | 0,402 | Base IndoBERT (unfine-tuned) | No |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos ni metricas de tareas estandar como MMLU, HumanEval o GSM8K, que no aplican a un clasificador de sentimiento.
+Para una tarea de tres clases, un accuracy de 0,402 está solo ligeramente por encima de la línea base aleatoria (0,333). No se publican resultados sobre MMLU, HumanEval, GSM8K, ni ningún otro benchmark estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en inferencia ONNX en CPU. Con pesos float32, los 14M de parametros ocupan aproximadamente 56 MB, mas el overhead del tokenizador y del grafo ONNX.
-- GPU recomendadas: innecesarias. El modelo esta pensado para CPU y dispositivos de borde; puede ejecutarse en cualquier CPU x86 o ARM.
-- Cabe en hardware consumer y en moviles sin problema por su tamano reducido.
-- Opciones de despliegue: `onnxruntime` (Python), servidor FastAPI incluido en el repositorio segun la model card, y exportacion a ONNX Runtime Mobile para dispositivos.
-- Latencia y throughput: no disponible en cifras absolutas; la model card solo afirma una aceleracion de 20x frente a IndoBERT-base (110M).
+- VRAM estimada para inferencia: no disponible de forma explícita. El archivo ONNX ocupa ~498 MB; en ejecución en CPU el consumo de memoria es del orden de 0,5-1 GB aproximadamente, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: no se documentan. Con el modelo en ONNX Runtime puede ejecutarse en CPU sin hardware acelerado; no hay una recomendación específica de modelo (A100, H100, RTX 4090, etc.).
+- Cabe en GPU de consumo: no se proporcionan requisitos concretos; por tamaño (~0,5 GB), teóricamente cabe en cualquier GPU de consumo, pero el autor no lo confirma.
+- Opciones de despliegue: ONNX Runtime (Python), servidor FastAPI (puerto 8001 por defecto) y Docker (`Dockerfile` incluido). No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. No se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento | Disponibilidad |
-|---|---|---|---|---|---|---|
-| indonesian-sentiment-edge | 14M | no disponible | MIT | ONNX | Macro F1 0,891; accuracy 0,895 | Hugging Face |
-| IndoBERT-base (profesor) | 110M | no disponible | no disponible en esta informacion | no disponible | no disponible en esta informacion | Hugging Face / IndoBERT |
-| Otros clasificadores de sentimiento en indonesio | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `artha-agastya/indonesian-sentiment-edge` | ~110 M | no disponible | Macro F1 0,394 / Accuracy 0,402 (base sin ajustar) | Apache-2.0 | ONNX, Hugging Face |
+| IndoBERT-base (modelo base subyacente) | ~110 M | no disponible | no disponible en la informacion proporcionada | no verificada en la informacion proporcionada | Hugging Face |
+| Clasificadores de sentimiento indonesio ajustados (no se especifican en la informacion proporcionada) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La model card solo compara con su profesor, IndoBERT-base (110M), senalando una perdida de aproximadamente 3 puntos de precision y una ganancia de 20x en velocidad. No se dispone de datos de benchmarks de otros clasificadores indonesios en la informacion proporcionada.
+No se dispone de resultados comparativos de modelos equivalentes en la información proporcionada. El único punto de comparación directo disponible es el propio IndoBERT-base sin ajustar, que es el origen de este modelo.
 
 ## Limitaciones y advertencias
 
-- Entrenado principalmente con texto de redes sociales y comercio electronico; puede generalizar mal a indonesio formal o academico.
-- La deteccion de sarcasmo sigue siendo dificil: la model card advierte que el rendimiento cae en textos fuertemente sarcasticos.
-- El compromiso de destilacion implica una perdida de unos 3 puntos de precision frente a IndoBERT-base.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados por un tercero (`verified: false`).
-- Cobertura monoidioma: no maneja textos en otros idiomas ni text mixing con indonesio.
-- El repositorio es muy reciente y sin traccion (0 descargas, 0 likes); conviene auditar el dataset de entrenamiento y validar el modelo en datos propios antes de produccion.
-- Licencia MIT: permite uso comercial con atribucion y sin garantia; revisar las obligaciones de la licencia en el despliegue.
-- No se detalla la longitud de contexto real ni la cuantizacion recomendada para produccion; la model card acota el uso a `max_length=128`.
-- La model card menciona sarcasmo en la evaluacion (Macro F1 0,898) pero a la vez advierte de caida en textos fuertemente sarcasticos; existe cierta tension entre ambas afirmaciones que conviene contrastar.
+- **No apto para producción sin ajuste fino**: la cabeza clasificadora está inicializada de forma aleatoria y el modelo no ha sido entrenado para sentimiento. El accuracy de 0,402 y el F1 de 0,394 son compatibles con una predicción casi aleatoria.
+- **Sesgos conocidos**: no se documentan. Al derivar de IndoBERT-base, hereda los sesgos y sesgos de dominio del corpus de preentrenamiento original, no detallado en la información disponible.
+- **Riesgo de alucinación**: no aplica en sentido generativo, pero la asignación de etiquetas debe considerarse no fiable hasta que se realice un ajuste fino y una evaluación sobre el dominio de destino.
+- **Idioma**: orientado exclusivamente a indonesio; no se garantiza rendimiento en lenguas regionales o aceptando registros no estándar (redes sociales, jerga).
+- **Longitud de contexto**: no se documenta la ventana máxima oficial; los ejemplos truncan a 128 tokens, lo que limita entradas más largas.
+- **Licencia**: Apache-2.0 permite uso comercial, pero la licencia del modelo base IndoBERT no se verifica en la información proporcionada; conviene confirmar la cadena de licencias antes de distribuir en producción.
+- **Formato**: solo se distribuye el grafo ONNX; no hay pesos GGUF ni safetensors alternativos en la información disponible.
+- **Reproducibilidad**: las métricas declaradas no están verificadas (`verified: false`).
+- **Metadatos**: el repositorio registra 0 descargas y 0 me gusta en Huffing Face en el momento de la consulta, lo que indica una adopción muy baja y escasa validación por parte de la comunidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/artha-agastya/indonesian-sentiment-edge
-- Repositorio GitHub (segun la citacion de la model card): https://github.com/arthaAgastya/indonesian-sentiment-edge
-- Dataset: artha-agastya/indonesian-sentiment-dataset (referenciado en la model card; sin URL completa en la informacion proporcionada)
+- Repositorio GitHub: https://github.com/arthaAgastya/indonesian-sentiment-edge
+- Documentación de Hugging Face Hub CLI: https://huggingface.co/docs/huggingface_hub
+- ONNX Runtime: https://onnxruntime.ai/
+- Referencia de la cita BibTeX:
+  - Título: Indonesian Sentiment Analysis for Edge Devices
+  - Autor: Agastya, I Made Artha
+  - Año: 2026
+  - URL: https://github.com/arthaAgastya/indonesian-sentiment-edge

@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "hyunlp-evateam3/20261018_rar-medicine_static_qwen3-4b_norm6400_impl-verl_s42_step-150",
+  "slug": "hyunlp-evateam3-20261018_rar-medicine_static_qwen3-4b_norm6400_impl-verl_s42_step-150",
+  "author": "hyunlp-evateam3",
+  "url": "https://huggingface.co/hyunlp-evateam3/20261018_rar-medicine_static_qwen3-4b_norm6400_impl-verl_s42_step-150",
+  "created_at": "2026-12-28T05:06:19.000Z",
+  "updated_at": "2026-12-28T05:06:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "conversational",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:finetune:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 57882109201,
+  "storage_human": "57.9 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to fix error 404 Not Found - Hostinger",
+      "url": "https://www.hostinger.com/my/tutorials/how-to-fix-error-404/",
+      "snippet": "Sep 15, 2026 · A 404 error means a web page can't be found. Learn why it happens and follow this guide for simple steps to fix and …Read more"
+    }
+  ]
+}

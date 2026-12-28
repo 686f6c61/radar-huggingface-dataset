@@ -2,88 +2,98 @@
 
 ## Resumen
 
-`mradermacher/Qwen4-35B-A3B-Faithful-i1-GGUF` es un repositorio de cuantizaciones GGUF generadas por el usuario mradermacher a partir del modelo `abacusai/Qwen4-35B-A3B-Faithful`. Se trata de una variante del modelo Qwen4 de 35B con arquitectura Mixture-of-Experts (MoE) y aproximadamente 3B de parámetros activos por token (denominación "A3B"), ajustada por Abacus.AI bajo el nombre "Faithful". El repositorio ofrece múltiples niveles de cuantización con método imatrix ("i1"), orientados a reducir el peso en disco y memoria para permitir la ejecución en hardware de consumo.
+Qwen4-35B-A3B-Faithful-i1-GGUF es la version cuantizada en formato GGUF del modelo Qwen4-35B-A3B-Faithful, un modelo de lenguaje de arquitectura MoE (Mixture of Experts) desarrollado por abacusai como fine-tuning del Qwen4-35B-A3B. Esta version ha sido generada por mradermacher mediante cuantizacion i1 con fichero imatrix, orientada a reducir el peso del modelo para su ejecucion en hardware con VRAM limitada.
 
-El paquete es relevante para desarrolladores que quieren desplegar el modelo en local mediante llama.cpp, Ollama o LM Studio, ya que agrupa en un único repositorio un rango amplio de cuantizaciones (desde IQ1_S/IQ2 hasta Q6_K) con el repo completo de 26 GB. El tamaño de pesos completos reportado por los metadatos del Hub es de 56.376.690.560 parámetros (marcador de peso completo, no necesariamente el número de parámetros del modelo base).
+El modelo base esta especializado en tareas de resumen (summarization) con enfasis en fidelidad (faithfulness) y mitigacion de alucinaciones, segun los tags de la model card. Los metadatos del Hub indican 56.376.690.560 parametros totales en los pesos, aunque la denominacion "35B-A3B" sugiere 35.000 millones de parametros totales y 3.000 millones activos por token, propio de una arquitectura MoE.
 
-No obstante, la información disponible es limitada: no se publican datos de licencia, idiomas soportados ni benchmarks en la ficha. Las cuantizaciones se generan sin control de calidad del modelo, por lo que el rendimiento real dependerá del cuant y del modelo base.
+Su relevancia actual radica en que ofrece una via practica para desplegar un modelo grande de la familia Qwen4 en entornos locales o con GPUs de gama alta para consumidor, con opciones de cuantizacion que van desde ~20 GB (IQ1_S) hasta ~52 GB (Q6_K), manteniendo la licencia Apache 2.0 del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con Mixture-of-Experts (según la denominación "35B-A3B" del repo; no detallada en la ficha) |
-| Parámetros totales | 35B (según nombre); 56.376.690.560 reportados en metadatos del Hub como "parámetros de pesos completos" |
-| Parámetros activos | ~3B (denominación "A3B") |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF con quants imatrix: Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (generado con convert_type: hf, quantize_version: 2) |
+| Arquitectura | MoE (Mixture of Experts), segun tags del modelo |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); denominacion comercial "35B" |
+| Parametros activos | 3B (segun denominacion "A3B") |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (todas i1/imatrix) |
+| Idiomas soportados | Ingles (en); no se detallan otros |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizacion i1 con imatrix); modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna, el número de capas, la atención (full/linear/sliding window), el número de expertos ni la estrategia de enrutamiento. La denominación del repositorio (Qwen4-35B-A3B) indica un modelo MoE de la familia Qwen4 con ~35B de parámetros totales y ~3B activos por token. El modelo base fue publicado por Abacus.AI (`abacusai/Qwen4-35B-A3B-Faithful`), presumiblemente un ajuste del Qwen4-35B-A3B original.
+El modelo sigue una arquitectura MoE, indicada tanto en el nombre ("35B-A3B") como en los tags de la model card. La denominacion "A3B" apunta a aproximadamente 3.000 millones de parametros activos por token sobre un total nominal de 35.000 millones, lo que permite un coste computacional por token cercano al de un modelo denso de 3B. Los metadatos del Hub reportan 56.376.690.560 parametros en los pesos completos, cifra superior al nominal y que puede deberse a la inclusion de embeddings, capas auxiliares u otros componentes no activos por token.
 
-Este repositorio es únicamente una re-cuantización GGUF con cuantización ponderada/imatrix realizada por mradermacher. No se realizó entrenamiento adicional: los datos de entrenamiento, la composición del dataset, el uso de RLHF/DPO y las innovaciones técnicas del modelo base no están disponibles en la ficha.
+Los datos de entrenamiento (numero de tokens, composicion del corpus, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. El modelo base (abacusai/Qwen4-35B-A3B-Faithful) esta etiquetado con los dominios "summarization", "faithfulness", "hallucination" y "dial", lo que indica un ajuste orientado a generar resumenes fieles al texto fuente y a reducir la generacion de contenido no fundamentado.
+
+La cuantizacion i1 con imatrix de mradermacher aplica tecnicas de cuantizacion sensible a la importancia de los pesos (importance matrix), que mejoran la calidad respecto a cuantizaciones estaticas de tamano equivalente, especialmente en rangos bajos (IQ2, IQ3, IQ4).
 
 ## Capacidades
 
-- Generación de texto conversacional (tag `conversational`).
-- Razonamiento y respuestas multi-turno como modelo de chat/instruct (según la naturaleza del modelo base; no detallado en la ficha).
-- Compatible con endpoints (tag `endpoints_compatible`).
-- Capacidades de tool calling, agentes, código, matemáticas, visión o audio: no disponibles en la información proporcionada.
-- Multilingüismo: no disponible.
+- Generacion de texto conversacional (tag "conversational").
+- Resumen de documentos con enfasis en fidelidad y control de alucinaciones.
+- Razonamiento multi-turno en conversaciones.
+- Capacidad multimodal: la model card indica explicitamente "This is a vision model", aunque los ficheros mmproj, de existir, se alojan en el repositorio estatico (mradermacher/Qwen4-35B-A3B-Faithful-GGUF).
+- Soporte de function calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles documentado.
+- Modo de razonamiento ("thinking"): no disponible.
+- Uso en pipeline de summarization (segun el campo pipeline del Hub).
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: las cuantizaciones GGUF de este repositorio (por ejemplo Q4_K_M o Q5_K_M) permiten ejecutar el modelo con llama.cpp en GPU consumer de 24 GB o en configuraciones híbridas CPU+GPU, algo imposible con pesos en BF16 de un modelo de ~35B.
-- Integración en Ollama o LM Studio: al estar en formato GGUF con quants de la familia IQ/Q_K, se puede importar el repo directamente en Ollama o LM Studio para uso conversacional offline.
-- Experimentación con cuantizaciones de bajo bit (IQ1_S, IQ2_XXS): evaluar la pérdida de calidad frente a cuants mayores en entornos con VRAM muy limitada (por ejemplo, 8-12 GB).
-- Prototipado de asistentes conversacionales: usar el modelo en un endpoint compatible (tag `endpoints_compatible`) para pruebas de chatbot en desarrollo.
-- Evaluación comparativa de cuants con imatrix: el repo incluye más de veinte variantes, útil para medir la calidad de cada cuant antes de fijar una en producción.
-- Investigación sobre modelos MoE eficientes en memoria: la naturaleza 35B-A3B permite que solo una fracción de los expertos se active por token, reduciendo el cómputo por token respecto a un modelo denso de 35B.
-- Uso como base para ajustes ligeros (LoRA/QLoRA) en investigación: la versión GGUF no permite LoRA directamente; habría que partir del modelo base en safetensors.
+- Resumen de documentos legales o contractuales: el modelo esta ajustado especificamente para summarization con fidelidad, lo que reduce el riesgo de introducir clausulas o hechos inexistentes en el resumen.
+- Resumen de articulos cientificos y noticias: el enfasis en faithfulness minimiza la distorsion de datos numericos o atribuciones al citar resultados.
+- Resumen de hilos conversacionales o transcripciones: el tag "dial" y "conversational" sugieren capacidad para procesar dialogos y condensarlos sin perder el sentido original.
+- Asistentes locales en equipos de gama alta: las cuantizaciones Q4_K_M (~37 GB) permiten ejecutar el modelo en una GPU con 48 GB de VRAM o en configuraciones multi-GPU para consumidor.
+- Generacion de resumenes en pipelines de RAG: al estar en formato GGUF, puede integrarse en aplicaciones que usan llama.cpp u Ollama para resumir contexto recuperado antes de responder.
+- Evaluacion de fidelidad de otros modelos: el modelo puede actuar como referencia en tareas de dialogo y verificacion de fidelidad de resumenes dentro de pipelines de evaluacion automatica.
+- Procesamiento de imagen si se dispone del fichero mmproj: al tratarse de un modelo de vision, puede emplearse junto con el proyector correspondiente para tareas de resumen de imagenes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada (inferencia con llama.cpp, capa en GPU):
-  - IQ1_S/IQ2_XXS/IQ2_S: ~6–10 GB (según overhead de KV cache).
-  - Q3_K_M / IQ3_M: ~14–18 GB.
-  - Q4_K_M: ~20–24 GB (cabe en RTX 4090 24 GB con contexto moderado).
-  - Q5_K_M: ~25–28 GB (requiere RTX 4090 con offload parcial o GPU de 32 GB, A100 40 GB, H100).
-  - Q6_K: ~30–32 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M con contexto reducido; A6000 (48 GB) o A100 40/80 GB para Q5_K_M/Q6_K; H100 para despliegues en producción o alta concurrencia.
-- Modelos MoE como este pueden ejecutarse en híbrido CPU+GPU: la RAM requerida ronda los 26 GB para Q4_K_M si no se mantienen todos los pesos en VRAM.
-- Cabe en GPU consumer: sí, en RTX 3090/4090 (24 GB) con cuants hasta Q4_K_M y contexto acotado; en GPU de 12–16 GB solo con cuants IQ2/IQ3.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio, KoboldCpp; vLLM y TGI no consumen GGUF directamente (requieren safetensors o AWQ/GPTQ).
-- Latencia y throughput: no disponibles.
+- Cuantizaciones disponibles entre 20,1 GB (i1-IQ1_S) y 51,8 GB (i1-Q6_K), segun la tabla del repositorio.
+- Para calidad alta se recomienda Q4_K_M (~36,7 GB), Q5_K_M (~41,6 GB) o Q6_K (~51,8 GB).
+- Para hardware con menos VRAM se puede optar por i1-Q3_K_M (~29,6 GB) o i1-IQ3_M (~28,2 GB), con perdida de calidad asumible.
+- Cabe en una unica GPU de 48 GB (A6000, L40S) o en dos RTX 4090 (24 GB cada una) usando cuantizaciones Q4_K_M o Q5_K_M con offload si es necesario.
+- En una RTX 4090 unica de 24 GB solo caben las cuantizaciones IQ2_XXS (~22,2 GB) o IQ2_XS (~23,2 GB), con degradacion notable.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. La libreria del repo es transformers, pero el formato de pesos es GGUF.
+- El repositorio completo ocupa 687,6 GB, por lo que conviene descargar solo el fichero de la cuantizacion deseada.
+- Latencia y throughput estimados: no disponible.
+- Para el modelo base sin cuantizar en transformers se requiere hardware de clase A100/H100 en 80 GB o superior, aunque no se documenta en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| mradermacher/Qwen4-35B-A3B-Faithful-i1-GGUF (este repo) | ~35B totales / ~3B activos (MoE) | no disponible | no disponible | GGUF | Hugging Face |
-| abacusai/Qwen4-35B-A3B-Faithful (modelo base) | ~35B totales / ~3B activos | no disponible | no disponible | safetensors (probable) | Hugging Face |
-| Qwen4-35B-A3B (original de Qwen) | ~35B totales / ~3B activos | no disponible | no disponible | safetensors | Hugging Face / Qwen |
+No hay datos suficientes en la informacion proporcionada sobre modelos comparables. Existen dos repositorios del mismo modelo con cuantizacion diferente:
 
-No se dispone de datos de benchmarks ni de especificaciones de los modelos comparables para establecer una comparación cuantitativa.
+| Repositorio | Cuantizacion | Uso |
+|---|---|---|
+| mradermacher/Qwen4-35B-A3B-Faithful-i1-GGUF | i1 con imatrix (dynamic) | Recomendado para calidad/tamano equilibrado |
+| mradermacher/Qwen4-35B-A3B-Faithful-GGUF | Estatica | Alternativa y contiene ficheros mmproj para vision |
 
 ## Limitaciones y advertencias
 
-- La cuantización GGUF con imatrix es una conversión sin reentrenamiento: puede degradar la calidad en cuants bajos (IQ1_S, IQ2_XXS), especialmente en tareas de razonamiento y código.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido. Verificar en el repo base `abacusai/Qwen4-35B-A3B-Faithful` antes de desplegar en producción.
-- Idiomas soportados no disponibles: el rendimiento en castellano u otros idiomas no está garantizado ni documentado.
-- Longitud de contexto no disponible: no se puede asumir ventana larga sin comprobar la ficha del modelo base.
-- Sesgos y riesgo de alucinación: no documentados en la ficha; son riesgos habituales de los modelos LLM de este tamaño.
-- Este repositorio no sirve para hacer fine-tuning directo sobre los GGUF; si se necesita LoRA/QLoRA, usar el modelo base en safetensors.
-- Repositorio recién creado (25 de diciembre de 2026) con 0 descargas y 0 likes: sin validación comunitaria.
+- El modelo esta documentado solo en ingles; el rendimiento en castellano u otros idiomas no esta verificado.
+- Al ser una cuantizacion agresiva en los rangos bajos (IQ1, IQ2, Q2_K), la calidad cae notablemente; las etiquetas de la model card indican "for the desperate" en IQ1_S y "mostly desperate" en IQ1_M.
+- La longitud de contexto no esta documentada, lo que impide planificar tareas de resumen de documentos largos sin pruebas previas.
+- Al estar especializado en summarization y faithfulness, su rendimiento en otras tareas (codigo, matematicas, razonamiento complejo) no esta garantizado.
+- Existe riesgo residual de alucinacion, aunque el ajuste del modelo base busca minimizarlo.
+- Licencia Apache 2.0: permite uso comercial y modificacion, con atribucion y sin restricciones de copyleft.
+- El tamano del repositorio (687,6 GB) es elevado; la descarga del GGUF completo requiere gestion selectiva de ficheros.
+- La cuantizacion i1 con imatrix puede no estar soportada por todas las versiones de runtimes; conviene verificar compatibilidad con la version de llama.cpp u Ollama usada.
+- Si se requiere vision, hay que descargar los ficheros mmproj del repositorio estatico, no de este.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Faithful-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Faithful-i1-GGUF
 - Modelo base: https://huggingface.co/abacusai/Qwen4-35B-A3B-Faithful
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Faithful-GGUF
+- Pagina de resumen de mradermacher: https://hf.tst.eu/model#Qwen4-35B-A3B-Faithful-i1-GGUF
+- Guia de uso de GGUF (referencia): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos: https://huggingface.co/mradermacher/model_requests

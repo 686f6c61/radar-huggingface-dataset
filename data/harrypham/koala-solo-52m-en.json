@@ -5,7 +5,7 @@
   "author": "harrypham",
   "url": "https://huggingface.co/harrypham/koala-solo-52m-en",
   "created_at": "2026-12-28T00:36:26.000Z",
-  "updated_at": "2026-12-28T00:37:38.000Z",
+  "updated_at": "2026-12-28T02:44:37.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -22,6 +22,8 @@
     "expressive",
     "distillation",
     "en",
+    "base_model:ResembleAI/chatterbox-turbo",
+    "base_model:finetune:ResembleAI/chatterbox-turbo",
     "license:mit",
     "region:us"
   ],
@@ -33,7 +35,7 @@
   "storage_bytes": 69030266,
   "storage_human": "69 MB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "ResembleAI/chatterbox-turbo",
   "formats": [
     "onnx"
   ],

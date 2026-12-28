@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "memorized/resume-bullet-rewriter-qwen3-4b-8bit-mlx-sft",
+  "renamed_at": "2026-12-28T09:51:04.716Z",
   "benchmarks": [],
   "sources": []
 }

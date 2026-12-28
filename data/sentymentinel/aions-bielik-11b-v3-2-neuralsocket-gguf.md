@@ -2,89 +2,89 @@
 
 ## Resumen
 
-AIONS-Bielik-11B-v3.2-NeuralSocket-GGUF es una cuantizacion en formato GGUF del modelo speakleash/Bielik-11B-v3.2-Instruct, publicada por el usuario SENTYMENTINEL bajo licencia Apache 2.0. Se presenta como el "sidecar" en polaco de la pila AIONS Four Engines (aions-revolver, aions-spitfire, aions-firestarter y aions-smack), pensada para ejecutarse en una GPU Tesla M60 junto a AIONS-MiMi-35B-A3B-256k-GGUF. El modelo base es un transformer de 11.168.796.672 parametros orientado a instrucciones y conversacion, con soporte declarado para polaco e ingles.
+AIONS-Bielik-11B-v3.2-NeuralSocket-GGUF es una version cuantizada en formato GGUF del modelo speakleash/Bielik-11B-v3.2-Instruct, publicado por SENTYMENTINEL (Marcin Szul, "Agentic R&D Operator @ AIONS"). Forma parte del stack "AIONS Four Engines" (aions-revolver, aions-spitfire, aions-firestarter, aions-smack) y actua como el modelo "sidecar" en polaco de dicho stack, disenado para ejecutarse en hardware antiguo (una Tesla M60) junto al modelo AIONS-MiMi-35B-A3B-256k-GGUF. La relevancia reside en que demuestra un caso de integracion agentica multi-modelo con modelos open source pequenos, orientada a la investigacion y desarrollo de agentes en escenarios de recursos limitados.
 
-Su relevancia practica es acotada: se trata de un derivado comunitario, no de un lanzamiento oficial de Speakleash, y la model card no aporta detalles sobre arquitectura interna, datos de entrenamiento ni resultados de benchmarks propios. El repo ocupa 6.7 GB, coherente con una cuantizacion de un modelo de 11B, y esta etiquetado como compatible con endpoints. La informacion disponible es suficiente para evaluar el formato y la licencia, pero insuficiente para caracterizar el rendimiento real del modelo.
+Bielik-11B-v3.2-Instruct es un modelo de lenguaje instructivo de 11B parametros desarrollado por Speakleash, especializado en polaco y con soporte de ingles. Esta version concreta redistribuye sus pesos cuantizados en GGUF bajo licencia Apache 2.0, lo que facilita su despliegue en entornos de inferencia locales y su uso conversacional dentro de pipelines agenticos.
+
+El repositorio tiene un tamano de 6.7 GB y esta orientado a un uso conversacional con etiquetas compatibles con endpoints, si bien el autor no publica una model card tecnica detallada sobre el proceso de cuantizacion, tokens de entrenamiento ni resultados de evaluacion propios de esta variante.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de speakleash/Bielik-11B-v3.2-Instruct); detalles internos no disponibles |
-| Parametros totales | 11.168.796.672 |
+| Arquitectura | Transformer (modelo base Bielik-11B-v3.2-Instruct; la model card de esta variante no detalla la arquitectura) |
+| Parametros totales | 11.168.796.672 (~11,17B) |
 | Parametros activos | no disponible (no es MoE segun los metadatos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no especificados en la informacion disponible) |
-| Idiomas soportados | pl, en |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | no disponible (formato GGUF; el autor no especifica las cuantizaciones incluidas) |
+| Idiomas soportados | polaco (pl), ingles (en) |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF |
-| Tamano del repo | 6.7 GB |
-| Modelo base | speakleash/Bielik-11B-v3.2-Instruct |
-| Libreria | gguf |
-| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base Bielik-11B-v3.2-Instruct en la documentacion proporcionada: no se especifica si emplea atencion estandar o variantes como GQA, ni el numero de capas, dimensiones ocultas o cabezas de atencion. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF, DPO o instruction tuning supervisado.
+La informacion disponible no documenta la arquitectura interna del modelo base mas alla de su identificacion como speakleash/Bielik-11B-v3.2-Instruct, un modelo transformer denso de unos 11,17 mil millones de parametros. Speckleash y la model card de esta variante no reproducen datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-El autor de la cuantizacion describe el modelo como el componente en polaco de una pila de cuatro "engines" (aions-revolver, aions-spitfire, aions-firestarter, aions-smack) que se ejecuta en una Tesla M60. La unica innovacion tecnica mencionada es la integracion en esa pila y su coexistencia con AIONS-MiMi-35B-A3B-256k-GGUF, con el que se reporta una puntuacion de 90/90 en Aider Polyglot Rust (dato atribuido al modelo MiMi, no a este Bielik). No hay informacion sobre decodificacion especulativa, atencion lineal ni otras optimizaciones.
+En cuanto a la variante concreta, se trata de una redistribucion cuantizada en GGUF del modelo base, sin innovaciones tecnicas documentadas propias (no se mencionan decodificacion especulativa, atencion lineal ni mecanismos adicionales). La unica caracteristica diferencial declarada es su integracion como componente "NeuralSocket" del stack agentico de AIONS, disenado para operar de forma complementaria con un modelo de mayor tamano en una GPU Tesla M60.
 
 ## Capacidades
 
-- Generacion de texto conversacional en polaco e ingles, segun los idiomas declarados en los metadatos.
-- Modelo ajustado para instrucciones (Instruct), por lo que se espera capacidad de seguir directrices y mantener dialogos multi-turno.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas a polaco e ingles segun los tags.
-- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
-- Formato GGUF compatible con endpoints, lo que facilita su despliegue en entornos de inferencia locales.
+- Generacion de texto conversacional en cadenas multi-turno.
+- Inferencia en polaco e ingles (el polaco es el idioma central del modelo base).
+- Soporte para uso instructivo, segun el modelo base Bielik-11B-v3.2-Instruct.
+- Etiquetas de metadatos "endpoints_compatible" y "conversational".
+- Integracion declarada en el stack agentico AIONS (aions-revolver, aions-spitfire, aions-firestarter, aions-smack).
+- Capacidad de operar como modelo sidecar junto a AIONS-MiMi-35B-A3B-256k-GGUF.
+- Soporte de tool calling, agentes multi-paso, razonamiento, codigo o matematicas: no disponible de forma explicita en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional en polaco para entornos de escritorio o servidor local: el modelo puede gestionar dialogos multi-turno en polaco e ingles, y su formato GGUF permite ejecutarlo con llama.cpp u Ollama en hardware modesto como la Tesla M60 citada por el autor.
-- Componente "sidecar" en una pila multi-modelo: tal como describe el autor, puede actuar como motor especializado en polaco dentro de una arquitectura de cuatro engines, delegando tareas de codigo o razonamiento a otro modelo de la pila (por ejemplo, el MiMi-35B-A3B).
-- Traduccion y adaptacion de contenidos entre polaco e ingles: al declarar ambos idiomas, es adecuado para tareas de traduccion asistida y reescritura, aunque sin benchmarks publicados conviene validar la calidad en el dominio concreto.
-- Generacion de respuestas en atencion al cliente en polaco: su condicion de modelo Instruct permite seguir plantillas de respuesta y mantener contexto conversacional, si bien la longitud de contexto no esta documentada y debe verificarse antes de desplegar.
-- Prototipado rapido de aplicaciones de IA en local: el formato GGUF y el tamano de 6.7 GB permiten cargar el modelo en estaciones de trabajo con GPU de gama media o en CPU, acelerando iteraciones de desarrollo.
-- Evaluacion comparativa de cuantizaciones: al ser un derivado GGUF de un modelo base conocido, sirve para medir el impacto de la cuantizacion en calidad y latencia frente al modelo original en safetensors.
-- Integracion en pipelines de inferencia compatibles con endpoints: la etiqueta endpoints_compatible sugiere que puede servirse mediante infraestructura estandar de despliegue de modelos, aunque no se detallan los motores soportados.
+- Inferencia local en hardware antiguo: el modelo esta pensado para correr en una Tesla M60 como componente del stack AIONS, por lo que encaja en despliegues donde no se dispone de GPUs modernas y se requiere un LLM conversacional en polaco.
+- Asistente conversacional en polaco: el modelo base esta optimizado para polaco, lo que lo hace util en atencion al usuario o soporte en dicho idioma dentro de aplicaciones empresariales.
+- Componente de arquitectura multi-agente: puede actuar como "sidecar" de un modelo mayor (AIONS-MiMi-35B-A3B-256k-GGUF) para tareas especializadas en polaco, delegando el razonamiento complejo al modelo principal.
+- Evaluacion y experimentacion en agentes: el autor mantiene un repositorio de benchmarks (aions-cortex-benchmarks) que permite reproducir pruebas de rendimiento del stack.
+- Despliegue ligero con herramientas GGUF: al estar en formato GGUF y ser compatible con endpoints, puede servirse con llama.cpp, Ollama o servidores compatibles con la API de endpoints, facilitando prototipado rapido.
+- Investigacion sobre cuantizacion y modelos densos de ~11B: sirve para estudiar el rendimiento de un 11B cuantizado en contextos de recursos limitados frente a modelos MoE o de mayor tamano.
+- Integracion en pipelines conversacionales con requisitos de idioma polaco: util cuando el usuario final es polaco y se necesita un modelo que domine matices linguisticos locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una puntuacion de 90/90 en Aider Polyglot Rust, pero esa cifra corresponde a AIONS-MiMi-35B-A3B-256k-GGUF, no a este modelo, y no se acompana de metodologia ni de resultados comparativos para el Bielik-11B.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El autor enlaza un repositorio de benchmarks (Marcin-Szul/aions-cortex-benchmarks), pero los resultados concretos no aparecen en la informacion proporcionada. No se debe asumir el dato "90/90 Aider Polyglot Rust" del AIONS-MiMi-35B-A3B-256k-GGUF como atribuible a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 6.7 GB, por lo que una cuantizacion de 4 bits de un modelo de 11B requiere aproximadamente 7-9 GB de VRAM incluyendo overhead de contexto; cuantizaciones de 8 bits o superiores elevan el requisito a 12-16 GB. Estos valores son estimaciones basadas en el tamano del repo, no datos publicados.
-- GPU recomendadas: el autor indica ejecucion en Tesla M60 (16 GB de VRAM, arquitectura Maxwell). Por tamano, el modelo cabe en RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090, A10, L4, A100 y H100.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM para cuantizaciones agresivas (4 bits) y 12 GB o mas para cuantizaciones de mayor precision.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; la etiqueta endpoints_compatible sugiere soporte en infraestructura de endpoints, aunque no se especifican motores concretos como vLLM o TGI.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada: un modelo denso de 11,17B en GGUF suele ocupar aproximadamente entre 6 y 8 GB en cuantizacion Q4/Q5, y del orden de 20-23 GB en FP16; el repositorio ocupa 6.7 GB, coherente con cuantizaciones de 4-5 bits.
+- GPU de referencia declarada: Tesla M60 (hardware objetivo del stack AIONS). Es una GPU antigua de ~8 GB por unidad.
+- GPU recomendadas: no disponibles. El modelo cabe teoricamente en GPUs consumer con 8-12 GB de VRAM (p. ej. RTX 3060 12GB, RTX 4070) si la cuantizacion elegida es de 4-5 bits, pero no se especifica soporte confirmado.
+- Opciones de despliegue: formato GGUF compatible con llama.cpp, Ollama u otros motores GGUF; metadatos "endpoints_compatible" sugieren compatibilidad con servidores estilo API de endpoints.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| AIONS-Bielik-11B-v3.2-NeuralSocket-GGUF | 11.168.796.672 | no disponible | pl, en | Apache 2.0 | GGUF | Cuantizacion comunitaria del Bielik-11B-v3.2-Instruct |
-| speakleash/Bielik-11B-v3.2-Instruct | 11.168.796.672 | no disponible en esta ficha | pl, en | Apache 2.0 | safetensors (presumible) | Modelo base oficial; sin cuantizar |
-| AIONS-MiMi-35B-A3B-256k-GGUF | no disponible | 256k (segun nombre) | no disponible | no disponible | GGUF | Modelo MoE de la misma pila AIONS; 90/90 en Aider Polyglot Rust segun el autor |
-
-No se dispone de datos suficientes para comparar rendimiento numerico entre estos modelos, ya que no hay benchmarks publicados para el Bielik-11B en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| AIONS-Bielik-11B-v3.2-NeuralSocket-GGUF | ~11,17B | no disponible | apache-2.0 | Variante GGUF de Bielik v3.2 Instruct |
+| speakleash/Bielik-11B-v3.2-Instruct | ~11,17B | no disponible | no disponible en esta ficha | Modelo base original |
+| AIONS-MiMi-35B-A3B-256k-GGUF | 35B (MoE, 3B activos) | 256k | no disponible | Modelo principal del stack AIONS |
+| Otros modelos polacos de ~11B | no disponible | no disponible | no disponible | No se dispone de comparativas en la informacion |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. Al ser un derivado de un modelo entrenado principalmente en polaco, es previsible un sesgo hacia contenidos y perspectivas polacas, pero no se documenta.
-- Riesgo de alucinacion: no cuantificado. No hay evaluaciones de fidelidad ni de tasas de alucinacion en la informacion disponible.
-- Limitaciones de contexto o idioma: solo se declaran polaco e ingles; la longitud de contexto no esta documentada, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y sin garantia. Conviene verificar que la licencia del modelo base (speakleash/Bielik-11B-v3.2-Instruct) sea compatible, ya que la model card no lo detalla.
-- Caveats para produccion: se trata de una cuantizacion comunitaria sin benchmarks propios ni validacion independiente; el autor no es el desarrollador original del modelo base. La model card es escasa y no documenta el proceso de cuantizacion ni los niveles GGUF disponibles. El pipeline no esta declarado en el Hub. Antes de usar en produccion, es recomendable evaluar la calidad frente al modelo base en el dominio concreto y verificar el comportamiento en tareas de codigo y razonamiento, donde no hay datos.
-- El modelo se asocia a una pila propietaria (AIONS) con fines promocionales (video en YouTube), lo que no invalida su uso, pero reduce la trazabilidad tecnica de las afirmaciones realizadas.
+- La model card es extremadamente escueta: no documenta arquitectura, datos de entrenamiento, contexto ni evaluaciones, lo que dificulta evaluar el rendimiento real de esta variante.
+- No se especifica la cuantizacion exacta (Q4_K_M, Q5_K_M, etc.), dato critico para estimar calidad y VRAM.
+- El modelo base esta optimizado para polaco; el soporte de ingles puede ser inferior y no esta cuantificado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad o seguridad.
+- Licencia Apache 2.0: permite uso comercial, pero al derivar del modelo base se recomienda revisar tambien la licencia del modelo speakleash/Bielik-11B-v3.2-Instruct, que no se detalla en la informacion.
+- El modelo no declara compatibilidad con tool calling, agentes o reasoning, por lo que su uso agentico es inferido por el contexto del stack y no garantizado por especificacion.
+- La metainformacion es de un autor individual (SENTYMENTINEL/Marcin Szul) con un caso de uso muy especifico (M60, stack AIONS); la generalizacion a otros entornos no esta demostrada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/SENTYMENTINEL/AIONS-Bielik-11B-v3.2-NeuralSocket-GGUF
+- Hugging Face: https://huggingface.co/SENTYMENTINEL/AIONS-Bielik-11B-v3.2-NeuralSocket-GGUF
 - Modelo base: https://huggingface.co/speakleash/Bielik-11B-v3.2-Instruct
-- Repositorio de engines: https://github.com/Marcin-Szul/aions-terminator-office
+- Repositorio del stack AIONS: https://github.com/Marcin-Szul/aions-terminator-office
 - Repositorio de benchmarks: https://github.com/Marcin-Szul/aions-cortex-benchmarks
 - Perfil del autor: https://github.com/Marcin-Szul
-- Video de presentacion: https://youtu.be/-Sn9ft-X64U
+- Video "AIONS — Welcome to the Future": https://youtu.be/-Sn9ft-X64U

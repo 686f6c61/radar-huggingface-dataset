@@ -1,82 +1,79 @@
 # HorizonRobotics/HWM-0-RoboTwin
 
 ## Resumen
-HWM-0-RoboTwin es un checkpoint de política robótica (vision-language-action, VLA) publicado por Horizon Robotics dentro de su familia de world models HWM-0. El modelo controla un robot bimanual AgileX ALOHA en el entorno de simulación RoboTwin 2.0, tomando como entrada la instrucción de la tarea, las vistas de cámara de cabeza y muñeca y el estado del robot, y produciendo como salida la secuencia de movimiento de los brazos y la apertura de las pinzas.
 
-El sistema combina un codificador de visión y lenguaje que interpreta instrucciones e imágenes con un modelo de predicción de vídeo cuyas características alimentan un cabezal de acciones. El entrenamiento integra vídeo humano, demostraciones reales de robot e interacciones simuladas. El checkpoint ocupa 17,3 GB y contiene 5.034.884.640 parámetros.
+HWM-0 (RoboTwin) es una política de visión-lenguaje-acción (VLA) desarrollada por Horizon Robotics que controla un robot bimanual AgileX ALOHA en el entorno de simulación RoboTwin 2.0. El modelo recibe la instrucción de tarea, las vistas de cámara de cabeza y muñeca, y el estado del robot, y predice el movimiento de los brazos y la apertura de las pinzas. Se distribuye como checkpoint completo con 5.034.884.640 parámetros de pesos y un repositorio de 27,4 GB en formato safetensors, bajo licencia Apache 2.0.
 
-Su relevancia actual radica en que forma parte de una línea de investigación que unifica modelado del mundo y aprendizaje robótico, se publica bajo licencia Apache 2.0 y se acompaña de un informe técnico (arXiv:2612.24933). No obstante, se trata de un snapshot con formato heredado y escasa difusión (80 descargas), orientado a evaluación en RoboTwin más que a despliegue directo.
+La relevancia del modelo radica en su enfoque de modelado del mundo unificado: aprende de vídeos humanos, demostraciones de robot e interacciones simuladas, y combina un codificador de visión-lenguaje con un modelo de predicción de vídeo cuyas características alimentan un modelo de acción que genera secuencias de movimientos. El checkpoint está orientado a la evaluación en el benchmark RoboTwin 2.0, que ofrece 50 tareas en entornos limpios y aleatorizados. No se dispone de información sobre longitud de contexto, idiomas soportados ni tipos de cuantización en los metadatos proporcionados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action con modelo de predicción de vídeo y cabezal de acciones (familia HWM, librería hwm/diffusers) |
+| Arquitectura | Política de visión-lenguaje-acción (VLA) con codificador de visión-lenguaje y modelo de predicción de vídeo; detalles internos no disponibles |
 | Parametros totales | 5.034.884.640 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo orientado a instrucciones en lenguaje natural) |
-| Licencia | Apache 2.0 (pesos); el URDF del robot y los assets de RoboTwin tienen términos propios |
-| Formato de pesos | safetensors (bundle con config.json, text_encoder/, vae/ y robot/aloha.urdf) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (librería hwm, pipeline robotics) |
 
 ## Arquitectura y entrenamiento
-El modelo sigue un diseño de tres bloques: un codificador de visión y lenguaje congelado que procesa la instrucción y las vistas de cámara (cabeza y muñeca), un autoencoder de vídeo (incluido en `vae/`) y un modelo de predicción de vídeo del que se extraen características que alimentan un modelo de acciones. Este último genera secuencias de movimiento articular y apertura de pinzas para el robot ALOHA. La configuración de condicionamiento por tarea y las estadísticas de normalización conjunta se almacenan en `config.json`.
 
-El entrenamiento combina tres fuentes: vídeo humano, demostraciones de robot e interacciones simuladas, lo que enlaza con la tesis del informe técnico de escalar el aprendizaje robótico mediante un modelado unificado del mundo. El bundle incorpora además el codificador congelado en `text_encoder/` y la descripción del robot en `robot/aloha.urdf` para su ejecución en RoboTwin 2.0. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicó RLHF o DPO.
+HWM-0 es una política robótica que combina un codificador de visión-lenguaje, encargado de interpretar la instrucción de tarea y las vistas de cámara, con un modelo de predicción de vídeo cuyas características se utilizan para generar secuencias de acciones del robot. La salida de la política incluye el movimiento de los brazos y la apertura de las pinzas del robot bimanual AgileX ALOHA. El entrenamiento se realiza a partir de tres fuentes: vídeos humanos, demostraciones de robot e interacciones simuladas. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO. El informe técnico asociado (arXiv:2612.24933) se titula "HWM-0 Technical Report: Scaling Robot Learning through Unified World Modeling".
 
 ## Capacidades
-- Control robótico bimanual (movimiento de brazos y apertura de pinzas) para el robot AgileX ALOHA.
-- Condicionamiento por instrucción en lenguaje natural y por vistas de cámara (cabeza y muñeca).
-- Integración de estado del robot como entrada adicional.
-- Predicción de vídeo como parte del pipeline, orientada a modelado del mundo.
-- Evaluación en 50 tareas de RoboTwin 2.0 en entornos limpios y aleatorizados.
-- Adaptación a RoboTwin 2.0 vía guía de XPolicyLab para control conjunto.
-- No disponible: soporte de tool calling, agentes, capacidades multilingües explícitas o modos de razonamiento.
+
+- Generación de acciones robóticas: predice movimiento de brazos y apertura de pinzas para un robot bimanual AgileX ALOHA.
+- Interpretación de instrucciones en lenguaje natural combinada con vistas de cámara (cabeza y muñeca) y estado del robot.
+- Control en entornos de simulación RoboTwin 2.0, con 50 tareas evaluables en condiciones limpias y aleatorizadas.
+- Aprendizaje a partir de vídeos humanos, demostraciones de robot e interacciones simuladas.
+- Modelado del mundo mediante predicción de vídeo como componente interno de la política.
+- No se documentan en la información disponible capacidades de tool calling, agentes multi-paso, razonamiento textual general ni soporte multilingüe explícito.
 
 ## Casos de uso
-- Investigación en aprendizaje robótico simulado: usar el checkpoint como referencia para reproducir experimentos de RoboTwin 2.0 en las 50 tareas disponibles, comparando entornos limpios y aleatorizados.
-- Benchmarking de políticas VLA: evaluar el modelo frente a otras políticas en el mismo entorno para medir tasa de éxito en manipulación bimanual.
-- Estudio de modelado del mundo aplicado a robótica: analizar cómo las características del modelo de predicción de vídeo alimentan el cabezal de acciones.
-- Prototipado en XPolicyLab: ejecutar el control conjunto del robot ALOHA siguiendo la guía del repositorio, útil para experimentos de laboratorio antes de pasar a hardware real.
-- Docencia y demos de robótica: entorno de simulación con instrucciones en lenguaje natural y vistas de cámara para ilustrar pipelines VLA.
-- Investigación en transferencia desde vídeo humano: reutilizar el checkpoint como base para estudiar aprendizaje a partir de vídeo humano y demostraciones de robot.
-- Integración en pipelines internos de evaluación: verificar el bundle con el CLI de Hugging Face y `SHA256SUMS` antes de cargarlo en el evaluador unificado de HWM mediante un re-export compatible.
+
+- Evaluación comparativa en RoboTwin 2.0: el checkpoint está diseñado para ejecutarse con los scripts de evaluación del repositorio HWM mediante el parámetro `--model`, permitiendo medir el rendimiento en las 50 tareas del benchmark en entornos limpios y aleatorizados.
+- Investigación en políticas VLA: sirve como referencia reproducible para estudiar la integración de un modelo de predicción de vídeo con un modelo de acción en tareas de manipulación bimanual.
+- Control de robot bimanual en simulación: el modelo genera secuencias de movimiento de brazos y apertura de pinzas a partir de instrucciones y observaciones visuales, adecuado para experimentos de manipulación con el robot AgileX ALOHA.
+- Aprendizaje desde vídeos humanos: el enfoque de entrenamiento con vídeos humanos, demostraciones e interacciones simuladas es aplicable a líneas de investigación sobre transferencia de habilidades desde observación humana a control robótico.
+- Desarrollo de pipelines de evaluación de world models: el modelo puede integrarse en flujos que comparan predicción de vídeo y generación de acciones sobre las mismas tareas del benchmark.
+- Reproducción de resultados del informe técnico: el checkpoint y los scripts asociados permiten replicar los experimentos descritos en arXiv:2612.24933 para validación independiente.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; con 5.034.884.640 parámetros, una estimación en fp16 rondaría los 10 GB solo para pesos, más los componentes congelados (text_encoder y vae) y las activaciones, lo que sitúa el requisito cómodo por encima de 24 GB en precisiones altas.
-- GPU recomendadas: no disponible en la información; por tamaño, encajan GPUs de datacenter como A100 o H100 y, con cuantización, GPUs de consumo de gama alta.
-- ¿Cabe en consumer GPU?: no disponible; en fp16 probablemente no en GPUs de 16 GB, salvo reducción de precisión.
-- Opciones de despliegue: carga mediante la librería `hwm` y el evaluador unificado de HWM (requiere re-export con `--model /path/to/export`), además de la guía de XPolicyLab; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de política robótica).
+
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 27,4 GB y los pesos suman 5.034.884.640 parámetros; no se especifican requisitos de memoria ni cuantizaciones.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el checkpoint se usa con los scripts de evaluación de HWM (`--model`) y la librería `hwm`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-No dispongo de datos de los modelos comparables en la información proporcionada; el propio checkpoint se evalúa en RoboTwin 2.0, pero no se ofrecen cifras de terceros.
 
-| Modelo | Parametros | Contexto | Rendimiento (RoboTwin 2.0) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HWM-0-RoboTwin | 5.034.884.640 | no disponible | no disponible | Apache 2.0 (pesos) | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría con datos de parámetros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
-- Checkpoint específico de un robot (AgileX ALOHA) y del entorno RoboTwin 2.0; no es generalista fuera de ese dominio.
-- Snapshot con formato anterior a `model_index.json`, incompatible con `HWM0Pipeline.from_pretrained`; requiere un loader adecuado o un re-export compatible.
-- Licencia Apache 2.0 solo sobre los pesos; el URDF del robot (`robot/aloha.urdf`) y los assets de RoboTwin tienen términos propios y deben revisarse antes de redistribuir.
-- Al redistribuir pesos o derivados hay que incluir la licencia, marcar archivos modificados y conservar avisos de copyright (incluido `NOTICE.md`).
-- Riesgo de alucinación no evaluado en la información disponible; en robótica esto se traduce en acciones incorrectas o inseguras en hardware real.
-- No se documentan sesgos, cobertura idiomática ni límites de contexto.
-- Adopción muy baja (80 descargas, 0 likes) y fecha de creación reciente (diciembre de 2026): falta de comunidad y de validación independiente.
-- Uso comercial: permitido por Apache 2.0 sobre los pesos, pero sujeto a las restricciones de los assets de terceros.
+
+- El checkpoint está orientado específicamente al robot AgileX ALOHA y al benchmark RoboTwin 2.0; su uso fuera de ese entorno no está documentado.
+- La licencia Apache 2.0 cubre los pesos, pero no concede derechos sobre `robot/aloha.urdf` ni sobre los assets de RoboTwin, cuyos términos deben revisarse por separado antes de redistribuir.
+- Al redistribuir pesos o derivados deben incluirse la licencia, marcar los archivos modificados y conservar los avisos de copyright y atribución, incluidos los de NOTICE.md.
+- No se dispone de información sobre sesgos, riesgo de alucinación, limitaciones de contexto o idioma, ni sobre comportamiento en producción fuera de simulación.
+- El uso del checkpoint requiere descargar el directorio completo HWM0Pipeline y verificar la integridad con SHA256SUMS.
+- Para el formato de evaluación anterior debe utilizarse el checkpoint original en un directorio separado.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/HorizonRobotics/HWM-0-RoboTwin
 - Informe técnico: https://arxiv.org/abs/2612.24933
 - Proyecto: https://horizonrobotics.github.io/HWM/
 - Código: https://github.com/HorizonRobotics/HWM
+- Scripts de evaluación: https://github.com/HorizonRobotics/HWM/tree/main/examples/benchmarks
 - Colección de modelos: https://huggingface.co/collections/HorizonRobotics/hwm
 - RoboTwin 2.0: https://github.com/RoboTwin-Platform/RoboTwin
-- Guía XPolicyLab para control conjunto en RoboTwin: https://github.com/Antu3heng/XPolicyLab/tree/05176a54c2b9118090f78fb466a1f22e18a12fb6/policy/HWM0#robotwin-joint-control
 - Dataset RoboTwin 2.0: https://huggingface.co/datasets/TianxingChen/RoboTwin2.0
+- Checkpoint original: https://huggingface.co/HorizonRobotics/HWM-0-RoboTwin/tree/9cab45cf593be656d129d3e31d0872ec252aa5d4

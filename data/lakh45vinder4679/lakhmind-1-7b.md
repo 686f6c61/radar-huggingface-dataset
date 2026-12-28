@@ -2,89 +2,87 @@
 
 ## Resumen
 
-LakhMind-1.7B es un ajuste fino (fine-tuning) del modelo Qwen3-1.7B de Alibaba, desarrollado por lakh45vinder4679 (Lakhwinder Singh) y orientado a conversacion en hindi, hinglish e ingles con un tono cercano ("dost-andaaz", estilo amistoso). El modelo hereda la arquitectura y el tamano de 1.7B parametros del modelo base, con una ventana de contexto propia de la familia Qwen3, y se distribuye bajo licencia Apache-2.0.
+LakhMind-1.7B es un ajuste fino (fine-tune) del modelo Qwen/Qwen3-1.7B publicado por el usuario lakh45vinder4679 en Hugging Face el 25 de diciembre de 2026. El objetivo declarado por su autor, Lakhwinder Singh, es ofrecer un asistente conversacional en hindi, hinglish e ingles con un tono cercano ("dost-andaaz"). Hereda la arquitectura, el tamano de 1.7B parametros y el contexto del modelo base, asi como su licencia Apache-2.0.
 
-Su relevancia actual es limitada: el repositorio no registra descargas ni likes, no incluye pesos finales verificables (solo un archivo LoRA en zip y un GGUF Q4_K_M marcado como "pending upload"), y la model card no aporta datos de entrenamiento, benchmarks ni especificaciones tecnicas detalladas. Es, por tanto, un proyecto incipiente de ajuste linguistico para comunidades hispanohablantes de hindi/inglish mas que un modelo listo para produccion.
+El modelo se distribuye principalmente mediante un adaptador LoRA comprimido (`lakhmind-lora.zip`) y un archivo GGUF completo cuantizado en Q4_K_M (1.11 GB) troceado en 12 partes dentro del directorio `gguf-parts/`, pensado para inferencia local en CPU o GPU consumer a traves de llama.cpp o herramientas compatibles.
 
-Aun asi, puede resultar interesante para quien quiera experimentar con adaptaciones de Qwen3-1.7B a registros coloquiales en hindi e hinglish, o como base para fusionar un adaptador LoRA sobre el modelo original.
+Es relevante dentro del ecosistema de modelos pequenos multilingues especializados en lenguas indoarias y code-switching hindi-ingles, un nicho poco cubierto por los lanzamientos generalistas. La ficha se basa unicamente en la informacion proporcionada en la model card y los metadatos del repositorio; no se han publicado detalles sobre el dataset de entrenamiento ni resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-1.7B) |
-| Parametros totales | 1.7B (modelo base) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la del modelo base Qwen3-1.7B no se detalla) |
-| Tipos de cuantizacion | GGUF Q4_K_M (anunciado, pendiente de subida); LoRA adapter en zip |
-| Idiomas soportados | Hindi (hi), ingles (en); hinglish de forma implicita |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3-1.7B) |
+| Parametros totales | 1.7B (segun modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-1.7B) |
+| Tipos de cuantizacion | GGUF Q4_K_M (archivo de 1.11 GB); LoRA adapter sin cuantizar |
+| Idiomas soportados | hindi (hi), ingles (en); soporte de hinglish por la combinacion |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (anunciado), LoRA adapter (zip); no se indican safetensors |
+| Formato de pesos | GGUF (troceado en 12 partes) y adaptador LoRA (`lakhmind-lora.zip`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Qwen3-1.7B, un transformer denso de 1.7 mil millones de parametros publicado por Alibaba bajo Apache-2.0. Al derivar de Qwen3, hereda su arquitectura general (atencion con RoPE, tokenizador multilingue y las innovaciones del modelo base), aunque la model card no detalla que version concreta del base se uso.
+El modelo se presenta como un fine-tune del modelo base Qwen/Qwen3-1.7B, un transformer denso de 1.7B parametros. No se ha documentado en la model card ningun cambio arquitectonico respecto al modelo base: no hay informacion sobre capas adicionales, atencion lineal, decodificacion especulativa ni modificaciones en la ventana de contexto. La metodologia de ajuste indicada por los artefactos disponibles es el entrenamiento mediante LoRA, ya que se publica un adaptador en `lakhmind-lora.zip`.
 
-La informacion sobre el proceso de entrenamiento es minima: no se indica numero de tokens, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Si se sabe que el repositorio contiene un adaptador LoRA (`lakhmind-lora.zip`) y que el autor planea subir una version cuantizada en GGUF Q4_K_M de aproximadamente 1.1 GB. No hay evidencia de innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.) mas alla del propio fine-tuning.
+No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el regimen de entrenamiento (SFT, DPO, RLHF) ni hiperparametros del proceso de ajuste. El repositorio indica en sus etiquetas que el ajuste se realizo sobre el modelo base con la etiqueta `base_model:finetune:Qwen/Qwen3-1.7B`, pero no se detalla la muestra utilizada ni si se aplico mezcla de idiomas para fomentar el code-switching hindi-ingles.
 
 ## Capacidades
 
-- Generacion de texto conversacional en hindi, hinglish e ingles.
-- Estilo de asistente cercano ("dost-andaaz"), pensado para conversacion informal.
-- Hereda las capacidades generales de Qwen3-1.7B: razonamiento basico, generacion de codigo y matematicas elementales (no verificadas en este fine-tuning).
-- Soporte multilingue limitado a hindi e ingles (mas hinglish como mezcla).
-- Capacidad de tool calling / function calling: no confirmada en la informacion disponible (depende del modelo base, no se documenta).
-- Capacidad de agentes y razonamiento multi-paso: no documentada.
-- Modo "thinking": el modelo base Qwen3 emplea etiquetas think, pero no se confirma su uso tras el fine-tuning.
-- Vision y audio: no soportados.
+- Generacion de texto conversacional en hindi, ingles y hinglish.
+- Asistente con tono informal ("dost-andaaz", segun describe el autor la model card del modelo).
+- Hereda del modelo base Qwen3-1.7B capacidades generales de compresion de lenguaje, razonamiento y codigo, aunque no se documentan evaluaciones especificas tras el ajuste.
+- Capacidad de ejecucion local por medio del archivo GGUF Q4_K_M, que puede cargarse con llama.cpp y derivados.
+- Soporte de fine-tuning adicional o fusionado a partir del adaptador LoRA publicado.
+- No se documentan capacidades de vision, audio, tool calling ni agentes multi-paso para este ajuste especifico.
+- No se especifica si mantiene el modo de razonamiento del modelo base Qwen3 (etiquetas think). No hay informacion al respecto.
 
 ## Casos de uso
 
-- Chat conversacional en hinglish: el modelo esta afinado para conversacion informal, por lo que es adecuado para bots de chat en comunidades indias que mezclan hindi e ingles.
-- Asistente de atencion al cliente en hindi: puede gestionar respuestas en hindi con tono amistoso, siempre que la longitud de contexto del base sea suficiente para el historial.
-- Prototipado rapido en local: su tamano de 1.7B permite ejecutarlo en portatiles con GPU modesta o CPU usando el GGUF Q4_K_M, ideal para experimentar con fine-tunes.
-- Investigacion sobre LoRA: el repositorio incluye un adaptador LoRA, util para estudiar como se traslada el estilo coloquial de un modelo base.
-- Generacion de contenido en inglés con matiz hindi: util para redaccion de mensajes o publicaciones para audiencias indias bilingües.
-- Educacion y practica de idiomas: como herramienta de apoyo para practicar hindi o hinglish en un entorno conversacional.
-- Base para nuevos fine-tunes: al estar bajo Apache-2.0, puede reutilizarse como punto de partida para ajustes especificos de dominio (siempre que se verifiquen los pesos).
+- Asistente conversacional en hindi e ingles para usuarios particulares: el modelo puede ejecutarse localmente en CPU o GPU consumer gracias al GGUF Q4_K_M de 1.11 GB, ofreciendo respuestas en hinglish de forma gratuita y sin dependencia de API.
+- Chatbots de atencion al cliente para mercados del sur de Asia: el soporte de hinglish (code-switching hindi-ingles) permite interacciones mas naturales con usuarios que alternan ambos idiomas, aunque la ventana de contexto debe verificarse frente al modelo base.
+- Protipado rapido de aplicaciones multilingues: el tamano reducido y el formato GGUF facilitan el despliegue en prototipos de bajo coste y entornos sin GPU dedicada.
+- Herramienta educativa para practica de hindi: el tono amistoso declarado por el autor (dost-andaaz) encaja en escenarios de tutoria o practica conversacional de idioma.
+- Experimentacion en investigación sobre code-switching: el modelo sirve como referencia evaluable para estudios de mezcla hindi-ingles en modelos pequenos.
+- Integracion en entornos embebidos o de baja VRAM: al caber en memoria de un portatil convencional en cuantizacion Q4_K_M, puede utilizarse en aplicaciones offline en equipos sin acelerador.
+- Base para fine-tunes adicionales en dominios especificos del sur de Asia: el adaptador LoRA publicado facilita nuevos ajustes incrementales con una licencia permisiva Apache-2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones especificas para hindi o hinglish.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con GGUF Q4_K_M (unos 1.1 GB), el modelo puede ejecutarse en aproximadamente 2-3 GB de VRAM sumando contexto y overhead; en FP16 requeriria del orden de 3.5-4 GB.
-- GPU recomendadas: cualquier GPU consumer con >=4 GB de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente; en servidor, A100/H100 innecesarias por el tamano.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas con 4 GB o mas; tambien en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp u Ollama para GGUF; vLLM o TGI si se dispone de safetensors del base + adaptador LoRA fusionado (no publicado). Para el LoRA, sera necesario fusionarlo con Qwen3-1.7B.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en torno a 1.1 GB de memoria para los pesos en Q4_K_M (tamano del archivo GGUF). Con overhead de runtime de llama.cpp, se puede ejecutar con aproximadamente 1.5-2 GB de memoria.
+- GPU recomendadas: no se especifican; el modelo cabe en cualquier GPU consumer reciente (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU por su tamano reducido.
+- Compatibilidad con GPU consumer: si, cabe holgadamente en cualquier GPU con 2 GB o mas de VRAM.
+- Opciones de despliegue: llama.cpp y herramientas compatibles con GGUF (Ollama si se empaqueta, kobold.cpp, text-generation-webui). Para el LoRA se requeriria el formato PEFT con el modelo base Qwen3-1.7B y librerias como transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Nota de despliegue: el archivo GGUF debe reconstruirse ejecutando `cat lakhmind.gguf.part-* > lakhmind.gguf` antes de cargarlo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| LakhMind-1.7B | 1.7B | No disponible | Apache-2.0 | Fine-tune comunitario, pesos GGUF pendientes |
-| Qwen/Qwen3-1.7B (base) | 1.7B | No detallado aqui | Apache-2.0 | Modelo estable, con safetensors |
-| Qwen/Qwen3-4B | 4B | No detallado aqui | Apache-2.0 | Mayor capacidad, mas VRAM |
-| Llama-3.2-1B | 1.2B | 128K (segun documentacion de Meta) | Llama 3.2 Community | Multilingue, pesos verificables |
-
-LakhMind-1.7B no tiene datos de rendimiento publicados, por lo que la comparacion se limita a tamano, licencia y disponibilidad. Frente al base Qwen3-1.7B, anade un estilo conversacional en hinglish pero carece de pesos completos publicados. Frente a modelos como Llama-3.2-1B, la licencia Apache-2.0 es mas permisiva pero la disponibilidad real es menor.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| LakhMind-1.7B | 1.7B | no disponible | Apache-2.0 | Hugging Face (GGUF y LoRA) | Fine-tune de Qwen3-1.7B orientado a hindi/hinglish |
+| Qwen3-1.7B (base) | 1.7B | no disponible en la informacion proporcionada | Apache-2.0 | Hugging Face | Modelo base; capacidades genericas sin especializacion en hindi/hinglish |
+| Otros modelos multilingues indios de ~1-2B | no disponible | no disponible | no disponible | no disponible | No se dispone de informacion especifica en la documentacion recibida |
 
 ## Limitaciones y advertencias
 
-- Repositorio sin descargas ni likes: no hay evidencia de uso o validacion por la comunidad.
-- Los pesos GGUF Q4_K_M estan anunciados como "pending upload"; actualmente solo existe el LoRA en zip, por lo que no se puede ejecutar el modelo sin fusionar con Qwen3-1.7B.
-- No hay datos de entrenamiento, evaluacion ni benchmarking: riesgo alto de comportamiento impredecible.
-- Riesgo de alucinacion propio de modelos de 1.7B, no mitigado ni documentado.
-- Cobertura linguistica limitada a hindi, ingles y hinglish; puede degradarse en otros idiomas o registros formales.
-- Licencia Apache-2.0 permite uso comercial, pero al no haber pesos completos verificables la garantia practica es discutible.
-- No se documenta si mantiene capacidades de tool calling o razonamiento del modelo base.
-- Contexto maximo no confirmado: conviene verificar la configuracion del base antes de usarlo con conversaciones largas.
-- Proyecto muy reciente (repositorio creado en diciembre de 2026) y sin mantenimiento conocido.
+- El repositorio tiene 0 descargas y 1 like; no existen evaluaciones publicas de calidad, seguridad ni sesgos.
+- No se documentan resultados de benchmarks tras el fine-tune, por lo que el rendimiento real frente al modelo base es desconocido.
+- No se especifica el dataset de entrenamiento ni su composicion; no puede evaluarse el sesgo linguistico ni la cobertura de dominios.
+- Riesgo de alucinacion no medido: al ser un modelo de 1.7B, la tendencia a fabricar hechos puede ser relevante en aplicaciones factuales.
+- La ventana de contexto efectiva heredada de Qwen3-1.7B no se indica en la informacion disponible; el usuario debe consultar la model card del base para conocerla.
+- La licencia Apache-2.0 es permisiva y permite uso comercial, pero se debe citar la atribucion al modelo base Qwen3-1.7B.
+- El archivo GGUF esta troceado en 12 partes; cualquier consumidor debe reensamblarlo manualmente antes de cargarlo.
+- El adaptador LoRA publicado en `lakhmind-lora.zip` requiere el modelo base Qwen3-1.7B para su uso y no se documenta con que framework se genero.
+- La model card usa etiquetas think heredadas del modelo base Qwen3; no hay informacion sobre si el fine-tune conserva ese comportamiento.
+- El modelo es un proyecto personal con un unico contribuidor y sin soporte mantenido documentado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/lakh45vinder4679/LakhMind-1.7B
-- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Modelo en Hugging Face: https://huggingface.co/lakh45vinder4679/LakhMind-1.7B
+- Modelo base Qwen3-1.7B: https://huggingface.co/Qwen/Qwen3-1.7B
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios ni demos adicionales del modelo.

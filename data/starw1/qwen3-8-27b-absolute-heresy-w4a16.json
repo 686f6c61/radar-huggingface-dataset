@@ -23,8 +23,8 @@
     "auto-round",
     "vision",
     "conversational",
-    "base_model:MuXodious/Qwen3.8-27B-absolute-heresy",
-    "base_model:quantized:MuXodious/Qwen3.8-27B-absolute-heresy",
+    "base_model:heresy-org/Qwen3.8-27B-absolute-heresy",
+    "base_model:quantized:heresy-org/Qwen3.8-27B-absolute-heresy",
     "endpoints_compatible",
     "region:us"
   ],

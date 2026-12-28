@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/gemma-4-E2B-GGUF",
   "created_at": "2026-11-27T07:32:34.000Z",
-  "updated_at": "2026-12-26T20:49:42.000Z",
+  "updated_at": "2026-12-28T02:08:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

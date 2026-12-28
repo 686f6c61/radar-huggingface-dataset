@@ -5,7 +5,7 @@
   "author": "enver",
   "url": "https://huggingface.co/enver/rootformer-native-1.45b-bpe-free",
   "created_at": "2026-12-24T23:52:58.000Z",
-  "updated_at": "2026-12-25T01:05:15.000Z",
+  "updated_at": "2026-12-27T14:32:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "custom",
+    "rootformer_native",
     "arabic",
     "classical-arabic",
     "bpe-free",

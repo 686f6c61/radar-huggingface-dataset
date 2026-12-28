@@ -2,93 +2,89 @@
 
 ## Resumen
 
-EBFM-FineWeb-160M es un modelo de lenguaje de escala 160M parámetros desarrollado por el autor guan-wang (OpenEBFM) dentro de la familia OpenEBFM, un proyecto de investigación sobre modelos de lenguaje basados en energía (energy-based language models). A diferencia de los transformers autoregresivos convencionales, el modelo emplea una arquitectura personalizada (variante d12) implementada en código remoto, y se distribuye como un export compatible con Hugging Face Transformers con pipeline `fill-mask`. El checkpoint corresponde a la fase de preentrenamiento sobre el dataset FineWeb.
+EBFM-FineWeb-160M es un modelo de lenguaje basado en energia (energy-based language model) de la familia OpenEBFM, desarrollado por el autor de Hugging Face guan-wang (Guanchu Wang, vinculado al repositorio datamllab/openebfm). Se trata de un checkpoint de preentrenamiento de escala 135M etiquetado como variante d12, entrenado sobre el corpus FineWeb y exportado en formato compatible con Hugging Face Transformers mediante codigo remoto propio.
 
-El modelo tiene 160.556.544 parámetros reales según los pesos en safetensors, 12 bloques transformer, dimensión de embedding de 768, 6 cabezas de atención, longitud de contexto de 2048 tokens y un vocabulario de 32.768 tokens. Su relevancia radica en que explora un paradigma alternativo de modelado del lenguaje (energía frente a probabilidad autoregresiva) a una escala pequeña y accesible, lo que permite reproducir y estudiar la propuesta en hardware modesto.
+El modelo resuelve la tarea de fill-mask (prediccion de tokens enmascarados) con una arquitectura personalizada que no sigue el diseno estandar de transformers causales: emplea una implementacion propia de 12 bloques con dimension de embedding de 768, 6 cabezas de atencion, longitud de contexto de 2048 y un vocabulario de 32.768 tokens. Su relevancia radica en ser un punto de referencia abierto y pequeno para investigar modelos de energia aplicados al lenguaje, con pesos en safetensors y licencia MIT.
 
-La ficha se basa exclusivamente en la información disponible en la model card y los metadatos del repositorio. No se han publicado resultados de benchmarks ni detalles sobre el dataset de entrenamiento más allá de la mención a FineWeb.
+El identificador del repositorio (160M) no coincide con la etiqueta de escala de la configuracion (135M) ni con los 135.390.720 parametros que reportan los metadatos del Hub; la model card aclara que la escala es solo la etiqueta de configuracion. No se declaran idiomas soportados en los metadatos.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Implementación personalizada OpenEBFM (variante d12), energy-based language model |
-| Parámetros totales | 160.556.544 |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Implementacion personalizada OpenEBFM (variante d12), con codigo remoto; pipeline fill-mask |
+| Parametros totales | 135.390.720 (metadatos del Hub); etiqueta de escala: 135M |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (model.safetensors), configuración en config.json, tokenizer en tokenizer.pkl |
-| Bloques transformer | 12 |
-| Dimensión de embedding | 768 |
-| Cabezas de atención | 6 |
-| Tamaño de vocabulario | 32.768 |
-| Etapa de entrenamiento | Preentrenamiento |
-| Dataset de entrenamiento | FineWeb |
-| Tamaño del repositorio | 0,6 GB |
+| Formato de pesos | safetensors (`model.safetensors`); requiere `modeling_ebfm.py` y `configuration_ebfm.py` |
+
+Detalles adicionales de configuracion: 12 bloques transformer, dimension de embedding 768, 6 cabezas de atencion, tamano de vocabulario 32.768 y tokenizador serializado en `tokenizer.pkl` (compatible con la carga automatica via `tokenizer_config.json`). El repositorio ocupa 1,8 GB.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una implementación personalizada denominada OpenEBFM, variante d12, que se aparta del transformer autoregresivo estándar para formular el modelado del lenguaje como un modelo basado en energía. El checkpoint incluye 12 bloques transformer con dimensión de embedding de 768 y 6 cabezas de atención, sobre un vocabulario de 32.768 tokens y una ventana de contexto de 2048 tokens. La implementación se distribuye como código remoto (`modeling_ebfm.py`, `configuration_ebfm.py`) que debe cargarse con `trust_remote_code=True`, y el tokenizer se serializa como `tokenizer.pkl`, con una tabla de bytes (`token_bytes.pt`) empleada por las métricas de OpenEBFM.
+La arquitectura es una implementacion propia denominada OpenEBFM (energy-based language model), con 12 bloques, dimension de embedding de 768 y 6 cabezas de atencion. El modelo se expone a traves de `AutoModelForMaskedLM`, por lo que su interfaz de inferencia es la de un modelo de lenguaje enmascarado, no la de un modelo causal generativo. El codigo de modelado y configuracion se distribuye en el propio repositorio (`modeling_ebfm.py`, `configuration_ebfm.py`) y exige `trust_remote_code=True` para su carga.
 
-El entrenamiento corresponde a la fase de preentrenamiento sobre FineWeb, un corpus web a gran escala ampliamente utilizado en la comunidad. No se especifican en la información disponible el número de tokens vistos, la composición exacta del dataset, ni si hubo etapas de ajuste fino, RLHF o DPO. Tampoco se detallan innovaciones técnicas concretas más allá de la propia formulación basada en energía, descrita en el informe técnico OpenESM (arXiv:2610.33005).
+El entrenamiento se realizo en una unica etapa de preentrenamiento sobre el corpus FineWeb. La model card no detalla el numero de tokens, la composicion del dataset, tecnicas de ajuste (RLHF, DPO u otras) ni innovaciones especificas del mecanismo de energia. El informe tecnico asociado, titulado "OpenESM: Energy-Steered Models Are Scalable Foundation Learners" (arXiv:2610.33005), es la referencia para los detalles de metodo.
 
 ## Capacidades
 
-- Modelado de lenguaje enmascarado (pipeline `fill-mask`): el modelo expone logits por token para predicción de tokens enmascarados.
-- Representaciones contextuales de tokens mediante la formulación basada en energía de OpenEBFM.
-- Puntuación de secuencias y métricas asociadas al runtime de OpenEBFM (tabla `token_bytes.pt`).
-- Soporte de tool calling / function calling: no disponible.
+- Rellenado de mascaras (fill-mask): prediccion de tokens enmascarados en secuencias de hasta 2048 tokens.
+- Modelado de lenguaje basado en energia: la puntuacion de secuencias se realiza mediante el criterio propio de la familia OpenEBFM.
+- Inferencia en CPU o GPU via Transformers con `trust_remote_code=True`; el ejemplo de la model card usa `AutoModelForMaskedLM`.
+- Tokenizacion mediante el tokenizador serializado del repositorio (`tokenizer.pkl` + `tokenizer_config.json`), con vocabulario de 32.768 tokens.
+- Soporte de tool calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (idiomas no declarados en la model card).
-- Capacidades especiales (thinking mode, visión, audio): no disponibles.
+- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Investigación sobre modelos basados en energía: el modelo sirve como banco de pruebas reproducible a escala 160M para estudiar la formulación OpenEBFM frente a transformers autoregresivos, con un coste de cómputo bajo.
-- Predicción de tokens enmascarados en pipelines de NLP: uso directo del pipeline `fill-mask` para completar palabras o tokens en frases, útil en tareas de evaluación de representaciones lingüísticas.
-- Extracción de representaciones contextuales: al ser un modelo de 768 dimensiones y 12 capas, puede emplearse para obtener embeddings de tokens en experimentos de probing y análisis lingüístico.
-- Reproducción de resultados del informe OpenESM: el checkpoint permite replicar y extender los experimentos del paper arXiv:2610.33005 sobre FineWeb.
-- Docencia y formación: su tamaño reducido (0,6 GB de pesos) y licencia MIT lo hacen adecuado para cursos y talleres sobre arquitecturas alternativas de modelado del lenguaje.
-- Punto de partida para ajuste fino experimental: la licencia permisiva y el formato safetensors facilitan adaptar el modelo a tareas concretas en entornos de investigación con recursos limitados.
+- Investigacion en modelos de energia: el checkpoint sirve como base de 135M parametros para reproducir o extender experimentos de la familia OpenEBFM con coste de computo bajo, dado que el codigo de arquitectura es abierto y la licencia MIT.
+- Evaluacion de pipelines fill-mask en Hugging Face: permite probar el ecosistema de `AutoModelForMaskedLM` con arquitecturas personalizadas y codigo remoto, util para desarrolladores que integran modelos no estandar.
+- Prototipado de modelos de lenguaje enmascarado en entornos academicos: con 2048 tokens de contexto y 12 bloques, es adecuado para experimentos de ablacion y estudios comparativos frente a modelos enmascarados clasicos de tamano similar.
+- Extraccion de representaciones para tareas downstream: el modelo produce logits de fill-mask, lo que permite construir clasificadores o sondas sobre sus estados ocultos para tareas de NLP de laboratorio.
+- Validacion de mecanismos de puntuacion por energia: util para comparar la funcion de energia de OpenEBFM frente a probabilidades softmax de transformers causales en corpus de dominio especifico, como subconjuntos de FineWeb.
+- Docencia y formacion tecnica: el ejemplo minimo de carga en la model card (4 lineas de codigo mas dependencias) lo hace adecuado para demostrar arquitecturas personalizadas en Transformers.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 0,64 GB solo para pesos (160,5M parámetros × 4 bytes), más activaciones y overhead del runtime.
-- VRAM estimada en FP16/BF16: aproximadamente 0,32 GB para pesos, si el runtime lo soporta.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4090 o T4 son más que suficientes. También puede ejecutarse en CPU.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna de consumo (GTX 1650 en adelante) e incluso en CPU.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` es el método documentado. No se ha confirmado compatibilidad con vLLM, llama.cpp, Ollama o TGI, dado que la arquitectura es personalizada y no estándar.
+- VRAM estimada para inferencia en precision completa (fp32): aproximadamente 0,54 GB solo de pesos (135,4 M de parametros), con sobrecoste de activaciones segun la longitud de secuencia. En fp16/bf16, alrededor de 0,27 GB de pesos.
+- GPU recomendadas: no se especifican en la informacion disponible. Por tamano, cualquier GPU con 1-2 GB de memoria libre es suficiente para el modelo en precision reducida.
+- Consumer GPU: cabe en GPUs de escritorio y portatiles con 2 GB o mas de VRAM; tambien es viable en CPU segun el ejemplo de la model card (`device = "cuda" if torch.cuda.is_available() else "cpu"`).
+- Opciones de despliegue: la model card muestra unicamente Transformers (`AutoModelForMaskedLM`, `AutoTokenizer`) con `trust_remote_code=True`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, algo esperable con una arquitectura personalizada y `tokenizer.pkl`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencia de escala, el modelo se sitúa en la categoría de modelos pequeños (~160M parámetros) con contexto de 2048 tokens, pero no se han facilitado métricas que permitan una comparación rigurosa con alternativas.
+| Modelo | Parametros | Contexto | Pipeline | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| EBFM-FineWeb-160M (este) | 135,4 M | 2048 | fill-mask (arquitectura propia) | MIT | Hub de Hugging Face, codigo remoto |
+| Modelos fill-mask clasicos de ~110-135M (p. ej. bert-base) | ~110 M | 512 | fill-mask | distinta por modelo | Hub de Hugging Face |
+| Inferencia causal de ~135M (p. ej. familias de 0,1B-0,15B) | ~135 M | variable | text-generation | variable | Hub de Hugging Face |
 
-| Modelo | Parámetros | Contexto | Licencia | Arquitectura |
-|---|---|---|---|---|
-| EBFM-FineWeb-160M | 160,5M | 2048 | MIT | Energy-based (OpenEBFM) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+La informacion proporcionada no incluye resultados de rendimiento ni modelos comparables explicitos; la tabla refleja solo categorias de referencia por tamano y tarea, no una comparacion de metricas.
 
 ## Limitaciones y advertencias
 
-- Modelo en fase de preentrenamiento: no ha pasado por ajuste fino supervisado ni alineación (RLHF/DPO), por lo que no está pensado para uso conversacional ni de producción directa.
-- Riesgo de alucinación y salidas incoherentes: al ser un checkpoint de preentrenamiento de 160M, la calidad de generación es limitada.
-- Idiomas soportados no declarados: no hay garantía de comportamiento multilingüe más allá de lo que el corpus FineWeb haya cubierto.
-- Contexto limitado a 2048 tokens, insuficiente para tareas de contexto largo.
-- Requiere `trust_remote_code=True`: la carga ejecuta código Python remoto del repositorio, lo que implica un riesgo de seguridad que debe evaluarse antes de usarlo en entornos controlados.
-- Compatibilidad limitada con herramientas estándar: al usar una arquitectura personalizada, es probable que no funcione con runtimes de inferencia habituales (vLLM, llama.cpp, Ollama) sin adaptaciones.
-- Licencia MIT: permisiva para uso comercial, pero sin garantías del autor; conviene revisar el informe técnico para entender las limitaciones del paradigma basado en energía.
-- Sin benchmarks publicados: no es posible evaluar su rendimiento frente a alternativas sin ejecutar evaluaciones propias.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al entrenarse sobre FineWeb, cabe esperar los sesgos tipicos del corpus web, pero no se documentan.
+- Riesgo de alucinacion: es un modelo de fill-mask de preentrenamiento, no un asistente instruido, por lo que no debe esperarse fiabilidad en generacion abierta.
+- Limitaciones de contexto e idioma: contexto maximo de 2048 tokens; no se declaran idiomas soportados, por lo que no hay garantia de cobertura multilingue.
+- Restricciones de licencia: MIT, con permisos amplios para uso comercial; sin embargo, el uso requiere cargar codigo remoto del repositorio (`trust_remote_code=True`), lo que implica revisar `modeling_ebfm.py` y `configuration_ebfm.py` antes de ejecutarlo en produccion.
+- Caveats de produccion: la arquitectura no es estandar, por lo que herramientas como vLLM o llama.cpp pueden no soportarla; el tokenizador no usa los formatos habituales del ecosistema (es `tokenizer.pkl`) y el codigo remoto introduce dependencias de mantenimiento.
+- Discrepancias de nomenclatura: el ID del repositorio indica 160M, la model card titula el modelo "EBFM-FineWeb-135M" y los metadatos del Hub reportan 135.390.720 parametros; conviene verificar la variante antes de integrarlo.
+- Metadatos incompletos: sin datos de cuantizacion, benchmarks ni latencia; no recomendable para decisiones de despliegue sin evaluacion previa.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/guan-wang/EBFM-FineWeb-160M
+- Hugging Face: https://huggingface.co/guan-wang/EBFM-FineWeb-160M
+- Model card de la variante 135M (referida en el README): https://huggingface.co/guan-wang/EBFM-FineWeb-135M
 - Repositorio OpenEBFM: https://github.com/datamllab/openebfm
-- Informe técnico (paper): https://huggingface.co/papers/2610.33005
-- arXiv:2610.33005 (OpenESM: Energy-Steered Models Are Scalable Foundation Learners)
+- Informe tecnico: https://huggingface.co/papers/2610.33005
+- arXiv: https://arxiv.org/abs/2610.33005

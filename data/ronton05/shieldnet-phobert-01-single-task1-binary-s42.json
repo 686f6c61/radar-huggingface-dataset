@@ -30,8 +30,8 @@
   "trending_score": 0,
   "parameters": 134999810,
   "parameters_human": "135.0M",
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 540028713,
+  "storage_human": "540 MB",
   "context_length": null,
   "base_model": "vinai/phobert-base-v2",
   "formats": [

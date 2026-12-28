@@ -45,5 +45,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Gmail abuse HC - Legal Help - Google Help",
+      "url": "https://support.google.com/legal/answer/9401184?hl=en",
+      "snippet": "Please use this form to report abuse and policy violations on Gmail."
+    }
+  ]
 }

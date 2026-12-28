@@ -2,96 +2,111 @@
 
 ## Resumen
 
-Kolam Kala VAE es un modelo generativo de tipo VAE convolucional desarrollado por Raj y Bhavesh Patil dentro del proyecto educativo ai-journey. Genera imágenes de kolams (diseños geométricos tradicionales de Tamil Nadu) de 64 x 64 píxeles a partir de un vector latente de 32 números aleatorios con distribución normal estándar. La arquitectura reduce la imagen mediante cuatro capas convolucionales hasta un espacio latente de 32 dimensiones y la reconstruye con cuatro convoluciones transpuestas.
+kolam-kala-vae es una VAE convolucional de 1,78 millones de parametros desarrollada por ai-journey-india (Raj Patil y Bhavesh Patil) que genera imagenes incondicionales de 64 x 64 pixeles de kolams, patrones geometricos de la tradicion artistica de Tamil Nadu, a partir de 32 numeros aleatorios con distribucion normal estandar. El modelo actua como baseline del proyecto Kolam Kala y es uno de los dos modelos de la demo publica del proyecto, junto a una DCGAN.
 
-El modelo se presenta como la línea base de un proyecto mayor (Kolam Kala) que compara un VAE con un DCGAN para generar arte generativo. Es relevante como ejemplo didáctico de arquitectura VAE y como caso de estudio de evaluación de modelos generativos frente a reglas formales de un dominio concreto. Con 1.776.065 parámetros totales (824.257 en el decodificador), su huella es mínima y puede entrenarse en una GPU de portátil.
+El modelo no se ha entrenado con kolams reales dibujados por artistas, sino con 18.000 imagenes sinteticas producidas por un generador propio por reglas (rejilla de 7 x 7 puntos, lineas en bucle tipo *sikku* y simetria de cuarto de giro). Su interes practico es servir como material didactico para entender el funcionamiento interno de una VAE y como referencia cuantitativa frente a una GAN del mismo dominio: declara un 60,7 % de muestras validas frente al 14,0 % de la DCGAN, con un KID x1000 de 4,6 frente a 188,1.
 
-No está pensado para uso comercial ni para sustituir el arte real: el propio autor indica que el modelo aprendió de kolams generados por reglas programáticas, no de kolams dibujados por artistas.
+La relevancia actual es limitada fuera de su nicho: es un modelo pequeno, de un solo dominio, entrenado en una GPU de portatil de 4 GB en aproximadamente un minuto, pensado para aprendizaje y experimentacion con arte generativo y no para produccion. Se distribuye con licencia MIT en safetensors (encoder y decoder) y ONNX (solo decoder, pesos en 16 bits, 1,7 MB).
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | VAE convolucional (4 convoluciones + 4 convoluciones transpuestas) |
-| Parámetros totales | 1.776.065 (metadatos Hub: 1.777.473) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
-| Tipos de cuantización | No disponible; el ONNX almacena pesos en 16 bits |
-| Idiomas soportados | No disponible |
+| Arquitectura | VAE convolucional (cuatro convoluciones hasta 4 x 4, espacio latente de 32 numeros, cuatro convoluciones transpuestas de vuelta) |
+| Parametros totales | 1.776.065 (metadatos del Hub: 1.777.473); el decoder solo, 824.257 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo generativo de imagen, no secuencial; entrada de 32 valores latentes) |
+| Tipos de cuantizacion | ONNX con pesos almacenados en 16 bits; no se documentan otras cuantizaciones |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (encoder + decoder), ONNX (solo decoder, 1.7 MB) |
+| Formato de pesos | safetensors (encoder y decoder) y ONNX (solo decoder, 1,7 MB) |
+| Version del modelo | v0.1.0 |
+| Entrada | 32 numeros aleatorios de una normal estandar |
+| Salida | Una imagen en escala de grises de 64 x 64 pixeles, valores entre 0 (suelo) y 1 (harina de arroz) |
+| Tamano del repositorio | 7,1 MB (0,0 GB en el Hub) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un VAE convolucional con cuatro capas convolucionales de reducción hasta un mapa de 4 x 4, un espacio latente de 32 dimensiones y cuatro convoluciones transpuestas para reconstruir la imagen de 64 x 64 píxeles. La salida es una imagen en escala de grises con valores entre 0 (fondo) y 1 (harina de arroz). El decodificador por sí solo tiene 824.257 parámetros y es lo único necesario para generar muestras.
+La arquitectura es una VAE clasica de tipo encoder-decoder. El encoder aplica cuatro operaciones de convolucion con reduccion espacial hasta mapas de 4 x 4 y proyecta el resultado en un espacio latente de 32 dimensiones; el decoder invierte el proceso mediante cuatro convoluciones transpuestas hasta recuperar la imagen de 64 x 64. Para generar imagenes solo se necesita el decoder (824.257 parametros), que es el componente exportado a ONNX para ejecucion en navegador.
 
-El entrenamiento se realizó sobre 18.000 kolams generados por un programa propio (más 1.000 de validación y 1.000 de test), con rejillas de 7 x 7 puntos en tres formas, simetría de cuarto de giro y sin duplicados ni siquiera tras rotaciones o reflexiones. Se usó una única RTX 3050 Ti de portátil (4 GB), precisión fp16, batch de 256, optimizador AdamW con one-cycle learning rate (pico de 2e-3), 40 épocas y aproximadamente un minuto de entrenamiento. La función de pérdida combina entropía cruzada binaria por píxel más divergencia KL, cuyo peso completo se activa tras diez épocas.
+El entrenamiento se realizo sobre 18.000 kolams generados por un programa de reglas propio (MIT), con 1.000 imagenes de validacion y 1.000 de test. Las muestras tienen rejilla de 7 x 7 puntos, lineas en bucle y simetria de cuarto de giro, sin duplicados ni por rotacion ni por reflexion. Se entreno en una unica RTX 3050 Ti de portatil con 4 GB de VRAM, en precision fp16, con batch de 256, optimizador AdamW y un ciclo unico de learning rate (pico de 2e-3), durante 40 epocas (aproximadamente un minuto). La funcion de perdida combina entropia cruzada binaria por pixel mas divergencia KL, con el peso completo de la KL activado tras diez epocas. No se documenta uso de RLHF, DPO ni tecnicas de alineacion.
 
 ## Capacidades
 
-- Generación incondicional de imágenes de kolams de 64 x 64 píxeles en escala de grises.
-- Muestreo desde un vector latente de 32 dimensiones con distribución normal estándar.
-- Generación por lotes (el ejemplo de la model card produce 4 imágenes simultáneas).
-- Inferencia en navegador mediante el export ONNX del decodificador con pesos en 16 bits.
-- No dispone de capacidades de texto, código, visión, tool calling, agentes ni multilingüismo.
+- Generacion incondicional de imagenes de kolams de 64 x 64 pixeles en escala de grises a partir de vectores latentes de 32 dimensiones.
+- Muestreo controlado mediante el vector latente: distintos valores de entrada producen disenos distintos, lo que permite explorar el espacio latente.
+- Simetria de cuarto de giro, lineas en bucle cerrado y puntos sobre rejilla en una parte de las muestras generadas (79,3 %, 76,3 % y 79,5 % respectivamente).
+- Diversidad moderada: 607 muestras validas y diferentes de 1.000 frente a 25 de la DCGAN del proyecto.
+- Inferencia en navegador mediante el decoder exportado a ONNX con pesos en 16 bits.
+- No soporta tool calling, generacion de texto, razonamiento, codigo, matematicas, vision general ni agentes.
+- No tiene capacidades multilingues ni modo de pensamiento: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Generación de patrones decorativos para proyectos educativos: el modelo produce kolams en 64 x 64 a partir de ruido, útil para demostrar cómo funciona un VAE en un curso o taller.
-- Comparación de arquitecturas generativas: sirve como línea base frente al DCGAN del mismo proyecto para evaluar validez, diversidad y memorización.
-- Prototipado de arte generativo en navegador: el ONNX del decodificador (1.7 MB) permite integrar generación de kolams en una web sin backend pesado.
-- Estudio de evaluación formal de modelos generativos: el conjunto de reglas del generador (simetría de cuarto de giro, bucles cerrados, puntos en rejilla) sirve como banco de pruebas para medir validez estructural.
-- Generación de datasets sintéticos de patrones geométricos: puede usarse para aumentar datos en tareas de clasificación o detección de simetrías en imágenes pequeñas.
-- Demostración de entrenamiento en hardware modesto: el modelo se entrenó en una GPU de 4 GB en aproximadamente un minuto, lo que lo convierte en un ejemplo reproducible para docencia.
+- Aprendizaje de VAE: el modelo permite inspeccionar encoder, decoder, espacio latente y perdida KL con un coste computacional minimo, ideal para cursos, talleres y notebooks de introduccion a modelos generativos.
+- Generacion masiva de patrones para fondos y motivos decorativos: el decoder puede producir miles de disenos de 64 x 64 en muy poco tiempo, utiles como base para texturas o estampados que despues se reescalan y vectorizan.
+- Demo interactiva en navegador: el ONNX del decoder (1,7 MB, pesos de 16 bits) se ejecuta en el cliente sin backend, facilitando demos educativas de arte generativo.
+- Investigacion sobre evaluacion de modelos generativos: el conjunto de metricas del autor (validez por reglas, diversidad, memorizacion, KID) sirve como plantilla replicable para comparar VAE, GAN y modelos de difusion en dominios simbolicos.
+- Prototipado de sistemas de diseno de patrones: como punto de partida rapido para experimentar con simetria y rejillas antes de escalar a un modelo mayor o a un dominio con datos reales.
+- Comparacion controlada de arquitecturas: al existir una DCGAN gemela en el mismo repositorio y con los mismos datos, el par permite estudiar en practica las diferencias entre VAE y GAN en modo, cobertura y memorizacion.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 1.000 muestras aleatorias frente a las reglas del generador:
+Resultados declarados por el autor sobre 1.000 muestras aleatorias sin filtro, evaluadas contra las reglas del generador):
 
-| Métrica | Kolams reales de test | VAE | DCGAN |
+| Metrica | Kolams reales de test | kolam-kala-vae | kolam-kala-dcgan |
 |---|---|---|---|
-| Válido (sigue todas las reglas) | 100% | 60,7% | 14,0% |
-| · Igual tras cuarto de giro | 100% | 79,3% | 15,2% |
-| · Bucles cerrados, sin cabos sueltos | 100% | 76,3% | 94,4% |
-| · Puntos en la rejilla | 100% | 79,5% | 95,1% |
-| Diversidad: válidos y distintos (de 1.000) | 1.000 | 607 | 25 |
-| · Distancia media entre dos dibujos | 15,8 | 14,5 | 10,0 |
-| Memorización: válidos presentes en entrenamiento (azar: 8,1%) | 0% | 6,1% | 37,1% |
-| · Distancia al kolam de entrenamiento más cercano (frescos: 4,7) | 4,7 | 5,4 | 4,9 |
-| Válidos, distintos y nuevos (de 1.000; frescos: 918) | 1.000 | 570 | 20 |
+| Validas (siguen todas las reglas) | 100 % | 60,7 % | 14,0 % |
+| Simetricas tras un cuarto de giro | 100 % | 79,3 % | 15,2 % |
+| Bucles cerrados, sin cabos sueltos | 100 % | 76,3 % | 94,4 % |
+| Puntos sobre la rejilla | 100 % | 79,5 % | 95,1 % |
+| Validas y diferentes, de 1.000 | 1.000 | 607 | 25 |
+| Distancia media entre dos dibujos | 15,8 | 14,5 | 10,0 |
+| Validas presentes en el set de entrenamiento (azar: 8,1 %) | 0 % | 6,1 % | 37,1 % |
+| Distancia al kolam de entrenamiento mas cercano (nuevos: 4,7) | 4,7 | 5,4 | 4,9 |
+| Validas, diferentes y nuevas, de 1.000 (nuevos: 918) | 1.000 | 570 | 20 |
 | KID x 1000 (menor es mejor) | 0,0 | 4,6 | 188,1 |
+
+Todos los valores del modelo son declarados por el autor y figuran como no verificados en el model-index.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el modelo completo ocupa 7,1 MB en safetensors y el decodificador ONNX 1,7 MB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB; el entrenamiento se realizó en una RTX 3050 Ti de portátil.
-- Cabe en cualquier GPU de consumo actual e incluso en CPU para inferencia puntual.
-- Opciones de despliegue: PyTorch (safetensors), ONNX Runtime (navegador o servidor), integración directa en Python mediante el repositorio del proyecto.
-- Latencia y throughput: no disponibles en la información proporcionada; el entrenamiento completo de 40 épocas tardó aproximadamente un minuto en una RTX 3050 Ti.
+- VRAM estimada para inferencia: por debajo de 1 GB; el modelo completo pesa 7,1 MB y el decoder solo 824.257 parametros, por lo que incluso las cuantizaciones mas simples o el ONNX en FP16 ocupan menos de 2 MB.
+- GPU recomendadas: ninguna en particular; el autor lo entreno en una RTX 3050 Ti de portatil con 4 GB.
+- Cabe en cualquier GPU de consumo, en CPU y en navegador gracias al ONNX.
+- Opciones de despliegue: PyTorch (safetensors) desde el repositorio del proyecto, ONNX Runtime (incluido Web/onnxruntime para navegador) para el decoder; no hay integracion documentada con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / salida | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / dominio | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kolam Kala VAE | 1.776.065 (824.257 en decoder) | 64 x 64 px, latente de 32 | 60,7% válidos, KID 4,6 | MIT | Hugging Face + ONNX |
-| Kolam Kala DCGAN | No disponible | 64 x 64 px | 14,0% válidos, KID 188,1 | MIT (según proyecto) | Hugging Face |
-| VAEs genéricos de imágenes pequeñas | Variable | Variable | No disponible | Variable | Variable |
+| kolam-kala-vae | 1.776.065 | Kolams de 64 x 64, latente de 32 | 60,7 % validas; KID x1000 = 4,6 | MIT | Hugging Face, ONNX, PyTorch |
+| kolam-kala-dcgan | no disponible | Mismo dominio y datos de entrenamiento | 14,0 % validas; KID x1000 = 188,1 | no disponible | Hugging Face |
+| Otras VAE de imagenes sin condicionar | no disponible | Dominio generalista | no disponible | variable | variable |
+
+La alternativa mas directa documentada es la DCGAN del mismo proyecto, que comparte datos y protocolo de evaluacion. No se han identificado otros modelos comparables sobre este dominio en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- 39 de cada 100 muestras incumplen alguna regla del generador; los fallos más frecuentes son esquinas a medio dibujar o cruces inconsistentes.
-- Solo genera un tipo de kolam: rejilla de 7 x 7 puntos, líneas en bucle (sikku) y simetría de cuarto de giro. No cubre otras rejillas, formas libres, flores, aves ni lámparas.
-- "Válido" significa que cumple las reglas del generador, no que sea bello ni que un artista lo considere un buen kolam; ningún artista ha evaluado las imágenes.
-- Resolución fija de 64 x 64 píxeles; la demo amplía la imagen con suavizado de bordes.
-- Riesgo de memorización: el 6,1% de las muestras válidas aparecen en el conjunto de entrenamiento (frente a un 8,1% esperado por azar).
-- No debe presentarse el resultado como kolam hecho a mano ni como obra de un artista.
-- Licencia MIT: permite uso comercial, pero el autor restringe explícitamente el uso a aprendizaje y experimentación con patrones.
+- Alrededor del 39 % de las muestras incumplen alguna regla, con frecuencia una esquina a medio dibujar o un cruce que no coincide con los demas; al ser el espacio latente continuo y las decisiones de un kolam binarias, los puntos intermedios producen resultados intermedios.
+- Cubre un unico tipo de kolam (rejilla 7 x 7, lineas en bucle tipo *sikku*, simetria de cuarto de giro); los kolams reales incluyen otras rejillas, formas libres, flores, aves y lamparas.
+- "Valida" significa cumplir las reglas del generador sintetico, no ser bella ni ser reconocida como buen kolam por un artista; ningun artista ha valorado las imagenes.
+- Resolucion fija de 64 x 64 pixeles en escala de grises; la demo amplia la imagen con suavizado de bordes.
+- Entrenado solo con datos sinteticos: no ha visto kolams reales, lo que limita su fidelidad estilistica y la evaluacion de sus sesgos culturales.
+- Riesgo de memorizacion bajo pero no nulo: un 6,1 % de las muestras validas aparecen en el set de entrenamiento, frente a un 8,1 % esperado por azar.
+- Licencia MIT sin restricciones documentadas para uso comercial, pero el autor advierte explicitamente contra presentar las imagenes como kolams hechos a mano o como obra de un artista.
+- No es un modelo de lenguaje: no procesa texto, no responde instrucciones y no tiene idiomas soportados.
+- Los numeros de benchmarks son declarados por el autor y no estan verificados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ai-journey-india/kolam-kala-vae
-- Modelo DCGAN del mismo proyecto: https://huggingface.co/ai-journey-india/kolam-kala-dcgan
+- Modelo en Hugging Face: https://huggingface.co/ai-journey-india/kolam-kala-vae
+- DCGAN del proyecto: https://huggingface.co/ai-journey-india/kolam-kala-dcgan
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/ai-journey-india/kolam-kala
-- Repositorio del proyecto: https://github.com/bhaveshvinodpatil20/ai-journey/tree/main/03-kolam-kala
-- Generador de kolams: https://github.com/bhaveshvinodpatil20/ai-journey/blob/main/03-kolam-kala/src/kolam_gen.py
-- Notebook de evaluación: https://github.com/bhaveshvinodpatil20/ai-journey/blob/main/03-kolam-kala/notebooks/03_evaluation.ipynb
+- Repositorio del proyecto (carpeta 03-kolam-kala): https://github.com/bhaveshvinodpatil20/ai-journey/tree/main/03-kolam-kala
+- Generador de kolams por reglas: https://github.com/bhaveshvinodpatil20/ai-journey/blob/main/03-kolam-kala/src/kolam_gen.py
+- Notebook de evaluacion: https://github.com/bhaveshvinodpatil20/ai-journey/blob/main/03-kolam-kala/notebooks/03_evaluation.ipynb
+- Perfil de Raj Patil: https://github.com/rajpatil1390
+- Perfil de Bhavesh Patil: https://github.com/bhaveshvinodpatil20
+- Version exacta para descarga: revision v0.1.0 del repositorio Hugging Face

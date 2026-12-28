@@ -2,117 +2,109 @@
 
 ## Resumen
 
-Sophon-Realtime-32B-Flash-Tenstorrent-Tensix es una cuantizacion especifica de los pesos de adventists-ai/Sophon-Realtime-32B-Flash-BF16, publicada por Xylolabs con el objetivo de ejecutar un modelo de 32 000 millones de parametros sobre aceleradores Tenstorrent Tensix (Wormhole y Blackhole). No es un modelo nuevo, sino un checkpoint cuantificado en formato block-floating-point (BFP) y empaquetado en mosaicos Tensix dentro del directorio `bfp4d-packed/`.
+Sophon-Realtime-32B-Flash-Tenstorrent-Tensix es una cuantizacion de los pesos BF16 del modelo adventists-ai/Sophon-Realtime-32B-Flash-BF16, empaquetada especificamente para las NPU Tensix de Tenstorrent (Wormhole y Blackhole). El trabajo lo publica Xylolabs, que convierte los pesos a un formato propio de block floating point (BFP4d) con tiles Tensix empaquetados en la carpeta `bfp4d-packed/`. No es un modelo nuevo, sino una distribucion de inferencia optimizada para hardware que no es GPU.
 
-El checkpoint emplea una mezcla de precisiones por capa: `bfloat4_b` en las proyecciones gate y up de las capas MLP intermedias, `bfloat8_b` en las capas down, las capas de borde y las capas de atencion, y `bf16` en el resto. El resultado ocupa 28,159 GB empaquetados y mantiene una divergencia media de KL frente al BF16 original de 0,02240, con un 94,82 % de coincidencias top-1.
+El modelo base tiene 32.000 millones de parametros y esta orientado a generacion de texto en tiempo real (`base_model_relation: quantized`). La cuantizacion aplica `bfloat4_b` a las capas gate/up del MLP en capas intermedias, `bfloat8_b` a las down projections, capas de borde y atencion, y mantiene `bf16` en el resto. Segun la model card, la perdida media en KL frente al BF16 es de 0,02240 y el top-1 se mantiene en el 94,82 %, unas cifras razonables para una cuantizacion de 4 bits en esas capas.
 
-Su relevancia esta en que ofrece una ruta concreta de despliegue de un modelo de 32B sobre NPUs de Tenstorrent fuera del ecosistema CUDA, con datos publicados de prefill, decode, consumo y energia por token para configuraciones de 1, 2 y 4 chips Blackhole p300c.
+Su relevancia reside en el despliegue alternativo a GPU: con 28,159 GB empaquetados, un contexto de 32K exige 8,6 GB de cache adicional y suma 36,7 GB, por lo que necesita al menos dos chips Blackhole (32 GB cada uno), mientras que con 4.096 tokens cabe en un solo chip. El proyecto es comunitario y no esta afiliado a Tenstorrent Inc.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (derivada del modelo base Sophon-Realtime-32B-Flash-BF16) |
-| Parametros totales | 32B (segun la denominacion del modelo; recuento exacto no disponible) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Block-floating-point: `bfloat4_b`, `bfloat8_b` y `bf16` combinados por capa; empaquetado Tensix (`bfp4d-packed/`) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Tiles Tensix empaquetados (`bfp4d-packed/`); desempaquetable a BF16 con `tensix-bfp-gptq` |
-
-Detalle por bloque de la cuantizacion:
-
-| Bloque | Precision |
-|---|---|
-| MLP capas intermedias: gate y up | `bfloat4_b` |
-| MLP down, capas de borde y atencion | `bfloat8_b` |
-| Resto de pesos | `bf16` |
+| Arquitectura | no disponible (transformer derivado del modelo base Sophon-Realtime-32B-Flash-BF16; no se detalla en la model card) |
+| Parametros totales | 32B (segun nomenclatura del modelo base y del repo) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32K (referenciado por el requisito de cache de 8,6 GB para un contexto de 32K); contexto maximo del modelo base: no disponible |
+| Tipos de cuantizacion | Block floating point BFP4d empaquetado: `bfloat4_b` en MLP gate/up de capas intermedias, `bfloat8_b` en down, capas de borde y atencion, `bf16` en el resto |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (coincide con la del modelo base; modificaciones en `NOTICE`) |
+| Formato de pesos | Tiles Tensix empaquetados (`bfp4d-packed/`), con opcion de desempaquetado a BF16 |
+| Tamano del repo | 28,2 GB (carpeta empaquetada: 28,159 GB) |
+| Hardware objetivo | Tenstorrent Tensix (Wormhole, Blackhole), stack tt-metal/tt-nn |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint hereda la arquitectura del modelo base adventists-ai/Sophon-Realtime-32B-Flash-BF16, de aproximadamente 32 000 millones de parametros, pero la informacion disponible no detalla su tipo de atencion, numero de capas, dimensiones ocultas ni datos de entrenamiento (tokens, composicion del corpus, uso de RLHF o DPO).
+La model card no documenta el preentrenamiento ni la arquitectura interna del modelo base: es una publicacion de cuantizacion y portabilidad. Lo que si se detalla es el esquema de cuantizacion: BFP4d, un formato de block floating point que comparte exponente por bloque, aplicado selectivamente. Las matrices gate y up de las capas MLP intermedias usan `bfloat4_b` (4 bits), mientras que las down projections, las capas de borde y los bloques de atencion conservan `bfloat8_b` (8 bits), y el resto permanece en `bf16`. El resultado se empaqueta como tiles Tensix compatibles con tt-metal y tt-nn, lo que permite que el runtime ejecute la inferencia sin reordenar los pesos en tiempo de carga.
 
-La contribucion tecnica de esta publicacion es el esquema de cuantizacion. Xylolabs aplica block-floating-point con asignacion de precision heterogenea: reduce a 4 bits los pesos de las dos proyecciones mayores del MLP en las capas centrales (`bfloat4_b`) y mantiene 8 bits en las capas donde el error acumula mas (down-projection, primera y ultima capa, y mecanismos de atencion), dejando el resto en BF16. Los pesos se almacenan ya empaquetados en mosaicos para el flujo de ejecucion de Tensix (`tt-metal`/`ttnn`, version TT-NN 0.83.0). Segun el autor, la verificacion greedy con 32 tokens coincide con la implementacion de transformers (`32/32`) y la correlacion de Pearson por capa es igual o superior a 0,999976 en las configuraciones de 1, 2 y 4 chips.
+La calibracion se refleja en las metricas publicadas: KL medio de 0,02240 frente al BF16 y 94,82 % de top-1. La verificacion de correccion indica que la decodificacion greedy de 32 tokens coincide 32/32 con transformers y que la PCC por capa es >= 0,999976 en configuraciones de 1, 2 y 4 chips. El proyecto incluye utilidades para desempaquetar los tiles a BF16 (`python -m tensix_bfp.packed unpack`) y documenta que la primera ejecucion compila los kernels, con una latencia inicial mayor.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo decoder-only, con pipeline `text-generation`.
-- Inferencia de baja latencia orientada a casos de uso en tiempo real, segun la nomenclatura del modelo base.
-- Ejecucion en NPUs Tenstorrent Tensix (Wormhole y Blackhole) mediante `tensix-runner` y kernels `tensix-kernels`.
-- Escalado multi-chip: perfiles validados con 1, 2 y 4 chips Blackhole p300c.
-- Decode trazado (traced) con MTP desactivado; el autor reporta que la coincidencia greedy-32 con transformers se mantiene.
-- Desempaquetado a BF16 para volver al formato estandar mediante `tensix-bfp-gptq`.
-- Capacidades concretas de razonamiento, codigo, matematicas, tool calling, agentes, vision o audio: no disponibles en la informacion proporcionada.
+- Generacion de texto autoregresiva con ventana de 32K tokens.
+- Decodificacion de baja latencia orientada a escenarios "realtime" segun el nombre del modelo base; no se publican detalles de mecanismos de decodificacion especulativa (la model card indica "MTP off" en las mediciones, es decir, sin multi-token prediction).
+- Inferencia en NPU Tenstorrent: prefill y decode trazados sobre tt-metal/tt-nn.
+- Soporte de cuantizacion de 4/8 bits con perdida medida frente al BF16.
+- Tool calling, function calling, agentes y razonamiento multi-paso: no disponibles en la informacion proporcionada (dependen del modelo base, no documentado aqui).
+- Capacidades multilingues: no disponibles.
+- Vision, audio o modo de razonamiento explicito: no disponibles.
 
 ## Casos de uso
 
-- Despliegue on-premise sobre hardware Tenstorrent: el checkpoint permite servir un modelo de 32B en un TT-QuietBox 2 con 4 chips Blackhole a 39,28 tok/s sostenidos y 280,6 W, evitando dependencias de CUDA.
-- Inferencia interactiva con latencia ajustada: en un solo chip se obtienen 17,31 tok/s en decode tg128 a 88,9 W, adecuado para asistentes conversacionales internos con presupuesto de energia limitado.
-- Procesamiento por lotes de documentos: el prefill de 2 203,63 tok/s con 4 chips y 1 636,42 tok/s con 2 chips reduce el coste de preprocesado en cargas de resumen y extraccion de informacion.
-- Evaluacion comparativa de cuantizacion: al publicarse la divergencia KL (0,02240) y el top-1 (94,82 %) frente a BF16, sirve como referencia reproducible en estudios de cuantizacion BFP en aceleradores no GPU.
-- Investigacion sobre eficiencia energetica: los datos de J/token (5,086 con 1 chip hasta 7,144 con 4) permiten analizar el compromiso rendimiento/energia en arquitecturas Tensix.
-- Prototipado de despliegues edge o de borde: la combinacion de consume moderado (88,9 W por chip) y paquetes de 28,159 GB encaja en entornos con restricciones de espacio y refrigeracion.
-- Integracion en pipelines de investigacion sobre NPUs abiertas: el codigo de `tensix-runner`, `tensix-kernels` y `tensix-bfp-gptq` esta disponible para modificar kernels y cuantizacion.
+- Servicio de chat en tiempo real sobre una TT-QuietBox 2 de cuatro chips: con 4 chips se alcanzan 39,28 tok/s sostenidos y 2.203,63 tok/s de prefill, suficiente para atender un flujo de conversacion con un solo usuario por instancia y contexto corto.
+- Razonamiento de contexto largo en entornos academicos o de investigacion: los 32K de ventana permiten resumir documentos extensos, siempre que se disponga de dos chips Blackhole para alojar los 8,6 GB de cache.
+- Evaluacion comparativa de formatos de cuantizacion: el repo incluye las metricas KL y top-1 frente a BF16, lo que lo convierte en un caso de estudio reproducible para investigar block floating point en hardware no GPU.
+- Portabilidad de modelos a hardware alternativo: util para equipos que quieran ejecutar un modelo de 32B sin depender de NVIDIA o AMD, usando el runtime `tensix-runner` y los `tensix-kernels`.
+- Prototipado de asistentes con presupuesto energetico restringido: las mediciones publican 5,086 J/token con un chip y 88,9 W, datos utiles para dimensionar costes en despliegues donde la eficiencia energetica importa.
+- Integracion en pipelines internos de generacion de texto en un clúster Tenstorrent: mediante `hf download` de la carpeta `bfp4d-packed/` y ejecucion con `tensix-runner`, sin necesidad de GPU ni de infraestructura CUDA.
 
 ## Benchmarks y rendimiento
 
-Metricas de cuantizacion del paquete `bfp4d-packed/` frente al modelo BF16:
+Metricas de calidad de cuantizacion (frente al modelo BF16):
 
-| Metrica | Valor |
-|---|---:|
-| Tamano empaquetado (GB) | 28,159 |
-| Divergencia KL media frente a BF16 | 0,02240 |
-| Top-1 (%) | 94,82 |
+| Carpeta | Formatos | Tamano (GB) | KL medio a BF16 | Top-1 (%) |
+|---|---|---:|---:|---:|
+| Xylolabs BFP4d (`bfp4d-packed/`) | MLP gate/up `bfloat4_b`; down, bordes y atencion `bfloat8_b`; resto `bf16` | 28,159 | 0,02240 | 94,82 |
 
-Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, p300c con limite de placa de 180 W, batch 1, decode trazado sin MTP):
+Rendimiento en Tenstorrent Blackhole (TT-QuietBox 2, p300c a 180 W, batch 1, decodificacion trazada, MTP desactivado):
 
-| Chips | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Decode d4096 (tok/s) | tg sostenido (tok/s) | Potencia (W) | Energia (J/tok) |
-|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 950,66 | 17,31 | 16,28 | 17,47 | 88,9 | 5,086 |
-| 2 | 1 636,42 | 28,94 | 26,67 | 29,94 | 165,9 | 5,542 |
-| 4 | 2 203,63 | 37,65 | 34,77 | 39,28 | 280,6 | 7,144 |
+| Carpeta | Chips | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Decode d4096 (tok/s) | Sostenido tg (tok/s) | Potencia (W) | Energia (J/tok) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `bfp4d-packed/` | 1 | 950,66 | 17,31 | 16,28 | 17,47 | 88,9 | 5,086 |
+| `bfp4d-packed/` | 2 | 1.636,42 | 28,94 | 26,67 | 29,94 | 165,9 | 5,542 |
+| `bfp4d-packed/` | 4 | 2.203,63 | 37,65 | 34,77 | 39,28 | 280,6 | 7,144 |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Nota: las mediciones se tomaron con fuente de `tensix-runner` del 15 al 17 de diciembre de 2026, fuente de `tensix-kernels` del 14 de diciembre de 2026 y TT-NN 0.83.0. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPUs Tenstorrent Tensix, generaciones Wormhole y Blackhole; las cifras publicadas corresponden a Blackhole p300c con limite de 180 W por placa en un TT-QuietBox 2.
-- Tamano del checkpoint: 28,159 GB empaquetados; el repositorio completo ocupa 28,2 GB.
-- Configuraciones validadas: 1, 2 y 4 chips. El prefill escala de 950,66 a 2 203,63 tok/s y el decode sostenido de 17,47 a 39,28 tok/s al pasar de 1 a 4 chips.
-- Consumo y energia: 88,9 W (1 chip), 165,9 W (2 chips) y 280,6 W (4 chips); 5,086 / 5,542 / 7,144 J por token respectivamente.
-- Cabe en GPU de consumo: no aplica en el formato publicado; para uso en GPU es necesario desempaquetar a BF16 (operacion inversa documentada) y disponer de memoria suficiente para un modelo de 32B en 16 bits, cantidad no detallada en la informacion disponible.
-- Opciones de despliegue: `tensix-runner` con `tensix-kernels` sobre TT-NN 0.83.0; soporte en vLLM, llama.cpp, Ollama o TGI: no disponible en la informacion proporcionada.
-- Compatibilidad de kernel: los datos de 1, 2 y 4 chips provienen de revisiones de codigo de 2026-12-15, 2026-12-16 y 2026-12-17, con `tensix-kernels` de 2026-12-14; versiones distintas pueden alterar las cifras.
-- Latencia y throughput: los valores anteriores son la unica referencia publicada; no hay datos de latencia por peticion ni de concurrencia con batch mayor que 1.
+- VRAM/DRAM de NPU: 28,159 GB en pesos empaquetados; con cache de contexto de 32K se anaden 8,6 GB (36,7 GB totales), por lo que se necesitan al menos dos chips Blackhole.
+- Con 4.096 tokens de contexto cabe en un solo chip Blackhole.
+- No cabe en GPU consumer ni es ejecutable en CUDA: el formato de pesos son tiles Tensix empaquetados, no safetensors estandar.
+- Hardware objetivo: Tenstorrent Wormhole y Blackhole; plataforma de referencia TT-QuietBox 2 con Blackhole p300c (limite de placa de 180 W).
+- Despliegue: `tensix-runner` (repositorio XylolabsInc/tensix-runner) con `tensix-kernels` (rama v0.4.0); la primera ejecucion compila los kernels y tarda mas.
+- Latencia y throughput: prefill de 950,66 a 2.203,63 tok/s segun el numero de chips; decode sostenido de 17,47 a 39,28 tok/s; consumo de 5,086 a 7,144 J/token.
+- Opciones de vLLM, llama.cpp, Ollama o TGI: no disponibles para este formato empaquetado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|---|
-| Xylolabs/Sophon-Realtime-32B-Flash-Tenstorrent-Tensix | 32B | Tensix BFP empaquetado (bfp4d) | No disponible | 39,28 tok/s sostenidos con 4 chips Blackhole; KL 0,02240 y top-1 94,82 % frente a BF16 | Apache 2.0 | Hugging Face, 0 descargas y 0 likes en el momento de la consulta |
-| adventists-ai/Sophon-Realtime-32B-Flash-BF16 | 32B | BF16 (safetensors) | No disponible | Modelo de referencia; sin datos de rendimiento en la informacion disponible | No disponible | Hugging Face |
-| Otros modelos de 32B cuantizados para Tensix | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La unica comparativa directa documentada es con el modelo base BF16, del que esta publicacion es una derivacion cuantizada.
+| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Observaciones |
+|---|---:|---|---|---|---|
+| Sophon-Realtime-32B-Flash-Tenstorrent-Tensix | 32B | 32K (requiere 2 chips) | BFP4d empaquetado, NPU Tensix | Apache 2.0 | Port comunitario de Xylolabs; KL 0,02240 y top-1 94,82 % frente a BF16 |
+| adventists-ai/Sophon-Realtime-32B-Flash-BF16 | 32B | no disponible | BF16 (safetensors) | no disponible | Modelo base, sin cuantizar ni empaquetar para Tensix |
+| Alternativas de 32B en cuantizacion 4 bits para GPU (por ejemplo, variantes GPTQ/AWQ de modelos de 32B) | 32B | variable segun el modelo base | GGUF/GPTQ/AWQ, CUDA | segun modelo | No hay datos de comparacion publicados en la informacion disponible |
+| Modelos comparables en NPU Tensix | no disponible | no disponible | no disponible | no disponible | No se han encontrado referencias en la documentacion del repo |
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion, no un modelo entrenado: la calidad final depende de la perdida introducida por el esquema BFP (KL media 0,02240, top-1 94,82 %), que puede manifestarse como degradacion en tareas sensibles a precision.
-- El checkpoint esta empaquetado para Tensix y no es cargable directamente en frameworks CUDA o CPU estandar; requiere desempaquetado previo con `tensix-bfp-gptq`.
-- Dependencia de versiones concretas de `tensix-runner`, `tensix-kernels` y TT-NN 0.83.0; cambios de version pueden romper la reproducibilidad de los datos publicados.
-- Las cifras de rendimiento se han medido con batch 1, decode trazado sin MTP y un limite de 180 W por placa, por lo que no representan cargas con concurrencia alta ni rendimiento con decodificacion especulativa activada.
-- No se dispone de informacion sobre idiomas soportados, sesgos, tasas de alucinacion ni evaluaciones de seguridad; estas caracteristicas se heredan del modelo base, cuyas evaluaciones no aparecen en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero las modificaciones deben documentarse en el archivo `NOTICE` del repositorio.
-- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Adopcion practicamente nula en el momento de la consulta (0 descargas, 0 likes), lo que limita la evidencia externa de estabilidad en produccion.
+- Es una cuantizacion: la calidad se degrada respecto al BF16, con un KL medio de 0,02240 y un 5,18 % de perdida de top-1.
+- Solo ejecuta en NPU Tenstorrent (Wormhole/Blackhole) con el stack tt-metal/tt-nn; no es directamente usable en GPU, CPU ni en runtimes estandar como vLLM, llama.cpp u Ollama.
+- Con contexto de 32K necesita al menos dos chips Blackhole; la memoria de un solo chip (32 GB) no basta.
+- La primera ejecucion compila kernels, lo que implica una latencia inicial significativa.
+- Riesgo de alucinacion y sesgos del modelo base: no documentados en la informacion disponible.
+- Idiomas soportados no especificados; no hay garantia de rendimiento multilingue fuera del idioma de entrenamiento del modelo base.
+- El repo no tiene descargas ni likes (0/0), lo que sugiere una publicacion reciente y con validacion comunitaria limitada.
+- No se han publicado benchmarks de tareas estandar (MMLU, HumanEval, GSM8K), solo metricas de fidelidad de la cuantizacion y rendimiento en hardware.
+- Requisitos de licencia: Apache 2.0 permite uso comercial, pero conviene verificar el `NOTICE` con las modificaciones declaradas y la licencia del modelo base, que no aparece en la informacion proporcionada.
+- Proyecto comunitario no afiliado a Tenstorrent Inc.; no hay soporte oficial del fabricante.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-Tenstorrent-Tensix
-- Modelo base BF16: https://huggingface.co/adventists-ai/Sophon-Realtime-32B-Flash-BF16
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/sophon-realtime-32b-flash-tenstorrent-tensix/
-- Runner de inferencia: https://github.com/XylolabsInc/tensix-runner
-- Kernels Tenstix: https://github.com/XylolabsInc/tensix-kernels
-- Herramienta de cuantizacion y desempaquetado: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-Tenstorrent-Tensix
+- Modelo base: https://huggingface.co/adventists-ai/Sophon-Realtime-32B-Flash-BF16
+- Guia de ejecucion del model zoo: https://modelzoo.xylolabs.com/m/sophon-realtime-32b-flash-tenstorrent-tensix/
+- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio tensix-kernels (rama v0.4.0): https://github.com/XylolabsInc/tensix-kernels
+- Benchmark completo (BENCHMARKS.md): en el propio repositorio de Hugging Face del modelo.

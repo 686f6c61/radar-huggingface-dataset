@@ -5,7 +5,7 @@
   "author": "brijksharma",
   "url": "https://huggingface.co/brijksharma/Qwen4-35B-A3B-Coding-REAP40-GGUF",
   "created_at": "2026-12-27T02:30:14.000Z",
-  "updated_at": "2026-12-27T02:31:37.000Z",
+  "updated_at": "2026-12-27T14:44:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": 42675139712,
   "parameters_human": "42.68B",

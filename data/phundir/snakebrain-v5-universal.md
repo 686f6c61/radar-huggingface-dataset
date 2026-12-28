@@ -2,104 +2,89 @@
 
 ## Resumen
 
-SnakeBrain V5 Universal es un agente de refuerzo (reinforcement learning) entrenado con PPO para jugar al juego de la serpiente (Snake) sobre tableros de tamaño arbitrario. Lo desarrolla el usuario Phundir y se publica en Hugging Face bajo licencia MIT con el identificador `Phundir/snakebrain-v5-universal`. A diferencia de aproximaciones basadas en busqueda o heuristicas, todas las decisiones en inferencia provienen directamente de una red neuronal, sin BFS ni ciclos hamiltonianos.
+SnakeBrain V5 Universal es un agente de inteligencia artificial para el juego de la serpiente entrenado integramente mediante aprendizaje por refuerzo (RL) con PPO, GAE, repeticion de fallos como negativos duros y pulido de politica anclado por KL. Lo desarrolla el autor Phundir y se distribuye en Hugging Face bajo licencia MIT. El modelo resuelve un problema concreto: jugar a la serpiente en tableros de tamanos arbitrarios sin usar heuristicas de busqueda (BFS, ciclos Hamiltonianos ni search) en inferencia; todas las decisiones provienen de la red neuronal.
 
-El modelo emplea una arquitectura `resnet_ac_v2` (actor-critico con bloques residuales) de aproximadamente 2,38 millones de parametros y un codificador `board_v2` disenado para generalizar a rejillas rectangulares y cuadradas de cualquier tamano a partir de 5x5, con o sin mecanica de hambre y con longitudes iniciales aleatorias de 1 a 5. Se distribuye en un formato propio `.snk` que empaqueta pesos, manifiesto y metadatos de entrenamiento en un unico archivo portable.
+Arquitectura `resnet_ac_v2` con aproximadamente 2,38 millones de parametros y un codificador `board_v2` disenado para tableros de tamano arbitrario. Generaliza a rejillas rectangulares y cuadradas de 5x5 o superiores, con o sin hambre, y con longitud inicial aleatoria entre 1 y 5. El peso se empaqueta en un formato propio autocontenido `.snk` que incluye pesos, manifiesto y metadatos de entrenamiento en un unico fichero portatil.
 
-Su relevancia radica en que demuestra generalizacion fuera de distribucion (OOD) a tableros de 28x28 y 30x20 con una tasa de exito del 100% en modo greedy, algo poco frecuente en agentes de RL para juegos con espacio de estados variable.
+Es relevante ahora porque demuestra que un agente RL pequeno (2,38 M de parametros) puede alcanzar mas del 97 % de victorias en rejillas de 5x5 a 24x24 y generalizar fuera de distribucion a tableros de 28x28 y 30x20 con latencias de CPU de entre 2 y 3,8 ms por accion. No es un modelo de lenguaje: no tiene contexto textual, idiomas ni capacidades de generacion de texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Actor-critico con bloques residuales (`resnet_ac_v2`) y codificador `board_v2` |
-| Parametros totales | ~2,38 millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica; entrada basada en estado del tablero) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | `resnet_ac_v2` (red residual actor-critica para RL) con codificador `board_v2` de tablero arbitrario |
+| Parametros totales | Aproximadamente 2,38 millones |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (no es modelo de lenguaje); admite rejillas arbitrarias de 5x5 en adelante |
+| Tipos de cuantizacion | No disponible (formato `.snk` propio; pesos en PyTorch) |
+| Idiomas soportados | No disponible (no es un modelo de texto) |
 | Licencia | MIT |
-| Formato de pesos | `.snk` (archivo contenedor propio con pesos, manifiesto y metadatos) |
+| Formato de pesos | `.snk` autocontenido (pesos, manifiesto y metadatos en un fichero); libreria PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El agente sigue un esquema actor-critico con backbone residual (`resnet_ac_v2`) y un codificador de tablero (`board_v2`) que procesa el estado del juego de forma independiente del tamano de la rejilla. El entrenamiento se realizo integramente con reinforcement learning puro: PPO como algoritmo principal, GAE para estimacion de ventajas, replay de fallos con hard negatives y un pulido de politica anclado por divergencia KL. No se emplean heuristicas de busqueda ni componentes supervisados en ninguna fase.
+El modelo emplea una arquitectura de tipo `resnet_ac_v2` (bloques residuales con cabeza actor-critica) acoplada a un codificador `board_v2` que representa el estado del tablero de forma independiente de su tamano, lo que permite generalizar entre rejillas rectangulares y cuadradas. El entrenamiento es 100 % aprendizaje por refuerzo con PPO y GAE como estimador de ventaja, complementado con repeticion de fallos como negativos duros y un pulido final de la politica anclado por divergencia KL para evitar el colapso de la politica durante el ajuste.
 
-El modelo se evalua en dos variantes: `snakebrain-v5-universal.snk` (campeon global) y `snakebrain-v5-streak200.snk` (validada con 200 victorias consecutivas sobre rejillas aleatorias de 5 a 24). El entrenamiento cubre tableros con y sin hambre y con longitud inicial aleatoria entre 1 y 5, lo que explica su capacidad de generalizacion a configuraciones no vistas durante el entrenamiento.
+No se mencionan en la documentacion disponible el numero de tokens, la composicion del dataset ni si se empleo RLHF o DPO (no aplican a un agente RL de juego). El detalle tecnico destacable es la ausencia total de heuristicas en inferencia: no hay busqueda, BFS ni ciclos Hamiltonianos, de modo que los movimientos se derivan unicamente de la salida de la red. El repositorio incluye dos ficheros `.snk`: un campeon global y una variante `streak200` validada con 200 victorias consecutivas en rejillas aleatorias de 5 a 24.
 
 ## Capacidades
 
-- Control de politica en el juego Snake sobre rejillas rectangulares y cuadradas arbitrarias de 5x5 en adelante.
-- Generalizacion fuera de distribucion a tableros mayores que los de entrenamiento (28x28 y 30x20).
-- Soporte de mecanica de hambre (starvation) y modo sin hambre con inicio aleatorio.
-- Politica estocastica con control de temperatura (`T=0.0` greedy, `T=0.15` exploracion ligera).
-- Inferencia completamente neuronal, sin busqueda, BFS ni ciclos hamiltonianos.
-- API de sesion con `init(width, height)` y `act(state, greedy, temperature)`.
-- Ejecucion en CPU con latencias de milisegundos.
-- No dispone de capacidades de lenguaje, vision, audio ni tool calling.
+- Jugar a la serpiente en rejillas arbitrarias rectangulares y cuadradas de 5x5 en adelante, con o sin mecanica de hambre/inanicion.
+- Soporte de longitud inicial aleatoria de la serpiente entre 1 y 5 segmentos.
+- Generalizacion fuera de distribucion a tableros de 28x28 y 30x20.
+- Inferencia rapida en CPU (2,02 ms a 10x9; 3,79 ms a 30x20).
+- Salida de accion con control de temperatura (`T=0.0` greedy o `T=0.15`) para equilibrar consistencia y variabilidad.
+- API programatica en Python (`SnakeBrain.from_pretrained`, `init`, `act`) con estado explicito de serpiente, comida y direccion.
+- No soporta generacion de texto, razonamiento linguistica, tool calling, agentes multi-paso, vision, audio, capacidades multilingues ni modo "thinking".
 
 ## Casos de uso
 
-- Evaluacion de algoritmos de RL: el modelo sirve como agente de referencia para comparar nuevas tecnicas de PPO, GAE o replay de fallos sobre un entorno con espacio de estados variable.
-- Investigacion en generalizacion OOD: permite estudiar como una red de 2,38M de parametros transfiere politica a rejillas de 28x28 y 30x20 sin reentrenamiento.
-- Benchmarking de inferencia en CPU: con latencias de 2,02 ms en 10x9 y 3,79 ms en 30x20, es util para medir coste de inferencia en entornos sin GPU.
-- Ensenanza de reinforcement learning: el formato `.snk` autocontenido y la API minima facilitan demostraciones practicas en cursos y talleres.
-- Desarrollo de entornos de juego personalizados: el codificador `board_v2` permite integrar el agente en simuladores propios de Snake con distintas reglas de hambre y longitudes iniciales.
-- Comparacion de politicas greedy frente a estocasticas: las dos variantes publicadas permiten analizar el compromiso entre consistencia (streak200) y tasa de exito global (universal).
+- Baseline de investigacion en RL: sirve como referencia reproducible y ligera (2,38 M de parametros) para comparar algoritmos PPO con repeticion de negativos duros y pulido KL; se carga via `from_pretrained` o `.snk` local.
+- Evaluacion de generalizacion de politica: utilidad para medir capacidad de generalizacion en rejillas no vistas (OOD 28x28, 30x20) sin reentrenar, gracias a que el fichero `.snk` incluye metadatos de validacion.
+- Demos educativas de RL en minimo hardware: con latencias de 2 a 3,8 ms en CPU, se puede ejecutar en tiempo real en portatil o Raspberry Pi sin GPU.
+- Benchmark de agentes de juego: comparacion contra heuristicas clasicas (BFS, ciclos Hamiltonianos) para ilustrar que una politica neuronal sin busqueda puede alcanzar tasas de victoria superiores al 97 %.
+- Integracion en simuladores propios: la API `init(width, height)` permite generar partidas sobre tableros personalizados dentro de un entorno Python de evaluacion o entrenamiento.
+- Generacion de datos sinteticos de partidas: la variante `T=0.15` produce trayectorias no deterministas utiles para imitacion o analisis de politicas.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 1.400 partidas por modo (100 episodios x 14 tamanos de rejilla de 5x5 a 24x24):
+Datos proporcionados en la model card (1.400 partidas por modo: 100 episodios x 14 tamanos de 5x5 a 24x24):
 
-| Modelo | Modo | T=0.0 | T=0.15 |
+| Modelo | Modo estandar (con hambre) | Modo Universal API | OOD 28x28 / 30x20 |
 |---|---|---|---|
-| `snakebrain-v5-universal.snk` | Standard (con hambre) | 96,71% | 97,14% |
-| `snakebrain-v5-universal.snk` | Universal API (`--no-starve --random-start`) | 97,43% | 97,57% |
-| `snakebrain-v5-universal.snk` | OOD 28x28 y 30x20 (20 eps/tamano) | 100,00% | 95,00% |
-| `snakebrain-v5-streak200.snk` | Standard (con hambre) | 96,79% | 97,14% |
-| `snakebrain-v5-streak200.snk` | Universal API (`--no-starve --random-start`) | 97,50% | 97,07% |
-| `snakebrain-v5-streak200.snk` | OOD 28x28 y 30x20 (20 eps/tamano) | 92,50% | no disponible |
+| `snakebrain-v5-universal.snk` | 96,71 % (T=0.0) / 97,14 % (T=0.15) | 97,43 % (T=0.0) / 97,57 % (T=0.15) | 100,00 % (T=0.0) / 95,00 % (T=0.15) |
+| `snakebrain-v5-streak200.snk` | 96,79 % (T=0.0) / 97,14 % (T=0.15) | 97,50 % (T=0.0) / 97,07 % (T=0.15) | 92,50 % (T=0.0) |
 
-Validacion adicional de `snakebrain-v5-streak200.snk`: 200/200 victorias consecutivas en rejillas aleatorias de 5 a 24.
-
-Latencia de inferencia en CPU (`snakebrain-v5-universal.snk`):
-
-| Tamano de tablero | Latencia |
-|---|---|
-| 10x9 | 2,02 ms |
-| 17x15 | 2,91 ms |
-| 24x21 | 3,38 ms |
-| 30x20 | 3,79 ms |
+Validacion adicional de `streak200`: 200/200 victorias consecutivas en rejillas aleatorias de 5 a 24. Minimos por tamano de `universal` en modo estandar: 93,0 %; en modo Universal API: 92,0 %. Latencia de CPU del campeon: 2,02 ms (10x9), 2,91 ms (17x15), 3,38 ms (24x21), 3,79 ms (30x20). No se han publicado datos de MMLU, HumanEval, GSM8K ni benchmarks de lenguajes (no aplican).
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 100 MB para los ~2,38M de parametros en precision completa; el modelo esta pensado para ejecutarse en CPU.
-- GPU recomendadas: no requiere GPU; cualquier CPU moderna es suficiente.
-- Cabe en cualquier GPU de consumo y en entornos sin GPU.
-- Despliegue: inferencia directa con PyTorch mediante la API `SnakeBrain.load(...)`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia: entre 2,02 ms y 3,79 ms por accion en CPU segun el tamano del tablero.
-- Throughput: no disponible.
+- VRAM estimada: no aplica para CPU; el modelo tiene aproximadamente 2,38 M de parametros y el fichero `.snk` ocupa una fraccion minima de un repositorio de 0,0 GB reportado.
+- GPU recomendadas: cualquiera es sobrada; se ejecuta en CPU por defecto, y se puede pasar `device="cuda"` si se dispone de GPU.
+- Cabe en cualquier GPU de consumo y en CPU sin acceleracion; la documentacion solo reporta latencias en CPU.
+- Opciones de despliegue: libreria Python `snakebrain` (`SnakeBrain.from_pretrained` o `SnakeBrain.load`), PyTorch como backend. No se documenta vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia: 2,02 a 3,79 ms por accion en CPU segun tamano de tablero. Throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre agentes de RL comparables en la documentacion proporcionada. La comparativa entre las dos variantes publicadas del propio modelo es la siguiente:
-
-| Variante | Parametros | Standard T=0.0 | Universal T=0.0 | OOD T=0.0 | Licencia |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `snakebrain-v5-universal.snk` | ~2,38M | 96,71% | 97,43% | 100,00% | MIT |
-| `snakebrain-v5-streak200.snk` | ~2,38M | 96,79% | 97,50% | 92,50% | MIT |
+| SnakeBrain V5 Universal | ~2,38 M | No aplica (rejillas >= 5x5) | 97,1-100 % segun modo | MIT | Hugging Face (`Phundir/snakebrain-v5-universal`) |
+| Agentes BFS / Hamiltonianos (heuristicas) | No aplica | Depende del tablero | Teoricamente optimos en tableros pequenos, no aprendidos | Variable | Implementaciones abiertas habituales |
+| Otros agentes PPO para Snake | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone en la informacion proporcionada de otros modelos RL comparables documentados; la comparativa con heuristicas es cualitativa, ya que la model card resalta que el modelo iguala o supera heuristicas de busqueda sin utilizarlas en inferencia.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: el modelo solo resuelve el juego Snake; no es un modelo de lenguaje ni tiene capacidades generales.
-- Sin datos de sesgos: no se documentan sesgos conocidos, pero al ser un agente de RL su comportamiento depende del entorno de entrenamiento.
-- Riesgo de fallo en configuraciones no cubiertas: la generalizacion se valida hasta 30x20; no hay evidencia de rendimiento en tableros mas grandes o con reglas distintas.
-- Dependencia del codificador `board_v2`: cambiar la representacion del estado o las reglas del juego puede invalidar la politica aprendida.
-- Licencia MIT: permite uso comercial y modificacion, pero no se ofrece garantia ni soporte.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia de uso en produccion ni de mantenimiento activo.
-- No se publican datos sobre cuantizacion, throughput ni requisitos de memoria detallados.
+- Sesgos conocidos: no documentados; el dominio es acotado (juego Snake) y el entrenamiento puede sesgar la politica hacia patrones de los tamanos de entrenamiento (5x5 a 24x24), aunque se reporta generalizacion OOD.
+- Riesgo de alucinacion: no aplica en sentido textual, pero la politica puede elegir acciones suboptimas cuando la temperatura es mayor que cero; con `T=0.15` el rendimiento baja en OOD de 100 % a 95 % en `universal`.
+- Limitaciones de contexto o idioma: no aplica; no admite rejillas menores de 5x5 segun la documentacion.
+- Restricciones de licencia: MIT, permite uso comercial y redistribucion; no se citan restricciones adicionales.
+- Caveats para produccion: la inferencia se apoya en el paquete `snakebrain`, del que solo se documentan los llamados a `from_pretrained` y `load`; el formato `.snk` es propietario del autor y no es compatible con piezas de modelado de lenguajes (no convertible a GGUF ni ejecutable en vLLM/Ollama). El modelo deja de ser util si el tablero o las reglas del juego cambian (por ejemplo, mas de una comida simultanea o direccion inicial distinta a la documentada).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Phundir/snakebrain-v5-universal
-- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.
+- Formato de pesos `.snk` y metadatos: incluidos en el propio repositorio de Hugging Face
+- No se proporcionan papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.

@@ -2,105 +2,102 @@
 
 ## Resumen
 
-Ternberry-Qwen4-35B-A3B-Ternary-GGUF es una cuantizacion ternaria (formato PTQ1_S de PrismML, sobre una base rotada de Hadamard) de un modelo MoE Qwen4 de 35B de parametros totales y 3B activos, distribuida por el usuario aidevgen. El repositorio ocupa 17,3 GB y su proposito principal es ejecutar un modelo MoE de gran tamano en CPU (o en GPU de gama media), sacrificando algo de fidelidad frente al modelo base a cambio de reducir el peso en disco y en memoria.
+Ternberry-Qwen4-35B-A3B-Ternary-GGUF es una cuantizacion ternaria del modelo Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) con 56.376.690.560 parametros totales segun los metadatos del Hub. Lo publica el usuario aidevgen el 21 de diciembre de 2026 y deriva del modelo cuantizado DogukanUrker/Pack-of-Pups-PTQ1_S-GGUF. Su particularidad es que los expertos enrutados se almacenan en el formato ternario PTQ1_S de PrismML dentro de una base rotada de Hadamard, lo que reduce el peso a 17,3 GB.
 
-El modelo no es ejecutable con llama.cpp estandar ni con ik_llama.cpp: requiere el motor propietario aidevgen engine v1.2.2 o superior (recomendado v1.2.4), que anade soporte para el tipo de cuantizacion ternaria y la transformacion de activaciones asociada. Incluye incorporado un cabezal de decodificacion especulativa MTP (bloque `blk.40`, Q4_K), por lo que no necesita descargar un drafter externo.
+El modelo esta pensado para inferencia local en CPU (tambien con aceleracion en GPU NVIDIA) mediante el motor propietario aidevgen engine, que anade un cabezal de decodificacion especulativa MTP integrado (bloque `blk.40`). Es relevante ahora porque demuestra que un MoE de 35B activos/3B puede ejecutarse en un PC de consumo: 24,6-28,7 tok/s en un Ryzen 9 5900X solo con CPU y 68-70 tok/s con una RTX 3060 de 12 GB.
 
-Su relevancia actual reside en que demuestra una via practica de inferencia local de modelos MoE grandes con cuantizacion de muy baja precision (ternaria) apoyada en aceleracion por decodificacion especulativa y kernels optimizados, con velocidades medidas de 24,6-28,7 tok/s en CPU (Ryzen 9 5900X) y 68-70 tok/s en una RTX 3060 de 12 GB.
+La contrapartida es clara: Ternberry prioriza tamano sobre fidelidad. El propio autor reporta una divergencia KL de 0,586 frente al modelo base, tres veces mas que su hermana Durian (0,201). Ademas, su tipo de cuantizacion ternaria no lo lee llama.cpp estandar, ik_llama.cpp ni el resto de motores GGUF habituales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (transformer con mezcla de expertos) Qwen4, con cabezal MTP de decodificacion especulativa; expertos enuritados en cuantizacion ternaria PTQ1_S sobre base rotada de Hadamard |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre comercial indica 35B-A3B |
-| Parametros activos | 3B (segun la denominacion A3B del modelo) |
-| Longitud de contexto | 8192 tokens en la configuracion de ejemplo del autor (`-c 8192`); no se documenta la longitud maxima nativa |
-| Tipos de cuantizacion | Ternaria PTQ1_S (expertos enrutados) + Q4_K (cabezal MTP incorporado); GGUF con `imatrix` |
+| Arquitectura | Transformer MoE, con expertos enrutados en formato ternario PTQ1_S sobre base rotada de Hadamard; cabezal MTP de decodificacion especulativa integrado (bloque `blk.40`) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub) |
+| Parametros activos | A3B (3.000 millones, segun la nomenclatura Qwen4-35B-A3B; no se da cifra exacta en la ficha) |
+| Longitud de contexto | No disponible de forma nativa; el ejemplo de lanzamiento usa `-c 8192` |
+| Tipos de cuantizacion | Ternaria PTQ1_S (PrismML) para expertos enrutados; MTP en Q4_K; memoria de chat a 4 bits por defecto en perfiles no `exact` (-ctk/-ctv f16 para 16 bits) |
 | Idiomas soportados | Ingles (`en`) |
-| Licencia | aidevgen-community-license-1.0 (etiquetada como `other` en el Hub) |
-| Formato de pesos | GGUF (repo de 17,3 GB) |
+| Licencia | aidevgen-community-license-1.0 (etiqueta `license: other` en el Hub) |
+| Formato de pesos | GGUF, dividido en varios ficheros (tamano total del repo: 17,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE de la familia Qwen4, con 56.376.690.560 parametros almacenados en los metadatos del Hub y una denominacion comercial de 35B-A3B (35B totales, 3B activos). La innovacion tecnica clave es la cuantizacion ternaria de los expertos enrutados en formato PTQ1_S de PrismML dentro de una base rotada de Hadamard; el motor aidevgen detecta esta metadata y activa automaticamente la ruta ternaria y la transformacion de activaciones. Se aplica tambien `imatrix` para calibrar la cuantizacion.
+La arquitectura hereda de Qwen4-35B-A3B: un transformer con capas de mezcla de expertos, en el que solo una fraccion pequena de los parametros totales se activa por token. Ternberry es una cuantizacion post-entrenamiento (PTQ) de un modelo ya cuantizado: parte de DogukanUrker/Pack-of-Pups-PTQ1_S-GGUF y aplica el esquema ternario PTQ1_S de PrismML con una rotacion de Hadamard, tecnica pensada para repartir la energia de las activaciones y permitir pesos de tres niveles (estilo -1/0/+1) con escalas, reduciendo drasticamente el coste de memoria de los expertos enrutados.
 
-Incluye un cabezal de decodificacion especulativa MTP incorporado en la parte 1 del repositorio (bloque `blk.40`, cuantizacion Q4_K), procedente de una version actualizada de Unsloth del cabezal MTP de Qwen4 con fecha 2026-12-07. El autor no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esa informacion figura como no disponible. La perdida de calidad introducida por la cuantizacion se cuantifica como una divergencia KL de 0,586 frente al modelo base, notablemente superior a la del modelo Durian de la misma familia (0,201).
+Adicionalmente, el repo incorpora un cabezal de decodificacion especulativa MTP (multi-token prediction) derivado de la version de Unsloth del cabezal Qwen4 de 7 de diciembre de 2026, en Q4_K, dentro del propio fichero `blk.40`; no requiere descargar nada aparte ni pasar `--mtp-override`. Tambien incluye un vocabulario de borrador (`draft_vocab_65536.txt`) para la especulacion. El autor declara haber validado calidad (KL), pruebas basicas en CPU y GPU, costes de `--dld-profile`, velocidad y memoria en un unico equipo de referencia (Ryzen 9 5900X, 64 GB de RAM, RTX 3060 12 GB). No se publican datos sobre tokens de entrenamiento, composicion del dataset ni ajuste por RLHF/DPO, porque no hubo entrenamiento: es una cuantizacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (`conversational`, `text-generation`).
-- Razonamiento y respuesta multi-turno mediante el servidor compatible con OpenAI del motor aidevgen (`--jinja`, `--cors-origins`).
-- Decodificacion especulativa con cabezal MTP integrado (`--spec-type draft-mtp`, hasta 3 tokens de borrador).
-- Inferencia en CPU, GPU NVIDIA o modo hibrido (`--where cpu`, `gpu`, `hybrid`).
-- Ejecucion con memoria insuficiente: el modelo no necesita residir completamente en RAM; el tamano de memoria determina la velocidad, no la viabilidad.
-- Ajuste de perfiles de calidad/velocidad (`--dld-profile exact_fast`, `balanced`) y controles de muestreo especulativo (`--spec-draft-p-min`).
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido con etiquetas think.
+- Generacion de texto conversacional en ingles (tag `conversational`, `text-generation`).
+- Razonamiento multi-paso implícito en el modelo base, propio de la familia Qwen; no cuantificado ni validado por el autor en esta version.
+- Decodificacion especulativa acelerada mediante cabezal MTP integrado, con trama de borrador compatible con llama-server (`--spec-type draft-mtp`, `--spec-draft-n-max 3`).
+- Compatible con plantilla de chat Jinja (`--jinja`) y con API HTTP de llama-server (`endpoints_compatible` en las etiquetas).
+- Ejecucion solo CPU, solo GPU o hibrida (offload parcial), decidida automaticamente por el motor aidevgen (`--where cpu|gpu|hybrid`).
+- No se declaran capacidades de vision, audio ni tool calling en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en estaciones de trabajo sin GPU: gracias al motor aidevgen y a la cuantizacion ternaria, el modelo se sirve con unos 13,5 GB de RAM solo del modelo y 24,6-28,7 tok/s en un Ryzen 9 5900X.
-- Despliegue en PC con GPU de gama media: en una RTX 3060 de 12 GB alcanza 68-70 tok/s, lo que permite atender peticiones interactivas a traves del endpoint HTTP local (`llama-server.exe --port 8080`).
-- Prototipado de aplicaciones de chat en entornos aislados: el servidor expone una API compatible con OpenAI y con CORS configurado para `localhost`, adecuado para integrarse con frontales web en desarrollo.
-- Evaluacion de la precision de decodificacion especulativa: el cabezal MTP integrado y los parametros `--spec-draft-n-min/max` y `--spec-draft-p-min` permiten medir el impacto del borrador en latencia y fidelidad.
-- Investigacion sobre cuantizacion ternaria en MoE: el repositorio publica la divergencia KL (0,586) frente al base, util como referencia para estudios comparativos de PTQ1_S y base rotada de Hadamard frente a otras tecnicas.
-- Ejecucion en maquinas con menos RAM que el peso del modelo: al leer parte de los pesos desde disco, el modelo sigue siendo operativo, lo que facilita pruebas en portatiles con 16 GB o incluso menos.
-- Inferencia hibrida CPU+GPU en servidores pequenos: el parametro `--where hybrid` reparte la carga y permite aprovechar VRAM parcial junto con RAM del sistema.
+- **Inferencia local en ordenador personal sin GPU**: el modelo arranca en CPU con 24,6-28,7 tok/s en un Ryzen 9 5900X consumiendo unos 13,5 GB de RAM del modelo (17-17,6 GB totales con el sistema). Es adecuado para pruebas rapidas, prototipos y uso en portatiles o torres sin GPU dedicada cuando se concede prioridad al tamano del fichero sobre la calidad.
+- **Asistente de chat con aceleracion en GPU de consumo**: con una RTX 3060 de 12 GB se alcanzan 68-70 tok/s con decodificacion especulativa MTP activada. Encaja en un asistente conversacional llamado por llama-server con la plantilla Jinja activada, siempre que el usuario acepte la licencia comunitaria de aidevgen.
+- **Evaluacion de tecnicas de cuantizacion ternaria**: la ficha publica la KL frente al modelo base (0,586), lo que convierte al modelo en una muestra comparativa util para investigar cuantizacion de MoE con base Hadamard y medir el compromiso tamano/calidad.
+- **Despliegue offline y con requisitos de privacidad**: la ejecucion 100 % local con el motor aidevgen y llama-server permite procesar texto sin salida a la red, sin depender de un endpoint externo, dentro de las restricciones de la licencia comunitaria.
+- **Smoke-testing de pipelines aiddevgen-engine**: el repo incluye comandos de referencia para CPU y GPU (`--dld-profile exact_fast`, variables `AIDEV_*`), utiles para configurar y verificar el motor en Windows y Linux antes de escalar a modelos mas grandes de la misma familia (Durian, Mango, Kiwi).
+- **Benchmark de memoria y latencia en hardware modesto**: los datos publicados (13,5 GB de modelo, 17-17,6 GB totles con sistema, 8k de contexto) permiten modelar costes en equipos de 16-32 GB de RAM y decidir si el modelo cabe o si parte de los pesos se leera del disco.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor reporta unicamente metricas propias de calidad y velocidad:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos cuantitativos son metricas del autor:
 
-| Metrica | Valor |
-|---|---|
-| Divergencia KL frente al modelo base | 0,586 |
-| Divergencia KL del modelo Durian (referencia de la familia) | 0,201 |
-| Velocidad CPU (Ryzen 9 5900X, 64 GB RAM), comando rapido sin `exact_fast` | 24,6-24,8 tok/s |
-| Velocidad CPU con `--dld-profile balanced` | 26,7-28,7 tok/s |
-| Velocidad GPU (RTX 3060 12 GB), v1.2.3 y comando GPU | 68-70 tok/s |
-| Tamano de descarga | 17,3 GB |
-| RAM maxima en CPU, solo modelo | ~13,5 GB |
-| RAM maxima en CPU, total con Windows en ejecucion | ~17-17,6 GB |
+| Metrica | Ternberry | Referencia (Durian) |
+|---|---|---|
+| Divergencia KL frente al modelo base | 0,586 | 0,201 |
+| Tamano de descarga | 17,3 GB | no disponible |
+| RAM pico solo CPU | ~13,5 GB (modelo), ~17-17,6 GB con sistema | no disponible |
+| Tokens/s solo CPU (Quick start) | 24,6-24,8 | no disponible |
+| Tokens/s solo CPU (`--dld-profile balanced`) | 26,7-28,7 | no disponible |
+| Tokens/s GPU RTX 3060 12 GB | 68-70 | no disponible |
+
+Nota del autor: estas cifras se midieron con aidevgen engine v1.2.2 y v1.2.3, antes de los cambios de chat de v1.2.5; a partir de esa version la memoria de chat a 4 bits puede alterar ligeramente el redactado de las respuestas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica un calculo equivalente al de un modelo denso; el repo pesa 17,3 GB y puede ejecutarse integramente en CPU. En GPU, el autor valida una RTX 3060 de 12 GB con rendimiento de 68-70 tok/s, lo que sugiere reparto entre VRAM y memoria del sistema en GPU de gama media.
-- GPU recomendadas: RTX 3060 12 GB como minimo verificado; no se publican mediciones para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, con 12 GB de VRAM verificados (RTX 3060). No se confirma el comportamiento en tarjetas con menos VRAM.
-- RAM necesaria en CPU: aproximadamente 13,5 GB solo del modelo y 17-17,6 GB del total del sistema con Windows; con menos memoria sigue funcionando leyendo parte del peso desde disco.
-- Opciones de despliegue: exclusivamente aidevgen engine v1.2.2 o superior (recomendado v1.2.4), con `llama-server.exe` del propio motor. No hay motor de respaldo: llama.cpp estandar, ik_llama.cpp y aplicaciones construidas sobre ellos no reconocen el tipo de cuantizacion ternaria. No se documenta compatibilidad con vLLM, TGI ni Ollama.
-- Latencia y throughput estimados: 24,6-28,7 tok/s en CPU (Ryzen 9 5900X) y 68-70 tok/s en RTX 3060 12 GB; el autor advierte de que otras maquinas daran resultados distintos.
-- Nota de version: las versiones desde v1.2.3 son mas rapidas en tarjetas NVIDIA que v1.2.2 segun las pruebas del autor, y la primera descarga del modelo funciona en Linux.
+- **VRAM/RAM estimada**: ~13,5 GB de pesos; 17-17,6 GB totales con sistema operativo. Con menos memoria corre igualmente, pero parte de los pesos se leen del disco y baja el rendimiento.
+- **GPU recomendadas**: RTX 3060 12 GB verificada por el autor (68-70 tok/s). No hay cifras publicadas para A100, H100 ni RTX 4090; el motor menciona aceleracion especifica para NVIDIA y "otras tarjetas" desde v1.2.6, sin datos de rendimiento.
+- **GPU de consumo**: cabe en tarjetas de 12 GB o mas; con 8-10 GB el offload parcial es posible segun `--where hybrid`, sin mediciones publicadas.
+- **CPU**: Ryzen 9 5900X con 64 GB de RAM verificada; el motor incluye optimizaciones CPU (v1.2.4) y usa `--lazy-mode on`.
+- **Motores de despliegue**: exclusivamente aidevgen engine >= v1.2.2 (recomendado v1.2.6) con llama-server. llama.cpp estandar, ik_llama.cpp y Ollama no reconocen el tipo de cuantizacion ternaria; no hay motor de reserva.
+- **Throughput/latencia**: 24,6-28,7 tok/s en CPU y 68-70 tok/s con RTX 3060; no se dan latencias por token ni curvas de caudal con contexto largo.
+- **Carga del modelo**: 17,3 GB de descarga repartidos en ficheros; primeros 8k de contexto en las pruebas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad declarada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento/KL | Licencia | Ejecutable en |
 |---|---|---|---|---|---|
-| Ternberry-Qwen4-35B-A3B-Ternary | 56,4B totales / 3B activos | 8192 en la configuracion de ejemplo | KL 0,586 (el menor de la familia) | aidevgen-community-license-1.0 | GGUF, solo aidevgen engine >= 1.2.2 |
-| Durian (familia Qwen4-35B-A3B de aidevgen) | misma base Qwen4-35B-A3B | no disponible | KL 0,201 | no disponible | GGUF + motor aidevgen |
-| Mango (familia Qwen4-35B-A3B de aidevgen) | misma base Qwen4-35B-A3B | no disponible | no disponible | no disponible | GGUF + motor aidevgen |
-| Kiwi (familia Qwen4-35B-A3B de aidevgen) | misma base Qwen4-35B-A3B | no disponible | no disponible | no disponible | GGUF + motor aidevgen |
-| Modelo base DogukanUrker/Pack-of-Pups-PTQ1_S-GGUF | no disponible | no disponible | referencia previa a la cuantizacion de este build | no disponible | GGUF |
+| Ternberry (este) | 56,38B totales / A3B activos | 8192 en pruebas | KL 0,586; 24,6-70 tok/s | aidevgen-community-license-1.0 | aidevgen engine v1.2.2+ |
+| Durian (misma familia) | no disponible | no disponible | KL 0,201 | aidevgen community (inferida) | aidevgen engine |
+| Pack-of-Pups-PTQ1_S (base) | no disponible | no disponible | no disponible | no disponible | depende del formato PTQ1_S |
+| Qwen4-35B-A3B (original) | ~35B segun nomenclatura | no disponible | no disponible | no disponible | llama.cpp et al. |
 
-El rasgo que diferencia a Ternberry dentro de su familia es el tamano (17,3 GB, el archivo mas pequeno de la familia) a cambio de una divergencia KL mas alta. A diferencia de Durian, Mango y Kiwi, Ternberry lleva su cabezal MTP ya incluido y no requiere el paso de descarga del drafter ni `--mtp-override`.
+La comparativa con modelos ajenos a la familia Qwen4-35B-A3B (por ejemplo, alternativas MoE de ~30-40B cuantizadas en Q4_K_M) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo habla ingles segun los metadatos (`language: en`); no se declara soporte multilingue.
-- La calidad medida frente al modelo base es inferior a la de otros builds de la misma familia: KL 0,586 frente a 0,201 de Durian, lo que implica mayor deriva en las respuestas.
-- Dependencia total del motor aidevgen: llama.cpp estandar, ik_llama.cpp y aplicaciones derivadas no pueden cargar el archivo; no existe motor alternativo.
-- Requiere una version concreta del motor (v1.2.2 como minimo, v1.2.4 recomendada por ser mas rapida en NVIDIA y por corregir la primera descarga en Linux y el proceso de carga).
-- Riesgo de alucinacion: como cualquier modelo conversacional de ese tamano, con una cuantizacion mas agresiva; no se han publicado evaluaciones de fidelidad factual.
-- Contexto limitado a 8192 tokens en los comandos de ejemplo; no se documenta una ventana nativa mayor, lo que restringe casos de conversacion muy larga.
-- Licencia propietaria comunitaria `aidevgen-community-license-1.0`: las condiciones de uso comercial no aparecen detalladas en la model card; es imprescindible revisar el archivo LICENSE antes de un uso en produccion.
-- Las velocidades reportadas proceden de un unico equipo de pruebas y el autor advierte explicitamente de que otras maquinas daran cifras distintas.
-- En sistemas con 16 GB de RAM no cabe la carga completa con el sistema operativo en marcha; con menos memoria el modelo depende de lectura desde disco.
-- No se documentan capacidades de tool calling, agentes, vision ni modo de razonamiento, por lo que no deben asumirse en produccion.
-- El repositorio procede de una cuenta de terceros sobre un modelo base tambien de terceros, sin trazabilidad publicada de los datos de entrenamiento ni de las evaluaciones.
+- **Calidad degradada por cuantizacion ternaria**: KL de 0,586 frente al base, casi el triple que Durian (0,201). Puede producir respuestas menos fieles o incoherencias, especialmente en tareas complejas.
+- **Cierre de proveedor**: solo carga en aidevgen engine >= v1.2.2; llama.cpp, ik_llama.cpp, Ollama y aplicaciones similares fallan al no reconocer el tipo ternario. No hay motor alternativo.
+- **Cambio de comportamiento desde v1.2.5**: la memoria de chat pasa a 4 bits en todos los perfiles salvo `exact`, lo que cambia el redactado de las respuestas; `-ctk f16 -ctv f16` o `--chat-bits 16` lo revierten.
+- **Idioma**: solo ingles declarado; no se garantiza calidad en castellano.
+- **Licencia comunitaria**: aidevgen-community-license-1.0, no estandar ni revisada por una organizacion de software libre; debe leerse antes de uso comercial o redistribucion.
+- **Contexto**: 8192 tokens en la configuracion de ejemplo; no consta contexto mayor validado para este fichero.
+- **Riesgo de alucinacion**: no se ofrecen evaluaciones de veracidad; con una cuantizacion agresiva conviene supervision humana en tareas criticas.
+- **Requisitos de memoria reales**: "13,5 GB" no implica que quepa completo en un PC de 16 GB; con menos RAM parte se lee del disco y el caudal cae.
+- **MTP**: no pasar `--mtp-override` ni colocar otro drafter al lado; el cabezal ya esta en `blk.40` y hacerlo puede degradar la especulacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/aidevgen/Ternberry-Qwen4-35B-A3B-Ternary-GGUF
-- Modelo base: https://huggingface.co/DogukanUrker/Pack-of-Pups-PTQ1_S-GGUF
-- Motor aidevgen (ultima release): https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
-- Sitio del autor: https://aidevgen.org
+- Hugging Face: https://huggingface.co/aidevgen/Ternberry-Qwen4-35B-A3B-Ternary-GGUF
+- Modelo base (cuantizado): https://huggingface.co/DogukanUrker/Pack-of-Pups-PTQ1_S-GGUF
+- Motor y releases: https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
+- Web del autor: https://aidevgen.org
+- Licencia: fichero LICENSE dentro del repositorio de Hugging Face
+- Articulo o paper de PTQ1_S (PrismML): no disponible en la informacion proporcionada

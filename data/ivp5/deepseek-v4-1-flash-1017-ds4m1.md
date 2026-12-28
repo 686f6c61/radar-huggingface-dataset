@@ -2,101 +2,107 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-ds4m1 es una cuantizacion GGUF orientada a Apple Silicon del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017, publicada por el usuario ivp5. El objetivo declarado por el autor es ejecutar el modelo completo —los 384 expertos enrutados, las tablas Engram, el modo thinking y las llamadas a herramientas— en un unico Apple M1 Max de 64 GB, transmitiendo los expertos desde el SSD a una cache de 38 GiB mientras el resto de los pesos permanece en memoria. El repositorio ocupa 496,7 GB y se distribuye bajo licencia MIT.
+DeepSeek-V4.1-Flash-1017-ds4m1 es un pack de cuantizacion GGUF del modelo base DeepSeek-V4.1-Flash-1017 (arquitectura Mixture of Experts), publicado por el usuario ivp5 con licencia MIT. Su proposito no es ofrecer una cuantizacion generica, sino un formato especifico para Apple Silicon (Metal) que permite ejecutar el modelo completo, con sus 384 expertos enrutados y las tablas Engram, en un unico Mac con chip M1 Max y 64 GB de memoria unificada mediante streaming desde SSD hacia una cache de 38 GiB.
 
-La relevancia de esta ficha no reside en el modelo base, del que apenas hay datos publicos en la informacion disponible, sino en la ingenieria de despliegue: el autor publica mediciones de decodificacion (41,1 tok/s a 1.045 MHz), prefill (312,5 tok/s) y resolucion de tareas de agente de programacion (15 de 15, 595 tokens y 17,9 s por tarea) sobre hardware de consumo. El motor empleado es ds4-m1, una bifurcacion de ds4 de antirez con parches para Metal, Neural Engine, streaming desde SSD y un drafter especulativo entrenado.
+El pack incorpora el motor ds4-m1 (rama 1017-hy4), derivado del proyecto ds4 de antirez con parches propios de Metal, Neural Engine y streaming SSD, ademas de un speculative drafter entrenado. En la version del 19 de noviembre de 2026 reporta 41,1 tok/s de decodificacion y 312,5 tok/s de prefill a 1.045 MHz de reloj de GPU, con 595 tokens y 17,9 s por tarea de codigo resuelta en un agente.
 
-Se trata, por tanto, de un artefacto de inferencia experimental y muy especializado, no de un checkpoint listo para produccion general. La model card esta centrada en el rendimiento del motor y en la fidelidad de la cuantizacion frente al modelo oficial, no en las capacidades del modelo base.
+Es relevante ahora porque demuestra que un MoE de centenares de gigabytes puede funcionar de forma interactiva en hardware de consumo de gama alta con memoria unificada, sin GPU de clase数据中心, a costa de un diseno muy acoplado entre pesos, cache y motor. El repositorio ocupa 496,7 GB y registra 6.547 descargas y 4 likes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) con tablas Engram; detalles del transformer no disponibles |
+| Arquitectura | Mixture of Experts (MoE) con expertos enrutados, tablas Engram y atencion; modelo base DeepSeek-V4.1-Flash-1017 |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (se mencionan 384 expertos enrutados) |
-| Longitud de contexto | no disponible (se citan pruebas con ventanas de 17k tokens en modelos comparables) |
-| Tipos de cuantizacion | 4 bits en matrices densas de atencion; expertos enrutados comprimidos (bpw exacto no disponible); comparativas con SAGE 1,55 bpw y UD-IQ2_XXS |
+| Parametros activos | no disponible (el pack contiene los 384 expertos enrutados) |
+| Longitud de contexto | no disponible (el pack declara una anchura de indice de atencion de 512 y ventanas de prefill de 128-144 filas) |
+| Tipos de cuantizacion | Pesos de 4 bits con matrices densas a rango completo; expertos enrutados en ficheros de streaming y cache de 38 GiB; comparado en la model card con 1,55 bpw EXL3/REXL3 y UD-IQ2_XXS |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF, mas ficheros binarios propios del motor (`*_trained.bin`) |
-| Tamano del repositorio | 496,7 GB (292 GB para agente y CLI; 445 GB con los ficheros del servidor) |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1017 |
-| Motor de inferencia | ds4-m1 (ds4 + Metal + Neural Engine + streaming SSD + drafter especulativo) |
+| Formato de pesos | GGUF, con ficheros auxiliares `*_trained.bin` para expertos enrutados y pack de cache aparte para el servidor |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es una arquitectura MoE con 384 expertos enrutados y tablas Engram, segun la descripcion del autor. No se dispone de informacion sobre el numero total de parametros, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO; la model card no cubre esos aspectos del modelo original.
+El modelo base es un transformer MoE de DeepSeek que el pack ejecuta sin podar: los 384 expertos enrutados estan presentes y se transmiten por streaming desde el SSD hacia una cache de 38 GiB, mientras el resto de pesos (atencion, embeddings, tablas Engram) permanece residente en memoria. El pack usa pesos de 4 bits para las matrices densas, con dos familias de matrices de atencion (la segunda etapa de la proyeccion de consulta y el par de salida de atencion) almacenadas a rango completo tras comprobar que el recorte de rango, y no la precision de 4 bits, era lo que desviaba las decisiones en los puntos donde una repeticion se detiene o continua; esas matrices ocupan 5,14 GB frente a los 3,03 GB de la version recortada. La anchura del indice de atencion es de 512.
 
-La innovacion tecnica documentada pertenece al proceso de cuantizacion y al motor. Los expertos enrutados se transmiten bajo demanda desde el SSD hacia una cache de 38 GiB, mientras el resto de los pesos —matrices de atencion, embeddings y tablas Engram— reside permanentemente en memoria unificada. En la revision del 19 de noviembre de 2026 se corrigieron tres defectos: una ventana de atencion obsoleta en pasos de prefill de 130-144 filas (las filas mas alla de 128 atendian sobre una ventana desplazada 128 posiciones), matrices densas de atencion almacenadas a rango completo y 4 bits en lugar de rango reducido (5,14 GB frente a 3,03 GB), y una restriccion de esquema en las llamadas a herramientas que impide repetir un parametro ya escrito. Ademas, se reentrenaron los expertos enrutados de 20 capas contra las salidas del modelo oficial y se fijo el ancho del indice de atencion en 512.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base. Los datos de entrenamiento propios del pack son los expertos enrutados de 20 capas, reentrenados contra las salidas del modelo oficial (`*_trained.bin`), y un draft model especulativo entrenado para el motor. La version del 19 de noviembre de 2026 corrige un fallo de ventana de atencion obsoleta en pasos de prefill de 130-144 filas, evita que un parametro de una llamada a herramienta se escriba dos veces y cierra la llamada cuando todos los parametros del esquema estan escritos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo thinking, segun la model card ("thinking and tool calls").
-- Llamadas a herramientas (tool calling) con validacion de esquema por parametro.
-- Uso como agente de programacion: resolucion de tareas de correccion de bugs y tareas de codigo en un unico proceso.
-- Ejecucion completa del modelo, incluidos los 384 expertos enrutados, sin poda de expertos.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles.
+- Generacion de texto y razonamiento en modo "thinking", con etiquetas think gestionadas por el motor.
+- Llamada a herramientas (tool calling) con validacion contra esquema: un parametro ya escrito no se repite y la llamada se cierra al completar sus parametros.
+- Uso como agente de codigo con razonamiento multi-paso: el pack resuelve tareas de arreglo de bugs y de agente de codigo en bucle.
+- Decodificacion especulativa mediante un draft model entrenado.
+- Ejecucion local en Apple Silicon con Metal y uso del Neural Engine.
+- Enrutadores de expertos entrenados para aproximar las salidas del modelo oficial (KL 0,047 y top-1 92,8 % en 8 sesiones de agente, medido sobre expertos enrutados).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Agente de programacion local en un portatil Apple Silicon: el modelo resuelve tareas de correccion de bugs de extremo a extremo en un solo proceso, con 595 tokens y 17,9 s por tarea en las mediciones del autor, lo que permite iterar sobre repositorios pequenos sin depender de la nube.
-- Desarrollo asistido por IA en entornos con requisitos de privacidad: al ejecutarse integramente en un M1 Max de 64 GB, el codigo y las llamadas a herramientas no salen de la maquina.
-- Evaluacion de cuantizaciones para investigacion: el repositorio incluye comparativas de divergencia KL y top-1 frente al modelo oficial y frente a alternativas como SAGE 1,55 bpw y UD-IQ2_XXS, utiles para estudiar el impacto de la compresion en modelos MoE.
-- Pruebas de motores de inferencia alternativos: sirve como banco de pruebas para ds4-m1, Metal, Neural Engine y decodificacion especulativa sobre hardware de consumo.
-- Despliegue de un servidor de inferencia local: el autor menciona `ds4-server` con su propia configuracion y ficheros de expertos, orientado a exponer el modelo como servicio en la misma maquina.
-- Experimentacion con tool calling restringido por esquema: el mecanismo que cierra una llamada cuando todos los parametros del esquema estan escritos es adecuado para estudiar fiabilidad de agentes en pipelines locales.
-- Reproduccion de resultados de agente: las tareas de coding-agent y los conjuntos wiki1100 y e2e_eval documentados permiten replicar las mediciones de fidelidad.
+- Agente de codigo local en un Mac: el pack resuelve 15 de 15 tareas de agente de codigo en un proceso y 10 de 10 tareas de arreglo de bugs recien generadas (108,6 s y 2.369 tokens por solucion), con lo que permite mantener un asistente de programacion sin conexion en un M1 Max de 64 GB.
+- Reparacion automatica de errores en repositorios pequenos o medianos: con 595 tokens y 17,9 s por tarea resuelta, el coste por iteracion es bajo y el bucle se detiene por detector de repeticiones sin intervencion manual.
+- Automatizacion con llamadas a herramientas: el motor impone el esquema de las llamadas a funcion, de modo que un pipeline que expone API locales (sistema de ficheros, shell, pruebas) obtiene llamadas sintacticamente validas por construccion.
+- Prototipado de agentes de investigacion y auditoria: la ventana de atencion de indice de 512 y el soporte de razonamiento permiten encadenar lecturas de documentos de 130-144 filas de prefill, el rango exacto en el que se corrigio el defecto de ventana.
+- Evaluacion comparativa de cuantizaciones: la model card publica KL y top-1 frente al modelo oficial con un protocolo reproducible (wiki1100, e2e_eval, long17k) utilizable para medir otras cuantizaciones del mismo modelo base.
+- Despliegue con servidor: el pack incluye `ds4-server`, que lee ficheros de expertos distintos del mismo pack y suma 445 GB de descarga frente a los 292 GB del agente y la CLI, para servir el modelo por red en la misma maquina.
+- Docencia y laboratorio de arquitecturas MoE: al estar todos los expertos y las tablas Engram en el pack, permite inspeccionar el enrutado de expertos y el efecto del streaming SSD sobre la latencia.
 
 ## Benchmarks y rendimiento
 
-| Metrica | ds4m1 (19-11-2026) | ds4m1 (08-11-2026) | SAGE 1,55 bpw (EXL3/REXL3) | Unsloth UD-IQ2_XXS |
-|---|---|---|---|---|
-| Tareas de coding-agent resueltas | 15/15 | 15/15 | no disponible | no disponible |
-| Tokens por tarea resuelta | 595 | 822 | no disponible | no disponible |
-| Segundos por tarea resuelta | 17,9 | 20,1 | no disponible | no disponible |
-| Decodificacion | 41,1 tok/s a 1.045 MHz (39,3/GHz) | 48,4 tok/s a 1.061 MHz (45,6/GHz) | no disponible | no disponible |
-| Prefill | 312,5 tok/s a 1.045 MHz (299,0/GHz) | 342,6 tok/s a 1.061 MHz (322,9/GHz) | no disponible | no disponible |
-| KL vs oficial, expertos enrutados (8 sesiones de agente) | 0,047 · top-1 92,8% | no disponible | REXL3: 0,091 · top-1 89,9% | no disponible |
-| KL vs oficial, expertos enrutados, wiki1100 | 0,324 · top-1 85,1% | no disponible | REXL3: 0,380 · top-1 83,9% | no disponible |
-| KL vs oficial, modelo completo, wiki1100 | 0,833 · top-1 73,6% | no disponible | EXL3: 0,088 · top-1 88,2% | 0,203 · top-1 90,5% |
-| KL vs referencia Q8_0, modelo completo (4 sesiones) | 0,105 · top-1 90,7% | no disponible | no disponible | no disponible |
+| Metrica | 2026-11-08 | 2026-11-19 |
+|---|---:|---:|
+| Tareas de agente de codigo resueltas (15 tareas, un proceso) | 15 / 15 | 15 / 15 |
+| Tokens por tarea resuelta | 822 | 595 (x0,72) |
+| Segundos por tarea resuelta | 20,1 | 17,9 (x0,89) |
+| Decodificacion | 48,4 tok/s a 1.061 MHz (45,6 por GHz) | 41,1 tok/s a 1.045 MHz (39,3 por GHz) |
+| Prefill | 342,6 tok/s a 1.061 MHz (322,9 por GHz) | 312,5 tok/s a 1.045 MHz (299,0 por GHz) |
 
-En 10 tareas nuevas de correccion de bugs (tres de modulos mas dificiles), el autor reporta 10 de 10 resueltas a 108,6 s y 2.369 tokens por solucion, sin parada por bucle. Las cifras a 1.296 MHz son estimaciones del autor (aproximadamente 48 tok/s de decodificacion y 378 tok/s de prefill), no mediciones directas.
+| Comparacion de fidelidad | ds4m1 | vcruz305 SAGE 1.55 bpw (EXL3/REXL3) | Unsloth UD-IQ2_XXS (GGUF) |
+|---|---|---|---|
+| Expertos enrutados frente a oficial, mismo test (8 sesiones de agente) | KL 0,047, top-1 92,8 % | REXL3: KL 0,091, top-1 89,9 % | no disponible |
+| wiki1100, solo expertos enrutados (1.099 posiciones) | KL 0,324, top-1 85,1 % | REXL3: KL 0,380, top-1 83,9 % | no disponible |
+| wiki1100, modelo completo | KL 0,833, top-1 73,6 % | EXL3: KL 0,088, top-1 88,2 % (su propia particion) | KL 0,203, top-1 90,5 % (su propia particion) |
+
+No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible. Si se reportan, ademas, 10 de 10 tareas de arreglo de bugs recien generadas (3 de modulos mas dificiles) a 108,6 s y 2.369 tokens por solucion, sin paradas por bucle.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el autor reporta ejecucion en un Apple M1 Max con 64 GB de memoria unificada; los expertos se transmiten desde SSD a una cache de 38 GiB.
-- Espacio en disco: 292 GB para agente y CLI, 445 GB con los ficheros del servidor, sobre un repositorio de 496,7 GB.
-- GPU recomendadas: Apple Silicon M1 Max de 64 GB segun las mediciones publicadas; no hay datos para A100, H100 o RTX 4090.
-- GPU de consumo: si, en Apple Silicon de 64 GB; no disponible para GPUs discretas de consumo.
-- Opciones de despliegue: motor propietario ds4-m1 (ds4 con parches Metal, Neural Engine y streaming SSD); llama.cpp se menciona solo como entorno de la alternativa UD-IQ2_XXS, no como opcion documentada para este repositorio.
-- Latencia y throughput: 41,1 tok/s de decodificacion y 312,5 tok/s de prefill a 1.045 MHz; 17,9 s y 595 tokens por tarea de coding-agent resuelta.
+- Inferencia en un unico Apple M1 Max con 64 GB de memoria unificada; los expertos enrutados se transmiten desde SSD hacia una cache de 38 GiB y el resto queda residente en memoria.
+- Descarga de 292 GB para el agente y la CLI, 445 GB si se incluyen los ficheros del servidor; el repositorio completo ocupa 496,7 GB.
+- Reloj de GPU medido a 1.045-1.061 MHz bajo carga sostenida; a 1.296 MHz se estiman aproximadamente 48 tok/s de decodificacion y 378 tok/s de prefill aplicando los exponentes medidos de 0,69 (decode) y 0,88 (prefill).
+- No esta pensado para GPU NVIDIA ni AMD; las alternativas de la comparativa requieren una GPU de clase 128 GB (108,5 GiB residentes) en el caso de EXL3/REXL3 o llama.cpp con 300,5 GB de pesos en el caso de UD-IQ2_XXS.
+- Despliegue: motor propio ds4-m1, rama `1017-hy4`, con binarios de agente, CLI y `ds4-server`; no se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos: 41,1 tok/s decode y 312,5 tok/s prefill a 1.045 MHz; 17,9 s y 595 tokens por tarea de codigo resuelta; 36,7 frente a 36,2 tok/s en una ejecucion emparejada al anadir la validacion de esquema de tool calls.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ds4m1 (este repositorio) | no disponible (384 expertos) | no disponible | 41,1 tok/s decod.; KL 0,047 en expertos enrutados; 15/15 tareas | MIT | GGUF + binarios, 496,7 GB |
-| vcruz305 SAGE 1,55 bpw (EXL3/REXL3) | mismo modelo base | no disponible | Requiere GPU de clase 128 GB (108,5 GiB residentes); KL 0,088 en EXL3 sobre su propia porcion | no disponible | 320 GB |
-| Unsloth UD-IQ2_XXS (GGUF) | mismo modelo base | no disponible | 300,5 GB de pesos; KL 0,203 en wiki1100, top-1 90,5% | no disponible | GGUF via llama.cpp |
+| Criterio | ds4m1 (este repo) | vcruz305 SAGE 1.55 bpw (EXL3/REXL3) | Unsloth UD-IQ2_XXS (GGUF) |
+|---|---|---|---|
+| Hardware | M1 Max, 64 GB | GPU de clase 128 GB (108,5 GiB) | llama.cpp, 300,5 GB de pesos |
+| Descarga | 292 GB (445 GB con servidor) | 320 GB | 300,5 GB |
+| Decodificacion | 41,1 tok/s a 1.045 MHz | no disponible | no disponible |
+| Prefill | 312,5 tok/s a 1.045 MHz | no disponible | no disponible |
+| Calidad modelo completo (wiki1100) | KL 0,833, top-1 73,6 % | EXL3: KL 0,088, top-1 88,2 % | KL 0,203, top-1 90,5 % |
+| Licencia | MIT | no disponible | no disponible |
+| Disponibilidad | Hugging Face, 6.547 descargas | no disponible | no disponible |
 
-Las tres alternativas cuantizan el mismo modelo base DeepSeek-V4.1-Flash-1017. La comparativa directa de fidelidad no es homogenea: cada artefacto reporta KL sobre su propia porcion de evaluacion, y el autor advierte de esa limitacion en su tabla.
+Nota: las cifras de calidad de la ultima fila se miden sobre particiones distintas en cada pack y no son directamente comparables entre si; el propio autor lo advierte. El modelo sucesor DeepSeek V4.1 Flash 1214 tiene pack y motor propios en `ivp5/DeepSeek-V4.1-Flash-1214-ds4m1`.
 
 ## Limitaciones y advertencias
 
-- Tendencia a repetir lineas: cuando una respuesta ya contiene dos veces la misma linea y la peticion no especifica cuantas se quieren, el modelo tiende a escribirla de nuevo. El autor atribuye este comportamiento al modelo oficial (primera opcion en 19 de 20 documentos de prueba) y reporta que esta build continuo un bucle sembrado en 5 de 8 muestras; el detector de bucles del agente corta el turno.
-- Fidelidad limitada en el modelo completo: KL 0,833 y top-1 73,6% frente al oficial en wiki1100, peor que las alternativas EXL3 e IQ2_XXS en sus respectivas porciones.
-- Dependencia de hardware y motor propietario: el rendimiento documentado corresponde a un M1 Max de 64 GB con ds4-m1; no hay datos para otras GPUs ni para motores estandar.
-- Requisitos de almacenamiento elevados: 292-445 GB de descarga y transmision continua de expertos desde SSD, lo que puede degradar la latencia con almacenamiento lento.
-- Idiomas, sesgos y riesgos de alucinacion del modelo base: no disponibles en la informacion proporcionada.
-- Licencia MIT declarada para el artefacto de cuantizacion; deben verificarse las condiciones del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1017 antes de uso comercial.
-- Artefacto experimental: la model card documenta correcciones de defectos del motor en cada revision, por lo que conviene fijar una revision concreta en produccion.
+- El repositorio no declara idiomas soportados, longitud de contexto ni numero de parametros; cualquier estimacion de coste o de ventana debe validarse con el modelo base.
+- Alucinacion y repeticiones: el modelo oficial y este build tienden a repetir una linea ya escrita dos veces cuando la peticion no fija cuantas se quieren; el build continuo una repeticion sembrada en 5 de 8 muestras, frente a 19 de 20 documentos del modelo oficial. En uso como agente lo corta el detector de bucles; una peticion con numero explicito se respeta exactamente (20 de 20 y 12 de 12).
+- La fidelidad al modelo oficial es menor en el modelo completo (KL 0,833, top-1 73,6 %) que en los expertos enrutados (KL 0,047, top-1 92,8 %); la cuantizacion es adecuada para uso agente pero no es equivalente al modelo original.
+- Rendimiento dependiente de la temperatura y del limite de potencia: bajo carga sostenida el reloj cae a 1.000-1.050 MHz, por lo que las cifras por GHz son las que deben compararse entre ejecuciones.
+- Requiere SSD rapido y 38 GiB de cache libre para el streaming de expertos; no es un unico fichero autocontenido al estilo de un GGUF convencional: agente, CLI y servidor leen ficheros de expertos distintos del mismo pack.
+- La licencia del pack es MIT, pero la del modelo base no se indica en la informacion disponible; hay que verificar los terminos de DeepSeek antes de uso comercial.
+- La version del 19 de noviembre corrige defectos de la del 8 de noviembre (ventana de atencion obsoleta en prefill de 130-144 filas, matrices de atencion a rango reducido, parametros duplicados en tool calls); el servidor conserva la configuracion y los ficheros del 8 de noviembre.
+- Un cambio en los pesos que elimine la tendencia a repetir esta pendiente y no forma parte de esta release.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ivp5/DeepSeek-V4.1-Flash-1017-ds4m1
+- Hugging Face: https://huggingface.co/ivp5/DeepSeek-V4.1-Flash-1017-ds4m1
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Motor ds4-m1: https://github.com/ivp5/ds4-m1
-- Motor ds4 original (antirez): https://github.com/antirez/ds4
+- Modelo sucesor (V4.1 Flash 1214): https://huggingface.co/ivp5/DeepSeek-V4.1-Flash-1214-ds4m1
+- Motor ds4-m1, rama 1017-hy4: https://github.com/ivp5/ds4-m1/tree/1017-hy4
+- Motor ds4 de antirez: https://github.com/antirez/ds4

@@ -2,123 +2,133 @@
 
 ## Resumen
 
-ETA0-27B-GGUF es la version cuantizada en formato GGUF del modelo OpenMOSS-Team/ETA0-27B, un modelo multimodal de 27.000 millones de parametros desarrollado por el equipo OpenETA de Shanghai Innovation Institute. Se trata de un agente encarnado (embodied agent) capaz de procesar multiples vistas de camara junto con el estado de un robot, razonar sobre el siguiente paso y emitir llamadas a herramientas estructuradas que un entorno de ejecucion interpreta para devolver observaciones. El paquete GGUF lo publica Xylolabs y cubre un rango de cuantizaciones desde Q8_0 hasta IQ1_S, pensado para ejecutarse en llama.cpp.
+ETA0-27B-GGUF es la version cuantizada en formato GGUF de ETA0-27B, un modelo multimodal de tipo image-text-to-text de 26.896 millones de parametros (~27B) desarrollado originalmente por el equipo OpenETA (Shanghai Innovation Institute) y derivado mediante fine-tuning de Qwen3.8-27B. La cuantizacion la publica Xylolabs, que distribuye un abanico de 13 ficheros desde Q8_0 hasta IQ1_S junto con un proyector multimodal (mmproj) en Q8_0 y BF16, calibrados con una matriz de importancia (imatrix) propia.
 
-El modelo base es un derivado afinado de Qwen3.8-27B con arquitectura Qwen3_5ForConditionalGeneration, contexto maximo de 262.144 tokens y pesos de prediccion multi-token (MTP) entrenados. Esta version cuantizada anade ficheros mmproj en Q8_0 y BF16 para entrada de imagen, y permite desplegar el modelo en GPU de consumo con cuantizaciones de 4 bits (Q4_K_M ocupa 16,30 GB). Es relevante ahora porque baja el coste de acceso a un agente encarnado de 27B publicando metricas de precision cuantizada frente a BF16 medidas sobre WikiText-2, chat y texto reservado.
+La relevancia de este modelo radica en que esta especializado en agentes embodied: lee varias vistas de camara y el estado del robot, razona sobre el siguiente paso y emite llamadas a herramientas estructuradas que OpenETA ejecuta para devolver observaciones. Es, por tanto, un modelo orientado a control de robots y simuladores (LIBERO, LIBERO-Pro, RoboCasa Cosmos) y no un asistente de texto generalista.
 
-La relevancia practica reside en que el autor publica una tabla completa de divergencia KL y tasa de acierto top-1 por cada nivel de cuantizacion, lo que permite elegir el compromiso tamano/precision con datos verificables y no con estimaciones genericas. La licencia Apache 2.0 y el soporte de llama.cpp con `--jinja` facilitan la integracion en entornos de produccion y en servidores con recursos limitados.
+La ficha describe tanto las especificaciones del artefacto GGUF publicado por Xylolabs como la arquitectura y los resultados declarados del checkpoint base OpenMOSS-Team/ETA0-27B, indicando con claridad aquello que no esta documentado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (modelo base de Qwen3.8-27B; procesa imagen y texto, emite llamadas a herramientas) |
-| Parametros totales | 26.895.998.464 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (maximo en la configuracion del modelo base; el contexto util depende del runtime) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, IQ3_S, IQ3_XXS, Q2_K, IQ2_XS, IQ2_XXS, IQ1_S (con imatrix) |
+| Arquitectura | Transformer multimodal (clase `Qwen3_5ForConditionalGeneration`, derivado de Qwen3.8-27B) con modulo de prediccion multi-token (MTP) entrenado |
+| Parametros totales | 26.895.998.464 (~27B) |
+| Parametros activos | no disponible (no se documenta si es MoE) |
+| Longitud de contexto | Maximo 262.144 tokens (256K) segun configuracion; el contexto usable depende del runtime y de la memoria disponible |
+| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, IQ3_S, IQ3_XXS, Q2_K, IQ2_XS, IQ2_XXS, IQ1_S (imatrix); proyector mmproj en Q8_0 y BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (mas ficheros mmproj en Q8_0 y BF16 para vision) |
+| Formato de pesos | GGUF (artefacto publicado); el checkpoint base usa 18 shards de Safetensors numerados mas `model-mtp.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal derivado de Qwen3.8-27B mediante fine-tuning. La configuracion declarada es Qwen3_5ForConditionalGeneration y requiere Transformers 5.12.1. El checkpoint original BF16 se distribuye en 18 shards safetensors numerados mas un fichero `model-mtp.safetensors` con los pesos de multi-token prediction entrenados, que deben mantenerse junto con el resto. Los pesos draft de DFlash2 y las variantes NVFP4 son artefactos separados.
+ETA0-27B es un fine-tuning de Qwen3.8-27B con configuracion `Qwen3_5ForConditionalGeneration`, orientada a generacion condicionada por imagen. El checkpoint base se distribuye en BF16 con 18 shards de Safetensors numerados y un fichero adicional `model-mtp.safetensors` que contiene los pesos entrenados de prediccion multi-token; ambos deben mantenerse juntos para cargar el modelo. La configuracion declara un contexto maximo de 262.144 tokens.
 
-El pipeline de evaluacion del modelo base emplea inferencia TP2 con DFlash2 (K=7), lo que indica decodificacion especulativa con decodificacion de borrador multi-token. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre el uso de RLHF o DPO. La cuantizacion GGUF se ha realizado con imatrix y el autor detalla la metodologia en BENCHMARKS.md, comparando cada nivel frente a BF16 en NVIDIA H200 con llama.cpp b12973 y `-ngl 99`.
+El entrenamiento especifico de ETA0-27B (numero de tokens, composicion del dataset, uso de RLHF o DPO) no esta documentado en la informacion disponible. Si se menciona el procedimiento de evaluacion: 1.640 episodios en simulacion CPU con inferencia TP2 y decodificacion especulativa DFlash2 con K=7. El repositorio publicado por Xylolabs anade cuantizacion con calibracion imatrix (`imatrix-ETA0-27B.gguf`) y una version de proyector multimodal en Q8_0 y BF16.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal: lee multiples vistas de camara y el estado del robot y razona sobre el siguiente paso.
-- Emision de llamadas a herramientas estructuradas: produce tool calls que OpenETA ejecuta y devuelve observaciones al modelo para que verifique el resultado y ajuste su siguiente accion.
-- Bucle de control multi-paso (multi-step reasoning) cerrado con observaciones del entorno.
-- Entrada de imagen y texto, con soporte de `mmproj` para codificar vision.
-- Modo conversacional (`conversational`), compatible con el chat template del checkpoint.
-- Compatibilidad con endpoints (`endpoints_compatible`) y con `llama-server --jinja`.
-- Prediccion multi-token (MTP) entrenada en el modelo base, aprovechable para decodificacion especulativa.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Razonamiento multimodal sobre varias vistas de camara combinadas con estado del robot.
+- Generacion de llamadas a herramientas estructuradas (tool calling) que un orquestador externo ejecuta antes de devolver observaciones al modelo.
+- Bucle de agentes de varios pasos: el modelo comprueba el resultado de cada accion y ajusta la siguiente.
+- Capacidades de conversacion multi-turno (tag `conversational`).
+- Comprension de imagen y texto (pipeline `image-text-to-text`).
+- Decodificacion especulativa compatible mediante pesos borrador y MTP, con soporte declarado en llama.cpp.
+- Compatibilidad con endpoints de inferencia estandar (tag `endpoints_compatible`).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Automatizacion de robotica de manipulacion en simulacion: el modelo recibe vistas de camara y estado de articulaciones y emite tool calls con acciones; el entorno LIBERO/RoboCasa las ejecuta y devuelve nuevas observaciones. Es adecuado porque el modelo base reporta un 89,75% de exito en LIBERO y 52,30% en RoboCasa Cosmos.
-- Prototipado de agentes encarnados en laboratorio: con la cuantizacion Q4_K_M (16,30 GB) se puede ejecutar en una GPU de consumo de bajo coste para iterar sobre el control loop sin reservar cluster.
-- Evaluacion en equipos con memoria limitada: las cuantizaciones IQ4_XS (14,07 GB) e IQ3_S (12,00 GB) mantienen tasa de acierto top-1 por encima del 90% en WikiText-2 y permiten probar politicas de planificacion en tarjetas de 16 GB.
-- Inferencia local en portatil o estacion de trabajo con llama.cpp: con `llama-server -m ... -ngl 99 --jinja` y `--mmproj` se levanta un endpoint compatible con OpenAI para experimentos de vision-lenguaje y control.
-- Investigacion de decodificacion especulativa: el modelo base incluye pesos MTP, de modo que permite medir el rendimiento de borradores multi-token frente a decodificacion autoregresiva estandar.
-- Integracion en pipelines de simulacion masiva: la cuantizacion Q6_K (21,77 GB) mantiene un 97,18% de top-1 en chat frente a BF16 y reduce el coste frente a los 28,60 GB de Q8_0 en campañas de miles de episodios.
+- Control de robots en simulacion: servir ETA0-27B-GGUF en llama.cpp y conectar el bucle de OpenETA para que el modelo interprete vistas de camara y estado del robot, emita la accion y valide el resultado. El formato cuantizado reduce el coste de memoria frente al BF16.
+- Evaluacion de politicas en LIBERO y LIBERO-Pro: ejecutar episodios completos con un cuantizado Q4_K_M o Q5_K_M y medir la tasa de exito declarada del checkpoint base (89,75% en LIBERO y 82,38% en LIBERO-Pro), teniendo en cuenta que los numeros son del modelo BF16.
+- Prototipado en estaciones de trabajo de gama alta: con un Q8_0 de 28,6 GB y una GPU de 48 GB o superior se puede usar el contexto maximo de 256K para trayectorias largas con muchas observaciones intermedias.
+- Despliegue en equipos con memoria limitada: las cuantizaciones IQ2_XXS (7,3 GB) o IQ3_S (12,0 GB) permiten 32K de contexto en tarjetas de 12 y 16 GB respectivamente, utiles para entornos de laboratorio donde no hay acceso a aceleradores de mayor memoria.
+- Desarrollo de agentes de manipulacion en RoboCasa Cosmos: el modelo puede gestionar tareas con horizonte largo (media de 19 min 20 s por episodio exitoso en la evaluacion del equipo) gracias a su ventana de contexto extendida.
+- Integracion en pipelines de investigacion con llama.cpp: usar `llama-server -hf Xylolabs/ETA0-27B-GGUF:Q4_K_M -ngl 99 --jinja` para exponer el modelo como servicio local compatible con herramientas de agentes, facilitando experimentos reproducibles sin dependencias de nube.
+- Analisis comparativo de cuantizaciones: aprovechar la tabla de divergencia KL y acuerdo top-1 publicada por Xylolabs para elegir el compromiso entre tamano y fidelidad segun el presupuesto de memoria del entorno.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de degeneracion cuantizada frente a BF16 (WikiText-2, chat y held-out) en llama.cpp b12973 sobre NVIDIA H200, con `-ngl 99`:
-
-| Cuantizacion | Tamano | WikiText-2 KL / top-1 | Chat KL / top-1 | Held-out KL / top-1 | KL medio | Answer check |
-|---|---:|---|---|---|---:|---|
-| Q8_0 | 28,60 GB | 0,000767 / 99,00% | 0,029965 / 98,02% | 0,000885 / 98,80% | 0,010539 | 38/40 |
-| Q6_K | 21,77 GB | 0,001712 / 98,28% | 0,050997 / 97,18% | 0,002995 / 98,21% | 0,018568 | 36/40 |
-| Q5_K_M | 19,70 GB | 0,003076 / 97,72% | 0,058843 / 96,95% | 0,005651 / 97,46% | 0,022523 | 39/40 |
-| Q4_K_M | 16,30 GB | 0,009758 / 95,37% | 0,107512 / 94,67% | 0,018343 / 95,08% | 0,045204 | 39/40 |
-| Q4_K_S | 15,25 GB | 0,012316 / 95,18% | 0,127915 / 94,06% | 0,024201 / 95,16% | 0,054811 | 39/40 |
-| IQ4_XS | 14,07 GB | 0,017091 / 94,36% | 0,158258 / 93,40% | 0,031674 / 94,16% | 0,069008 | 40/40 |
-| Q3_K_M | 12,94 GB | 0,035436 / 91,50% | 0,203889 / 91,44% | 0,063045 / 91,72% | 0,100790 | 38/40 |
-| IQ3_S | 12,00 GB | 0,047791 / 90,30% | 0,325821 / 89,18% | 0,083048 / 90,03% | 0,152220 | 36/40 |
-| IQ3_XXS | 11,47 GB | 0,068247 / 88,56% | 0,426601 / 86,51% | 0,113606 / 88,55% | 0,202818 | 37/40 |
-| Q2_K | 9,68 GB | 0,110507 / 85,18% | 0,444262 / 85,04% | 0,180393 / 84,82% | 0,245054 | 38/40 |
-| IQ2_XS | 9,52 GB | 0,172757 / 82,22% | 0,818224 / 78,37% | 0,261935 / 81,54% | 0,417639 | 38/40 |
-| IQ2_XXS | 7,34 GB | 0,284173 / 76,45% | 0,776469 / 76,37% | 0,410765 / 75,25% | 0,490469 | 38/40 |
-| IQ1_S | 6,23 GB | 0,658222 / 65,27% | 1,296433 / 65,83% | 0,756456 / 66,25% | 0,903704 | 30/40 |
-
-Los niveles por debajo de 4,5 bpw estan marcados por el autor como destinados a configuraciones con memoria limitada.
-
-Resultados de simulacion del modelo base (BF16) con CPU simulation y TP2 con DFlash2 (K=7):
+Resultados de simulacion del checkpoint base OpenMOSS-Team/ETA0-27B (1.640 episodios, inferencia TP2 con DFlash2 K=7):
 
 | Benchmark | Episodios exitosos / validos | Tasa de exito | Tiempo medio por episodio exitoso |
 |---|---:|---:|---:|
 | LIBERO | 359 / 400 | 89,75% | 6 min 13 s |
 | LIBERO-Pro | 823 / 999 | 82,38% | 8 min 01 s |
 | RoboCasa Cosmos | 125 / 239 | 52,30% | 19 min 20 s |
-| Overall | 1.307 / 1.638 | 79,79% | no disponible |
+| Global | 1.307 / 1.638 | 79,79% | no disponible |
 
-Desglose en LIBERO: 100/100 en Spatial, 98/100 en Object, 96/100 en Goal y 65/100 en LIBERO-10. Los timeouts se contabilizan como fallo y se excluyeron dos fallos de compresion de contexto clasificados como errores de infraestructura.
+Desglose de LIBERO: 100/100 en Spatial, 98/100 en Object, 96/100 en Goal y 65/100 en LIBERO-10.
 
-No se han publicado resultados de benchmarks para esta version cuantizada en tareas de simulacion ni comparaciones con modelos de la misma categoria.
+Fidelidad de las cuantizaciones GGUF frente a BF16 (medida en NVIDIA H200 con llama.cpp b12973, `-ngl 99`):
+
+| Cuantizacion | Tamano | KL WikiText-2 | top-1 | KL chat | top-1 | KL held-out | top-1 | KL medio |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Q8_0 | 28,60 GB | 0,000767 | 99,00% | 0,029965 | 98,02% | 0,000885 | 98,80% | 0,010539 |
+| Q6_K | 21,77 GB | 0,001712 | 98,28% | 0,050997 | 97,18% | 0,002995 | 98,21% | 0,018568 |
+| Q5_K_M | 19,70 GB | 0,003076 | 97,72% | 0,058843 | 96,95% | 0,005651 | 97,46% | 0,022523 |
+| Q4_K_M | 16,30 GB | 0,009758 | 95,37% | 0,107512 | 94,67% | 0,018343 | 95,08% | 0,045204 |
+| Q4_K_S | 15,25 GB | 0,012316 | 95,18% | 0,127915 | 94,06% | 0,024201 | 95,16% | 0,054811 |
+| IQ4_XS | 14,07 GB | 0,017091 | 94,36% | 0,158258 | 93,40% | 0,031674 | 94,16% | 0,069008 |
+| Q3_K_M | 12,94 GB | 0,035436 | 91,50% | 0,203889 | 91,44% | 0,063045 | 91,72% | 0,100790 |
+| IQ3_S | 12,00 GB | 0,047791 | 90,30% | 0,325821 | 89,18% | 0,083048 | 90,03% | 0,152220 |
+| IQ3_XXS | 11,47 GB | 0,068247 | 88,56% | 0,426601 | 86,51% | 0,113606 | 88,55% | 0,202818 |
+| Q2_K | 9,68 GB | 0,110507 | 85,18% | 0,444262 | 85,04% | 0,180393 | 84,82% | 0,245054 |
+| IQ2_XS | 9,52 GB | 0,172757 | 82,22% | 0,818224 | 78,37% | 0,261935 | 81,54% | 0,417639 |
+| IQ2_XXS | 7,34 GB | 0,284173 | 76,45% | 0,776469 | 76,37% | 0,410765 | 75,25% | 0,490469 |
+| IQ1_S | 6,23 GB | 0,658222 | 65,27% | 1,296433 | 65,83% | 0,756456 | 66,25% | 0,903704 |
+
+Las cuantizaciones por debajo de 4,5 bits por peso (marcadas con asterisco en la model card) estan pensadas para entornos con memoria limitada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia, segun tamano del fichero GGUF: desde 6,23 GB (IQ1_S) hasta 28,60 GB (Q8_0), mas la memoria adicional del contexto KV y del `mmproj` (Q8_0 o BF16).
-- GPU recomendadas por modelo: el autor reporta mediciones en NVIDIA H200 con `-ngl 99`. Para Q8_0/Q6_K conviene una GPU con 32 GB o superiores (A100 40/80 GB, H100, H200). Para Q4_K_M (16,30 GB) y cuantizaciones inferiores caben en tarjetas de 24 GB como RTX 4090, RTX 3090 o A10G, siempre dejando margen para el KV cache.
-- Cabe en GPU de consumo: si, en RTX 4090 o RTX 3090 para cuantizaciones de 4 bits o menores (Q4_K_M, IQ4_XS, Q3_K_M, IQ3_S). Las cuantizaciones de 2 bits (IQ2_XXS, 7,34 GB; IQ1_S, 6,23 GB) pueden caber en tarjetas de 12-16 GB, a costa de una caida notable de precision.
-- Opciones de despliegue: llama.cpp (build b12973 o posterior) con `llama-server -m ETA0-27B-Q4_K_M.gguf -ngl 99 --jinja` y `--mmproj` para vision; integracion compatible con endpoints y el repositorio OpenETA para el bucle de control. No se mencionan otras opciones de despliegue (vLLM, Ollama, TGI) para la version GGUF.
-- Latencia y throughput estimados: no disponibles para la cuantizacion GGUF. Los tiempos por episodio del modelo base (6-19 minutos) incluyen simulacion CPU e inferencia y no son extrapolables a esta variante.
+- Memoria recomendada por Xylolabs (fichero de menor KL medio que cabe con su cache KV, el proyector de imagen y 1 GB de buffers):
+
+| Memoria | Fichero | Contexto |
+|---|---|---:|
+| 12 GB | IQ2_XXS (7,3 GB) | 32K |
+| 16 GB | IQ3_S (12,0 GB) | 32K |
+| 24 GB | Q5_K_M (19,7 GB) | 32K |
+| 32 GB | Q6_K (21,8 GB) | 128K |
+| 48 GB o mas | Q8_0 (28,6 GB) | 256K |
+
+- GPU consumer: las configuraciones de 12, 16, 24 y 32 GB entran en tarjetas de gama consumer con esa VRAM (por ejemplo, 24 GB en una RTX 4090 con Q5_K_M a 32K). Para 48 GB o mas hace falta hardware de gama profesional o datacenter.
+- GPU recomendadas: los datos de fidelidad se midieron en NVIDIA H200; el equipo del modelo base uso inferencia TP2. Para BF16 completo se necesita bastante mas memoria que para los GGUF.
+- Despliegue: llama.cpp (build b12973 o posterior), con `llama-server` para texto y `llama-mtmd-cli` para entrada de imagen. vLLM, Ollama o TGI no aparecen mencionados en la informacion disponible para este artefacto.
+- Latencia y throughput: no se publican cifras de latencia ni de tokens por segundo. El tiempo medio por episodio de simulacion (6 min 13 s en LIBERO, 19 min 20 s en RoboCasa Cosmos) incluye simulacion e inferencia con DFlash2 y TP2, no es una medida directa del modelo cuantizado.
 
 ## Comparativa con modelos similares
 
-No hay datos comparativos publicados en la informacion disponible. El autor solo compara cada cuantizacion GGUF con el BF16 de origen, y no con otros modelos de la misma categoria (modelos de agentes encarnados o modelos multimodales de 27B).
-
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ETA0-27B-GGUF | 26.895.998.464 | 262.144 tokens | Simulacion: 79,79% global, LIBERO 89,75%, LIBERO-Pro 82,38%, RoboCasa Cosmos 52,30% (valores del modelo base) | Apache 2.0 | GGUF en Xylolabs; base en OpenMOSS-Team |
-| Modelos comparables de 27B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ETA0-27B-GGUF (Xylolabs) | 26,9B | Hasta 262.144 tokens (256K) | Agente embodied multimodal con tool calling | Apache 2.0 | GGUF en Hugging Face |
+| OpenMOSS-Team/ETA0-27B | 26,9B | 262.144 tokens | Mismo modelo en BF16, 19 ficheros | Apache 2.0 | Safetensors en Hugging Face |
+| Qwen3.8-27B (modelo precursor) | no disponible en la informacion | no disponible | LLM generalista | no disponible | no disponible |
+| Otros agentes embodied de ~27B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada, por lo que no se ofrece una tabla de rendimiento cruzado.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no hay caracterizacion especifica; al emitir tool calls, los errores de formato o de accion pueden propagarse al entorno de ejecucion.
-- Limitaciones de contexto: el maximo es 262.144 tokens, pero el contexto util depende del runtime; el autor reporta dos fallos de compresion de contexto en evaluacion base.
-- Cuantizacion: las variantes por debajo de 4,5 bpw degradan la precision de forma pronunciada; IQ1_S cae a un 65,27% de top-1 en WikiText-2 y 30/40 en answer check. Las cifras de simulacion son del checkpoint BF16 y no establecen tasas de exito para variantes cuantizadas ni para robots fisicos.
-- Idiomas: la cobertura linguistica no esta documentada.
-- Licencia: Apache 2.0, sin restriccion comercial explicita, pero se recomienda revisar el LICENSE del repositorio y las condiciones del modelo base.
-- Produccion: el modelo GGUF depende de llama.cpp b12973 o superior y de `--jinja`; los ficheros `mmproj` son necesarios para entrada de imagen y el repositorio ocupa 186,5 GB en total por incluir todas las cuantizaciones.
-- Entrenamiento: no se dispone de informacion sobre dataset, numero de tokens ni proceso de alineacion (RLHF/DPO).
+- Los resultados de simulacion (79,79% global) corresponden al checkpoint BF16 bajo la configuracion de evaluacion del equipo; la model card advierte explicitamente de que no establecen tasas de exito para robots fisicos ni para variantes cuantizadas.
+- Las cuantizaciones por debajo de 4,5 bpw degradan la fidelidad de forma notable: IQ1_S cae a un 65-66% de acuerdo top-1 y un KL medio de 0,90, lo que puede comprometer tareas de control que requieren decisiones precisas.
+- El contexto usable depende del runtime y de la memoria disponible; el maximo de 256K rara vez sera alcanzable en configuraciones de menos de 48 GB.
+- El consumo del modelo esta ligado a un bucle externo (OpenETA); sin el entorno que ejecuta las llamadas y devuelve observaciones, la utilidad del modelo se reduce drasticamente.
+- Los idiomas soportados no estan documentados, por lo que no se puede garantizar un comportamiento multilingue.
+- Licencia Apache 2.0: permisiva para uso comercial, pero la model card recuerda que los pesos provienen de OpenMOSS-Team/ETA0-27B, cuyas condiciones de uso y avisos deben respetarse.
+- Riesgo de alucinacion: no se han publicado evaluaciones de tendencia a alucinar; en un contexto de control robotico, una llamada a herramienta mal formada o alucinada puede traducirse en acciones invalidas.
+- No hay informacion sobre sesgos del modelo.
+- Se excluyeron del computo dos fallos de compresion de contexto clasificados como errores de infraestructura, lo que introduce una pequena incertidumbre en las metricas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/ETA0-27B-GGUF
+- Modelo cuantizado: https://huggingface.co/Xylolabs/ETA0-27B-GGUF
 - Modelo base: https://huggingface.co/OpenMOSS-Team/ETA0-27B
-- Coleccion OpenETA: https://huggingface.co/collections/OpenMOSS-Team/openeta
-- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/eta0-27b-gguf/
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Codigo OpenETA: https://github.com/OpenMOSS/OpenETA
+- Repositorio OpenETA (codigo del bucle de control): https://github.com/OpenMOSS/OpenETA
 - Proyecto y demos: https://openmoss.ai/OpenETA/
-- Benchmark completo de cuantizaciones: ./BENCHMARKS.md (en el repositorio)
-- Licencia: ./LICENSE (en el repositorio)
+- Coleccion del modelo: https://huggingface.co/collections/OpenMOSS-Team/openeta
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/eta0-27b-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Tabla completa de benchmarks del GGUF: https://huggingface.co/Xylolabs/ETA0-27B-GGUF/blob/main/BENCHMARKS.md
+- Matriz de calibracion: https://huggingface.co/Xylolabs/ETA0-27B-GGUF/blob/main/imatrix-ETA0-27B.gguf

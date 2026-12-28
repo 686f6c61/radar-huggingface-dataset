@@ -2,98 +2,104 @@
 
 ## Resumen
 
-LANTERN v1.0.0 es un conjunto de controladores enteros de muy bajo consumo (del orden de cientos de bytes) publicados por Kai9987kai para estudiar aprendizaje por refuerzo e imitación en entornos parcialmente observables con observaciones sintéticas. No es un modelo de lenguaje: es un artefacto de investigación orientado a tareas de control secuencial, empaquetado en ficheros `.bin` con cabecera LNT1 y coeficientes en bytes con signo, acompañado de un runtime en C99, un módulo WebAssembly y un lector de referencia en Python.
+LANTERN 2 (SONAPSE-SUPERMIX-LANTERN) es un conjunto de controladores de política de muy bajo tamaño desarrollados por Kai9987kai para estudiar el aprendizaje por refuerzo y la imitación bajo observabilidad parcial. No es un modelo de lenguaje: cada política lee 8 bytes públicos por tick y emite una decisión discreta (esperar, negativo o positivo), operando en entornos sintéticos definidos por el propio autor.
 
-El paquete evalúa 18 variantes (brazos) sobre cinco ajustes (113, 227, 331, 449 y 557), cada uno entrenado con 512 episodios sintéticos con un profesor de tipo latch basado solo en observaciones. La arquitectura es una mezcla de controladores ligeros: lineales con cuentas con fuga y eventos recientes (B5, referencia seleccionada en validación), un controlador Elman (B3), ocho unidades ternarias (B4 y B4p), FIFO (C0) y un controlador experimental de tres ranuras (C1).
+El paquete incluye 13 diseños (entre ellos P4 para capacidad de memoria, ECHO para crédito diferido y RULE/MUTE como controles) y cinco ajustes (fits 113, 227, 331, 449 y 557) empaquetados en un formato binario propietario LNT2, con lectores en Python, C99 y WebAssembly. Los tamaños son extremos: 421 bytes de datos nativos medidos para ECHO y 409 bytes para RULE, con 12 bytes de estado persistente.
 
-Su relevancia no está en el rendimiento bruto, sino en la reproducibilidad y en el resultado negativo que documenta: la hipótesis de transferencia no se sostiene. En dos mecanismos sintéticos retenidos, LANTERN obtuvo 62,55 % frente al 84,61 % del baseline de resumen seleccionado en validación, y en confirmación fresca 63,53 % frente a 86,10 %. Los ficheros compactos no son tensores de PyTorch ni pesos para llama.cpp, y toda la ejecución se realizó en un único dispositivo físico.
+Su relevancia es de investigación reproducible: el repositorio incluye protocolo pre-ajuste, congelación del modelo, análisis de fiabilidad y un laboratorio offline, con resultados internos que documentan ganancias de 13,57 y 10,69 puntos porcentuales al empaquetar cuatro registros en 12 bytes. No se ha realizado validación conductual externa.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de controladores enteros: lineal con cuentas con fuga y eventos recientes (B5), Elman (B3), unidades ternarias (B4/B4p), FIFO (C0) y controlador de tres ranuras (C1) |
-| Parametros totales | No disponible en términos de parámetros neuronales; el modelo C1 ocupa 70 bytes más 12 bytes de estado (B5 emplea 575 bytes en la compilación nativa medida) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible; el estado interno de C1 se limita a 12 bytes y el límite de memoria del modelo es de 6.144 bytes |
-| Tipos de cuantizacion | Cuantización entera nativa: coeficientes en bytes con signo y unidades ternarias en B4/B4p |
+| Arquitectura | Controlador de política en formato binario LNT2 (lectura de 8 bytes públicos por tick, decisión de 3 acciones); no es un transformer ni un modelo de lenguaje |
+| Parámetros totales | No aplica en el sentido habitual; 421 bytes de datos nativos medidos para ECHO y 409 bytes para RULE (incluye pila, modelo, estado, constantes y E/S) |
+| Parámetros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica; estado persistente de 12 bytes en ECHO; ventana de observación de 8 bytes por tick |
+| Tipos de cuantización | No disponible; representación entera de precisión fija (formato LNT2) |
 | Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | `.bin` con cabecera LNT1 y coeficientes enteros; incompatibles con safetensors, GGUF y PyTorch |
+| Formato de pesos | LNT2 (formato binario propio del proyecto; lectores en Python, C99 y WebAssembly) |
 
 ## Arquitectura y entrenamiento
 
-LANTERN agrupa 18 brazos por cada uno de cinco ajustes (113, 227, 331, 449 y 557). Cada ajuste se entrenó con 512 episodios sintéticos generados con un profesor latch que solo observa el entorno. Los brazos cubren enfoques distintos: B3 es un controlador Elman con recurrencia simple; B4 y B4p usan ocho unidades ternarias; C0 implementa una cola FIFO; B5 mantiene cuatro cuentas con fuga y dos eventos recientes; y C1 es un controlador experimental de tres ranuras con un modelo de 70 bytes y 12 bytes de estado. El paquete incluye además controles aleatorios y codificados a mano.
+LANTERN 2 no utiliza una arquitectura de red neuronal convencional documentada en la información disponible. El proyecto compara "controladores enteros pequeños" (small integer controllers) bajo observabilidad parcial, con 13 diseños evaluados en cinco ajustes. Cada controlador consume 8 bytes públicos por tick y elige entre tres códigos de acción: 0 (esperar), 1 (negativo) y 2 (positivo). Los modelos se almacenan en el formato binario LNT2 y se acompañan de un fichero JSON por ajuste con información de ajuste en coma flotante y el digest del flujo público.
 
-La implementación es radicalmente compacta: C1 suma 70 bytes de modelo, 12 de estado, 632 bytes de reserva de pila, 36 de constantes y 17 de entrada/salida, para un total de 767 bytes dentro del límite de 6.144 bytes (el límite excluye el código del programa y el simulador). El módulo WebAssembly dispone de una memoria lineal fija de 128 KiB. Los ficheros `.bin` se leen mediante el lector Python incluido o el runtime C99, con una especificación entera documentada en `RUNTIME.md`.
+El entrenamiento combina aprendizaje por refuerzo e imitación sobre datos sintéticos; no hay pesos externos ni observaciones humanas. El protocolo pre-ajuste, la congelación del modelo (commit `116d0634fcc1`) y el análisis de fiabilidad están versionados en el repositorio. Los resultados internos muestran que empaquetar cuatro registros en los mismos 12 bytes mejora el éxito en 13,57 y 10,69 puntos porcentuales frente a tres registros, y que ECHO supera al control RULE seleccionado en validación en 2,01 y 2,51 puntos; sin embargo, ECHO pierde 4,31 puntos frente a RULE durante ráfagas correlacionadas de sensores. La versión 1 clásica (90 ficheros LNT1) mantiene B5 como referencia tras el fallo de la hipótesis de transferencia original.
 
 ## Capacidades
 
-- Control secuencial en entornos parcialmente observables con marcos públicos de 8 bytes por tick.
-- Razonamiento con estado limitado: cuentas con fuga, eventos recientes, ranuras de memoria y colas FIFO.
-- Aprendizaje por imitación a partir de un profesor latch de solo observación.
-- Ejecución determinista y verificable en C99 y WebAssembly, con memoria lineal acotada.
-- Lectura de pesos mediante lector Python de referencia (`lantern.model.Policy`) y `lantern.abi.frame`.
-- Reproducción completa de los experimentos con `reproduce.py` y paquetes con suma de verificación.
-- No soporta generación de texto, código, matemáticas simbólicas, visión, audio, tool calling, agentes ni capacidades multilingües.
+- Toma de decisiones discretas a partir de 8 bytes de observación pública por tick.
+- Memoria persistente limitada (12 bytes de estado en el diseño ECHO).
+- Aprendizaje de crédito diferido (delayed credit) en entornos con retroalimentación retrasada.
+- Controles de referencia explícitos (RULE y MUTE) para aislar el efecto de los mecanismos aprendidos.
+- Ejecución en C99 nativo y en WebAssembly (runtime con 128 KiB de memoria lineal separada).
+- Lectura de modelos mediante API de Python (`lantern2.model.Policy`, `lantern2.abi.frame`).
+- Laboratorio offline reproducible con pruebas (`python -m lantern2 smoke`, `python -m lantern2 full --workers 3`).
+- No dispone de generación de texto, razonamiento lingüístico, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Investigación en replicación de resultados: el paquete permite reproducir los cinco ajustes y las 18 variantes con `reproduce.py smoke` y `reproduce.py case`, lo que resulta adecuado para estudios de reproducibilidad en entornos controlados.
-- Estudio de transferencia y generalización: los paneles retenidos y la comparación contra el baseline de resumen (62,55 % frente a 84,61 %) sirven para analizar cuándo un controlador compacto no transfiere a mecanismos nuevos.
-- Análisis de memoria y presupuesto de estado: comparar B5 (575 bytes) frente a C1 (767 bytes con pila y constantes) es útil para investigar controladores con presupuesto de bytes y latencia de tick acotados.
-- Validación de controladores enteros en entornos embebidos: la combinación de C99, binutils y WebAssembly permite integrar los `.bin` en simuladores o firmware experimental.
-- Docencia de aprendizaje por refuerzo parcialmente observable: el ejemplo del marco de 8 bytes (cue negativo seguido de una petición de decisión retardada) sirve como caso práctico de memoria a corto plazo.
-- Auditoría de procedencia y protocolos de congelación: el protocolo pre-ajuste y el manifiesto `freeze.json` permiten verificar que no se usaron pesos externos ni observaciones de usuarios.
+- Estudio de capacidad de memoria en agentes con observación parcial: comparar P4 frente a controles con los mismos 8 bytes de entrada y 12 bytes de estado para medir cuánta memoria aporta cada diseño.
+- Investigación de crédito diferido: usar ECHO junto con RULE y MUTE para aislar el efecto del aprendizaje de retroalimentación retrasada frente a heurísticas fijas.
+- Experimentación educativa en TinyML: los modelos de ~400 bytes y los lectores en C99 y WebAssembly permiten ejecutar controladores en microcontroladores o en el navegador sin instalación (versión HTML autónoma).
+- Reproducción de resultados científicos: el ZIP completo con protocolo, código de entrenamiento, lotes de puntuación, recibos y pruebas permite verificar cada cifra publicada.
+- Integración en simulaciones sintéticas propias: la API de Python (`Policy`, `frame`) permite sustituir controladores en entornos con observaciones de 8 bytes y recompensas retrasadas.
+- Evaluación de robustez ante ruido correlacionado: emplear el resultado de ECHO (-4,31 puntos frente a RULE en ráfagas de sensores) como caso de prueba para estudiar degradación por correlación de entradas.
+- Docencia sobre formatos binarios y runtimes mínimos: el formato LNT2 y el contrato de runtime (`v2/RUNTIME.md`) sirven como ejemplo didáctico de serialización y ejecución restringida.
 
 ## Benchmarks y rendimiento
 
-| Evaluación | LANTERN | Baseline de resumen seleccionado en validación |
-|---|---|---|
-| Dos mecanismos sintéticos retenidos | 62,55 % | 84,61 % |
-| Confirmación fresca | 63,53 % | 86,10 % |
-| Panel limpio totalmente observable | Preservado | Preservado |
+No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos cuantitativos son internos y sintéticos:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La evaluación re-muestreó tareas y ajustes con un nivel de familia separado para las estimaciones macro y solo se probaron dos familias retenidas.
+| Comparación | Diferencia observada |
+|---|---|
+| Empaquetado de 4 registros vs. 3 registros (12 bytes, 4 claves activas) | +13,57 y +10,69 puntos porcentuales de éxito |
+| ECHO vs. RULE (seleccionado en validación) | +2,01 y +2,51 puntos; el primer margen supera el umbral de 2 puntos por 7 éxitos |
+| ECHO vs. RULE con ráfagas correlacionadas de sensores | -4,31 puntos para ECHO |
+
+Estos resultados cubren dos mecanismos nombrados y cinco ajustes, y no han recibido validación conductual externa.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; los controladores ocupan entre 70 y 575 bytes, con un límite de modelo de 6.144 bytes y una memoria lineal WebAssembly fija de 128 KiB.
-- GPU recomendadas: no aplica; toda la ejecución se realizó en un único dispositivo físico sin aceleración descrita.
-- Ejecución en GPU de consumo: no aplica ni es necesaria.
-- Despliegue: runtime C99 con GCC y binutils, módulo WebAssembly con Node, y lector de referencia en Python 3.12.
+- VRAM estimada para inferencia: no aplica (modelos de ~400 bytes y estado de 12 bytes; el runtime WebAssembly reserva 128 KiB de memoria lineal).
+- GPU recomendadas: no se requiere GPU; la inferencia es totalmente CPU y apta para entornos embebidos.
+- Cabe en cualquier GPU de consumo y en microcontroladores TinyML; no hay requisito mínimo de VRAM.
+- Opciones de despliegue: Python 3.12 con el paquete `lantern2`, biblioteca C99 con GCC y binutils, runtime WebAssembly con Node 24 y versión HTML autónoma para navegador.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LANTERN v1.0.0 | Controladores enteros para RL/imitation con observación parcial | 70–575 bytes por controlador | MIT | Hugging Face y GitHub con réplica exacta |
-| B5 (incluido en el paquete) | Controlador lineal con fugas y eventos recientes | 575 bytes | MIT | Incluido como referencia seleccionada en validación |
-| C1 (incluido en el paquete) | Controlador de tres ranuras | 767 bytes totales (70 de modelo) | MIT | Incluido como variante experimental |
-| Modelos de lenguaje comparables | No disponible | No disponible | No disponible | No disponible |
-
-No se conocen alternativas públicas de la misma categoría en la información disponible.
+No disponible. El proyecto es un estudio sintético de controladores enteros bajo observabilidad parcial y la información no incluye modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La hipótesis de transferencia no se sostiene: el rendimiento cae del 84,61–86,10 % del baseline al 62,55–63,53 % en mecanismos retenidos.
-- Solo se probaron dos familias retenidas y los paneles congelados de evaluación ya están consumidos, por lo que no se puede reutilizar la misma evaluación.
-- C1 a veces expulsa el objeto necesario para recordar un comando previo, lo que indica pérdida de información en el estado de 12 bytes.
-- Las tareas simuladas son cortas y no validan control en el mundo real.
-- No hay replicación conductual independiente; el autor la deja explícitamente abierta.
-- Los `.bin` no son compatibles con cargadores estándar de PyTorch, safetensors, GGUF ni llama.cpp.
-- El límite de 6.144 bytes excluye el código del programa y el simulador, por lo que el presupuesto real de despliegue es mayor.
-- La licencia MIT permite uso comercial, pero no existe documentación de sesgo ni de alucinación aplicable a este tipo de artefacto.
+- Validación exclusivamente interna y sintética: no se ha realizado validación conductual externa.
+- Los resultados proceden de dos mecanismos nombrados y cinco ajustes, lo que limita la generalización estadística.
+- ECHO pierde 4,31 puntos frente a RULE en escenarios con ráfagas correlacionadas de sensores, mostrando sensibilidad a correlación de entradas.
+- La hipótesis de transferencia de la versión 1 falló; B5 sigue siendo la referencia clásica.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no aplica en el sentido habitual, al no ser un modelo generativo de lenguaje, pero las políticas pueden producir decisiones erróneas en distribuciones no vistas.
+- Restricciones de licencia: MIT para software, resultados sintéticos y controladores originales; se permite uso comercial con atribución y aviso de licencia, aunque los autores no ofrecen garantías.
+- El formato LNT2 es propietario y requiere los lectores incluidos; no hay soporte en ecosistemas estándar como GGUF o safetensors.
+- El repositorio ocupa 0,0 GB y tiene 0 descargas, por lo que el soporte de la comunidad es nulo en el momento de la consulta.
+- El ZIP completo y la versión HTML se distribuyen por versiones etiquetadas; conviene verificar el SHA-256 antes de extraer.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Kai9987kai/SONAPSE-SUPERMIX-LANTERN
-- Dataset: https://huggingface.co/datasets/Kai9987kai/SONAPSE-SUPERMIX-LANTERN
-- Demo en Spaces: https://huggingface.co/spaces/Kai9987kai/SONAPSE-SUPERMIX-LANTERN
-- Release v1.0.0 con el paquete de reproducción: https://github.com/kai9987kai/SONAPSE-SUPERMIX-LANTERN/releases/tag/v1.0.0
-- Informe completo (CLAIMS.md): https://github.com/kai9987kai/SONAPSE-SUPERMIX-LANTERN/blob/v1.0.0/CLAIMS.md
-- Protocolo pre-ajuste: https://github.com/kai9987kai/SONAPSE-SUPERMIX-LANTERN/blob/v1.0.0/PROTOCOL.md
-- Manifiesto de congelación: https://github.com/kai9987kai/SONAPSE-SUPERMIX-LANTERN/blob/v1.0.0/manifests/freeze.json
-- Revisión de código fuente: https://github.com/kai9987kai/SONAPSE-SUPERMIX-LANTERN/tree/7dcc5c18b1aa2abe5f643ab247ca7e52cdecec5c
-- Paquete ZIP completo: https://huggingface.co/Kai9987kai/SONAPSE-SUPERMIX-LANTERN/resolve/v1.0.0/LANTERN-v1-7dcc5c18.zip
+- Hugging Face (modelo): https://huggingface.co/Kai9987kai/SONAPSE-SUPERMIX-LANTERN
+- Space (workbench en vivo): https://huggingface.co/spaces/Kai9987kai/SONAPSE-SUPERMIX-LANTERN
+- Dataset de evaluación: https://huggingface.co/datasets/Kai9987kai/SONAPSE-SUPERMIX-LANTERN
+- Estudio y límites (RESULTS.md): https://github.com/kai9987kai/SONAPSE-SUPERMIX-LANTERN/blob/v2.0.0/v2/RESULTS.md
+- Release en GitHub: https://github.com/kai9987kai/SONAPSE-SUPERMIX-LANTERN/releases/tag/v2.0.0
+- Release en GitLab: https://gitlab.com/kai9987kai/SONAPSE-SUPERMIX-LANTERN/-/releases/v2.0.0
+- ZIP reproducible: https://huggingface.co/Kai9987kai/SONAPSE-SUPERMIX-LANTERN/resolve/v2.0.0/LANTERN-v2-116d0634fc.zip
+- SHA-256 del ZIP: https://huggingface.co/Kai9987kai/SONAPSE-SUPERMIX-LANTERN/resolve/v2.0.0/LANTERN-v2-116d0634fc.zip.sha256
+- HTML autónomo: https://huggingface.co/Kai9987kai/SONAPSE-SUPERMIX-LANTERN/resolve/v2.0.0/LANTERN-v2-116d0634fc.html
+- Replays: https://huggingface.co/Kai9987kai/SONAPSE-SUPERMIX-LANTERN/resolve/v2.0.0/LANTERN-v2-116d0634fc-replays.zip
+- Contrato de runtime: https://github.com/kai9987kai/SONAPSE-SUPERMIX-LANTERN/blob/v2.0.0/v2/RUNTIME.md
+- Protocolo pre-ajuste: https://github.com/kai9987kai/SONAPSE-SUPERMIX-LANTERN/blob/v2.0.0/v2/PROTOCOL.md
+- Congelación del modelo: https://github.com/kai9987kai/SONAPSE-SUPERMIX-LANTERN/blob/v2.0.0/v2/freeze.json
+- Análisis de fiabilidad: https://github.com/kai9987kai/SONAPSE-SUPERMIX-LANTERN/blob/v2.0.0/v2/RELIABILITY.md
+- Código fuente (commit): https://github.com/kai9987kai/SONAPSE-SUPERMIX-LANTERN/tree/116d0634fcc1e55460bf88f5fee9a4619e372ebd
+- Versión 1 clásica: https://huggingface.co/Kai9987kai/SONAPSE-SUPERMIX-LANTERN/tree/v1.0.0

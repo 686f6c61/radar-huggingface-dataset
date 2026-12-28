@@ -2,124 +2,138 @@
 
 ## Resumen
 
-Pine-1-GGUF es la version cuantizada en formato GGUF de Pine-1, un modelo multimodal de tipo Mixture-of-Experts desarrollado por Xylolabs a partir de Qwen4-35B-A3B. El modelo esta orientado a razonamiento, generacion de codigo y coreano, admite entrada de imagenes y texto (pipeline image-text-to-text) y declara una ventana de contexto de 1 millon de tokens. El repositorio GGUF esta preparado para ejecutarse con llama.cpp e incluye la cabeza MTP (multi-token prediction) para decodificacion especulativa.
+Pine-1-GGUF es la distribucion cuantizada en formato GGUF del modelo multimodal Pine-1, desarrollado por Xylolabs. Se trata de un modelo de mezcla de expertos (MoE) de 35B de parametros totales con 3B activos (nomenclatura 35B-A3B), derivado del Qwen4-35B-A3B de Qwen mediante entrenamiento adicional orientado a razonamiento, codigo y coreano. Lee imagenes, dispone de 1M tokens de contexto y una cabeza MTP (multi-token prediction) nativa pensada para decodificacion especulativa en llama.cpp.
 
-La relevancia de esta publicacion radica en que permite ejecutar localmente un modelo MoE de gran tamano (56.376.690.560 parametros totales segun los metadatos del Hub) en configuraciones de consumo, con cuantizaciones Q4_K_M de 35,72 GB y un requisito estimado de VRAM de unos 24,2 GB usando `--lazy-mode auto`, que lee desde disco una tabla n-gram de 20B de parametros bajo demanda. La licencia Apache-2.0 y la compatibilidad con endpoints OpenAI facilitan su integracion en produccion.
+La relevancia de esta release reside en que expone la capacidad multimodal del modelo base en un formato ejecutable con llama.cpp y Ollama, con cuantizaciones calibradas via imatrix y evaluadas frente al BF16 original con metricas de divergencia KL. El repo acumula 6138 descargas desde su publicacion el 19 de diciembre de 2026, con un tamano total de 104.7 GB y pesos completos de 56.376.690.560 parametros con los metadatos del Hub.
+
+El modelo esta orientado a cargas de trabajo de agentes, function calling, razonamiento matematico y procesamiento de imagenes, con especial enfasis en el idioma coreano y control de mezcla linguistica en respuestas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) derivada de Qwen4-35B-A3B; head MTP nativa; multimodal imagen-texto |
-| Parametros totales | 56.376.690.560 (metadatos del Hub; la model card describe el modelo base como 35B-A3B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 1M tokens (segun la model card del modelo base) |
-| Tipos de cuantizacion | Q4_K_M (35,72 GB), Q8_0 en 2 partes (59,99 GB); mmproj en Q8_0 (0,61 GB) y BF16 (0,90 GB); MTP head en Q4_K_M (1,27 GB), Q8_0 (2,01 GB) y BF16 (3,76 GB); fichero imatrix (0,39 GB) |
-| Idiomas soportados | no disponible (la model card menciona coreano e ingles en benchmarks) |
-| Licencia | Apache-2.0, Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc. |
-| Formato de pesos | GGUF (safetensors disponible en el modelo base Xylolabs/Pine-1) |
+| Arquitectura | MoE (mezcla de expertos), nomenclatura 35B-A3B, con cabeza MTP nativa; proyector de vision para entrada de imagen |
+| Parametros totales | 35B segun la model card; 56.376.690.560 en metadatos de pesos completos del Hub (incluye proyector y cabeza MTP) |
+| Parametros activos | 3B (A3B) |
+| Longitud de contexto | 1M tokens en el modelo base; 256K practicos en perfiles de 32 GB y 48 GB+ segun la tabla de hardware de la card |
+| Tipos de cuantizacion | Q8_0, Q4_K_M, Q8_0/BF16 para proyector de vision, Q4_K_M/Q8_0/BF16 para cabeza MTP |
+| Idiomas soportados | Coreano e ingles documentados en benchmarks; multilingue segun el modelo base (no detallado) |
+| Licencia | Apache-2.0 (Copyright 2026 Jiyong Youn (hletrd), Xylolabs Inc.) |
+| Formato de pesos | GGUF para llama.cpp (archivos mmproj y mtp separados) |
 
 ## Arquitectura y entrenamiento
 
-Pine-1 es un modelo MoE entrenado por Xylolabs a partir de Qwen4-35B-A3B, orientado a razonamiento, codigo y coreano. La model card indica que el modelo lee imagenes, dispone de una ventana de contexto de 1M de tokens y una head MTP nativa. En los GGUF la head MTP se distribuye tambien como fichero independiente (`mtp-Pine-1-*.gguf`) para decodificacion especulativa en llama.cpp (`--spec-type draft-mtp --spec-draft-n-max 3`).
+Pine-1 parte del modelo Qwen4-35B-A3B de Qwen y se reentrena desde ahi para tareas de razonamiento, generacion de codigo y coreano. La arquitectura es MoE con 35B parametros totales y 3B activos por token, lo que permite mantener un coste de inferencia bajo pese al tamano del modelo completo. Incluye un proyector multimodal para entrada de imagenes (pipeline image-text-to-text) y una cabeza MTP nativa que llama.cpp puede usar para decodificacion especulativa con el flag `--spec-type draft-mtp --spec-draft-n-max 3`.
 
-No se han publicado en la informacion disponible datos sobre numero de tokens de entrenamiento, composicion del dataset ni fases de RLHF/DPO. La cabecera del repositorio incluye un fichero `imatrix-Pine-1.gguf` (0,39 GB) para generar otras cuantizaciones, lo que sugiere un proceso de cuantizacion con calibracion basada en importancia. La model card menciona una tabla n-gram de 20B que se lee de disco bajo demanda con `--lazy-mode auto`, una innovacion orientada a reducir la huella de VRAM en inferencia local.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. Si documenta una innovacion practica: el control de mezcla linguistica en respuestas coreanas, evaluada con un test de 200 prompts cotidianos en el que Pine-1 y sus cuantizaciones Q8_0 y Q4_K_M producen cero respuestas con caracteres chinos o japoneses, frente a 151 del Qwen4-35B-A3B original y 3 del Mi:dm K 3.0 Pro. Este es un punto diferenciador relevante para despliegues en produccion en coreano.
+
+Las cuantizaciones GGUF se calibran con un archivo `imatrix-Pine-1.gguf` de 0.39 GB y se validan contra el BF16 con metricas de divergencia KL sobre WikiText-2 y datos held-out, ademas de agreement top-1. La Q8_0 (59.99 GB) alcanza un mean KL de 0.00854 y la Q4_K_M (35.72 GB) de 0.01534.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con niveles configurables de esfuerzo: `reasoning_effort` en `low`, `high`, `xhigh` y `none` (sin etiquetas think activas).
-- Generacion y asistencia de codigo, evaluada en LiveCodeBench v6 y HumanEval+.
-- Razonamiento matematico y cientifico (AIME, MATH-500, GPQA, HLE).
-- Comprension visual: entrada de imagenes y texto (pipeline image-text-to-text; requiere el fichero `mmproj`).
-- Multilingue, con fuerte especializacion en coreano (CLIcK, KMMLU-Pro, KoBALT, HAE-RAE, CSAT) y supresion de mezcla de idiomas segun la model card.
-- Tool calling y function calling (BFCL, AutomationBench).
-- Decodificacion especulativa mediante head MTP nativa.
-- Compatibilidad con la API de endpoints tipo OpenAI a traves de llama-server (`/v1/chat/completions`).
-- Modo conversacional e integracion con agentes de codigo.
+- Generacion de texto y razonamiento de varios pasos, con modo thinking configurablevia `reasoning_effort` en tres niveles (low, high, xhigh) y modo de thinking desactivado (none).
+- Generacion y depuracion de codigo (LiveCodeBench v6, HumanEval+, IFBench).
+- Matematicas competitivas y de nivel universitario (AIME 2026, MATH-500).
+- Razonamiento visual: lectura de imagenes y comprension multimodal image-text-to-text (MMMU-Pro).
+- Function calling y tool calling (BFCL v4).
+- Agentic workflows y automatizacion de tareas multi-paso (AutomationBench 1.0 y 1.5).
+- Seguimiento de instrucciones complejas (IFEval, IFBench).
+- Capacidad multilingue con soporte destacado de coreano (CLIcK, KMMLU-Pro, KoBALT-700, HAE-RAE 1.1) y evaluacion especifica con examenes CSAT 2027.
+- Decodificacion especulativa via cabeza MTP nativa en llama.cpp.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 1M de tokens de contexto puede mantener conversaciones multi-turno largas y consultar historiales extensos sin truncar, usando `reasoning_effort` bajo para respuestas rapidas y alto para casos complejos.
-- Asistente de codigo en local: su rendimiento en HumanEval+ (91,8 %) y LiveCodeBench v6 (58,9 %) permite integrarlo en editores y pipelines de CI/CD con llama-server y la API compatible con OpenAI.
-- Procesamiento de documentos con imagenes: combinando el fichero `mmproj` con el modelo principal en llama.cpp, puede extraer informacion de capturas, formularios o graficos para tareas de extraccion estructurada.
-- Agentes de automatizacion: con BFCL (80,6 %) y AutomationBench (41,7 % en 1.0, 53,3 % en 1.5) puede actuar como agente con uso de herramientas en flujos multi-paso, aunque por debajo de Qwen4 en AutomationBench 1.5.
-- Aplicaciones en coreano: el modelo esta optimizado para evitar mezcla de idiomas (0 respuestas con caracteres chinos frente a 151 de Qwen4 en 200 prompts coreanos) y obtiene 82,2 en CLIcK y 71,4 en KMMLU-Pro, adecuado para productos dirigidos al mercado coreano.
-- Tutor o asistente educativo: sus resultados en MATH-500 (84,3 %), GPQA (84,6 %) y CSAT 2027 (315,5/352,5) lo hacen util para resolucion guiada de problemas con modo de razonamiento.
-- Inferencia local en estaciones de trabajo: el build Q4_K_M (35,72 GB, ~24,2 GB de VRAM con `--lazy-mode auto`) permite desplegarlo en una unica GPU consumer de gama alta o en dos GPUs con menos memoria repartiendo la carga.
-- Decodificacion especulativa en produccion: la head MTP incluida puede reducir latencia en generacion larga activando `--spec-type draft-mtp`.
+- Atencion al cliente automatizada en coreano: el modelo gestiona conversaciones multi-turno con hasta 256K tokens de contexto en cuantizaciones Q4_K_M/Q8_0 y no mezcla caracteres chinos o japoneses en las respuestas, un problema frecuente en modelos base bilingues coreano-ingles.
+- Agentes de automatizacion de tareas: con BFCL v4 en 80.6 y AutomationBench 1.5 en 53.3, se puede integrar en pipelines que encadenan llamadas a APIs externas y razonamiento multi-paso.
+- Asistencia de programacion en IDE: soporta tool calling y puede integrarse en extensiones tipo Copilot que ejecuten comandos y editen archivos, con calidad de codigo medida en HumanEval+ 91.8 y LiveCodeBench v6 58.9.
+- Procesamiento documental con imagenes: el proyector multimodal permite extraer contenido de capturas, facturas y formularios escaneados via pipeline image-text-to-text.
+- Tutorizacion y resolucion de problemas matematicos: los resultados en MATH-500 (84.3) y AIME 2026 (85.6) permiten usarlo como asistente paso a paso, con el modo thinking activado para problemas de mayor complejidad.
+- Analisis de imagenes medicas o tecnicas con texto asociado: el soporte de MMMU-Pro (69.7) hace viable tareas de descripcion detallada y respuesta a preguntas visuales en onboarding interno.
+- Evaluacion educativa en coreano: la puntuacion de 315.5 sobre 352.5 en CSAT 2027 y su rendimiento en KMMLU-Pro (71.4) permiten construir bancos de preguntas y asistentes de estudio en ese idioma.
+- Servicios de inferencia en produccion con llama.cpp: la disponibilidad de GGUF Q4_K_M (35.72 GB) y Q8_0 (59.99 GB) junto con los archivos mtp independientes permite desplegar en un solo servidor comercial sin GPU de clase H100.
 
 ## Benchmarks y rendimiento
 
-Los resultados siguientes corresponden a Pine-1 en BF16 (no a los ficheros GGUF), en modo greedy y con MTP desactivado, segun la model card:
+Resultados del BF16 sobre el modelo original, no de los archivos GGUF (porcentaje, mayor es mejor):
 
-| Benchmark (%) | Pine-1 | Qwen4-35B | Solar 4.5 | Mi:dm 3.0 | EXAONE-4.5 | Kanana-2 Think |
-|---|---:|---:|---:|---:|---:|---:|
-| AIME 26 / GPQA | 85,6 / 84,6 | 93,3 / 85,1 | 90,0 / 86,9 | 93,3 / 80,3 | 73,3 / 78,3 | 60,0 / 61,1 |
-| MATH-500 / HLE | 84,3 / 16,8 | 81,0 / 17,8 | 79,0 / 31,2 | 88,2 / 14,0 | 86,8 / 11,4 | 86,4 / 11,0 |
-| MMLU-Pro / SuperGPQA | 82,6 / 61,8 | 84,6 / 66,5 | 82,7 / 59,8 | 80,4 / 59,8 | 79,2 / 53,4 | 74,8 / 49,7 |
-| LCB v6 / HumanEval+ | 58,9 / 91,8 | 56,6 / 91,8 | 71,4 / 94,5 | 55,4 / 95,1 | 59,4 / 89,6 | 41,7 / 90,2 |
-| IFEval EN / IFBench | 88,4 / 47,7 | 89,6 / 45,9 | 96,3 / 86,9 | 86,7 / 81,1 | 74,8 / 48,0 | 83,7 / 48,0 |
-| CLIcK / KMMLU-Pro | 82,2 / 71,4 | 82,7 / 72,2 | 90,8 / 75,6 | 84,9 / 72,5 | 81,0 / 68,0 | 74,2 / 61,4 |
-| KoBALT / HAE-RAE | 60,1 / 69,0 | 60,1 / 66,6 | 65,4 / 68,2 | 58,9 / 71,5 | 48,9 / 62,3 | 36,1 / - |
-| AutomationBench 1.0 / BFCL | 41,7 / 80,6 | 46,7 / 77,8 | 13,3 / 75,4 | 1,7 / 65,1 | - / 78,6 | - / 80,6 |
-| AutomationBench 1.5 / MMMU-Pro | 53,3 / 69,7 | 82,2 / 72,3 | - | - | - | - |
-
-La model card aclara que, con limites equivalentes, Pine-1 supera a Qwen4 por 3 puntos en MATH-500 y queda por debajo en AIME, HMMT, SuperGPQA, MMMU-Pro y AutomationBench; el resto, incluido CSAT, queda dentro de 4 puntos. Solar 4.5 va por delante en IFBench y LiveCodeBench. CSAT 2027 (preguntas de texto, sobre 352,5): Solar 327,7, Pine-1 315,5, Qwen4 304,4, Mi:dm 303,7, EXAONE 263,5, Kanana 217,8.
-
-Calidad de las cuantizaciones GGUF respecto a Pine-1 BF16:
-
-| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Held-out KL | Mean KL | Respuestas |
+| Benchmark | Pine-1 | Qwen4-35B-A3B | Solar Mini 4.5 | Mi:dm 3.0 | Raon-1 | EXAONE-4.5 | Kanana-2 Think |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 59,99 GB | 0,01012 | 95,79 % | 0,00496 | 0,01051 | 0,00853 | 7/7 |
-| Q4_K_M | 35,72 GB | 0,01628 | 94,63 % | 0,00833 | 0,02200 | 0,01554 | 7/7 |
+| AIME 2026 | 85.6 | 93.3 | 90.0 | 93.3 | **96.7** | 73.3 | 60.0 |
+| GPQA Diamond | 84.6 | 85.1 | **86.9** | 80.3 | 79.8 | 78.3 | 61.1 |
+| MATH-500 | 84.3 | 81.0 | 79.0 | 88.2 | **91.2** | 86.8 | 86.4 |
+| HLE, texto | 16.8 | 17.8 | **31.2†** | 14.0† | 13.2 | 11.4 | 11.0 |
+| MMLU-Pro | 82.6 | **84.6** | 82.7 | 80.4 | 80.1 | 79.2 | 74.8 |
+| SuperGPQA | 61.8 | **66.5** | 59.8 | 59.8 | 58.2 | 53.4 | 49.7 |
+| LiveCodeBench v6 | 58.9 | 56.6 | **71.4** | 55.4† | 57.7 | 59.4 | 41.7 |
+| HumanEval+ | 91.8 | 91.8 | 94.5 | **95.1** | 91.5 | 89.6 | 90.2 |
+| IFEval | 88.4 | 89.6 | **96.3** | 86.7 | 93.8 | 74.8 | 83.7 |
+| IFBench | 47.7 | 45.9 | **86.9** | 81.1 | 77.3 | 48.0 | 48.0 |
+| BFCL v4 | 80.6 | 77.8 | 75.4† | 65.1† | **82.1** | 78.6 | 80.6 |
+| AutomationBench 1.0 | 41.7 | **46.7** | 13.3 | 1.7 | 10.0 | - | - |
+| AutomationBench 1.5 | 53.3 | **82.2** | - | - | - | - | - |
+| MMMU-Pro | 69.7 | **72.3** | - | - | - | - | - |
+| CLIcK | 82.2 | 82.7 | **90.8** | 84.9 | 83.1 | 81.0 | 74.2 |
+| KMMLU-Pro | 71.4 | 72.2 | **75.6** | 72.5 | 72.5 | 68.0 | 61.4 |
+| KoBALT-700 | 60.1 | 60.1 | **65.4** | 58.9 | 53.0 | 48.9 | 36.1 |
+| HAE-RAE 1.1 | 69.0 | 66.6 | 68.2 | **71.5** | 65.2 | 62.3 | - |
+| 2027 CSAT (de 352.5) | 315.5 | 304.4 | **327.7** | 303.7 | 304.1 | 263.5 | 217.8 |
 
-Respuestas finales con caracteres chinos en 200 prompts cotidianos en coreano: Q8_0 = 0, Q4_K_M = 1, Pine-1 BF16 = 0, Solar Mini 4.5 = 0, Kanana-2 Think = 0, Mi:dm K 3.0 Pro = 3, Qwen4-35B-A3B = 151.
+Comparativa de cuantizaciones GGUF contra BF16:
+
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Held-out KL | Mean KL |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs Q8_0 | 59.99 GB | 0.01012 | 95.79% | 0.00498 | 0.01051 | 0.00854 |
+| Xylolabs Q4_K_M | 35.72 GB | 0.01628 | 94.63% | 0.00774 | 0.02200 | 0.01534 |
+
+Test de mezcla linguistica (respuestas con caracteres chinos o japoneses en 200 prompts cotidianos en coreano, menor es mejor):
+
+| Q8_0 | Q4_K_M | Pine-1 BF16 | Solar Mini 4.5 | Kanana-2 Think | Mi:dm K 3.0 Pro | Qwen4-35B-A3B |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0 | 1 | 0 | 0 | 0 | 3 | 151 |
+
+La model card indica expresamente que Pine-1 va por detras de Qwen4 en AIME, SuperGPQA y AutomationBench, y que Solar Mini 4.5 lidera en 9 de las 19 filas; Pine-1 no lidera en ninguna.
 
 ## Requisitos de hardware
 
-- VRAM estimada con `--lazy-mode auto`: ~24,2 GB para Q4_K_M (35,72 GB en disco) y ~38,5 GB para Q8_0 (59,99 GB en disco).
-- Se recomienda almacenamiento NVMe rapido, ya que la tabla n-gram de 20B se lee desde disco bajo demanda en modo lazy.
-- El build Q4_K_M cabe en una unica GPU consumer de gama alta (24 GB), aunque con margen ajustado; para Q8_0 hacen falta GPUs de datacenter como A100 80 GB o H100 80 GB, o reparto entre varias GPUs.
-- Despliegue: llama.cpp mediante `llama-server -hf Xylolabs/Pine-1-GGUF:Q4_K_M --jinja --port 8080`; compatible con la API OpenAI de chat completions. La model card menciona Ollama 0.40.25 (no acepta `xhigh` en `reasoning_effort`).
-- Para multimodalidad hay que cargar aparte el fichero `mmproj-Pine-1-Q8_0.gguf` (0,61 GB) o `mmproj-Pine-1-BF16.gguf` (0,90 GB).
-- Decodificacion especulativa opcional: `--spec-type draft-mtp --spec-draft-n-max 3` con la head MTP en Q4_K_M (1,27 GB), Q8_0 (2,01 GB) o BF16 (3,76 GB).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Parametros de muestreo recomendados: temperatura 0,6 y top-p 0,95 con razonamiento activo; temperatura 0,7 y top-p 0,80 con razonamiento desactivado (`reasoning_effort: none`).
+- VRAM para Q4_K_M: 35.72 GB de pesos, perfil de 32 GB con contexto de hasta 256K segun la tabla de la card (contando KV cache, proyector de vision y 1 GB de buffers; la tabla n-gram de 11.6 a 21.8 GB no se cuenta porque llama.cpp la lee de disco).
+- VRAM para Q8_0: 59.99 GB de pesos, perfil recomendado de 48 GB en adelante con contexto de 256K.
+- Archivos auxiliares: `mmproj-Pine-1-Q8_0.gguf` (0.61 GB) o BF16 (0.90 GB) para procesar imagenes; `mtp-Pine-1-Q4_K_M.gguf` (1.27 GB), Q8_0 (2.01 GB) o BF16 (3.76 GB) para decodificacion especulativa.
+- No cabe en GPU de consumo de 24 GB con cuantizaciones tan grandes; solo es viable con cuantizaciones mas agresivas no publicadas por Xylolabs en esta card, o con offload parcial de capas a CPU.
+- Opciones de despliegue: llama.cpp (`llama-server -hf Xylolabs/Pine-1-GGUF:Q4_K_M --jinja --port 8080 --alias Pine-1`), Ollama y el Model Zoo de Xylolabs. Ollama 0.40.25 no acepta `reasoning_effort: xhigh`.
+- Decodificacion especulativa: `--spec-type draft-mtp --spec-draft-n-max 3`.
+- Throughput y latencia concretos: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Razonamiento (MMLU-Pro / GPQA) | Codigo (LCB v6) | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|---|
-| Pine-1 (este repo, GGUF) | 56,376 B totales (base descrito como 35B-A3B) | 1M (modelo base) | 82,6 / 84,6 | 58,9 | Apache-2.0 | GGUF en Hugging Face; safetensors en Xylolabs/Pine-1 |
-| Qwen4-35B-A3B | 35B-A3B (MoE) | no disponible | 84,6 / 85,1 | 56,6 | no disponible | modelo base en Qwen/Qwen4-35B-A3B |
-| Solar 4.5 / Solar Mini 4.5 | no disponible | no disponible | 82,7 / 86,9 | 71,4 | no disponible | mencionado en benchmarks |
-| Mi:dm K 3.0 Pro | no disponible | no disponible | 80,4 / 80,3 | 55,4 | no disponible | mencionado en benchmarks |
-| EXAONE-4.5 | no disponible | no disponible | 79,2 / 78,3 | 59,4 | no disponible | mencionado en benchmarks |
-| Kanana-2 Think | no disponible | no disponible | 74,8 / 61,1 | 41,7 | no disponible | mencionado en benchmarks |
+| Pine-1-GGUF | 35B (56.4B con proyector y MTP) | 3B | 1M base / 256K practicos | Apache-2.0 | Hugging Face, llama.cpp, Ollama | Multimodal (imagen+texto), cabeza MTP nativa |
+| Qwen4-35B-A3B | 35B | 3B | no disponible | no disponible | Hugging Face | Modelo base; supera a Pine-1 en AIME, SuperGPQA y AutomationBench pero mezcla mucho caracteres chinos o japoneses en coreano (151/200) |
+| Solar Mini 4.5 | no disponible | no disponible | no disponible | no disponible | no disponible en esta informacion | Lidera 9 de 19 benchmarks frente a Pine-1 |
+| Mi:dm K 3.0 Pro | no disponible | no disponible | no disponible | no disponible | no disponible en esta informacion | Mejor HAE-RAE (71.5) y HumanEval+ (95.1) |
+| Raon-1 | no disponible | no disponible | no disponible | no disponible | no disponible en esta informacion | Lidera AIME 2026 (96.7) y BFCL v4 (82.1) |
 
-Pine-1 destaca sobre Qwen4 en MATH-500 y en reduccion de mezcla de idiomas en coreano (0 frente a 151 respuestas con caracteres chinos), y queda por debajo en AutomationBench 1.5 y MMMU-Pro. En parametros y contexto no se dispone de datos comparables para el resto de modelos citados.
+La comparativa directa con modelos cerrados de la misma categoria (Llama, Claude, Gemini) no esta en la informacion disponible; la card solo compara con los seis modelos coreanos y Qwen4.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados corresponden a Pine-1 en BF16, no a los GGUF; la model card advierte explicitamente de ello.
-- La cuantizacion Q4_K_M introduce degradacion medible: Mean KL 0,01554 y Top-1 94,63 % frente a 0,00853 y 95,79 % en Q8_0; puede afectar a tareas sensibles a precision.
-- Los parametros totales del Hub (56.376.690.560) no coinciden con la descripcion de la model card (35B-A3B); conviene verificar el reparto real de parametros activos antes de planificar capacidad.
-- Rendimiento inferior a Qwen4 en AIME, HMMT, SuperGPQA, MMMU-Pro y AutomationBench 1.5; inferior a Solar 4.5 en IFBench y LiveCodeBench.
-- La informacion disponible no detalla sesgos conocidos ni riesgo de alucinacion; el modo sin razonamiento (`reasoning_effort: none`) puede aumentar la probabilidad de errores en tareas complejas.
-- La composicion del dataset y los idiomas oficialmente soportados no estan disponibles; la evaluacion se centra en coreano e ingles.
-- El despliegue con `--lazy-mode auto` depende de lectura desde disco de una tabla de 20B, lo que puede penalizar latencia si el almacenamiento no es rapido.
-- Ollama 0.40.25 no acepta el valor `xhigh` en `reasoning_effort`.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion; debe conservarse el aviso de Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.
+- En benchmarks cuantitativos Pine-1 no supera a ninguno de los modelos comparados en la card: va por detras de Qwen4 en AIME, SuperGPQA y AutomationBench, y Solar Mini 4.5 lidera 9 de las 19 filas.
+- El fallo de mezcla linguistica en las cuantizaciones es no nulo: Q4_K_M muestra 1 respuesta con caracteres chinos o japoneses en 200 prompts coreanos, frente a 0 en Q8_0 y BF16.
+- Riesgo de alucinacion no cuantificado especificamente; HLE texto de 16.8 sugiere techo bajo en conocimiento factual de dominio experto frente a otros modelos.
+- El contexto efectivo en produccion se ve limitado a 256K por la tabla de hardware de la card, muy por debajo del 1M del modelo base.
+- La cabecera del repo no detalla idiomas soportados; la card solo evalua coreano e ingles, y no hay informacion sobre calidad en castellano u otras lenguas.
+- En Ollama 0.40.25 el valor `reasoning_effort: xhigh` no es aceptado, lo que puede degradar la calidad en tareas de razonamiento profundo en ese cliente.
+- El repo pesa 104.7 GB; desplegar Q8_0 exige 60 GB de VRAM solo para pesos mas KV cache y proyector, fuera del alcance de GPUs de consumo.
+- Licencia Apache-2.0 permite uso comercial sin restricciones adicionales conocidas, pero la model card no documenta terminos especificos de atribucion o marca.
+- El modelo se describe como derivado de Qwen4-35B-A3B; el cumplimiento de la licencia del modelo base no queda detallada en la informacion disponible, conviene verificarla antes de uso comercial.
+- No hay datos de latencia, throughput, ni evaluaciones de seguridad, sesgos o robustez en la informacion proporcionada.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Xylolabs/Pine-1-GGUF
-- Modelo base en BF16: https://huggingface.co/Xylolabs/Pine-1
-- Modelo origen Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Benchmarks completos (15 modelos): https://huggingface.co/Xylolabs/Pine-1/blob/main/BENCHMARKS.md
-- Web de Xylolabs: https://xylolabs.com/en/
-- Imagenes de benchmarks: https://huggingface.co/Xylolabs/Pine-1/resolve/main/assets/pine-1-benchmarks.png
-- Grafica de mezcla de idiomas: https://huggingface.co/Xylolabs/Pine-1/resolve/main/assets/language-mixing.png
-- Precisión por cuantizacion (Mean KL): https://huggingface.co/Xylolabs/Pine-1-GGUF/resolve/main/accuracy-mean-kl-dark.png
-- Precisión por cuantizacion (Top-1): https://huggingface.co/Xylolabs/Pine-1-GGUF/resolve/main/accuracy-top1-dark.png
-- Ilustracion del modelo: https://huggingface.co/Xylolabs/Pine-1/resolve/main/assets/pine-1-hero.png
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Pine-1-GGUF
+- Modelo base en HF: https://huggingface.co/Xylolabs/Pine-1
+- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Benchmarks BF16 detallados: https://huggingface.co/Xylolabs/Pine-1/blob/main/BENCHMARKS.md
+- Sitio del fabricante: https://xylolabs.com/en/
+- Model Zoo (guia de ejecucion): https://modelzoo.xylolabs.com/m/pine-1-gguf/
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -2,93 +2,93 @@
 
 ## Resumen
 
-MoganOCR-TR-MLX-4bit es una versión cuantizada a 4 bits del modelo MoganOCR-TR, un modelo de visión-lenguaje (VLM) de 2.213 millones de parámetros especializado en OCR y parseo de documentos turcos. Lo desarrolla moganai y está empaquetado en formato MLX para su ejecución nativa en Apple Silicon. Su tarea principal es convertir una imagen de página completa en Markdown respetando el orden de lectura, con tablas representadas como HTML y fórmulas como LaTeX.
+MoganOCR-TR-MLX-4bit es la version cuantizada a 4 bits en formato MLX del modelo OCR MoganOCR-TR, desarrollado por moganai. Se trata de un modelo de vision-lenguaje (VLM) de 2.000 millones de parametros especializado en digitalizar documentos turcos: recibe una imagen de pagina y devuelve el contenido completo en orden de lectura como Markdown, con tablas convertidas a HTML y formulas en LaTeX.
 
-El modelo se construye sobre la arquitectura Qwen3.5 (según los tags del repositorio) y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. Está pensado para flujos de digitalización de documentos en turco, con soporte secundario de inglés, y se ofrece en varias cuantizaciones (4, 6 y 8 bits, además de GGUF) para adaptarse a distintos presupuestos de memoria.
+Esta variante concreta esta pensada para ejecutarse en Apple silicon mediante la libreria MLX y el paquete mlx-vlm, lo que permite realizar OCR de documentos en Mac sin GPU dedicada. El modelo base deriva de la arquitectura Qwen3.5 y mantiene una licencia Apache 2.0 permisiva, ademas de soportar turco e ingles.
 
-Esta variante de 4 bits es la más pequeña y rápida de la familia, a costa de cierta pérdida de precisión frente a las versiones de 6 y 8 bits. El codificador visual se mantiene en bfloat16 para preservar la calidad de la extracción de características de imagen. El repositorio ocupa 1,7 GB y está orientado a equipos Mac con chip de la serie M.
+Su relevancia radica en cubrir un nicho poco atendido (OCR de documentos turcos con salida estructurada) dentro del ecosistema Apple, donde las opciones de VLM cuantizados para este idioma son escasas. Segun el autor, el repo ocupa 1,7 GB, el codificador visual se mantiene en bfloat16 y esta version prioriza tamano y velocidad a costa de cierta perdida de precision frente a las variantes de 6 y 8 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (VLM) basada en Qwen3.5, con codificador visual en bfloat16 |
-| Parametros totales | 2.213.241.664 (aproximadamente 2,2 mil millones) |
-| Parametros activos | no disponible (no es un modelo MoE según la informacion disponible) |
+| Arquitectura | VLM basada en Qwen3.5 (codificador visual + LLM, segun tag qwen3_5); detalles completos no disponibles |
+| Parametros totales | 2B en el modelo base (MoganOCR-TR); el conteo de esta cuantizacion no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (esta version); el modelo base ofrece variantes de 6 bits, 8 bits y GGUF |
+| Tipos de cuantizacion | 4 bits (MLX), codificador visual en bfloat16; tambien existen 6 bits, 8 bits y GGUF |
 | Idiomas soportados | Turco (tr) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (libreria mlx) |
+| Formato de pesos | MLX safetensors (libreria mlx) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un VLM de tipo image-text-to-text construido sobre la familia Qwen3.5, con un codificador visual que procesa una imagen de página y un decodificador de lenguaje que genera la transcripción estructurada en Markdown. En esta versión MLX de 4 bits, el codificador visual se conserva en bfloat16 mientras que el resto de pesos se cuantiza a 4 bits, una decisión habitual para no degradar la representación visual en exceso. El tamaño total de parámetros es de 2.213.241.664.
+El modelo es un VLM de tipo image-text-to-text basado en Qwen3.5 (tag `qwen3_5`), con un codificador visual encargado de procesar imagenes de pagina y un modelo de lenguaje que genera la transcripcion en Markdown. Esta variante aplica cuantizacion de 4 bits en MLX manteniendo el codificador visual en bfloat16, lo que reduce la huella en memoria a 1,7 GB por repo con una perdicion de precision respecto a las versiones de 8 y 6 bits.
 
-No se dispone de información detallada sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La model card remite a la ficha del modelo base (moganai/MoganOCR-TR) para los detalles de entrenamiento, pero esos datos no están incluidos en el material disponible. La especialización declarada es el parseo de documentos turcos con salida en Markdown, tablas en HTML y fórmulas en LaTeX.
+La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset, etapas de RLHF/DPO ni innovaciones de atencion o decodificacion especulativa. La especializacion en documentos turcos, con tablas en HTML y formulas en LaTeX, proviene del modelo base MoganOCR-TR.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre imágenes de páginas completas de documentos.
-- Conversión de la página a Markdown respetando el orden de lectura.
-- Representación de tablas como HTML dentro del Markdown generado.
-- Representación de fórmulas matemáticas como LaTeX.
-- Procesamiento multimodal image-text-to-text: recibe una imagen y un prompt de texto.
-- Soporte principal de turco, con soporte secundario de inglés.
-- Generación conversacional (tag conversational) dentro del pipeline image-text-to-text.
-- No se documenta en la información disponible soporte de tool calling, function calling, agentes o modos de razonamiento extendido (thinking mode).
+- OCR de pagina completa: convierte una imagen de documento en Markdown respetando el orden de lectura.
+- Reconstruccion de tablas como HTML y de formulas matematicas como LaTeX.
+- Procesamiento de documentos en turco e ingles.
+- Generacion de texto conversacional dentro del pipeline image-text-to-text.
+- Integracion con `mlx_vlm` para ejecucion local en Apple silicon.
+- Prompt recomentado por el autor: `Sayfayı markdown olarak yaz.` con temperatura 0 y una pagina por peticion.
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades de agentes o razonamiento multi-paso: no disponible.
+- Modo thinking, vision adicional o audio: no disponible (solo OCR de imagen a texto).
 
 ## Casos de uso
 
-- Digitalización de archivos administrativos turcos: el modelo convierte cada página escaneada en Markdown estructurado, lo que permite indexar y buscar el contenido en sistemas de gestión documental sin transcripción manual.
-- Extracción de tablas de informes y facturas: al representar las tablas como HTML, el resultado se puede parsear directamente con librerías de scraping o convertirse a CSV/Excel en un pipeline posterior.
-- Procesamiento de documentación técnica con fórmulas: la salida en LaTeX facilita la reutilización del contenido en entornos de publicación científica o documentación técnica.
-- Digitalización de material académico en turco: apuntes, exámenes y libros de texto pueden convertirse a Markdown para su uso en plataformas de estudio o sistemas de recuperación de conocimiento.
-- Ingesta de documentos para RAG: el Markdown generado, con orden de lectura correcto, sirve como texto de entrada para pipelines de chunking y embeddings en sistemas de preguntas y respuestas sobre corpus documentales.
-- Prototipado local en Mac: gracias al formato MLX y a la cuantización de 4 bits, es posible ejecutar el modelo en un portátil Apple Silicon para validar flujos de OCR antes de desplegar la versión de mayor precisión en servidor.
-- Preprocesado de contratos y expedientes: la conversión a Markdown estructurado permite aplicar reglas o modelos de extracción de entidades sobre el texto resultante.
+- Digitalizacion de archivos turcos historicos o administrativos: pasar escaneos de una pagina al prompt recomendado produce Markdown editable con tablas y formulas preservadas, adecuado para indexar documentos en un buscador interno.
+- Extraccion de tablas normativas o contables turcas: las tablas se devuelven como HTML, lo que facilita un parseo posterior con librerias como BeautifulSoup o pandas.
+- Conversion de manuales tecnicos con formulas: la salida LaTeX permite publicar directamente en plataformas tipo MkDocs o Notion con soporte matematico.
+- Alimentacion de bases RAG en entornos Apple: un pipeline en Mac con mlx-vlm permite ingerir PDFs turcos escaneados a Markdown troceable en chunks.
+- Procesamiento local con requisitos de privacidad: al ejecutarse en Apple silicon sin enviar imagenes a la nube, sirve para documentos legales o sanitarios bajo normativas de residencia de datos.
+- Prototipado rapido en desarrollo: la cuantizacion 4 bits (1,7 GB) permite pruebas en portatiles con chip M para validar el pipeline antes de usar las versiones de 6 u 8 bits en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza a un espacio de benchmark llamado TurkishOCR-Bench (https://huggingface.co/spaces/moganai/TurkishOCR-Bench), pero no se incluyen cifras numéricas en el material proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card enlaza a TurkishOCR-Bench en Hugging Face Spaces, pero no ofrece cifras concretas en esta pagina.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el repositorio ocupa 1,7 GB, por lo que la inferencia en 4 bits requiere del orden de 2 a 3 GB de memoria unificada, más el espacio para el codificador visual en bfloat16 y la caché de activaciones.
-- Hardware objetivo: Apple Silicon (chips de la serie M1, M2, M3, M4 y posteriores), ya que el formato es MLX y la librería de ejecución es mlx-vlm.
-- No está pensado para GPU NVIDIA en este formato; para CUDA o CPU se ofrece la variante GGUF del modelo base.
-- Despliegue: `mlx_vlm generate` con la librería mlx-vlm; instalación mediante `pip install -U mlx-vlm`.
-- Parámetros de inferencia recomendados por el autor: una imagen de página por petición, prompt `Sayfayı markdown olarak yaz.`, `temperature 0` y `max-tokens 8000`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/unified memory estimada: repo de 1,7 GB en 4 bits; el autor indica que es la "smallest and fastest" de sus variantes. Requiere memoria unificada suficiente para pesos mas overhead de MLX y KV cache; la cifra exacta no esta publicada.
+- GPU recomendadas: chips Apple silicon (serie M) con soporte MLX; no se indica compatibilidad con CUDA.
+- Aptitud para GPU consumer: si, en Apple silicon considerando la cuantizacion 4 bits y el tamano de 1,7 GB; el detalle por chip no disponible.
+- Opciones de despliegue: `mlx-vlm` (comando `mlx_vlm generate --model moganai/MoganOCR-TR-MLX-4bit`); para otros backends existen las versiones 6 bits, 8 bits y GGUF del mismo modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| MoganOCR-TR-MLX-4bit | 2,2 B | no disponible | tr, en | Apache 2.0 | MLX safetensors (4 bits) |
-| MoganOCR-TR-MLX-8bit | 2,2 B (misma base) | no disponible | tr, en | Apache 2.0 | MLX safetensors (8 bits) |
-| MoganOCR-TR-GGUF | 2,2 B (misma base) | no disponible | tr, en | Apache 2.0 | GGUF |
+| MoganOCR-TR-MLX-4bit | 2B (base) | no disponible | tr, en | Apache 2.0 | MLX safetensors |
+| MoganOCR-TR-MLX-6bit | 2B (base) | no disponible | tr, en | Apache 2.0 | MLX safetensors |
+| MoganOCR-TR-MLX-8bit | 2B (base) | no disponible | tr, en | Apache 2.0 | MLX safetensors |
+| MoganOCR-TR-GGUF | 2B (base) | no disponible | tr, en | Apache 2.0 | GGUF |
 
-Las alternativas directamente comparables son las otras cuantizaciones del mismo modelo base: la versión de 8 bits ofrece mayor precisión a cambio de más memoria, la de 6 bits es un punto intermedio y la GGUF amplía la compatibilidad a otros entornos de ejecución (llama.cpp y derivados). No se dispone de información sobre modelos de OCR de otros desarrolladores en el material proporcionado para establecer una comparación cruzada de rendimiento.
+La model card no compara con otros modelos OCR externos ni publica resultados frente a alternativas; los unicos equivalentes referenciados son las otras cuantizaciones del propio MoganOCR-TR.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4 bits introduce pérdida de precisión respecto a las versiones de 6 y 8 bits, según advierte el propio autor.
-- El modelo está especializado en turco; su rendimiento en otros idiomas distintos del inglés no está documentado y probablemente sea limitado.
-- No se documentan sesgos conocidos, pero al ser un modelo entrenado sobre documentos turcos puede reflejar sesgos presentes en ese corpus.
-- Riesgo de alucinación en la transcripción: como todo VLM generativo, puede producir texto que no aparece literalmente en la imagen, especialmente en documentos de baja calidad o con tablas complejas.
-- No se especifica la longitud de contexto, lo que dificulta planificar el procesamiento de páginas densas o de gran resolución.
-- El uso comercial está permitido por la licencia Apache 2.0, sin restricciones adicionales conocidas.
-- La ejecución está limitada al ecosistema MLX (Apple Silicon); para otros entornos hay que recurrir a la variante GGUF.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que la validación comunitaria es mínima.
+- El autor advierte de "some loss in accuracy" en esta version de 4 bits respecto a las de mayor precision (6 y 8 bits); conviene validar calidad en el dominio concreto antes de pasar a produccion.
+- Disenado para documentos turcos; el soporte de ingles existe pero no hay detalles sobre calidad.
+- Se recomienda procesar una sola pagina por peticion con temperatura 0; el comportamiento fuera de ese flujo no esta documentado.
+- Riesgo de alucinacion en OCR de documentos de baja calidad (escaneos borrosos, sellos, caligrafia) no cuantificado en la informacion disponible.
+- Sesgos conocidos: no documentados.
+- Longitud de contexto y limites de tamano de pagina no disponibles.
+- Compatibilidad limitada a MLX/Apple silicon; para CUDA u otros entornos hay que usar la variante GGUF u otras.
+- Licencia Apache 2.0 permisiva para uso comercial; conservar los avisos de licencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/moganai/MoganOCR-TR-MLX-4bit
+- Repositorio Hugging Face: https://huggingface.co/moganai/MoganOCR-TR-MLX-4bit
 - Modelo base: https://huggingface.co/moganai/MoganOCR-TR
-- Versión 8 bits: https://huggingface.co/moganai/MoganOCR-TR-MLX-8bit
-- Versión 6 bits: https://huggingface.co/moganai/MoganOCR-TR-MLX-6bit
-- Versión GGUF: https://huggingface.co/moganai/MoganOCR-TR-GGUF
+- Variante MLX 8bit: https://huggingface.co/moganai/MoganOCR-TR-MLX-8bit
+- Variante MLX 6bit: https://huggingface.co/moganai/MoganOCR-TR-MLX-6bit
+- Variante GGUF: https://huggingface.co/moganai/MoganOCR-TR-GGUF
+- Pagina del modelo: https://moganai.com/en/models/moganocr-tr
 - Benchmark TurkishOCR-Bench: https://huggingface.co/spaces/moganai/TurkishOCR-Bench
 - Repositorio MLX: https://github.com/ml-explore/mlx
-- Apoyo al autor: https://buymeacoffee.com/moganai

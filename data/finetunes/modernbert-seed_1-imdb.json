@@ -32,12 +32,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 2,
   "trending_score": 0,
   "parameters": 149606402,
   "parameters_human": "149.6M",
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 598639912,
+  "storage_human": "599 MB",
   "context_length": null,
   "base_model": "answerdotai/ModernBERT-base",
   "formats": [

@@ -2,100 +2,104 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Basalt es un checkpoint cuantizado del modelo multimodal DeepSeek-V4.1-Flash-1214, publicado por Xylolabs el 15 de diciembre de 2026. El modelo base ha sido desarrollado por DeepSeek AI y emplea una arquitectura de mezcla de expertos (MoE) con capacidades de vision, segun los tags de la model card (pipeline `image-text-to-text`).
+DeepSeek-V4.1-Flash-1214-Basalt es un paquete cuantizado de un solo archivo (formato `.basalt`, version v8 STQ) publicado por Xylolabs sobre el modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` (commit `8108c1f477ea`). Su proposito es hacer viable la inferencia de un modelo multimodal de gran escala (entrada de imagen y texto, salida de texto) en estaciones de trabajo con GPU NVIDIA Blackwell, reduciendo el peso en disco a 271,72 GB o 337,92 GB segun la variante, frente a un repositorio original mucho mayor.
 
-La cuantizacion Basalt es un formato propietario de empaquetado en un unico fichero (extension `.basalt`) disenado especificamente para estaciones de trabajo NVIDIA Blackwell. El pack empaqueta el tronco y la cabeza en `Q8_0`, los embeddings en `Q6_K`, los expertos enrutados en formato trellis `PAIR1`, un drafter de decodificacion especulativa en `MXFP8` y la vision en BF16. Segun la model card, el repo ocupa 609,6 GB.
+El modelo base es un lanzamiento de DeepSeek AI que, segun su propia model card, rinde de forma comparable a modelos abiertos de varias veces su tamano en los benchmarks evaluados, aunque por detras de los modelos propietarios lideres. La arquitectura combina un tronco transformer con enrutado por expertos (MoE), un cabezal de razonamiento especulativo denominado DSpark, un modulo Engram y vision en BF16.
 
-Es relevante porque permite ejecutar un modelo multimodal de gran tamano en GPUs Blackwell de escritorio mediante una herramienta dedicada (`basalt`), con variantes adicionales ya publicadas en GGUF, NVFP4 y MLX (3 y 4 bits). El modelo tiene 93.323 descargas y licencia MIT.
+Es relevante ahora porque demuestra una via practica de cuantizacion mixta por capas (Q8_0 para tronco y cabeza, Q6_K para embeddings, Q5_K para Engram, MXFP8 para el drafter DSpark, BF16 para vision y trellis PAIR1 por experto enrutado) que permite ejecutar un modelo de este volumen en hardware de workstation Blackwell con perdida de fidelidad medida en divergencia KL.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo MoE multimodal (vision + texto) con drafter especulativo DSpark |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Basalt STQ: `Q8_0` tronco y cabeza, `Q6_K` embeddings, `Q5_K` Engram, `MXFP8` drafter, BF16 vision, `PAIR1` trellis en expertos enrutados; packs STQ-2.7bpw y STQ-1.75bpw |
-| Idiomas soportados | no disponible (no especificado en la model card) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y componentes adicionales (Engram, drafter DSpark, vision BF16); detalles completos no disponibles |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Basalt v8 STQ: Q8_0 (tronco y cabeza), Q6_K (embeddings), Q5_K (Engram), MXFP8 (drafter DSpark), BF16 (vision), PAIR1 trellis (expertos enrutados). Variantes STQ-2.7bpw y STQ-1.75bpw. Existen otras familias: GGUF, NVFP4, MLX-4bit, MLX-3bit, Sushi-STQ |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | `.basalt` (Basalt v8 STQ, fichero unico); variantes en GGUF, NVFP4, MLX-4bit y MLX-3bit |
+| Formato de pesos | `.basalt` (basalt v8 STQ); formatos alternativos GGUF, NVFP4, MLX-4bit, MLX-3bit, Sushi-STQ |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla los datos de entrenamiento ni las tecnicas de post-entrenamiento (RLHF/DPO) del modelo base DeepSeek-V4.1-Flash-1214. Si se indica que el modelo es un checkpoint cuantizado del mismo: un MoE multimodal con vision, con decodificacion especulativa mediante un drafter denominado DSpark (cuantizado en `MXFP8`) y una componente llamada Engram (cuantizada en `Q5_K`).
+La informacion disponible describe un modelo multimodal image-text-to-text construido sobre un tronco transformer con mezcla de expertos enrutados. El paquete Basalt conserva el tronco y la cabeza de salida en Q8_0, los embeddings en Q6_K, el modulo Engram en Q5_K, el drafter especulativo DSpark en MXFP8 y la torre de vision en BF16, mientras que los expertos enrutados se almacenan en un formato trellis PAIR1 por experto. Es un esquema de cuantizacion heterogeneo que asigna mas bits a las capas mas sensibles y menos a los expertos, donde el error se compensa por el enrutado disperso.
 
-La diferenciacion principal de esta publicacion es el formato Basalt v8 STQ, orientado a NVIDIA Blackwell. Combina cuantizacion de bajo bit en los expertos (trellis `PAIR1`, por debajo de 4,5 bits por peso en los packs de 2,7 y 1,75 bpw) con pesos mas exigentes en tronco y cabeza (`Q8_0`) y vision en BF16. La model card reporta una evaluacion de precision de los expertos enrutados frente al modelo original en 2x NVIDIA H200, midiendo divergencia KL en WikiText-2, chat y texto reservado (8.176 tokens por split, 40 prompts greedy), con un "answer check" de 40/40 en ambos packs.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF, DPO u otras fases de alineacion. La model card del modelo base si menciona un historial de versiones (DeepSeek-V4.1-Flash y DeepSeek-V4.1-Flash-1017) enfocado a corregir limitaciones de versiones previas, pero sin detallar el procedimiento de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional
-- Capacidades de vision dado el pipeline `image-text-to-text` y la presencia de pesos de vision en BF16
-- Agentes y tareas de terminal (medido en Terminal-Bench 4.1 y Terminal-Bench Science 0.1)
-- Decodificacion especulativa integrada via el drafter DSpark
-- Capacidades multilingues: no disponibles en la informacion proporcionada
-- Tool calling y function calling: no disponibles en la informacion proporcionada
+- Generacion de texto multimodal: acepta imagenes y texto como entrada y produce texto como salida (`image-text-to-text`).
+- Razonamiento y conversacion multi-turno, segun el uso previsto del modelo base.
+- Decodificacion especulativa mediante el drafter DSpark, empaquetado en MXFP8 dentro del archivo Basalt.
+- Soporte de tool calling y function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: no disponible; el campo de idiomas no esta poblado en la ficha de Hugging Face.
+- Modulo Engram: presente en el paquete (cuantizado en Q5_K), sin descripcion funcional en la informacion disponible.
 
 ## Casos de uso
 
-- Ejecucion local en estaciones de trabajo Blackwell: el pack `.basalt` se sirve con `basalt serve` en una o varias GPUs (por ejemplo `--gpu 0,1 --gpu-mode split`), lo cual permite desplegar el modelo sin cluster.
-- Asistentes de codigo orientados a terminal: el modelo destaca en Terminal-Bench (61,1 en Terminal-Bench 4.1) y puede integrarse en flujos con un agente que ejecute tareas de shell.
-- Tareas cientificas y de analisis: Terminal-Bench Science 0.1 (46,5) indica utilidad en workflows tecnicos con comandos y herramientas.
-- Analisis de imagenes acompanadas de texto: al soportar input imagen-texto, encaja en pipelines de descripcion o extraccion de informacion visual.
-- Servicio multi-turno con decodificacion especulativa: el drafter DSpark acelera la generacion sin reentrenar el modelo.
-- Pipeline de evaluacion comparado con DeepSeek-V4.1-Flash-1214 nativo: se pueden comparar KL divergences frente al original en WikiText-2 y chat segun la model card.
+- Inferencia local de un modelo multimodal grande en workstation Blackwell: `basalt serve` permite cargar directamente el archivo `.basalt` y servir el modelo en una o varias GPU, lo que facilita ejecutar un modelo que de otro modo no cabria en 256 GB de VRAM disponible.
+- Analisis de documentos con imagenes en entorno privado: la torre de vision en BF16 conserva la precision original, lo que es adecuado para tareas como extraccion de informacion de capturas, facturas o graficos sin depender de APIs externas.
+- Reparto entre dos GPU con `--gpu-mode split`: para equipos con dos aceleradores que en conjunto alcanzan los 188,8 GiB cargados de la variante STQ-2.7bpw, lo que permite servir el modelo completo sin desbordar la memoria.
+- Evaluacion de trade-offs de cuantizacion: las variantes STQ-2.7bpw y STQ-1.75bpw permiten medir el impacto en calidad (KL de 0,053625 a 0,162303 en chat) y elegir segun la restriccion de VRAM disponible.
+- Integracion en pipelines experimentales de lenguajes con agentes: la model card incluye un prompt para que un agente de codigo descargue y levante el modelo siguiendo las instrucciones del repositorio, util para aprovisionar entornos de pruebas.
+- Comparacion frente a formatos alternativos: el repositorio proporciona metricas cruzadas en `BENCHMARKS.md` y `accuracy-by-size.csv`, lo que sirve para seleccionar entre Basalt, GGUF, NVFP4 y MLX segun el hardware objetivo (Blackwell, Apple Silicon, etc.).
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base (DeepSeek-V4.1-Flash-1214) reportados en la model card:
+La model card publica divergencia KL de los expertos enrutados medidos en 2x NVIDIA H200 frente al modelo original, sobre WikiText-2, chat y texto reservado (8.176 tokens por split, 40 prompts greedy). Nota importante: las puntuaciones se midieron sobre los paquetes Sushi, que contienen los mismos expertos, no sobre Basalt.
 
-| Benchmark | DS-V4.1-Flash-1214 | DS-V4.1-Flash-1017 | Minimax M4 | Kimi K3.1 Pro | GPT 6.2 Sol | Claude Opus 5.5 |
-|---|---:|---:|---:|---:|---:|---:|
-| Terminal-Bench 4.1 | 61,1 | 39,2 | 56,6 | 68,2 | 61,5 | 66,4 |
-| Terminal-Bench Science 0.1 | 46,5 | 11,3 | 42,9 | 38,1 | 67,1 | 63,0 |
+| Variante | Archivo | Tamano en disco | Cargado en memoria | WikiText-2 KL | Chat KL | Held-out KL |
+|---|---|---:|---:|---:|---:|---:|
+| Xylolabs STQ-2.7bpw | `DeepSeek-V4.1-Flash-1214-STQ-2.7bpw.basalt` | 337,92 GB | 188,8 GiB | 0,095238 | 0,053625 | 0,075499 |
+| Xylolabs STQ-1.75bpw | `DeepSeek-V4.1-Flash-1214-STQ-1.75bpw.basalt` | 271,72 GB | 127,1 GiB | 0,285300 | 0,162303 | 0,172852 |
 
-Metricas de cuantizacion (expertos enrutados frente al modelo original, en 2x H200):
-
-| Pack | Tamano fichero | Cargado | WikiText-2 KL | Chat KL | Held-out KL | Answer check |
-|---|---:|---:|---:|---:|---:|---:|
-| STQ-2.7bpw | 337,92 GB | 188,8 GiB | 0,095238 | 0,053625 | 0,075499 | 40/40 |
-| STQ-1.75bpw | 271,72 GB | 127,1 GiB | 0,285300 | 0,162303 | 0,172852 | 40/40 |
+No se publican resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) de esta variante cuantizada en la informacion disponible. La model card del modelo base menciona una tabla comparativa con DS-V4.1-Flash-1017, Minimax M4, Kimi K3.1 Pro, GPT 6.2 Sol y Claude, pero el contenido de esa tabla aparece truncado en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 188,8 GiB (STQ-2.7bpw) y 127,1 GiB (STQ-1.75bpw) segun los datos de carga de la model card.
-- GPUs recomendadas: NVIDIA Blackwell (el formato esta orientado a esta generacion); la model card menciona H200 para las mediciones de precision de la cuantizacion.
-- Consumer GPU: no cabe en GPUs de consumo habituales por el tamano de memoria requerido, salvo configuraciones con multiples GPUs o variantes adicionales de menor tamano.
-- Despliegue: herramienta `basalt` con `basalt serve <fichero>.basalt`, con soporte de reparto multi-GPU (`--gpu-mode split`).
-- Latencia y throughput: no disponibles; la model card no los reporta.
+- VRAM estimada: 188,8 GiB cargados para STQ-2.7bpw y 127,1 GiB para STQ-1.75bpw, segun las metricas de la propia model card.
+- GPU objetivo: NVIDIA Blackwell para estaciones de trabajo. El autor indica que `basalt serve` funciona en una o varias GPU Blackwell.
+- Mediciones de calidad realizadas en 2x NVIDIA H200 (no es necesariamente el hardware de despliegue, pero indica el entorno de evaluacion).
+- Cabida en GPU de consumo: no disponible; no se menciona soporte para RTX 4090 ni tarjetas de gama consumer.
+- Despliegue: `basalt serve <archivo>.basalt`, con opciones `--gpu 0,1 --gpu-mode split` para repartir entre dos GPU. Existen formatos alternativos del mismo modelo en GGUF, NVFP4 y MLX (4-bit y 3-bit) para otros entornos.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano / formato | Categoria | Licencia | Notas |
-|---|---|---|---|---|
-| Xylolabs STQ-2.7bpw | 337,92 GB fichero, 188,8 GiB cargado | Cuantizacion del mismo base | MIT | Menor KL (0,095 en WikiText-2) |
-| Xylolabs STQ-1.75bpw | 271,72 GB fichero, 127,1 GiB cargado | Cuantizacion del mismo base | MIT | Menor huella, mayor KL (0,285) |
-| DeepSeek-V4.1-Flash-1214 (base, original) | No cuantizado | Modelo de referencia | MIT | Referencia de calidad y de benchmarks |
-| DeepSeek-V4.1-Flash-1017 | Version anterior | Misma familia | MIT | Menor rendimiento (39,2 vs 61,1 en Terminal-Bench 4.1) |
-| Alternativas en otros formatos de Xylolabs (GGUF, NVFP4, MLX) | No disponible | Mismo base en otras cuantizaciones | MIT | Enlaces en la model card |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Xylolabs DeepSeek-V4.1-Flash-1214-Basalt (STQ-2.7bpw / 1.75bpw) | No disponible | No disponible | `.basalt` | MIT | 337,92 GB / 271,72 GB en disco; 188,8 / 127,1 GiB cargados; KL chat 0,053625 / 0,162303 |
+| Xylolabs DeepSeek-V4.1-Flash-1214-GGUF | No disponible | No disponible | GGUF | MIT | Enlazado como formato alternativo |
+| Xylolabs DeepSeek-V4.1-Flash-1214-NVFP4 | No disponible | No disponible | NVFP4 | MIT | Enlazado como formato alternativo |
+| Xylolabs DeepSeek-V4.1-Flash-1214-MLX-3bit / 4bit | No disponible | No disponible | MLX | MIT | Pensados para Apple Silicon |
+| Xylolabs DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw / 1.75bpw | No disponible | No disponible | Sushi STQ | MIT | Mismos expertos que Basalt; base de las mediciones KL publicadas |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (original) | No disponible | No disponible | Safetensors y otros | MIT | Modelo base sin cuantizacion de terceros |
+
+No se dispone en la informacion proporcionada de comparativas numericas con otros modelos de la misma categoria (mismo tamano o misma tarea), salvo la tabla truncada del modelo base con DS-V4.1-Flash-1017, Minimax M4, Kimi K3.1 Pro, GPT 6.2 Sol y Claude.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos ni evaluaciones de seguridad.
-- Riesgo de alucinacion: no evaluado explicitamente en la informacion proporcionada; cualquier modelo de texto puede alucinar en dominios fuera de su entrenamiento.
-- Sesgos linguisticos y cobertura de idiomas: no disponibles.
-- Restriccion de licencia: MIT permite uso comercial, pero conviene revisar la licencia y condiciones del modelo base DeepSeek-V4.1-Flash-1214.
-- Dependencia de hardware: el formato `.basalt` esta orientado a NVIDIA Blackwell y requiere la herramienta `basalt`; no es un checkpoint estandar de transformers.
-- La cuantizacion introduce divergencia respecto al original; el pack STQ-1.75bpw presenta mayor KL (0,285) que STQ-2.7bpw (0,095).
-- No hay informacion sobre tool calling, agentes multi-paso o capacidades de razonamiento estructurado especificas.
+- La cuantizacion STQ-1.75bpw introduce una divergencia KL notablemente mayor que la STQ-2.7bpw (0,285300 frente a 0,095238 en WikiText-2; 0,162303 frente a 0,053625 en chat). En produccion conviene medir el impacto antes de elegir la variante mas ligera.
+- Las metricas KL publicadas se calcularon sobre los paquetes Sushi con los mismos expertos enrutados, no directamente sobre Basalt. Asumen que el tronco y la cabeza Q8_0 de Basalt se comportan igual que en Sushi.
+- La evaluacion de calidad se hizo en 2x NVIDIA H200, mientras que el despliegue objetivo es Blackwell; no se publican numeros de rendimiento (latencia, throughput) en el hardware de destino.
+- Licencia MIT, la misma que el modelo base, segun el autor; revisense `LICENSE` y `NOTICE` del repositorio antes de uso comercial.
+- El campo de idiomas no esta poblado en la ficha de Hugging Face: no se puede confirmar cobertura multilingue.
+- No se documenta el soporte de tool calling ni de comportamiento agentico en las fichas; si se necesita, hay que verificarlo empiricamente.
+- El modelo depende del runtime `basalt` (repositorio externo), por lo que la portabilidad a otros motores de inferencia depende de disponibilidad de conversiones a GGUF, NVFP4 u otros formatos.
+- No consta el numero de parametros totales ni activos ni la longitud de contexto; para planificar la longitud de prompts y sesiones multi-turno hay que consultar la ficha del modelo base.
+- Es un modelo multimodal: el riesgo de alucinacion en tareas de vision no viene mitigado por la cuantizacion, que afecta a la fidelidad de pesos pero no cambia la naturaleza probabilistica del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Basalt
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Basalt
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Version anterior del base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- DeepSeek-V4.1-Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
-- Guia Model Zoo: https://modelzoo.xylolabs.com/m/deepseek-v4.1-flash-1214-basalt/
-- Repositorio basalt: https://github.com/jesdga95/basalt
-- Packs alternativos: GGUF https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-GGUF · NVFP4 https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-NVFP4 · MLX-4bit https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-MLX-4bit · MLX-3bit https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-MLX-3bit · STQ-2.7bpw https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw · STQ-1.75bpw https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Sushi-STQ-1.75bpw
-- Web DeepSeek: https://www.deepseek.com/ · Chat: https://chat.deepseek.com/
+- Versiones anteriores del modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash y https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Repositorio del runtime basalt: https://github.com/jesdga95/basalt
+- Guia de despliegue en el Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/deepseek-v4.1-flash-1214-basalt/
+- Repositorio de herramientas de cuantizacion (Xylolabs tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Formatos alternativos: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-GGUF, https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-NVFP4, https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-MLX-4bit, https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-MLX-3bit, https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw, https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Sushi-STQ-1.75bpw
+- Archivos de benchmarks y CSV de precision: `BENCHMARKS.md` y `accuracy-by-size.csv` en el repositorio del modelo
+- Ficha de DeepSeek AI en Hugging Face: https://huggingface.co/deepseek-ai
+- Sitio de DeepSeek: https://www.deepseek.com/ y chat: https://chat.deepseek.com/

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/L3.3-70B-Lycosa-v0.2-GGUF",
+  "slug": "mradermacher-l3-3-70b-lycosa-v0-2-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/L3.3-70B-Lycosa-v0.2-GGUF",
+  "created_at": "2025-01-27T16:01:40.000Z",
+  "updated_at": "2026-12-28T06:28:01.000Z",
+  "license": "llama3.3",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "not-for-all-audiences",
+    "nsfw",
+    "mergekit",
+    "merge",
+    "en",
+    "base_model:divinetaco/L3.3-70B-Lycosa-v0.2",
+    "base_model:quantized:divinetaco/L3.3-70B-Lycosa-v0.2",
+    "license:llama3.3",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 169,
+  "trending_score": 0,
+  "parameters": 70553706560,
+  "parameters_human": "70.55B",
+  "storage_bytes": 481303012288,
+  "storage_human": "481.3 GB",
+  "context_length": 131072,
+  "base_model": "divinetaco/L3.3-70B-Lycosa-v0.2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

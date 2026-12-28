@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "harsheetsingh35/pocket-commands",
+  "slug": "harsheetsingh35-pocket-commands",
+  "author": "harsheetsingh35",
+  "url": "https://huggingface.co/harsheetsingh35/pocket-commands",
+  "created_at": "2026-12-28T06:32:40.000Z",
+  "updated_at": "2026-12-28T06:32:46.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "audio-classification",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "onnx",
+    "safetensors",
+    "keyword-spotting",
+    "tinyml",
+    "audio-classification",
+    "en",
+    "arxiv:1804.03209",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 21749,
+  "parameters_human": "21749",
+  "storage_bytes": 218029,
+  "storage_human": "218029 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

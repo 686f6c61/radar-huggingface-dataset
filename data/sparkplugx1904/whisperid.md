@@ -2,101 +2,103 @@
 
 ## Resumen
 
-whisperid es un ajuste fino (fine-tuning) de openai/whisper-small realizado por el usuario Sparkplugx1904 para reconocimiento automatico del habla (ASR) en indonesio, con soporte para mezcla de codigos con ingles (el denominado estilo "Jaksel", habitual en Yakarta). El modelo parte de la arquitectura Whisper small de OpenAI, un transformer encoder-decoder con unos 242 millones de parametros, y conserva el vocabulario completo de Whisper (51.865 tokens) sin poda de capas ni de vocabulario.
+whisperid es un ajuste fino de OpenAI Whisper (concretamente del checkpoint `openai/whisper-small`) desarrollado por el usuario Sparkplugx1904 para reconocimiento automático de habla en indonesio. El modelo parte de la arquitectura encoder-decoder transformer de Whisper y se ha entrenado durante 9 epochs sobre el corpus Mozilla Common Voice en indonesio (splits de entrenamiento y validación), sin podar vocabulario ni capas.
 
-El problema que aborda es la transcripcion de audio indonesio en contextos informales donde se intercalan palabras y frases en ingles, un fenomeno muy extendido en medios digitales, podcasts y conversaciones urbanas de Indonesia. El ajuste se ha realizado sobre Mozilla Common Voice Indonesian durante 8 epocas, obteniendo un WER registrado de 0,2308 y una perdida de dev de 0,3033.
+El resultado reportado por el autor es un WER de 0,0935 sobre el conjunto de validación monitorizado y una pérdida de validación de 0,2268, con un vocabulario completo de 51.865 tokens. El repositorio ocupa 52,0 GB (probablemente por incluir múltiples checkpoints de entrenamiento) y acumula 1.011 descargas desde su publicación el 26 de diciembre de 2026.
 
-Su relevancia actual es practica: ofrece una alternativa ligera y de licencia MIT para tareas de ASR en indonesio que puede desplegarse en hardware modesto, y publica de forma transparente la configuracion de entrenamiento y las curvas de metricas por epoca, lo que facilita su reproduccion y evaluacion. No obstante, la informacion disponible sobre benchmarks independientes y sobre el rendimiento especifico en code-mixing es escasa.
+Su relevancia radica en que el indonesio es un idioma con recursos abiertos limitados para ASR; un ajuste fino de Whisper pequeño con licencia MIT y métricas de entrenamiento detalladas ofrece una alternativa ligera y desplegable en hardware modesto para transcripción en indonesio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper small) |
-| Parametros totales | 241.734.912 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (ventana de audio estandar de Whisper de 30 s) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; admite cuantizacion posterior con herramientas estandar de Whisper, no documentada por el autor) |
-| Idiomas soportados | Indonesio (id) e ingles (en) en mezcla de codigos; el resto de idiomas de Whisper no se garantiza tras el ajuste |
+| Arquitectura | Whisper (encoder-decoder transformer) |
+| Parametros totales | 241.734.912 (según metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventanas de audio de hasta 29,5 s durante el entrenamiento; ventana estándar de Whisper de 30 s |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizaciones GGUF/ONNX no publicadas por el autor) |
+| Idiomas soportados | indonesio (id), según la model card |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
-Otros datos tecnicos: tamano del repositorio de 153,3 GB, 602 descargas y 0 likes en el Hub. El modelo fue creado el 9 de diciembre de 2026 y actualizado el 24 de diciembre de 2026.
-
 ## Arquitectura y entrenamiento
 
-El modelo es un Whisper small estandar: un encoder que procesa espectrogramas log-Mel de 80 canales (audio a 16 kHz) y un decoder autoregresivo que genera tokens de texto, con el tokenizador multilingue completo de Whisper (51.865 tokens). No se ha aplicado poda de vocabulario ni de capas (`full_vocab: True`, `drop_enc_layers: 0`, `drop_dec_layers: 0`). El entrenamiento emplea precision mixta FP16/BF16 segun el hardware, con TF32 activado en GPU Ampere o superiores, optimizador AdamW con cosine annealing y warmup, gradient clipping de 1,0, learning rate inicial de 3e-5 y weight decay de 0,01.
+El modelo hereda la arquitectura estándar de Whisper-small: un encoder que procesa espectrogramas log-Mel de 80 canales y un decoder autorregresivo que genera tokens de texto, con el tokenizador multilingüe completo de Whisper (51.865 tokens, sin poda) y sin eliminación de capas (`drop_enc_layers: 0`, `drop_dec_layers: 0`).
 
-El dataset de entrenamiento es Mozilla Common Voice Indonesian (splits train y validated). Las tecnicas de entrenamiento incluyen empaquetado (packing) de utterances cortas en ventanas de hasta 29,5 s con recomposicion aleatoria en cada epoca, aumento de silencio con un 10 % de elementos etiquetados como etiqueta `nocaptions` de Whisper y SpecAugment con mascaras de tiempo y frecuencia (probabilidad 0,05 cada una). Se aplico early stopping basado en la perdida de dev con paciencia 4 y min_delta 0,003. El mejor checkpoint corresponde a la epoca 8, con perdida de dev de 0,3033 y WER de 0,2308.
+El ajuste fino se realizó sobre Mozilla Common Voice en indonesio con empaquetado de locuciones cortas en ventanas de hasta 29,5 s, recompuestas aleatoriamente en cada epoch. Se aplicó aumento de datos con silencio en el 10 % de los elementos (etiquetados con el token especial `nocaptions`) y SpecAugment (máscaras de tiempo y frecuencia con probabilidad 0,05 cada una). El optimizador fue AdamW con cosine annealing, warmup, *learning rate* inicial de 3e-05, *weight decay* de 0,01, *gradient clipping* de 1,0, *batch* efectivo objetivo de 256 y precisión mixta FP16/BF16 (TF32 en Ampere o superior). Se usó *early stopping* por paciencia (4 epochs, `min_delta` 0,003) sobre la pérdida de validación; el mejor checkpoint corresponde al epoch 9, con WER 0,0935 y pérdida monitorizada 0,2285.
 
 ## Capacidades
 
-- Transcripcion de voz a texto en indonesio, con tolerancia a mezcla de codigos con ingles.
-- Generacion de texto a partir de audio mediante el decoder autoregresivo de Whisper.
-- Deteccion de silencio o ausencia de voz (etiqueta de no captions) gracias al aumento de silencio durante el entrenamiento.
-- Procesamiento de audio a 16 kHz con ventanas de hasta 30 s por segmento (capacidad heredada de Whisper small).
-- API compatible con la libreria `transformers` de Hugging Face (WhisperForConditionalGeneration y WhisperProcessor).
-- No se documentan capacidades de tool calling, agentes, vision, audio generativo ni modo de razonamiento extendido.
+- Transcripción de voz a texto en indonesio (reconocimiento automático de habla).
+- Procesamiento de entradas de audio de hasta 30 s por ventana, con encadenamiento posible para audio largo en aplicaciones externas.
+- Traducción y transcripción multilingüe heredadas de Whisper-small, aunque el ajuste se ha centrado en indonesio.
+- Generación de marcas de tiempo a nivel de segmento (capacidad estándar de Whisper).
+- Detección de segmentos sin habla mediante el token `nocaptions`, reforzada por el entrenamiento con aumento de silencio.
+- No se documenta soporte de *tool calling*, agentes ni modos de razonamiento; se trata de un modelo ASR puro.
 
 ## Casos de uso
 
-- Transcripcion de podcasts y entrevistas en indonesio coloquial: el modelo puede convertir audio de larga duracion dividido en segmentos de 30 s en texto, y su ajuste sobre Common Voice lo hace adecuado para grabaciones con ruido de fondo moderado.
-- Subtitulado de videos para plataformas digitales: se integraria en un pipeline que extrae audio, transcribe con el modelo y genera archivos de subtitulos; el soporte de mezcla con ingles ayuda en contenido como vlogs o streamings de creadores indonesios.
-- Atencion al cliente por voz en Indonesia: transcripcion de llamadas o mensajes de voz para su posterior analisis por un modelo de lenguaje, con la advertencia de que el ajuste se basa en corpus de lectura y no en audio telefonico.
-- Analisis de contenido para moderacion o investigacion: transcripcion masiva de audios en redes sociales para clasificacion posterior, aprovechando el bajo coste de ejecucion de un modelo de 242 millones de parametros.
-- Sistemas de accesibilidad para personas con discapacidad auditiva: generacion de transcripciones en tiempo casi real de conversaciones presenciales o reuniones en indonesio.
-- Prototipado de asistentes de voz locales: el modelo puede ejecutarse en una GPU de consumo o en CPU mediante cuantizacion, lo que permite construir demos offline sin depender de servicios en la nube.
-- Evaluacion comparativa y reproduccion academica: al publicar la configuracion completa y las metricas por epoca, sirve como linea base reproducible para investigaciones sobre ASR indonesio.
+- Transcripción de grabaciones de atención al cliente en indonesio: el modelo convierte llamadas o mensajes de voz en texto para análisis de calidad y búsqueda posterior, con ventanas de 30 s suficientes para turnos de conversación típicos.
+- Subtitulado automático de vídeo o pódcast en indonesio: se puede segmentar el audio en bloques de 30 s y generar marcas de tiempo con el formato estándar de Whisper.
+- Generación de actas y notas de reuniones en indonesio: integrado en un pipeline que transcribe en tiempo casi real y pasa el texto a un LLM para resumen.
+- Sistemas de búsqueda por voz en catálogos o bases de conocimiento: el bajo tamaño del modelo permite desplegarlo junto a un índice de búsqueda para indexar consultas habladas.
+- Accesibilidad para personas con discapacidad auditiva: transcripción en directo de avisos, charlas o clases en indonesio con latencia baja en GPU de consumo.
+- Etiquetado y curación de datasets de voz: el modelo puede pretranscribir audios de nuevos corpus en indonesio para acelerar la validación humana.
+- Dictado en aplicaciones móviles o de escritorio: el tamaño de 241 M de parámetros permite ejecución local en portátiles con GPU o incluso CPU.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son las metricas de entrenamiento publicadas por el autor. No hay benchmarks independientes (MMLU, HumanEval, GSM8K u otros) porque el modelo es de ASR y no de lenguaje generativo general.
+La model card incluye la evolución del entrenamiento por epoch, que funciona como benchmarking interno sobre el conjunto de validación:
 
-| Epoca | Train loss | Dev loss | WER | LR | Tiempo (h) |
-|---|---|---|---|---|---|
-| 1 | 8,2983 | 5,7546 | 2,0199 | 2,30e-05 | 0,27 |
-| 2 | 5,2029 | 3,3983 | 1,2477 | 3,00e-05 | 0,59 |
-| 3 | 2,7134 | 1,5828 | 0,6766 | 2,97e-05 | 0,87 |
-| 4 | 1,2891 | 0,9116 | 0,4682 | 2,94e-05 | 1,16 |
-| 5 | 0,7659 | 0,6298 | 0,3453 | 2,88e-05 | 1,48 |
-| 6 | 0,5267 | 0,4809 | 0,2940 | 2,81e-05 | 1,78 |
-| 7 | 0,3897 | 0,3712 | 0,2688 | 2,72e-05 | 2,10 |
-| 8 | 0,2964 | 0,3033 | 0,2308 | 2,61e-05 | 0,31 |
+| Epoch | Train loss | Monitored loss | WER |
+|---|---|---|---|
+| 1 | 0,5308 | 0,4114 | 0,1977 |
+| 2 | 0,3005 | 0,2807 | 0,1609 |
+| 3 | 0,1907 | 0,2467 | 0,1361 |
+| 4 | 0,1286 | 0,2357 | 0,1266 |
+| 5 | 0,0911 | 0,2268 | 0,1133 |
+| 6 | 0,0652 | 0,2323 | 0,1096 |
+| 7 | 0,0479 | 0,2318 | 0,1017 |
+| 8 | 0,0340 | 0,2316 | 0,0997 |
+| 9 | 0,0259 | 0,2285 | 0,0935 |
 
-El mejor resultado publicado es WER 0,2308 en la epoca 8. Se desconoce si el WER se midio sobre el split de validacion de Common Voice o sobre un conjunto adicional, y no se aportan comparaciones directas con whisper-small original en la misma metrica.
+El autor menciona un "VOT Benchmark" enlazado como imagen, pero no se han publicado en la información disponible resultados comparativos con otros modelos (MLU, HumanEval, GSM8K u otros) ni se han detallado los valores numéricos de dicha imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en peso FP16 el modelo ocupa aproximadamente 0,5 GB; con los buffers de activacion y el encoder/decoder, una GPU con 2-4 GB de VRAM es suficiente para inferencia por lotes pequeños.
-- GPU recomendadas: cualquier GPU consumer reciente (RTX 3060, RTX 4060, RTX 4090) o GPUs de datacenter (A10, L4, A100, H100). En CPU tambien es viable para transcripcion offline.
-- Cabe en GPU consumer: si, incluso en GPUs de gama media con 4 GB de VRAM. En cuantizacion a 8 bits o 4 bits podria ejecutarse en dispositivos con menos de 1 GB de VRAM o en smartphones de gama alta.
-- Opciones de despliegue: `transformers` (Python), `faster-whisper` (CTranslate2), `whisper.cpp`, `whisper` de OpenAI, y servidores como TGI o vLLM si se adapta el modelo. Ollama no soporta Whisper de forma nativa.
-- Latencia y throughput estimados: no disponibles. Para un modelo Whisper small, en trabajos publicos se reportan tiempos de transcripcion en torno a 5-10 veces mas rapidos que tiempo real en GPU consumer, pero no hay datos especificos para este ajuste.
+- VRAM estimada en FP16/BF16: en torno a 1 GB de pesos más el estado de decodificación, aproximadamente 1,5–2 GB en total durante la inferencia.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para FP16 (RTX 3050, RTX 3060, T4, A10); para procesamiento por lotes grandes, A100 o H100 permiten mayor *throughput*.
+- Caben en GPU de consumo: sí, en RTX 3050/3060/4060/4090 y en portátiles con GPU integrada o discreta de gama media.
+- Opciones de despliegue: transformers (tal como indica la model card), vLLM no aplica a Whisper de forma directa, llama.cpp y whisper.cpp para ejecución en CPU, faster-whisper como alternativa optimizada, y servidores de inferencia especializados como TGI (con soporte ASR limitado).
+- Latencia y *throughput*: no disponibles en la información proporcionada. El tamaño del modelo permite, en GPU de gama media, procesar varios minutos de audio por segundo en modo *batched*, pero no se han publicado velocidades medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto (audio) | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sparkplugx1904/whisperid | ~242 M | Ventana de 30 s | WER 0,2308 (dev, segun autor) | MIT | Hugging Face |
-| openai/whisper-small | ~244 M | Ventana de 30 s | No disponible comparativa directa; el ajuste se hizo sobre el | MIT | Hugging Face |
-| openai/whisper-medium | ~769 M | Ventana de 30 s | Mejor rendimiento general multilingue, sin ajuste a indonesio | MIT | Hugging Face |
-| whisper-large-v3 | ~1,55 B | Ventana de 30 s | Mejor rendimiento en ASR multilingue, mayor requisito de hardware | MIT | Hugging Face |
+| whisperid (este modelo) | 241 M | 30 s por ventana | WER 0,0935 en Common Voice indonesio (validación) | MIT | Hugging Face |
+| openai/whisper-small | 241 M | 30 s por ventana | WER multilingüe publicado por OpenAI; indonesio sin ajuste fino dedicado | MIT | Hugging Face |
+| openai/whisper-medium | 769 M | 30 s por ventana | Mejor WER general, mayor coste | MIT | Hugging Face |
+| Whisper fine-tuned indonesioso de terceros | no disponible | no disponible | no disponible | variable | Hugging Face |
 
-La comparativa con whisper-small original es la mas pertinente: whisperid parte de ese checkpoint y aplica 8 epocas sobre Common Voice Indonesian. No hay datos publicados del WER de whisper-small en el mismo conjunto para cuantificar la mejora. Frente a whisper-medium o whisper-large-v3, whisperid tiene un coste de inferencia muy inferior (unas 3 a 6 veces menos parametros que medium y large respectivamente), a cambio de una calidad general menor y de estar especializado solo en indonesio e ingles.
+La única comparación cuantitativa en la información es frente a su modelo base: whisper-small sin ajuste fino sobre Common Voice indonesio no reporta WER en la ficha, por lo que no es posible afirmar la mejora numérica respecto al base con los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- El modelo solo se ha ajustado sobre audio en indonesio (con algo de ingles en el corpus); puede degradarse en otros idiomas soportados originalmente por Whisper.
-- El corpus de entrenamiento (Common Voice) consiste en lecturas validadas y puede no representar bien acentos regionales, audio telefonico, ruido intenso o habla espontanea.
-- La afirmacion sobre soporte de "code-mixing Jaksel" con ingles no viene acompanada de una evaluacion cuantificada del WER en audio con mezcla de codigos.
-- Riesgo de alucinacion: como todo modelo de Whisper, puede inventar texto en segmentos con silencio, musica o ruido, especialmente si no se aplican umbrales de confianza o deteccion de voz.
-- El WER reportado (0,2308) no especifica el conjunto de evaluacion exacto, y no se ha comparado con benchmarks publicos de ASR indonesio, por lo que la cifra debe tomarse con precaucion.
-- La licencia MIT permite uso comercial, pero al derivar de Whisper de OpenAI conviene revisar la compatibilidad de licencias heredadas en produccion.
-- El tamano del repositorio (153,3 GB) es anormalmente grande para un modelo de 242 millones de parametros; probablemente contiene multiples checkpoints o artefactos adicionales, lo que puede complicar la descarga y el despliegue.
-- El modelo tiene 602 descargas y 0 likes, lo que indica escasa validacion por la comunidad; no se han encontrado reportes independientes de rendimiento en produccion.
+- El modelo está ajustado únicamente en indonesio; el rendimiento en otros idiomas puede degradarse respecto a Whisper-small original.
+- El WER de 0,0935 corresponde al conjunto de validación de Common Voice, dominado por audio leído y limpio; en entornos con ruido, acento marcado o audio telefónico el error puede ser mayor.
+- Riesgo de alucinación tipo Whisper: en segmentos ambiguos o con silencio puede generar frases plausibles sin sustento; el entrenamiento con 10 % de `nocaptions` mitiga pero no elimina este problema.
+- Sesgos debidos a la composición del dataset Common Voice (distribución de hablantes, géneros y registros limitada).
+- Licencia MIT: permitido uso comercial sin restricciones significativas, contando con el cumplimiento de la licencia del modelo base.
+- El repositorio ocupa 52,0 GB, muy por encima de lo esperado para un modelo de 241 M de parámetros, probablemente porque incluye checkpoints de los 9 epochs; conviene descargar solo los pesos finales para despliegues ligeros.
+- No se ha publicado información sobre el pipeline tag oficial, por lo que la integración con las pipelines de transformers debe hacerse manualmente (como indica el autor).
 
 ## Enlaces
 
-- [Hugging Face: Sparkplugx1904/whisperid](https://huggingface.co/Sparkplugx1904/whisperid)
-- [OpenAI Whisper (repositorio)](https://github.com/openai/whisper)
-- [Mozilla Common Voice](https://commonvoice.mozilla.org/)
+- Modelo en Hugging Face: https://huggingface.co/Sparkplugx1904/whisperid
+- Repositorio OpenAI Whisper: https://github.com/openai/whisper
+- Mozilla Common Voice: https://commonvoice.mozilla.org/
+- Common Voice indonesio (grabación): https://commonvoice.mozilla.org/id/speak
+- Common Voice indonesio (validación): https://commonvoice.mozilla.org/id/listen
+- Common Voice indonesio (escritura): https://commonvoice.mozilla.org/id/write
+- Imagen del "VOT benchmark": https://huggingface.co/Sparkplugx1904/whisperid/resolve/main/vot-benchmark.png

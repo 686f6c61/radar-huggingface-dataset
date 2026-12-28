@@ -2,85 +2,116 @@
 
 ## Resumen
 
-Neutrino-2-X2 es un port para Snapdragon X2 del modelo de generacion de texto Neutrino-2, desarrollado originalmente por Fermion Research y adaptado por Jpluethe. El repositorio no contiene pesos: es un paquete de configuracion y documentacion orientado a ejecutar el modelo en plataformas ARM64 Linux, con soporte experimental de inferencia en la NPU Hexagon v81 mediante el runtime Ghostdrake.
+Neutrino-2-X2 es un port del modelo de generacion de texto Neutrino-2, desarrollado originalmente por Fermion Research, adaptado por el autor Jpluethe para ejecutarse en plataformas Snapdragon X2 (ARM64 Linux) y, de forma experimental, en la NPU Hexagon v81. El modelo no ha sido reentrenado ni ajustado: se trata de una conversion de pesos y del runtime hacia contenedores propietarios denominados Ghostdrake, disenados para aprovechar la memoria mapeada y las capacidades de la NPU de Qualcomm.
 
-El modelo resuelve un problema de despliegue: llevar un LLM de texto a hardware Snapdragon X2 (portatiles y dispositivos ARM con acelerador Hexagon) sin depender de GPUs dedicadas. Su relevancia radica en la integracion de Ghostdrake-KV, un esquema de compresion de KV cache independiente para Hexagon que permite almacenar claves y valores en INT8 en modo equilibrado.
+El repositorio se distribuye como cinco imagenes `.x2` preempaquetadas de distintos tamanos (7,43 GB las variantes para NPU y CPU empaquetada, hasta 27,80 GB la variante int8), cada una con el modelo Neutrino-2 y su cabeza especulativa EAGLE-3 (Neutrino-2-Draft) integrados. La relevancia actual radica en que propone un flujo de inferencia local en hardware ARM64 de portatiles con Snapdragon X2, sin conversion local de pesos, mediante el runtime Ghostdrake (v0.2.1) y con resultados medidos de paridad numerica y de decodificacion especulativa en la NPU.
 
-La informacion publicada es escasa: no se detallan parametros, arquitectura interna ni datos de entrenamiento del modelo base. La model card se limita a instrucciones de compilacion, conversion y ejecucion, junto con avisos sobre el estado experimental del soporte NPU.
+No se dispone en la informacion proporcionada de datos sobre arquitectura interna detallada, numero de parametros, contexto maximo ni resultados de benchmarks de tarea; solo metricas de paridad entre implementaciones y rendimiento de decodificacion en Hexagon v81.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelo base Neutrino-2 de Fermion Research; contiene modulos de atencion de bajo rango y cabeza especulativa EAGLE-3) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 8.192 posiciones (segun los tests sinteticos de Ghostdrake-KV) |
-| Tipos de cuantizacion | KV cache en INT8 (modo balanced de Ghostdrake-KV); cuantizacion de pesos no disponible |
+| Parametros activos | no disponible (se mencionan "expertos" y "packed expert codes", pero no se confirma MoE ni su numero) |
+| Longitud de contexto | al menos 8K (pruebas de recuperacion a 1.024, 2.048, 4.096 y 8.192; maximo no disponible) |
+| Tipos de cuantizacion | empaquetado de codigos de experto (packed), indices de 16 bits, filas de experto int8; no se detallan esquemas como GPTQ/AWQ |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible para el modelo; el codigo Ghostdrake usa MIT y los terminos de Fermion Research aplican al modelo upstream |
-| Formato de pesos | no disponible (el repositorio no contiene pesos; se descargan del modelo original y se convierten con Ghostdrake) |
+| Licencia | fermion-community-license-1.1 (licencia "other"); incluye LICENSE-APACHE-2.0.txt y NOTICE |
+| Formato de pesos | imagenes propietarias `.x2` para Ghostdrake (no safetensors ni GGUF); tambien tokenizer.json y chat_template.jinja |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna de Neutrino-2 en la documentacion disponible. Se sabe que es un modelo de generacion de texto (pipeline `text-generation`) desarrollado por Fermion Research, pero no se especifican tipo de transformer, numero de capas, dimensiones ni si emplea tecnicas como MoE o atencion lineal.
+La informacion disponible no describe la arquitectura interna de Neutrino-2 mas alla de referencias a proyecciones de atencion de bajo rango ("low-rank attention projections"), expertos empaquetados y una cabeza especulativa EAGLE-3 (Neutrino-2-Draft). La conversion realizada por Jpluethe reordena proyecciones, almacena matrices densas en layouts especificos del runtime y empaqueta el tokenizer y el draft; las variantes para CPU difieren en la expansion de expertos, y las imagenes para NPU usan baldosas HMX (Hexagon Matrix eXtensions) y flujos de expertos empaquetados. La variante GHOSTHT2 reorganiza el directorio y elimina una tabla de vocabulario redundante.
 
-Tampoco hay datos sobre el entrenamiento: numero de tokens, composicion del dataset, uso de RLHF o DPO, o innovaciones tecnicas del modelo base. La unica innovacion documentada en este repositorio es de inferencia, no de entrenamiento: Ghostdrake-KV, que implementa compresion independiente de claves y valores en la NPU Hexagon, con modo balanced que almacena ambos en INT8. Los tests sinteticos cubren 8.192 posiciones, pero la calidad en contexto largo no esta verificada de extremo a extremo.
+No se realizo entrenamiento ni fine-tuning durante la portabilidad, segun la model card. Tampoco se ofrecen datos sobre numero de tokens de entrenamiento, composicion del dataset ni tecnicas de alineamiento (RLHF/DPO) del modelo original. La innovacion tecnica destacable es la integracion del runtime Ghostdrake con soporte de decodificacion especulativa EAGLE-3 (profundidad 2, adaptativa hasta 16 y arbol de dos hijos) y la gestion de KV cache mediante Ghostdrake-KV en modo "balanced".
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante el runtime Ghostdrake.
-- Inferencia en CPU ARM64 Linux y, de forma experimental, en la NPU Hexagon v81 de Snapdragon X2.
-- Compresion de KV cache en INT8 con el modo balanced de Ghostdrake-KV.
-- Ejecucion con contexto configurable (ejemplo documentado con `--context 8192`).
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (vision, audio, modo thinking): no disponibles.
+- Generacion de texto conversacional en modo autoregresivo (`text-generation`, `conversational`).
+- Inferencia local en ARM64 Linux mediante binarios CPU de Ghostdrake v0.2.1.
+- Inferencia experimental en NPU Hexagon v81 de Snapdragon X2 (imagenes `htp` y `resident`).
+- Decodificacion especulativa con cabeza EAGLE-3 en tres estrategias (profundidad 2, adaptativa hasta 16, arbol de dos hijos).
+- Recuperacion en contexto largo verificado hasta 8K tokens (pruebas lighthouse y archive con Ghostdrake-KV balanced).
+- Servidor de API local mediante `./htp serve`.
+- Plantilla de chat incluida (`chat_template.jinja`), lo que sugiere modo conversacional estructurado.
+- No se documentan capacidades de vision, audio, tool calling ni agentes.
 
 ## Casos de uso
 
-- Inferencia local en portatiles Snapdragon X2: el modelo se ejecuta sobre ARM64 Linux aprovechando la NPU Hexagon, lo que permite generar texto sin GPU dedicada en equipos con ese SoC.
-- Prototipado de aplicaciones de texto en dispositivos ARM: los desarrolladores pueden validar prompts y flujos de generacion en hardware Snapdragon antes de portar a otros entornos.
-- Evaluacion de compresion de KV cache: Ghostdrake-KV permite medir el impacto de almacenar claves y valores en INT8 frente a precision completa en tareas de contexto medio (hasta 8.192 posiciones en tests sinteticos).
-- Experimentacion con aceleracion NPU: el runtime sirve como banco de pruebas para inferencia de LLMs en Hexagon v81, un caso de uso relevante para investigacion en edge AI.
-- Completado de texto corto en herramientas de linea de comandos: el ejemplo documentado (`./htp 'The capital of France is' --context 8192 --kv balanced -n 2`) muestra un uso de completado interactivo desde terminal.
-- Integracion en pipelines de CI para verificar builds de Ghostdrake: al no incluir pesos, el repositorio puede usarse como referencia de configuracion y pruebas de conversion del modelo original.
-- Despliegue en entornos con restricciones de memoria: la compresion INT8 de la KV cache reduce el consumo de memoria durante la generacion, util en dispositivos con RAM limitada.
+- Asistente conversacional offline en portatiles Snapdragon X2: el modelo se ejecuta con `./htp serve` y la imagen `neutrino-x2-htp.x2` (7,43 GB), sin necesidad de GPU ni de conversion de pesos, aprovechando la NPU Hexagon v81.
+- Recuperacion sobre documentos extensos: las pruebas de 8K tokens con clasificacion de respuestas (lighthouse y archive) indican viabilidad para busqueda semantica y Q&A sobre contexto largo en local.
+- Prototipado de decodificacion especulativa: la integracion de EAGLE-3 permite experimentar con distintas estrategias de draft y medir su efecto en tokens/s en hardware ARM64.
+- Evaluacion de portabilidad de modelos: util para investigadores que quieran comparar paridad numerica entre implementacion Python, CPU ARM64 y NPU Hexagon v81 (se documentan 98/100 y 100/100 de coincidencia en primer token).
+- Desarrollo de aplicaciones edge en Linux ARM64: la variante `neutrino-x2-packed.x2` (7,43 GB) ofrece el menor consumo de almacenamiento para CPU.
+- Servicios de texto de bajo rendimiento en entornos sin GPU: con 7,43 GB de imagen, cabe en dispositivos con almacenamiento y memoria reducidos comparado con variantes int8 (27,80 GB).
+- Integracion en pipelines de chat mediante chat_template.jinja para interfaces conversacionales personalizadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo menciona tests sinteticos de Ghostdrake-KV que cubren 8.192 posiciones y pruebas de generacion de extremo a extremo con prompts cortos, sin cifras de calidad ni comparativas.
+No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las metricas existentes miden paridad entre implementaciones y velocidad de decodificacion en Hexagon v81:
+
+| Metrica | Valor |
+|---|---|
+| Paridad CPU vs Python (100 prompts, primer token) | 98/100 |
+| Paridad Hexagon v81 vs CPU (100 prompts, primer token) | 100/100 (mejorado desde 87/100) |
+| Paridad Hexagon v81 vs Python (100 prompts, primer token) | 98/100 (mejorado desde 88/100) |
+| Recuperacion 8K tokens (lighthouse y archive) | acierto en posicion 1 a 1.024, 2.048, 4.096 y 8.192 |
+
+Rendimiento de decodificacion en Hexagon v81 (comparacion de 64 tokens, sin contar tiempo al primer token):
+
+| Estrategia | Tokens/s | Primer token | Tiempo total |
+|---|---:|---:|---:|
+| Ordinaria | 0,547 | 17,19 s | 132,27 s |
+| EAGLE-3 profundidad 2 | 0,496 | 17,21 s | 144,33 s |
+| Adaptativa hasta 16 | 0,481 | 17,10 s | 148,04 s |
+| Arbol de dos hijos | 0,373 | 17,22 s | 186,26 s |
+
+Las cuatro estrategias reprodujeron la salida ordinaria de forma exacta. En este prompt, la decodificacion ordinaria fue la mas rapida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se conocen los parametros del modelo).
-- GPU recomendadas: no aplica; el objetivo es CPU ARM64 y NPU Hexagon v81 de Snapdragon X2.
-- Cabe en consumer GPU: no disponible; el despliegue documentado es en SoC Snapdragon X2.
-- Opciones de despliegue: runtime Ghostdrake (repositorio `JLuethe/snapdragon-x2-neutrino`), con soporte ARM64 Linux y Hexagon v81 experimental. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
-- Contexto de ejecucion: el ejemplo usa `--context 8192` y `--kv balanced`; los tests sinteticos cubren 8.192 posiciones.
+- NPU Hexagon v81 (Snapdragon X2): imagenes `neutrino-x2-htp.x2` (7,43 GB) y `neutrino-x2-resident.x2` (7,43 GB, experimental).
+- CPU ARM64 Linux: `neutrino-x2-packed.x2` (7,43 GB), `neutrino-x2-index16.x2` (15,57 GB) y `neutrino-x2-int8.x2` (27,80 GB).
+- VRAM: no aplica directamente (ejecucion en NPU/CPU); no se especifica memoria RAM minima, aunque se sugiere `--resident 2100` en el ejemplo de CLI.
+- GPU dedicadas (A100, H100, RTX 4090): no soportadas segun la informacion disponible; el runtime es especifico para ARM64 Linux y Hexagon.
+- Consumer GPU: no aplica.
+- Despliegue: Ghostdrake v0.2.1 (binarios ARM64 Linux CPU), compilacion local de soporte Hexagon con el SDK de Qualcomm; servidor API local con `./htp serve`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados en Hexagon v81: 0,547 tokens/s en decodificacion ordinaria, primer token de ~17 s y 132 s para 64 tokens; en CPU no se publican cifras absolutas, solo paridad.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de rendimiento ni especificaciones del modelo base que permitan compararlo con alternativas de la misma categoria.
+No disponible: la informacion proporcionada no incluye datos de parametros, contexto ni rendimiento de modelos comparables (por ejemplo, otros ports de Neutrino-2 o modelos locales para ARM64/NPU).
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es necesario descargar el modelo original de Fermion Research y convertirlo con Ghostdrake.
-- El soporte de la NPU Hexagon v81 es experimental; no hay garantias de estabilidad en produccion.
-- La calidad en contexto largo no esta verificada: los tests sinteticos cubren 8.192 posiciones, pero la generacion de extremo a extremo solo se ha probado con prompts cortos.
-- La licencia del modelo no esta disponible en este repositorio; el codigo Ghostdrake usa MIT, pero los terminos de Fermion Research aplican al modelo upstream y deben revisarse antes de uso comercial.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni idiomas soportados.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face, lo que indica ausencia de validacion comunitaria.
-- No se documentan benchmarks ni evaluaciones de calidad, por lo que no es posible estimar su rendimiento frente a alternativas.
+- El modelo es un port sin reentrenamiento; hereda las limitaciones del base Neutrino-2, cuyas caracteristicas no se detallan.
+- Riesgo de alucinacion no evaluado; los benchmarks de paridad miden coincidencia entre implementaciones, no exactitud de tarea.
+- Contexto maximo documentado solo hasta 8K; el limite real no se especifica.
+- Idiomas soportados no disponibles; no se puede garantizar calidad multilingue.
+- Licencia `fermion-community-license-1.1` (other): deben revisarse las restricciones de uso comercial en LICENSE.md; el repo tambien incluye LICENSE-APACHE-2.0.txt y NOTICE.
+- El soporte Hexagon v81 es experimental; requiere SDK de Qualcomm y version minima Ghostdrake v0.2.1 (v0.2.0 tiene un fallo en proyecciones de atencion de bajo rango).
+- Los rendimientos en NPU son muy bajos (menos de 1 token/s); no apto para produccion de baja latencia.
+- Las imagenes `.x2` son propietarias y requieren Ghostdrake; no son compatibles con safetensors, GGUF ni otros runtimes estandar.
+- Dependencia de hardware ARM64 Snapdragon X2; sin soporte documentado para x86 ni GPU dedicadas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; comunidad minima y soporte limitado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Jpluethe/Neutrino-2-X2
-- Modelo base Neutrino-2: https://huggingface.co/FermionResearch/Neutrino-2
-- Licencia del modelo base: https://huggingface.co/FermionResearch/Neutrino-2/blob/main/LICENSE.md
+- Hugging Face: https://huggingface.co/Jpluethe/Neutrino-2-X2
+- Licencia: https://huggingface.co/Jpluethe/Neutrino-2-X2/blob/main/LICENSE.md
+- Modelo base: https://huggingface.co/FermionResearch/Neutrino-2
+- Draft EAGLE-3: https://huggingface.co/FermionResearch/Neutrino-2-Draft
 - Runtime Ghostdrake: https://github.com/JLuethe/snapdragon-x2-neutrino
-- Guia de configuracion NPU: https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/npu/README.md#setup
-- Documentacion de Ghostdrake-KV: https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/npu/KV.md
-- Licencia del codigo Ghostdrake: https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/LICENSE
+- Release v0.2.1: https://github.com/JLuethe/snapdragon-x2-neutrino/releases/tag/v0.2.1
+- Setup NPU: https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/npu/README.md#setup
+- Guia de release: https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/RELEASE.md
+- Arquitectura: https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/docs/architecture/Neutrino-2-X2.png
+- Resultados CPU layouts: https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/eora-layouts.jsonl
+- Resultados paridad CPU (100 prompts): https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/cpu-parity100.jsonl
+- Resultados precision v81 (100 prompts): https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-precision100.jsonl
+- Resultados baseline v81 (100 prompts): https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-baseline100.jsonl
+- Resultados generacion 64 tokens v81: https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-sustained64.jsonl
+- Resultados retrieval 8K lighthouse: https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-balanced8k.jsonl
+- Resultados retrieval 8K archive: https://github.com/JLuethe/snapdragon-x2-neutrino/blob/main/results/v81-archive8k.jsonl

@@ -1,87 +1,99 @@
 # qiaoyichen7/aisaka-mai-35b-a3b-qwen4
 
 ## Resumen
-aisaka-mai-35b-a3b-qwen4 es un adaptador LoRA en formato GGUF para el modelo base Qwen4-35B-A3B, orientado a generar personajes de IA con personalidad de Mai Sakurajima (樱岛麻衣), protagonista de la serie *Rascal Does Not Dream of Bunny Girl Senpai*. Lo publica el usuario qiaoyichen7 y está afinado con el flujo de trabajo de Unsloth y TRL (SFT supervisado, rank 16, alpha 16, 1 epoch, 104 pasos) para reproducir el estilo de conversación de la obra original, incluyendo mensajes multilínea imitando burbujas de chat de WeChat.
 
-El repositorio contiene un único archivo de pesos: `qwen4_mai_lora_qkv_gate.gguf` (2,56 GB), una versión fusionada del LoRA pensada para `llama-server --lora`. La fusión combina en una sola capa `attn_qkv` + `attn_gate` en la denominación que el modelo base espera (`attn_gate` → `attn_qkv_gate`), manteniendo la equivalencia numérica con el entrenamiento original. El adaptador PEFT original (3,49 GB, con LoRA 3D sobre capas de atención y expertos MoE) no está publicado en el repositorio; se reproduce ejecutando los scripts del proyecto en GitHub.
+aisaka-mai-35b-a3b-qwen4 es un adaptador LoRA de tipo personaje (character AI) entrenado sobre el modelo base Qwen4-35B-A3B, publicado por el usuario qiaoyichen7. Su objetivo es reproducir el tono y el estilo de diálogo de Mai Sakurajima, personaje de la serie *Seishun Buta Yarou*, con un formato de mensajería tipo WeChat en el que cada respuesta se divide en varios mensajes cortos.
 
-Es relevante porque demuestra un caso concreto y técnicamente documentado de LoRA sobre un modelo MoE para uso de chat de personaje, con notas explícitas sobre problemas prácticos de llama.cpp (fusión de tensores `attn_gate`, incompatibilidad de Ollama; pérdida de velocidad por LoRA en expertos) y sobre licencia de la obra original (uso personal, no comercial).
+El adaptador se entrenó con SFT mediante la combinación Unsloth + TRL, con rango 16 y alpha 16, durante 1 época (104 pasos). Se publica únicamente una versión fusionada y exportada a GGUF (`qwen4_mai_lora_qkv_gate.gguf`, 2,56 GB) consumible con `llama-server --lora`, tras fusionar las capas `attn_qkv` y `attn_gate` de la atención lineal en el tensor `attn_qkv_gate` que espera el modelo base. El interés práctico es limitado pero claro: demuestra un flujo de fine-tuning de bajo coste sobre la arquitectura MoE/atención lineal de Qwen4 para casos de uso conversacionales de nicho, con un ejemplo reproducible y un frontend de chat en GitHub.
+
+Los datos disponibles son escasos: no hay cifras de benchmarks, ni evaluación cuantitativa de calidad conversacional, ni descripción detallada de la composición del dataset. El repositorio tiene 40 descargas y 0 likes en el momento de redactar la ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo base Qwen4-35B-A3B (transformer MoE; LoRA aplicado a capas de atención y expertos MoE 3D) |
-| Parametros totales | No disponible (adaptador LoRA, no un modelo completo; el base es Qwen4-35B-A3B según su nombre, tamaño sin verificar en esta fuente) |
-| Parametros activos | No disponible (heredado del modelo base Qwen4-35B-A3B; no se especifica el rezagado en la documentación disponible) |
-| Longitud de contexto | Ejemplo en la model card con `-c 4096`; límite oficial del adaptador no disponible |
-| Tipos de cuantizacion | GGUF (archivo LoRA publicado); base recomendada Q8_0 (55,9 GB en 2 shards) o UD-Q4_K_XL (~34 GB) |
-| Idiomas soportados | Chino (zh); capacidad multilingüe del base no documentada para este adaptador |
-| Licencia | Other (licencia personalizada; model card declara uso personal / no comercial por derechos de obra) |
-| Formato de pesos | GGUF (safetensors del PEFT adapter original no publicado) |
+| Arquitectura | LoRA (rango 16, alpha 16) sobre modelo base Qwen4-35B-A3B; el GGUF fusionado usa rango 32 / alpha 16 para `attn_qkv_gate` |
+| Parametros totales | El adaptador LoRA fusionado en GGUF ocupa 2,56 GB; el adaptador PEFT original (`adapter_model.safetensors`) ocupa 3,49 GB. Parámetros totales del modelo base: no disponible |
+| Parametros activos | no disponible (el modelo base es MoE según su nombre, pero no se especifica el número de activos) |
+| Longitud de contexto | no disponible (en el ejemplo de uso se pasa `-c 4096`) |
+| Tipos de cuantizacion | no aplica al adaptador; cuantizaciones del base recomendadas: Q8_0 y UD-Q4_K_XL |
+| Idiomas soportados | chino (zh) |
+| Licencia | other (uso no comercial; obra derivada de fans) |
+| Formato de pesos | GGUF (`qwen4_mai_lora_qkv_gate.gguf`) |
 
 ## Arquitectura y entrenamiento
-El adaptador se entrena con SFT (unsloth + trl) sobre Qwen4-35B-A3B con configuración LoRA rank 16 / alpha 16, un epoch y 104 pasos. El archivo publicado es una versión fusionada que combina `attn_qkv` y `attn_gate` en `attn_qkv_gate` (rank 32 / alpha 16, equivalente numéricamente al entrenamiento original) para que `llama.cpp` pueda cargarlo como LoRA sin errores de tensores ausentes en el modelo base. Los scripts de entrenamiento, exportación y el front-end de chat estilo WeChat están en el repositorio de GitHub del autor.
 
-No se publica información sobre datasets (tokens, composición), técnicas de RLHF/DPO ni innovaciones de arquitectura distintas de las del base. El adaptador cubre capas de atención y, en su versión PEFT original, expertos MoE en forma de LoRA 3D; los LoRA sobre expertos representan el 98,4 % del tamaño del adaptador y, según el autor, son responsables de la mayor parte de la caída de velocidad al cargarlo. La model card advierte que los datos de entrenamiento no contienen trazas de razonamiento (etiquetas think en el base), por lo que se recomienda desactivar el modo razonamiento en inferencia (`reasoning_effort="off"` o parámetro equivalente).
+El adaptador es un LoRA rank 16 / alpha 16 aplicado sobre los pesos de Qwen4-35B-A3B, un modelo base de tipo MoE con capas de atención lineal (el tensor base esperado es `blk.0.attn_qkv_gate.weight`). El entrenamiento se realizó con Unsloth y TRL (SFT), durante 1 época y 104 pasos. El adaptador original incluye LoRA en capas de atención y en expertos MoE en forma 3D; el adaptador PEFT original no se ha publicado.
+
+Para que sea utilizable en llama.cpp, el autor ha fusionado las proyecciones `attn_qkv` y `attn_gate` en `attn_qkv_gate` (rango 32 / alpha 16, numéricamente equivalente al entrenamiento original). No se ha publicado el conjunto de entrenamiento ni el adapter PEFT original; la reproducibilidad del proceso se apoya en los scripts del repositorio de GitHub (`scripts/train_lora.py` y `docs/TRAINING.md`). No se informa de datos de RLHF o DPO.
 
 ## Capacidades
-- Generación de chat en personaje con la personalidad y estilo de habla de Mai Sakurajima, basado en la obra *Rascal Does Not Dream*.
-- Formato conversacional multilínea: cada línea se presenta como un mensaje o «burbuja» separada, delimitando los turnos.
-- Char-to-char roleplay en chino (idioma principal del adaptador).
-- Compatibilidad con `llama.cpp` mediante `llama-server --lora` (versión con soporte b13708 / `qwen4exp` y backend Vulkan probado).
-- Dependencia del modelo base Qwen4-35B-A3B, por lo que hereda el resto de capacidades del base (no documentadas específicamente para este adaptador).
-- No recomendado su uso con modo de razonamiento activado (no se entrenó con él).
+
+- Generación de texto conversacional en chino con estilo de personaje (Mai Sakurajima).
+- Formato de respuesta por líneas, simulando múltiples mensajes o "burbujas" tipo WeChat.
+- Conversaciones multi-turno de carácter y rol.
+- Uso como adaptador LoRA en llama.cpp (`llama-server --lora`).
+- Integración con un frontend de chat tipo WeChat incluido en el repositorio.
+- Capacidades heredadas del base (MoE, atención lineal): no detalladas en la información disponible.
+- Razonamiento en modo "thinking": el autor indica que el modelo base activa el modo de pensamiento por defecto y que debe desactivarse mediante `reasoning_effort="off"`, ya que los datos de entrenamiento no incluyen contenido de pensamiento.
 
 ## Casos de uso
-- Chat de personaje en local: ejecutar `llama-server` con Qwen4-35B-A3B-GGUF Q8_0 o UD-Q4_K_XL más el LoRA y consumir la API BD/OpenAI-compatible desde un front-end propio; permite conversaciones de rol con un personaje consistente sin cuotas de proveedor.
-- Demostración de front-end estilo WeChat: los scripts `start_mai_Q8.bat` y `start_mai_Q4.bat` levantan una interfaz de chat imitando la app; útil para prototipar productos de chat de personajes.
-- Investigación sobre LoRA en modelos MoE: el caso documenta problemas concretos (fusión `attn_gate` → `attn_qkv_gate`, coste de LoRA en expertos, compatibilidad con llama.cpp y Ollama) útil para laboratorios que ajusten adaptadores sobre arquitecturas MoE.
-- Generación de fan-fiction y diálogos de guion en chino: el modelo produce respuestas fragmentadas en varias líneas, adecuado para simular intercambios escritos en redes sociales o narrativa epistolar.
-- Estudio de licencias y derechos de autor: al derivarse de una obra protegida, sirve como caso para investigar cómo encajar adaptadores de personaje con restricciones de uso personal y no comercial.
-- Referencia educativa de deploy Mixto CPU+GPU: la tabla de rendimiento del autor (RTX 3060 Ti 8 GB + 32 GB RAM, Vulkan) demostró que un 35B MoE cuantizado puede correr en hardware de consumo con llama.cpp en modo offload parcial, útil como tutorial de despliegue de bajo presupuesto.
+
+- Chat de personaje en entorno local: despliegue con `llama-server` y el frontend tipo WeChat incluido en el repositorio, para simular conversaciones con el personaje en chino. Adecuado por el estilo de segmentación en mensajes cortos tuneado en el LoRA.
+- Proyectos de ocio y demostraciones de fine-tuning: ejemplo reproducible (scripts, documentación, dataset cerrado) para quien quiera replicar un LoRA pequeño sobre un modelo MoE con atención lineal.
+- Investigación sobre adaptadores LoRA en MoE con llama.cpp: el caso documenta la fusión de tensores `attn_qkv` + `attn_gate` y el impacto de los LoRA de expertos (98,4 % del tamaño del adaptador) en el rendimiento.
+- Prototipos de narrativa o role-play en chino: el formato por mensajes permite simular conversaciones de chat de personajes en interfaces de mensajería.
+- Pruebas de pipeline de inferencia GGUF con LoRA en hardware de consumo (RTX 3060 Ti 8 GB + 32 GB de RAM), útil para validar configuraciones Vulkan.
+- Base para otros personajes o estilos: quien quiera partir de un adaptador pequeño y sustituir el dataset por su propio corpus de diálogo en chino, reutilizando el flujo de entrenamiento y exportación.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
 
-Sí constan datos de velocidad de inferencia (hardware: 32 GB de RAM + RTX 3060 Ti 8 GB, backend Vulkan):
-- Q8_0 + LoRA completo: 3,6–4,5 tok/s.
-- UD-Q4_K_XL + LoRA completo: 4,5–6,0 tok/s.
-- UD-Q4_K_XL sin LoRA (baseline): 17,5–20,8 tok/s.
+No se han publicado resultados de benchmarks en la información disponible. El autor sí proporciona datos de velocidad de inferencia en un equipo con 32 GB de RAM y RTX 3060 Ti 8 GB con backend Vulkan:
+
+| Configuracion | Velocidad de generacion |
+|---|---|
+| Q8_0 + LoRA completo | 3,6–4,5 tok/s |
+| UD-Q4_K_XL + LoRA completo | 4,5–6,0 tok/s |
+| UD-Q4_K_XL sin LoRA (baseline) | 17,5–20,8 tok/s |
+
+El LoRA de expertos MoE representa el 98,4 % del volumen del adaptador y es la causa principal de la caída de velocidad al montar el LoRA.
 
 ## Requisitos de hardware
-- VRAM/RAM para el modelo base Q8_0: ~55,9 GB (dos shards) repartibles entre CPU y GPU; UD-Q4_K_XL: ~34 GB.
-- LoRA adicional: 2,56 GB (versión GGUF publicada); PEFT original 3,49 GB.
-- GPU recomendadas: no se documenta hardware objetivo; en las pruebas del autor funciona con una RTX 3060 Ti (8 GB) con offload parcial y 32 GB de RAM del sistema. Para modelo completo en GPU convendrían A100 80 GB, H100 o varias RTX 4090 con cuantización Q4/Q5 (estimación no publicada por el autor).
-- Cabe en consumer GPU en modo híbrido CPU+GPU (caso documentado: RTX 3060 Ti 8 GB); con Q8_0 y LoRA el throughput baja a 3,6–4,5 tok/s.
-- Opciones de despliegue: `llama-server --lora` (versión b13708 o posterior con `qwen4exp`); no usar Ollama 0.40+, que eliminó LoRA; no usar `ollama create`.
-- Otros frameworks (vLLM, TGI): no documentados para este adaptador; el PEFT original con LoRA 3D en expertos no es directamente compatible con llama.cpp.
-- Latencia/throughput observados: 4,5–6,0 tok/s con UD-Q4_K_XL + LoRA; 17,5–20,8 tok/s sin LoRA (mismo hardware). El autor señala que los LoRA sobre expertos MoE suponen el 98,4 % del adaptador y son la causa principal de la caída al cargarlo.
+
+- El adaptador GGUF ocupa 2,56 GB y se carga como LoRA sobre el modelo base completo. El tamaño de pesos y la VRAM dependen del modelo base Qwen4-35B-A3B, cuyos parámetros no se detallan en la información disponible.
+- Según el autor, los ficheros de base recomendados son Q8_0 (dos fragmentos, 55,9 GB) y UD-Q4_K_XL (aproximadamente 34 GB).
+- Configuración probada: RTX 3060 Ti 8 GB + 32 GB de RAM con backend Vulkan; no implica que el modelo quepa íntegramente en la GPU (el sistema usa RAM del host).
+- GPU de servidor (A100, H100) y otras opciones no se mencionan en la información disponible.
+- Despliegue: `llama-server` de llama.cpp con soporte `qwen4exp` (versión probada b13708, build Vulkan) y `--lora`. El autor advierte explícitamente de que **Ollama 0.40+ eliminó el soporte de LoRA**, por lo que `ollama create` no sirve.
+- Velocidad medida: 3,6–4,5 tok/s con Q8_0 + LoRA; 4,5–6,0 tok/s con UD-Q4_K_XL + LoRA; 17,5–20,8 tok/s con UD-Q4_K_XL sin LoRA (mismo hardware).
 
 ## Comparativa con modelos similares
 
+No se han facilitado datos de modelos comparables (ni otros LoRA de personaje sobre Qwen4, ni cifras de rendimiento), por lo que esta comparativa no está disponible.
+
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| aisaka-mai-35b-a3b-qwen4 (este) | LoRA sobre Qwen4-35B-A3B | 4096 en ejemplo; máximo del base no disponible | Sin benchmarks; 4,5–6,0 tok/s con Q4_K_XL + LoRA en RTX 3060 Ti + 32 GB RAM | Other (uso personal, no comercial) | Hugging Face (0 descargas, 0 likes al publicarse) |
-| Qwen4-35B-A3B (base) | 35B totales, A3B activos (nomenclatura) | No disponible | Sin datos publicados en esta ficha | Según Qwen (no disponible aquí) | Sí, GGUF en unsloth |
-| Otros LoRA de personaje sobre Qwen2/3 | No disponible | No disponible | No disponible | Variable según obra | No disponible como comparativa específica |
-
-El autor no publica una comparativa con modelos similares. No se dispone de datos fiables de evaluaciones comparativas para este adaptador.
+| aisaka-mai-35b-a3b-qwen4 | Adaptador LoRA 2,56 GB (GGUF) sobre base no publicado | no disponible | 3,6–6,0 tok/s con LoRA en RTX 3060 Ti 8 GB | other (no comercial) | Hugging Face y GitHub del autor |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Licencia: el archivo declara licencia «other» y el autor prohíbe explícitamente el uso comercial por fundamentarse en una obra protegida (*Rascal Does Not Dream*). Uso personal y educativo.
-- Sesgos y conocimiento del personaje: entrenado sobre 104 pasos de SFT con transcripciones de la obra; el comportamiento fuera del dominio del personaje no está evaluado.
-- Alucinación: sin benchmarks; riesgo habitual en modelos de chat no validados para tareas factuales o código.
-- Modo razonamiento: el base Qwen4 viene con modo de razonamiento activado por defecto, y los datos no lo incluyen; hay que desactivarlo manualmente o la salida puede degradarse.
-- Compatibilidad: Ollama 0.40+ no soporta LoRA; usar la versión fusionada `qkv_gate`; con el LoRA sin fusionar fallará la carga con el error de tensor `blk.0.attn_gate.weight`.
-- Rendimiento: cargar LoRA sobre expertos MoE reduce el throughput de 17–21 a 4,5–6 tok/s en el hardware probado; eliminar el LoRA de expertos provoca repeticiones y errores en el nombre del personaje.
-- Idioma: solo se declara chino (zh); la calidad en castellano no está documentada.
-- Repositorio: 0 descargas y 0 likes, sin revisión externa; 2,6 GB de pesos sin firmas ni verificación.
-- Nomenclatura «35b-a3b» en el ID: el autor no verifica los parámetros en la ficha; tratar el tamaño como no confirmado para cálculos de VRAM (ver también la nota de Hugging Face sobre recuento no verificado).
+
+- Licencia "other" de carácter restrictivo: el autor declara que es una obra derivada de fans y **prohíbe su uso comercial**.
+- El dataset de entrenamiento se basa en líneas y escenas de la serie *Seishun Buta Yarou*; el autor reconoce derechos de autor de terceros y pide eliminación en caso de reclamación.
+- No se publica el dataset de entrenamiento ni el adapter PEFT original, lo que impide auditar el corpus y reproduce solo mediante los scripts del repositorio.
+- Idioma: solo chino (zh); el comportamiento en castellano no está evaluado ni documentado.
+- Riesgo de alucinación y de salida fuera de personaje no cuantificado (sin benchmarks).
+- El modo "thinking" del modelo base puede degradar las respuestas si no se desactiva (`reasoning_effort="off"`).
+- En llama.cpp, usar el adaptador sin fusionar provoca el error `LoRA tensor 'blk.0.attn_gate.weight' does not exist in base model`; es necesario el `qkv_gate` version.
+- Ejecutar el LoRA completo con el backend Vulkan reduce la velocidad a aproximadamente una cuarta parte respecto al base sin adaptador; recortar el LoRA de expertos produce repeticiones y errores en el nombre del personaje.
+- La longitud de contexto no está especificada; el ejemplo de uso sugiere `-c 4096`.
+- No compatible con Ollama (sin soporte de LoRA desde 0.40+).
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/qiaoyichen7/aisaka-mai-35b-a3b-qwen4
-- Repositorio GitHub (scripts, front-end WeChat, documentación de entrenamiento): https://github.com/qiaoyichen7/aisaka-mai-35b-a3b-qwen4
-- Modelo base (PEFT/GGUF, referencia del autor): https://huggingface.co/Qwen/Qwen4-35B-A3B y https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Documentación del autor: `docs/TRAINING.md` dentro del repositorio GitHub; scripts `scripts/train_lora.py`, `scripts/start_mai_Q8.bat`, `scripts/start_mai_Q4.bat`
-- No se han proporcionado más enlaces (paper, blog, demo) en la información disponible.
+- Repositorio GitHub (código, scripts de entrenamiento y frontend): https://github.com/qiaoyichen7/mai-sakurajima-35b-qwen4-35b-a3b
+- Modelo base en Hugging Face: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- GGUF del modelo base recomendado por el autor: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Script de entrenamiento LoRA: https://github.com/qiaoyichen7/mai-sakurajima-35b-qwen4-35b-a3b/blob/main/scripts/train_lora.py
+- Documentación de entrenamiento y exportación: https://github.com/qiaoyichen7/mai-sakurajima-35b-qwen4-35b-a3b/blob/main/docs/TRAINING.md

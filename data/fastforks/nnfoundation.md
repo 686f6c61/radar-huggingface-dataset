@@ -2,115 +2,111 @@
 
 ## Resumen
 
-nnFoundation es una familia de codificadores (encoders) fundacionales en 3D para radiología desarrollada por el DKFZ (Centro Alemán de Investigación del Cáncer), publicada por Harsy et al. en 2026. Se trata de modelos preentrenados de forma auto-supervisada con el framework nnssl sobre 2,1 millones de volúmenes de CT, MRI y PET procedentes de 125 conjuntos de datos institucionales y públicos (Human Radiome Project). El objetivo es proporcionar representaciones genéricas de volúmenes médicos que puedan reutilizarse mediante fine-tuning o en modo congelado para tareas de segmentación y clasificación 3D.
+nnFoundation es un conjunto de codificadores fundacionales de imagen médica tridimensional desarrollados por DKFZ (Centro Alemán de Investigación Oncológica) y presentados por Harsy et al. en 2026. Se trata de dos familias de encoders preentrenados de forma auto-supervisada (nnssl) sobre 2,1 millones de volúmenes de CT, MRI y PET procedentes de 125 conjuntos de datos institucionales y públicos (Human Radiome Project). No es un modelo generativo: devuelve mapas de características del volumen de entrada para su uso en ajuste fino o como extractor congelado.
 
-El repositorio `fastforks/nnfoundation` no contiene pesos: es una model card que documenta cómo el paquete fastforks descarga los pesos originales de los repositorios del DKFZ y los verifica contra hashes SHA-256. Ofrece dos variantes: `nnfoundation-cnn`, el encoder de una U-Net ResEnc-L con 6 etapas (32-320 canales, strides de 1 a 32), y `nnfoundation-vit`, un ViT Primus de 40 capas y anchura 1056 con tokens de parche 8³ y entrada fija de 192³.
+La variante `nnfoundation-cnn` es el encoder ResEnc-L de nnU-Net (6 etapas, 32-320 canales, strides 1-32) y la variante `nnfoundation-vit` es el ViT Primus (40 capas, anchura 1056, parches de 8³, entrada fija 192³). El checkpoint publicado no incluye el decodificador MAE.
 
-La relevancia actual radica en que estos encoders evitan entrenar desde cero en imagen médica 3D, un dominio donde los datos etiquetados son escasos y costosos. El modelo devuelve mapas de características del encoder sobre un volumen normalizado con z-score; el decoder MAE no se incluye. La licencia es CC-BY-SA-4.0, con obligación de compartir-al-igual para modelos derivados.
+El repositorio `fastforks/nnfoundation` que nos ocupa es únicamente una model card de terceros: no aloja pesos, sino que describe los enlaces a los repositorios originales de MIC-DKFZ y las comprobaciones SHA-256, junto con código de descarga e inferencia (fastforks). Su relevancia radica en que facilita la experimentación reproducible con el cuantizado por kernels en GPU de consumo, con ahorros de tiempo de 1,4x a 1,8x frente a la implementación portable.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (encoder ResEnc-L U-Net) y ViT (Primus, 40 capas, anchura 1056) |
+| Arquitectura | CNN (ResEnc-L U-Net, 6 etapas, 32-320 canales, strides 1-32) y ViT (Primus, 40 capas, anchura 1056, parches 8³) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada volumétrica de cualquier D x H x W (ViT con rejilla fija de 192³) |
-| Tipos de cuantizacion | fp16 y fp32 documentados en benchmarks; otras no disponibles |
-| Idiomas soportados | no disponible (modelo de imagen, no de texto) |
-| Licencia | CC-BY-SA-4.0 (pesos); código Apache-2.0 |
-| Formato de pesos | checkpoint `.pth` (PyTorch); sin safetensors ni GGUF |
-| Pipeline | image-segmentation (volumen 3D) |
-| Salida | mapas de características del encoder (no incluye decoder MAE) |
-| Backends | portable, kernels |
-| Tamano de entrada probado | CNN: 384³ vóxeles; ViT: 192³ vóxeles |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no aplica (imagen 3D); la CNN admite volúmenes D x H x W arbitrarios, la ViT entrada fija 192³ (grid fijo) |
+| Tipos de cuantizacion | fp16 y fp32 en los backends portable y kernels; TensorRT fp16/fp32 |
+| Idiomas soportados | no disponible (no lingüístico) |
+| Licencia | CC-BY-SA-4.0 (pesos); código fastforks Apache-2.0 |
+| Formato de pesos | checkpoint PyTorch `.pth` (checkpoints originales de MIC-DKFZ, no alojados en este repo) |
 
 ## Arquitectura y entrenamiento
 
-La variante `nnfoundation-cnn` emplea el encoder de una U-Net ResEnc-L con seis etapas y un rango de 32 a 320 canales, con strides que van de 1 a 32. La variante `nnfoundation-vit` es un Vision Transformer Primus de 40 capas y anchura 1056, que tokeniza el volumen en parches de 8³ y opera sobre una rejilla fija de 192³ vóxeles. Ambos se entrenaron de forma auto-supervisada con nnssl (enmascaramiento tipo MAE) sobre 2,1 millones de volúmenes de CT, MRI y PET de 125 conjuntos de datos; la lista detallada de datasets no se publica junto con los pesos.
+El modelo consta de dos codificadores 3D entrenados de forma auto-supervisada con el framework nnssl sobre 2,1 millones de volúmenes de CT, MRI y PET agregados de 125 fuentes (Human Radiome Project); la lista completa de datasets no se publica junto con los pesos. La variante CNN es un encoder ResEnc-L de nnU-Net con 6 etapas, canales de 32 a 320 y strides 1-32, que acepta volúmenes de tamaño arbitrario sin reescalado. La variante ViT es un Primus ViT con 40 capas, anchura 1056 y parches de 8³, con entrada fija de 192³ (cada lado hasta su grid). El checkpoint no incluye el decodificador MAE; solo el encoder y, por tanto, salidas de tipo `features`.
 
-El modelo entrega únicamente los mapas de características del encoder a partir de un volumen normalizado con z-score, pensado para fine-tuning o uso con características congeladas. El decoder MAE no forma parte del paquete. La entrada es un volumen CT en unidades Hounsfield junto con su espaciado de vóxel en milímetros (la función `volume.read_nifti` lee ambos de un fichero NIfTI), sin remuestreo obligatorio. La salida es un índice de clase por vóxel sobre la rejilla de entrada (0 = fondo) cuando se usa en una tarea de segmentación.
+El paquete `fastforks` implementa dos backends de inferencia (`portable` y `kernels`) y cuenta con seguimiento de versiones (`nnfoundation-cnn@1`, `nnfoundation-vit@1`) con verificación SHA-256 contra los checkpoints originales. La entrada típica es un volumen CT `[D, H, W]` en unidades Hounsfield (o MRI) junto con su espaciado de vóxel en mm (`volume.read_nifti`). No se describen procesos de RLHF, DPO ni instrucciones específicas, al tratarse de un modelo de visión no generativo.
 
 ## Capacidades
 
-- Extracción de características 3D de volúmenes de CT, MRI y PET para fine-tuning o uso congelado.
-- Segmentación volumétrica por vóxel cuando se acopla a una cabeza de segmentación.
-- Procesamiento de volúmenes de tamaño arbitrario D x H x W sin remuestreo en la variante CNN; la ViT opera con rejilla fija de 192³.
-- Soporte de lectura directa de NIfTI con espaciado de vóxel.
-- Ejecución en fp16 y fp32, con backends portable y kernels optimizados.
-- Compatibilidad con torch.compile y exportación a TensorRT/ONNX (con las limitaciones documentadas).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de visión médica, no un LLM.
-- Capacidades multilingües no aplicables.
+- Segmentación 3D de volúmenes médicos (CT, MRI, PET) como salida de tipo `features` para tareas de segmentación y clasificación aguas abajo.
+- Extracción de características con el encoder congelado o para ajuste fino.
+- Acepta volúmenes de cualquier tamaño `D x H x W` sin reescalado en la variante CNN.
+- Entrada normalizada por z-score; el repo `fastforks` valida y prepara la entrada de NIfTI (Hounsfield + spacing).
+- Hasta 384³ en `nnfoundation-cnn` y 192³ en `nnfoundation-vit` probadas en GPU de 16 GB (fp16, portable).
+- Backends `portable` y `kernels` con kernel CUDA optimizado para ahorrar tiempo y VRAM (hasta 1,8x en ViT y 1,4x en CNN frente a portable).
+- Soporte TensorRT y `torch.compile` para despliegue.
+- No incluye decodificador MAE, no es un modelo de texto/visión-lenguaje ni soporta tool calling.
 
 ## Casos de uso
 
-- Segmentación de órganos en CT abdominal: usar el encoder congelado y entrenar una cabeza de segmentación ligera sobre un conjunto etiquetado propio, aprovechando las representaciones preentrenadas en 2,1 M de volúmenes para reducir la necesidad de anotaciones.
-- Detección de lesiones en PET/CT: extraer características del encoder sobre volúmenes PET y CT emparejados y alimentar un clasificador para cribado de lesiones, beneficiándose de la exposición del preentrenamiento a modalidades PET.
-- Preprocesado en pipelines de radiómica: sustituir descriptores手工 por mapas de características del encoder como entrada a modelos de predicción de respuesta a tratamiento.
-- Fine-tuning con pocas muestras en dominios institucionales: adaptar el encoder a la distribución de un hospital concreto con datasets pequeños, ya que el preentrenamiento multi-dominio reduce el sobreajuste.
-- Investigación en representaciones 3D: usar los mapas de características como base para estudiar transferibilidad entre modalidades (CT a MRI) y entre tareas (segmentación a clasificación).
-- Segmentación de estructuras anatómicas en MRI: emplear la variante CNN sobre volúmenes MRI con espaciado variable, sin remuestreo, para tareas de delineación de órganos.
-- Benchmarking de encoders fundacionales: comparar el rendimiento de nnFoundation frente a entrenamiento desde cero en tareas de segmentación con conjuntos públicos como TotalSegmentator.
+- Segmentación de órganos y estructuras en estudios de TC: usar el encoder como inicialización (encoder preentrenado con nnssl sobre 2,1 M volúmenes) y añadir un cabeza de segmentación o decodificador U-Net para cada tarea, aprovechando volúmenes 3D completos sin reescalado en la variante CNN.
+- Transferencia con pocas etiquetas en radiología: congelar el encoder y entrenar solo la cabeza, útil en hospitales con datasets pequeños (por ejemplo, segmentación tumoral con cientos de volúmenes) y en pipelines de validación clínica.
+- Aprendizaje multimodal CPT/MRI/PET: aprovechar que los pesos se entrenaron sobre volumen multimodal para extraer características comparables entre modalidades en tareas de segmentación o clasificación de lesiones.
+- Procesamiento en GPU de consumo: usar los kernels CUDA portables (hasta 14,2 GiB reservados en 384³ para CNN y 1,8 GiB en 192³ para ViT con una RTX 5060 Ti 16 GB) para investigación con recursos limitados.
+- Análisis de imágenes en ensayos clínicos y farmacológicos: extraer características de cohortes para tareas de segmentación, localización y caracterización de estructuras en TC/MRI/PET sin entrenar desde cero.
+- Despliegue con TensorRT o `torch.compile`: integrar el encoder en un pipeline de inferencia en producción con latencias medidas (por ejemplo 159 ms en CNN 200×200 y 940 ms en ViT 192×192 con kernels).
+- Investigación en modelos fundacionales médicos: fine-tuning de los checkpoints y publicación de resultados bajo CC-BY-SA-4.0, o comparativa de características entre CNN y ViT.
 
 ## Benchmarks y rendimiento
 
-La model card incluye mediciones de velocidad y memoria sobre una RTX 5060 Ti de 16 GB (sm_120), pero no resultados de precisión numéricos completos. La sección de accuracy menciona una evaluación sobre un subconjunto de casos CT reales de TotalSegmentator con Dice medio por clase, pero el texto proporcionado se corta antes de mostrar los valores.
+No se publican resultados de benchmarks de precisión (Dice, MMLU, etc.) en la información disponible. Sí se incluyen datos de velocidad y memoria en RTX 5060 Ti 16 GB (sm_120):
 
-Tabla de velocidad y memoria (entrada sintética, tiempos en ms):
+| Modelo | Entrada | Original fp32 (ms) | Portable (ms) | Kernels (ms) | Speed-up kernels vs original | Memoria pico portable (MiB) |
+|---|---|---|---|---|---|---|
+| nnfoundation-cnn | 200x200 | 501 | 220 | 159 | 1,7x | 2092 / 2652 (alloc/reserved) |
+| nnfoundation-vit | 192x192 | OOM | 1730 | 940 | 2,1x | 1474 / 1544 |
 
-| Modelo | Entrada | Original fp32 | Portable | Kernels | Memoria pico portable (MiB) |
-|---|---|---|---|---|---|
-| nnfoundation-cnn | 200x200 | 501 | 274 | 232 | 2368 / 3330 |
-| nnfoundation-vit | 192x192 | OOM | 1930 | 1699 | 1510 / 1564 |
+| Modelo | Tamaño fijo | Portable (ms) | Kernels (ms) | Memoria pico (MiB) |
+|---|---|---|---|---|
+| nnfoundation-cnn | 128³ | 45,7 | 37,8 | 613 / 872 |
+| nnfoundation-cnn | 256³ | 433,2 | 379,5 | 3653 / 4612 |
 
-Tabla de arranque y primera llamada:
-
-| Modelo | Carga original (s) | Carga portable (s) | Primera llamada portable (s) |
-|---|---|---|---|
-| nnfoundation-cnn | 1,18 | 0,56 | 0,27 |
-| nnfoundation-vit | 9,54 | 1,24 | 1,87 |
-
-No se han publicado resultados de benchmarks de precisión (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que no es un modelo de lenguaje.
+Tiempos de carga y primera llamada en equipos con GPU: carga portable de 0,72 s (CNN) y 1,00 s (ViT); kernels de 1,06 s (CNN) y 7,22 s (ViT). Con `torch.compile` la primera llamada en frío toma 19,8 s (CNN) y 69,5 s (ViT). TensorRT fp16 tarda 255 ms (CNN) y 7024 ms en fp32 (ViT, motor fijo 192³). En fijado 128³ y 256³ los datos son de CNN; no hay mediciones equivalentes para ViT en estos tamaños.
 
 ## Requisitos de hardware
 
-- VRAM estimada: CNN con entrada 384³ en fp16 alcanza 14,2 GiB pico asignados (14,8 reservados) en RTX 5060 Ti 16 GB; ViT con 192³ requiere 1,6 GiB pico (1,8 reservados).
-- GPU recomendadas: RTX 5060 Ti 16 GB (probada), A100, H100 para volúmenes grandes o lotes; RTX 4090 viable para entradas medianas.
-- Cabe en GPU de consumo: sí, la ViT en 192³ con holgura; la CNN en 384³ requiere al menos 16 GB.
-- Opciones de despliegue: paquete fastforks (backends portable y kernels), PyTorch nativo, torch.compile, exportación a ONNX y TensorRT (con caveats de memoria y precisión documentados).
-- Latencia: CNN 232-274 ms por volumen 200x200; ViT 1699-1930 ms por volumen 192x192. torch.compile reduce la CNN a 170 ms y la ViT a 1440 ms. TensorRT en la ViT resulta más lento (7024 ms en fp32) según la tabla.
+- VRAM: probado en RTX 5060 Ti 16 GB con fp16 portable; `nnfoundation-cnn` a 384³ llega a 14,2 GiB asignados / 14,8 reservados; `nnfoundation-vit` a 192³ apenas 1,6 / 1,8 GiB. A 256³ el CNN usa 3,4-4,6 GiB; a 128³, 0,6-0,9 GiB.
+- GPU recomendadas: RTX 5060 Ti 16 GB es el hardware de referencia (sm_120, CUDA); en general se necesita al menos 8 GB para CNN a tamaños moderados, y 16 GB para 384³. ViT 192³ cabe cómodamente en 4 GB.
+- GPU de consumo: sí, cabe en GPUs consumer con 8-16 GB para CNN y ViT; en la referencia las mediciones son con una RTX 5060 Ti 16 GB.
+- Despliegue: backends `portable` (PyTorch) y `kernels` (CUDA de fastforks), `torch.compile`, TensorRT (ONNX + engine). No se reporta soporte de vLLM, llama.cpp, TGI ni Ollama por tratarse de un modelo de visión.
+- Latencia y rendimiento: CNN 200×200 159 ms (kernels), 220 ms (portable); ViT 192×192 940 ms (kernels), 1730 ms (portable); CNN 128³ 37,8 ms y 256³ 379,5 ms con kernels. TensorRT: 255 ms (CNN) y 7024 ms en fp32 (ViT).
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| nnFoundation (este) | CNN ResEnc-L y ViT Primus | Volumen arbitrario (CNN) / 192³ fijo (ViT) | CC-BY-SA-4.0 | Pesos en MIC-DKFZ, card en fastforks |
-| nnU-Net v2 | U-Net especializada por tarea | Volumen arbitrario | Apache-2.0 | Código y pesos públicos |
-| Modelos fundacionales médicos 3D comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Tamaño | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| nnFoundation CNN (ResEnc-L, 6 etapas 32-320) | Encoder 3D auto-supervisado | no disponible | Volumen arbitrario sin reescalado | CC-BY-SA-4.0 | Checkpoint `.pth` en MIC-DKFZ/nnFoundationCNN; card en fastforks |
+| nnFoundation ViT (Primus, 40 capas, 1056) | Encoder 3D autosupervisado | no disponible | Fija 192³, parches 8³ | CC-BY-SA-4.0 | Checkpoint `.pth` en MIC-DKFZ/nnFoundationViT |
+| nnU-Net v2 (ResEnc-L) | Segmentación 3D entrenada por tarea | no disponible | Arbitraria | Apache-2.0 / según dataset | Código MIC-DKFZ/nnUNet |
+| Otros modelos médicos fundacionales (MedSAM, Merlin, etc.) | Segmentación/encoder | no disponible | Imagen 2D o 3D | variable | no disponible |
 
-No se dispone de datos de benchmarks comparativos con alternativas en la información proporcionada.
+La información no permite una comparación cuantitativa de rendimiento con alternativas, porque no se publican cifras de Dice ni benchmarks de precisión. La ventaja diferencial documentada es el preentrenamiento auto-supervisado sobre 2,1 M de volúmenes y el soporte de inferencia portable/kernels con TensorRT frente al código original de nnssl.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: solo la model card; la descarga y verificación de pesos depende de los enlaces del DKFZ y del paquete fastforks.
-- No incluye el decoder MAE; solo se obtienen mapas de características del encoder.
-- La licencia CC-BY-SA-4.0 impone compartir-al-igual: los modelos afinados a partir de estos pesos son material adaptado y deben distribuirse bajo la misma licencia.
-- La lista de datasets de entrenamiento no se publica, lo que limita la auditoría de sesgos y de dominio.
-- Riesgo de sesgo por la composición de los 125 datasets (posible sobrerrepresentación de ciertas poblaciones y modalidades).
-- Riesgo de alucinación en el sentido de segmentaciones erróneas en dominios fuera de distribución; no es un modelo generativo de texto.
-- La ViT tiene rejilla fija de 192³, lo que limita volúmenes grandes sin estrategias de parcheo.
-- TensorRT en la ViT mostró latencias peores que portable en la configuración documentada.
-- Uso comercial permitido según la card, pero conviene revisar las cadenas de licencia originales antes de producción.
-- Tier experimental: no recomendado para uso clínico sin validación adicional.
+- Este repositorio no contiene pesos: es solo una model card; los pesos deben descargarse de `MIC-DKFZ/nnFoundationCNN` y `MIC-DKFZ/nnFoundationViT` y verificarse contra el SHA-256 (`ac262d3e8c22` para CNN y `022ad18fc388` para ViT, prefijos de 12 dígitos).
+- Licencia CC-BY-SA-4.0: cualquier modelo ajustado (fine-tuning) se considera obra derivada y debe mantener la misma licencia (share-alike). El uso comercial se permite según la model card, pero conviene revisar las condiciones exactas.
+- Los pesos provienen de investigación; la model card original incluye cadenas de "research-use package" y una nota de comprobar la licencia antes de cualquier otro uso.
+- El modelo no incluye decodificador MAE; no es un modelo generativo ni expone etiquetas textuales.
+- No hay resultados de precisión (Dice, sensibilidad) publicados en la información disponible, por lo que no se puede validar su rendimiento clínico.
+- La lista de 125 datasets de entrenamiento no se publica, lo que dificulta auditar sesgos por institución, modalidad o población.
+- La variante ViT exige entrada fija 192³ y parches de 8³; la CNN acepta volúmenes arbitrarios, pero a 384³ el consumo supera 14 GiB.
+- Se desconoce el número total de parámetros y la composición exacta del preentrenamiento (tokens, épocas, ratios CT/MRI/PET).
+- Latencia: el ViT con TensorRT en fp32 (7024 ms) es más lento que portable fp16, lo que indica que la ruta TensorRT no siempre compensa; hay que medir por caso.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/nnfoundation
-- Pesos CNN del DKFZ: https://huggingface.co/MIC-DKFZ/nnFoundationCNN
-- Pesos ViT del DKFZ: https://huggingface.co/MIC-DKFZ/nnFoundationViT
+- Hugging Face: https://huggingface.co/fastforks/nnfoundation
+- Weights CNN: https://huggingface.co/MIC-DKFZ/nnFoundationCNN
+- Weights ViT: https://huggingface.co/MIC-DKFZ/nnFoundationViT
+- Checkpoint CNN: https://huggingface.co/MIC-DKFZ/nnFoundationCNN/resolve/f443c09319988e833b3d9589bf95909e4443d7b2/checkpoint_final.pth
+- Checkpoint ViT: https://huggingface.co/MIC-DKFZ/nnFoundationViT/resolve/c691f2115140458ec64017712eb8ebbc8dde6ae4/checkpoint_final.pth
 - Código fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original nnssl: https://github.com/MIC-DKFZ/nnssl
-- Licencia de dynamic-network-architectures: https://github.com/MIC-DKFZ/dynamic-network-architectures/blob/main/LICENSE
-- Benchmarks de fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Configuración de la card: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/volume/models/nnfoundation/card.toml
+- Kernels backend: https://huggingface.co/fastforks/kernel-libs
+- Código original nnssl: https://github.com/MIC-DKFZ/nnssl (commit 3d774e942256)
+- Licencia dynamic-network-architectures: https://github.com/MIC-DKFZ/dynamic-network-architectures/blob/main/LICENSE
+- Benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Evidencia de licencia CNN: https://huggingface.co/MIC-DKFZ/nnFoundationCNN/blob/f443c09319988e833b3d9589bf95909e4443d7b2/README.md
+- Evidencia de licencia ViT: https://huggingface.co/MIC-DKFZ/nnFoundationViT/blob/c691f2115140458ec64017712eb8ebbc8dde6ae4/README.md
+- Card TOML: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/volume/models/nnfoundation/card.toml

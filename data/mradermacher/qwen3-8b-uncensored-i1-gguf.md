@@ -1,85 +1,86 @@
 # mradermacher/Qwen3-8B-Uncensored-i1-GGUF
 
 ## Resumen
+Qwen3-8B-Uncensored-i1-GGUF es una coleccion de cuantizaciones GGUF generadas con imatrix (metodo i1) por mradermacher a partir del modelo base hletrd/Qwen3-8B-Uncensored, una variante "abliterated" y sin censura del Qwen3-8B de Alibaba. El modelo cuenta con 8.190.735.360 parametros totales y esta orientado a generacion de texto conversacional en ingles, con soporte para despliegue en vLLM y endpoints compatibles. La licencia declarada es Apache 2.0.
 
-Qwen3-8B-Uncensored-i1-GGUF es un repositorio de cuantizaciones en formato GGUF del modelo base Qwen3-8B-Uncensored, publicado por el usuario mradermacher. El modelo subyacente es una variante de Qwen3-8B (arquitectura Qwen3, 8.190.735.360 parametros totales segun los metadatos del Hub) afinada para eliminar las restricciones de rechazo del modelo original ("uncensored").
+La relevancia de esta ficha radica en que ofrece un abanico amplio de niveles de cuantizacion (desde IQ1_S de 2,2 GB hasta Q6_K de 6,8 GB) que permiten ejecutar un modelo de 8B en hardware de consumo, desde GPUs con poca VRAM hasta equipos de gama alta. El proceso de "abliteration" elimina los mecanismos de rechazo del modelo original, lo que lo hace interesante para investigacion sobre alineamiento, evaluacion de sesgos y casos donde las politicas de seguridad del modelo base resultan demasiado restrictivas.
 
-El repositorio ofrece exclusivamente pesos cuantizados en GGUF para inferencia local mediante llama.cpp y derivados, generados con cuantizacion ponderada mediante matriz de importancia (imatrix) a partir del modelo de hletrd. Incluye 24 variantes de cuantizacion que abarcan desde IQ1_S hasta Q6_K, lo que permite ejecutar el modelo en hardware muy diverso, desde equipos con poca VRAM hasta estaciones de trabajo con GPU dedicada.
-
-Es relevante en el contexto actual porque los modelos de la familia Qwen3 de 8B ofrecen un equilibrio entre tamano y capacidades (razonamiento, codigo, multilingue) que los hace aptos para despliegue local, y esta variante publica versiones cuantizadas de una modificacion no oficial del modelo original. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la licencia y los idiomas no estan declarados en los metadatos.
+No se dispone de informacion detallada sobre la longitud de contexto, la composicion del dataset de entrenamiento ni resultados de benchmarks en la documentacion proporcionada; estos datos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3 (transformer decoder-only, segun el modelo base Qwen3-8B; no se detalla en la model card) |
+| Arquitectura | Transformer (derivada de Qwen3-8B; detalles especificos no disponibles) |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_XXS, Q3_K_S, Q3_K_M, Q3_K_L, small-IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (24 variantes en total) |
-| Idiomas soportados | no disponibles (no declarados en el repo; el modelo base Qwen3 es multilingue) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado; el modelo original proviene de HF via convert_type: hf) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | ingles (segun metadatos de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (imatrix i1) |
 
 ## Arquitectura y entrenamiento
+El modelo deriva de Qwen3-8B, un transformer denso de 8.190.735.360 parametros. La variante "Uncensored" de hletrd ha sido sometida a un proceso de abliteration, una tecnica que modifica los pesos para eliminar la direccion de rechazo aprendida durante el alineamiento, de modo que el modelo deja de negarse a responder ante ciertas peticiones. Sobre esa variante, mradermacher ha generado cuantizaciones GGUF con el metodo i1 (imatrix), que utiliza una matriz de importancia calculada sobre un corpus de calibracion para asignar mas bits a los tensores mas sensibles y menos a los menos relevantes.
 
-La model card no documenta la arquitectura ni el proceso de entrenamiento del modelo. Por los metadatos del Hub, los parametros totales son 8.190.735.360, consistente con la arquitectura Qwen3-8B, un transformer decoder-only de ~8B parametros. Los tags del repositorio incluyen `conversational`, lo que indica un ajuste orientado a conversacion.
-
-El proceso de cuantizacion si esta documentado parcialmente en los comentarios de la model card: se trata de cuantizaciones ponderadas con matriz de importancia (weighted/imatrix quants) generadas a partir del modelo `hletrd/Qwen3-8B-Uncensored`, con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`. El autor aplica el flujo de cuantizacion de llama.cpp con imatrix para minimizar la perdida de calidad en las cuantizaciones de menor bit-depth. No se dispone de informacion sobre datos de entrenamiento, RLHF/DPO ni innovaciones tecnicas del modelo original.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original o en la variante abliterated. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
-
-- Generacion de texto conversacional (el repo esta etiquetado como `conversational`).
-- Inferencia local en GGUF mediante llama.cpp, Ollama, LM Studio y motores compatibles.
-- Endpoints compatibles (`endpoints_compatible` en los tags del Hub).
-- Razonamiento y generacion de codigo hereditarios del modelo base Qwen3-8B (no confirmado en la model card del repo actual).
-- Capacidad "uncensored": el ajuste elimina parte de los rechazos del modelo original (no se documenta el metodo ni el alcance en la model card).
-- Soporte multilingue: probable por el modelo base, pero no declarado en este repositorio.
+- Generacion de texto conversacional en ingles, segun la model card.
+- Razonamiento y respuesta a instrucciones generales heredadas de Qwen3-8B (no verificadas en la documentacion proporcionada).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: la model card solo declara ingles; no se confirman otros idiomas.
+- Modo "thinking": no disponible en la informacion proporcionada.
+- Vision, audio u otras modalidades: no disponibles.
+- Comportamiento sin censura (abliterated): el modelo no aplica los filtros de rechazo del Qwen3-8B original.
 
 ## Casos de uso
-
-- Inferencia local privada: desplegar el modelo en un equipo personal con llama.cpp u Ollama para conversaciones sin enviar datos a terceros; la disponibilidad de cuantizaciones desde IQ1_S permite ejecutarlo incluso en hardware modesto.
-- Generacion de texto creativo sin filtros: el ajuste "uncensored" es adecuado para escritura de ficcion o roleplay en entornos controlados donde se desea evitar rechazos del modelo original.
-- Desarrollo e investigacion en seguridad de LLM: util como caso de estudio de modelos sin RLHF restrictivo y para estudiar el efecto de las cuantizaciones agresivas (Q2, IQ2) en el comportamiento.
-- Evaluacion de cuantizaciones: el repositorio incluye 24 variantes que permiten comparar calidad frente a tamano en un mismo modelo, un escenario tipico de investigacion sobre trade-offs de cuantizacion.
-- Despliegue en entornos con recursos limitados: las variantes Q2_K_S, IQ2 o IQ3 permiten ejecutar un 8B en GPUs de 4-8 GB de VRAM o incluso en CPU.
-- Integracion con endpoints compatibles OpenAI: los tags `endpoints_compatible` indican que puede servirse mediante servidores como llama.cpp server o vLLM (con GGUF) y consumirse desde clientes OpenAI-compatible.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como cambia el comportamiento de un LLM al eliminar la direccion de rechazo, comparando respuestas frente al Qwen3-8B original en tareas de evaluacion de sesgos y toxicidad.
+- Evaluacion de tecnicas de cuantizacion: la coleccion incluye 24 niveles de cuantizacion desde IQ1_S (2,2 GB) hasta Q6_K (6,8 GB), lo que permite medir la degradacion de calidad frente al tamano en un mismo modelo base.
+- Despliegue en equipos de consumo: las variantes Q4_K_M (5,1 GB) o Q4_K_S (4,9 GB) caben en GPUs de 8 GB de VRAM y permiten ejecutar un modelo de 8B en portatiles o estaciones con RTX 3060/4060.
+- Generacion de texto en ingles sin restricciones tematicas: util para proyectos de ficcion, guiones o contenido creativo donde las politicas de seguridad del modelo base bloquean respuestas legitimas.
+- Experimentacion con vLLM y endpoints compatibles: el modelo esta etiquetado como compatible con vLLM, lo que facilita su integracion en pipelines de inferencia con API compatible con OpenAI.
+- Analisis de robustez frente a jailbreaks: al carecer de filtros de rechazo, sirve como linea base para comparar la eficacia de mecanismos de seguridad en otros modelos.
+- Prototipado rapido en local con llama.cpp u Ollama: los ficheros GGUF permiten cargar el modelo en herramientas de inferencia local sin necesidad de infraestructura en la nube.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM para cuantizaciones de baja calidad (IQ1_S, IQ2_*, Q2_K_S, Q2_K): aproximadamente 2-3 GB; aptas para CPU o GPUs integradas.
-- Cuantizaciones intermedias (IQ3_*, Q3_K_*, IQ4_XS, Q4_K_S, Q4_K_M): aproximadamente 4-6 GB de VRAM; caben en RTX 3060/4060 de 8 GB, RTX 2070 y similares.
-- Cuantizaciones de alta calidad (Q5_K_*, Q6_K): aproximadamente 6-8 GB de VRAM; aptas para RTX 4070, RTX 3080, RTX 4090 o GPU profesionales tipo A10, L4.
-- Cabe en GPU de consumo (RTX 3060 12GB, RTX 4090) en la mayoria de cuantizaciones; Q6_K se ajusta justo a 8 GB.
-- Opciones de despliegue: llama.cpp, Ollama (importando GGUF), LM Studio, llama-cpp-python; vLLM solo con soporte GGUF experimental; TGI no soporta GGUF.
+- VRAM estimada para inferencia: entre 2,5 GB (IQ1_S, 2,2 GB de pesos) y 7,5 GB (Q6_K, 6,8 GB de pesos), mas overhead de contexto y KV cache.
+- GPU recomendadas: para las cuantizaciones Q4_K_M y superiores, GPUs con 8-10 GB de VRAM (RTX 3060, RTX 4060, RTX 4070). Para IQ3 o inferiores, GPUs con 4-6 GB (GTX 1660, RTX 3050). En servidor, A100 o H100 no son necesarias para un modelo de 8B, pero permiten mayor throughput.
+- Cabe en GPU de consumo: si, en RTX 3060/4060 con cuantizaciones Q4 y en GPUs de 4 GB con cuantizaciones IQ2/IQ3.
+- Opciones de despliegue: llama.cpp, Ollama, vLLM (etiquetado como compatible), endpoints compatibles con OpenAI, transformers con soporte GGUF.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Estado | Licencia |
-|---|---|---|---|---|
-| mradermacher/Qwen3-8B-Uncensored-i1-GGUF (este repo) | 8.19B | GGUF | 0 descargas, 0 likes | no disponible |
-| hletrd/Qwen3-8B-Uncensored (modelo base del repo) | ~8B | safetensors (probable) | no verificado | no disponible |
-| Qwen/Qwen3-8B (original) | ~8B | safetensors, GGUF oficial | modelo popular | Qwen License (no verificado en esta consulta) |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3-8B-Uncensored-i1-GGUF (este) | 8,19B | no disponible | Apache 2.0 | GGUF i1 | Variante abliterated, 24 cuantizaciones |
+| Qwen3-8B (original) | 8,19B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo base con alineamiento estandar |
+| hletrd/Qwen3-8B-Uncensored | 8,19B | no disponible | Apache 2.0 | safetensors | Modelo base antes de cuantizar |
+| mradermacher/Qwen3-8B-Uncensored-GGUF | 8,19B | no disponible | Apache 2.0 | GGUF estatico | Cuantizaciones sin imatrix |
 
-No se dispone de datos comparativos de rendimiento entre estas variantes en la informacion proporcionada. La diferencia principal con el original Qwen3-8B es el ajuste uncensored y el formato de cuantizacion, no el tamano.
+La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de rendimiento ni de contexto para comparar con alternativas de otros desarrolladores.
 
 ## Limitaciones y advertencias
-
-- La model card no documenta la licencia; no se puede confirmar si el uso comercial esta permitido y conviene consultar la licencia del modelo base Qwen3 y del repo `hletrd/Qwen3-8B-Uncensored` antes de usarlo.
-- El ajuste "uncensored" implica que el modelo puede generar contenido que el Qwen3 original rechazaria; existe riesgo legal y reputacional segun el contexto de uso.
-- Al ser una cuantizacion (especialmente en variantes IQ2/Q2/Q3), la calidad puede degradarse notablemente respecto al modelo original de punto flotante; las variantes de 1-2 bits tienen riesgo alto de alucinacion y perdida de coherencia.
-- Riesgo de alucinacion no documentado: no hay evaluaciones publicadas en el repo.
-- Contexto soportado y multilinguismo no estan declarados en este repo; el modelo base Qwen3 soporta contexto largo (hasta 32k nativo), pero el comportamiento de las cuantizaciones agresivas en contextos largos no esta verificado.
-- Repo con 0 descargas y 0 likes: no hay indicios de uso o validacion por parte de la comunidad; conviene evaluar antes de llevarlo a produccion.
-- La cuantizacion se hizo con imatrix ponderado, lo que reduce pero no elimina la perdida de calidad.
+- El proceso de abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido que el Qwen3-8B original bloquearia; no es apto para aplicaciones de cara al publico sin filtros adicionales.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; al ser una variante abliterated, la degradacion de capacidades de razonamiento no esta cuantificada.
+- Limitacion de idioma: la model card solo declara ingles; el rendimiento en castellano no esta verificado.
+- Longitud de contexto no documentada: no se puede garantizar el soporte de contextos largos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterated en produccion.
+- Las cuantizaciones de baja calidad (IQ1, IQ2, Q2_K) degradan notablemente la coherencia; la propia model card advierte que IQ1_S es "for the desperate" y Q2_K_S es "very low quality".
+- El modelo no incluye datos de benchmarks, por lo que no se recomienda su uso en produccion sin evaluacion previa.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3-8B-Uncensored-i1-GGUF
-- Modelo base de la cuantizacion: https://huggingface.co/hletrd/Qwen3-8B-Uncensored
-- Modelo original (referencia): https://huggingface.co/Qwen/Qwen3-8B
+- Hugging Face: https://huggingface.co/mradermacher/Qwen3-8B-Uncensored-i1-GGUF
+- Modelo base: https://huggingface.co/hletrd/Qwen3-8B-Uncensored
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen3-8B-Uncensored-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#Qwen3-8B-Uncensored-i1-GGUF
+- README de referencia para GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Web del autor: https://www.nethype.de/

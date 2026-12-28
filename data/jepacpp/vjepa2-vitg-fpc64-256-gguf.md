@@ -2,94 +2,104 @@
 
 ## Resumen
 
-V-JEPA 2 ViT-g/16 (fpc64, 256) es un modelo de extracción de características de video desarrollado por Meta FAIR, presentado en el paper "V-JEPA 2: Robust Video Models for Visual Representation Learning" (arXiv:2506.09985). Este repositorio contiene la conversión a formato GGUF del encoder original de 1.034.555.264 parámetros, realizada por el usuario jepacpp para su uso con el motor jepa.cpp, una implementación en C/C++ basada en ggml que permite ejecutar el modelo en CPU sin dependencias de Python ni PyTorch.
+V-JEPA 2 ViT-g/16 (fpc64, 256) es el codificador de vídeo de Meta de la familia V-JEPA 2, un modelo de 1.034.555.264 parámetros que aprende representaciones espacio-temporales mediante predicción en el espacio latente, sin reconstrucción de píxeles. Esta ficha cubre la conversión a GGUF publicada por el usuario `jepacpp` para jepa.cpp, un motor en C/C++ basado en ggml que ejecuta el modelo en CPU sin Python ni PyTorch.
 
-La relevancia de esta conversión radica en que democratiza el acceso a un modelo de visión de última generación: el encoder ViT-g/16 con 40 capas, 1408 dimensiones ocultas y 22 cabezas de atención, procesa clips de 64 frames a resolución 256×256 mediante tubelets de 2 frames y RoPE 3D. Al estar serializado en GGUF, el modelo puede ejecutarse con un único binario y un único archivo de pesos, lo que simplifica enormemente el despliegue en entornos de producción, edge o investigación sin GPU.
+El repositorio incluye el codificador ViT-g/16 (40 capas, dimensión 1408, 22 cabezas, FFN 6144, patch 16, tubelet de 2 fotogramas, resolución 256x256) junto con su predictor latente enmascarado. La relevancia práctica es que permite extraer características de vídeo sin pila de Python: dimensiones, esquema posicional (RoPE 3D en disposición *tiled*), receta de preprocesado y etiquetas viajan dentro del propio archivo GGUF.
 
-El repositorio incluye cinco cuantizaciones (f32, f16, q8_0, q4_0, q4_k) con métricas de paridad medidas frente a la referencia PyTorch, lo que permite elegir el equilibrio adecuado entre precisión y uso de memoria. La licencia Apache-2.0 del modelo original se mantiene en los archivos GGUF, que incluyen metadatos de licencia y origen.
+Se publican cinco cuantizaciones (f32, f16, q8_0, q4_0 y q4_k) con verificaciones de paridad frente a la referencia de PyTorch y sumas SHA-256. El repo ocupa 8,5 GB y, en el momento de la consulta, registra 678 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-g/16) con tubelets de 2 frames y RoPE 3D |
-| Parametros totales | 1.034.555.264 (1.03 B) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no aplica (procesa clips de 64 frames a 256×256) |
-| Tipos de cuantizacion | f32, f16, q8_0, q4_0, q4_k (GGUF) |
-| Idiomas soportados | no aplica (modelo de vision, no linguistico) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo original) |
+| Arquitectura | ViT-g/16 (transformer de vídeo con RoPE 3D en disposición tiled) más predictor latente enmascarado |
+| Parametros totales | 1.034.555.264 (1035 M) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible como ventana de tokens de texto; clips de 16 a 64 fotogramas y hasta 2048 tokens por clip según los artefactos de paridad |
+| Tipos de cuantizacion | f32, f16, q8_0, q4_0, q4_k (también generables localmente con `jepa-quantize`: q4_1, q5_0, q5_1, q5_k, q6_k) |
+| Idiomas soportados | no disponible (modelo de visión/vídeo, sin interfaz de texto) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (librería jepa.cpp) |
+
+Dimensiones internas: profundidad 40, dimensión 1408, 22 cabezas, FFN 6144 (1408x48/11), patch 16, tubelet 2, entrada 256x256.
 
 ## Arquitectura y entrenamiento
 
-El modelo original V-JEPA 2 ViT-g/16 es un encoder de video basado en Vision Transformer con 40 capas, dimension oculta de 1408, 22 cabezas de atencion y FFN de 6144 dimensiones. Procesa clips de 64 frames (fpc64) a resolucion 256×256, dividiendo el video en tubelets de 2 frames (patch 16, tubelet 2). La atencion utiliza RoPE 3D en un layout "tiled" propio de Meta, y el modelo completo se ejecuta como un unico grafo computacional.
+El modelo es un transformer de visión para vídeo (ViT-g/16) que procesa clips como tubelets de dos fotogramas con parches de 16x16, aplicando RoPE 3D en la disposición *tiled* de Meta y ejecutando el clip completo en un único grafo. La familia V-JEPA 2 se entrena con objetivos de predicción en el espacio latente (JEPA), es decir, prediciendo representaciones de regiones enmascaradas en lugar de píxeles; esta conversión incluye tanto el codificador como el predictor latente enmascarado.
 
-El entrenamiento del modelo original no se detalla en la informacion proporcionada, pero el paper de V-JEPA 2 describe un enfoque de pretraining autoregresivo sobre representaciones latentes, escalando datos y modelo. La conversion a GGUF no modifica los pesos; solo re-serializa los tensores y aplica cuantizacion cuando el nombre del archivo lo indica. El proceso de conversion y cuantizacion esta documentado en el repositorio jepa.cpp, con scripts de verificacion de paridad frente a la referencia PyTorch.
+Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. La model card sí documenta el pipeline de conversión y validación: cada archivo GGUF se compara con la referencia de PyTorch mediante `tests/test-parity` en backend CPU, con métricas de coseno por token y sobre la característica agregada (`pooled_mean`). Los niveles declarados son `exact` (f32), `parity` (f16, q8_0) y `advisory` (q4_0, q4_k, por debajo de 8 bits por peso).
 
 ## Capacidades
 
-- Extraccion de caracteristicas de video: genera embeddings por token y por clip completo, con opciones de pooling `mean`, `cls`, `lewm` o `none` (mapa de tokens completo).
-- Clasificacion de video: el modelo base puede usarse como backbone para clasificacion de acciones (existen variantes con cabezal clasificador, como el modelo ViT-L/16 SSv2 del mismo autor).
-- Ejecucion en CPU: gracias a jepa.cpp, el modelo se ejecuta en CPU sin GPU, con soporte para multiples hilos (`-t 32`).
-- Cuantizacion flexible: cinco niveles de precision (f32, f16, q8_0, q4_0, q4_k) para adaptarse a distintos requisitos de memoria y precision.
-- Metadatos integrados: el archivo GGUF contiene dimensiones, esquema posicional, receta de preprocesado y licencia, lo que permite inferencia con un solo binario y un solo archivo.
-- API C: jepa.cpp ofrece una API C de un solo header (`jepa.h`) para integracion en aplicaciones propias.
+- Extracción de características de vídeo: genera un vector agregado (`--pool mean`, `cls`, `lewm`) o el mapa completo de tokens (`--pool none`).
+- Procesamiento de clips de 16 a 64 fotogramas en una sola pasada del grafo.
+- Predicción latente enmascarada mediante el predictor incluido en el archivo.
+- Inferencia en CPU pura con un único binario y un único GGUF, sin Python ni PyTorch.
+- API en C de una sola cabecera (`include/jepa.h`).
+- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades multilingües: es un codificador de vídeo, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Busqueda de video por similitud: extraer embeddings de clips con pooling `mean` y almacenarlos en una base de datos vectorial para recuperacion por similitud semantica. El modelo es adecuado porque produce caracteristicas densas de alta calidad, y la ejecucion en CPU permite procesar grandes volumenes sin coste de GPU.
-- Clasificacion de acciones en video: usar el encoder como backbone para un clasificador de acciones (como el modelo SSv2 del mismo autor). La salida de tokens puede alimentar una cabeza lineal o MLP para reconocimiento de actividades en tiempo real o batch.
-- Analisis de video en servidores sin GPU: desplegar el modelo en instancias CPU-only para tareas de moderacion de contenido, analisis de video vigilancia o indexacion de archivos multimedia, gracias a la ejecucion eficiente en CPU con jepa.cpp.
-- Generacion de descriptores para video retrieval en motores de busqueda: indexar videos de un corpus con embeddings de clip y usar esos descriptores para busqueda por texto o por ejemplo visual. El pooling `lewm` (likely-important-window mean) puede mejorar la robustez frente a variaciones temporales.
-- Investigacion en representaciones de video: utilizar el modelo como extractor de caracteristicas para experimentos de few-shot learning, transfer learning o evaluacion de metodos de cuantizacion. La disponibilidad de cuantizaciones con metricas de paridad permite estudiar el impacto de la precision en tareas downstream.
-- Pipeline de preprocesado para modelos generativos: usar los embeddings de V-JEPA 2 como condicionamiento para modelos de texto-a-video o video-a-texto, aprovechando la riqueza de las representaciones latentes. La salida `none` (mapa de tokens completo) es util para tareas que requieren informacion espaciotemporal detallada.
+- Búsqueda y recuperación de vídeo: extraer el vector `pooled_mean` de cada clip con `jepa-embed` y almacenarlo en un índice vectorial para búsqueda por similitud sobre catálogos grandes, sin dependencias de Python en el servidor.
+- Etiquetado y clasificación de vídeo a escala: usar las características agregadas como entrada de un clasificador ligero en pipelines de moderación o catalogación de archivo audiovisual.
+- Detección de duplicados y near-duplicates: comparar características agregadas de clips para deduplicar ingestas de vídeo antes de almacenarlas.
+- Sistemas embebidos o entornos sin GPU: el motor ggml permite ejecutar el codificador en CPU; con q4_0 o q4_k el archivo ocupa 564,8 MiB, viable en dispositivos con memoria limitada.
+- Preprocesado de datasets para entrenamiento: generar representaciones latentes offline de grandes corpus de vídeo para entrenar cabezas downstream (acción, escena, temporal).
+- Análisis temporal con mapa de tokens: usando `--pool none` se obtiene el mapa completo de tokens (hasta 2048 tokens por clip) para tareas que requieren localización temporal, con la advertencia de usar f32 si se consumen tokens individuales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks tradicionales (MMLU, HumanEval, etc.) en la informacion disponible, ya que se trata de un modelo de vision y no de lenguaje. En su lugar, el repositorio proporciona metricas de paridad y calidad de cuantizacion medidas frente a la referencia PyTorch:
+No se han publicado resultados de benchmarks en la información disponible (no hay MMLU, HumanEval ni métricas de tarea). Los únicos datos medidos son de paridad numérica frente a la referencia de PyTorch y de velocidad:
 
-| Metrica | f32 | f16 | q8_0 | q4_0 | q4_k |
-|---|---|---|---|---|---|
-| Coseno medio por token (last_hidden_state) | exacto | 0.99986 (mediana) | no disponible | no disponible | no disponible |
-| Peor token (coseno) en clip de 2048 tokens | — | 0.30 | no disponible | no disponible | no disponible |
-| Error relativo maximo en CPU f32 | 0.999975 (coseno) | — | — | — | — |
+| Archivo | Tamano | Nivel | cos mean | cos median | peor token | pooled_mean |
+|---|---|---|---|---|---|---|
+| f32 | 3946,6 MiB | exact | 1,000000 | 1,000000 | 0,999975 | 1,000000 |
+| f16 | 1974,9 MiB | parity | 0,995651 | 0,999836 | 0,3081 | 0,999997 |
+| q8_0 | 1056,7 MiB | parity | 0,954860 | 0,995389 | 0,0870 | 0,999956 |
+| q4_0 | 564,8 MiB | advisory | 0,911955 | 0,976729 | 0,0361 | 0,997217 |
+| q4_k | 564,8 MiB | advisory | 0,909267 | 0,976313 | 0,0752 | 0,996920 |
 
-Los archivos f32 y f16 se consideran de "parity" (reproducen la referencia PyTorch dentro de los umbrales establecidos), mientras que q8_0 tambien pasa los umbrales de paridad. Las cuantizaciones q4_0 y q4_k se marcan como "advisory" (por debajo de 8 bits por peso) y sus resultados se reportan pero no se garantiza la paridad. Para consumo de tokens individuales se recomienda f32; para features agrupadas (pooled), f16 es suficiente.
+Velocidad medida en f16 con 32 hilos: 2384 ms por clip de 16 fotogramas y 16286 ms por clip de 64 fotogramas en AMD Ryzen Threadripper PRO 7995WX (96 núcleos, CPU); 142,8 ms para la misma forma en NVIDIA RTX 4500 Ada Generation. RSS pico en f16: 2546 MiB.
 
 ## Requisitos de hardware
 
-- CPU: el modelo se ejecuta en CPU pura mediante jepa.cpp, sin necesidad de GPU. Se recomienda un procesador moderno con soporte para instrucciones vectoriales (AVX2 o similar) y multiples nucleos.
-- RAM: el archivo f16 ocupa 1974.9 MiB, q8_0 1056.7 MiB, q4_0/q4_k 564.8 MiB. Se necesita RAM suficiente para cargar el archivo completo mas overhead de ejecucion (aproximadamente 1.5× el tamano del archivo).
-- GPU: no requerida. El modelo puede ejecutarse en cualquier hardware con CPU, incluidos servidores sin GPU, laptops o dispositivos edge.
-- Opciones de despliegue: jepa.cpp (compilacion con CMake), API C, linea de comandos (`jepa-embed`). No se menciona soporte para vLLM, Ollama o TGI, ya que es un motor especifico para este tipo de modelos.
-- Latencia y throughput: no se proporcionan cifras exactas, pero la ejecucion con 32 hilos en CPU es el escenario de referencia en las pruebas de paridad. El rendimiento dependera del numero de nucleos y de la cuantizacion elegida.
+- Memoria: RSS pico de 2546 MiB en f16; el archivo f32 ocupa 3946,6 MiB y q8_0 1056,7 MiB; q4_0 y q4_k 564,8 MiB.
+- GPU: los datos publicados incluyen una medición en NVIDIA RTX 4500 Ada Generation (142,8 ms por clip en f16). No hay cifras publicadas para A100, H100 ni RTX 4090.
+- Consumer GPU: cabe en GPU de consumo por tamaño (q4_0/q4_k por debajo de 0,6 GB de pesos); no se han publicado mediciones en tarjetas consumer concretas.
+- Despliegue: jepa.cpp (compilación con CMake y Ninja, binario `jepa-embed`, `-t` para hilos); no se documentan soportes de vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia: 2384 ms (16 fotogramas) y 16286 ms (64 fotogramas) en CPU de 96 núcleos con 32 hilos; 142,8 ms en RTX 4500 Ada en f16.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Licencia | Formato | Ejecucion |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| V-JEPA 2 ViT-g/16 (original) | 1.03 B | 64 frames, 256×256 | Apache-2.0 | PyTorch/safetensors | GPU (PyTorch) |
-| V-JEPA 2 ViT-g/16 (GGUF, este repo) | 1.03 B | 64 frames, 256×256 | Apache-2.0 | GGUF | CPU (jepa.cpp) |
-| V-JEPA 2 ViT-L/16 (GGUF, mismo autor) | ~300 M (estimado) | 16 frames, 256×256 | MIT (variante SSv2) | GGUF | CPU (jepa.cpp) |
+| jepacpp/vjepa2-vitg-fpc64-256-GGUF | 1035 M | clips de 16-64 fotogramas, 256x256 | paridad cos mean 0,9957 en f16 respecto a PyTorch | Apache 2.0 | GGUF en Hugging Face, motor jepa.cpp |
+| facebook/vjepa2-vitg-fpc64-256 (original) | 1035 M | clips de 64 fotogramas, 256x256 (según nombre fpc64) | referencia de PyTorch frente a la que se valida esta conversión | Apache 2.0 | pesos originales en Hugging Face |
+| Otras variantes ViT de la familia V-JEPA 2 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa directa con otros encoders de video (p.ej. VideoMAE, TimeSformer) no esta disponible en la informacion proporcionada. La principal diferencia frente al modelo original es el formato y la posibilidad de ejecucion en CPU, manteniendo los mismos pesos y licencia.
+Nota: el resto de variantes de la familia (por ejemplo, ViT-L o ViT-H) se mencionan de forma indirecta en la model card al hablar de calibración de cotas de paridad en ViT-L, pero no se aportan especificaciones.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: V-JEPA 2 es un encoder de representaciones, no genera texto ni video. Para tareas de generacion se necesita un decodificador adicional.
-- Cuantizaciones por debajo de 8 bits (q4_0, q4_k) se consideran "advisory": pueden degradar la calidad de los embeddings, especialmente en tokens individuales. Para uso en produccion se recomienda f16 o q8_0.
-- El peor token en f16 puede presentar un coseno de 0.30 frente a la referencia, lo que indica que tokens aislados pueden ser poco fiables. Se recomienda usar pooling (mean, cls, lewm) para obtener caracteristicas robustas.
-- El modelo esta disenado para clips de 64 frames a 256×256; no se garantiza el funcionamiento con otras resoluciones o duraciones sin reentrenamiento o adaptacion.
-- No se proporcionan datos sobre sesgos o alucinaciones, al ser un modelo de vision y no linguistico. Sin embargo, como cualquier modelo entrenado con datos web, puede reflejar sesgos presentes en los datos de entrenamiento.
-- La licencia Apache-2.0 permite uso comercial, pero se debe mantener la atribucion y citar el paper original (arXiv:2506.09985) segun las practicas academicas.
-- El repositorio jepa.cpp es un proyecto independiente (codigo MIT) y puede no tener el mismo nivel de soporte o estabilidad que las herramientas oficiales de Meta.
+- No es un modelo generativo de texto: no admite prompts, tool calling ni conversación; solo produce características.
+- En f16, q8_0 y cuantizaciones inferiores el peor token puede degradarse de forma severa (coseno 0,3081 en f16, 0,0870 en q8_0, 0,0361 en q4_0) aunque la característica agregada se mantenga por encima de 0,9969. Si se consumen tokens individuales, hay que usar f32 o agregar con pooling.
+- El `rel_max` de f32 en CPU (2,3e-03) supera la cota calibrada con ViT-L (1e-03) en uno de seis clips de calibración, por acumulación de redondeo en float32 a lo largo de 40 bloques.
+- Los archivos q4_0 y q4_k están en nivel `advisory`, no de paridad: solo se validan tensores derivados y top-1.
+- `-q4_k.gguf` se autoinforma como `general.file_type = q4_0` porque el ancho 1408 no es múltiplo de 256, de modo que la mayoría de matrices caen a q4_0 (158 q4_0 frente a 52 q4_K); el campo refleja el tipo más común.
+- Sesgos y riesgos de alucinación en tareas downstream: no disponibles en la información proporcionada; dependen de los datos de entrenamiento de Meta, no documentados aquí.
+- Idiomas: no aplica; el modelo no procesa texto.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso; el original es de Meta.
+- Verificar la integridad de la descarga con `sha256sum -c` usando las sumas completas publicadas en la model card.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/jepacpp/vjepa2-vitg-fpc64-256-GGUF
-- Modelo original: https://huggingface.co/facebook/vjepa2-vitg-fpc64-256
-- Repositorio jepa.cpp: https://github.com/aselimc/jepa.cpp
-- Paper V-JEPA 2: https://arxiv.org/abs/2506.09985
-- Repositorio oficial V-JEPA 2 (Meta): https://github.com/facebookresearch/vjepa2
-- Documentacion de jepa.cpp (paridad, cuantizacion, rendimiento): https://aselimc.github.io/jepa.cpp/
+- Repositorio GGUF: https://huggingface.co/jepacpp/vjepa2-vitg-fpc64-256-GGUF
+- Modelo base: https://huggingface.co/facebook/vjepa2-vitg-fpc64-256
+- Motor jepa.cpp: https://github.com/aselimc/jepa.cpp
+- API en C: https://aselimc.github.io/jepa.cpp/api/
+- Documentación de paridad: https://aselimc.github.io/jepa.cpp/parity/
+- Documentación de cuantización: https://aselimc.github.io/jepa.cpp/quantization/
+- Documentación de precisión: https://aselimc.github.io/jepa.cpp/accuracy/
+- Documentación de rendimiento: https://aselimc.github.io/jepa.cpp/performance/
+- Artículo arXiv: arxiv:2506.09985

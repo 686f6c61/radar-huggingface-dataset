@@ -5,7 +5,7 @@
   "author": "nbKPS",
   "url": "https://huggingface.co/nbKPS/gpt-oss-20b-Loomed-GGUF",
   "created_at": "2026-12-12T03:15:30.000Z",
-  "updated_at": "2026-12-22T22:12:37.000Z",
+  "updated_at": "2026-12-27T22:41:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4879,
+  "downloads_30d": 4915,
   "trending_score": 0,
   "parameters": 21976440384,
   "parameters_human": "21.98B",

@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "T0MANnn/llm-jp-4.2-8b-thinking-abliterated-GGUF",
+  "slug": "t0mannn-llm-jp-4-2-8b-thinking-abliterated-gguf",
+  "author": "T0MANnn",
+  "url": "https://huggingface.co/T0MANnn/llm-jp-4.2-8b-thinking-abliterated-GGUF",
+  "created_at": "2026-12-28T09:46:26.000Z",
+  "updated_at": "2026-12-28T10:05:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "finetune",
+    "llm-jp",
+    "thinking",
+    "reasoning",
+    "abliterated",
+    "decensored",
+    "text-generation",
+    "ja",
+    "en",
+    "base_model:llm-jp/llm-jp-4.2-8b-thinking",
+    "base_model:finetune:llm-jp/llm-jp-4.2-8b-thinking",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8590200832,
+  "parameters_human": "8.59B",
+  "storage_bytes": 22685697824,
+  "storage_human": "22.7 GB",
+  "context_length": 65536,
+  "base_model": "llm-jp/llm-jp-4.2-8b-thinking",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Claude Code Energy Use Estimate (9th March 2026) · GitHub",
+      "url": "https://gist.github.com/mdodkins/9b49624855cc41570c9d1012e0d5d157",
+      "snippet": "Mar 9, 2026 · Reasoning models (o3, DeepSeek-R1, Claude with extended thinking) generate vastly more internal tokens. A long …"
+    }
+  ]
+}

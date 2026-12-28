@@ -5,7 +5,7 @@
   "author": "esacodeorg",
   "url": "https://huggingface.co/esacodeorg/reco-fon",
   "created_at": "2026-12-01T21:36:05.000Z",
-  "updated_at": "2026-12-14T13:18:31.000Z",
+  "updated_at": "2026-12-27T09:35:51.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -48,7 +48,7 @@
     "safetensors"
   ],
   "is_conversational": false,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

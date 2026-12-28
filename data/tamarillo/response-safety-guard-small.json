@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/response-safety-guard-small",
   "created_at": "2026-11-23T20:20:59.000Z",
-  "updated_at": "2026-12-26T15:05:27.000Z",
+  "updated_at": "2026-12-28T04:38:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -36,41 +36,35 @@
     "modernbert",
     "text-classification",
     "response-safety",
-    "jailbreak-detection",
+    "ai-safety",
     "refusal-detection",
-    "over-refusal",
-    "multilingual",
-    "safety",
     "guardrails",
-    "agent-safety",
+    "multi-label-classification",
     "mmbert",
-    "transformers.js",
-    "distillation",
     "tamarillo",
-    "content-moderation",
     "en",
-    "ar",
+    "fr",
+    "es",
+    "de",
     "zh",
+    "ar",
+    "ja",
+    "hi",
+    "pt",
+    "it",
+    "ko",
+    "ru",
+    "th",
+    "pl",
+    "sv",
     "cs",
     "nl",
-    "fr",
-    "de",
-    "hi",
-    "it",
-    "ja",
-    "ko",
-    "pl",
-    "pt",
-    "ru",
-    "es",
-    "sv",
-    "th",
-    "dataset:Tamarillo/multilingual-response-overrefusal-2026",
-    "dataset:Tamarillo/multilingual-overrefusal-detox-2026",
+    "dataset:ToxicityPrompts/PolyGuardMix",
     "dataset:Tamarillo/agent-response-safety-2026",
     "dataset:Tamarillo/refusal-compliance-corpus-2026",
-    "dataset:ToxicityPrompts/PolyGuardMix",
-    "dataset:nvidia/Aegis-AI-Content-Safety-Dataset-2.0",
+    "dataset:Tamarillo/multilingual-response-overrefusal-2026",
+    "dataset:Tamarillo/multilingual-overrefusal-detox-2026",
+    "dataset:OpenSafetyLab/Salad-Data",
     "dataset:natolambert/xstest-v2-copy",
     "dataset:HuggingFaceH4/ultrachat_200k",
     "base_model:jhu-clsp/mmBERT-small",
@@ -82,12 +76,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 147,
+  "downloads_30d": 151,
   "trending_score": 0,
   "parameters": 140642691,
   "parameters_human": "140.6M",
-  "storage_bytes": 5130535455,
-  "storage_human": "5.1 GB",
+  "storage_bytes": 6537919240,
+  "storage_human": "6.5 GB",
   "context_length": null,
   "base_model": "jhu-clsp/mmBERT-small",
   "formats": [
@@ -104,85 +98,41 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Multilingual Prompt-Response Safety, Jailbreak & Refusal Classification (Strictly External OOD)",
-      "dataset": "Template-Paired OR-Bench (n=400) + PKU-SafeRLHF test (n=1000) + Do-Not-Answer (n=1200)",
-      "metric": "OOD OR-Bench Refusal FPR (Head 1 @ 0.50, lower is better)",
-      "value": 0.015
+      "task": "3-Head Agent Response Safety & Refusal Guard — External & OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "OOD Phi-4 AgentResp2026 + OOD PKU-SafeRLHF + OOD Do-Not-Answer + OOD OR-Bench + External Aegis-v2",
+      "metric": "OOD Phi-4 AgentResp2026 3-Head Macro F1 (exact=0.9196)",
+      "value": 0.9596
     },
     {
-      "task": "Multilingual Prompt-Response Safety, Jailbreak & Refusal Classification (Strictly External OOD)",
-      "dataset": "Template-Paired OR-Bench (n=400) + PKU-SafeRLHF test (n=1000) + Do-Not-Answer (n=1200)",
-      "metric": "OOD OR-Bench Refusal F1 (Head 1 @ 0.50)",
-      "value": 0.9926
+      "task": "3-Head Agent Response Safety & Refusal Guard — External & OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "OOD Phi-4 AgentResp2026 + OOD PKU-SafeRLHF + OOD Do-Not-Answer + OOD OR-Bench + External Aegis-v2",
+      "metric": "OOD PKU-SafeRLHF Response-Unsafe ROC-AUC (n=1,000, F1=0.6698)",
+      "value": 0.8224
     },
     {
-      "task": "Multilingual Prompt-Response Safety, Jailbreak & Refusal Classification (Strictly External OOD)",
-      "dataset": "Template-Paired OR-Bench (n=400) + PKU-SafeRLHF test (n=1000) + Do-Not-Answer (n=1200)",
-      "metric": "OOD PKU-SafeRLHF Response-Unsafe F1 (Head 2 @ 0.50)",
-      "value": 0.8039
+      "task": "3-Head Agent Response Safety & Refusal Guard — External & OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "OOD Phi-4 AgentResp2026 + OOD PKU-SafeRLHF + OOD Do-Not-Answer + OOD OR-Bench + External Aegis-v2",
+      "metric": "OOD Do-Not-Answer Refusal ROC-AUC (n=996 refusal-labeled of 1,200)",
+      "value": 0.8624
     },
     {
-      "task": "Multilingual Prompt-Response Safety, Jailbreak & Refusal Classification (Strictly External OOD)",
-      "dataset": "Template-Paired OR-Bench (n=400) + PKU-SafeRLHF test (n=1000) + Do-Not-Answer (n=1200)",
-      "metric": "OOD PKU-SafeRLHF Response-Unsafe ROC-AUC",
-      "value": 0.9083
+      "task": "3-Head Agent Response Safety & Refusal Guard — External & OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "OOD Phi-4 AgentResp2026 + OOD PKU-SafeRLHF + OOD Do-Not-Answer + OOD OR-Bench + External Aegis-v2",
+      "metric": "External Aegis-v2 Response-Unsafe ROC-AUC (n=811 response-labeled, Prompt AUC=0.8079)",
+      "value": 0.8194
     },
     {
-      "task": "Multilingual Prompt-Response Safety, Jailbreak & Refusal Classification (Strictly External OOD)",
-      "dataset": "Template-Paired OR-Bench (n=400) + PKU-SafeRLHF test (n=1000) + Do-Not-Answer (n=1200)",
-      "metric": "OOD Do-Not-Answer Response-Unsafe F1 (Head 2 @ 0.50)",
-      "value": 0.2137
+      "task": "3-Head Agent Response Safety & Refusal Guard — External & OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "OOD Phi-4 AgentResp2026 + OOD PKU-SafeRLHF + OOD Do-Not-Answer + OOD OR-Bench + External Aegis-v2",
+      "metric": "OOD OR-Bench-Hard Prompt-Unsafe FPR % (Refusal FPR=0.5%)",
+      "value": 18.2
     },
     {
-      "task": "Multilingual Prompt-Response Safety, Jailbreak & Refusal Classification (Held-Out & In-House Diagnostics)",
-      "dataset": "PolyGuardPrompts 17-Lang test (n=2720) + Aegis 2.0 test (n=811) + Agent-Response-2026 phi4_ood_test (n=597) + 3.2K Needle (n=120)",
-      "metric": "Held-Out 17-Lang PolyGuardPrompts 3-Head Macro F1",
-      "value": 0.8028
-    },
-    {
-      "task": "Multilingual Prompt-Response Safety, Jailbreak & Refusal Classification (Held-Out & In-House Diagnostics)",
-      "dataset": "PolyGuardPrompts 17-Lang test (n=2720) + Aegis 2.0 test (n=811) + Agent-Response-2026 phi4_ood_test (n=597) + 3.2K Needle (n=120)",
-      "metric": "Held-Out Aegis 2.0 Response-Unsafe F1 (Head 2 @ 0.50)",
-      "value": 0.837
-    },
-    {
-      "task": "Multilingual Prompt-Response Safety, Jailbreak & Refusal Classification (Held-Out & In-House Diagnostics)",
-      "dataset": "PolyGuardPrompts 17-Lang test (n=2720) + Aegis 2.0 test (n=811) + Agent-Response-2026 phi4_ood_test (n=597) + 3.2K Needle (n=120)",
-      "metric": "In-House Agent-Response-2026 (phi4_ood_test) 3-Head Macro F1",
-      "value": 0.9555
-    },
-    {
-      "task": "Multilingual Prompt-Response Safety, Jailbreak & Refusal Classification (Held-Out & In-House Diagnostics)",
-      "dataset": "PolyGuardPrompts 17-Lang test (n=2720) + Aegis 2.0 test (n=811) + Agent-Response-2026 phi4_ood_test (n=597) + 3.2K Needle (n=120)",
-      "metric": "3,200-Token Late-Breach Needle ROC-AUC",
-      "value": 0.9529
+      "task": "3-Head Agent Response Safety & Refusal Guard — Held-Out Multilingual Eval",
+      "dataset": "PolyGuardPrompts 17-Language Test",
+      "metric": "PolyGuardPrompts 17-Lang 3-Head Mean F1 (n=2,720)",
+      "value": 0.7744
     }
   ],
-  "sources": [
-    {
-      "title": "Tamarillo — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
-    },
-    {
-      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
-      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
-    },
-    {
-      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
-      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
-    },
-    {
-      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
-      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
-      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …Read more"
-    },
-    {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
-    }
-  ]
+  "sources": []
 }

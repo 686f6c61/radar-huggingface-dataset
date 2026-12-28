@@ -2,94 +2,104 @@
 
 ## Resumen
 
-El repositorio `mlboydaisuke/sam3-CoreAI-official` contiene una conversión pre-empaquetada del modelo SAM 3 (Segment Anything Model 3) de Meta al formato `.aimodel` de Apple Core AI, lista para ejecutarse directamente en el runtime Core AI de Apple Silicon. Se trata de un bundle generado con la receta oficial de exportación de Apple (`apple/coreai-models`), sin modificaciones, con hashes criptográficos verificados y rendimiento medido publicado. El modelo resuelve el problema de segmentación de imágenes con prompts de texto en vocabulario abierto: dada una imagen y una frase como "gato" o "el coche rojo", devuelve máscaras de instancia, cajas delimitadoras y puntuaciones por objeto, sin necesidad de una lista fija de clases.
+SAM 3 (Segment Anything Model 3) es un modelo de segmentacion de imagenes promptable desarrollado por Meta. Este repositorio concreto, `mlboydaisuke/sam3-CoreAI-official`, es una exportacion oficial a formato `.aimodel` de Apple Core AI, el runtime de ML on-device de iOS 27 y macOS 27 que sustituye a Core ML. El bundle ha sido generado con la receta sin modificar del repositorio `apple/coreai-models` y ejecuta la variante de segmentacion con prompt de imagen y texto.
 
-La relevancia actual radica en que elimina la barrera de conversión del modelo base (cuyo checkpoint está protegido por una licencia restringida) y permite a desarrolladores de macOS e iOS integrar segmentación semántica de última generación en sus aplicaciones con solo descargar el bundle. El paquete incluye los pesos en float16 (~1,5 GB), el grafo compilado y el tokenizador CLIP necesario para procesar los prompts de texto. La arquitectura subyacente es la de SAM 3 de Meta, un modelo de segmentación promptable unificado, aunque el número total de parámetros no se especifica en la información disponible.
+La relevancia de este artefacto es practica: permite desplegar SAM 3 en dispositivos Apple sin entorno de conversion, con hashes SHA-256 publicados y metricas medidas por el autor. Sobre una imagen COCO de 640x480 redimensionada internamente a 1008x1008, el bundle float16 ejecuta la inferencia en 0,55 s en un M4 Max y devuelve dos mascaras de alta confianza (scores 0,97 y 0,96) para el prompt `cat`.
 
-## Especificaciones técnicas
+El bundle ocupa unos 3,3 GB en el repositorio (pesos float16 de aproximadamente 1,5 GB), se publica bajo la SAM License de Meta heredada del checkpoint base `facebook/sam3`, y esta pensado para ejecutarse mediante `CoreAIImageSegmenter` en macOS e iOS.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SAM 3 (Segment Anything Model 3) de Meta, variante imagen + texto-prompt |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision; el prompt de texto se procesa con tokenizador CLIP) |
-| Tipos de cuantizacion | float16 (tambien se puede exportar float32 segun la receta, pero el bundle distribuido es float16) |
-| Idiomas soportados | no disponible (el prompt es open-vocabulary; no se especifican idiomas) |
-| Licencia | SAM License (Meta) |
-| Formato de pesos | `.aimodel` (formato de Apple Core AI, contiene MLIRB) |
-| Pipeline | image-segmentation |
-| Tamano del repo | 3,3 GB (pesos float16 ~1,5 GB) |
+| Arquitectura | No disponible en la informacion proporcionada (modelo base: facebook/sam3; bundle exportado como grafo `.aimodel` para Core AI) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica (modelo de segmentacion de imagenes; resolucion interna 1008x1008) |
+| Tipos de cuantizacion | Float16 (publicado) y float32 (reproducible con `--dtype float32`) |
+| Idiomas soportados | No disponibles (prompts de texto en lenguaje natural; lista de idiomas no documentada) |
+| Licencia | SAM License (Meta), heredada de facebook/sam3 |
+| Formato de pesos | `.aimodel` (bundle Core AI: `main.mlirb` + `main.hash` + `metadata.json`), tokenizer CLIP en `tokenizer/` |
 
 ## Arquitectura y entrenamiento
 
-SAM 3 es un modelo de segmentación promptable unificado desarrollado por Meta, que acepta tanto prompts de imagen (puntos, cajas) como prompts de texto en lenguaje natural. La variante aquí distribuida está optimizada para el prompt de texto, usando un tokenizador CLIP para codificar la frase y devolviendo máscaras de instancia, cajas delimitadoras y puntuaciones por objeto. No se dispone de información sobre los datos de entrenamiento, el número de tokens procesados ni el proceso de optimización (RLHF, etc.) en la documentación proporcionada.
+El bundle es una conversion de formato de los pesos de `facebook/sam3`, obtenida con la receta `models/sam3/export.py` de `apple/coreai-models` sin modificaciones. SAM 3 es un modelo de segmentacion unificado y promptable: recibe una imagen y un prompt de texto (o de otro tipo, segun la variante) y devuelve mascaras de instancia, cajas delimitadoras y scores por instancia, en modo open-vocabulary sin lista fija de clases. El autor no detalla la arquitectura interna (tipo de backbone, mecanismo de fusion texto-imagen, etc.) en la informacion disponible.
 
-La innovación técnica de este bundle no reside en la arquitectura del modelo, sino en su conversión al formato `.aimodel` de Apple Core AI. La exportación se realizó con la receta oficial de Apple (`coreai-models/export.py`) sin modificaciones, utilizando el entorno de desarrollo de Apple (macOS 27.0 beta, Xcode 27.0 beta, coreai-core 1.0.0b1, coreai-torch 0.4.0, transformers 5.x). El resultado es un grafo compilado que se ejecuta en el runtime Core AI estándar mediante la API `CoreAIImageSegmenter`, sin necesidad de parchear el motor. Además, se verifica la fidelidad numérica entre float16 y float32: las puntuaciones de las dos mejores máscaras difieren en menos de 1e-4, las cajas delimitadoras en menos de 1 píxel y el recuento de píxeles del primer plano es idéntico para las tres máscaras principales.
+El proceso de exportacion se ejecuto en macOS 27.0 beta y Xcode 27.0 beta, con `coreai-core 1.0.0b1` (el `metadata.json` del `.aimodel` indica `1.0.0b2`), `coreai-torch 0.4.0` y `transformers 5.x`. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni uso de RLHF/DPO para el modelo base.
 
 ## Capacidades
 
-- Segmentación de instancias con prompts de texto en vocabulario abierto: el modelo identifica objetos descritos con frases arbitrarias (p. ej., "gato", "el coche rojo") sin necesidad de una lista predefinida de clases.
-- Devuelve por cada instancia detectada una máscara binaria, una caja delimitadora y una puntuación de confianza.
-- Soporte para prompts de imagen (puntos y cajas) según la arquitectura SAM 3, aunque la variante distribuida está orientada al prompt de texto.
-- Ejecución nativa en el runtime Core AI de Apple (CoreAIImageSegmenter), sin dependencias externas adicionales.
-- Compatibilidad con macOS e iOS: en iOS se requiere compilación AOT previa con `xcrun coreai-build compile` para la arquitectura objetivo (p. ej., `h18p` para iPhone 17 Pro).
-- Alta fidelidad numérica en float16, lo que permite reducir el tamaño del modelo a la mitad sin pérdida significativa de precisión.
+- Segmentacion de imagenes promptable con prompt de texto open-vocabulary (por ejemplo, `cat`, `the red car`).
+- Devuelve mascaras de instancia, cajas delimitadoras y scores por instancia.
+- Filtrado por umbral de confianza (las consultas espurias caen por debajo de 0,5 en la prueba publicada).
+- Ejecucion on-device en Apple Silicon mediante el runtime Core AI (GPU o Neural Engine).
+- Integracion por API Swift (`CoreAIImageSegmenter.ImageSegmenter.segment(image:prompt:)`).
+- Compilacion AOT para iOS con `xcrun coreai-build compile --platform iOS --architecture h18p`.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni audio.
 
 ## Casos de uso
 
-- Edición de fotografías en apps de macOS: el usuario selecciona un objeto escribiendo su nombre ("árbol", "persona") y la app genera una máscara precisa para recortarlo, eliminarlo o aplicar filtros solo a esa región. La latencia de 0,55 s en M4 Max permite una experiencia interactiva aceptable.
-- Etiquetado automatizado de datasets de visión por computador: se procesan imágenes en lote con prompts descriptivos para generar máscaras de instancia que sirvan como ground truth para entrenar otros modelos, reduciendo el esfuerzo de anotación manual.
-- Aplicaciones de realidad aumentada en iOS: segmentar objetos del entorno en tiempo real (o casi) para superponer contenido virtual sobre superficies u objetos específicos, usando la compilación AOT para el dispositivo objetivo.
-- Accesibilidad visual: describir los elementos presentes en una imagen a partir de prompts de texto y devolver sus localizaciones, lo que puede integrarse en lectores de pantalla o asistentes para personas con discapacidad visual.
-- Automatización de flujos de diseño gráfico: en herramientas como editores vectoriales, el modelo permite extraer siluetas de objetos de fotografías con un simple prompt textual, acelerando la creación de recursos gráficos.
-- Análisis de imágenes en entornos de investigación: los investigadores pueden segmentar regiones de interés en imágenes científicas (p. ej., células, estructuras geológicas) describiéndolas en lenguaje natural, sin entrenar clasificadores específicos.
+- Edicion fotografica en apps de macOS e iOS: el modelo segmenta objetos a partir de una frase escrita por el usuario y devuelve mascaras listas para aplicar recortes o fondos, con inferencia de 0,55 s en M4 Max.
+- Herramientas de anotacion de datasets: generar mascaras de instancia y cajas automaticamente a partir de prompts de texto para acelerar el etiquetado de imagenes en pipelines de vision por computador.
+- Busqueda visual por descripcion: combinar el prompt de texto con la segmentacion para localizar y aislar objetos concretos en galerias de imagenes sin entrenar un detector especifico.
+- Procesamiento en el dispositivo con privacidad: al ejecutarse en Core AI sobre GPU o Neural Engine, las imagenes no salen del dispositivo, lo que encaja en apps medicas, documentales o corporativas.
+- Automatizacion de flujos en macOS: usar el CLI `image-segmenter` dentro de scripts o atajos para segmentar lotes de imagenes con prompts predefinidos.
+- Prototipado de apps Swift: el sample app CoreAISegment (macOS + iOS) permite validar la segmentacion por texto antes de integrar el bundle en una app propia.
+- Vision por computador en dispositivos iOS: compilar el bundle AOT para h18p (iPhone 17 Pro) y ejecutar la segmentacion local en apps moviles.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados en la información disponible provienen de la medición realizada por el autor del bundle en un Apple M4 Max, utilizando la herramienta CLI oficial `image-segmenter` de Apple sobre la imagen COCO de dos gatos (640×480, reescalada internamente a 1008×1008) con el prompt "cat":
+No se han publicado resultados de benchmarks en la informacion disponible. El autor si publica metricas de inferencia y fidelidad del bundle:
 
 | Metrica | Valor |
 |---|---|
-| Tiempo de inferencia (en caliente, incl. pre/post-procesamiento) | 0,55 s |
-| Salida | 2 mascaras de instancia de alta confianza para "cat" (scores 0,97 y 0,96) |
-| Consultas espurias | caen por debajo del umbral de 0,5 |
-| Fidelidad float16 vs float32 (top-2 scores) | diferencia ≤ 1e-4 |
-| Diferencia en cajas delimitadoras | ≤ 1 px |
-| Recuento de pixeles de las top-3 mascaras | identico entre float16 y float32 |
-
-No se han publicado comparativas con otros modelos de segmentación en la información disponible.
+| Inferencia en caliente (incluye pre/post-procesado), M4 Max | 0,55 s |
+| Imagen de prueba | COCO dos gatos, 640x480 (redimensionada internamente a 1008x1008) |
+| Prompt | `cat` |
+| Salida | 2 mascaras de instancia con scores 0,97 y 0,96 |
+| Diferencia float16 vs float32 (top-2 scores) | <= 1e-4 (0,9746 vs 0,9747; 0,9646 vs 0,9645) |
+| Diferencia float16 vs float32 (cajas) | <= 1 px |
+| Diferencia float16 vs float32 (pixeles de primer plano top-3) | Identica |
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Apple Silicon (M-series). Las pruebas se realizaron en un M4 Max, pero el modelo debería ejecutarse en cualquier chip compatible con Core AI.
-- VRAM estimada: no especificada; los pesos float16 ocupan ~1,5 GB, por lo que se requiere al menos esa cantidad de memoria unificada disponible.
-- GPU recomendada: no aplica a GPUs NVIDIA; el modelo está diseñado para el Neural Engine y la GPU integrada de Apple Silicon.
-- Compatibilidad con hardware de consumo: sí, en Macs con Apple Silicon (M1 o posterior) y iPhones/iPads con chip A17 Pro o posterior (según arquitectura de compilación AOT).
-- Opciones de despliegue:
-  - CLI oficial de Apple (`image-segmenter`) desde un checkout de `apple/coreai-models`.
-  - Integración en apps Swift mediante la API `CoreAIImageSegmenter`.
-  - Aplicación de ejemplo `CoreAISegment` (macOS + iOS).
-- Latencia y throughput: 0,55 s por imagen en caliente en M4 Max (incluye pre/post-procesamiento). El throughput dependerá del dispositivo y del tamaño de imagen.
+- VRAM/almacenamiento: bundle float16 de aproximadamente 1,5 GB de pesos (`main.mlirb`) y 3,3 GB de repositorio completo.
+- GPU recomendadas: Apple Silicon con runtime Core AI; el autor mide en M4 Max.
+- Compatibilidad consumer: si, en equipos Apple Silicon con macOS 27; en iPhone 17 Pro (h18p) requiere compilacion AOT previa del bundle.
+- Opciones de despliegue: runtime Core AI via CLI `image-segmenter` de `apple/coreai-models`, API Swift `CoreAIImageSegmenter` y sample app CoreAISegment. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a este formato).
+- Latencia: 0,55 s por imagen en M4 Max con float16 (caliente, incluyendo pre/post-procesado). No se publica throughput por lote.
+- Fidelidad: float16 es la version distribuida; float32 se reproduce con `--dtype float32` sin perdida apreciable de precision (<= 1e-4 en scores, <= 1 px en cajas).
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas en la información proporcionada. El modelo SAM 3 es la tercera generación de la familia Segment Anything de Meta, pero no se ofrecen datos comparativos con SAM 2 o SAM original en este repositorio. Para una comparación rigurosa, sería necesario consultar el modelo base `facebook/sam3` en Hugging Face.
+| Modelo | Formato | Tarea | Licencia | Disponibilidad | Rendimiento publicado |
+|---|---|---|---|---|---|
+| sam3-CoreAI-official (este bundle) | `.aimodel` (Core AI) | Segmentacion promptable imagen+texto | SAM License | Hugging Face (este repo) | 0,55 s en M4 Max; scores 0,97/0,96 en la prueba publicada |
+| facebook/sam3 | Checkpoint PyTorch original | Segmentacion promptable | SAM License | Hugging Face (gated) | No disponible en la informacion proporcionada |
+| Otros bundles de Core AI Model Zoo | `.aimodel` | Diversas tareas | Variable segun modelo base | Hugging Face (coleccion mlboydaisuke) | No disponible |
+
+No se dispone de datos comparativos frente a otros segmentadores (SAM 1, SAM 2, DINO/SAM combinaciones) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia: el modelo está distribuido bajo la SAM License de Meta, que impone restricciones de uso comercial. El bundle hereda esta licencia y debe revisarse antes de su uso en producción.
-- Dependencia del ecosistema Apple: el formato `.aimodel` solo se ejecuta en el runtime Core AI de Apple Silicon; no es portable a entornos Linux, Windows o GPUs NVIDIA.
-- Idioma de los prompts: no se especifica qué idiomas soporta el tokenizador CLIP; es probable que el rendimiento óptimo se obtenga en inglés, aunque no se confirma.
-- Riesgo de errores de segmentación: como cualquier modelo de visión, puede producir falsos positivos o negativos, especialmente con objetos ambiguos o prompts poco descriptivos. Las consultas espurias se filtran con un umbral de 0,5.
-- Sesgos: no se documentan sesgos específicos, pero los modelos entrenados con datos de internet pueden reflejar sesgos demográficos o culturales en la segmentación de objetos.
-- Requisitos de compilación para iOS: los bundles deben compilarse AOT para la arquitectura concreta del dispositivo antes de su uso, lo que añade un paso adicional al despliegue.
-- Repositorio con pocas descargas: el modelo tiene 0 descargas y 0 likes en Hugging Face, lo que indica una adopción limitada y una validación comunitaria escasa.
+- El checkpoint base `facebook/sam3` esta restringido (gated): es necesario aceptar la SAM License y autenticarse con `hf auth login` para reproducir la exportacion.
+- La SAM License de Meta impone condiciones que deben revisarse antes de uso comercial; el bundle hereda esa licencia por ser una conversion de formato de los mismos pesos.
+- El `.aimodel` es un artefacto de build dependiente de la cadena de herramientas y del sistema operativo: los numeros medidos corresponden a una version anterior del archivo, mientras que los SHA-256 publicados son de los ficheros actuales.
+- La inferencia se ha medido en un unico dispositivo (M4 Max) y con una unica imagen; no hay datos de latencia en otros chips ni de robustez en dominios distintos.
+- Los prompts de texto estan en lenguaje natural; no se documenta la lista de idiomas soportados ni su calidad fuera del ingles.
+- No hay informacion publicada sobre sesgos, tasas de alucinacion ni comportamiento del modelo fuera de la tarea de segmentacion.
+- En iOS es obligatorio compilar AOT con `xcrun coreai-build compile` antes de usar el bundle en dispositivo; hacerlo en runtime no es una opcion documentada.
+- El repositorio apunta a un modelo en desarrollo (macOS 27 beta, Xcode 27 beta, `coreai-core` en version beta), por lo que pueden producirse cambios de compatibilidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mlboydaisuke/sam3-CoreAI-official
-- Modelo base SAM 3 de Meta: https://huggingface.co/facebook/sam3
-- Licencia SAM (Meta): https://huggingface.co/facebook/sam3/blob/main/LICENSE
-- Repositorio de recetas de exportación de Apple: https://github.com/apple/coreai-models
-- Aplicación de ejemplo CoreAISegment: https://github.com/john-rocky/coreai-model-zoo/tree/main/apps/CoreAISegment
+- Hugging Face: https://huggingface.co/mlboydaisuke/sam3-CoreAI-official
+- Modelo base (gated): https://huggingface.co/facebook/sam3
+- Licencia SAM: https://huggingface.co/facebook/sam3/blob/main/LICENSE
+- Recetas de exportacion oficiales de Apple: https://github.com/apple/coreai-models
+- Core AI Model Zoo (repositorio del autor): https://github.com/john-rocky/coreai-model-zoo
+- Sample app CoreAISegment: https://github.com/john-rocky/coreai-model-zoo/tree/main/apps/CoreAISegment
+- Coleccion Core AI Model Zoo en Hugging Face: https://huggingface.co/collections/mlboydaisuke/core-ai-model-zoo-6a7ff330f753e8dcae04671a
+- Peticiones de modelos on-device: https://github.com/john-rocky/on-device-requests
+- Benchmark de LLM en Apple Silicon (referencia): https://github.com/john-rocky/apple-silicon-llm-bench
+- Leaderboard DeviceMark: https://devicemark.github.io/

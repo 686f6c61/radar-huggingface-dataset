@@ -2,88 +2,96 @@
 
 ## Resumen
 
-Ministral-3-3B-Instruct-2512-GGUF es la version cuantizada en formato GGUF del modelo multimodal Ministral-3-3B-Instruct-2512, publicado por el usuario ggufvault a partir del modelo original de Mistral AI. Se trata de un modelo de 3.850 millones de parametros (3.429.006.336 pesos completos segun metadatos del Hub) con arquitectura `Mistral3ForConditionalGeneration`, capaz de procesar entradas de imagen y texto (`image-text-to-text`) y generar respuestas conversacionales.
+Ministral-3-3B-Instruct-2512-GGUF es la version cuantizada en formato GGUF del modelo multimodal Ministral-3-3B-Instruct-2512 de Mistral AI, preparada por el usuario ggufvault para su despliegue local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI. El modelo original combina procesamiento de texto e imagen (pipeline image-text-to-text) y esta orientado a tareas conversacionales con soporte de llamadas a herramientas en un tamano compacto de 3,85B de parametros.
 
-El repositorio ofrece conversiones estaticas K-Quant generadas con llama.cpp en cuatro precisiones (`Q8_0`, `Q6_K`, `Q5_K_M` y `Q4_K_M`), pensadas para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI, ademas de compatibilidad con vLLM y `mistral-common`. La licencia Apache 2.0 y el soporte de ocho idiomas (ingles, frances, espanol, aleman, italiano, portugues, neerlandes y chino) lo convierten en una opcion atractiva para inferencia en hardware de consumo.
+La relevancia de esta publicacion radica en que ofrece conversiones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) de un modelo multimodal de Mistral con licencia Apache 2.0, lo que permite ejecutar inferencia texto-imagen en hardware de consumo sin depender de la nube. El repositorio incluye el proyector multimodal (mmproj) y la plantilla de chat Jinja de Mistral lista para `--jinja`, ademas de un corpus de calibracion hibrido (chat, herramientas, codigo y razonamiento).
 
-Su relevancia actual radica en que combina vision, tool calling y un tamano de 3B en un unico paquete cuantizado listo para ejecutar en GPU de gama media o incluso en CPU, algo poco comun en modelos multimodales de esta escala.
+El modelo cubre ocho idiomas (ingles, frances, espanol, aleman, italiano, portugues, neerlandes y chino) y declara compatibilidad con vLLM y mistral-common, lo que facilita tanto el uso en portatil como su integracion en servidores de inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mistral3ForConditionalGeneration (transformer multimodal, vision + texto) |
-| Parametros totales | 3.850 millones (3.429.006.336 pesos completos segun metadatos) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant); variantes iMatrix IQ4_NL, IQ4_XS, IQ3_M en repo separado |
+| Arquitectura | Mistral3ForConditionalGeneration (multimodal texto-imagen) |
+| Parametros totales | 3,85B (3.429.006.336 pesos en metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticos); variantes iMatrix IQ4_NL, IQ4_XS, IQ3_M en repositorio separado |
 | Idiomas soportados | en, fr, es, de, it, pt, nl, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con archivo `mmproj` para el codificador visual) |
+| Formato de pesos | GGUF (con mmproj para vision); repositorio de 11,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura `Mistral3ForConditionalGeneration`, un transformer multimodal que combina un codificador visual con un decoder de lenguaje Mistral. El repositorio GGUF incluye archivos `mmproj` (multimodal projection) necesarios para procesar imagenes junto al texto. El modelo base es `mistralai/Ministral-3-3B-Instruct-2512`, derivado a su vez de `mistralai/Ministral-3-3B-Base-2512`.
+El modelo subyacente emplea la arquitectura Mistral3ForConditionalGeneration, que combina un decoder transformer de Mistral 3 con un proyector multimodal para entrada de imagenes, dando lugar a un pipeline image-text-to-text. El repositorio GGUF ha sido generado mediante conversion estatica K-Quant con llama.cpp a partir de mistralai/Ministral-3-3B-Instruct-2512, cuya ascendencia es mistralai/Ministral-3-3B-Base-2512.
 
-La cuantizacion se realizo con llama.cpp mediante conversion estatica K-Quant. El corpus de calibracion empleado fue `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, una mezcla estratificada de chat multi-turno, tool calling, razonamiento matematico y codigo. La plantilla de chat es la plantilla Mistral (14.528 caracteres, compatible con `--jinja`), con tokens de parada `[/INST]` y `</s>`. No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset original ni si se aplicaron tecnicas de RLHF o DPO.
+El proceso de cuantizacion utiliza el corpus de calibracion `bartowski_v6` de GGUFVault (hibrido de chat, herramientas, codigo y cadena de pensamiento), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Esta mezcla estratificada busca preservar la precision en conversacion multi-turno, llamadas a funciones, matematicas y generacion de codigo tras la cuantizacion. No se detallan en la informacion disponible el numero total de tokens de entrenamiento del modelo original, la composicion exacta del dataset base ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla Mistral.
-- Comprension de imagenes y texto (`image-text-to-text`) mediante el proyector multimodal `mmproj`.
-- Soporte de tool calling / function calling mediante etiquetas `[AVAILABLE_TOOLS]` y `[TOOL_CALLS]`.
-- Razonamiento multi-paso y chain-of-thought (el corpus de calibracion incluye CoT).
-- Capacidades multilingues en ocho idiomas: ingles, frances, espanol, aleman, italiano, portugues, neerlandes y chino.
-- Generacion de codigo y resolucion de problemas matematicos (segun la composicion del corpus de calibracion).
-- Compatibilidad con `mistral-common`, vLLM, llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- Endpoints compatibles con la API de Hugging Face (`endpoints_compatible`).
+- Generacion de texto conversacional multi-turno con plantilla de chat Mistral (`<s>[INST]...[/INST]`) y soporte `--jinja`.
+- Comprension de imagenes y respuestas texto-imagen (pipeline image-text-to-text, archivo mmproj incluido).
+- Soporte de tool calling y function calling mediante bloque `[AVAILABLE_TOOLS]` y salida `[TOOL_CALLS]`.
+- Razonamiento matemático y de cadena de pensamiento, reforzado por la mezcla de calibracion con GSM8K.
+- Generacion y edicion de codigo (influencia del dataset python_code_instructions_18k_alpaca en calibracion).
+- Multilingue en ocho idiomas: ingles, frances, espanol, aleman, italiano, portugues, neerlandes y chino.
+- Compatibilidad con vLLM y mistral-common para despliegue en servidor.
+- Plantilla de sistema por defecto con fecha actual y reglas de uso de herramientas embebidas en el chat template.
+- Capacidad de resolucion de fechas relativas ("ayer") mediante logica en la plantilla Jinja.
 
 ## Casos de uso
 
-- Atencion al cliente multimodal: el modelo puede recibir capturas de pantalla o fotos del usuario junto a texto y responder en varios idiomas, aprovechando su soporte de vision y su licencia Apache 2.0 para despliegues comerciales.
-- Asistentes locales en escritorio: gracias a las cuantizaciones Q4_K_M y Q5_K_M, puede ejecutarse en LM Studio u Ollama en un portatil con GPU de 8 GB, ofreciendo un asistente privado sin dependencia de la nube.
-- Automatizacion de agentes con tool calling: su plantilla Mistral con `[AVAILABLE_TOOLS]` permite integrarlo en pipelines de agentes que invocan APIs externas (calendario, busqueda, bases de datos) en entornos con requisitos de soberania de datos.
-- Procesamiento de documentos con imagenes: extraccion de informacion de facturas, tickets o formularios escaneados combinando el codificador visual con generacion de texto estructurado.
-- Generacion de codigo asistida: el modelo puede integrarse en editores o pipelines de CI/CD para autocompletado y revision de fragmentos de codigo, con soporte de Python segun el corpus de calibracion.
-- Traduccion y resumen multilingue: con ocho idiomas soportados, es adecuado para tareas de traduccion entre lenguas europeas y chino en entornos con recursos limitados.
-- Educacion y tutoria: explicaciones paso a paso de problemas matematicos (GSM8K presente en la calibracion) con capacidad de razonamiento encadenado.
+- Atencion al cliente automatizada con soporte de imagenes: un asistente puede recibir capturas de pantalla o fotos del usuario y responder citando elementos visuales, aprovechando el pipeline image-text-to-text y la ventana de contexto del modelo.
+- Asistente local para analisis de documentos escaneados: combinando el mmproj para extraccion visual con el modelo de texto se pueden procesar facturas, tickets o formularios en un portatil sin conexion.
+- Integracion de agentes con function calling: el formato `[TOOL_CALLS]` permite orquestar APIs externas (calendario, busqueda, bases de datos) desde aplicaciones de escritorio con Ollama.
+- Generacion y revision de codigo en IDE local: el modelo puede autocompletar y explicar fragmentos en un editor con LM Studio o llama.cpp, manteniendo el codigo en local.
+- Traduccion multilingue en tiempo real: al cubrir en, fr, es, de, it, pt, nl y zh se puede usar como motor de traduccion offline en aplicaciones de comunicacion.
+- Prototipado de asistentes con vision en Raspberry Pi o mini-PC: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo completo con vision en 4-6 GB de VRAM o RAM unificada.
+- Clasificacion y resumen de imagenes medicas o industriales anonimizadas: al ejecutarse localmente, el modelo permite tratar fotografias sensibles sin enviarlas a terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe el corpus de calibracion utilizado para la cuantizacion, pero no aporta metricas como MMLU, HumanEval o GSM8K del modelo base ni de las cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,5 GB en Q8_0, 3,5 GB en Q6_K, 3,0 GB en Q5_K_M y 2,5 GB en Q4_K_M (estimacion a partir del tamano de pesos; no confirmada por el autor). A ello hay que sumar la memoria del proyector `mmproj` cuando se procesan imagenes.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A100, H100; tambien cabe en GPUs de 6-8 GB con cuantizaciones Q4_K_M o Q5_K_M.
-- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas de VRAM usando Q4_K_M o Q5_K_M; en Q8_0 se recomienda 8 GB o mas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI, vLLM (con soporte `mistral3`) y `mistral-common`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia del conjunto (LLM + mmproj):
+  - Q8_0: aproximadamente 4,2 GB.
+  - Q6_K: aproximadamente 3,3 GB.
+  - Q5_K_M: aproximadamente 2,8 GB.
+  - Q4_K_M: aproximadamente 2,5 GB.
+  - A estas cifras debe sumarse el espacio del proyector multimodal y el overhead del contexto activo.
+- GPUs recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A10, L4 o superiores; en CPU, un equipo con 16 GB de RAM puede ejecutar Q4_K_M y Q5_K_M.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB de VRAM o mas (RTX 2060 6 GB, GTX 1660 Super, RTX 3050, Apple Silicon con 16 GB unificados, etc.).
+- Opciones de despliegue: llama.cpp (con `--mmproj` para vision), Ollama, LM Studio, Jan, Open WebUI y vLLM para servidor.
+- Latencia y throughput estimados: no disponibles; dependen de la GPU y de la cuantizacion elegida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Vision | Licencia | Notas |
 |---|---|---|---|---|---|
-| Ministral-3-3B-Instruct-2512 (GGUF, este repo) | 3,85B | no disponible | Si | Apache 2.0 | Hugging Face (GGUF) |
-| Ministral-3-3B-Instruct-2512 (original) | 3,85B | no disponible | Si | Apache 2.0 | Hugging Face (safetensors) |
-| Ministral-3-3B-Instruct-2512 i1-GGUF (ggufvault) | 3,85B | no disponible | Si | Apache 2.0 | Hugging Face (GGUF iMatrix) |
-| Mistral-7B-Instruct | 7,2B | 32K (segun documentacion publica) | No | Apache 2.0 | Hugging Face |
-
-La comparativa con modelos de terceros no esta respaldada por datos proporcionados en la informacion disponible; las filas anteriores se limitan a variantes del mismo modelo base.
+| Ministral-3-3B-Instruct-2512-GGUF (este) | 3,85B | No disponible | Si (mmproj) | Apache 2.0 | Cuantizaciones K-Quant estaticas; 8 idiomas |
+| Ministral-3-3B-Instruct-2512 (original) | 3,85B | No disponible | Si | Apache 2.0 | Pesos safetensors, requiere GPU con mas VRAM |
+| Ministral-3-3B-Instruct-2512 i1-GGUF (ggufvault) | 3,85B | No disponible | Si | Apache 2.0 | Variantes iMatrix IQ4_NL, IQ4_XS, IQ3_M |
+| Modelos GGUF similares de la categoria 3B multimodal | No disponible | No disponible | No disponible | No disponible | No se dispone de datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de un modelo Mistral, es previsible que herede sesgos del corpus original, pero no hay datos publicados en esta ficha.
-- Riesgo de alucinacion: el propio system prompt por defecto indica al modelo que use herramientas cuando no este seguro y que evite inventar informacion; sin herramientas, el riesgo de alucinacion persiste.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta especificada en la informacion disponible; el soporte multilingue se limita a los ocho idiomas listados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
-- Caveats para produccion: al ser una cuantizacion K-Quant estatica, puede haber perdida de calidad respecto al modelo original en tareas sensibles; el rendimiento multimodal depende de cargar correctamente el archivo `mmproj`; la fecha de conocimiento del modelo base es 2023-10-01 segun el system prompt por defecto, por lo que puede estar desactualizado.
+- Riesgo de alucinacion inherente a un modelo de 3,85B; la plantilla por defecto pide al modelo consultar herramientas antes de responder, pero puede inventar datos si no hay acceso a herramientas.
+- La cuantizacion introduce perdida de precision; Q4_K_M puede degradar tareas de razonamiento matematico y codigo frente a Q8_0.
+- Conocimiento base del modelo congelado a 2023-10-01 segun la plantilla del sistema; no sirve para consultas de actualidad sin herramientas externas.
+- Longitud de contexto no documentada en la informacion disponible; no debe asumirse cobertura de conversaciones muy largas.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la model card del repositorio original de Mistral AI por si hubiera condiciones adicionales.
+- El soporte de vision depende de usar correctamente el archivo mmproj junto con el GGUF; su omision desactiva la parte multimodal.
+- El modelo ha sido cuantizado por un tercero (ggufvault), no por Mistral AI, por lo que su comportamiento puede diferir del original.
+- No se publican benchmarks verificables en el repositorio; la calidad debe validarse en el caso de uso concreto.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Ministral-3-3B-Instruct-2512-GGUF
-- Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512
-- Modelo base upstream: https://huggingface.co/mistralai/Ministral-3-3B-Base-2512
-- Variante iMatrix iQuant: https://huggingface.co/ggufvault/Ministral-3-3B-Instruct-2512-i1-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
+- Repositorio de variantes iMatrix: https://huggingface.co/ggufvault/Ministral-3-3B-Instruct-2512-i1-GGUF
+- Modelo original Instruct: https://huggingface.co/mistralai/Ministral-3-3B-Instruct-2512
+- Modelo base: https://huggingface.co/mistralai/Ministral-3-3B-Base-2512
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Corpus de calibracion: `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k`, `iamtarun/python_code_instructions_18k_alpaca`

@@ -1,105 +1,108 @@
 # Xylolabs/OmniEVIE-4B-GGUF
 
 ## Resumen
-OmniEVIE-4B es un modelo de recuperación multimodal y multi-vector desarrollado por Tencent IMA Product Center y Tencent Youtu Lab, construido sobre Qwen3.5 y con aproximadamente 4,21 mil millones de parámetros. Resuelve el problema de la búsqueda fine-grained en corpus heterogéneos: documentos con tablas densas, páginas escaneadas, capturas y vídeo, donde los embeddings de un solo vector pierden detalle. Para ello emplea representaciones multi-vector con interacción tardía (late interaction) y puntuación MaxSim, de forma análoga a ColBERT.
+OmniEVIE-4B es un modelo de retrieval multimodal y multi-vector desarrollado por Tencent IMA Product Center y Tencent Youtu Lab, disenado para tareas de recuperacion de informacion sobre texto, imagenes y documentos. Se construye sobre una arquitectura Qwen3.5 con capas de atencion bidireccional completa, una proyeccion Prefix-MRL, clustering espacio-temporal Ward (ST-HAC) y una compuerta aprendida de saliencia de consulta (`query_gate.safetensors`). El checkpoint unico soporta dos modos de recuperacion: un modo Full que retiene todos los tokens a 2048 dimensiones sin comprimir (60.68 en la metrica de evaluacion) y un modo comprimido.
 
-Esta ficha describe la conversión a GGUF publicada por Xylolabs, pensada para ejecutar recuperación de texto, imagen y documento con llama.cpp. La cuantización mantiene los proyectores de visión Q8_0 o BF16 y la query gate de Tencent sin modificar, y requiere una rama específica de llama.cpp (omnievie) para cargar la proyección densa dense_2. Los cinco ficheros cuantizados (Q4_K_S a Q8_0) preservan entre el 79,55 y el 80,01 de nDCG@10 en ViDoRe V3 CS, con una similitud coseno de 0,93 a 0,97 frente a los tensores de página en fp32 originales.
+La ficha que nos ocupa, `Xylolabs/OmniEVIE-4B-GGUF`, es la cuantizacion en formato GGUF del modelo base `tencent/OmniEVIE-4B` realizada por Xylolabs, pensada para ejecutarse en llama.cpp mediante una rama especifica del repositorio. Los pesos principales pesan 4,49 GB en Q8_0, frente a los 9,09 GB del modelo BF16 original, manteniendo un rendimiento practicamente identico (80,01 frente a 80,03 en ViDoRe V3 computer science).
 
-La relevancia actual está en que permite desplegar un recuperador multimodal de nivel top-1 en MMEB (excluyendo audio) en hardware de consumo, con ficheros de entre 2,57 y 4,49 GB, y sin depender de API externas.
+El modelo es relevante porque demuestra que un modelo de retrieval multimodal de 4,5B de parametros puede igualar o superar a modelos el doble de grandes en precision a nivel de token y, al mismo tiempo, desplegarse en una GPU consumer de 8 GB con contexto de 32K, lo que abre la puerta a recuperacion multimillonaria en entornos acotados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer bidireccional de atención completa sobre Qwen3.5, con proyección Prefix-MRL, clustering espacio-temporal Ward (ST-HAC) y multi-vector con late interaction |
-| Parametros totales | 4.210.996.224 |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S; proyectores de visión en Q8_0 o BF16 |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) con mmproj separado |
-
-| Parametro adicional | Valor |
-|---|---|
-| Dimension del embedding por token | 2048 |
-| Fichero de visión | mmproj-OmniEVIE-4B-Q8_0.gguf (0,37 GB) o BF16 (0,68 GB) |
-| Tamano del repo | 17,4 GB |
-| Pipeline | feature-extraction |
-| Modelo base | tencent/OmniEVIE-4B |
-| Token de imagen en prompt | marcador de media nativo del chat template |
+| Arquitectura | Qwen3.5 con capas de atencion bidireccional completa, multi-vector, interaccion tardia (late-interaction) |
+| Parametros totales | 4.210.996.224 (aproximadamente 4,5B) |
+| Parametros activos | no disponible (no es MoE segun la informacion proporcionada) |
+| Longitud de contexto | no disponible de forma explicita; el autor indica soporte de 32K en Q8_0 |
+| Tipos de cuantizacion | Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (pesos principales), mmproj en Q8_0 y BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (con atribucion en NOTICE.txt) |
+| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors BF16/FP32 |
+| Dimension del embedding | 2048 valores float32 normalizados por token |
+| Tamano de pesos | Q4_K_S 2,57 GB; Q4_K_M 2,74 GB; Q5_K_M 3,10 GB; Q6_K 3,47 GB; Q8_0 4,49 GB |
+| Proyector de vision | mmproj Q8_0 0,37 GB; mmproj BF16 0,68 GB |
+| Descargas | 10.238 (a fecha de la ficha) |
 
 ## Arquitectura y entrenamiento
-El modelo se construye sobre Qwen3.5 con capas de atención completa bidireccional, lo que permite representar la secuencia completa en lugar de solo el prefijo causal. Introduce tres componentes diferenciales: proyección Prefix-MRL para truncar o seleccionar dimensiones del embedding de forma jerárquica, clustering espacio-temporal Ward (ST-HAC) para agrupar y reducir tokens, y una query gate aprendida que modula la consulta. El resultado es un espacio multi-vector con interacción tardía: cada texto, imagen o página se convierte en una matriz de N filas por 2048 dimensiones, y la relevancia se calcula con MaxSim (máximo producto escalar por token de consulta, sumado).
+OmniEVIE-4B es un modelo de retrieval multimodal multi-vector con interaccion tardia: en lugar de producir un unico embedding por documento, emite un vector de 2048 dimensiones normalizado por cada token. La puntuacion entre consulta y documento se obtiene mediante MaxSim, esto es, la suma sobre cada token de consulta de la similitud coseno maxima contra los tokens del documento. Esta formulacion permite capturar detalles finos que se pierden en embeddings agregados: una celda concreta de una tabla densa, un gesto breve en un video o una clausula enterrada entre paginas.
 
-No consta en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La ficha de Xylolabs solo documenta el proceso de conversión a GGUF y cuantización: tensor de proyección densa dense_2 añadido, query gate de Tencent preservada y proyectores de visión convertidos a Q8_0 o BF16. Los autores originales publican un artículo en arXiv (2611.32203) y un repositorio en Tencent/OmniEVIE, con la descripción de entrenamiento, pero esos datos no están incluidos en la información proporcionada.
+La innovacion clave es una compuerta de saliencia de consulta aprendida (`query_gate.safetensors`) junto con una proyeccion Prefix-MRL y clustering espacio-temporal Ward (ST-HAC), que permiten un checkpoint unico con dos modos: uno Full, que conserva todos los tokens a 2048D sin comprimir, y uno comprimido para reducir coste de almacenamiento en conjuntos a escala masiva. Sobre el entrenamiento, la informacion disponible no detalla numero de tokens, composicion del dataset ni si hubo refinamiento con RLHF o DPO. La arquitectura parte de Qwen3.5 con capas de atencion bidireccional completa, lo que se aparta del patron causal habitual de los modelos generativos y es coherente con el proposito de codificacion de texto, imagen y documento bajo el pipeline de feature-extraction.
 
 ## Capacidades
-- Recuperación multimodal de texto, imagen, documento y vídeo dentro de un mismo espacio vectorial.
-- Recuperación de página completa y documento con tablas densas, gracias a la interacción tardía por token.
-- Recuperación texto-a-imagen y imagen-a-imagen (MSCOCO_t2i).
-- Recuperación de preguntas y respuestas con evidencia de wiki (Wiki-SS-NQ).
-- Representación de consultas y documentos en modo one-pass mediante llama-mtmd-embedding.
-- Embeddings normalizados de 2048 dimensiones por token, con salida float32 y puntuación MaxSim.
-- Aparición en pipelines de agentes (la métrica Agent de la ficha original).
-- No se documentan capacidades de generación libre de texto, tool calling ni razonamiento multi-paso: el uso declarado es feature-extraction.
+- Recuperacion multimodal de texto, imagen y documento paginado (PDF y pagina escaneada).
+- Emision de embeddings multi-vector de 2048 dimensiones por token para MaxSim (interaccion tardia).
+- Busqueda a escala millonaria con rendimiento relevante en ViDoRe V3 y MSCOCO t2i.
+- Recuperacion dentro de documentos con estructura densa: tablas, figuras, pies de foto y texto mixto.
+- Interaccion tardia en ranking: puntuacion directa entre consulta y documento sin agregar los vectores en un unico embedding.
+- Compatibilidad con el stack de llama.cpp mediante la rama `omnievie` (el llama.cpp estandar falla por un error de recuento de tensores).
+- Endpoint compatibles segun los tags del Hub (`endpoints_compatible`).
+- Flujo conversacional (`conversational`) para formateo con `chat_template.jinja`, con marcador `<__media__>` para imagenes.
+- No se describe modo de pensamiento, generacion de codigo generativo ni function calling en la informacion disponible.
 
 ## Casos de uso
-- Recuperación documental RSA en empresa: indexar manuales, PDFs con tablas y actas escaneadas como matrices por token y puntuar con MaxSim. Q8_0 mantiene 80,01 de nDCG@10 en ViDoRe V3 CS, nivel adecuado para filtros de primera fase y reordenación.
-- Búsqueda visual en catálogos: indexar fotos de producto y consultar con texto (MSCOCO t2i hit@1 de 80,2 en Q8_0) para búsquedas por descripción o por imagen candidata.
-- Asistente sobre corpus de noticias y wiki: Wiki-SS-NQ hit@1 de 85,2 con Q8_0 permite responder preguntas apuntando a pasajes concretos como evidencia.
-- Recuperación de evidencia para agentes: exponer el modelo como servicio de embeddings detrás de un orquestador y devolver chunks y páginas con su puntuación MaxSim antes de la generación.
-- Indexación en hardware de consumo: Q4_K_M ocupa 2,74 GB y conserva 79,55 de nDCG@10, adecuado para portátiles con GPU de 8 GB o para estaciones CPU con CUDA opcional.
-- Pruebas de concepto offline y auditoría: ejecución completamente local con llama.cpp, sin llamadas a API, para entornos con requisitos de confidencialidad.
-- Comparación de corpus bilingües o multilingües: no confirmado por los idiomas declarados, que no están disponibles; debe validarse por el usuario antes de producción.
+- Recuperacion en corpus tecnico con tablas: el modelo puede indexar paginas de documentacion con tablas densas y devolver fragmentos precisos usando MaxSim sobre los tokens de cada pagina, algo que un embedding unico por documento pierde al agregar informacion.
+- Busqueda visual sobre screenshots y paginas web: con el proyector de vision `mmproj-OmniEVIE-4B-Q8_0.gguf` de 0,37 GB se pueden embeber capturas de interfaz o paginas renderizadas y consultarlas con texto en lenguaje natural.
+- Compliance y revision de contratos: la interaccion tardia permite localizar clausulas enterradas a lo largo de documentos extensos de varias paginas sin depender de un embedding unico por documento.
+- Indexacion en un almacen vectorial multimillonario: el checkpoint permite pasar de un almacen de 9 GB a uno de 2,5-4,5 GB por copia manteniendo nDCG@10 en el entorno de 79-80 en ViDoRe V3, con ahorros significativos de almacenamiento y ancho de banda.
+- Despliegue en edge o estacion local: con el Q8_0 (4,49 GB) se puede ejecutar en una GPU de 8 GB con contexto de 32K, lo que permite recuperacion multimodal en portatiles con RTX 3060/4060 o similares.
+- Prototipado de retrieval agente: el modelo base en BF16 mantiene el primer puesto en la categoria Agent de MMEB (54,14), por lo que puede servir como componente de recuperacion en agentes que resuelven tareas multi-paso.
+- Recuperacion sobre inventarios de imagenes: con hit@1 alrededor de 80 en MSCOCO t2i, el modelo funciona para consultas texto-a-imagen en catalogos medianos y grandes.
+- Integracion en pipelines de datos para QA sobre biblioteca tecnica: combinando consulta en lenguaje natural con paginas economicas, se reduce el coste de recuperacion frente a evaluar documentos completos con un LLM grande.
 
 ## Benchmarks y rendimiento
-Retrieval evaluado por Xylolabs con MaxSim completo de 2048 dimensiones: ViDoRe V3 CS (1.360 páginas, 1.290 consultas), MSCOCO_t2i y Wiki-SS-NQ (1.000 consultas cada uno).
 
-| Fichero | Tamano | ViDoRe V3 CS nDCG@10 | MSCOCO t2i hit@1 | Wiki-SS-NQ hit@1 | Coseno consulta vs fp32 | Coseno página vs fp32 |
+| GGUF | Pesos | ViDoRe V3 CS nDCG@10 | MSCOCO t2i hit@1 | Wiki-SS-NQ hit@1 | Query cosine | Page cosine |
 |---|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 4,49 GB | 80,01 | 80,2 | 85,2 | 0,9960 | 0,9706 |
-| Q6_K | 3,47 GB | 79,84 | 79,9 | 85,5 | 0,9840 | 0,9655 |
-| Q5_K_M | 3,10 GB | 79,91 | 80,3 | 85,5 | 0,9822 | 0,9551 |
-| Q4_K_M | 2,74 GB | 79,55 | 80,8 | 85,5 | 0,9657 | 0,9258 |
 | Q4_K_S | 2,57 GB | 79,56 | 80,2 | 85,8 | 0,9715 | 0,9202 |
+| Q4_K_M | 2,74 GB | 79,55 | 80,8 | 85,5 | 0,9657 | 0,9258 |
+| Q5_K_M | 3,10 GB | 79,91 | 80,3 | 85,5 | 0,9822 | 0,9551 |
+| Q6_K | 3,47 GB | 79,84 | 79,9 | 85,5 | 0,9840 | 0,9655 |
+| Q8_0 | 4,49 GB | 80,01 | 80,2 | 85,2 | 0,9960 | 0,9706 |
+| Tencent BF16 (referencia) | 9,09 GB | 80,03 | no disponible | no disponible | no disponible | no disponible |
 
-El modelo base declara el puesto 1 en MMEB-Leaderboard (excluyendo audio) sobre 190 tareas, con Visual Doc 84,70, Text 52,97 y Agent 54,14, y también el puesto 1 en MMEB-v3 y ViDoRe V3 según los badges del repositorio. No hay comparativa en la información con resultados de MMLU, HumanEval o GSM8K, que no aplican al pipeline de feature-extraction.
+Los resultados muestran una degradacion minima entre Q4_K_S y Q8_0: 0,45 puntos de nDCG@10 a cambio de un 43% menos de memoria. La metrica de similitud coseno frente al modelo FP32 de Tencent es especialmente alta en consultas (0,9960 en Q8_0) y algo menor en paginas (0,9202 en Q4_K_S, 0,9706 en Q8_0), lo que sugiere que la calidad de vectorizacion de documento es mas sensible a la cuantizacion. El modelo base declara el primer puesto en el MMEB-Leaderboard excluyendo audio (190 tareas), incluidas las categorias Visual Doc (84,70), Text (52,97) y Agent (54,14).
 
 ## Requisitos de hardware
-- VRAM estimada: entre 3 y 5 GB para el GGUF (2,57-4,49 GB) más 0,37-0,68 GB del proyector de visión; el pico real depende del número de tokens por página y de la longitud de secuencia.
-- GPU recomendadas: cualquier NVIDIA con soporte CUDA desde 8 GB de VRAM para Q4_K_S o Q4_K_M; Q8_0 con comodidad en 16 GB.
-- Compatibilidad de consumo: sí, en un RTX 3060 Ti/4060 de 8 GB con Q4_K_M, y en RTX 4090 con Q8_0 y páginas largas.
-- Despliegue: exclusivamente con la rama omnievie de Xylolabs de llama.cpp (commit 1f190c83), compilando el objetivo llama-mtmd-embedding con -DGGML_CUDA=ON si hay GPU. Las compilaciones estándar fallan con "wrong number of tensors; expected 380, got 378" al no cargar dense_2. No hay soporte declarado en vLLM, TGI ni Ollama básicos.
-- Latencia y throughput: no disponibles en la información proporcionada. El cómputo es one-pass por documento, pero la puntuación MaxSim requiere guardar una matriz de 2048 dimensiones por token.
+- VRAM estimada en Q8_0: 4,49 GB de pesos principales mas 0,37 GB del proyector de vision Q8_0, en torno a 5 GB antes de espacio para KV cache y contexto.
+- El autor indica que Q8_0 cabe en una GPU de 8 GB con contexto de 32K.
+- Q4_K_S ocupa 2,57 GB, por lo que puede ejecutarse en GPUs de 4-6 GB con proyector de vision activado.
+- Recomendaciones de GPU: RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070, RTX 4090, A10, L4, L40S, A100 y H100; no requiere GPU de datacenter para Q8_0.
+- Cabe en GPU consumer; incluso en GPUs integradas con 8-16 GB de memoria compartida puede ejecutarse en Q4_K_S con contexto reducido.
+- Despliegue: llama.cpp en la rama `omnievie` del repositorio de Xylolabs (commit `1f190c83`), binario `llama-mtmd-embedding`; el llama.cpp estandar no funciona por un error de recuento de tensores.
+- Otros motores compatibles con GGUF (llama.cpp derivatives) no estan verificados en la informacion disponible.
+- Latencia y throughput: no disponibles. El claim del proyecto es "milliseconds at million scale", pero no se aportan cifras concretas de latencia ni peticiones por segundo.
 
 ## Comparativa con modelos similares
-No se han publicado en la información disponible comparativas numéricas con modelos alternativos de la misma categoría; BENCHMARKS.md del repositorio menciona "rivals", pero sus cifras no aparecen en la información proporcionada.
 
-| Modelo | Parametros | Dimension embedding | Contexto | Licencia | Despliegue local | Datos disponibles |
-|---|---|---|---|---|---|---|
-| OmniEVIE-4B GGUF (Xylolabs) | 4,21B | 2048 por token, multi-vector | No disponible | Apache 2.0 | llama.cpp rama omnievie | Sí, detallados |
-| tencent/OmniEVIE-4B (base) | 4,5B aprox. según ficha | 2048 por token, multi-vector | No disponible | Apache 2.0 | Hugging Face + repo Tencent | Puesto 1 MMEB (excl. audio) |
-| Alternativas de recuperación multimodal | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento de referencia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OmniEVIE-4B GGUF Q8_0 | 4,5B | 32K en 8 GB | ViDoRe V3 CS 80,01 | Apache 2.0 | GGUF en llama.cpp (rama `omnievie`) |
+| OmniEVIE-4B BF16 | 4,5B | no disponible | ViDoRe V3 CS 80,03 | Apache 2.0 | safetensors, HF |
+| Modelos multimodales de retrieval de ~2-3B | 2-3B | no disponible | no disponible | variable | no disponible |
+
+No se dispone de datos comparativos con otros modelos de retrieval multimodal multi-vector en la informacion suministrada, por lo que la comparativa se limita a las dos variantes del propio OmniEVIE-4B. El modelo base afirma liderar el MMEB-Leaderboard (excluyendo audio) en 190 tareas, pero no se aporta la tabla completa de competidores.
 
 ## Limitaciones y advertencias
-- Dependencia de una rama no oficial de llama.cpp: sin el parche omnievie y dense_2 el modelo no carga; cualquier actualización aguas arriba de ggml puede romper la integración.
-- El almacenamiento de embeddings multi-vector crece de forma lineal con el número de tokens indexados: una matriz por token en lugar de un único vector, lo que multiplica el tamaño del índice y la complejidad del cálculo MaxSim.
-- No se documentan los idiomas soportados; el uso en castellano debe validarse empíricamente antes de producción.
-- No se ha publicado información sobre sesgos del modelo, datos de entrenamiento ni evaluaciones de alucinación; al ser un modelo de recuperación no genera texto, pero puede devolver evidencia irrelevante con puntuaciones altas.
-- Licencia Apache 2.0 con aviso de Tencent incluido en LICENSE.txt y NOTICE; los pesos originales marcados como "copiados del modelo fuente". Confirmar los términos de uso de la ficha original antes de explotar comercialmente.
-- La inferencia es exclusivamente GGUF vía llama.cpp; para integrar el modelo en un stack de RAG con generación hay que combinar un modelo generativo separado y gestionar dos pipelines.
-- Ámbito temporal: la conversión se actualizó el 24 de diciembre de 2026; la información puede quedar obsoleta si Xylolabs cambia la rama o los ficheros.
+- Sesgos conocidos: no se documentan en la informacion proporcionada; al derivar de Qwen3.5 y de datos de entrenamiento multimodal no publicados, cabe esperar sesgos propios de corpus web y visuales no auditados.
+- Riesgo de alucinacion: el modelo es de embedding y recuperacion, no generativo; el riesgo no es de generacion de texto libre, sino de falsos positivos en ranking (devolver documentos plausiblemente similares pero no relevantes), especialmente con Q4_K_S donde la similitud coseno de paginas baja a 0,9202.
+- La cuantizacion afecta mas a los vectores de documento que a los de consulta: Q4_K_S reduce la similitud coseno de pagina en un 7,8% frente a FP32; para corpus muy sensibles al recall de documento puede convenir Q5_K_M o Q8_0.
+- Dependencia de fork: el llama.cpp estandar falla por un error de recuento de tensores; es necesario compilar la rama `omnievie` en el commit `1f190c83`. Esto implica mantenimiento manual contra upstream y riesgo de rotura ante actualizaciones.
+- Requiere seguir `chat_template.jinja` y colocar `<__media__>` en la posicion exacta de la imagen; un formateo incorrecto degrada las representaciones.
+- Requiere el proyector de vision separado (`mmproj-*`), lo que anade 0,37 GB (Q8_0) o 0,68 GB (BF16) y un paso de preprocesado adicional.
+- Idiomas soportados: no disponibles; no se puede asumir cobertura de espanol u otros idiomas distintos del ingles sin evaluacion propia.
+- Licencia Apache 2.0 permite uso comercial, pero exige mantener el archivo NOTICE con atribucion; conviene revisar NOTICE.txt antes de distribuir productos derivados.
+- El claim "milliseconds at million scale" no viene acompanado de cifras reproducibles de latencia o throughput; debe validarse en el entorno concreto antes de comprometerse a SLA.
+- Es un modelo de embedding/retrieval, no de chat generativo: no genera respuestas, no hace tool calling y no debe usarse para tareas de razonamiento generativo, aun cuando los tags del Hub incluyan `conversational`.
 
 ## Enlaces
-- Modelo GGUF en Hugging Face: https://huggingface.co/Xylolabs/OmniEVIE-4B-GGUF
+- Repositorio GGUF: https://huggingface.co/Xylolabs/OmniEVIE-4B-GGUF
 - Modelo base: https://huggingface.co/tencent/OmniEVIE-4B
-- Repositorio Tencent: https://github.com/Tencent/OmniEVIE
-- Artículo arXiv: https://arxiv.org/abs/2611.32203
-- Rama llama.cpp omnievie: https://github.com/XylolabsInc/llama.cpp/tree/omnievie
-- llama.cpp principal: https://github.com/ggml-org/llama.cpp
-- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/omnievie-4b-gguf/
-- Leaderboard MMEB: https://huggingface.co/spaces/TIGER-Lab/MMEB-Leaderboard
-- Fichero de benchmarks: https://huggingface.co/Xylolabs/OmniEVIE-4B-GGUF/blob/main/BENCHMARKS.md
-- Badge MMEB-v3 de Papers with Code: https://paperswithcode.co/api/v1/papers/133834/leaderboard-badge-link?eval=50841
-- Badge ViDoRe V3 de Papers with Code: https://paperswithcode.co/api/v1/papers/133834/leaderboard-badge-link?eval=50842
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/omnievie-4b-gguf/
+- Repositorio fork de llama.cpp: https://github.com/XylolabsInc/llama.cpp/tree/omnievie (commit `1f190c83`)
+- Repositorio original de Tencent: https://github.com/Tencent/OmniEVIE
+- Paper: https://arxiv.org/abs/2611.32203
+- MMEB-Leaderboard: https://huggingface.co/spaces/TIGER-Lab/MMEB-Leaderboard
+- BMENCHMARKS detallado: https://huggingface.co/Xylolabs/OmniEVIE-4B-GGUF/blob/main/BENCHMARKS.md
+- Papers with Code MMEB-v3: https://paperswithcode.co/api/v1/papers/133834/leaderboard-badge-link?eval=50841
+- Papers with Code ViDoRe V3: https://paperswithcode.co/api/v1/papers/133834/leaderboard-badge-link?eval=50842

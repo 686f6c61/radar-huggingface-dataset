@@ -2,105 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Merged es una publicación de la comunidad (usuario dihazkawsar en Hugging Face) que empaqueta los pesos y archivos de configuración de Qwen4-35B-A3B, un modelo de lenguaje causal multimodal de la familia Qwen4, orientado a despliegues locales y autoalojados. El modelo combina un codificador de visión con un decodificador MoE híbrido de atención lineal y atención dispersa, con 35.000 millones de parámetros totales y 3.000 millones activos por token, además de 20.000 millones de parámetros en embeddings de n-gramas y 2.000 millones en un módulo de predicción multi-token (MTP).
+Qwen4-35B-A3B-Merged es un checkpoint multimodal de tipo image-text-to-text publicado por el usuario dihazkawsar el 25 de diciembre de 2026. No es un entrenamiento desde cero, sino un merge de pesos en BF16 que combina el modelo base Qwen/Qwen4-35B-A3B (arquitectura MoE de 35B con 3B de parametros activos y contexto de 1M de tokens) con dos adaptadores LoRA aplicados a escala 1.0: el LoRA de abliteracion Heretic v2.1 de nchapman y el LoRA de correccion multilingue de LPFchan, ambos horneados sobre los pesos de bottlecapai/ThinkingCap-Qwen4-35B-A3B.
 
-Su relevancia radica en el contexto nativo de 1.048.576 tokens y en la eficiencia de caché que permite la arquitectura híbrida: cada capa alterna Gated DeltaNet (atención lineal) con Qwen Sparse Attention, de modo que el modelo pueda sostener tareas agénticas de horizonte largo y flujos de trabajo profesionales con menor coste por tarea. Es un caso claro de subida comunitaria que replica artefactos de la serie Qwen4 con licencia Apache-2.0, lo que permite evaluar el modelo sin depender de una API gestionada, pero sin garantías de mantenimiento por parte del autor original.
+El resultado es un checkpoint independiente que se carga como un Qwen4-35B-A3B estandar, sin necesidad de cargar LoRAs por separado, con las trazas de razonamiento acortadas del modelo ThinkingCap, menos rechazos en las respuestas y una mejora declarada de la calidad de salida en mas de 60 idiomas. Incluye codificador de vision, tokenizador y plantilla de chat heredados del modelo base.
 
-## Especificaciones técnicas
+Es relevante para desarrolladores que quieran desplegar un VLM MoE de contexto largo (1M) sin gestionar adaptadores adicionales, y con comportamiento menos restrictivo. La ficha se basa unicamente en los metadatos del Hub y la model card; no hay informacion publicada sobre evaluaciones cuantitativas.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con codificador de visión; híbrido Gated DeltaNet (atención lineal) + Qwen Sparse Attention; Mixture of Experts con 256 expertos; MTP de 1 capa |
-| Parámetros totales | 35.000 millones en el LM (3.000 millones activados), más 20.000 millones de embedding de n-gramas y 2.000 millones de MTP; 56.823.261.843 según metadatos del Hub |
-| Parámetros activos | 3.000 millones (8 expertos enrutados + 1 compartido) |
-| Longitud de contexto | 1.048.576 tokens nativo |
-| Tipos de cuantización | No disponible (solo pesos safetensors en el repo) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (tamaño del repo: 113,7 GB) |
-
-Detalles arquitectónicos adicionales: dimensión oculta 2048, 40 capas con diseño 10 × (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE)), vocabulario de 248.320 tokens (padded), 10.000.000 de n-gramas (bigramas/trigramas en la capa 2), Gated DeltaNet con 32 cabezas lineales para V y 16 para QK (dimensión 128), Qwen Sparse Attention con 16 cabezas Q y 2 KV (dimensión 256, RoPE 64), presupuesto de 512 bloques o 2048 tokens, dimensión intermedia de experto 512 y Gated Residual con 4 ramas y rango de cuello de botella 256.
+| Arquitectura | MoE (según tag qwen4_moe), transformer multimodal con codificador de visión; incluye engram y MTP según tags |
+| Parametros totales | 56.823.261.843 (metadatos del Hub); el nombre del modelo indica 35B |
+| Parametros activos | 3B (según nombre y model card) |
+| Longitud de contexto | 1.000.000 tokens (según tags y model card) |
+| Tipos de cuantizacion | BF16 (safetensors); GGUF de 1, 2 y 4 bits con imatrix disponibles en repo separado |
+| Idiomas soportados | 19 declarados en la model card: en, zh, de, fr, es, pt, it, nl, pl, ru, ja, ko, ar, hi, bn, vi, th, id, tr; el LoRA multilingüe declara cobertura de más de 60 idiomas |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (BF16); GGUF para llama.cpp en repo aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un LM causal con codificador de visión entrenado en dos fases (preentrenamiento y postentrenamiento). La innovación central es el híbrido de atención lineal (Gated DeltaNet) y atención dispersa (Qwen Sparse Attention) con un presupuesto explícito de 512 bloques / 2048 tokens por consulta, lo que reduce drásticamente la huella de caché KV en secuencias muy largas y sostiene el contexto nativo de 1.048.576 tokens. A ello se suma un mecanismo de embedding de n-gramas (10 millones de bigramas y trigramas inyectados en la capa 2) que mejora la calidad sin aumentar el cómputo ni la memoria del acelerador.
+El modelo hereda la arquitectura de Qwen/Qwen4-35B-A3B: un transformer de mezcla de expertos (MoE) con unos 35.000 millones de parametros totales y 3.000 millones activos por token, codificador de vision integrado, contexto de un millon de tokens, y elementos tecnicos como engram y MTP (multi-token prediction) segun los tags del Hub. El pipeline declarado es image-text-to-text, por lo que acepta imagenes y texto como entrada.
 
-El bloque MoE usa 256 expertos, 8 enrutados más 1 compartido por token, y un módulo MTP de 1 capa entrenado con múltiples pasos que acelera la generación (una actualización de 2026/12/07 mejoró el módulo MTP sin tocar los pesos principales). No se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni las recetas de alineación aplicadas.
+No hay entrenamiento adicional con datos nuevos de este repositorio. El proceso es un merge en FP32, shard a shard, de dos LoRAs sobre ThinkingCap-Qwen4-35B-A3B, con posterior conversion a BF16. El LoRA Heretic v2.1 afecta a 93 proyecciones residuales internas; el LoRA Multilingual-Fix afecta unicamente a lm_head.weight, por lo que ambos son ortogonales y no se solapan. La model card no documenta volumen de tokens de entrenamiento de los modelos origen, composicion del dataset, ni procesos de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal: la etiqueta de pipeline es image-text-to-text, con codificador de visión para entrada de imágenes y texto.
-- Razonamiento agéntico de horizonte largo: la documentación destaca tareas sostenidas de trabajo profesional, con niveles de esfuerzo de pensamiento diferenciados y modo de razonamiento más conciso.
-- Programación: código para entregables visuales y creativos, incluido desarrollo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales.
-- Eficiencia de tokens: menos rondas de interacción y menos tokens de «thinking» por ronda.
-- Predicción multi-token (MTP) para acelerar la decodificación.
-- Soporte de despliegue en Transformers, vLLM, SGLang y TokenSpeed.
-- Idiomas soportados: no disponible (la etiqueta de idiomas del Hub está vacía).
-- Tool calling y function calling: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento en modo thinking acortado, heredado de ThinkingCap.
+- Capacidad multimodal de entrada (imagen y texto) mediante el codificador de vision del modelo base.
+- Comprension de contexto largo, hasta 1.000.000 de tokens.
+- Soporte multilingue declarado para 19 idiomas en la model card y mas de 60 en el adaptador de correccion.
+- Respuestas menos restrictivas gracias a la abliteracion Heretic, con intencion de reducir rechazos.
+- Compatibilidad con despliegue en vLLM y SGLang (según tags).
+- Formato de chat y tokenizador propios de Qwen4.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, audio ni decodificacion especulativa.
 
 ## Casos de uso
 
-- Asistentes de conocimiento en documentos extensos: con 1.048.576 tokens de contexto nativo y caché KV reducida por la atención lineal, el modelo puede mantener en memoria manuales, expedientes o bases de código completas y responder preguntas cruzadas sin trocear el material.
-- Generación y revisión de código frontend: la combinación de razonamiento y visión permite iterar sobre capturas de interfaz, diagramas de diseño y código en un mismo flujo de conversación, útil en revisiones de UI y en pipelines de integración continua.
-- Agentes multi-paso sobre herramientas externas: la arquitectura está orientada a flujos agénticos prolongados, por lo que encaja en automatizaciones de backoffice que encadenan muchas llamadas y requieren mantener el plan de tarea durante miles de tokens.
-- Modelado 3D y desarrollo de videojuegos asistido: el modelo maneja entregables creativos con software profesional, lo que permite generar scripts, configuraciones y código de escena a partir de especificaciones textuales o de capturas.
-- Análisis de imagen y texto combinados: al ser un modelo image-text-to-text, puede transcribir, describir y razonar sobre diagramas técnicos, facturas o informes escaneados junto al texto asociado.
-- Despliegue local autoalojado: con licencia Apache-2.0 y pesos safetensors compatibles con vLLM, SGLang y TokenSpeed, es adecuado para organizaciones que necesitan inferencia en propia infraestructura por motivos de confidencialidad.
-- Procesamiento de series documentales largas: la eficiencia en secuencias extensas lo hace apto para resumir y comparar contratos, normativas o registros de auditoría de cientos de miles de tokens en una sola pasada.
+- Analisis de documentos extensos con imagenes: la ventana de 1M tokens permite cargar informes, contratos o expedientes completos junto con capturas y graficos en una sola pasada, sin troceado.
+- Revision de codigo y documentacion tecnica multilingue: el modelo cubre 19 idiomas declarados y mas de 60 con el adaptador, util para equipos con repositorios y documentacion en varios idiomas.
+- Atencion al cliente automatizada: su comportamiento menos restrictivo y el razonamiento acortado reducen latencia percibida en conversaciones multi-turno.
+- Generacion de descripciones y resumenes de imagenes en produccion: al ser un VLM image-text-to-text, sirve para alt-text, etiquetado y moderacion de contenido visual.
+- Investigacion sobre abliteracion y seguridad de modelos: el checkpoint permite estudiar el efecto del LoRA Heretic en 93 proyecciones residuales sin cargar adaptadores externos.
+- Evaluacion de despliegue MoE eficiente: con 3B parametros activos y 1M de contexto, es candidato para pruebas de throughput y coste en vLLM o SGLang.
+- Procesamiento de corpus en bengali y otros idiomas de bajos recursos: la combinacion del modelo base con el LoRA multilingue y el tag bangladesh sugiere utilidad en esos idiomas.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una figura con resultados de benchmarks (Terminal Bench 4.1, FrontierCode-AA 2.0, AA-Briefcase v1.1, AutomationBench-AA, APEX-Agents v1.1, Work360 y ChartoGraphy), pero los valores numéricos no aparecen como texto en la información proporcionada.
-
-| Benchmark | Resultado |
-|---|---|
-| Terminal Bench 4.1 | No disponible en texto (solo figura) |
-| FrontierCode-AA 2.0 | No disponible en texto (solo figura) |
-| AA-Briefcase v1.1 | No disponible en texto (solo figura) |
-| AutomationBench-AA | No disponible en texto (solo figura) |
-| APEX-Agents v1.1 | No disponible en texto (solo figura) |
-| Work360 | No disponible en texto (solo figura) |
-| ChartoGraphy | No disponible en texto (solo figura) |
-
-No se han publicado resultados numéricos de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 56.823.261.843 parámetros en los metadatos del Hub y pesos safetensors de 113,7 GB, la inferencia en bf16 requiere aproximadamente 114 GB de VRAM; en fp8 bajaría a unos 57 GB; en cuantizaciones de 4 bits, alrededor de 28-32 GB más la caché KV.
-- GPU recomendadas: para bf16, nodos con múltiples A100/H100 de 80 GB o GPU de 141 GB tipo H200; para fp8, una H100 80 GB o un par de A100 40 GB.
-- GPU de consumo: en cuantización de 4 bits puede caber en una RTX 4090 (24 GB) solo de forma muy ajustada y con contexto reducido; en 24 GB la opción práctica exige cuantizaciones más agresivas o descarga parcial.
-- Despliegue: los frameworks recomendados son SGLang, vLLM y TokenSpeed; también es compatible con Hugging Face Transformers. La disponibilidad de GGUF/llama.cpp y Ollama no está confirmada en la información proporcionada.
-- Latencia y throughput: no disponibles. La model card indica que la eficiencia varía significativamente entre frameworks y recomienda usar las versiones más recientes.
+- VRAM para inferencia en BF16: aproximadamente 114 GB solo de pesos (tamaño del repo 113.7 GB), mas overhead de KV cache y vision; en la practica requiere nodos multi-GPU.
+- Con GGUF de 4 bits: entorno a 20-25 GB de pesos, viable en una GPU de 24 GB con contexto moderado.
+- Con GGUF de 2 bits y 1 bit: menos de 12 GB de pesos, apto para GPUs de consumo como RTX 4090 o RTX 3090, con perdida de calidad no documentada.
+- GPUs recomendadas para BF16: A100 80GB en pareja, H100 o H200; para cuantizaciones, RTX 4090, RTX 6000 Ada o L40S.
+- Opciones de despliegue: vLLM y SGLang según tags; llama.cpp y Ollama mediante los GGUF del repo dihazkawsar/Qwen4-35B-A3B-Merged-GGUF.
+- Latencia y throughput: no disponibles.
+- El repositorio GGUF incluye BF16 mmproj para el modo multimodal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B (esta publicación) | 35B totales / 3B activos (+20B n-gram +2B MTP) | 1.048.576 tokens | Apache-2.0 | Pesos en HF, API gestionada en Qwen Cloud |
-| Qwen4-Max | No disponible | No disponible | No disponible | Blog oficial del fabricante |
-| Qwen3.8-Flash-Next | No disponible | No disponible | No disponible | No disponible |
-| Alternativas de misma categoría | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Merged | 35B totales / 3B activos (metadatos Hub: 56,8B) | 1M | Si | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B | 35B / 3B | 1M | Si | Apache 2.0 | Hugging Face |
+| bottlecapai/ThinkingCap-Qwen4-35B-A3B | 35B / 3B | 1M | Si | Apache 2.0 (heredada) | Hugging Face |
+| nchapman/Qwen4-35B-A3B-Heretic-LoRA | Adaptador LoRA | N/A | N/A | Apache 2.0 | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento con modelos de la competencia en la información proporcionada; la model card solo enlaza la comparativa gráfica interna de Qwen.
+Comparativa de rendimiento: no disponible para ninguno de ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La publicación es un repositorio comunitario (usuario dihazkawsar, 0 descargas y 0 likes en el momento de la consulta) que replica artefactos de la serie Qwen4; no hay garantía de trazabilidad ni de mantenimiento por parte del fabricante original.
-- No se especifican los idiomas soportados, por lo que el comportamiento multilingüe es desconocido.
-- Riesgo de alucinación: no se documentan estudios de fiabilidad ni tasas de error; en un modelo con embedding de 10 millones de n-gramas conviene validar hechos antes de uso productivo.
-- El contexto de 1.048.576 tokens depende de la atención dispersa con presupuesto de 512 bloques / 2048 tokens; en tareas que requieran recuperar información fuera del presupuesto de atención, el rendimiento puede degradarse.
-- La licencia Apache-2.0 permite uso comercial, pero el tamaño de pesos (113,7 GB) hace inviable el despliegue en una sola GPU de consumo.
-- No hay cerr/archivos de cuantización publicados en el repositorio, por lo que el despliegue en hardware modesto exige cuantizar por cuenta propia y validar la pérdida de calidad.
-- El módulo MTP se actualizó el 2026/12/07 para acelerar la generación; conviene verificar la compatibilidad de versiones de framework antes de fijar una versión en producción.
+- La abliteracion reduce rechazos a proposito: el modelo tiene mayor probabilidad de generar contenido sensible o inapropiado, y requiere filtros externos en produccion.
+- Riesgo de alucinacion no evaluado en la informacion disponible.
+- No hay benchmarks publicados que respalden las mejoras declaradas del merge.
+- Discrepancia entre el nombre (35B) y los metadatos del Hub (56.823.261.843 parametros): conviene verificar el conteo real antes de planificar recursos.
+- El adaptador multilingue solo modifica lm_head.weight; la calidad en idiomas distintos del ingles no esta medida.
+- La calidad tras cuantizacion a 1 y 2 bits no esta documentada.
+- La licencia Apache 2.0 se hereda del modelo base; el uso comercial esta permitido, pero el autor del merge no ofrece garantias.
+- Modelo con solo 76 descargas y 1 like en el momento de la consulta: ecosistema de usuarios y soporte muy limitados.
+- El tamaño de 114 GB en BF16 dificulta el despliegue en infraestructura modesta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/dihazkawsar/Qwen4-35B-A3B-Merged
-- Qwen Cloud, modelo gestionado: https://www.qwencloud.com/models/qwen4-35b-a3b
-- Qwen Cloud, servicio general: https://www.qwencloud.com
-- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- SGLang: https://www.sglang.io/
-- Cookbook de SGLang para Qwen4-35B-A3B: https://docs.sglang.io/cookb (enlace truncado en la información disponible)
-- Artificial Analysis: https://artificialanalysis.ai/
-- Leaderboard de Mercor APEX Agents: https://www.mercor.com/apex/apex-agents-leaderboard/
-- Imagen de resultados de benchmarks: https://qianwen-res.oss-cn-beijing.aliyuncs.com/qwen4-35ba3b/score.png
+- Hugging Face: https://huggingface.co/dihazkawsar/Qwen4-35B-A3B-Merged
+- GGUF cuantizado: https://huggingface.co/dihazkawsar/Qwen4-35B-A3B-Merged-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- ThinkingCap: https://huggingface.co/bottlecapai/ThinkingCap-Qwen4-35B-A3B
+- LoRA Heretic: https://huggingface.co/nchapman/Qwen4-35B-A3B-Heretic-LoRA
+- LoRA Multilingual-Fix: https://huggingface.co/LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA

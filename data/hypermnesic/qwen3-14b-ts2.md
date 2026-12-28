@@ -2,88 +2,92 @@
 
 ## Resumen
 
-Qwen3-14B-TS2 es un checkpoint derivado de Qwen/Qwen3-14B publicado por el usuario hypermnesic en Hugging Face. Su particularidad es que aplica una tecnica propia denominada Toposynthesis (TS2), presentada por el autor como una cuarta via de reduccion de modelos junto al pruning, la cuantizacion y la destilacion: elimina fisicamente un 30 % de las unidades MLP preservando los ejes que la red utiliza realmente. El resultado es un modelo de 11 559 910 400 parametros en formato safetensors (22 059,7 MB en BF16, repositorio de 23,1 GB) que puede combinarse despues con cuantizacion INT8, INT4 o GGUF.
+Qwen3-14B-TS2 es una variante podada estructuralmente de Qwen/Qwen3-14B publicada por el usuario hypermnesic. Aplica una técnica propia denominada Toposynthesis (TS²), que elimina físicamente el 30 % de las unidades MLP de la red sin dejar máscaras dispersas en inferencia, preservando los ejes efectivamente utilizados por el modelo. El resultado es un checkpoint autónomo en safetensors de 22 059,7 MB en BF16, derivado de los pesos originales con modificaciones.
 
-El modelo hereda la arquitectura y el tokenizador de Qwen3-14B, con licencia Apache 2.0 y pesos modificados, y declara soporte para frances e ingles. La evaluacion publicada por el autor se limita a una comparacion de perdida (NLL) y divergencia KL frente al modelo completo y frente a un pruning por magnitud con el mismo presupuesto de eliminacion, lo que sitúa la ficha en el terreno de la validacion tecnica incipiente mas que en el de un modelo listo para produccion.
+El modelo conserva la arquitectura transformer densa y el tokenizador del Qwen3-14B original, con 11.559.910.400 parámetros registrados en los metadatos del Hub. Su relevancia radica en que el proceso de compactación es físico y previo a la cuantización, por lo que puede combinarse después con INT8, INT4 o GGUF, lo que lo sitúa como una herramienta de reducción de huella para despliegues locales junto a RAG y QLoRA.
 
-Su relevancia ahora es doble: por un lado, propone una metodologia de compresion alternativa que actua antes de cualquier reduccion de precision; por otro, el checkpoint tiene 0 descargas y 0 likes, fue creado el 25 de diciembre de 2026 y no incluye datos de benchmarks estandar ni documentacion sobre el proceso de entrenamiento posterior. Debe tratarse, por tanto, como un artefacto experimental de evaluacion tecnica.
+La ficha se basa en la información pública del Hub y la model card; la evaluación publicada se limita a una tabla de NLL y KL en un conjunto de validación retenido con presupuesto igualado (30 % de unidades MLP eliminadas).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3-14B, con un 30 % de unidades MLP eliminadas fisicamente (Toposynthesis TS2) |
-| Parametros totales | 11 559 910 400 (metadatos del Hub) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BF16 nativo; compatible con cuantizacion posterior INT8, INT4 y GGUF (sin ganancia combinada medida) |
-| Idiomas soportados | fr, en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (22 059,7 MB en BF16; repo de 23,1 GB) |
+| Arquitectura | Transformer denso derivado de Qwen3-14B, con poda estructural de unidades MLP (TS²) |
+| Parámetros totales | 11.559.910.400 (metadatos del Hub) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | El checkpoint se distribuye en BF16; la model card indica compatibilidad con cuantización posterior INT8, INT4 y GGUF |
+| Idiomas soportados | Francés (fr), inglés (en) |
+| Licencia | Apache 2.0 (obra derivada, pesos modificados) |
+| Formato de pesos | safetensors (repo de 23,1 GB; export BF16 de 22 059,7 MB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura de partida es la de Qwen/Qwen3-14B, un transformer con el que comparte configuracion base. Sobre esa base, la intervencion TS2 consiste en la eliminacion fisica del 30 % de las unidades de las capas MLP, conservando los ejes efectivamente activos en la red, y en la exportacion de un checkpoint independiente en safetensors. El `config.json` incluye los campos `ts2_derived: true` y `ts2_variant`, de modo que cualquier derivado cuantificado conserva la traza de su origen.
+El modelo parte de Qwen/Qwen3-14B y aplica Toposynthesis (TS²), un método guiado por uso de poda estructurada de anchura con compactación física directa de los tensores MLP. Se elimina el 30 % de las unidades MLP preservando los ejes realmente utilizados por la red; al ser una eliminación física, no hay máscara dispersa en tiempo de inferencia. La model card declara que la compactación se ejecuta antes de cualquier reducción de precisión numérica, de modo que la cuantización posterior (INT8, INT4, GGUF) es una operación independiente y secuencial; no se ha medido ganancia combinada.
 
-El autor no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO tras la intervencion; no hay informacion disponible al respecto. La unica evidencia empirica publicada es una evaluacion de igual presupuesto sobre un conjunto de validacion reservado, con eliminacion del 30 % de unidades MLP:
-
-| Variante | NLL referencia completa | NLL pruning por magnitud | NLL TS2 | KL frente al completo | Tamano exportado |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Qwen3-14B-TS2 | 2,8423 | 8,3379 | 3,0331 | 0,2999 | 22 059,7 MB |
-
-El orden de operaciones es relevante tecnicamente: la eliminacion de unidades MLP ocurre antes de cualquier reduccion de precision, y las dos operaciones se declaran independientes. El autor indica que la extension del enfoque a arquitecturas distintas es objeto de trabajo interno.
+No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO posteriores. La model card no menciona técnicas como decodificación especulativa ni atención lineal. El `config.json` incluye los campos `ts2_derived: true` y `ts2_variant` para trazar la filiación de derivados cuantizados.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con la libreria transformers y compatible con text-generation-inference y endpoints.
-- Razonamiento y generacion de codigo y matematicas heredados del modelo base Qwen3-14B (no se publican evaluaciones especificas tras la reduccion MLP).
-- Soporte de etiquetas think propias de la familia Qwen3, segun la topologia del modelo base; el autor no documenta verificacion tras la intervencion.
-- Capacidades multilingues limitadas a las declaradas: frances e ingles.
-- Compatibilidad con cuantizacion posterior (INT8, INT4, GGUF) para despliegue local.
-- No se documentan capacidades de vision, audio, tool calling ni agentes en la informacion disponible.
+- Generación de texto conversacional en inglés y francés.
+- Razonamiento y generación de código heredados de la base Qwen3-14B, aunque no se documentan métricas propias en la model card.
+- Compatibilidad con inferencia mediante `transformers` y `text-generation-inference` (etiqueta `endpoints_compatible`).
+- Checkpoint autónomo listo para cuantización posterior a INT8, INT4 o GGUF sin máscaras dispersas.
+- Trazabilidad de derivados mediante los campos `ts2_derived` y `ts2_variant` en `config.json`.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento con etiquetas think en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluacion tecnica de metodos de compresion: usar el checkpoint como linea base reproducible para comparar TS2 frente a pruning por magnitud con el mismo presupuesto del 30 %, midiendo NLL y KL sobre un conjunto de validacion propio.
-- Investigacion en reduccion de modelos: integrar la eliminacion de unidades MLP en un pipeline experimental previo a la cuantizacion, ya que el autor afirma que ambas operaciones son independientes y se aplican en ese orden.
-- Despliegue local en frances e ingles: el checkpoint en BF16 (22 GB) o cuantizado a INT4/GGUF permite ejecutar generacion de texto en una unica GPU de gama alta o en estaciones con VRAM limitada.
-- Prototipado de asistentes conversacionales en frances: el modelo mantiene la pipeline text-generation de Qwen3, por lo que puede servirse con text-generation-inference o endpoints compatibles en entornos de prueba.
-- Estudio de trazas de derivacion: los campos `ts2_derived` y `ts2_variant` permiten auditar en `config.json` el linaje de cada derivado cuantificado dentro de un catalogo interno de modelos.
-- Comparacion de perdida por token en dominios concretos: ejecutar ambos checkpoints (original y TS2) sobre un corpus propio de validacion para cuantificar el impacto real de la reduccion en tareas de generacion especificas.
+- Reducción de huella en despliegue local: sustituir Qwen3-14B por esta variante con un 30 % menos de unidades MLP permite ahorrar memoria y ancho de banda antes de aplicar cuantización INT4 o GGUF, manteniendo el formato safetensors estándar.
+- Evaluación técnica de métodos de poda: la tabla NLL/KL frente a poda por magnitud lo convierte en una referencia práctica para comparar estrategias de compactación con presupuesto igualado.
+- Asistentes conversacionales en inglés y francés: la etiqueta `conversational` y los idiomas declarados lo orientan a despliegues bilingües de chat, siempre que se valide la degradación introducida por la poda.
+- Servicios con Text Generation Inference: las etiquetas `text-generation-inference` y `endpoints_compatible` permiten levantarlo como endpoint compatible con la API habitual de TGI sin cambios de contrato.
+- Base para ajuste fino con QLoRA: al ser un checkpoint denso y cuantizable, puede cargarse en flujos de adaptación ligera sobre hardware de menor memoria que el modelo original.
+- Pipelines de RAG en local: la model card lo sitúa explícitamente junto a RAG como herramienta de reducción de huella, útil cuando el presupuesto de VRAM obliga a recortar el modelo generador antes que el índice.
+- Trazabilidad de derivados cuantizados: los campos `ts2_derived` y `ts2_variant` permiten auditar en producción de qué checkpoint base procede cada artefacto cuantizado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la tabla de evaluacion de igual presupuesto del apartado de arquitectura (NLL de 2,8423 para la referencia completa, 8,3379 para pruning por magnitud y 3,0331 para TS2; KL de 0,2999 frente al completo).
+La model card publica una única evaluación con presupuesto igualado (30 % de unidades MLP eliminadas, conjunto de validación retenido):
+
+| Variante | NLL referencia completa | NLL poda por magnitud | NLL TS² | KL frente a completo | Tamaño de export |
+|---|---:|---:|---:|---:|---:|
+| Qwen3-14B-TS2 | 2,8423 | 8,3379 | 3,0331 | 0,2999 | 22 059,7 MB |
+
+Valores más bajos de NLL y KL son mejores. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: en torno a 22 GB de pesos, mas overhead de activaciones y cache KV; aproximadamente 24-32 GB recomendables.
-- VRAM estimada cuantizado: con INT8 alrededor de 12 GB; con INT4 o GGUF Q4 en torno a 7-8 GB de pesos, dependiendo del esquema.
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para BF16; GPUs consumer de 8-16 GB para cuantizaciones INT4/GGUF.
-- Cabe en GPU consumer: si, en el rango de 8-12 GB con cuantizacion INT4/GGUF, y en RTX 4090 en BF16 con margen ajustado.
-- Opciones de despliegue: transformers, text-generation-inference, endpoints compatibles; llama.cpp u Ollama tras conversion a GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada en BF16: alrededor de 22 GB de pesos, más overhead de claves y valores; con precisión completa el modelo exige GPUs de 40 GB o superiores para margen operativo.
+- En INT8: aproximadamente 11-12 GB de pesos, viable en RTX 4090 (24 GB) y A6000.
+- En INT4/GGUF: aproximadamente 6-8 GB de pesos, cabe en GPUs de consumo como RTX 4080 o RTX 4070 Ti, con cuantizaciones más agresivas posibles en tarjetas de 8 GB si se reduce el contexto.
+- GPUs recomendadas: A100 40/80 GB, H100 o L40S para BF16 y servicio concurrente; RTX 4090 para cuantización INT8/INT4.
+- Opciones de despliegue: `transformers`, Text Generation Inference (etiquetas `text-generation-inference` y `endpoints_compatible`), y, tras conversión, `llama.cpp` u Ollama mediante GGUF; vLLM no está documentado en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-14B-TS2 | 11,56 B (30 % MLP eliminado) | no disponible | NLL 3,0331 / KL 0,2999 (validacion del autor) | apache-2.0 | Hugging Face hypermnesic, 0 descargas |
-| Qwen/Qwen3-14B (modelo base) | 14 B nominales | no disponible en la informacion | NLL 2,8423 (referencia del autor) | apache-2.0 | Hugging Face, ampliamente disponible |
-| Variante de pruning por magnitud (30 %, mismo presupuesto) | equivalente | no disponible | NLL 8,3379 | apache-2.0 (derivado) | no publicada como checkpoint |
+| Qwen3-14B-TS2 | 11.559.910.400 (30 % de MLP eliminado) | No disponible | NLL 3,0331; KL 0,2999 frente a referencia | Apache 2.0 | Checkpoint safetensors en el Hub |
+| Qwen/Qwen3-14B (base) | No disponible en la información proporcionada | No disponible | NLL de referencia completa 2,8423 en la misma validación | Apache 2.0 | Hugging Face |
+| Poda por magnitud al 30 % de MLP | Mismo presupuesto de poda | No disponible | NLL 8,3379 en la misma validación | Depende de la base | No distribuido como checkpoint en la información disponible |
+
+La comparativa se limita a la evaluación publicada en la model card; no hay datos propios de otros modelos de la misma categoría en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo derivado de pesos modificados: la eliminacion del 30 % de unidades MLP degrada la fidelidad respecto al original (NLL 3,0331 frente a 2,8423, KL 0,2999); el impacto en tareas concretas no esta medido.
-- Riesgo de alucinacion presente como en cualquier modelo generativo; no hay evaluaciones de factualidad publicadas para esta variante.
-- Contexto maximo, soporte de tool calling y capacidades de razonamiento no documentados tras la intervencion.
-- Solo se declaran frances e ingles; el castellano no figura entre los idiomas soportados.
-- Licencia Apache 2.0 con la consideracion de obra derivada de Qwen/Qwen3-14B: conservar avisos de licencia y procedencia en redistribuciones.
-- Repositorio recien creado, sin descargas ni validacion externa; no recomendado para produccion sin evaluacion propia.
-- La ganancia de combinar TS2 con cuantizacion INT8/INT4/GGUF no ha sido medida segun el propio autor.
+- La poda elimina el 30 % de las unidades MLP, lo que degrada la calidad respecto a la referencia completa: la NLL sube de 2,8423 a 3,0331 y el KL frente al modelo original es de 0,2999.
+- Solo se documentan inglés y francés; no hay evidencia de rendimiento en castellano ni en otros idiomas.
+- No se especifican la longitud de contexto soportada ni posibles ajustes en `config.json` respecto al Qwen3-14B original.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad, seguridad ni tasas de alucinación; la poda añade una fuente adicional de error.
+- Licencia Apache 2.0 con pesos modificados: uso comercial permitido, pero conviene conservar los avisos de licencia y el rastro de filiación (`ts2_derived`, `ts2_variant`).
+- No se ha medido la ganancia combinada de poda y cuantización posterior; la model card lo advierte explícitamente ("no combined gain has been measured so far").
+- Publicación muy reciente (25 de diciembre de 2026) con 72 descargas y 0 likes: sin validación comunitaria ni reportes independientes.
+- El autor indica que la extensión del método a otras arquitecturas es trabajo interno dedicado, por lo que no hay garantías de soporte o actualizaciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hypermnesic/Qwen3-14B-TS2
+- Modelo en Hugging Face: https://huggingface.co/hypermnesic/Qwen3-14B-TS2
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Documentacion del autor sobre TS2: https://hypermnesic.ai
+- Sitio del autor: https://hypermnesic.ai

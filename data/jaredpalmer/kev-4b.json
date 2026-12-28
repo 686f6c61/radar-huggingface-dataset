@@ -41,10 +41,11 @@
     "base_model:adapter:Qwen/Qwen3.5-4B-Base",
     "license:apache-2.0",
     "model-index",
+    "eval-results",
     "region:us"
   ],
-  "likes": 219,
-  "downloads_30d": 8255,
+  "likes": 220,
+  "downloads_30d": 8100,
   "trending_score": 12,
   "parameters": null,
   "parameters_human": null,

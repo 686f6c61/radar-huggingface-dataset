@@ -2,82 +2,118 @@
 
 ## Resumen
 
-InkSnap 0.6.2 es un par de modelos ONNX pequenos (703.141 bytes cada uno) desarrollados por el usuario bysq para refinamiento de fronteras en relleno plano interactivo sobre dibujos de linea. Reciben como entrada un recorte de line-art y una seleccion binaria aproximada, y predicen una puntuacion por pixel (logits) que delimita la region a rellenar. No generan dibujos nuevos ni predicen colores.
+InkSnap 0.8.1 es un modelo de segmentacion asistida por contorno disenado para ajustar selecciones aproximadas sobre dibujos de line art. Lo desarrolla el autor independiente bysq (usuario bysq-2006 en GitHub) y se publica en Hugging Face bajo el identificador bysq/InkSnap. El problema que resuelve es concreto: el usuario traza un circulo o lazo aproximado alrededor de una zona (por ejemplo, el pelo de un personaje) y el modelo desplaza los puntos de control de esa seleccion para que encajen en el contorno real del trazo, sin redibujar el dibujo.
 
-El proyecto separa dos tareas: `refine.onnx` aplica una correccion generica de contornos y `hair.onnx` esta especializado en puntas de pelo y huecos estrechos, combinando resultados multiescala con el modelo generico. Ambos modelos son ligeros y estan pensados para ejecutarse en el navegador mediante ONNX Runtime Web (opset 17), con una canalizacion completa de instalacion verificada por SHA-256.
+La arquitectura es una red de convolucion unidimensional que opera punto a punto sobre una polilinea cerrada ordenada. No es un transformer ni un modelo de difusion: recibe una secuencia de N puntos y predice, para cada uno, un desplazamiento normal, un desplazamiento tangencial, un logit de esquina y un logit de parada. Funciona de forma iterativa: tras mover los puntos se vuelve a muestrear la imagen original en las nuevas posiciones y se invoca de nuevo la red, hasta un maximo de cuatro rondas en modo automatico.
 
-Su relevancia radica en que resuelve un problema practico de las herramientas de coloreado por regiones (bucket fill): cuando el usuario hace una seleccion manual imprecisa sobre line-art, el modelo ajusta esa seleccion a las fronteras reales de la linea. El entrenamiento se base en un subconjunto CC BY del Anita Dataset (449 fotogramas, 3743 pares de recortes), sin datos de trazos humanos reales.
+Su relevancia estriba en el despliegue: el repositorio incluye un modelo ONNX de 337.205 bytes (opset 17) que se ejecuta en el navegador, junto con los pesos PyTorch en safetensors (84.140 parametros), el generador de datos sinteticos, el codigo de entrenamiento, las herramientas de exportacion y los scripts de evaluacion. Es una herramienta pequena, ligera y de codigo abierto (CC BY 4.0 para los pesos, MIT para el codigo) orientada a editores de dibujo y flujos de trabajo de artistas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador-decodificador ligero con conexiones de salto (skip connections), formato ONNX opset 17 |
-| Parametros totales | No disponible (peso de cada fichero ONNX: 703.141 bytes) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrada fija por imagen: tensor `[1,2,H,W]`, H y W multiplos de 8) |
-| Tipos de cuantizacion | No disponible (pesos ONNX en float32 para la entrada; no se documentan cuantizaciones) |
-| Idiomas soportados | No disponible (modelo de vision, no depende de idioma) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | ONNX (opset 17): `refine.onnx` y `hair.onnx` |
+| Arquitectura | Red convolucional 1D sobre secuencia de puntos (path refinement iterativo) |
+| Parametros totales | 84.140 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; ventana fija de N puntos de la polilinea, con 18 puntos de muestreo circular adicionales en cada extremo del lazo cerrado |
+| Tipos de cuantizacion | no disponible; solo se distribuyen pesos float32 en ONNX y safetensors |
+| Idiomas soportados | no disponible (modelo de imagen, no procesa texto) |
+| Licencia | CC BY 4.0 para pesos; MIT para el codigo de entrenamiento, exportacion y evaluacion |
+| Formato de pesos | ONNX (chain.onnx, opset 17, 337.205 bytes) y safetensors (model.safetensors) |
+| Tensor de entrada | `nodes` float32, forma `[1, 60, N]`: 49 intensidades de tinta muestreadas en la normal, 8 rasgos geometricos de vecinos, 2 de desplazamiento relativo al punto inicial, 1 de ronda |
+| Tensor de salida | `move` float32, forma `[1, 4, N]`: desplazamiento normal, desplazamiento tangencial, logit de esquina y logit de parada |
+| Pipeline declarado en el Hub | image-segmentation |
+| Tamano del repositorio | 0.0 GB segun metadatos del Hub |
 
 ## Arquitectura y entrenamiento
 
-InkSnap emplea una red de codificador y decodificador ligera con conexiones de salto que trabaja sobre un tensor de entrada de dos canales `[1,2,H,W]`: el primer canal contiene la intensidad de linea (gris invertido multiplicado por la transparencia, en rango 0 a 1) y el segundo la region preseleccionada, con valor 1 en el interior. La salida es un tensor `mask` de `[1,1,H,W]` con logits; en el modo generico se aplica un umbral en 0. La entrada se rellena hasta multiplos de 8 en alto y ancho.
+InkSnap es una red convolucional unidimensional que procesa una polilinea cerrada ordenada de N puntos. Para cada punto se extraen 60 caracteristicas: 49 intensidades de tinta muestreadas a lo largo de la normal al contorno, 8 caracteristicas geometricas de los puntos vecinos, 2 coordenadas de desplazamiento respecto al punto inicial y 1 caracteristica de ronda. La red predice cuatro valores por punto: desplazamiento normal, desplazamiento tangencial y los logits de esquina y de parada (los dos ultimos convertidos a puntuacion mediante sigmoide).
 
-El modelo generico `refine.onnx` se entreno durante 3.200 pasos y el especializado `hair.onnx` durante 6.200 pasos. El entrenamiento introduce perturbaciones en la seleccion gruesa para simular errores de mano al dibujar, sin recopilar trazos humanos reales. Los datos provienen de un subconjunto del Anita Dataset (con licencia CC BY) al que se aplicaron extraccion de fotogramas, recorte de piezas y extraccion de mascaras: 449 fotogramas y 3.743 pares de recortes. El modelo de pelo incorpora ademas huecos de pelo sinteticos. Las validaciones y test usan los conjuntos Sierra Dragon (Pepe Sanchez) y Trapeze Artist (Jordi Porras), excluidos del entrenamiento.
+El proceso es iterativo: tras cada ronda de prediccion y movimiento de los puntos, el programa vuelve a muestrear la imagen original a resolucion completa en las nuevas posiciones y llama de nuevo a la misma red. En modo automatico se ejecutan como maximo cuatro rondas; un punto se fija cuando su puntuacion de parada alcanza 0,8 y no requiere extender una esquina cercana. El modo manual omite el criterio de parada por punto y, pasadas las cuatro rondas, conserva la ultima configuracion.
+
+La version 0.8.1 se entreno con una mezcla de 60% de line art real y 40% de lineas sinteticas, medida sobre el numero de muestras realmente extraidas durante el entrenamiento. El material real proviene de seis obras con licencia CC BY del Anita Dataset, de las que solo se usaron line art y color final; los lazos aproximados se simularon programaticamente y no se emplearon dibujos personales ni registros de trazos humanos. El conjunto de entrenamiento incluye 8.000 grupos de muestras reales y 12.000 sintetizadas, con una extraccion fija de 144 reales y 96 sinteticas por cada 240 muestras (cada cinco lotes). Cada muestra empareja 97 puntos de trazo aproximado con sus puntos objetivo, y el modelo aprende simultaneamente a desplazar el contorno y a decidir cuando detenerse.
 
 ## Capacidades
 
-- Segmentacion interactiva de regiones sobre dibujos de linea: refina una seleccion binaria aproximada hasta los contornos reales.
-- Prediccion por pixel de logits de frontera (`refine.onnx` y `hair.onnx`).
-- Modo especializado para puntas de pelo y huecos estrechos, con combinacion multiescala y fusion con el modelo generico.
-- Procesamiento local en navegador via ONNX Runtime Web (ejecucion en el dispositivo).
-- Entrada de imagen por recorte con dimensiones variables (multiplos de 8).
-- No genera imagenes nuevas, no predice colores y no realiza generacion de texto ni razonamiento simbolico.
+- Refinamiento de contornos: ajusta una polilinea cerrada aproximada sobre line art desplazando cada punto de control en direccion normal y tangencial.
+- Deteccion de esquinas: predice un logit de esquina por punto que indica si el contorno debe prolongarse hasta un vertice.
+- Detencion adaptativa: predice un logit de parada por punto que fija los puntos ya alineados (umbral 0,8 en modo automatico).
+- Funcionamiento iterativo: hasta cuatro rondas de refinamiento con remuestreo de la imagen original a resolucion completa entre rondas.
+- Inferencia local: el modelo ONNX corre en el dispositivo del usuario, incluido el navegador, sin llamadas a servidores externos.
+- Integracion en editor: no repinta ni colorea; solo mueve la ruta seleccionada, y el color lo aplica el editor tras la confirmacion del usuario.
+- No soporta: generacion de texto, tool calling, razonamiento multi-paso, agentes, vision general, audio ni capacidades multilingues de lenguaje.
 
 ## Casos de uso
 
-- Herramientas de coloreado (bucket fill) en aplicaciones de dibujo: el modelo corrige automaticamente una seleccion manual imprecisa; el recorte de la seleccion y la intensidad de linea forman el tensor `[1,2,H,W]` y los logits delimitan la region a rellenar.
-- Integracion en editores web de line-art: la inferencia ONNX se ejecuta en el navegador (worker) sin enviar la imagen a un servidor, reduciendo latencia y coste de servidor.
-- Refinamiento de selecciones por region en plataformas de animacion o storyboard: permite que el usuario seleccione con un trazo rudo y obtenga un contorno limpio antes de aplicar el relleno.
-- Segmentacion asistida de pelo en personajes 2D: `hair.onnx` con multiescala y fusion del modelo generico resuelve puntas y huecos donde la seleccion simple falla.
-- Mejora de la consistencia en flujos de recoloreado: aplicar `refine.onnx` sobre cada seleccion binaria evita derrames de color en huecos de la linea.
-- Base para investigacion y experimentacion en segmentacion interactiva ligera: modelos minúsculos (703 KB) reentrenables con datos propios, utiles para validar pipelines de ONNX Runtime y para prototipado sin GPU.
-- Filtrado preliminar de regiones en pipelines de vision por computador en el borde: usar los logits como mascara suave previa antes de un procesamiento posterior.
+- Seleccion asistida en editors de pintura digital: el artista dibuja un lazo aproximado alrededor de una zona (pelo, brazo, ropa) y el modelo ajusta los puntos de control al contorno del line art para rellenar esa region con un color de capa.
+- Relleno de color por regiones en workflows de entintado: tras refinar el contorno, el editor aplica el color selectivo sobre la seleccion cerrada, reduciendo tiempos de mascara manual en bocetos complejos.
+- Herramienta web sin servidor: el archivo chain.onnx de 337 KB permite ejecutar todo el refinamiento en el navegador, lo que facilita editores o plugins distribuidos como aplicacion estatica.
+- Preprocesado de line art para pipelines de animacion: las selecciones refinadas se pueden exportar como mascaras o polilineas para tareas de segmentacion por region y asignacion de color.
+- Simulacion y evaluacion de trazos aproximados: los scripts de evaluation permiten reproducir las pruebas sinteticas y comparar el refinamiento antes y despues, util para validar cambios de version.
+- Generacion de datos de entrenamiento: el generador sintetico incluido produce pares de trazo aproximado y objetivo para reentrenar o adaptar el modelo a un estilo de linea nuevo.
+- Integracion en menu de extensiones de un editor de codigo abierto (plugin en JS): el flujo de trace.js documenta el muestreo y la actualizacion de la ruta, de modo que el plugin puede llamar al ONNX y actualizar puntos de control en tiempo real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de la evaluacion de la version 0.8.1 sobre muestras sinteticas (64 casos por clase; distancias en pixeles, menor es mejor):
+
+| Input | Metrica | Inicial | Tras ajuste automatico |
+|---|---|---:|---:|
+| Lazo aproximado desviado de una esquina | Distancia media vertice a borde de la seleccion | 12,87 | 2,65 |
+| Esquina ya trazada con precision | Distancia media vertice a borde de la seleccion | 0,00 | 0,37 |
+| Forma circular | Desviacion absoluta media del radio | 3,35 | 0,66 |
+
+Evaluacion de retencion sobre el Anita Dataset (obra Trapeze Artist no vista en entrenamiento, 11 fotogramas, 38 regiones, tres lazos aproximados simulados por region):
+
+| Metrica | Antes del ajuste | Tras ajuste automatico |
+|---|---:|---:|
+| Error bidireccional medio de frontera | 2,73 px | 2,44 px |
+
+No se han publicado resultados de benchmarks en la informacion disponible mas alla de los anteriores. El autor advierte explicitamente de que estos resultados sobre muestras sinteticas no son extrapolables a trazos humanos reales ni a todos los estilos de line art.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el peso de cada modelo es de 703 KB y la memoria dominante es la de los tensores de entrada/salida `[1,2,H,W]` y `[1,1,H,W]`.
-- Ejecucion en CPU es viable: la model card incluye un ejemplo explicito con `onnxruntime` y `CPUExecutionProvider`.
-- GPU recomendadas: ninguna en concreto; al ser modelos ligeros no requieren GPU dedicada. Cualquier CPU moderna sirve para recortes de pocos cientos de pixeles.
-- Cabe en GPU de consumo y en hardware movil y navegador (via ONNX Runtime Web en el worker del cliente).
-- Opciones de despliegue: ONNX Runtime (Python/C++) y ONNX Runtime Web en navegador (el proyecto original incluye `scripts/models.cjs` para instalar los ficheros con verificacion SHA-256). No se documentan despliegues en vLLM, llama.cpp, Ollama ni TGI al no ser un modelo de texto.
-- Latencia y throughput: no disponibles. El calculo se limita a un recorrido codificador-decodificador sobre un tensor de dos canales en el recorte seleccionado.
+- VRAM: el modelo tiene 84.140 parametros y el ONNX ocupa 337.205 bytes, por lo que cabe holgadamente en cualquier GPU y en el dispositivo de un navegador; no requiere cuantizacion.
+- GPU recomendadas: no disponible; por el tamano, ejecuta en CPU, GPU de sobremesa de gama baja o incluso movil.
+- Cabe en GPU de consumo: si, en cualquier tarjeta moderna e incluso en CPU o WebAssembly/WebGPU en el navegador, segun el entorno de ejecucion del ONNX.
+- Opciones de despliegue: ONNX Runtime en navegador o escritorio (el modelo se instala con `node scripts/models.cjs` en el repositorio de GitHub), carga en PyTorch con safetensors para entrenamiento o evaluacion.
+- Latencia y throughput: no disponibles de forma explicita; el coste esta dominado por el remuestreo de la imagen a resolucion completa en cada ronda y por el numero de puntos N, con un maximo de cuatro rondas en modo automatico.
 
 ## Comparativa con modelos similares
 
-No disponible: no hay informacion sobre modelos comparables de la misma categoria en la informacion proporcionada, y no hay benchmarks publicados. Como referencia structural, los modelos de segmentacion interactiva tipo SAM trabajan a mucha mayor escala y enmascaras de proposito general, pero no se dispone de datos de rendimiento comparativos publicados en la informacion disponible.
+| Modelo | Parametros | Contexto / ventana | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| InkSnap 0.8.1 | 84.140 | N puntos de la polilinea; 4 rondas max. | Error de frontera 2,73 -> 2,44 px en Anita; 12,87 -> 2,65 px en sinteticas | CC BY 4.0 (pesos) / MIT (codigo) | Hugging Face, GitHub, demo web |
+| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se han encontrado en la informacion disponible otros modelos comparables publicados en el mismo nicho (ajuste de selecciones sobre line art) con los que establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Riesgo de falsos ajustes ("误吸附"): lineas cruzadas complejas, huecos, varios bloques independientes o fondos oscuros pueden provocar que la mascara se adhiera a contornos incorrectos; la model card recomienda revisar el contorno antes de confirmar.
-- No genera dibujos ni predice colores; mal usado como generador producira resultados incoherentes.
-- El modo `hair` requiere el flujo de inferencia completo (confianza local, tres escalas y postprocesado); aplicar un umbral directo sobre un solo modelo no reproduce el comportamiento de la aplicacion.
-- Entrenamiento sin trazos humanos reales: los datos son simulados (perturbaciones en la seleccion gruesa) sobre un subconjunto de 449 fotogramas y 3.743 pares de recortes, por lo que la cobertura de estilos es acotada.
-- Licencia CC BY 4.0: permite uso comercial, pero exige atribucion ("InkSnap 0.6.2 · bysq-2006"), conservar el enlace de licencia e indicar las modificaciones.
-- Los datos de entrenamiento provienen de terceros con sus propias licencias CC BY (Big Bad Fox, Dance, Explosion, Hero, LMA test, Pirate); la distribucion de los materiales de entrenamiento debe remitirse a la lista de licencias por obra del Anita Dataset.
-- No hay informacion sobre idiomas, sesgos de datos o rendimiento medido; no hay benchmarks publicados.
-- El repositorio tiene 0 descargas y 0 likes y fue creado el 2026-12-25; a la fecha de la ficha no hay evidencia de uso en produccion.
+- Esquinas ya trazadas con precision pueden desplazarse: en la evaluacion sintetica, una esquina correcta (0,00 px) pasa a 0,37 px tras el ajuste.
+- Fallos en estructuras complejas: el autor senala que las lineas cruzadas, las lineas paralelas densas y los bordes profundos bajo trazos gruesos pueden requerir correccion manual.
+- Generalizacion limitada: los resultados sobre muestras sinteticas no representan trazos humanos reales ni todos los estilos de line art; en la evaluacion real la mejora fue modesta (2,73 a 2,44 px).
+- Sin garantias de colocacion de color: el modelo no decide el color; el editor y el artista confirman la seleccion antes de rellenar.
+- Confianza del umbral de parada: el umbral 0,8 de parada fija puntos en modo automatico; un umbral mal calibrado puede dejar puntos sin mover o sobreajustar.
+- Licencia de pesos: CC BY 4.0 exige atribucion a "InkSnap 0.8.1 · bysq-2006" y, al redistribuir, indicar cambios; el codigo asociado es MIT.
+- Repositorio recien creado (25 de diciembre de 2026) y 0 descargas, por lo que no hay historial de uso ni de incidencias en produccion.
+- No se declaran idiomas ni capacidad de texto; el modelo es exclusivamente de imagen y no debe usarse fuera de la tarea de refinamiento de contornos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bysq/InkSnap
-- Codigo fuente, scripts de entrenamiento y version web: https://github.com/bysq-2006/InkSnap
-- Flujo de inferencia completo (worker): https://github.com/bysq-2006/InkSnap/blob/main/site/worker.js
-- Dataset de origen (Anita Dataset): https://github.com/zhenglinpan/AnitaDataset
-- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Hugging Face: https://huggingface.co/bysq/InkSnap
+- Modelo ONNX (chain.onnx, v0.8.1): https://huggingface.co/bysq/InkSnap/resolve/v0.8.1/chain.onnx
+- Pesos PyTorch (model.safetensors): https://huggingface.co/bysq/InkSnap/resolve/v0.8.1/model.safetensors
+- Sumas de verificacion SHA256SUMS: https://huggingface.co/bysq/InkSnap/blob/main/SHA256SUMS
+- Licencia de codigo (MIT): https://huggingface.co/bysq/InkSnap/blob/main/LICENSE-CODE
+- Guia de datos y entrenamiento: https://huggingface.co/bysq/InkSnap/blob/main/training/DATA.md
+- Guia de entrenamiento y exportacion: https://huggingface.co/bysq/InkSnap/blob/main/training/README.md
+- Evaluacion (scripts y JSON): https://huggingface.co/bysq/InkSnap/tree/main/evaluation
+- Resultados sinteticos 0.8.1 (controls081.json): https://huggingface.co/bysq/InkSnap/blob/main/evaluation/controls081.json
+- Resultados Anita 0.8.1 (anita081.json): https://huggingface.co/bysq/InkSnap/blob/main/evaluation/anita081.json
+- Implementacion de muestreo y ruta (trace.js): https://huggingface.co/bysq/InkSnap/blob/main/evaluation/trace.js
+- Demo web (canvas): https://bysq.top/inksnap/
+- Repositorio GitHub: https://github.com/bysq-2006/InkSnap
+- Anita Dataset: https://github.com/zhenglinpan/AnitaDataset#information

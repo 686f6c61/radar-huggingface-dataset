@@ -1,103 +1,104 @@
 # Xylolabs/MiniCPM5-2B-GGUF
 
 ## Resumen
+MiniCPM5-2B-GGUF es la coleccion de cuantizaciones en formato GGUF de MiniCPM5-2B, un modelo Transformer denso de 2.516.756.480 parametros desarrollado por OpenBMB y empaquetado por Xylolabs para su uso con llama.cpp. El modelo base pertenece a la serie MiniCPM5, es el segundo de la familia tras MiniCPM5-1B y esta disenado para despliegue local en dispositivo, escenarios con recursos limitados y entornos de inferencia en CPU o GPU de gama alta consumer.
 
-MiniCPM5-2B es un modelo de lenguaje denso de 2.516.756.480 parámetros desarrollado por OpenBMB (serie MiniCPM5). La ficha que nos ocupa, `Xylolabs/MiniCPM5-2B-GGUF`, es la conversión a formato GGUF realizada por Xylolabs a partir de `openbmb/MiniCPM5-2B` (checkpoint `42433e90dad9`), con cuantizaciones generadas mediante matriz de importancia (imatrix) y técnicas OBS/GPTQ para su uso en llama.cpp.
+El problema que resuelve este repositorio es la brecha entre los pesos originales del modelo y las herramientas de inferencia ligera: Xylolabs genera hasta 22 niveles de cuantizacion con importance matrix (imatrix) y tecnicas OBS/GPTQ para mantener la precision frente al original en BF16, midiendo la distorsion con KL divergence sobre WikiText-2, datos de chat y texto reservado. Segun el autor, la cuantizacion Q4_K_M ocupa aproximadamente 1,5 GB y Q8_0 unos 2,68 GB, con una fidelidad de 0,001273 de KL media en Q8_0.
 
-El modelo está orientado a despliegue local, en dispositivo y en entornos con recursos limitados. Según la model card del autor original, alcanza SOTA en la categoría de 2B de código abierto y compite con modelos de 4B en tareas de código, matemáticas, comprensión de contexto largo, uso de herramientas y tareas agénticas. Su licencia Apache 2.0 lo hace utilizable en producción sin restricciones adicionales de uso comercial.
-
-Es relevante ahora porque combina una ventana de contexto de 32.768 tokens (según el comando de ejemplo de la model card) con un tamaño reducido que permite ejecutarlo en GPUs de consumo, y ofrece 23 niveles de cuantización documentados con métrica objetiva de degradación (divergencia KL frente a BF16).
+Su relevancia actual es que los quants permiten ejecutar un modelo de 2B con contexto amplio (hasta 32K segun el quickstart) en GPUs de 8 GB, lo que convierte al modelo en una opcion viable para agentes locales, asistentes de codigo integrados en editor o pipelines offline sin depender de API externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (2B) |
+| Arquitectura | Transformer denso |
 | Parametros totales | 2.516.756.480 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (según ejemplo de la model card: `-c 32768`) |
+| Parametros activos | No disponible (modelo denso) |
+| Longitud de contexto | 32.768 tokens (segun quickstart del autor) |
 | Tipos de cuantizacion | Q8_0, MIX-Q6_K, MIX-Q5_K_M, MIX-Q5_K_S, MIX-Q4_K_M, MIX-IQ4_NL, MIX-Q4_K_S, MIX-Q4_0, MIX-IQ4_XS, MIX-Q3_K_L, MIX-Q3_K_M, MIX-IQ3_M, MIX-IQ3_S, MIX-Q3_K_S, IQ3_XXS, MIX-Q2_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 29,2 GB con 23 cuantizaciones) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+El modelo base es un Transformer denso de 2B (MiniCPM5-2B), presentado por OpenBMB como escalado de la misma receta de entrenamiento usada en MiniCPM5-1B, con foco en despliegue en dispositivo y escenarios con recursos limitados. La model card del modelo base cita el MiniCPM Tech Report (arXiv:2506.07900) y otro paper adicional (arXiv:2602.09003), aunque los detalles de tokens de entrenamiento, composicion del dataset y etapas de RLHF/DPO no aparecen en la informacion proporcionada y deben consultarse en esos documentos.
 
-MiniCPM5-2B es un Transformer denso de 2.516.756.480 parámetros. Es el segundo modelo de la serie MiniCPM5, tras MiniCPM5-1B, y escala la misma receta de entrenamiento de ese modelo a un tamaño mayor. La model card original no ofrece detalles sobre número de tokens de entrenamiento, composición del dataset, ni si hubo etapas de RLHF o DPO; el informe técnico referenciado (`arxiv:2506.07900`) es la fuente indicada para estos datos. Los tags del repositorio incluyen una segunda referencia, `arxiv:2602.09003`, y las etiquetas `conversational` e `imatrix`.
-
-La contribución técnica propia de esta ficha es la cuantización: Xylolabs convirtió el checkpoint BF16 a GGUF, generó las cuantizaciones con matriz de importancia (imatrix) y, según el changelog del 2026-12-07, reconstruyó los 15 niveles GGUF con OBS/GPTQ. La card documenta la degradación de cada tier mediante divergencia KL media calculada sobre WikiText-2, chat y texto reservado frente al modelo BF16, además de una métrica de "key answers" (aciertos sobre 6). Para evitar la salida degenerativa, el ejemplo de uso recomienda `--min-p 0` y llama.cpp b12847 o superior.
+Sobre los pesos originales, Xylolabs aplica conversion a GGUF con cuantizacion guiada por importance matrix y, en el registro de cambios del 7 de diciembre de 2026, reconstruye 15 de los niveles con OBS/GPTQ. La distorsion se reporta como KL divergence media frente a BF16 evaluada sobre WikiText-2, datos de chat y texto reservado, lo que permite ordenar tecnicamente que niveles mantienen calidad util frente a los que solo son adecuados en escenarios de memoria muy limitada (el autor marca con asterisco los niveles por debajo de 4,5 bits por peso).
 
 ## Capacidades
-
-- Generación de texto conversacional y tareas de razonamiento general.
-- Código: el autor del modelo destaca ventaja frente a modelos de tamaño comparable.
-- Matemáticas: incluida como área de ventaja según la model card original.
-- Comprensión de contexto largo: ventana de 32.768 tokens y destacado positivo en la categoría long-context.
-- Uso de herramientas (tool calling / function calling): citado como área de ventaja del modelo.
-- Tareas agénticas y razonamiento en varios pasos: citado como área de ventaja.
-- Multilingüe: el repositorio original publica README en inglés y chino; no hay lista de idiomas soportados en la información disponible.
-- Visión y audio: no disponibles; el modelo es textual.
-- Etiquetas think: no se mencionan en la información disponible.
+- Generacion de texto en contexto conversacional y multi-turno.
+- Razonamiento de proposito general en el rango de 2B, con especial enfasis del autor en codigo, matematicas, entendimiento de contexto largo, tool calling y tareas agenticas.
+- Soporte de tool calling y function calling (segun el autor del modelo base).
+- Capacidad de ejecucion en modo agente con cadenas de varios pasos.
+- Longitud de contexto manejable de hasta 32K tokens en los quants superiores.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- No se reportan capacidades de vision ni audio en el material disponible.
 
 ## Casos de uso
-
-- Asistente de código en local: integrado en un IDE o en un pipeline de revisión con llama.cpp, el modelo puede generar y completar código con una ventana de 32.768 tokens, suficiente para incluir varios ficheros y el historial de conversación, funcionando en una sola GPU de consumo.
-- Chat conversacional de bajo coste: servido con la cuantización Q4_K_M (1,56 GB) permite despliegues multi-usuario modestos en hardware sin acelerador dedicado o con una GPU de 8 GB, con divergencia KL media de 0,026 respecto a BF16.
-- Uso agéntico y tool calling: encadenar llamadas a funciones (búsqueda, ejecución de comandos, APIs) en tareas de varios pasos; el autor cita el uso de herramientas como uno de los puntos fuertes del modelo frente a rivales de 2B.
-- Evaluación y prototipado rápido en investigación: el repo ofrece 23 cuantizaciones con métrica KL y aciertos en "key answers", lo que permite estudiar el impacto de la compresión de pesos en calidad sin reentrenar.
-- Despliegue en el borde o en dispositivo: las cuantizaciones IQ3/IQ2 (entre 1,2 GB y 0,8 GB) permiten ejecutar el modelo en entornos con memoria muy limitada, a cambio de una degradación significativa de la KL media (0,12 a 3,99).
-- Generación de texto larga con contexto extenso: resúmenes o análisis de documentos de hasta 32K tokens, aprovechando la ventana de contexto y un coste de memoria de alrededor de 1,5-2,7 GB para los pesos.
+- Asistentes de codigo locales en editor: con Q4_K_M (~1,5 GB) el modelo cabe en una GPU de 8 GB con contexto de 32K, lo que permite autocompletado y chat sobre repositorios pequenos sin conexion a APIs externas.
+- Atencion al cliente automatizada en entornos con privacidad: el modelo puede gestionar conversaciones multi-turno con contexto largo (hasta 32K tokens), manteniendo historicos extensos de cliente en servidores locales.
+- Agentes de automatizacion en pipelines de CI/CD: el soporte de tool calling y tareas agenticas del modelo base permite invocar comandos, ejecutar consultas a APIs y encadenar pasos de revision y validacion.
+- Prototipado rapido de chatbots embebidos: los quants IQ3/IQ2 permiten ejecutar el modelo en dispositivos de memoria reducida (menos de 1 GB de pesos), util para asistentes en Raspberry Pi, portatiles sin GPU o contenedores pequeños.
+- Procesamiento offline de documentos largos: contextos de 32K permiten resumir, clasificar o extraer entidades sobre articulos, informes y transcripciones en entornos sin conectividad.
+- Educacion y desarrollo de aplicaciones locales: el repo sirve como ejemplo tecnico de evaluacion de cuantizacion (KL divergence respecto a BF16) para elegir el nivel adecuado segun presupuesto de memoria y tolerancia a perdida de calidad.
+- Inferencia en CPU con llama.cpp: al ser GGUF, el modelo puede ejecutarse con llama-cli o llama-server sobre CPU, adecuado para entornos de laboratorio o demos ligeras.
 
 ## Benchmarks y rendimiento
+La model card del repo incluye una metrica de fidelidad de cuantizacion (KL divergence media frente a BF16 sobre WikiText-2, chat y texto reservado). Se reproducen las filas principales:
 
-No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K, etc.). La única métrica objetiva presente es la divergencia KL media frente a BF16 por cuantización, junto con "key answers" (4/6 en la mayoría de tiers, 5/6 en MIX-IQ3_M):
+| Quant | Tamano (bytes) | Mean KL |
+|---|---|---|
+| Q8_0 | 2.679.709.600 | 0,001273 |
+| MIX-Q6_K | 2.070.183.840 | 0,004240 |
+| MIX-Q5_K_M | 1.808.043.936 | 0,010614 |
+| MIX-Q5_K_S | 1.771.474.848 | 0,012008 |
+| MIX-Q4_K_M | 1.561.284.512 | 0,026337 |
+| MIX-IQ4_NL | 1.500.934.048 | 0,032991 |
+| MIX-Q4_K_S | 1.496.678.048 | 0,042862 |
+| MIX-IQ4_XS | 1.433.337.760 | 0,053595 |
+| MIX-Q3_K_M | 1.291.407.264 | 0,077293 |
+| MIX-Q2_K | 1.039.921.056 | 0,310792 |
+| IQ2_M | 969.752.224 | 0,776187 |
+| IQ1_S | 691.928.736 | 8,323533 |
 
-| Cuantizacion | Tamano (bytes) | KL media | Uso indicado |
-|---|---|---|---|
-| Q8_0 (stock) | 2.679.709.600 | 0,001273 | - |
-| MIX-Q6_K | 2.070.183.840 | 0,004240 | - |
-| MIX-Q5_K_M | 1.808.043.936 | 0,010614 | - |
-| MIX-Q4_K_M | 1.561.284.512 | 0,026337 | referencia habitual |
-| MIX-IQ4_XS | 1.433.337.760 | 0,053595 | - |
-| MIX-Q3_K_L | 1.378.959.264 | 0,067112 | memoria limitada |
-| MIX-Q2_K | 1.039.921.056 | 0,310792 | memoria limitada |
-| IQ1_S | 691.928.736 | 8,323533 | - |
-
-El repositorio incluye además `BENCHMARKS.md` y `accuracy-by-size.csv` con detalle de Top-1 y comparaciones, no reproducidos aquí.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) para MiniCPM5-2B ni comparaciones numericas con modelos similares. El autor remite a BENCHMARKS.md del propio repositorio para un ranking Top-1 por tamano y a la model card del modelo base para las reclamaciones de SOTA en la categoria 2B.
 
 ## Requisitos de hardware
-
-- VRAM estimada para pesos: 2,68 GB en Q8_0; 2,07 GB en Q6_K; 1,81 GB en Q5_K_M; 1,56 GB en Q4_K_M; 1,43 GB en IQ4_XS; 1,38 GB en Q3_K_L; 1,04 GB en Q2_K; 0,8 GB en las variantes IQ2/IQ1.
-- Contexto: la ventana de 32.768 tokens exige KV cache adicional proporcional al contexto; la model card no da cifras de memoria del KV cache.
-- GPU de consumo: cabe en GPUs de 8 GB (Q8_0 o Q6_K con contexto modesto) y de 6 GB (Q4_K_M o IQ4_XS). En GPUs de 4 GB solo con cuantizaciones Q3/Q2 y contextos reducidos.
-- GPU de datacenter (A100, H100) y RTX 4090: sobradas para el modelo; la model card no las recomienda explícitamente ni aporta cifras de throughput.
-- Opciones de despliegue: llama.cpp (b12847 o superior), con `llama-cli -m MiniCPM5-2B-MIX-Q4_K_M.gguf -c 32768 -ngl 99 --min-p 0`. Compatible con la etiqueta `endpoints_compatible`. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles; dependen del hardware y de `-ngl`.
+- VRAM estimada para inferencia: los pesos van desde ~692 MB (IQ1_S) hasta ~2,68 GB (Q8_0); a ello hay que sumar la cache KV para el contexto, que con 32K tokens y 2B anade del orden de 1-3 GB segun configuracion (dato no especificado por el autor).
+- GPU recomendadas: el autor indica que Q8_0 cabe en una GPU de 8 GB con contexto de 32K, por lo que tarjetas con 8 GB o mas (RTX 3060/3070/4060/4070, RTX 4090, A10, A100, H100) son adecuadas; modelos con 4-6 GB pueden usar quants Q4 o inferiores.
+- Cabe en GPU consumer: si, en la mayoria de GPUs consumer actuales, con Q4_K_M o inferiores para tarjetas de 4-6 GB y Q8_0 en modelos de 8 GB en adelante.
+- Opciones de despliegue: llama.cpp (llama.cpp b12847 o superior segun el autor, con llama-cli -hf Xylolabs/MiniCPM5-2B-GGUF:Q4_K_M), llama-server, Ollama (formato GGUF compatible), y endpoints compatibles (tag endpoints_compatible).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos numéricos de modelos comparables en la información proporcionada. El autor original afirma SOTA en la categoría 2B de código abierto y competitividad frente a modelos de 4B en código, matemáticas, contexto largo, tool use y tareas agénticas, pero sin tabla de resultados en el material disponible. Como referencia de categoría, el propio repositorio cita MiniCPM5-1B (modelo anterior de la serie) y el modelo base `openbmb/MiniCPM5-2B` (BF16, licencia Apache 2.0). Comparativa con parámetros y contexto de terceros: no disponible.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| MiniCPM5-2B-GGUF (este repo) | 2,52 B | Hasta 32K (segun quickstart) | Apache-2.0 | GGUF | 22 niveles de cuantizacion con imatrix y OBS/GPTQ |
+| MiniCPM5-1B | No disponible en la informacion | No disponible | No disponible | No disponible | Version previa de la serie MiniCPM5 citada por el autor |
+| Modelos 4B comparables (mencionados por el autor) | ~4 B | No disponible | No disponible | No disponible | El autor afirma competitividad general en el rango |
+
+No se dispone de datos numericos de modelos alternativos concretos (Qwen2.5, Llama 3.2 u otras familias pequenas) en la informacion proporcionada, por lo que la comparativa cuantitativa queda como no disponible.
 
 ## Limitaciones y advertencias
-
-- La cuantización introduce degradación no trivial: por debajo de 4,5 bits/weight la KL media sube de 0,067 (Q3_K_L) a 0,31 (Q2_K) y a 8,32 (IQ1_S), lo que se traduce en pérdida apreciable de calidad y alucinación más probable.
-- Las variantes IQ3/IQ2 e IQ1 están etiquetadas como "for memory-limited use"; no deben usarse en producción con requisitos de precisión.
-- El ejemplo recomienda `--min-p 0` y llama.cpp b12847 o superior; versiones antiguas pueden producir salida degradada.
-- La model card no documenta sesgos conocidos ni evaluación de idiomas; no hay lista de idiomas soportados, por lo que su calidad en castellano no está verificada.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual ni de seguridad.
-- Licencia Apache 2.0: uso comercial permitido, pero debe conservarse el aviso de licencia y la atribución de Xylolabs como conversor/cuantizador (véase `NOTICE`).
-- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+- El repositorio es un empaquetado de cuantizaciones, no el modelo original; las afirmaciones de SOTA en la categoria 2B provienen de la model card de OpenBMB y no se han verificado con benchmarks independientes en la informacion disponible.
+- La calidad cae notablemente en niveles por debajo de 4,5 bits por peso: por ejemplo, IQ1_S reporta 8,32 de KL media frente a 0,001273 de Q8_0, lo que implica perdida severa de fidelidad y riesgo alto de alucinacion o incoherencia.
+- No se documentan sesgos conocidos ni composicion del dataset de entrenamiento en la informacion proporcionada.
+- Los idiomas soportados no estan documentados en este repo; conviene validar calidad en castellano antes de uso en produccion.
+- Riesgo de alucinacion inherente a modelos de 2B: no debe usarse como fuente unica de verdad en tareas criticas sin verificacion.
+- La licencia Apache-2.0 permite uso comercial, pero es necesario conservar los avisos de licencia y el archivo NOTICE generado por Xylolabs.
+- Requiere llama.cpp b12847 o superior; versiones anteriores pueden presentar comportamiento incorrecto con los quants MIX.
+- El contexto efectivo de 32K esta limitado por el presupuesto de memoria: al aumentar contexto, el consumo de cache KV crece y puede obligar a reducir el nivel de cuantizacion de los pesos.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-2B-GGUF
-- Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
-- Guía de ejecución: https://modelzoo.xylolabs.com/m/minicpm5-2b-gguf/
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- MiniCPM Tech Report: https://arxiv.org/pdf/2506.07900
-- Segunda referencia arXiv: https://arxiv.org/abs/2602.09003
-- MiniCPM Wiki (chino): https://openbmb.cn/docs/
-- Repositorio GitHub MiniCPM: https://github.com/OpenBMB/MiniCPM
-- UltraData: https://ultradata.openbmb.cn/
+- Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B/tree/42433e90dad95123ab87729fd7011e7110629556
+- MiniCPM5-1B: https://huggingface.co/openbmb/MiniCPM5-1B
 - Demo online: https://huggingface.co/spaces/openbmb/MiniCPM5-2B-Demo
-- Repositorio de herramientas Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- MiniCPM Tech Report: https://arxiv.org/pdf/2506.07900
+- Paper adicional citado en tags: arxiv:2602.09003
+- Repositorio GitHub de MiniCPM: https://github.com/OpenBMB/MiniCPM
+- Documentacion MiniCPM (chino): https://openbmb.cn/docs/
+- UltraData: https://ultradata.openbmb.cn/
+- Guia del model zoo de Xylolabs: https://modelzoo.xylolabs.com/m/minicpm5-2b-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -2,94 +2,87 @@
 
 ## Resumen
 
-Looma es un modelo de question-answering publicado en Hugging Face por el usuario Idkkkehehbddb bajo licencia Apache 2.0. El repositorio se distribuye en formato compatible con Transformers.js y declara cinco idiomas soportados (ingles, bielorruso, bengali, hindi y albanes), lo que sugiere un modelo orientado a extraccion de respuestas y comprension lectora en contexto multilingue. La model card es minima y los metadatos resultan contradictorios, por lo que las cifras habituales de arquitectura y entrenamiento deben tratarse con cautela.
+Looma es un modelo de la librería `transformers.js` orientado a tareas de *question answering* en el ámbito legal, publicado por el usuario Idkkkehehbddb el 25 de diciembre de 2026 bajo licencia Apache 2.0. El repositorio declara etiquetas de idioma (en, be, bn, hi, sq), un pipeline de `question-answering` y una familia de modelos base poco convencional: `jeoncwcw/MoCA4D`, `Jeongyeon/donut_ch_ticket`, `circulus/kobart-trans-jeolla-v1` y `Jeolnighty/sen`, este último marcado como base de ajuste fino.
 
-Los metadatos apuntan a una arquitectura basada en Transformers derivada por finetune de varios modelos base heterogeneos (jeoncwcw/MoCA4D, Jeongyeon/donut_ch_ticket, circulus/kobart-trans-jeolla-v1 y Jeolnighty/sen), ademas de una version nueva referenciada como jesdga/Mistral-5-Nano-Basalt. El tamano de parametros y la longitud de contexto no se especifican. La relevancia principal es practica: permite evaluar rapidamente un checkpoint de question-answering multilingue con despliegue ligero en entorno web o Node via Transformers.js.
+La ficha del repositorio es extremadamente escueta: no incluye descripción textual, arquitectura ni métricas propias más allá de `exact_match` e `AIML-TUDA/IsomorphicPerturbationTesting` en los metadatos, y declara dos *datasets* de entrenamiento muy dispares (`JiayuLei/RadGenome-Brain_MRI` y `johnsutor/MuJoCoPickAndPlace-v1`), lo que resulta llamativo para un modelo etiquetado como legal. El modelo no registra descargas y cuenta con un único *like*, y los metadatos apuntan a una *new_version* (modelo posterior) denominada `jesdga/Mistral-5-Nano-Basalt`.
 
-Para un investigador o desarrollador, Looma sirve como ejemplo de checkpoint experimental de question-answering, pero no presenta datos verificables de calidad o rendimiento que permitan recomendarlo en produccion sin una evaluacion propia.
+Su relevancia actual es limitada pero no nula: sirve como ejemplo de publicación de pesos en formato compatible con `transformers.js` para despliegue en navegador o entornos JavaScript, y su licencia permitiva permite reutilizarlo sin restricciones comerciales. No obstante, la información pública disponible no permite validar su calidad, su origen real de entrenamiento ni su comportamiento en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (family no especificada en la model card); finetune de multiples modelos base |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se declara MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles, bielorruso, bengali, hindi, albanes |
-| Licencia | Apache 2.0 |
-| Formato de pesos | compatible con Transformers.js (repo vacio o no documentado; formato exacto no disponible) |
+| Idiomas soportados | en, be, bn, hi, sq |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (libreria transformers.js) |
 
 ## Arquitectura y entrenamiento
 
-La model card indica una pipeline de `question-answering` y una arquitectura derivada por finetune de al menos cuatro checkpoints base: jeoncwcw/MoCA4D, Jeongyeon/donut_ch_ticket, circulus/kobart-trans-jeolla-v1 y Jeolnighty/sen. Esta mezcla de bases sugiere un modelo experimental combinando componentes de vision-documento (Donut) y modelos de lenguajes multilingues (KoBART), aunque no se documenta la estrategia de fusion ni la arquitectura final.
+No se dispone de detalles sobre la arquitectura (transformer, MoE, SSM o híbrida) en la información publicada. El modelo se distribuye a través de la librería `transformers.js`, lo que sugiere pesos exportables o compatibles con inferencia en JavaScript (ONNX u equivalente), pero el repositorio no especifica la arquitectura subyacente ni el tamaño.
 
-Se declaran dos datasets de entrenamiento: JiayuLei/RadGenome-Brain_MRI (imagenes de resonancia magnetica cerebral) y johnsutor/MuJoCoPickAndPlace-v1 (entorno de simulacion robótica). La metricas declaradas incluyen exact_match y AIML-TUDA/IsomorphicPerturbationTesting. No hay informacion sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion. La model card no documenta innovaciones tecnicas concretas.
+Respecto al entrenamiento, los metadatos declaran dos *datasets* de origen: `JiayuLei/RadGenome-Brain_MRI` (imágenes de resonancia magnética cerebral) y `johnsutor/MuJoCoPickAndPlace-v1` (simulación robótica MuJoCo). No consta el número de tokens, la composición del córpus, la presencia de RLHF/DPO ni innovaciones técnicas destacables. Los modelos base declarados son muy heterogéneos (`MoCA4D`, `donut_ch_ticket`, `kobart-trans-jeolla-v1`, `sen`), lo que impide inferir un linaje de entrenamiento coherente.
 
 ## Capacidades
 
-- Extraccion de respuestas en question-answering extractivo y de comprension lectora (pipeline principal declarado).
-- Procesamiento de texto en ingles, bielorruso, bengali, hindi y albanes.
-- Ejecucion en navegador o Node a traves de Transformers.js, sin infraestructura de GPU dedicada.
-- Compatibilidad con datasets de imagen medica (RadGenome-Brain_MRI) sugiere potencial soporte visual, aunque no documentado.
-- Compatibilidad con el benchmark de simulacion MuJoCoPickAndPlace-v1 sugiere tareas roboticas en evaluacion, aunque no documentado.
-- Soporte de tool calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades de thinking mode, vision o audio: no documentadas.
+- Respuesta a preguntas (*question answering*) como pipeline principal declarado.
+- Generación de texto y procesamiento de documentos en inglés.
+- Capacidades multilingües parciales según la lista de idiomas: inglés, bielorruso, bengalí, hindi y albanés.
+- Orientado al ámbito legal según la etiqueta `legal`.
+- Compatibilidad con inferencia mediante `transformers.js`, lo que permite ejecución en navegador o Node.js.
+- No consta soporte de *tool calling*, razonamiento multi-paso, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think).
 
 ## Casos de uso
 
-- Extraccion de respuestas en formularios y documentos: el modelo puede procesar pares pregunta-contexto y devolver un span de respuesta, integrándose en pipelines tipo RAG ligero sobre documentos estructurados en los cinco idiomas declarados.
-- Asistente FAQ en la web: gracias a la compatibilidad con Transformers.js, se puede desplegar enteramente en el navegador del usuario para responder preguntas frecuentes sin envio de datos al servidor.
-- Analisis de informes medicos de neuroimagen: el uso declarado del dataset RadGenome-Brain_MRI indica viabilidad de entrenamiento o evaluacion sobre terminologia de resonancia magnetica cerebral, aunque el modelo no es un sustituto de herramienta clínica.
-- Evaluacion de robustez lingüistica: las metricas IsomorphicPerturbationTesting declaradas permiten usar el modelo como banco de pruebas de consistencia frente a perturbaciones en bielorruso, bengali, hindi y albanes.
-- Prototipado de agentes robóticos simulados: el uso de MuJoCoPickAndPlace-v1 lo hace apto como componente de razonamiento de bajo nivel en entornos de demostracion, siempre acompañado de un planificador externo.
-- Indexacion multilingüe de contenido: el modelo puede servir para extraccion de respuestas sobre corpus en idiomas de bajos recursos como bielorruso o albanes, donde pocos checkpoints ligeros estan disponibles.
+- **Consulta de cláusulas contractuales**: el modelo puede emplearse para responder preguntas concretas sobre textos legales cargados como contexto en el pipeline `question-answering`, siempre que el tamaño de entrada encaje en la ventana no especificada.
+- **Extracción de respuestas en formularios jurídicos**: integración en una interfaz web mediante `transformers.js` para responder preguntas frecuentes sobre documentos legales sin salir del navegador.
+- **Asistente documental en JavaScript**: al distribuirse para `transformers.js`, encaja en aplicaciones Node.js o frontend que no pueden desplegar Python ni llamar a APIs externas.
+- **Primera capa de atención en portales legales**: filtrado y respuesta a preguntas de usuarios sobre normativa o templates, con derivación a humano cuando la confianza sea baja.
+- **Prototipado académico multilingüe**: por su cobertura de idiomas (bengalí, hindi, albanés, bielorruso), puede usarse en experimentos de QA en escenarios con esos idiomas, aunque sin garantías de calidad.
+- **Ejemplo didáctico de despliegue transformers.js**: el repositorio puede servir como plantilla para enseñar a exportar y consumir modelos en JavaScript.
+- **Análisis documental en entornos sin GPU**: al no declarar requisitos de hardware, puede intentarse en CPU, siempre con validación previa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card solo enumera las metricas evaluadas (exact_match e IsomorphicPerturbationTesting) sin valores asociados.
+No se han publicado resultados de benchmarks en la informacion disponible. Los metadatos mencionan las métricas `exact_match` y `AIML-TUDA/IsomorphicPerturbationTesting`, pero no se proporcionan valores numéricos ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (no se publica numero de parametros; la compatibilidad con Transformers.js sugiere un tamano reducido, pero no se puede concretar).
-- GPU recomendadas: no disponible. La ejecucion en Transformers.js apunta a CPU y a GPU de consumo via backend WebGPU o WebGL cuando aplique.
-- Cabida en GPU de consumo: probable dado el uso previsto de Transformers.js, aunque no confirmado.
-- Opciones de despliegue: Transformers.js (navegador/Node), y por extension ONNX Runtime Web; soporte de vLLM, llama.cpp, Ollama o TGI no documentado.
+- VRAM estimada: no disponible, al no declararse el tamaño del modelo.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable.
+- Opciones de despliegue: `transformers.js` (navegador o Node.js). Otras opciones como vLLM, llama.cpp, Ollama o TGI no están documentadas.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Uso |
-|---|---|---|---|---|
-| Looma | no disponible | no disponible | Apache 2.0 | QA via Transformers.js |
-| jeoncwcw/MoCA4D (base) | no disponible | no disponible | no disponible | no disponible |
-| Jeongyeon/donut_ch_ticket (base) | no disponible | no disponible | no disponible | no disponible |
-| circulus/kobart-trans-jeolla-v1 (base) | no disponible | no disponible | no disponible | traduccion/traduccion inversa |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Looma | no disponible | no disponible | sin benchmarks | apache-2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Los modelos base referenciados pertenecen a familias distintas (vision-documento y traduccion), por lo que no existe un competidor directo documentado en la informacion disponible.
+No hay modelos directamente comparables documentados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card es minima y no publica arquitectura concreta, parametros ni contexto; cualquier afirmacion al respecto sera inferencia.
-- Los metadatos presentan contradicciones: la `new_version` apunta a jesdga/Mistral-5-Nano-Basalt, mientras el `base_model` lista cuatro modelos dispares, lo que sugiere un repositorio experimental o mal documentado.
-- Los datasets declarados (RadGenome-Brain_MRI y MuJoCoPickAndPlace-v1) son de dominios muy distintos entre si, lo que cuestiona la coherencia del entrenamiento y aumenta el riesgo de respuestas alucinadas fuera de esos dominios.
-- No hay evidencia de evaluacion en los cinco idiomas declarados; el rendimiento en bielorruso, bengali, hindi y albanes puede ser muy inferior al del ingles.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo puede heredar restricciones de sus checkpoints base, no documentadas.
-- No hay garantias para uso clinico: pese al uso de un dataset de resonancia magnetica cerebral, no hay validacion regulatoria ni datos de rendimiento.
-- Los archivos de pesos no se inspeccionaron; el repositorio puede carecer de ficheros utilizables en produccion.
-- No se documenta mitigacion de sesgos, filtrado de datos ni alineacion con preferencias humanas.
+- La model card no contiene descripción, arquitectura ni procedencia de datos coherente con la etiqueta `legal`.
+- Los *datasets* citados (imágenes MRI y simulación robótica) no guardan relación evidente con cuestiones jurídicas, lo que genera dudas sobre la naturaleza real del modelo y su entrenamiento.
+- Los modelos base declarados son heterogéneos y poco documentados, lo que dificulta estimar su comportamiento.
+- Riesgo alto de alucinación y de respuestas incorrectas en dominio legal: no puede usarse como fuente de asesoramiento jurídico.
+- No se puede verificar el tamaño, contexto ni rendimiento; no es apto para producción sin evaluación propia.
+- Aunque la licencia Apache 2.0 permite uso comercial, el autor no ofrece garantías ni soporte.
+- El repositorio presenta 0 descargas y 1 *like*, sin evidencia de uso reproducible.
+- Existe una `new_version` declarada (`jesdga/Mistral-5-Nano-Basalt`), por lo que este modelo podría estar obsoleto y se recomienda evaluar la versión posterior.
 
 ## Enlaces
 
-- [Hugging Face: Idkkkehehbddb/Looma](https://huggingface.co/Idkkkehehbddb/Looma)
-- [Dataset: JiayuLei/RadGenome-Brain_MRI](https://huggingface.co/datasets/JiayuLei/RadGenome-Brain_MRI)
-- [Dataset: johnsutor/MuJoCoPickAndPlace-v1](https://huggingface.co/datasets/johnsutor/MuJoCoPickAndPlace-v1)
-- [Modelo base: jeoncwcw/MoCA4D](https://huggingface.co/jeoncwcw/MoCA4D)
-- [Modelo base: Jeongyeon/donut_ch_ticket](https://huggingface.co/Jeongyeon/donut_ch_ticket)
-- [Modelo base: circulus/kobart-trans-jeolla-v1](https://huggingface.co/circulus/kobart-trans-jeolla-v1)
-- [Modelo base: Jeolnighty/sen](https://huggingface.co/Jeolnighty/sen)
-- [Nueva version declarada: jesdga/Mistral-5-Nano-Basalt](https://huggingface.co/jesdga/Mistral-5-Nano-Basalt)
-- [Metrica: AIML-TUDA/IsomorphicPerturbationTesting](https://huggingface.co/AIML-TUDA/IsomorphicPerturbationTesting)
-- [Transformers.js](https://huggingface.co/docs/transformers.js)
+- Hugging Face: https://huggingface.co/Idkkkehehbddb/Looma
+- `transformers.js`: https://huggingface.co/docs/transformers.js
+- Dataset `JiayuLei/RadGenome-Brain_MRI`: https://huggingface.co/datasets/JiayuLei/RadGenome-Brain_MRI
+- Dataset `johnsutor/MuJoCoPickAndPlace-v1`: https://huggingface.co/datasets/johnsutor/MuJoCoPickAndPlace-v1
+- Modelo base `Jeolnighty/sen`: https://huggingface.co/Jeolnighty/sen
+- Nueva versión declarada: https://huggingface.co/jesdga/Mistral-5-Nano-Basalt

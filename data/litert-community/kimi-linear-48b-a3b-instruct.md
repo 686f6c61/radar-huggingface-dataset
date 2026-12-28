@@ -1,100 +1,112 @@
 # litert-community/Kimi-Linear-48B-A3B-Instruct
 
 ## Resumen
-Kimi-Linear-48B-A3B-Instruct en LiteRT-LM es la conversion a LiteRT-LM del modelo moonshotai/Kimi-Linear-48B-A3B-Instruct, un transformer híbrido con mezcla de expertos (MoE) de 48B parámetros totales y 3B activos. La conversión la mantiene la comunidad litert-community para ejecutar el modelo en el runtime LiteRT-LM de Google, orientado a inferencia en Mac con GPU (WebGPU) o CPU.
 
-El modelo original combina 20 capas de Kimi Delta Attention (atención lineal recurrente) con 7 capas MLA (Multi-head Latent Attention) y una capa MoE de 256 expertos con 8 activos por token más un experto compartido, 27 capas en total. La conversión rebaja la longitud de contexto a 4096 tokens (el modelo original soporta hasta 1M) y sirve archivos cuantizados en int8 de 50,50 GB y 55,29 GB.
+Kimi-Linear-48B-A3B-Instruct en formato LiteRT-LM es una conversión del modelo Moonshot AI Kimi-Linear-48B-A3B-Instruct, publicada por la comunidad litert-community para su ejecución con el runtime LiteRT-LM (Google AI Edge). El modelo original es un transformer híbrido de 48.000 millones de parámetros totales y aproximadamente 3.000 millones activos (MoE con 256 expertos y 8 activos por token), diseñado para generación de texto en inglés con una ventana de contexto operativa de 4.096 tokens en esta conversión.
 
-Es relevante para quienes quieran probar el modelo original en un runtime no estándar sin PyTorch: la model card reporta 61,03 tok/s en decodificación con GPU WebGPU y 11,98 tok/s con CPU XNNPACK a 12 hilos sobre un Apple M4 Max, aunque requiere compilar LiteRT-LM desde fuente porque las versiones publicadas en PyPI (0.19.1, 0.19.2) rechazan la activación SiLU de los expertos.
+La relevancia de esta ficha reside en que se trata de una conversión cuantizada a int8 lista para ejecutarse en local, incluyendo Apple Silicon (GPU vía WebGPU y CPU vía XNNPACK), con rendimiento medido: 61,03 tok/s de decodificación en GPU y 11,98 tok/s en CPU de un Apple M4 Max. La arquitectura combina 20 capas de Kimi Delta Attention (atención recurrente lineal) con 7 capas MLA y una mezcla de expertos, lo que reduce el coste de atención sobre contextos largos.
+
+Es relevante ahora porque demuestra que un modelo MoE de 48B puede ejecutarse en un equipo de escritorio de 128 GB de memoria unificada con un único archivo de 50,50 GB, aunque requiere compilar el runtime desde el código fuente: las versiones publicadas en PyPI (0.19.1 y 0.19.2) no soportan la activación SiLU de los expertos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: 20 capas Kimi Delta Attention (atención lineal recurrente) + 7 capas MLA + MoE de 256 expertos (8 activos por token + 1 compartido); 27 capas en total |
-| Parametros totales | 48B (según nomenclatura del modelo base) |
-| Parametros activos | 3B |
-| Longitud de contexto | 4096 tokens en los archivos LiteRT-LM publicados (el modelo base soporta hasta 1M) |
-| Tipos de cuantizacion | Int8 lineal por canal (token embedding en fp32) en `kimi_linear_48b_a3b_int8_ekv4096.litertlm`; expertos int8 por canal y resto en fp32 en `kimi_linear_48b_a3b_mixed_int8_cpu_ekv4096.litertlm` |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Transformer híbrido: 20 capas Kimi Delta Attention + 7 capas MLA + MoE |
+| Parametros totales | 48B (según nombre del modelo; dato exacto no disponible) |
+| Parametros activos | 3B aproximados (según nombre del modelo) |
+| Longitud de contexto | 4096 tokens en esta conversión (`ekv4096`) |
+| Tipos de cuantizacion | int8 per-channel en todas las capas lineales; tabla de tokens en fp32 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | `.litertlm` (runtime LiteRT-LM), dos archivos: 50,50 GB y 55,29 GB |
+| Formato de pesos | LiteRT-LM (`.litertlm`) |
+| Tamano del archivo | 50,50 GB (`kimi_linear_48b_a3b_int8_ekv4096.litertlm`) |
+| Tamano del repositorio | 105,8 GB |
+| Backends soportados | CPU (XNNPACK) y GPU (WebGPU) |
+| Runtime requerido | LiteRT-LM compilado desde fuente (main `02d7e8d8`); no funciona en 0.19.1 ni 0.19.2 |
+| Modelo base | moonshotai/Kimi-Linear-48B-A3B-Instruct |
 
 ## Arquitectura y entrenamiento
-El modelo base moonshotai/Kimi-Linear-48B-A3B-Instruct es un transformer híbrido con 27 capas: 20 capas de Kimi Delta Attention (atención con estado recurrente, lineal) y 7 capas de Multi-head Latent Attention (MLA). La capa de mezcla de expertos contiene 256 expertos con 8 activos por token más un experto compartido, lo que da 3B parámetros activos de los 48B totales. La activación de los expertos es SiLU, causa del problema de compatibilidad con los kernels MoE de LiteRT-LM.
 
-Esta versión de litert-community es solo una conversión a LiteRT-LM del modelo original, realizada con un graph writer de litert-torch (commit `67f11e8`) y LiteRT-LM compilado desde fuente (commit `02d7e8d8`). No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación (RLHF, DPO) en la información proporcionada; el modelo original está referenciado con el paper arXiv:2510.26692.
+La arquitectura del modelo base preserva las 27 capas del original: 20 capas de Kimi Delta Attention, una atención lineal con estado recurrente, y 7 capas MLA (Multi-head Latent Attention), más un bloque MoE con 256 expertos, de los que 8 se activan por token, y un experto compartido. Esta combinación reduce el coste computacional y de memoria de la atención frente a un transformer denso de tamaño equivalente, a cambio de mantener estado recurrente entre pasos.
+
+La conversión a LiteRT-LM se realizó con un graph writer de litert-torch (main `67f11e8`). Los detalles del entrenamiento del modelo original (número de tokens, composición del dataset, si hubo RLHF o DPO, instrucciones de ajuste) no están disponibles en la información proporcionada. Como innovación técnica destacable de esta publicación, la cuantización int8 per-channel de todas las capas lineales permite reducir el peso a 50,50 GB manteniendo, según el autor, coincidencia de 12/12 respuestas con Transformers en modo greedy y soporte de conversaciones de 3 turnos.
 
 ## Capacidades
-- Generación de texto en inglés.
-- Razonamiento de un solo turno y conversaciones multi-turno (verificada una conversación de 3 turnos).
-- Soporte de modo instructivo (variante Instruct).
-- Aritmética básica y preguntas cortas verificadas en las pruebas de precisión de la model card (12 preguntas y conversación de 3 turnos).
-- No se documentan en la información disponible capacidades de tool calling, function calling, visión, audio, agentes ni modo de razonamiento explícito (thinking).
-- Capacidades multilingües: solo inglés declarado.
+
+- Generación de texto en inglés, con soporte de conversaciones multi-turno dentro del límite de 4.096 tokens.
+- Razonamiento y matemáticas básicas (el ejemplo de la model card es "What is 17 + 25?"), con capacidad de detenerse en token de parada verificada en 12/12 casos.
+- Ajuste a instrucciones (variante Instruct del modelo base), aunque no se detallan capacidades específicas de tool calling, agentes o modo de razonamiento extendido.
+- Ejecución local en equipos de memoria unificada de 128 GB sin necesidad de GPU dedicada de centro de datos.
+- Sin capacidades de visión, audio ni modalidades distintas del texto según la información disponible.
+- Multi-step reasoning y function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
-- Experimentación con LiteRT-LM en Mac: probar el modelo con el runtime de Google en WebGPU o CPU XNNPACK para evaluar velocidad de prefill/decodificación antes de migrar a otro stack de inferencia.
-- Inferencia sin PyTorch en entorno Apple Silicon: ejecutar el modelo en un Apple M4 Max (128 GB) usando el archivo int8 por GPU WebGPU, que alcanza 61,03 tok/s en decodificación.
-- Pruebas de cuantización int8 de un MoE con 256 expertos: los dos archivos permiten comparar cuantizar todas las capas lineales a int8 frente a cuantizar solo expertos (55,29 GB en fp32 para el resto) y ver el impacto en velocidad de decodificación.
-- Evaluación de conversaciones cortas en castellano técnico/preguntas simples de uso general: el contexto es 4096 tokens, suficiente para turnos breves, aunque el modelo solo está declarado en inglés.
-- Generación de texto en pipelines locales de bajo throughput: 9,72 a 11,98 tok/s en CPU de 12 hilos sobre un M4 Max, apta para herramientas internas interactivas.
-- Comparación de precisión frente a Transformers: la model card documenta 12/12 veredictos idénticos y 12/12 finalizaciones con token de parada, útil como test de regresión de la conversión.
+
+- Inferencia local en equipos Apple Silicon: ejecutar el modelo en un Mac con M4 Max y 128 GB de memoria usando WebGPU para obtener 61,03 tok/s de decodificación, con 67 GB de huella máxima, sin depender de servicios en la nube.
+- Prototipado de aplicaciones de texto en inglés sobre escritorio: usar el backend CPU (XNNPACK, 12 hilos) con 6,9 GB de huella máxima para integrar el modelo en herramientas locales de generación de texto.
+- Evaluación de modelos MoE con atención lineal: comparar el comportamiento de Kimi Delta Attention frente a transformers densos en tareas de razonamiento corto (el original usa contexto de 4.096 tokens en esta conversión).
+- Investigación sobre cuantización int8 en runtime LiteRT-LM: medir el impacto de la cuantización int8 per-channel comparando las 12 preguntas de referencia y la conversación de 3 turnos publicados frente a Transformers en bf16.
+- Despliegue en entornos sin GPU dedicada: la configuración CPU con 12 hilos ofrece 134,31 tok/s de prefill y 11,98 tok/s de decode con huella de 6,9 GB, adecuada para pruebas de integración en CI o demos locales.
+- Benchmarking de runtimes de IA en el borde: el repositorio incluye comandos reproducibles (`litert_lm_advanced_main`) con parámetros de backend, hilos y sampler, útiles para comparar LiteRT-LM con otros runtimes.
 
 ## Benchmarks y rendimiento
-La model card no publica resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.). Solo publica velocidad de inferencia y pruebas de precisión:
 
-| Archivo | Backend | Prefill (tok/s) | Decode (tok/s) | Huella pico |
-|---|---|---|---:|---:|---:|
-| `int8_ekv4096` | GPU WebGPU | 707,93 | 61,03 | 67 GB |
-| `int8_ekv4096` | CPU XNNPACK, 12 hilos | 134,31 | 11,98 | 6,9 GB |
-| `mixed_int8_cpu_ekv4096` | CPU XNNPACK, 12 hilos | 134,09 | 9,72 | 19 GB |
+Resultados medidos en Apple M4 Max (128 GB), prefill de 1.024 tokens y decodificación de 256 tokens, según la model card:
 
-Medido en Apple M4 Max (128 GB) con 1.024 tokens de prefill y 256 de decodificación, los días 13, 14 y 15 de noviembre de 2026.
+| Archivo | Backend | Prefill (tok/s) | Decode (tok/s) | Huella maxima |
+|---|---|---:|---:|---:|
+| `kimi_linear_48b_a3b_int8_ekv4096.litertlm` | GPU (WebGPU) | 707,93 | 61,03 | 67 GB |
+| `kimi_linear_48b_a3b_int8_ekv4096.litertlm` | CPU (XNNPACK, 12 hilos) | 134,31 | 11,98 | 6,9 GB |
+| `kimi_linear_48b_a3b_mixed_int8_cpu_ekv4096.litertlm` | CPU (XNNPACK, 12 hilos) | 134,09 | 9,72 | 19 GB |
 
-Pruebas de precisión (greedy, frente a Transformers en bf16 calculado en fp32):
-
-| Archivo | Backend | Mismo veredicto que Transformers | Termina con token de parada | 3 turnos |
+| Archivo | Backend | Mismo veredicto que Transformers | Termina en token de parada | 3 turnos |
 |---|---|---:|---:|---|
-| `int8_ekv4096` | GPU WebGPU | 12/12 | 12/12 | pasa |
-| `int8_ekv4096` | CPU XNNPACK | 12/12 | 12/12 | pasa |
-| `mixed_int8_cpu_ekv4096` | CPU XNNPACK | 12/12 | 12/12 | pasa |
+| int8 | GPU (WebGPU) | 12 / 12 | 12 / 12 | pass |
+| int8 | CPU (XNNPACK, 12 hilos) | 12 / 12 | 12 / 12 | pass |
+| mixed int8 (retirado) | CPU (XNNPACK, 12 hilos) | 12 / 12 | 12 / 12 | pass |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas anteriores son de rendimiento del runtime y de fidelidad respecto a Transformers, no de capacidad del modelo.
 
 ## Requisitos de hardware
-- VRAM/RAM estimada para inferencia: 50,50 GB para el archivo int8; 55,29 GB para el archivo mixto int8 CPU. Huella pico medida: 67 GB en GPU WebGPU con `int8`, 6,9 GB en CPU con `int8` y 19 GB en CPU con el mixto.
-- GPU recomendadas: no se documentan GPUs dedicadas; la model card solo reporta Apple M4 Max (GPU WebGPU) y CPU XNNPACK a 12 hilos.
-- GPU consumer: no cabe en ninguna consumer GPU con menos de 67 GB de memoria; no se documenta ejecución en RTX 4090 ni similares.
-- Despliegue: runtime LiteRT-LM compilado desde fuente (commits `67f11e8` para litert-torch y `02d7e8d8` para LiteRT-LM). Las versiones 0.19.1 y 0.19.2 de PyPI no ejecutan estos archivos porque sus kernels `moe` rechazan SiLU; el soporte de SiLU está en los PRs abiertos de LiteRT #11192 y #11188. El comando GPU requiere `libLiteRtWebGpuAccelerator.dylib` en el mismo directorio.
-- Latencia y throughput: 707,93 tok/s prefill y 61,03 tok/s decode en GPU WebGPU; 134,31 tok/s prefill y 11,98 tok/s decode en CPU de 12 hilos con el archivo int8; 134,09 tok/s prefill y 9,72 tok/s decode en CPU con el archivo mixto.
-- Solo medido en escritorio Apple M4 Max (128 GB): no hay mediciones en Android (GPU ni CPU) ni en iOS/iPhone, y los archivos no caben en la memoria de un teléfono.
+
+- VRAM o memoria unificada: 67 GB de huella máxima en GPU (WebGPU) y 6,9 GB en CPU con el archivo int8; el archivo tiene 50,50 GB en disco.
+- GPU recomendadas: Apple M4 Max con 128 GB de memoria unificada (única plataforma con mediciones publicadas). No hay datos para A100, H100 ni RTX 4090.
+- GPU de consumo: el fabricante indica que el archivo está pensado para GPU o CPU de un Mac con 128 GB; no se reporta ejecución en RTX 4090 ni en GPUs de 24 GB.
+- Despliegue: runtime LiteRT-LM compilado desde fuente (main `02d7e8d8`); requiere `libLiteRtWebGpuAccelerator.dylib` en el mismo directorio para el backend GPU. Las versiones 0.19.1 y 0.19.2 de PyPI fallan porque sus kernels `moe` rechazan SiLU; las PR de LiteRT #11192 y #11188 incorporan SiLU.
+- Latencia y throughput: prefill 707,93 tok/s en GPU y 134,31 tok/s en CPU; decode 61,03 tok/s en GPU y 11,98 tok/s en CPU (Apple M4 Max, 12 hilos en CPU).
+- Restricciones operativas: una conversación por motor; las capas Kimi Delta Attention mantienen estado recurrente y hay que crear un motor nuevo por conversación (issue LiteRT-LM #3165).
 
 ## Comparativa con modelos similares
-No se proporcionan datos de otros modelos en la información disponible. Comparativa frente al modelo base original:
 
-| Modelo | Parámetros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| moonshotai/Kimi-Linear-48B-A3B-Instruct | 48B totales, 3B activos | Hasta 1M | MIT | Pesos originales (no especificado) |
-| litert-community/Kimi-Linear-48B-A3B-Instruct (esta conversión) | 48B totales, 3B activos | 4096 tokens | MIT | `.litertlm` int8, 50,50 GB y 55,29 GB |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kimi-Linear-48B-A3B-Instruct (LiteRT-LM, este repo) | 48B totales / ~3B activos | 4.096 en esta conversión | 61,03 tok/s decode en GPU M4 Max; 12/12 respuestas idénticas a Transformers | MIT | Hugging Face (litert-community) |
+| moonshotai/Kimi-Linear-48B-A3B-Instruct | 48B totales / ~3B activos | No disponible | No disponible | MIT (según license_link) | Hugging Face (moonshotai) |
+| Archivo mixed int8 retirado | 48B totales / ~3B activos | 4.096 | 9,72 tok/s decode en CPU | MIT | Historial del repo en Hugging Face |
 
-No hay modelos comparables adicionales documentados en la información disponible.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Contexto reducido a 4096 tokens en esta conversión, aunque el modelo base soporta hasta 1M.
-- Una conversación por motor: las capas Kimi Delta Attention llevan estado recurrente, por lo que hay que crear un nuevo motor para cada conversación (issue LiteRT-LM #3165).
-- Con el archivo CPU, si un mensaje falla por no caber en la ventana de contexto, todos los mensajes posteriores de esa conversación fallan (`Task failed with state: 7`); hay que empezar una conversación nueva en un motor nuevo.
-- Las versiones de LiteRT-LM publicadas en PyPI (0.19.1 y 0.19.2) no ejecutan estos archivos: los kernels `moe` rechazan la activación SiLU de los expertos; es necesario compilar desde fuente.
-- Para GPU WebGPU hace falta `libLiteRtWebGpuAccelerator.dylib` en el mismo directorio; sin él el comando falla con `Failed to run litert_lm: UNKNOWN: ERROR: [runtime/executor/llm_litert_compiled_model_executor_factory.cc:245]` (tras 17 segundos en la prueba).
-- Solo se ha medido en Apple M4 Max (128 GB); no hay mediciones en Android ni iOS y los archivos no caben en un móvil.
-- El modelo está declarado solo en inglés; calidad multilingüe no verificada.
-- Riesgo de alucinación y sesgos: no se documentan análisis específicos en la información disponible.
-- Licencia MIT declarada, pero con enlace a la licencia del modelo base (moonshotai/Kimi-Linear-48B-A3B-Instruct); conviene revisar los términos completos del modelo original antes de uso comercial.
+
+- El modelo solo está documentado para inglés; cualquier uso en otros idiomas no está validado.
+- La ventana de contexto de esta conversión está limitada a 4.096 tokens; no se ha publicado una variante con contexto mayor.
+- Riesgo de alucinación no cuantificado: no hay benchmarks de capacidad publicados y las pruebas de exactitud se limitan a 12 preguntas y una conversación de 3 turnos frente a Transformers.
+- Estado recurrente en Kimi Delta Attention: se necesita un motor nuevo por conversación; reutilizar el mismo motor puede mezclar estado entre conversaciones (issue #3165).
+- En el archivo `mixed_int8_cpu` (retirado), tras un mensaje que no cabe en la ventana, todos los mensajes posteriores de esa conversación fallaban; conviene iniciar una conversación nueva tras un error de contexto.
+- Runtime: las versiones 0.19.1 y 0.19.2 de LiteRT-LM no ejecutan el archivo; es imprescindible compilar desde fuente con las PR #11192 y #11188.
+- En el backend GPU, la ausencia de `libLiteRtWebGpuAccelerator.dylib` provoca un error `UNKNOWN` en `llm_litert_compiled_model_executor_factory.cc:245` tras unos 17 segundos en el equipo de referencia.
+- En CPU, LiteRT-LM redondea las entradas de las capas lineales int8 a int8 en tiempo de ejecución (XNNPACK qd8), lo que introduce una fuente adicional de cuantización.
+- Licencia MIT: permite uso comercial, pero se recomienda revisar la ficha del modelo original para condiciones adicionales.
+- Tamaño: el repositorio ocupa 105,8 GB y el archivo principal 50,50 GB, lo que requiere almacenamiento y ancho de banda considerables.
 
 ## Enlaces
-- Hugging Face (esta conversión): https://huggingface.co/litert-community/Kimi-Linear-48B-A3B-Instruct
+
+- Hugging Face: https://huggingface.co/litert-community/Kimi-Linear-48B-A3B-Instruct
 - Modelo base: https://huggingface.co/moonshotai/Kimi-Linear-48B-A3B-Instruct
-- Notas de conversión y rendimiento: https://huggingface.co/litert-community/Kimi-Linear-48B-A3B-Instruct/blob/main/DETAILS.md
-- Archivo int8: https://huggingface.co/litert-community/Kimi-Linear-48B-A3B-Instruct/blob/main/kimi_linear_48b_a3b_int8_ekv4096.litertlm
-- Paper: https://arxiv.org/abs/2510.26692
-- LiteRT pull request #11192: https://github.com/google-ai-edge/LiteRT/pull/11192
-- LiteRT pull request #11188: https://github.com/google-ai-edge/LiteRT/pull/11188
-- LiteRT-LM issue #3165: https://github.com/google-ai-edge/LiteRT-LM/issues/3165
+- Archivo principal: https://huggingface.co/litert-community/Kimi-Linear-48B-A3B-Instruct/blob/main/kimi_linear_48b_a3b_int8_ekv4096.litertlm
+- Notas de conversión: https://huggingface.co/litert-community/Kimi-Linear-48B-A3B-Instruct/blob/main/DETAILS.md
+- PR SiLU LiteRT #11192: https://github.com/google-ai-edge/LiteRT/pull/11192
+- PR SiLU LiteRT #11188: https://github.com/google-ai-edge/LiteRT/pull/11188
+- Issue LiteRT-LM #3165: https://github.com/google-ai-edge/LiteRT-LM/issues/3165
+- Paper referenciado (arXiv:2510.26692): https://arxiv.org/abs/2510.26692

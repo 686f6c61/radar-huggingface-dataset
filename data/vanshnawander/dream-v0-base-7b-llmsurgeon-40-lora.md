@@ -2,84 +2,107 @@
 
 ## Resumen
 
-Dream-v0-Base-7B-LLMSurgeon-40-LoRA es un adaptador LoRA secuencial publicado por el usuario vanshnawander sobre el checkpoint podado `vanshnawander/Dream-v0-Base-7B-LLMSurgeon-40`, que a su vez deriva del modelo de difusión para generación de texto Dream-v0-Base-7B. El adaptador se ha entrenado con particiones de entrenamiento en el orden WikiText-2 y después C4, y finalmente se ha fusionado en el checkpoint podado.
+Dream-v0-Base-7B-LLMSurgeon-40-LoRA es un adaptador LoRA entrenado de forma secuencial sobre el checkpoint podado `vanshnawander/Dream-v0-Base-7B-LLMSurgeon-40`, a su vez derivado del modelo de difusion para texto Dream-v0-Base-7B. El autor es `vanshnawander` y el repositorio se publica en Hugging Face con la libreria `transformers` mediante `trust_remote_code=True`. El entrenamiento del adaptador sigue el orden WikiText-2 y luego C4, y los factores LoRA se enmascaran para que las filas y columnas podadas permanezcan exactamente a cero, manteniendo la coherencia con el esquema de LoRA de LLM Surgeon.
 
-La particularidad técnica es que los factores LoRA se enmascararon para que las filas y columnas eliminadas por el podado de LLM Surgeon permanezcan exactamente a cero, de modo que la fusión no reactiva pesos que el proceso de pruning había descartado. El autor indica que la verificación de recarga y forward pass se superó.
+El modelo resuelve un problema muy concreto de investigacion: permitir la recuperacion o el ajuste fino de capacidad en un checkpoint al que se ha aplicado poda estructurada (LLM Surgeon) sin destruir la estructura dispersa resultante. Se trata de un artefacto experimental de investigacion sobre modelos de difusion para generacion de texto, no de un modelo generalista listo para produccion. El repositorio ocupa 15,4 GB e incluye tanto el adaptador final fusionado como adaptadores intermedios en la carpeta `adapters/`.
 
-El repositorio ocupa 15,4 GB y contiene pesos en safetensors con código personalizado, además de los adaptadores intermedios y finales bajo el directorio `adapters/`. No se publica licencia, idiomas soportados ni resultados de benchmarks en la información disponible. El recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir del nombre.
+La relevancia actual reside en que Dream-v0-Base-7B pertenece a la familia de modelos de difusion discreta para texto (alternativa a los transformers autorregresivos, en la linea de LLaDA), y este repositorio documenta un flujo reproducible de poda mas LoRA con evaluacion estructurada publicada en JSON. No obstante, la informacion disponible sobre licencia, idiomas y arquitectura interna es muy limitada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusión para generación de texto (Dream) con adaptador LoRA fusionado; requiere `trust_remote_code=True` para su carga en transformers |
-| Parametros totales | No disponible (el recuento de parámetros del repositorio no está verificado) |
-| Parametros activos | No aplica (no se describe como MoE) |
+| Arquitectura | Modelo de difusion para texto (familia Dream), con adaptador LoRA; detalles internos no disponibles |
+| Parametros totales | No disponible (el nombre indica 7B, dato no verificado) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo se publican pesos en safetensors; no se declaran variantes GGUF ni cuantizaciones) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponibles |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (con código personalizado, `custom_code`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Dream-v0-Base-7B, un modelo de difusión para generación de texto, sobre el cual se aplicó un proceso de podado estructurado mediante LLM Surgeon hasta el checkpoint `Dream-v0-Base-7B-LLMSurgeon-40`. Sobre ese checkpoint se entrenó un adaptador LoRA de forma secuencial: primero sobre WikiText-2 y después sobre C4.
+El modelo base pertenece a la familia Dream de modelos de difusion para generacion de texto, una aproximacion no autorregresiva en la que la secuencia se genera mediante un proceso de denoising iterativo. El checkpoint intermedio `Dream-v0-Base-7B-LLMSurgeon-40` ha sido sometido a poda estructurada con la tecnica LLM Surgeon, que elimina filas y columnas de los pesos manteniendo un patron de dispersia. Sobre ese checkpoint se entrena un adaptador LoRA de forma secuencial, primero con el split de entrenamiento de WikiText-2 y despues con C4.
 
-El adaptador final se ha fusionado en el checkpoint podado. Durante el entrenamiento, los factores LoRA se enmascararon para garantizar que las filas y columnas prunadas permanezcan exactamente a cero, igual que en el propio LoRA de LLM Surgeon; esta es la innovación técnica central del repositorio, ya que evita que la actualización LoRA reintroduzca capacidad en los componentes eliminados. Los adaptadores intermedios y finales se almacenan en `adapters/`, y los ajustes y revisiones de origen quedan registrados en `finetune_manifest.json`. No se documentan datos sobre número de tokens de entrenamiento, composición detallada del dataset ni uso de RLHF o DPO.
+Los factores LoRA se enmascaran de modo que las filas y columnas podadas quedan exactamente a cero, replicando el comportamiento del LoRA propio de LLM Surgeon. El adaptador final se fusiona en el checkpoint podado; los adaptadores intermedios y finales se conservan en `adapters/`. La configuracion de entrenamiento y las revisiones de codigo fuente se registran en `finetune_manifest.json`. El autor indica que la verificacion de recarga y forward pass fue satisfactoria. La evaluacion se realiza en BF16 con semilla 42, MC=128 y tamano de lote 32, en modo zero-shot salvo GSM8K/tinyGSM8k, que usan 5-shot integrado. HumanEval y tinyGSM8k generan 512 tokens con 512 pasos de denoising (en LLaDA se usa un unico bloque de 512 tokens).
 
 ## Capacidades
 
-- Generación de texto mediante muestreo por difusión, heredada del modelo Dream de base.
-- Carga y ejecución con `transformers.AutoModel.from_pretrained(repo_id, trust_remote_code=True)`.
-- Adaptación de dominio mediante LoRA sobre WikiText-2 y C4 (corpus de texto general en inglés).
-- Soporte de tool calling, function calling y modo de razonamiento: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles.
-- Capacidades de visión o audio: no disponibles.
-- No se declara ningún modo especial como thinking mode ni decodificación especulativa.
+- Generacion de texto mediante difusion discreta (denoising iterativo), no autorregresiva.
+- Evaluacion en tareas de comprension y sentido comun: ARC-Challenge, ARC-Easy, BoolQ, OpenBookQA, PIQA y WinoGrande.
+- Evaluacion en razonamiento matematico basico mediante tinyGSM8k en modo 5-shot.
+- Capacidad de evaluacion en generacion de codigo mediante HumanEval (512 tokens, 512 pasos de denoising).
+- Soporte de carga con `transformers.AutoModel.from_pretrained` usando `trust_remote_code=True`.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Evaluación de técnicas de podado de modelos de difusión para texto: el repositorio permite reproducir la combinación de LLM Surgeon y LoRA secuencial y comprobar si la fusión con enmascarado preserva exactamente los ceros estructurales del pruning.
-- Investigación en adaptación de dominio de modelos de difusión para lenguaje: el adaptador secuencial WikiText-2 → C4 sirve como punto de partida para estudiar el orden de los corpus en el ajuste fino y comparar adaptadores intermedios guardados en `adapters/`.
-- Experimentos de recuperación de capacidad tras pruning: al ser un LoRA fusionado sobre un checkpoint podado, permite medir cuánto rendimiento se recupera al reentrenar sólo los parámetros remanentes frente a reentrenar el modelo completo.
-- Reproducción de pipelines de fusión LoRA con máscaras: el enmascarado de filas y columnas prunadas es un caso práctico de utilidad para desarrolladores que construyen flujos de merge de adaptadores sobre modelos comprimidos.
-- Punto de partida para fine-tuning adicional en dominios específicos: el autor recomienda cargar el modelo con `trust_remote_code=True` y los benchmarks se publican por separado, por lo que el uso típico es como base para evaluación comparativa propia.
-- Integración en pruebas de regresión de pipelines de compresión: la verificación de recarga y forward pass superada por el autor facilita usarlo como referencia en tests de integración de herramientas de seguridad de modelos (LLM Surgeon).
+- Investigacion sobre poda y recuperacion de capacidad: el repositorio sirve para reproducir experimentos de LLM Surgeon seguidos de ajuste LoRA enmascarado, comparando el rendimiento antes y despues de la poda mediante los JSON de evaluacion publicados.
+- Estudio de modelos de difusion para texto: permite analizar el comportamiento de Dream-v0-Base-7B en tareas de comprension (ARC, BoolQ, PIQA) y comparar su perfil de rendimiento con modelos autorregresivos de tamano similar.
+- Evaluacion de tecnicas de adaptacion eficiente: los adaptadores intermedios en `adapters/` permiten estudiar el efecto del entrenamiento secuencial WikiText-2 a C4 sobre un checkpoint podado.
+- Banco de pruebas de generacion no autorregresiva: util para medir perplexity en C4 (30,42) y WikiText-2 (17,31) y analizar la calidad del denoising con distintos numeros de pasos.
+- Analisis de dispersia estructural: el enmascaramiento de factores LoRA para preservar ceros en filas y columnas podadas es un caso de estudio para tecnicas de compresion que combinan poda y adaptadores de bajo rango.
+- Docencia e investigacion academica: como ejemplo reproducible de flujo completo (poda, LoRA, evaluacion estructurada con procedencia de pesos fijada por revision) para cursos de eficiencia en LLM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica que las puntuaciones de benchmark se publican por separado.
+Resultados publicados por el autor (BF16, semilla 42, MC=128, batch 32; zero-shot salvo tinyGSM8k en 5-shot; HumanEval y tinyGSM8k con 512 tokens y 512 pasos de denoising):
+
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| ppl:c4 | perplexity | 30,416403 |
+| ppl:wikitext2 | perplexity | 17,312816 |
+| arc_challenge | acc | 0,342150 |
+| arc_challenge | acc_norm | 0,383106 |
+| arc_easy | acc | 0,628788 |
+| arc_easy | acc_norm | 0,626684 |
+| boolq | acc | 0,652905 |
+| openbookqa | acc | 0,230000 |
+| openbookqa | acc_norm | 0,316000 |
+| piqa | acc | 0,637650 |
+| piqa | acc_norm | 0,633841 |
+| tinyGSM8k | exact_match (strict) | 0,033586 |
+| tinyGSM8k | exact_match (flexible) | 0,054078 |
+| winogrande | acc | 0,571429 |
+
+El autor indica que los benchmarks ausentes estan pendientes, no que valgan cero. No se proporcionan resultados de HumanEval en la informacion disponible, pese a que la configuracion de evaluacion lo menciona.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 15,4 GB en safetensors, pero no se especifican pesos cuantizados ni se confirma el número real de parámetros tras el podado, por lo que no debe asumirse un requisito exacto.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: no disponible; no se puede confirmar sin conocer la cuantización y el tamaño final tras el pruning.
-- Opciones de despliegue: carga mediante `transformers` con `trust_remote_code=True`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma verificada. El nombre del modelo sugiere 7B parametros, pero el autor advierte que el recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: carga mediante `transformers.AutoModel.from_pretrained(repo_id, trust_remote_code=True)`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Cabe senalar que la generacion por difusion con 512 pasos de denoising (como en la evaluacion de HumanEval y tinyGSM8k) implica un coste computacional muy superior al de una decodificacion autorregresiva equivalente, aunque no se publican cifras concretas.
+- Tamano del repositorio: 15,4 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Dream-v0-Base-7B-LLMSurgeon-40-LoRA (este) | No disponible (recuento sin verificar) | No disponible | No disponible (benchmarks publicados aparte) | No disponible | Hugging Face, 0 descargas, 0 likes |
-| Dream-v0-Base-7B-LLMSurgeon-40 | No disponible | No disponible | No disponible | No disponible | Hugging Face (checkpoint base) |
-| Dream-v0-Base-7B | No disponible en la información proporcionada | No disponible | No disponible | No disponible | No disponible en la información proporcionada |
+| Dream-v0-Base-7B-LLMSurgeon-40-LoRA | No disponible (nombre indica 7B) | No disponible | Difusion + poda LLM Surgeon + LoRA | No disponible | Hugging Face, 163 descargas |
+| LLaDA | No disponible en la informacion | No disponible | Difusion para texto | No disponible | Mencionado en la model card |
+| Dream-v0-Base-7B (base) | No disponible | No disponible | Difusion para texto | No disponible | Referenciado como base |
 
-No se dispone de datos suficientes para una comparativa numérica con alternativas de la misma categoría (modelos de difusión para texto del orden de 7B, como Diffusion-LM o Plaid, o variantes de Dream publicadas por otros autores); no disponible.
+No se dispone de datos comparativos de rendimiento frente a LLaDA ni frente al modelo base sin podar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: el uso comercial queda sin autorización explícita y debe consultarse con el autor.
-- Recuento de parámetros no verificado: no debe deducirse el tamaño efectivo del modelo ni los requisitos de VRAM a partir del nombre ni del tamaño del repositorio.
-- Requiere código personalizado (`trust_remote_code=True`), lo que implica ejecutar código no auditado en el entorno de inferencia.
-- El podado con LLM Surgeon puede degradar la calidad del modelo base, y el adaptador LoRA enmascarado sólo recupera capacidad en los componentes remanentes.
-- Entrenado secuencialmente sobre WikiText-2 y C4, corpus principalmente en inglés, lo que puede introducir sesgos de dominio y de idioma; los idiomas soportados no están declarados.
-- No se han publicado benchmarks, por lo que el rendimiento real en tareas estándar (MMLU, HumanEval, GSM8K) no es comprobable.
-- El repositorio no registra descargas ni likes, y los metadatos están incompletos (pipeline, idiomas y licencia ausentes), lo que reduce su fiabilidad para producción.
-- Riesgo de alucinación y sesgos heredados del modelo Dream-v0-Base-7B original: no documentados en esta información.
+- Licencia no disponible: no puede confirmarse el uso comercial ni las condiciones de redistribucion.
+- Modelo de investigacion experimental sobre un checkpoint podado; los resultados (por ejemplo, tinyGSM8k con exact_match estricto de 0,0336 y openbookqa acc de 0,23) son bajos y no aptos para tareas de produccion exigentes.
+- El recuento de parametros no esta verificado; no deben inferirse requisitos de memoria a partir del nombre "7B".
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del repositorio; debe revisarse antes de usarlo en entornos de produccion.
+- Idiomas soportados no documentados; no hay garantia de rendimiento en castellano ni en otros idiomas distintos del ingles de los benchmarks.
+- Riesgo de alucinacion no cuantificado; al ser un modelo de difusion para texto, la generacion con pocos pasos de denoising puede degradar la coherencia.
+- Los benchmarks pendientes no equivalen a cero, pero tampoco hay resultados publicados de HumanEval.
+- El coste de inferencia con muchos pasos de denoising (512 pasos en la configuracion de evaluacion) puede ser prohibitivo en comparacion con modelos autorregresivos.
 
 ## Enlaces
 
-- [Hugging Face: vanshnawander/Dream-v0-Base-7B-LLMSurgeon-40-LoRA](https://huggingface.co/vanshnawander/Dream-v0-Base-7B-LLMSurgeon-40-LoRA)
-- [Hugging Face: vanshnawander/Dream-v0-Base-7B-LLMSurgeon-40 (checkpoint base)](https://huggingface.co/vanshnawander/Dream-v0-Base-7B-LLMSurgeon-40)
+- Hugging Face: https://huggingface.co/vanshnawander/Dream-v0-Base-7B-LLMSurgeon-40-LoRA
+- Modelo base de poda: https://huggingface.co/vanshnawander/Dream-v0-Base-7B-LLMSurgeon-40
+- Resultados de evaluacion (JSON): disponibles en la carpeta `eval/` del repositorio (por ejemplo, `eval/81ff6677d486596922d02ae14defa28743120b66/fcd7a3a2c0cc/ppl_c4.json`).
+- Configuracion de entrenamiento: `finetune_manifest.json` en el repositorio.
+- Adaptadores intermedios y finales: carpeta `adapters/` del repositorio.

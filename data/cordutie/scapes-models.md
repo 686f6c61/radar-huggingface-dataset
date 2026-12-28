@@ -1,77 +1,78 @@
 # cordutie/SCAPES-models
 
 ## Resumen
+SCAPES-models es un repositorio de Hugging Face publicado por el usuario cordutie que agrupa seis modelos de generacion de audio basados en flow matching, disenados para producir "atomos" de audio condicionados por embeddings semanticos CLAP. El proyecto SCAPES se orienta a la sintesis de paisajes sonoros y texturas ambientales, no a voz ni a musica convencional.
 
-SCAPES-models es un repositorio publicado en Hugging Face por el usuario cordutie bajo licencia MIT. El repositorio, de 2,7 GB, no incluye una model card descriptiva: el README se limita a declarar la licencia MIT, sin especificar arquitectura, tamano, contexto, datos de entrenamiento ni capacidades. Tampoco consta pipeline asignado, idiomas soportados ni resultados de evaluacion.
+Los modelos se organizan en tres familias de datos (`microtex`, con 16 texturas ambientales; `objets_sonores`, con 17 texturas electroacusticas; y `glitchi`, con 21 sonidos glitch, granulares y sinteticos), y cada familia se ofrece con dos representaciones de audio: `music2latent` (mas rapida y ligera) y `spectrostream` (mayor calidad, mas pesada). Todos comparten una configuracion `small_10hz_500ms`: modelo de flujo pequeno, condicionamiento semantico a 10 Hz y 0,5 s de pasado atendido.
 
-Por el nombre ("SCAPES-models", en plural) y el tamano del repositorio, es plausible que se trate de un contenedor con varios conjuntos de pesos o variantes de un modelo, pero esta circunstancia no puede confirmarse con la informacion disponible. El repositorio no registra descargas ni interacciones en el momento de la consulta.
-
-Su relevancia actual es limitada para produccion: sin documentacion tecnica, sin benchmarks y sin model card, no es posible verificar el comportamiento del modelo ni evaluar riesgos. Se recomienda tratarlo como un artefacto experimental y auditar los pesos antes de cualquier uso.
+Su relevancia radica en que proporciona pesos listos para usar en herramientas del mismo autor (SCAPES studio para generacion en tiempo real y offline, y un Space de demostracion), con licencia MIT y un peso total de repositorio de 1,2 GB. No se han publicado parametros exactos, contexto ni idiomas soportados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | Flow matching sobre transformer de flujo (flow transformer) con condicionamiento semantico CLAP a 10 Hz |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no disponible (no es MoE segun la informacion) |
+| Longitud de contexto | no disponible; memoria de pasado atendida de 0,5 s |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | no disponible (modelo de audio, no de texto) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio ocupa 2,7 GB; no se detalla el formato) |
+| Formato de pesos | checkpoints PyTorch (`.pt`), `atlas.npz`, `inference.gin` y latents en `.pt` |
 
 ## Arquitectura y entrenamiento
+SCAPES genera atomos de audio mediante flow matching condicionado por embeddings semanticos CLAP. Cada carpeta contiene un `best_flow_model.pt` (transformer de flujo seleccionado por mejor perdida de validacion), un `best_local_encoder.pt` que codifica los atomos pasados, un `inference.gin` con la configuracion de entrenamiento y `latent_stats.pt` para normalizacion de latentes. El modelo trabaja a 10 Hz de condicionamiento semantico y atiende 0,5 s de pasado.
 
-No se ha publicado informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el numero de parametros, la composicion del dataset de entrenamiento, el volumen de tokens procesados ni la existencia de fases de alineacion como RLHF o DPO. La model card unicamente contiene la declaracion de licencia MIT.
-
-Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. Cualquier afirmacion sobre estos aspectos seria especulativa.
+Cada modelo se entrena exclusivamente con su propio dataset, de modo que solo produce sonidos de esa familia. La representacion generada depende del codec elegido: `music2latent` es mas rapido y ligero, mientras que `spectrostream` ofrece mayor calidad a mayor coste. Ademas, cada carpeta incluye un `decoder.pt`, un decoder surrogate causal que aproxima el decoder del codec para el modo rapido; el modo HQ del studio emplea el decoder real del codec. No se han publicado datos sobre numero de tokens, composicion del dataset ni si se uso RLHF o DPO.
 
 ## Capacidades
-
-- No se documentan capacidades especificas en la informacion disponible.
-- No consta soporte de tool calling ni function calling.
-- No consta soporte para flujos de agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se indica si dispone de modo de razonamiento, vision o audio.
-- El unico dato funcional verificable es la licencia MIT y el tamano del repositorio (2,7 GB).
+- Generacion de audio ambiental y texturas: applause, lluvia, rio, bosque, helicoptero, tormenta, viento (`microtex`); drones, sonidos granulares, resonantes y estaticos (`objets_sonores`); glitches digitales, sonidos alienigenas y granos ambientales (`glitchi`).
+- Condicionamiento semantico mediante embeddings CLAP, lo que permite controlar el contenido generado a partir de representaciones semantico-auditivas.
+- Generacion en tiempo real (modo Live del SCAPES studio) y generacion offline con partitura (modo Score).
+- Mapa 2D del dataset (`atlas.npz`) para colocar y controlar fuentes en el studio.
+- Reproduccion de ejemplos de audio del dataset mediante los snippets mp3 incluidos.
+- Decodificacion rapida mediante el decoder surrogate causal, o decodificacion de alta calidad con el decoder real del codec.
+- No dispone de tool calling, agentes, capacidades multilingues de texto ni vision.
 
 ## Casos de uso
-
-- Evaluacion interna de artefactos: el repositorio puede descargarse y auditarse en un entorno aislado para determinar que contiene antes de plantear cualquier uso.
-- Investigacion sobre publicacion de modelos: sirve como ejemplo de repositorio sin model card y de los riesgos que ello implica para la reproducibilidad.
-- Pruebas de carga en pipelines de MLOps: si los pesos resultan ser un modelo funcional, podrian integrarse en un pipeline de pruebas para validar el proceso de despliegue, aunque sin garantias de calidad.
-- Docencia sobre licencias abiertas: util para ilustrar el uso de la licencia MIT en publicaciones de modelos y sus implicaciones.
-- Analisis forense de pesos: inspeccion de tensores y configuracion para identificar arquitectura y procedencia.
-- No se recomienda su uso en atencion al cliente, generacion de codigo en produccion, analisis documental ni ninguna aplicacion finalista, dada la ausencia total de documentacion y evaluacion.
+- Diseno de paisajes sonoros interactivos: el modelo genera capas ambientales (lluvia, bosque, viento) condicionadas por CLAP a 10 Hz, adecuado para instalaciones, videojuegos o entornos inmersivos que necesitan respuestas sonoras en tiempo real.
+- Sonido ambientacion para produccion audiovisual: con los modelos `microtex` o `objets_sonores` se pueden sintetizar colchones de textura con el decoder real (modo HQ) para escenas que requieren alta fidelidad.
+- Prototipado rapido de efectos de friccion o diseno sonoro digital: la familia `glitchi` genera glitches, granos y sonidos sinteticos utiles en postproduccion y experimentacion sonora.
+- Instalaciones artisticas electroacusticas: `objets_sonores` produce drones y resonancias, apropiadas para obras de arte sonoro o performances generativas.
+- Investigacion sobre generacion condicionada por CLAP: el repo incluye checkpoints, encoder, configuracion y estadisticas de latentes, lo que facilita reproducir y evaluar el enfoque de flow matching aplicado a audio.
+- Aplicaciones en tiempo real con restricciones de computo: los modelos `music2latent` combinados con el decoder surrogate ofrecen una ruta mas ligera para entornos con GPU limitada.
+- Demos y prototipos web: el Space oficial descarga directamente estos modelos, por lo que pueden reutilizarse para construir aplicaciones que generen sonidos de forma interactiva.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; depende de la arquitectura y del numero de parametros, que no se han publicado.
+- VRAM estimada para inferencia: no disponible de forma explicita; cada carpeta declara tamano en `model.txt`, no accesible en esta informacion. El repositorio completo ocupa 1,2 GB para seis modelos, lo que sugiere pesos pequenos por carpeta, pero no se confirma.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin conocer el tamano del modelo. El repositorio de 2,7 GB sugiere pesos de un orden de magnitud de miles de millones de parametros en precision reducida, pero es una inferencia no confirmada.
-- Opciones de despliegue: no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni otras herramientas. La ausencia de configuracion publicada impide confirmar que los pesos sean cargables por frameworks estandar.
-- Latencia y throughput: no disponibles.
+- Cabe en GPU de consumo: no disponible de forma explicita; por el tamano del repositorio es plausible, pero no se confirma.
+- Opciones de despliegue: SCAPES v0.6.0 (libreria Python `scapes`), SCAPES studio (modos Live y Score) y el Space de demostracion `cordutie/SCAPES-demo`. El ejemplo de model card usa `device="cuda"`.
+- Latencia y throughput estimados: no disponible. La model card menciona ejecucion en tiempo real en el studio, pero no aporta cifras.
 
 ## Comparativa con modelos similares
+No se dispone de datos de parametros, contexto ni rendimiento de los modelos comparables en la informacion proporcionada; las cifras de SCAPES tampoco se han publicado, por lo que la comparacion numerica no es posible.
 
-No disponible. No es posible identificar modelos comparables sin conocer la categoria, el tamano ni la tarea del modelo.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SCAPES-models | no disponible | no disponible (0,5 s de pasado) | no disponible | MIT | Hugging Face, codigo en GitHub |
+| Alternativas de audio generativo por flow matching | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Ausencia de model card: no hay informacion sobre arquitectura, entrenamiento, datos ni evaluacion, lo que impide valorar sesgos y calidad.
-- Riesgo de alucinacion: no evaluable; sin benchmarks ni pruebas no puede acotarse.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto e idioma: no documentadas.
-- Licencia MIT: permite uso comercial y modificacion, pero la licencia no certifica la calidad ni la legalidad de los datos de entrenamiento, que se desconocen.
-- Procedencia incierta: el nombre del repositorio y la falta de documentacion no permiten descartar que contenga pesos derivados de otro modelo con condiciones adicionales.
-- Recomendacion: auditar los pesos y la configuracion antes de cualquier uso en produccion; no desplegar en entornos con datos sensibles sin una evaluacion previa.
+- Cada modelo se entrena solo con su dataset: no generalizara a familias de sonidos distintas de las 16, 17 o 21 categorias de su corpus.
+- El decoder surrogate del modo rapido es una aproximacion del decoder del codec; para maxima fidelidad debe usarse el modo HQ con el decoder real.
+- Dependencia estricta de version: los modelos requieren SCAPES v0.6.0; otra version puede no cargarlos.
+- No se han publicado sesgos, tasas de alucinacion ni evaluaciones objetivas.
+- No se informa de cuantizaciones disponibles ni de idiomas, lo que limita el despliegue en entornos con cuantizacion estandar (GGUF, ONNX, etc.).
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema muy pequeno y poca validacion externa.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantias ni soporte.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/cordutie/SCAPES-models
-- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion disponible.
+- Proyecto SCAPES (codigo): https://github.com/cordutie/SCAPES
+- SCAPES studio: https://github.com/cordutie/SCAPES-studio
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/cordutie/SCAPES-demo
+- Instalacion del paquete (version fijada): `pip install "scapes @ git+https://github.com/cordutie/SCAPES.git@v0.6.0"`

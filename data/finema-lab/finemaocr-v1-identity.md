@@ -2,94 +2,86 @@
 
 ## Resumen
 
-FinemaOCR-ID-V1 es un sistema OCR de documentos de identidad desarrollado por finema-lab, orientado especificamente a la lectura de campos del DNI tailandes (anverso) y de la pagina de datos biometricos de pasaportes ICAO TD3. Se distribuye como dos modelos ONNX independientes: un detector de campos basado en YOLO26s (10,0 M de parametros, 38 MB, 22 clases, entrada de hasta 1024 px) y un reconocedor de lineas de texto finema-ocr-v10.4 con decodificacion CTC sobre un alfabeto de 530 caracteres (1,73 M de parametros, 7 MB).
+FinemaOCR-V1-Identity es un pipeline de OCR especializado en documentos de identidad desarrollado por finema-lab. Lee campos concretos de documentos tailandeses: el anverso de la tarjeta nacional de identidad de Tailandia y la pagina de datos personales de un pasaporte (formato ICAO TD3), devolviendo cada campo detectado con su caja delimitadora, el texto reconocido y una confianza tanto de deteccion como de reconocimiento.
 
-El modelo resuelve el problema de extraer campos estructurados (numero de documento, nombres, fechas, direccion, MRZ) con bounding box, confianza de deteccion, texto y confianza de reconocimiento en un unico pipeline ejecutable solo con ONNX Runtime, OpenCV y NumPy. Ademas incluye post-procesado de MRZ con validacion de digitos de control ICAO, lo que reduce errores tipicos de OCR en cadenas de relleno (`<`) y confundibles entre letras y digitos.
+El sistema se compone de tres modelos ONNX encadenados: un localizador basado en YOLO26s-pose (10,6 M de parametros) que detecta el documento, su tipo y sus cuatro esquinas; un detector de campos basado en YOLO26s (10,0 M de parametros, 22 clases) que localiza cada campo; y un reconocedor de texto CTC (1,73 M de parametros, 530 caracteres) que transcribe el contenido. El pipeline completo se ejecuta en CPU con ONNX Runtime, OpenCV y NumPy, sin necesidad de GPU ni acceso a red.
 
-Es relevante para荷载 procesos de verificacion de identidad (KYC) y document AI en entornos tailandeses, donde la infraestructura CPU-only es frecuente: el pipeline completo pesa unos 45 MB de pesos y no requiere GPU. La licencia es AGPL-3.0 combinada con la Finema Model License, por lo que el uso comercial requiere revision legal.
+Es relevante porque aborda un caso de uso muy concreto del sector fintech y KYC en un idioma poco cubierto como el tailandes, con un flujo completo que incluye rectificacion de pagina por perspectiva y validacion de digitos de control MRZ segun el estandar ICAO. El modelo se entreno exclusivamente con documentos sinteticos, lo que evita problemas de privacidad en la generacion de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de dos modelos ONNX: detector YOLO26s + reconocedor CTC de lineas (finema-ocr-v10.4) |
-| Parametros totales | 11,73 M (10,0 M detector + 1,73 M reconocedor) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | No disponible (pesos ONNX en precision original) |
+| Arquitectura | Pipeline de tres etapas: localizador YOLO26s-pose + detector YOLO26s + reconocedor CTC (finema-ocr-v10.4) |
+| Parametros totales | 22,33 M (10,6 M localizador + 10,0 M detector + 1,73 M reconocedor) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de vision por objeto y reconocimiento, no texto generativo) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Tailandes (th), ingles (en), digitos |
-| Licencia | AGPL-3.0 + Finema Model License (agpl-3.0-and-finema-model-license) |
-| Formato de pesos | ONNX (detector.onnx, recognizer.onnx); tambien detector.pt en PyTorch |
-| Tarea | Deteccion de objetos / extraccion de campos OCR |
-| Documentos soportados | DNI tailandes (anverso), pasaporte pagina biodata (ICAO TD3) |
-| Clases detectadas | 22 tipos de campo |
-| Entrada del detector | Lado largo escalado a 1024 px, padding a multiplo de 32 |
-| Entrada del reconocedor | 48 px de alto, fondo aplanado |
-| Runtime | ONNX Runtime (CPU o GPU), OpenCV, NumPy |
-| Tamano del repositorio | 0,1 GB |
+| Licencia | agpl-3.0-and-finema-model-license (AGPL-3.0 combinada con licencia propia de Finema) |
+| Formato de pesos | ONNX (locator.onnx 39 MB, detector.onnx 38 MB, recognizer.onnx 7 MB) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline encadena dos etapas. La primera es un detector YOLO26s entrenado por Finema bajo el nombre interno `finema-ocr-id-v0.1`, que puntua cada anchor para 22 clases de campo y aplica supresion de no maximos por clase con IoU 0,5 y umbral de confianza configurable (`detector.conf`, 0,25 por defecto). La segunda es el reconocedor de lineas finema-ocr-v10.4, reutilizado sin modificaciones, que procesa cada recorte (con 5 px de margen) a 48 px de alto y aplica decodificacion CTC voraz sobre 530 caracteres.
+El pipeline ejecuta tres etapas secuenciales sobre cada imagen. La primera, `locator.onnx`, es un YOLO26s-pose de 10,6 M de parametros con entrada de 768 px que detecta el documento, clasifica su tipo (`thai_id_front`, `passport_biodata` o `thai_id_back`) y localiza las cuatro esquinas para aplicar una transformacion de perspectiva y rectificar la pagina a un tamano fijo. Si las esquinas no superan el umbral de confianza (`corner_conf` 0,5), el sistema lectura la imagen completa sin rectificar. La segunda etapa, `detector.onnx`, es un YOLO26s de 10,0 M de parametros con entrada de 1024 px que detecta 22 clases de campos sobre la pagina rectificada. La tercera etapa, `recognizer.onnx`, es un modelo CTC de 1,73 M de parametros con vocabulario de 530 caracteres que transcribe cada caja detectada.
 
-Sobre los recortes del pasaporte, el modulo `mrz.py` implementa post-procesado especifico de MRZ TD3: elimina espacios, normaliza glifos confundibles junto a `<`, fuerza a relleno todo lo que sigue a un triple `<` en la linea 1, convierte posiciones de digitos en la linea 2 (O→0, I→1, S→5) y valida los digitos de control ICAO del numero de documento, fecha de nacimiento, fecha de caducidad, numero personal y control compuesto. Si un campo falla, el modulo intenta intercambios de caracteres confundibles hasta que el digito de control pasa.
-
-No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO (no aplica a este tipo de modelo). El autor indica que la salida del pipeline ONNX coincide con la de los pesos PyTorch (`detector.pt`) ejecutados con Ultralytics, verificado sobre las imagenes reales de la seccion de evaluacion.
+El entrenamiento se realizo exclusivamente con documentos sinteticos, sin tarjetas de identidad reales, pasaportes ni fotos de rostros. La version 1 del detector de campos (finema-ocr-id-v0.2) se reentreno con datos sinteticos mas dificiles: encuadres de foto de movil, tarjetas desgastadas y descoloridas, reflejos de holograma, codigos de barras, contactos de chip, sellos y firmas, la regla de altura detras de la foto del DNI, el retrato fantasma en pasaportes y resoluciones mas bajas. Los detalles de RLHF, DPO u otros datos de entrenamiento no estan disponibles.
 
 ## Capacidades
 
-- Deteccion y extraccion de 22 tipos de campo en DNI tailandes (anverso) y pagina biodata de pasaporte ICAO TD3.
-- Salida estructurada por campo: identificador de campo, confianza de deteccion, bounding box `[x0, y0, x1, y1]`, texto reconocido y confianza de texto (probabilidad media de caracteres).
-- Agrupacion de campos que ocupan varias cajas (lineas de direccion, autoridad emisora en dos lineas), unidas de arriba a abajo en el diccionario `values`.
-- Identificacion automatica del tipo de documento (`thai_id_front`, `passport_biodata` o `unknown`).
-- Limpieza y validacion de MRZ en pasaportes: dos lineas de 44 caracteres, campos parseados, resultado de cada digito de control y flag `valid` global.
-- Ejecucion en CPU con ONNX Runtime, sin dependencia de GPU.
-- Interfaz Python (`FinemaOCRID`) y linea de comandos (`python inference.py card.jpg passport.jpg`).
-- No dispone de tool calling, modo thinking, vision generativa ni capacidades de agente: es un modelo discriminativo de deteccion y OCR.
+- Deteccion y clasificacion del tipo de documento: anverso de DNI tailandes, pagina biodata de pasaporte o reverso de DNI (reconocido pero no leido).
+- Localizacion de las cuatro esquinas del documento y rectificacion de perspectiva para normalizar imagenes inclinadas, pequenas o sobre fondos complejos.
+- Deteccion de 22 clases de campos con caja delimitadora y confianza individual.
+- Reconocimiento de texto en tailandes, ingles y digitos mediante CTC.
+- Extraccion de campos especificos: numero de identidad ciudadana, nombre completo en tailandes, nombre y apellidos en ingles, fechas de nacimiento (en tailandes e ingles), direccion en dos lineas, numero de pasaporte, nacionalidad, sexo, tipo de documento, codigo de pais y autoridad emisora.
+- Limpieza y validacion de las dos lineas MRZ (2 x 44 caracteres) de pasaportes, comprobando cada digito de control ICAO y devolviendo un indicador `valid` global.
+- Union automatica de campos que abarcan varias cajas (lineas de direccion, autoridad emisora en dos lineas).
+- Ejecucion en CPU sin GPU ni acceso a red; opcion de aceleracion CUDA con onnxruntime-gpu.
 
 ## Casos de uso
 
-- Onboarding KYC en banca y fintech tailandesas: el pipeline lee el DNI tailandes y devuelve `citizen_id`, nombres en tailandes e ingles, fechas de nacimiento y caducidad y direccion, con confianza por campo para decidir que registros requieren revision manual.
-- Verificacion de pasaportes en frontera o check-in: la validacion de digitos de control ICAO sobre la MRZ permite descartar lecturas corruptas antes de comparar con la base de datos de viajeros, lo que reduce falsos positivos en la comparacion de nombres.
-- Digitalizacion de archivos de identidad en back office: procesamiento por lotes en CPU sobre escaneos almacenados, con salida JSON por imagen via CLI para indexar en un sistema documental.
-- Automatizacion de formularios de alta de clientes: el diccionario `values` se mapea directamente a los campos del CRM (por ejemplo, `given_name_en` cubre titulo y nombre en el DNI tailandes; `full_name_th` cubre titulo, nombre y apellido).
-- Control de acceso fisico: lectura de DNI o pasaporte en mostrador con un equipo sin GPU, usando ONNX Runtime en CPU y un tiempo de procesamiento bajo gracias al tamano reducido de los modelos (45 MB en pesos).
-- Auditoria y trazabilidad de lecturas: las bounding boxes y las confianzas por campo permiten reconstruir que region de la imagen genero cada valor, util en reclamaciones o revisiones de cumplimiento.
-- Extraccion de datos de pasaportes para agencias de viaje: parseo estructurado de la MRZ (pais, numero de pasaporte, fecha de nacimiento, sexo, fecha de caducidad) sin necesidad de un OCR generico adicional.
+- Onboarding KYC en aplicaciones fintech: el pipeline extrae automaticamente los campos del DNI tailandes o del pasaporte durante el registro de un usuario, con validacion MRZ integrada que permite confirmar la autenticidad basica del documento antes de enviarlo a verificacion humana.
+- Verificacion de identidad en Mostrador bancario: la rectificacion de perspectiva permite leer tarjetas fotografiadas en movil, inclinadas o sobre mesas desordenadas, lo que reduce la tasa de rechazo en capturas de baja calidad.
+- Digitalizacion de archivos de RRHH y expedientes: procesamiento por lotes de fotos o escaneos de documentos de identidad para extraer nombre, fecha de nacimiento y direccion a bases de datos estructuradas.
+- Pasarelas de viaje y aerolineas: extraccion de los campos del pasaporte y validacion de la MRZ para precargar datos de viajeros en sistemas de reserva sin intervencion manual.
+- Integracion en flujos de eKYC con verificacion facial: la salida por campo con cajas delimitadoras y confianzas permite pasar los datos estructurados a un motor de comparacion facial o de liveness en un pipeline multimodal.
+- Automatizacion de procesos de registro en seguros: extraccion de direccion y datos personales del DNI para poblar formularios de contratacion en un entorno de oficina con CPU, sin infraestructura GPU.
+- Auditoria y revision de documentos: la salida incluye caja y confianza de cada campo, lo que facilita la revision manual selectiva de los campos con confianza baja.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona una evaluacion sobre imagenes reales para verificar la equivalencia entre el pipeline ONNX y los pesos PyTorch con Ultralytics, pero no se proporcionan metricas numericas (mAP, precision, recall ni tasas de error de caracteres).
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica unicamente que en las imagenes reales de prueba todas las clases de campo visibles se detectan con confianza entre 0,86 y 0,97 (frente a 0,34-0,94 en la primera version, que ademas presentaba un fallo y una caja falsa).
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible de forma explicita; los pesos suman unos 45 MB (38 MB detector + 7 MB reconocedor), por lo que el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; al ejecutarse con ONNX Runtime, es compatible con CPU y con GPU via los execution providers de ONNX Runtime.
-- GPU consumer: si, cualquier GPU con soporte de ONNX Runtime CUDA; el modelo no impone requisitos de VRAM relevantes.
-- Despliegue: ONNX Runtime (CPU o GPU), con OpenCV y NumPy como dependencias; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: no disponibles en la informacion proporcionada. El coste dominante es el detector a 1024 px y el reconocedor sobre los recortes de cada campo.
+- VRAM estimada para inferencia: no disponible. El modelo se ejecuta en CPU por defecto; el peso total de los tres modelos ONNX es de aproximadamente 84 MB en disco (repositorio de 0,2 GB).
+- GPU recomendadas: no disponible. La model card menciona soporte opcional de CUDA con onnxruntime-gpu, sin especificar modelos de GPU.
+- Caben en GPU consumer y en CPU: si, el pipeline esta disenado para CPU con ONNX Runtime, OpenCV y NumPy.
+- Opciones de despliegue: ONNX Runtime (CPU o CUDA), con script de inferencia propio (`inference.py`) incluido en el repositorio. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo ONNX de vision).
+- Latencia y throughput estimados: aproximadamente 0,3 a 0,5 s por imagen en una CPU de portatil Apple M-series con ONNX Runtime CPU.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de benchmarks ni de modelos comparables en la informacion disponible. Como referencia estructural, la categoria de OCR de documentos de identidad suele resolverse con pipelines especializados (detector de campos + reconocedor de lineas) similares a este; no obstante, no se dispone de cifras que permitan comparar FinemaOCR-ID-V1 con alternativas concretas.
+| Modelo | Parametros | Tipo | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| FinemaOCR-V1-Identity | 22,33 M (3 modelos ONNX) | OCR de documentos de identidad | No aplica | th, en | AGPL-3.0 + licencia Finema | Hugging Face |
+| FinemaOCR-V1-Pro-Identity | No disponible | OCR de documentos de identidad (variante con los mismos detectores) | No aplica | No disponible | No disponible | Hugging Face |
+| Otros modelos de OCR de documentos de identidad | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| FinemaOCR-ID-V1 | 11,73 M (10,0 M + 1,73 M) | No aplica (modelo de vision) | No disponible | AGPL-3.0 + Finema Model License | ONNX en Hugging Face |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+La unica alternativa documentada en la model card es FinemaOCR-V1-Pro-Identity, una variante del mismo pipeline con los mismos detectores y mayor precision y tamano, cuyos detalles especificos no estan disponibles en la informacion proporcionada. No se han identificado otros modelos comparables en los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Cobertura documental restringida: solo DNI tailandes por el anverso y pasaporte ICAO TD3. El reverso del DNI tailandes no esta soportado, y la clase `laser_id` nunca se predice porque corresponde al reverso.
-- La reparacion por digitos de control de la MRZ solo puede corregir un caracter erroneo por campo y solo en la linea 2; si el reconocedor inserta o elimina un caracter, las posiciones se desplazan y las comprobaciones devuelven `false`.
-- El umbral de deteccion por defecto (0,25) puede bajarse para recuperar campos tenues, a costa de generar mas cajas falsas.
-- No hay datos publicados sobre sesgos, tasas de alucinacion ni rendimiento por subgrupos; al ser un modelo de OCR, el riesgo principal es la lectura erronea de caracteres, no la generacion de contenido.
-- El reconocedor esta entrenado para tailandes, ingles y digitos; no se garantiza soporte de otros alfabetos.
-- Licencia AGPL-3.0 combinada con Finema Model License: el uso comercial y la distribucion de servicios derivados requieren revision legal; no es una licencia permisiva.
-- Ambiguedad en la documentacion: la model card se titula "FinemaOCR-ID-V1" mientras que el identificador del repositorio es `finema-lab/FinemaOCR-V1-Identity`; conviene fijar la version al descargar.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 2026-12-25, por lo que no existe validacion de la comunidad.
+- Alcance limitado a dos tipos de documento: anverso de DNI tailandes y pagina biodata de pasaporte ICAO TD3. El reverso del DNI se reconoce pero no se lee; otros documentos no estan soportados.
+- Solo soporta tailandes, ingles y digitos; no cubre otros idiomas ni otros formatos de pasaporte distintos de TD3.
+- Entrenado exclusivamente con documentos sinteticos: el rendimiento sobre documentos reales de paises concretos o impresiones muy deterioradas no esta cuantificado mas alla de las pocas imagenes de prueba mencionadas.
+- Riesgo de deteccion falsa de campos si se baja el umbral `detector.conf` por debajo de 0,25; la configuracion por defecto prioriza precision sobre exhaustividad.
+- La validacion MRZ solo comprueba digitos de control ICAO; no verifica autenticidad fisica del documento ni deteccion de falsificaciones.
+- Licencia AGPL-3.0 combinada con una licencia propia de Finema: el uso comercial en produccion puede estar sujeto a obligaciones de la AGPL (distribucion de codigo fuente) y a condiciones adicionales de la licencia de Finema, que deben revisarse antes de desplegar.
+- No se publican benchmarks ni metricas agregadas de precision, por lo que la evaluacion debe hacerse con muestras propias.
+- La salida de cajas por campo y su confianza facilitan revision manual, pero no sustituyen una auditoria de calidad en entornos regulados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/finema-lab/FinemaOCR-V1-Identity
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Variante Pro: https://huggingface.co/finema-lab/FinemaOCR-V1-Pro-Identity

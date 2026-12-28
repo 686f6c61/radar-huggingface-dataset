@@ -2,75 +2,116 @@
 
 ## Resumen
 
-LingDT-Decision-Fast-1.0-GGUF es un repositorio de pesos en formato GGUF publicado por la organizacion antdigital-ai bajo licencia Apache 2.0. Por el nombre del repositorio se deduce que corresponde a una variante "Decision-Fast" de la familia LingDT, orientada a tareas de toma de decisiones y optimizada para inferencia rapida mediante cuantizacion GGUF, presumiblemente para su despliegue con llama.cpp u otros motores compatibles.
+LingDT-Decision-Fast-1.0-GGUF es la version cuantizada en formato GGUF de LingDT-Decision-Fast-1.0, un modelo de decision desarrollado por antdigital-ai (Ant Digital Technologies) y construido sobre el backbone Ling-3.0-Tiny. A diferencia de los modelos generativos al uso, esta disenado como un modelo de decision no autorregresivo con arquitectura de mezcla de expertos (MoE), orientado a predicciones estructuradas: eleccion unica (choice), puntuacion (score), extraccion de spans (extract) y enrutamiento de agentes.
 
-La model card publicada es practicamente vacia: solo contiene la declaracion de licencia Apache 2.0, sin descripcion tecnica, sin detalles de arquitectura, sin tamano de parametros y sin informacion sobre datos de entrenamiento. Tampoco se han publicado resultados de benchmarks ni especificaciones de contexto o idiomas.
+El modelo resuelve tareas de clasificacion y extraccion de informacion estructurada con un coste de inferencia bajo, compitiendo con modelos de hasta 27B parametros en benchmarks de decision. Su relevancia actual radica en que ofrece una alternativa especializada y ligera a los LLM generativos para pipelines de enrutamiento, moderacion y extraccion, con licencia Apache 2.0 y despliegue compatible con vLLM, SGLang y llama.cpp.
 
-A pesar de la escasez de documentacion, el modelo resulta relevante como ejemplo de publicacion de pesos cuantizados para escenarios de decision automatizada con requisitos de baja latencia. No obstante, la ausencia de especificaciones tecnicas hace que cualquier evaluacion en produccion requiera inspeccion directa de los ficheros GGUF y pruebas empiricas propias.
+El repositorio GGUF incluye cuatro ficheros de pesos (BF16, Q8_0, Q5_K_M y Q4_K_M) junto con las cabezas de decision y la configuracion necesarias para su funcionamiento, con un total de 7.893.392.800 parametros en los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | Mezcla de expertos (MoE) no autorregresiva, con cabezas de decision (decision head y span head) |
+| Parametros totales | 7.893.392.800 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | BF16 (sin cuantizar), Q8_0 (8 bits), Q5_K_M (precision mixta, mayoritariamente 5 bits), Q4_K_M (precision mixta, mayoritariamente 4 bits) |
+| Idiomas soportados | en, zh (segun tags del repositorio); ar en los tags del Hub |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF, safetensors (cabezas de decision: `decision_head.safetensors`, `span_head.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. El sufijo "GGUF" indica unicamente que los pesos se distribuyen en el formato de llama.cpp, no la arquitectura subyacente (transformer, MoE, hibrida, etc.).
+LingDT-Decision-Fast-1.0 se construye sobre el backbone Ling-3.0-Tiny y emplea una arquitectura de mezcla de expertos (MoE) con prediccion no autorregresiva. En lugar de generar texto token a token, el modelo produce directamente decisiones estructuradas mediante cabezas especializadas: una cabeza de decision (`decision_head`) para tareas de eleccion unica y puntuacion, y una cabeza de span (`span_head`) para extraccion de fragmentos. El repositorio GGUF incluye ademas `hf_decision_head.py`, `decision_head.json` y `encoding_contract.json`, que definen el contrato de codificacion y el funcionamiento de las cabezas.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El sufijo "Decision-Fast" sugiere un enfoque en tareas de decision con baja latencia, pero no se aporta evidencia tecnica que lo respalde.
+El modelo soporta cuatro modalidades de decision segun la model card: Noul, Choice, Score y Extract. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO en la informacion proporcionada. El informe tecnico asociado se referencia con el identificador arXiv:2612.26357.
 
 ## Capacidades
 
-- Generacion de texto: presumible, dado que se distribuye en formato GGUF, pero no documentada.
-- Razonamiento y toma de decisiones: inferido del nombre "Decision-Fast", sin documentacion que lo confirme.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Prediccion de eleccion unica (single-choice) sobre conjuntos de opciones, con una precision macro agregada del 85,56 % en 15 benchmarks.
+- Puntuacion (score) de candidatos o respuestas.
+- Extraccion de informacion estructurada mediante spans, con una puntuacion macro de extraccion del 66,65 % en 10 benchmarks.
+- Enrutamiento de agentes (agent routing), segun los tags del repositorio.
+- Prediccion estructurada no autorregresiva, lo que reduce la latencia frente a la generacion autoregresiva.
+- Soporte multilingue limitado a ingles y chino (segun los tags de idioma de la model card), con ar en los tags del Hub.
+- Compatibilidad con endpoints del Hub (`endpoints_compatible`) y uso conversacional.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Clasificacion y enrutamiento de solicitudes en pipelines de atencion al cliente: el modelo podria utilizarse como clasificador rapido de intenciones si se confirma su calidad en tareas de decision, aunque no hay datos que lo avalen.
-- Toma de decisiones automatizada de baja latencia: el sufijo "Fast" y el formato GGUF apuntan a escenarios donde la velocidad de inferencia es critica, como filtros previos en sistemas de recomendacion o moderacion.
-- Despliegue en entornos con recursos limitados: al estar en GGUF, es compatible con llama.cpp y puede ejecutarse en CPU o GPU consumer, lo que facilita prototipado local.
-- Evaluacion comparativa de modelos de decision: util como punto de partida para experimentos internos, siempre que se validen sus resultados empiricamente.
-- Integracion en pipelines de CI/CD para tareas auxiliares de decision: por ejemplo, seleccion de pruebas a ejecutar o priorizacion de alertas, sujeto a validacion previa.
-- Investigacion sobre cuantizacion GGUF: el repositorio puede servir como referencia para estudiar el impacto de la cuantizacion en tareas de decision, aunque faltan datos para conclusiones solidas.
+- Clasificacion de intenciones en atencion al cliente: el modelo puede asignar una consulta entrante a una de las categorias predefinidas (por ejemplo, en el benchmark BANKING77 alcanza 93,90), lo que permite enrutar tickets sin generar texto.
+- Enrutamiento de agentes en sistemas multi-agente: gracias a su capacidad de decision estructurada, puede seleccionar que agente o herramienta debe atender una peticion, integrandose en orquestadores que necesitan decisiones rapidas y deterministas.
+- Extraccion de entidades y campos en documentos: la cabeza de span permite extraer fragmentos concretos (fechas, importes, nombres) de textos estructurados o semiestructurados, util en pipelines de procesamiento documental.
+- Moderacion y filtrado de contenido: la modalidad de eleccion unica permite clasificar contenido en categorias de politica con un coste de inferencia bajo, adecuado para volumen alto.
+- Evaluacion automatica de respuestas: la modalidad de puntuacion puede usarse para asignar puntuaciones a candidatos generados por otros modelos en pipelines de evaluacion o ranking.
+- Enrutamiento de consultas en motores de busqueda o RAG: el modelo decide si una consulta requiere recuperacion, que indice consultar o que reformulacion aplicar, con latencia reducida al no generar texto.
+- Clasificacion de tickets y triaje en soporte tecnico: con 7,9B parametros y cuantizacion Q4_K_M, puede desplegarse en infraestructura modesta para clasificar grandes volumenes de solicitudes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los datos de benchmarks corresponden al modelo original LingDT-Decision-Fast-1.0, no especificamente a los ficheros GGUF.
+
+| Capacidad | Suite de evaluacion | Metrica | Puntuacion |
+|---|---|---|---|
+| Eleccion unica | 15 benchmarks | Precision macro | 85,56 % |
+| Extraccion | 10 benchmarks | Puntuacion macro de extraccion | 66,65 % |
+
+Comparativa de eleccion unica (seleccion de benchmarks representativos):
+
+| Benchmark | LingDT-Decision-Fast-1.0 | SII-Decision-27B | start-lux-4b | d3-mini-4B | Kev-9B |
+|---|---|---|---|---|---|
+| SemIf-144 | 93,75 | 97,92 | 93,75 | 94,44 | 91,67 |
+| Scienthoon-pooled | 79,61 | 76,75 | 74,91 | 78,92 | 76,40 |
+| WANLI-256 | 71,48 | 76,17 | 74,22 | 74,22 | 69,53 |
+| TypeSafe-102 | 84,31 | 88,24 | 87,25 | 83,33 | 70,59 |
+| JevBench-231 | 94,81 | 87,45 | 87,88 | 81,82 | 76,19 |
+| BANKING77-3080 | 93,90 | 80,45 | 89,03 | 92,40 | 86,14 |
+| Transfer-v9-dev | 83,56 | 80,59 | 79,92 | 80,21 | 77,06 |
+| Decision-v7-dev | 85,52 | 84,97 | 86,47 | 84,26 | 87,58 |
+| Decision-v7-test | 85,50 | 84,00 | 87,00 | 83,08 | 87,25 |
+| Transfer-v4-dev | 83,84 | 83,38 | 84,60 | 85,98 | 81,25 |
+| Transfer-v4-test | 87,35 | 87,96 | 87,96 | 86,28 | 83,69 |
+| MASSIVE-en | 87,14 | 87,43 | 88,29 | 88,57 | 84,86 |
+
+Segun la model card, LingDT supera en 1,80 puntos porcentuales a start-lux-4b, el mejor baseline de la clase 4B en la comparativa, y se situa por encima de SII-Decision-27B (84,58 %) en la metrica agregada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU consumer: probable en funcion del tamano real de los pesos, pero no confirmada.
-- Opciones de despliegue: llama.cpp y motores compatibles con GGUF (Ollama, LM Studio, entre otros). vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa, un modelo de 7,9B parametros en Q4_K_M ocupa del orden de 4-5 GB de pesos, en Q5_K_M alrededor de 5-6 GB, en Q8_0 cerca de 8 GB y en BF16 unos 16 GB, sin contar las cabezas de decision ni el overhead de contexto.
+- GPU recomendadas: no especificadas por el autor. Por tamano, cabe en GPUs de consumo como RTX 4090 (24 GB) en todas las cuantizaciones y en RTX 3090/4080 en Q8_0 o inferiores; para BF16 se recomienda A100 o H100.
+- Cabe en GPU de consumo: si, previsiblemente en RTX 4090, RTX 4080 y RTX 3090 con cuantizaciones Q8_0 o inferiores.
+- Opciones de despliegue: vLLM y SGLang con el plugin LingDT (segun USAGE.md), y llama.cpp con CUDA.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. Al no conocerse la arquitectura, el tamano ni el rendimiento del modelo, no es posible establecer una comparativa rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Precision macro (eleccion unica) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| LingDT-Decision-Fast-1.0 | 7,89B | no disponible | 85,56 % | apache-2.0 | Hugging Face, ModelScope, OpenRouter |
+| SII-Decision-27B | 27B | no disponible | 84,58 % | no disponible | no disponible |
+| start-lux-4b | 4B (clase) | no disponible | 83,76 % (inferido de la diferencia de 1,80 pp) | no disponible | no disponible |
+| Kev-9B | 9B | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa se limita a los datos de la model card; no se dispone de informacion sobre contexto, licencia ni disponibilidad de los modelos baseline.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: no hay informacion sobre arquitectura, entrenamiento ni evaluacion.
-- Riesgo de alucinacion: desconocido, al no existir benchmarks ni documentacion.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto e idioma: no disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion, pero conviene verificar los terminos exactos del repositorio.
-- Caveat para produccion: la ausencia de especificaciones y de evaluacion publica hace recomendable una validacion empirica exhaustiva antes de cualquier despliegue.
-- Repositorio sin descargas ni likes en el momento de la consulta, lo que sugiere escasa validacion por parte de la comunidad.
+- Los benchmarks publicados corresponden al modelo original en safetensors, no a los ficheros GGUF; el rendimiento de las versiones cuantizadas puede diferir.
+- El modelo esta especializado en decisiones estructuradas; no es un modelo generativo de proposito general y no debe usarse para generacion libre de texto.
+- Idiomas soportados limitados a ingles y chino segun la model card; el rendimiento en castellano no esta documentado.
+- La puntuacion de extraccion (66,65 %) es notablemente inferior a la de eleccion unica (85,56 %), lo que sugiere mayor riesgo de error en tareas de extraccion de spans.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni comportamiento en dominios fuera de los benchmarks evaluados.
+- Requiere mantener junto al backbone los ficheros de cabezas de decision y configuracion (`decision_head.safetensors`, `span_head.safetensors`, `decision_head.json`, `encoding_contract.json`); no funciona como un GGUF autonomo.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del backbone subyacente Ling-3.0-Tiny.
+- No se documentan requisitos de hardware ni latencias en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.0-GGUF
+- Repositorio GGUF: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.0-GGUF
+- Modelo original: https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.0
+- Backbone Ling-3.0-Tiny: https://huggingface.co/inclusionAI/Ling-3.0-tiny
+- ModelScope: https://www.modelscope.cn/models/antdigital/LingDT-Decision-Fast-1.0
+- OpenRouter: https://openrouter.ai/antdigital/lingdt-decision-fast-1.0:free
+- Informe tecnico (arXiv): https://arxiv.org/abs/2612.26357
+- Guia de uso (USAGE.md): https://huggingface.co/antdigital-ai/LingDT-Decision-Fast-1.0-GGUF/blob/main/USAGE.md

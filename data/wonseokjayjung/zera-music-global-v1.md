@@ -2,99 +2,103 @@
 
 ## Resumen
 
-ZERA Music Global v1 es una flota de adaptadores LoKr (LyCORIS) de bajo rango para síntesis de musica texto-a-musica en estereo a 48 kHz, desarrollada por CONNECT AI LAB (usuario WonseokJayJung) sobre el modelo base ACE-Step 1.5 Turbo, de licencia MIT. El problema que aborda es la personalizacion estilistica ligera y portable: en lugar de reentrenar el backbone, publica siete cartuchos independientes de 1,83 a 3,54 MB cada uno (unos 14 MB en total) que modifican el timbre del DiT de flow matching con solo el 0,01-0,02 % de los parametros entrenables.
+ZERA Music Global v1 es una flota de adaptadores LoKr (LyCORIS) para síntesis de música a partir de texto, construida sobre el modelo base ACE-Step 1.5 Turbo y publicado por CONNECT AI LAB bajo el identificador WonseokJayJung en Hugging Face. No es un modelo completo, sino un conjunto de siete cartuchos de adaptación de entre 1,83 MB y 3,54 MB (unos 14 MB en total) que modifican módulos de atención concretos del backbone para especializarlo en cinco géneros globales: cine negro orquestal, K-pop de Seúl, lo-fi de Tokio, latin afrobeats y trailer sinfónico.
 
-Su relevancia actual radica en dos aportaciones tecnicas documentadas por el autor: la demostracion causal de que las proyecciones de valor y salida (`v_proj`, `o_proj`) concentran la sensibilidad de timbre del modelo (16 de 16 modulos mas sensibles, con `decoder.layers.0.self_attn.v_proj` como maximo), y la fusion aditiva Kronecker en tiempo cero (`W = W_0 + 0.45 ΔW_A + 0.45 ΔW_B`) que combina dos cartuchos sin pasos adicionales de entrenamiento. La inferencia se acelera de forma nativa en Apple Silicon mediante MLX (hasta 9,0 veces mas rapido que tiempo real, RTF de 0,111-0,184) y soporta cuatro idiomas: coreano, ingles, japones y espanol.
+El objetivo es ofrecer generación musical local a 48 kHz en estéreo con aceleración nativa en Apple Silicon mediante MLX, sin telemetría en la nube. Los adaptadores son extremadamente ligeros (270 336 o 540 672 parámetros entrenables, alrededor del 0,01 %–0,02 % del total) y se activan mediante etiquetas de disparo como `zera_sound`, `zera_seoul`, `zera_tokyo`, `zera_latin` o `zera_epic`.
+
+Su relevancia radica en dos hallazgos técnicos: la dominancia causal de los módulos `v_proj` y `o_proj` en la atribución de timbre del DiT de flow matching de ACE-Step, y una fusión aditiva de Kronecker en cero-shot que permite combinar dos cartuchos para generar géneros híbridos sin reentrenamiento. La licencia es propietaria (ZERA SF-1.1), no abierta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoKr (LyCORIS) sobre un backbone DiT de flow matching (ACE-Step 1.5 Turbo) |
-| Parametros totales | 270.336 parametros entrenables en los cartuchos VO-Only (0,01 % del backbone) y 540.672 en los cartuchos QKVO (0,02 %); el tamano del backbone ACE-Step 1.5 no esta disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (los datos se expresan como tamano de cartucho: 1,83 MB y 3,54 MB) |
-| Idiomas soportados | Coreano (ko), ingles (en), japones (ja), espanol (es) |
-| Licencia | ZERA SF-1.1 (ZERA Solo-Founder & Non-Commercial License 1.1); backbone ACE-Step 1.5 bajo MIT |
-| Formato de pesos | Compatible con MLX y LyCORIS (cartuchos LoKr); no se detalla el formato exacto de fichero |
+| Arquitectura | Adaptadores LoKr (LyCORIS) sobre backbone ACE-Step 1.5 Turbo, DiT de flow matching |
+| Parametros totales | 270 336 (VO-only) o 540 672 (QKVO) por cartucho entrenable; backbone no disponible |
+| Parametros activos | No es MoE; entrenable 0,01 %–0,02 % del backbone |
+| Longitud de contexto | No disponible (modelo de generación de audio, no de texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Coreano, inglés, japonés y español |
+| Licencia | ZERA SF-1.1 (propietaria, con uso comercial limitado); backbone ACE-Step 1.5 con licencia MIT |
+| Formato de pesos | Adaptadores LoKr en formato MLX/LyCORIS; repo de 0,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo no es un generador autonomo, sino un conjunto de siete adaptadores de rango bajo del tipo LoKr integrados en las capas de atencion del DiT de flow matching de ACE-Step 1.5 Turbo. Los cartuchos se dividen en dos configuraciones: QKVO, que modifica `q_proj`, `k_proj`, `v_proj` y `o_proj` con 540.672 parametros (1,83 MB, salvo `noir_brut` con 3,54 MB), y VO-Only, que se limita a `v_proj` y `o_proj` con 270.336 parametros (1,83 MB). Segun la model card, el analisis de atribucion por gradientes mostro que 16 de 16 modulos mas sensibles pertenecen a `v_proj` y `o_proj`, sin ningun `q_proj` ni `k_proj` en el top, lo que motivo la variante VO-Only y su comparacion causal con controles QK-Only de identico presupuesto de parametros.
+El modelo base es ACE-Step 1.5 Turbo, un DiT (Diffusion Transformer) de flow matching para generación de audio de 48 kHz en estéreo. Sobre él se entrenan adaptadores LoKr que actúan sobre las proyecciones de atención: la variante completa toca `q_proj`, `k_proj`, `v_proj` y `o_proj` (540 672 parámetros), mientras que la variante VO-only modifica únicamente `v_proj` y `o_proj` (270 336 parámetros). El perfilado de sensibilidad por gradiente mostró que 16 de 16 de los módulos más sensibles son `v_proj` u `o_proj`, con `decoder.layers.0.self_attn.v_proj` a la cabeza (0,573).
 
-No se detallan en la informacion disponible el numero de tokens de audio empleado, la composicion del dataset de entrenamiento ni el uso de tecnicas como RLHF o DPO, algo esperable en un adaptador de sintesis musical. Las innovaciones declaradas por el autor son el predominio de las proyecciones de valor y salida en el timbre, la superioridad de LoKr de 1,83-3,54 MB frente a un LoRA estandar de 42,05 MB (11,01 millones de parametros) en terminos de coseno de timbre sobre datos no vistos y de estrechez del centroide espectral, y la fusion aditiva de Kronecker en tiempo cero.
+Los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. Sí se documentan dos innovaciones: la ablación causal controlada a igualdad de parámetros que demuestra que VO-only supera a QK-only (y en el caso de TokyoLoFi también a la variante QKVO completa), y la fusión sonora Kronecker aditiva exacta `W = W_0 + 0,45 ΔW_A + 0,45 ΔW_B` mediante `lycoris_net.merge_to()`, que mezcla dos cartuchos entrenados sin pasos adicionales de entrenamiento.
 
 ## Capacidades
 
-- Generacion de musica texto-a-musica en estereo a 48 kHz.
-- Cinco generos globales mediante etiquetas disparadoras: `zera_sound` (cinematografico oscuro, Noir Brut), `zera_seoul` (K-Pop y K-Indie moderno), `zera_tokyo` (lo-fi y city-pop de Shibuya), `zera_latin` (afrobeats latino y guitarra espanola) y `zera_epic` (trailer sinfonico hibrido).
-- Multilinguismo de prompt en coreano, ingles, japones y espanol.
-- Fusion sonora Kronecker en tiempo cero: combinar dos cartuchos para obtener generos hibridos coherentes sin entrenamiento adicional.
-- Inferencia local acelerada en Apple Silicon mediante MLX.
-- Ejecucion gratuita en Google Colab con GPU T4, ademas de uso local sin telemetria en la nube.
-- No se menciona soporte de tool calling, function calling, razonamiento multi-paso, agentes, vision ni audio de entrada.
+- Generación de música a partir de texto (text-to-music) a 48 kHz en estéreo.
+- Especialización en cinco géneros globales mediante etiquetas de disparo: cine negro, K-pop/K-indie de Seúl, lo-fi y city-pop de Tokio, latin afrobeats con guitarra española y trailer sinfónico híbrido.
+- Multilingüismo en las indicaciones de texto: coreano, inglés, japonés y español.
+- Fusión en cero-shot de dos géneros mediante combinación Kronecker de adaptadores.
+- Ejecución local con aceleración MLX en Apple Silicon; velocidad de hasta 9,0× tiempo real (RTF entre 0,111 y 0,184).
+- Ejecución gratuita en Google Colab con GPU T4 mediante un cuaderno publicado por el autor.
+- Privacidad por diseño: 0 bytes de telemetría en la nube.
+- No se documentan capacidades de tool calling, agentes, visión ni audio a texto.
 
 ## Casos de uso
 
-- Produccion musical independiente: generar pistas de 48 kHz estereo con un estilo especifico cargando el cartucho correspondiente (por ejemplo, `zera_tokyo` para city-pop), aprovechando el bajo consumo de memoria de adaptadores de 1,83 MB.
-- Prototipado rapido de bandas sonoras: usar `zera_epic` para bocetos de trailer sinfonico antes de la orquestacion final, con RTF de 0,111-0,184 en Apple Silicon.
-- Diseno de generos hibridos: combinar dos cartuchos mediante `lycoris_net.merge_to()` para explorar fusionees como jazz oscuro de Shibuya o pop global Seul-Madrid sin reentrenar.
-- Aplicaciones en el mercado coreano y japones: generar bases de K-Pop con `zera_seoul` o lo-fi japones con `zera_tokyo_lofi_vo`, aprovechando el soporte nativo de prompt en ko y ja.
-- Contenido en espanol: producir afrobeats latinos o guitarras espanolas con `zera_latin`, dirigido a creadores hispanohablantes que necesitan respuestas a prompts en es.
-- Experimentacion academica en Apple Silicon: investigar adaptacion de bajo rango y fusion Kronecker de adaptadores sobre un DiT de flow matching con MLX, con una huella de 14 MB en disco.
-- Educacion y demos en navegador: ejecutar los cuadernos de Colab en GPU T4 para demostrar generacion musical sin infraestructura propia.
+- Producción musical de género cinematográfico: cargar el cartucho `noir_brut` con la etiqueta `zera_sound` para generar pistas de cine negro con un coseno de marca de 0,9931 sobre datos no vistos, adecuado para bandas sonoras de cortometrajes y tráilers.
+- Música para publicidad y marcas locales: `latin_pulse` con `zera_latin` reduce el error de centroide espectral un 42,0 % (de 284,3 a 164,9 Hz), útil para piezas de afrobeats latinos con guitarra española dirigidas a mercados hispanohablantes.
+- Generación de K-pop y K-indie para creadores de contenido: `seoul_pop` con `zera_seoul` reduce el error de centroide un 73,8 % (de 1253,5 a 327,8 Hz), pensado para producción musical independiente en coreano e inglés.
+- Lo-fi japonés para streaming y estudio: `tokyo_lofi_vo` con `zera_tokyo` obtiene un coseno de marca de 0,9871 y un error de centroide de 600,4 Hz, por encima incluso de la variante QKVO completa, adecuado para fondos musicales de city-pop o jazz-hop.
+- Fusión de géneros híbridos: combinar dos cartuchos mediante `lycoris_net.merge_to()` genera mezclas como jazz-fusión de Seúl y Madrid o trailer sinfónico épico sin entrenamiento adicional, útil para departamentos de música que exploran sonoridades crossover.
+- Prototipado en portátiles sin GPU dedicada: la aceleración MLX en Apple Silicon con un factor de hasta 9× tiempo real permite iterar composiciones en MacBook, y el cuaderno de Colab con T4 ofrece el mismo flujo en equipos sin hardware local.
+- Investigación en adaptación paramétrica eficiente: los cartuchos VO-only de 1,83 MB sirven de banco de pruebas reproducible para estudiar cómo los módulos de atención condicionan el timbre en DiT de difusión.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (coseno de marca `BrandCos` y error de centroide espectral `CentErr`):
+No se han publicado resultados de benchmarks generales tipo MMLU o HumanEval (no aplican a un modelo de generación musical). Los datos cuantitativos disponibles son métricas internas del autor:
 
-| Cartucho | Configuracion | Parametros | Tamano | Resultado verificado |
-|---|---|---:|---:|---|
-| `noir_brut` | q,k,v,o_proj | 540.672 | 3,54 MB | BrandCos 0,9931 (frente a 0,9880 de LoRA 42 MB y 0,9826 de base) |
-| `noir_vo_lokr` | v_proj, o_proj | 270.336 | 1,83 MB | Centroide mas estrecho: 547,6 Hz; +0,0116 Cos y -201 Hz frente al control QK-Only |
-| `seoul_pop` | q,k,v,o_proj | 540.672 | 1,83 MB | CentErr -73,8 % (de 1253,5 a 327,8 Hz) |
-| `tokyo_lofi_vo` | v_proj, o_proj | 270.336 | 1,83 MB | BrandCos 0,9871 frente a 0,9825 de QKVO completo; CentErr 600,4 frente a 681,0 Hz |
-| `tokyo_lofi` | q,k,v,o_proj | 540.672 | 1,83 MB | BrandCos 0,9825; CentErr -50,1 % |
-| `latin_pulse` | q,k,v,o_proj | 540.672 | 1,83 MB | CentErr -42,0 % (de 284,3 a 164,9 Hz) |
-| `orchestral_epic` | q,k,v,o_proj | 540.672 | 1,83 MB | BrandCos 0,9906 frente a 0,9864 de base |
+| Cartucho | Tamaño | Coseno de marca vs base | Error de centroide (Hz) | Notas |
+|---|---:|---:|---:|---|
+| `noir_brut` | 3,54 MB | 0,9931 (base 0,9826) | No disponible | Supera a LoRA de 42 MB (0,9880) |
+| `noir_vo_lokr` | 1,83 MB | +0,0116 vs QK-only | −201 Hz vs QK-only | Centroide de 547,6 Hz |
+| `seoul_pop` | 1,83 MB | No disponible | −73,8 % (1253,5 → 327,8) | KO + EN |
+| `tokyo_lofi_vo` | 1,83 MB | 0,9871 (QKVO 0,9825) | 600,4 (QKVO 681,0) | Supera a QKVO completa |
+| `tokyo_lofi` | 1,83 MB | 0,9825 | −50,1 % | Variante QKVO |
+| `latin_pulse` | 1,83 MB | No disponible | −42,0 % (284,3 → 164,9) | ES |
+| `orchestral_epic` | 1,83 MB | 0,9906 (base 0,9864) | No disponible | Trailer sinfónico |
 
-Control causal QK-Only con identico presupuesto de 270.336 parametros: degrada el modelo base de 0,9826 a 0,9739 y aumenta el error de centroide un 15,7 %. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Rendimiento en inferencia declarado: RTF entre 0,111 y 0,184 en Apple Silicon (hasta 9,0× tiempo real).
 
 ## Requisitos de hardware
 
-- VRAM: no disponible de forma explicita; los cartuchos ocupan entre 1,83 y 3,54 MB (unos 14 MB los siete), pero el backbone ACE-Step 1.5 Turbo no declara aqui su requisito de memoria.
-- GPU recomendadas: Apple Silicon con aceleracion MLX para uso local (hasta 9,0 veces tiempo real, RTF 0,111-0,184); GPU T4 de Google Colab para ejecucion en navegador; el autor indica que puede ejecutarse en Chromebooks y portatiles mediante Colab.
-- Consumer GPU: si, segun la model card, cualquier portatil o Chromebook con acceso a Colab T4; el detalle de VRAM por cuantizacion no esta disponible.
-- Despliegue: libreria `mlx` para Apple Silicon, fusion mediante `lycoris_net.merge_to()`, y cuaderno de Google Colab publicado por el autor; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: RTF de 0,111 a 0,184 en Apple Silicon (hasta 9,0 veces mas rapido que tiempo real), segun el autor.
+- VRAM estimada para inferencia: no disponible. Al ser adaptadores sobre un backbone DiT de generación musical de audio, los pesos completos del backbone no se documentan en esta información.
+- GPU recomendadas: no se especifican modelos de GPU de escritorio; el autor cita Apple Silicon con MLX y GPU T4 de Google Colab.
+- Compatibilidad con GPU de consumo: sí, en Apple Silicon (chip con aceleración MLX) y en GPU T4 vía Colab; no se confirma compatibilidad con GPU NVIDIA de consumo.
+- Opciones de despliegue: librería `mlx` en Apple Silicon y cuaderno Jupyter en Google Colab; no se documenta vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: RTF de 0,111 a 0,184, equivalente a hasta 9,0× tiempo real; no se aportan cifras absolutas de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Naturaleza | Parametros entrenables | Tamano en disco | Idiomas | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|---|
-| ZERA Music Global v1 (cartucho VO-Only) | Adaptador LoKr sobre ACE-Step 1.5 | 270.336 | 1,83 MB | ko, en, ja, es | ZERA SF-1.1 | Hugging Face |
-| ZERA Music Global v1 (cartucho QKVO) | Adaptador LoKr sobre ACE-Step 1.5 | 540.672 | 1,83-3,54 MB | ko, en, ja, es | ZERA SF-1.1 | Hugging Face |
-| LoRA documentado en la model card | Adaptador LoRA sobre el mismo backbone | 11.010.000 | 42,05 MB | no disponible | no disponible | Referencia de la model card |
-| ACE-Step 1.5 Turbo (base) | Modelo completo texto-a-musica | No disponible | No disponible | No disponible | MIT | Hugging Face (ACE-Music/Ace-Step1.5) |
+| Modelo | Tipo | Parametros adaptador | Licencia | Disponibilidad | Notas |
+|---|---|---:|---|---|---|
+| ZERA Music Global v1 | LoKr sobre ACE-Step 1.5 | 270 336–540 672 por cartucho | ZERA SF-1.1 (propietaria) | Hugging Face | 7 cartuchos, 5 géneros, KO/EN/JA/ES |
+| LoRA estándar sobre ACE-Step 1.5 (del propio autor) | LoRA | 11,01 M (42,05 MB) | Según backbone MIT | Referencia interna | Inferior en coseno de marca (0,9880 frente a 0,9931) |
+| ACE-Step 1.5 Turbo (base) | DiT de flow matching | Backbone completo, no disponible | MIT | Público | Coseno de marca base de 0,9826–0,9864 |
 
-Otros modelos comparables de generacion musical (por ejemplo, MusicGen) no se mencionan en la informacion proporcionada, por lo que no hay datos para compararlos.
+No se dispone de datos de otros modelos comparables de text-to-music de 48 kHz en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia ZERA SF-1.1 restringe el uso a personas, investigacion y pequenas empresas internas (menos de 1000 millones de KRW o 1 millon de USD de ingresos anuales y un maximo de 5 puestos); el uso comercial fuera de estos limites no esta permitido sin licencia adicional.
-- El backbone ACE-Step 1.5 es MIT, pero la combinacion con los cartuchos queda sujeta a la licencia del adaptador.
-- El repositorio figura con 0,0 GB y 0 descargas en el momento de la consulta; el contenido de los pesas podria no estar publicado o ser incompleto.
-- No hay datos de sesgos, tasas de alucinacion ni evaluaciones humanas independientes; las metricas presentadas (BrandCos, CentErr) son internas del autor.
-- No se documenta el comportamiento fuera de los cinco generos y cuatro idiomas declarados.
-- La inferencia acelerada en Apple Silicon depende de MLX; el rendimiento en otras plataformas no esta documentado.
-- No se especifican requisitos de memoria del backbone ni opciones de cuantizacion, lo que dificulta planificar el despliegue en produccion.
-- El cuaderno de Colab es un gist personal del autor y puede no mantenerse a largo plazo.
+- Licencia restrictiva: ZERA SF-1.1 solo permite uso comercial a fundadores individuales o pequeñas empresas con ingresos anuales inferiores a 1 000 millones de KRW (aproximadamente 1 millón de USD) y un máximo de 5 puestos; para empresas mayores se requiere licencia aparte.
+- El backbone ACE-Step 1.5 es MIT, pero los adaptadores y su combinación están sujetos a la licencia propietaria del autor.
+- Los cartuchos están especializados en cinco géneros concretos; se desconoce su comportamiento fuera de esas etiquetas de disparo.
+- No se publican datos de entrenamiento (tokens, composición del dataset, sesgos) ni evaluaciones independientes, por lo que el riesgo de sesgo y de alucinación sonora (artefactos, repeticiones) no es cuantificable.
+- El número de descargas registrado es 0 y la fecha de publicación es reciente (25 de diciembre de 2026), por lo que no existe validación amplia de la comunidad.
+- El tamaño del repositorio es de 0,0 GB, lo que sugiere una publicación muy reciente o incompleta; conviene verificar la integridad de los archivos antes de designar el modelo para producción.
+- Los datos de rendimiento provienen únicamente del autor; no hay replicación independiente de las métricas de coseno de marca ni del RTF.
+- Ejecución limitada a Apple Silicon (MLX) y Google Colab en la documentación; no se describe ruta de despliegue en servidores NVIDIA con vLLM u equivalentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WonseokJayJung/ZERA-Music-Global-v1
-- Modelo base: https://huggingface.co/ACE-Music/Ace-Step1.5
+- Modelo en Hugging Face: https://huggingface.co/WonseokJayJung/ZERA-Music-Global-v1
+- Modelo base ACE-Step 1.5: https://huggingface.co/ACE-Step/Ace-Step1.5
 - Cuaderno de Google Colab: https://colab.research.google.com/gist/wonseokjung/90c914ab71113c9466a4ac894ed45e53/ZERA_Music_Global_Colab.ipynb
 - Sitio del proyecto: https://www.ezerai.xyz
-- Licencia: archivo LICENSE en el repositorio de Hugging Face
+- Paper V en Zenodo (DOI): https://doi.org/10.5281/zenodo.25626591
+- DOI de concepto: 10.5281/zenodo.25626590
+- Licencia: archivo LICENSE en el repositorio del modelo

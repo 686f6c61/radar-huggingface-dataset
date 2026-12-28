@@ -5,7 +5,7 @@
   "author": "SEML-Lab",
   "url": "https://huggingface.co/SEML-Lab/sus-honesty-qwen3.6-27b",
   "created_at": "2026-12-10T14:21:48.000Z",
-  "updated_at": "2026-12-15T09:23:18.000Z",
+  "updated_at": "2026-12-23T11:46:23.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,6 +14,7 @@
   "tags": [
     "activation-steering",
     "honesty",
+    "arxiv:2612.27282",
     "base_model:Qwen/Qwen3.6-27B",
     "base_model:finetune:Qwen/Qwen3.6-27B",
     "license:mit",

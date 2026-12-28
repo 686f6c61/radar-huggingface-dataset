@@ -2,54 +2,46 @@
 
 ## Resumen
 
-Legal-assistant es un modelo publicado en Hugging Face bajo el identificador `classth296/legal-assistant`, creado por el usuario classth296 el 25 de diciembre de 2026. Por su nombre, esta orientado a tareas de asistencia legal, pero la model card disponible no contiene ningun tipo de documentacion tecnica: solo una linea de frontmatter con la licencia MIT. No hay informacion sobre arquitectura, tamano, datos de entrenamiento ni capacidades.
+El modelo `classth296/legal-assistant` es un ajuste fino de un modelo de lenguaje de 3.000 millones de parámetros orientado a consultas sobre derecho de la India mediante generación aumentada por recuperación (RAG). Lo publica el usuario classth296 el 25 de diciembre de 2026 bajo licencia MIT, con los pesos almacenados en el subdirectorio `legal-assistant-3b/` del repositorio. El paquete incluye además `sections.jsonl`, un corpus de secciones estatutarias troceadas que sirve de base documental para el recuperador.
 
-El repositorio no registra ninguna descarga ni ningun "like" en el momento de redactar esta ficha, y el pipeline no esta declarado. Esto indica que, o bien es un modelo recien subido sin difusion, o bien es un experimento preliminar sin validacion publica.
-
-Desde el punto de vista de evaluacion tecnica, no es posible recomendar su uso en produccion ni en investigacion sin acceso al peso y a una model card completa. La ficha que sigue documenta todo lo que se puede afirmar con la informacion proporcionada y marca explicitamente cada dato ausente.
+La relevancia del proyecto radica en su enfoque combinado: no se limita a publicar pesos, sino que aporta un pipeline completo de recuperación híbrida (embeddings de BGE-small-en-v1.5 más BM25 con fusión por Reciprocal Rank Fusion) y un prompt de sistema que obliga al modelo a responder solo con el contexto legal recuperado y a citar la ley y la sección. El tamaño de 3B lo hace desplegable en hardware de consumo mediante cuantización de 4 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer decodificador (la model card no detalla la arquitectura base) |
+| Parametros totales | 3B (según el nombre del repositorio y el subdirectorio `legal-assistant-3b`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4 bits NF4 (bitsandbytes, según el snippet de la model card); no se documentan GGUF ni otras |
+| Idiomas soportados | No disponible (la model card no los especifica; el corpus es derecho de la India, presumiblemente en inglés) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio no especifica safetensors, GGUF ni otros) |
+| Formato de pesos | Safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura del modelo. La model card publicada no describe si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida SSM o un ajuste fino de un modelo base existente. Tampoco se indica el numero de parametros, la longitud de contexto nativa ni si emplea atencion completa o variantes lineales.
+La model card no detalla la arquitectura del modelo base ni los datos de entrenamiento. Los tags indican `lora` y `merged`, lo que sugiere que se partió de un modelo base de 3B, se aplicó un ajuste fino con LoRA y posteriormente se fusionaron los adaptadores en los pesos finales. No se indica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineación como RLHF o DPO.
 
-Respecto al entrenamiento, tampoco se detalla el corpus utilizado, el numero de tokens, la composicion del dataset legal (jurisprudencia, legislacion, contratos, etc.) ni si hubo fases de RLHF o DPO. Dado el nombre `legal-assistant`, cabe razonar que el autor haya querido especializarlo en tareas legales, pero esa especializacion no esta documentada en ningun momento.
+El componente diferencial es el corpus `sections.jsonl`, que contiene secciones estatutarias de la legislación india con campos `act`, `section`, `title` y `text`. El flujo de inferencia que propone la model card combina recuperación densa con BGE y dispersión BM25, fusiona resultados con RRF y pasa los cuatro fragmentos más relevantes al modelo con instrucciones de citar la ley y la sección. La generación es determinista (`do_sample=False`) y con un umbral de similitud de 0,68 por debajo del cual el sistema responde que no tiene cobertura documental.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada por la informacion disponible.
-- Razonamiento, codigo y matematicas: no disponible.
-- Vision o audio: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declara ningun idioma en la metadata).
-- Modo "thinking" o etiquetas think: no disponible.
-- Cualquier otra capacidad especifica: no disponible.
+- Generación de texto con soporte de plantilla de chat (`apply_chat_template`).
+- Respuesta condicionada a contexto legal recuperado, con citación de ley y sección.
+- Integración con pipelines externos de recuperación (embeddings densos, BM25, RRF).
+- Mecanismo de abstención cuando la similitud con el corpus cae por debajo del umbral configurado.
+- No se documentan capacidades de tool calling ni function calling, agentes, razonamiento en varios pasos, visión o audio.
+- Capacidades multilingües: no documentadas.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y verificables con la informacion disponible. El identificador sugiere que el autor podria haber intentado un asistente legal hipotetico, pero no hay datos sobre arquitectura, contexto, licencia de los datos de entrenamiento ni evaluacion que permitan afirmar que el modelo sirva para:
-
-- Consulta de legislacion y jurisprudencia: no hay evidencia de que el modelo maneje vocabulario juridico ni contextos largos de documentos.
-- Revision de contratos: no disponible.
-- Redaccion de escritos o clausulas: no disponible.
-- Atencion al cliente en un despacho legal: no disponible.
-- Integracion como asistente con tool calling: no disponible.
-- Analisis de expedientes multi-turno: no disponible.
-
-Cualquier uso que se plantee debe considerarse experimental hasta que exista una model card completa y una evaluacion publica.
+- Consulta de legislación india a nivel de sección: el sistema recupera fragmentos relevantes de `sections.jsonl` y el modelo responde citando la ley y la sección, lo que permite localizar disposiciones concretas sin revisar el texto completo.
+- Primer filtro de preguntas legales en inglés sobre derecho indio: el umbral de abstención evita respuestas cuando el corpus no cubre la consulta, adecuado para triaje previo a asesoría profesional.
+- Prototipado de chatbots legales en entornos de investigación: el repositorio incluye código ejecutable en Colab o Kaggle con cuantización de 4 bits, útil para validar el pipeline RAG sin infraestructura propia.
+- Generación de resúmenes con trazabilidad: al exigir citas, el modelo produce respuestas verificables contra el corpus, útil en contextos académicos.
+- Evaluación de técnicas de recuperación híbrida: el código de BGE más BM25 con RRF sirve como referencia experimental para comparar configuraciones de recuperación.
+- Despliegue en hardware de consumo: los 3B en 4 bits permiten ejecutar consultas locales sin GPU de gama alta, útil para estudiantes de derecho o desarrollo de herramientas internas.
 
 ## Benchmarks y rendimiento
 
@@ -57,33 +49,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible, al no conocerse el numero de parametros.
-- GPU recomendadas: no disponible.
-- Encaje en GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el formato de pesos no esta declarado.
-- Latencia y throughput: no disponible.
+- VRAM estimada: en 4 bits NF4, aproximadamente 2–2,5 GB para pesos más overhead de activaciones; en fp16, alrededor de 6 GB. El repo ocupa 11,9 GB, lo que apunta a pesos en mayor precisión además del corpus.
+- GPU recomendadas: cualquier GPU con al menos 8–16 GB para fp16 (RTX 4080, RTX 4090, L4, A10); A100 o H100 solo si se requiere batched serving.
+- Compatible con consumer GPU mediante cuantización de 4 bits: sí, en tarjetas con 6–8 GB o más (RTX 3060 en adelante).
+- Opciones de despliegue: transformers con bitsandbytes según la model card. No se documentan vLLM, llama.cpp, Ollama ni TGI, y la ausencia de GGUF impide su uso directo en llama.cpp.
+- Latencia y throughput estimados: no disponibles.
+- Dependencias listadas por el autor: transformers, bitsandbytes, accelerate, huggingface_hub, sentence-transformers y rank_bm25.
 
 ## Comparativa con modelos similares
 
-No es posible establecer una comparativa rigurosa porque se desconocen los parametros, el contexto y el rendimiento del modelo. Se incluye la tabla siguiente con los datos que se conocen, dejando explicitamente los huecos.
-
-| Modelo | Parametros | Contexto | Licencia | Disponible en HF |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| classth296/legal-assistant | no disponible | no disponible | MIT | Si |
-| Alternativas legales open source de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+| classth296/legal-assistant | 3B | No disponible | MIT | Hugging Face, transformers |
+| Modelos legales de 3B similares | No disponible | No disponible | No disponible | No disponible |
 
-Se recomienda al lector esperar a que el autor publique una model card completa o busque alternativas dentro de la categoria de modelos legales open source que sí cuenten con documentacion.
+No se han identificado en la información proporcionada alternativas concretas del mismo tamaño o tarea para comparar con rigor.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no evaluado; en un dominio legal, cualquier uso que dependa del contenido generado sin verificacion humana es de alto riesgo.
-- Limitaciones de contexto o idioma: no se declara ningun idioma oficialmente soportado.
-- Restricciones de licencia: MIT permite uso comercial, modificacion y redistribucion con atribucion y aviso de licencia; el autor no ha incluido nota sobre responsabilidad derivada del uso.
-- Ausencia de documentacion tecnica: imposible planificar despliegue, cuantizacion ni benchmarking.
-- Cero descargas y cero "likes": no hay validacion comunitaria ni casos de uso reportados.
-- Para produccion: no apto sin comprobacion manual de los pesos, la integridad de los archivos y el comportamiento en tareas legales reales.
+- La model card no documenta la arquitectura base, el corpus de entrenamiento ni el idioma de entrenamiento.
+- Riesgo de alucinación mitigado parcialmente por el prompt del sistema y el umbral de similitud, pero no eliminado: el modelo puede citar secciones incorrectas si el contexto recuperado es ambiguo.
+- La cobertura documental depende exclusivamente de `sections.jsonl`; preguntas sobre jurisprudencia, doctrina o legislación no presente en el corpus quedan fuera.
+- El propio prompt advierte que se trata de información general y no de asesoría legal, caveat importante para producción.
+- Licencia MIT: permite uso comercial y modificación sin restricciones relevantes más allá del aviso de copyright.
+- El modelo cuenta con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia pública de validación por terceros.
+- El enlace de la búsqueda web corresponde a un formulario de abuso de Gmail y no guarda relación con el modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/classth296/legal-assistant
+- Hugging Face: https://huggingface.co/classth296/legal-assistant
+- Modelo de embeddings referenciado en el código: https://huggingface.co/BAAI/bge-small-en-v1.5
+- Enlace de la búsqueda web (sin relación con el modelo): https://support.google.com/legal/answer/9401184?hl=en

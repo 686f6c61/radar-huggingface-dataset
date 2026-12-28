@@ -2,84 +2,80 @@
 
 ## Resumen
 
-StrokeFill3D Hierarchical Rectified Flow es un modelo de generación de imagen a imagen en 3D desarrollado por el usuario ajoshimlmodels, orientado a la investigación en el relleno (inpainting) de tejido cerebral ausente en resonancias magnéticas cerebrales ponderadas en T1. El modelo emplea una arquitectura de flujo rectificado (rectified flow) jerárquica a tres escalas: primero construye una guía anatómica amplia a 4 mm, después la refina a 2 mm y, finalmente, genera un relleno a 1 mm condicionado por esa guía y por el contexto de la imagen circundante.
+StrokeFill3D Hierarchical Rectified Flow es un modelo generativo de imágenes médicas tridimensionales publicado por el usuario `ajoshimlmodels` en Hugging Face. Su objetivo es estimar tejido de apariencia normal en regiones ausentes de resonancias magnéticas cerebrales ponderadas en T1, es decir, realizar *inpainting* 3D de lesiones (por ejemplo, infartos) sobre volúmenes de cerebro completos. El modelo resuelve el problema de la pérdida de señal provocada por la lesión, generando un relleno anatómicamente plausible que puede ser útil en pipelines de investigación en neuroimagen.
 
-El modelo se distribuye como un paquete de tres checkpoints independientes (coarse, stage2 y stage3) empaquetados con la librería MONAI y pensados para ejecutarse mediante la herramienta `strokefill-inpaint` del proyecto StrokeFill3D. No se trata de un modelo de lenguaje, sino de un modelo generativo de difusión/flujo para volúmenes médicos, por lo que sus especificaciones y capacidades difieren sustancialmente de las de los LLM.
+La propuesta técnica se apoya en un pipeline jerárquico de tres etapas basado en *rectified flow*: un modelo de contexto a 4 mm construye una guía anatómica gruesa, una segunda etapa la refina a 2 mm y una tercera etapa genera el relleno final a 1 mm condicionado por la guía y el contexto de imagen circundante. El repositorio incluye tres checkpoints (`coarse/best.pt`, `stage2/best.pt` y `stage3/best.pt`), empaquetados bajo la librería MONAI, y se distribuye con licencia Apache-2.0, lo que permite su uso comercial e investigación sin restricciones de licencia adicionales.
 
-Su relevancia es acotada y estrictamente investigadora: el propio autor advierte que produce una estimación anatómica plausible, no una reconstrucción de la anatomía real del paciente, y que no está validado para diagnóstico ni para decisiones de tratamiento. La licencia Apache-2.0 facilita su reutilización, pero el modelo no cuenta con descargas ni validación externa publicada.
+Es relevante ahora por su enfoque multi-escala explícito para inpainting 3D en dominios médicos, donde los modelos 2D no capturan coherencia volumétrica y los modelos 3D monolíticos a resolución completa son costosos de entrenar. Sin embargo, el repositorio tiene 0 descargas y 1 *like* en el momento de la consulta, y no se han publicado métricas cuantitativas, por lo que su madurez y validación externa son limitadas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Flujo rectificado (rectified flow) jerárquico a tres escalas sobre MONAI; etapas a 4 mm, 2 mm y 1 mm |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Arquitectura | Rectified flow 3D jerárquico en tres etapas (4 mm → 2 mm → 1 mm) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible (modelo de imagen 3D, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Tipos de cuantización | no disponible (checkpoints `.pt` en precisión de entrenamiento; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | checkpoints PyTorch `.pt` (`coarse/best.pt`, `stage2/best.pt`, `stage3/best.pt`) |
-| Libreria | MONAI |
-| Tarea (pipeline) | image-to-image |
-| Modalidad | Imagen volumetrica 3D (MRI cerebral T1) |
-| Resoluciones de trabajo | 4 mm (etapa gruesa), 2 mm (refinamiento), 1 mm (relleno guiado) |
-| Actualizaciones de entrenamiento | 12.000 (coarse), 12.000 (stage2), 17.000 (stage3) |
-| Tamano del repositorio | 0,0 GB (segun Hugging Face) |
+| Formato de pesos | PyTorch (`.pt`, checkpoints de MONAI) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se basa en rectified flow, una familia de modelos generativos continuos que aprenden una trayectoria recta entre una distribucion de ruido y la distribucion de datos, lo que en la practica permite una generacion mas eficiente que los procesos de difusion clasicos. En este caso el diseno es jerarquico: la etapa `coarse` opera a 4 mm de resolucion y produce una guia anatomica global; la etapa `stage2` refina esa guia a 2 mm; y la etapa `stage3` genera el relleno final a 1 mm condicionado por la guia refinada y por el contexto de la imagen de entrada. El paquete se apoya en MONAI, el framework de imagen medica de NVIDIA.
+StrokeFill3D emplea un pipeline jerárquico de *rectified flow* en tres etapas que operan a resoluciones crecientes. La etapa `coarse` trabaja con contexto de 4 mm y produce una guía anatómica gruesa; la etapa `stage2` refina esa guía a 2 mm; y la etapa `stage3` genera el relleno final a 1 mm condicionado tanto por la guía de la etapa anterior como por el contexto de imagen circundante. Este diseño multi-escala reduce el coste computacional frente a un modelo 3D único a resolución completa y favorece la coherencia global antes del detalle fino.
 
-En cuanto al entrenamiento, la model card solo indica el numero de actualizaciones por etapa (12.000, 12.000 y 17.000) y que el bundle excluye registros de entrenamiento, estado del optimizador, identificadores de sujetos y rutas especificas de maquina. No se especifica el numero de tokens ni el volumen del dataset, la composicion de los datos, ni si se emplearon tecnicas de RLHF/DPO (no aplicables a este tipo de modelo). Tampoco se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
+Los checkpoints `coarse/best.pt` y `stage2/best.pt` se entrenaron durante 12.000 actualizaciones cada uno. La etapa fina a 1 mm se entrenó con 4.080 exploraciones de entrenamiento procedentes de 10 cohortes y se seleccionó en la actualización 19.000 de una ejecución de 20.000 actualizaciones, usando un conjunto de validación retenido de 40 exploraciones. Solo se incluyen pesos de inferencia y configuración del modelo; se excluyen el estado del optimizador, archivos a nivel de sujeto y rutas específicas de máquina. No se documentan en la información disponible detalles sobre composición del dataset, técnicas de aumento de datos ni procedimientos de RLHF/DPO (no aplicables a un modelo generativo de imagen).
 
 ## Capacidades
 
-- Relleno (inpainting) de tejido cerebral ausente en resonancias magneticas T1 en 3D, a resolucion final de 1 mm.
-- Generacion jerarquica multiescala: guia anatomica gruesa a 4 mm, refinamiento a 2 mm y relleno guiado a 1 mm.
-- Generacion condicionada por contexto: el relleno final depende de la guia refinada y de la imagen circundante.
-- Procesamiento de volumenes 3D completos mediante la libreria MONAI.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No tiene capacidades multilingues (no procesa texto).
-- No dispone de modo de razonamiento (thinking mode), vision 2D general, audio ni otras modalidades.
+- Inpainting 3D de volúmenes de resonancia magnética cerebral T1 ponderada en regiones lesionadas.
+- Generación jerárquica multi-escala: guía anatómica a 4 mm, refinamiento a 2 mm y relleno final a 1 mm.
+- Condicionamiento por contexto de imagen circundante y por máscara de lesión alineada en espacio físico.
+- Salida en formato NIfTI (`.nii.gz`) mediante la CLI `strokefill-inpaint`.
+- Descarga automática de los tres checkpoints desde el repositorio de Hugging Face en el primer uso cuando no existe un bundle local completo.
+- Integración con el ecosistema MONAI para preprocesado e inferencia.
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión 2D general, audio ni capacidades multilingües; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Investigacion en inpainting de lesiones: el modelo permite estimar tejido plausible en regiones cerebrales con ausencia de tejido, util para estudiar como afecta la lesion a la anatomia circundante en cohortes de investigacion.
-- Preprocesamiento de pipelines de neuroimagen: integrado mediante `strokefill-inpaint`, puede rellenar regiones faltantes antes de pasos posteriores de registro o segmentacion, siempre con inspeccion manual de las mascaras.
-- Analisis de robustez de algoritmos: sirve para generar variantes sinteticas de volumenes con tejido relleno y evaluar como responden herramientas de segmentacion o registro ante dichas variaciones.
-- Docencia y visualizacion anatomica: permite ilustrar la continuidad de estructuras cerebrales en material educativo, dejando claro que la salida es una estimacion plausible y no anatomia real.
-- Desarrollo de metodos de evaluacion: util como linea base para comparar tecnicas de inpainting volumetrico en investigacion metodologica.
-- Experimentacion con modelos generativos medicos: su licencia Apache-2.0 y su empaquetado con MONAI facilitan reproducir y extender el pipeline jerarquico en entornos de investigacion.
+- Investigación en neuroimagen sobre infartos cerebrales: el modelo permite generar un relleno anatómicamente plausible de la región lesionada para estudiar la apariencia normal esperada del tejido y comparar con la lesión real.
+- Preprocesado de pipelines de análisis morfométrico: los algoritmos de segmentación y registro suelen fallar en regiones con señal ausente; un relleno a 1 mm puede mejorar la estabilidad de estos pipelines antes de la extracción de características.
+- Armonización de cohortes en estudios longitudinales: cuando faltan volúmenes previos a la lesión, StrokeFill3D puede proporcionar una estimación sintética de referencia para análisis comparativos entre pacientes.
+- Generación de datos sintéticos para entrenamiento de modelos de segmentación: los volúmenes rellenados pueden usarse como aumentación en tareas de detección de lesiones, siempre que se documente su naturaleza sintética.
+- Validación de metodologías de inpainting 3D: el pipeline jerárquico sirve como línea base reproducible (tres checkpoints, número de actualizaciones documentado) para comparar con otros enfoques de *rectified flow* o difusión en dominios médicos.
+- Control de calidad en pipelines de registro: al requerir que la T1 y la máscara de lesión estén alineadas en espacio físico, el uso del modelo obliga a verificar la calidad del registro, y la salida permite inspeccionar la coherencia anatómica del relleno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible. Por el caracter volumetrico 3D y las tres etapas a 4 mm, 2 mm y 1 mm, se requiere previsiblemente una GPU con memoria suficiente para volumenes 3D, pero el autor no publica cifras.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: paquete StrokeFill3D con la herramienta `strokefill-inpaint` y la libreria MONAI; el paquete descarga los checkpoints automaticamente desde el repositorio cuando no encuentra un bundle local completo.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. Al operar sobre volúmenes cerebrales 3D a 1 mm con un pipeline de tres etapas, se espera un consumo elevado, pero no se documentan cifras.
+- GPU recomendadas: no disponible; no se especifican modelos de GPU en la model card.
+- Compatibilidad con GPU de consumo: no disponible; no se confirma si cabe en tarjetas como RTX 4090.
+- Opciones de despliegue: inferencia mediante la CLI `strokefill-inpaint` y el ecosistema MONAI; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de imagen 3D).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de inpainting volumetrico 3D ni datos de rendimiento que permitan una comparacion rigurosa.
+No disponible. No se han identificado en la información proporcionada modelos comparables de inpainting 3D jerárquico con *rectified flow* para resonancia magnética cerebral, ni se han aportado datos de rendimiento que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo produce una estimacion anatomica plausible, no una reconstruccion de la anatomia real del paciente antes de la lesion.
-- Es software de investigacion y no esta validado para diagnostico ni para decisiones de tratamiento.
-- Es imprescindible inspeccionar cuidadosamente el registro, las mascaras y las salidas antes de cualquier uso.
-- No se documentan sesgos conocidos, pero al ser un modelo entrenado con datos no especificados, su generalizacion a poblaciones o equipos distintos es incierta.
-- Riesgo de alucinacion anatomica: el relleno puede generar estructuras verosimiles pero incorrectas.
-- No se especifican limitaciones de contexto ni de idioma porque el modelo no procesa texto.
-- La licencia Apache-2.0 permite uso comercial, pero la falta de validacion clinica desaconseja cualquier aplicacion medica sin evaluacion adicional.
-- El repositorio registra 0 descargas y 0 likes, sin validacion externa publicada.
+- El relleno generado es una estimación anatómicamente plausible, no una reconstrucción de la anatomía previa a la lesión del paciente; no debe interpretarse como tejido real.
+- El software está destinado a investigación y no está validado para diagnóstico ni para decisiones de tratamiento.
+- Se recomienda inspeccionar cuidadosamente el preprocesado, el registro, la colocación de la máscara y las salidas antes de usar los resultados.
+- La T1 y la máscara de lesión deben estar alineadas en espacio físico; una alineación incorrecta degrada la calidad del relleno.
+- No se documentan sesgos conocidos ni evaluación de sesgo, pero el entrenamiento con 4.080 exploraciones de 10 cohortes puede no representar poblaciones diversas.
+- Riesgo de alucinación anatómica: el modelo puede generar estructuras plausibles pero incorrectas en la región rellenada.
+- No se documentan limitaciones de idioma (no aplica) ni restricciones adicionales de licencia más allá de Apache-2.0.
+- El repositorio tiene 0 descargas y 1 *like*, y no hay benchmarks publicados; la evidencia externa de calidad es inexistente.
+- El tamaño del repositorio se reporta como 0.0 GB, lo que puede indicar un empaquetado incompleto o pesos no alojados en el repositorio; conviene verificar la disponibilidad real de los checkpoints antes de integrar el modelo en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ajoshimlmodels/strokefill3d-hierarchical-rf-v1
+- Modelo en Hugging Face: https://huggingface.co/ajoshimlmodels/strokefill3d-hierarchical-rf-v1
+- Guía de usuario del proyecto (preprocesado, espacio de salida y configuración offline): https://github.com/ajoshiusc/StrokeFill3D/blob/main/docs/HIERARCHICAL_RF.md
+- Repositorio del proyecto: https://github.com/ajoshiusc/StrokeFill3D

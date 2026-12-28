@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "pujiimr/aigrow-tts-jawa",
+  "slug": "pujiimr-aigrow-tts-jawa",
+  "author": "pujiimr",
+  "url": "https://huggingface.co/pujiimr/aigrow-tts-jawa",
+  "created_at": "2026-12-28T12:19:28.000Z",
+  "updated_at": "2026-12-28T12:40:59.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "piper",
+  "languages": [
+    "jv",
+    "id"
+  ],
+  "tags": [
+    "piper",
+    "onnx",
+    "tts",
+    "vits",
+    "javanese",
+    "indonesian",
+    "commercial-friendly",
+    "jv",
+    "id",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 129936986,
+  "storage_human": "130 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

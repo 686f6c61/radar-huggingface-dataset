@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "taiphan74/photo-advisor-qwen4-lora",
+  "slug": "taiphan74-photo-advisor-qwen4-lora",
+  "author": "taiphan74",
+  "url": "https://huggingface.co/taiphan74/photo-advisor-qwen4-lora",
+  "created_at": "2026-12-28T07:51:37.000Z",
+  "updated_at": "2026-12-28T07:52:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "gguf",
+    "image-restoration",
+    "tool-calling",
+    "lora",
+    "qwen4",
+    "vi",
+    "base_model:taiphan74/Qwen4-18B-VL-K128-RL-GGUF",
+    "base_model:adapter:taiphan74/Qwen4-18B-VL-K128-RL-GGUF",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 25067520,
+  "parameters_human": "25.1M",
+  "storage_bytes": 42180224,
+  "storage_human": "42 MB",
+  "context_length": null,
+  "base_model": "taiphan74/Qwen4-18B-VL-K128-RL-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

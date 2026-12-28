@@ -1,96 +1,107 @@
 # asterbraid/jqweave-1.5b-synthetic-v2
 
 ## Resumen
-Jqweave 1.5B Synthetic v2 es un modelo de generacion de texto especializado en traducir peticiones en ingles sobre procesamiento de JSON a comandos `jq` ejecutables. Lo desarrolla Asterbraid como un ajuste fino LoRA de Qwen/Qwen2.5-Coder-1.5B-Instruct, fusionado en pesos estandar de Transformers para inferencia local y offline sin dependencias de API externas.
 
-El modelo resuelve una tarea concreta: dada una peticion en lenguaje natural y un JSON representativo de entrada, produce un unico comando `jq` valido, sin explicaciones ni marcas Markdown. Su relevancia inmediata estriba en ser un modelo pequeno (1.543 millones de parametros, contexto de 1024 tokens durante entrenamiento), desplegable en GPU de consumo y con precision declarada del 100% en el conjunto de test sintetico en distribucion (3900/3900 comandos validos y correctos), lo que lo hace candidato a tareas automatizadas de transformacion de JSON en pipelines locales.
+Jqweave 1.5B Synthetic v2 es un modelo de lenguaje de 1.543.714.304 parametros desarrollado por asterbraid, especializado en traducir peticiones en ingles de procesamiento de JSON, acompanadas de una entrada representativa, a un comando `jq` ejecutable. Se trata de un ajuste fino mediante LoRA sobre Qwen/Qwen2.5-Coder-1.5B-Instruct, con el adaptador fusionado en pesos estandar de Transformers para inferencia local y offline sin necesidad de clave de API.
 
-La licencia Apache-2.0, la publicacion en formatos safetensors y GGUF, y la inclusion de utilidades CLI y de evaluacion con el codigo de ejecucion restringido (`jqweave.execution.run_jq`) facilitan su integracion en flujos de trabajo de desarrolladores de forma reproducible.
+El modelo resuelve un problema muy acotado: generar comandos `jq` sintacticamente validos y semanticamente correctos a partir de lenguaje natural, con un contrato de salida estricto (un unico comando `jq` sin nombre de fichero, tuberia de shell, Markdown ni explicacion). Su relevancia actual reside en que combina un tamano reducido (1.5B parametros) con licencia Apache-2.0 y verificacion de ejecucion en el conjunto de datos, lo que permite desplegarlo en entornos locales o en pipelines de datos sin depender de servicios externos.
+
+La version 2 anade 6.000 filas de entrenamiento y 600 de validacion distribuidas en 30 familias generales de `jq`, manteniendo el conjunto de desafio fuera del entrenamiento y de la seleccion del modelo. Los pesos estan disponibles en formato safetensors y GGUF (Q4_K_M y Q8_0), e incluyen integracion con Ollama y llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), derivada de Qwen/Qwen2.5-Coder-1.5B-Instruct |
-| Parametros totales | 1.543.714.304 (metadatos del Hub) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 1024 tokens (longitud maxima de secuencia usada en entrenamiento; no se declara contexto extendido) |
-| Tipos de cuantizacion | FP32 optimizacion durante entrenamiento, exportacion BF16; GGUF Q4_K_M y Q8_0 |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 (codigo y pesos); datos de entrenamiento CC-BY-4.0 |
-| Formato de pesos | safetensors, GGUF (Transformers; llama.cpp; Ollama) |
+| Arquitectura | Transformer (Qwen2), ajuste LoRA fusionado sobre Qwen/Qwen2.5-Coder-1.5B-Instruct |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (longitud maxima de secuencia de entrenamiento: 1024) |
+| Tipos de cuantizacion | GGUF Q4_K_M y Q8_0 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo se construye como un ajuste fino LoRA de Qwen/Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de la familia Qwen2 con 1543 millones de parametros. El ajuste LoRA emplea rango 32, alpha 64, dropout 0.05 y modulos objetivo de atencion y proyecciones MLP; el adaptador se fusiona tras el entrenamiento para producir pesos Transformers ordinarios. La precision de optimizacion fue FP32 con exportacion BF16 y AdamW no fusionado, con norma maxima de gradiente 0.5.
 
-El conjunto de datos (asterbraid/jqweave-data) contiene 37200 filas de entrenamiento y 3900 de validacion, procedentes de familias de tareas de `jq` generadas por gramatica. Cada comando de referencia fue ejecutado con jq 1.6 sobre dos entradas distintas para garantizar su validez. La version 2 anade 6000 filas de entrenamiento y 600 de validacion en 30 familias adicionales de `jq` general, manteniendo excluido el split `challenge_test` (30 tareas fuera del alfabeto gramatical original) como evaluacion de generalizacion. El regimen de entrenamiento: una epoca, decaimiento coseno, tasa de aprendizaje 5e-05 y tamano efectivo de lote 64, con longitud maxima de secuencia 1024.
+El modelo parte de Qwen/Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only con 1.543.714.304 parametros. Sobre el se aplico un ajuste fino con LoRA de rango 32, alpha 64 y dropout 0.05, dirigido a las proyecciones de atencion y MLP. Tras el entrenamiento, el adaptador se fusiono en los pesos ordinarios de Transformers. La optimizacion se realizo en FP32 por estabilidad numerica, con exportacion en BF16, AdamW no fusionado y norma maxima de gradiente de 0.5. El esquema fue de una epoca con decaimiento coseno, tasa de aprendizaje 5e-05, tamano de lote efectivo 64 y longitud maxima de secuencia de 1024 tokens.
+
+Los datos de entrenamiento proceden del conjunto asterbraid/jqweave-data: 37.200 filas con 3.900 filas de validacion. Cada comando de referencia del dataset se ejecuto sobre dos entradas con `jq` 1.6. La version 2 incorpora 6.000 filas de entrenamiento y 600 de validacion adicionales en 30 familias generales de `jq`, mientras que el conjunto `challenge_test` de 30 tareas originales fuera de las familias gramaticales quedo excluido del entrenamiento y de la seleccion del modelo. La configuracion completa esta en `training_config.json`. No se reportan datos sobre uso de RLHF o DPO.
 
 ## Capacidades
-- Generacion de comandos `jq` a partir de una peticion en ingles y un JSON de ejemplo, con contrato de salida estricto: un comando `jq` desnudo, sin nombre de archivo, pipeline de shell, Markdown ni explicacion.
-- Generacion de codigo y text-to-code especificamente restringida al dominio `jq`.
-- Verificacion de ejecucion: el modelo emite texto y el kit incluye `jqweave.execution.run_jq`, que ejecuta solo `jq` sobre stdin/stdout y rechaza ficheros, opciones adicionales, modulos, acceso a entorno y entradas extra.
-- Capacidad conversacional segun los tags del Hub, aunque no se documentan ejemplos de uso conversacional multiturno.
-- Inferencia local sin claves de API, ejecutable en Transformers, llama.cpp y Ollama.
-- No dispone de tool calling general, capacidades de vision, audio ni modo de razonamiento extendido documentadas.
+
+- Generacion de texto especializada en traduccion de peticiones en ingles sobre JSON a comandos `jq`.
+- Generacion de codigo con contrato de salida estricto: un unico comando `jq` sin Markdown, sin nombre de fichero, sin tuberia de shell y sin explicaciones.
+- Verificacion de ejecucion integrada en el conjunto de datos: los comandos de referencia se validaron ejecutandolos con `jq` 1.6 sobre dos entradas.
+- Capacidad conversacional heredada del modelo base, aunque el uso previsto es la generacion de un comando por peticion.
+- Soporte de `jq` de una sola entrada, con acceso a campos, filtros y transformaciones generales del lenguaje.
+- Integracion con el CLI incluido y con `jqweave.execution.run_jq`, que acepta solo `jq` por stdin/stdout y rechaza nombres de ficheros, opciones adicionales, modulos, acceso al entorno y entradas adicionales.
+- Sin capacidades de vision, audio ni tool calling documentadas.
 
 ## Casos de uso
-- Transformacion automatizada de JSON en pipelines ETL: el modelo genera un comando `jq` a partir de una descripcion de la operacion y un registro de ejemplo; el codigo puede validarse ejecutandolo sobre dos entradas antes de incorporarlo al pipeline.
-- Asistente local para desarrolladores en terminal: integracion del CLI `jqweave` para traducir peticiones sobre ficheros JSON a comandos `jq` sin salir del entorno local ni conectarse a un proveedor remoto.
-- Filtrado y seleccion de registros en APIs de datos: dada una respuesta JSON de ejemplo, el modelo produce expresiones como `.name` u operaciones equivalentes, utiles en scripts de monitorizacion o postprocesado de respuestas.
-- Normalizacion de campos en conjuntos de datos sinteticos o logs estructurados: el modelo genera comandos sobre payloads de ejemplo con campos como `id`, `name`, `status` o `score`, evaluados repetidamente por las familias de tareas del dataset.
-- Generacion de codigo en pruebas de integracion: usar el comando generado para comparar la salida real de un `jq` frente a la esperada, aprovechando que el dataset de referencia valida cada comando contra dos entradas.
-- Ensenanza y prototipado de `jq`: mostrar la traduccion de peticiones sencillas en ingles a `jq` para aprender la sintaxis, con la salvedad de revisar manualmente los comandos antes de usarlos.
-- Evaluacion de LLM en entornos de investigacion: el modelo y su dataset sirven como referencia para estudios de generalizacion en dominios restringidos, con splits sinteticos y de desafio ya publicados.
+
+- Generacion asistida de comandos `jq` en entornos de desarrollo: un desarrollador describe en ingles la operacion sobre un JSON de ejemplo y obtiene un comando ejecutable de forma inmediata, sin dependencia de API externa.
+- Procesamiento de datos en pipelines locales: el modelo convierte peticiones en comandos `jq` que se ejecutan sobre ficheros y flujos de trabajo reales, con la garantia de que el contrato de salida excluye tuberias de shell y nombres de fichero.
+- Automatizacion de tareas de extraccion de campos: peticiones como extraer el valor del campo `name` se traducen a comandos `jq '.name'`, verificados sobre la entrada de ejemplo.
+- Integracion en herramientas interactivas de linea de comandos: el CLI incluido (`jqweave`) admite entrada por tuberia y la opcion `--run` para imprimir el comando en stderr y ejecutarlo con la proteccion de seguridad incluida.
+- Despliegue en entornos con restricciones de red o de privacidad: al ser un modelo local de 1.5B parametros con pesos safetensors y GGUF, es adecuado para sistemas que no pueden enviar datos a servicios externos.
+- Creacion de asistentes para usuarios no expertos en `jq`: el modelo traduce descripciones en ingles a comandos correctos, con la advertencia de revisar el comando generado antes de ejecutarlo.
+- Evaluacion y experimentacion en investigación: el modelo sirve como referencia para estudiar la transferencia de modelos de codigo pequenos a tareas de dominio acotado con verificacion por ejecucion.
 
 ## Benchmarks y rendimiento
-Resultados publicados por el autor (generacion greedy, una prediccion por fila). "Valido" indica que `jq` ejecuta el comando sobre la entrada primaria; "Correcto" exige igualdad exacta de salida sobre la primera y la segunda entradas. No se repara Markdown.
 
-| Modelo | Test valido | Test correcto |
+Generacion voraz, una prediccion por fila. "Valido" significa que `jq` ejecuta el comando sobre la entrada principal. "Correcto" exige igualdad exacta de la salida en la entrada principal y en la segunda. Solo se eliminan los tokens especiales finales; el Markdown no se repara.
+
+| Modelo | Valido en test | Correcto en test |
 |---|---:|---:|
-| Qwen/Qwen2.5-Coder-1.5B-Instruct (base) | 0.0% (0/3900) | 0.0% (0/3900) |
-| Jqweave 1.5B Synthetic v2 | 100.0% (3900/3900) | 100.0% (3900/3900) |
+| Qwen/Qwen2.5-Coder-1.5B-Instruct (base) | 0,0 % (0/3900) | 0,0 % (0/3900) |
+| Jqweave 1.5B Synthetic v2 | 100,0 % (3900/3900) | 100,0 % (3900/3900) |
 
-Comparativa en el split de desafio (30 tareas sinteticas originales fuera de las familias de gramatica):
+El conjunto de test contiene 3900 filas generadas gramaticalmente a partir de las mismas 39 familias de tareas que el entrenamiento, con registros aleatorios distintos. Mide comportamiento en distribucion, no competencia general en el mundo real.
 
-| Modelo | Sintetico valido | Sintetico correcto | Challenge valido | Challenge correcto |
+Desafio de generalizacion original (`challenge_test`, 30 tareas sinteticas fuera de las familias gramaticales originales):
+
+| Modelo | Sintetico valido | Sintetico correcto | Desafio valido | Desafio correcto |
 |---|---:|---:|---:|---:|
 | Jqweave 1.5B Synthetic, Transformers | 3900/3900 | 3900/3900 | 24/30 | 12/30 |
 | Jqweave 1.5B Synthetic, Q4_K_M | 3897/3900 | 3897/3900 | 23/30 | 12/30 |
 | Jqweave 1.5B Synthetic v2, Transformers | 3900/3900 | 3900/3900 | 24/30 | 20/30 |
 | Jqweave 1.5B Synthetic v2, Q4_K_M | 3900/3900 | 3900/3900 | 23/30 | 20/30 |
 
-El autor advierte que el split de test es sintetico y en distribucion (3900 filas de las mismas 39 familias de tareas usadas en entrenamiento, con registros aleatorios distintos), por lo que no acredita competencia amplia en el mundo real. La cuantizacion Q8_0 se ofrece para mayor precision, pero su exactitud no se evaluo por separado.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible. La precision de Q8_0 no se evaluo por separado.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explicita en la informacion proporcionada. Para un modelo de 1.543 millones de parametros, las cuantizaciones publicadas (Q4_K_M y Q8_0) apuntan a despliegues dentro de GPU de consumo, pero no se publican cifras de consumo de memoria.
-- GPU recomendadas: no disponible. El modelo no especifica GPU ni hardware de referencia para inferencia.
-- Cabe en GPU de consumo: no confirmado en la informacion, aunque el tamano de 1.543 millones de parametros y la disponibilidad de GGUF Q4_K_M sugieren viabilidad en tarjetas consumer estandar.
-- Opciones de despliegue: Transformers (pesos safetensors), llama.cpp mediante `llama-server -m jqweave-1.5b-synthetic-v2.Q4_K_M.gguf --host 127.0.0.1 --port 8080`, Ollama mediante `ollama create jqweave-1.5b-synthetic-v2 -f Modelfile`, y los endpoints compatibles con text-generation-inference segun los tags del Hub.
-- Latencia y throughput: no disponibles.
-- Nota de uso: el build Q4_K_M paso una comprobacion de generacion real; el entorno Python requiere Python 3.10+ y `jq`.
+
+- VRAM estimada para inferencia: no disponible como cifra publicada; el modelo tiene 1.543.714.304 parametros y se ofrece en BF16 (safetensors) y en GGUF Q4_K_M y Q8_0, y el repositorio ocupa 5,7 GB.
+- GPU recomendadas: no se especifican en la informacion disponible; por tamano, el modelo es apto para GPU de consumo, pero no se detallan modelos concretos.
+- Cabe en GPU de consumo: no disponible como afirmacion explicita; el despliegue documentado incluye llama.cpp y Ollama, lo que implica ejecucion local.
+- Opciones de despliegue: Transformers, llama.cpp (`llama-server -m jqweave-1.5b-synthetic-v2.Q4_K_M.gguf --host 127.0.0.1 --port 8080`), Ollama (`ollama create jqweave-1.5b-synthetic-v2 -f Modelfile`), y el CLI incluido en el repositorio (`pip install -e '.[model]'`).
+- Latencia y throughput estimados: no disponibles.
+- Requisitos de software: Python 3.10+ y `jq` para el CLI; la generacion Q4_K_M paso una comprobacion real de generacion.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento en tarea `jq` | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Jqweave 1.5B Synthetic v2 | 1.543M | 1024 | 3900/3900 en test sintetico; 24/30 validos y 20/30 correctos en challenge | Apache-2.0 | Hugging Face (safetensors, GGUF) |
-| Qwen/Qwen2.5-Coder-1.5B-Instruct | 1.5B | no detallado en la informacion | 0/3900 en test sintetico del autor del benchmark | Apache-2.0 | Hugging Face |
-| Jqweave 1.5B Synthetic (v1) | 1.543M | 1024 | 3900/3900 en test sintetico; 24/30 validos y 12/30 correctos en challenge | Apache-2.0 | Hugging Face |
-
-No se aportan comparaciones con otros modelos especializados en generacion de `jq` de terceros en la informacion disponible.
+|---|---|---|---|---|---|
+| Jqweave 1.5B Synthetic v2 | 1.543.714.304 | No disponible (entrenamiento a 1024) | 3900/3900 valido y correcto en test; 24/30 valido y 20/30 correcto en desafio (Transformers) | Apache-2.0 | Hugging Face, safetensors y GGUF |
+| Qwen/Qwen2.5-Coder-1.5B-Instruct (base) | No disponible en la informacion | No disponible | 0,0 % valido y 0,0 % correcto en test | Apache-2.0 | Hugging Face |
+| Jqweave 1.5B Synthetic (version 1) | No disponible en la informacion | No disponible | 3900/3900 en test; 24/30 valido y 12/30 correcto en desafio (Transformers) | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
-- Solo ingles: el modelo esta entrenado y evaluado exclusivamente en ingles.
-- Dominio muy restringido: la salida es un unico comando `jq` de una sola entrada; no admite nombres de fichero, modulos, acceso a entorno ni entradas adicionales.
-- Sesgo por evaluacion sintetica: el test es sintetico y en distribucion, con las mismas 39 familias de tareas que el entrenamiento, lo que no demuestra precision amplia en el mundo real; en el conjunto de desafio fuera de distribucion, la version v2 obtiene 24/30 validos y 20/30 correctos.
-- Sensibilidad al enunciado: los resultados varian con la formulacion de la peticion; conviene describir operaciones, campos y valores de forma explicita.
-- Riesgo de alucinacion y de comando valido pero incorrecto: un comando `jq` valido puede ejecutarse sin error e implementar la peticion equivocada; el propio autor recomienda revisar los comandos generados antes de usarlos.
-- Contrato de salida brittle: no se repara Markdown; se eliminan unicamente tokens especiales finales, por lo que cualquier formato adicional degrada la evaluacion.
-- Seguridad en ejecucion: el guard `jqweave.execution.run_jq` aplica limites de CPU, memoria, tamano de fichero y tiempo, pero se recomienda inspeccion manual de los comandos antes de ejecutar.
-- Licencia de datos: el conjunto de entrenamiento es CC-BY-4.0 y exige atribucion a Asterbraid al redistribuirlo; el codigo y los pesos fusionados son Apache-2.0.
-- Estado de evaluacion: Q8_0 no cuenta con evaluacion de precision independiente.
+
+- Solo ingles: el modelo no soporta otros idiomas.
+- Salida limitada a `jq` de una sola entrada; no genera comandos con nombres de ficheros, modulos, acceso al entorno ni entradas adicionales.
+- El conjunto de test es sintetico y en distribucion, por lo que no establece precision general en el mundo real.
+- Las salidas pueden ser sensibles a la formulacion de la peticion; se recomienda indicar operaciones, campos y valores de forma explicita.
+- El modelo solo emite texto: no ejecuta comandos por si mismo. La ejecucion opcional pasa por `jqweave.execution.run_jq`, que aplica limites de CPU, memoria, tamano de fichero y tiempo, y rechaza nombres de fichero, opciones adicionales, modulos, acceso al entorno y entradas adicionales.
+- Un comando valido puede implementar la peticion equivocada: es necesario revisar los comandos generados antes de usarlos.
+- El 100 % en el test sintetico no debe interpretarse como competencia general: en el conjunto de desafio fuera de distribucion la version 2 obtiene 24/30 validos y 20/30 correctos.
+- La cuantizacion Q8_0 se ofrece para usuarios que prefieran mayor precision, pero su exactitud no se evaluo por separado.
+- Licencia: codigo y pesos fusionados bajo Apache-2.0; los datos de entrenamiento son CC-BY-4.0 y requieren atribucion a Asterbraid al redistribuirlos.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/asterbraid/jqweave-1.5b-synthetic-v2
-- Dataset de entrenamiento: https://huggingface.co/datasets/asterbraid/jqweave-data
+- Dataset: https://huggingface.co/datasets/asterbraid/jqweave-data
+- Demo (Space): https://huggingface.co/spaces/asterbraid/jqweave-1.5b-synthetic-v2-demo
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct

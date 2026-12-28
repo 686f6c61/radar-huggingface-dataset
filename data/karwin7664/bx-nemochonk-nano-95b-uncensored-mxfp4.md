@@ -2,91 +2,94 @@
 
 ## Resumen
 
-BX-NemoChonk-Nano-95B-Uncensored-MXFP4 es una conversión a GGUF v3 del modelo OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored, un modelo MoE multimodal de arquitectura Mistral 5 derivado de mistralai/NemoChonk-Nano-95B-A7B-Preview. Lo publica el usuario karwin7664 y su objetivo es ofrecer una versión cuantizada en MXFP4 (con el backbone denso en Q8_0) optimizada para GPUs Blackwell con Tensor Cores FP4 nativos (sm_120/sm_120a), manteniendo una conversión bit-exacta de los expertos MoE sin recuantización adicional.
+`karwin7664/BX-NemoChonk-Nano-95B-Uncensored-MXFP4` es una conversión a GGUF v3 del modelo `OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored`, a su vez derivado del modelo `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Se trata de un modelo Mixture-of-Experts (MoE) con arquitectura Mistral 5 y capacidad de visión (encoder Pixtral), preparado para ejecutarse en GPUs Blackwell mediante formatos de precisión reducida MXFP4. El autor lo distribuye como un conjunto de ficheros GGUF con cuantización MXFP4 para los expertos MoE y Q8_0 para la parte densa.
 
-El modelo combina 40 capas de tronco (28 MoE, 4 FFN densas y 8 solo de mezclador), 512 expertos enrutados con 10 activos, dimensión latente de 768, FF de experto de 4096 y una ventana de contexto declarada de 1M tokens. Incluye un codificador de visión Pixtral como sidecar y un borrador MTP para decodificación especulativa de 3 tokens.
+La conversión se anuncia como "bit-exacta" en los expertos MoE (14.848 expertos, sin re-cuantización) y con Q8_0 para las matrices densas sensibles, manteniendo además tensores seleccionados en BF16 y F32 exactos. Incluye dos ficheros sidecar: un módulo MTP de decodificación especulativa (1,68 GiB) y el encoder visual Pixtral en BF16 (3,11 GiB). El modelo es una variante "uncensored" / "abliterated" y está etiquetado con la licencia `mistral-5-ecosystem-open-weight-license`.
 
-Su relevancia radica en que es una variante "uncensored/abliterated" orientada a usos sin restricciones de alineamiento y en la preservación de precisión de los pesos originales en cuantizaciones FP4 para hardware Blackwell, algo poco habitual en checkpoints GGUF. No obstante, las métricas de uso y descargas son cero en el momento de la ficha y la documentación disponible es predominantemente técnica sobre el proceso de conversión, no sobre rendimiento del modelo.
+El interés actual radica en que combina un MoE de gran escala con contexto de 1M tokens, visión y decodificación especulativa nativa, empaquetado en GGUF listo para motores del ecosistema Xceed (CUDAXceed, BlackwellXceed) y con compatibilidad declarada para otras generaciones de NVIDIA. Es relevante para quien necesite evaluar un MoE multimodal sin restricciones editoriales en su contenido.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (Mistral 5 / `mistral5`): 40 capas de tronco (28 MoE, 4 FFN densas, 8 solo mezclador), 512 expertos enrutados con 10 activos, D_lat = 768, exp_ff = 4096, componente de visión Pixtral |
-| Parámetros totales | 95.192.439.007 (95B), según el README; los metadatos del Hub informan de 1.669.615.616 (probablemente correspondiente a un sidecar o metadato parcial) |
-| Parámetros activos | ~7B (la denominación A7B del modelo base indica aproximadamente 7.000 millones activos) |
-| Longitud de contexto | 1M tokens (según el README) |
-| Tipos de cuantización | MXFP4 (tipo GGML 39, SplitHalf32 E2M1 + UE8M0) en expertos MoE; Q8_0 en backbone denso; BF16 y F32 exactos en tensores sensibles; BF16 en el encoder de visión |
+| Arquitectura | Mistral 5 (transformer MoE con mezcladores SSM/híbridos, 40 capas de tronco: 28 MoE, 4 FFN densas, 8 solo mixer) |
+| Parametros totales | 95B (según nombre del modelo; los metadatos del Hub declaran 1.669.615.616 parámetros, dato inconsistente con el nombre) |
+| Parametros activos | 7B (según sufijo A7B del modelo base) |
+| Longitud de contexto | 1M tokens (según model card) |
+| Tipos de cuantizacion | MXFP4 (expertos MoE, formato OCP E2M1+UE8M0), Q8_0 (matrices densas), BF16 y F32 exactos para tensores sensibles |
 | Idiomas soportados | en, ko, zh, ja |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other" en el Hub) |
-| Formato de pesos | GGUF v3 (3 shards principales de ~18,14 + 17,82 + 13,78 GiB, más sidecars MTP y Vision) |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other") |
+| Formato de pesos | GGUF v3 (incluye sidecars MTP y Vision en GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Mistral 5 (`mistral5`), un transformer MoE con 40 capas de tronco divididas en 28 capas MoE, 4 capas FFN densas y 8 capas solo de mezclador. Cada capa MoE tiene 512 expertos enrutados con 10 activos y una dimensión de experto de 4096. Se menciona también un componente lineal recurrente (`gdn`/`gdp`, con tensores `ssm_alpha`, `ssm_beta`, `ssm_conv1d`, `ssm_a`), lo que sugiere una combinación de atención y capas recurrentes o de estado de espacio. El modelo base está entrenado por Mistral (mistralai/NemoChonk-Nano-95B-A7B-Preview) con un componente multimodal Pixtral.
+El modelo base es `mistralai/NemoChonk-Nano-95B-A7B-Preview`, de arquitectura Mistral 5 con 40 capas de tronco divididas en 28 capas MoE, 4 capas de FFN densas y 8 capas solo de mixer. El bloque MoE emplea 512 expertos enrutados con 10 activos, dimensión latente D_lat = 768 y dimensión de expansión exp_ff = 4096. La model card menciona además componentes híbridos tipo SSM/GDN/GDP (`ssm_alpha`, `ssm_beta`, `ssm_conv1d`, `ssm_a`) y proyecciones de un indexador DSA, lo que indica una arquitectura híbrida con atención dispersa o selectiva.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni los métodos de alineamiento (RLHF, DPO) del modelo base o de la variante uncensored. La variante "Uncensored" se describe como abliterated, es decir, con las direcciones de rechazo eliminadas mediante técnicas de edición de pesos, pero no se detalla el procedimiento. La ficha técnica se centra en el proceso de conversión: los 14.848 expertos enrutados se convierten directamente desde OCP MXFP4 (E2M1 intercalado + UE8M0) a MXFP4 GGML en disposición 3D uniforme (768×4096×512) sin recuantización, con error máximo de w1 igual a 0,0, 14.848/14.848 w2 exactos y coseno mínimo de salida de 1,00000. Los 323 tensores densos BF16 se cuantizan a Q8_0 con un SQNR medio de 45,274 dB y mínimo de 41,065 dB. Se conservan en BF16 exacto `ssm_alpha`, `ssm_beta` y proyecciones del indexador DSA, y en F32 exacto normas RMS, routers, `ssm_conv1d`, `ssm_a`, `ssm_dt.bias` y `wide_res_*`. Se incluye un sidecar MTP de 3 tokens para decodificación especulativa (1,68 GiB) y un encoder de visión Pixtral en BF16 (3,11 GiB, 276 tensores).
+Esta versión concreta no ha sido entrenada por el autor, sino convertida a partir de la variante `OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored` (una versión abliterated/uncensored del modelo de Mistral). La conversión reorganiza los pesos MXFP4 originales (E2M1 intercalado + UE8M0) en GGML MXFP4 (tipo 39, SplitHalf32) mediante reordenación de nibbles, verificada con error máximo 0.0 y coseno mínimo de salida 1.00000. Las 323 matrices densas BF16 se cuantizan a Q8_0 con SQNR medio de 45.274 dB y mínimo de 41.065 dB. Los datos de entrenamiento originales (tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, coreano, chino y japonés.
-- Procesamiento multimodal de imagen y texto (`image-text-to-text`) mediante el encoder Pixtral incluido.
-- Razonamiento y generación de contenido sin las restricciones habituales de alineamiento (variante uncensored/abliterated).
-- Decodificación especulativa nativa mediante el sidecar MTP de 3 tokens, lo que acelera la inferencia greedy.
-- Contexto largo declarado de hasta 1M tokens.
-- Arquitectura MoE con 10 de 512 expertos activos, lo que reduce el coste computacional de inferencia respecto a modelos densos de 95B.
-- No se especifican en la documentación disponible el soporte de tool calling, function calling ni comportamiento de agente multi-paso.
-- No se menciona modo de razonamiento explícito ni etiquetas think.
+- Generación de texto conversacional multi-turno y razonamiento.
+- Procesamiento multimodal imagen-texto mediante encoder Pixtral incluido como sidecar BF16.
+- Decodificación especulativa nativa con módulo MTP (Multi-Token Prediction) de 3 tokens.
+- Soporte de arquitectura MoE con enrutamiento eficiente (10 de 512 expertos activos por token).
+- Capacidades multilingües en inglés, coreano, chino y japonés.
+- Variante "abliterated" / "uncensored": se ha reducido o eliminado el rechazo ante contenidos sensibles.
+- Contexto de hasta 1M tokens.
+- Soporte de herramientas y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de alta capacidad en GPUs Blackwell: el formato MXFP4 con Tensor Cores FP4 nativos (sm_120/sm_120a) permite desplegar un MoE de 95B en un solo nodo con el rendimiento de FP4, reduciendo el coste frente a BF16.
-- Generación de texto creativo y conversacional sin filtros: la variante abliterada evita rechazos en contenido sensible, útil en entornos editoriales o de investigación que requieren textos sin censura, con la responsabilidad legal correspondiente.
-- Análisis multimodal de documentos: el encoder Pixtral permite procesar imágenes con texto asociado, como extracción de datos de capturas o diagramas, en aplicaciones donde el contenido no pase por filtros de moderación.
-- Asistentes de código sin restricciones: útil para prototipos de seguridad y pruebas donde se necesita generar código sobre vulnerabilidades o malware controladamente, en entornos aislados.
-- Experimentación con decodificación especulativa: el sidecar MTP integrado permite estudiar el rendimiento de técnicas de drafter de 3 tokens sobre arquitecturas MoE con hardware Blackwell.
-- Evaluación de largos contextos: la ventana declarada de 1M tokens permite probar recuperación de información en documentos extensos, como transcripciones de horas de audio o informes técnicos de cientos de páginas, siempre que el backend soporte la ventana completa.
-- Investigación sobre cuantización FP4: comparar el comportamiento de un MoE cuantizado sin recuantización en expertos frente a versiones densas en las mismas tareas de razonamiento.
+- Generación de código asistida en pipelines de desarrollo: el modelo, al ser MoE de 7B activos y 95B totales, permite inferencia económica en GPUs Blackwell con cuantización MXFP4, manteniendo calidad de modelo grande en tareas de programación.
+- Atención al cliente con contexto largo: los 1M tokens de ventana permiten mantener conversaciones extensas o documentación completa de producto sin truncar historial.
+- Análisis de documentos e imágenes: con el encoder Pixtral sidecar puede extraer información de capturas, diagramas o formularios junto con texto.
+- Investigación en seguridad de IA y red-teaming: la variante abliterated permite estudiar comportamientos sin mecanismos de rechazo en entornos controlados de evaluación de riesgos.
+- Generación de contenido creativo multilingüe: soporta en, ko, zh y ja, útil para localización de contenidos o asistentes regionales.
+- Evaluación de infraestructuras Blackwell: el modelo serve como referencia para medir rendimiento FP4 Tensor Core y decodificación especulativa MTP en sm_120.
+- Prototipado de agentes con contexto masivo: aunque no se confirma tool calling, la ventana de 1M permite experimentar con agentes basados en historial extenso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La documentación solo aporta métricas internas de la conversión: error máximo de w1 de 0,0, 14.848/14.848 w2 exactos, coseno mínimo de salida de 1,00000, SQNR medio de 45,274 dB y mínimo de 41,065 dB para las matrices densas Q8_0. No hay datos de MMLU, HumanEval, GSM8K ni comparativas con modelos similares.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card sí incluye métricas de fidelidad de la conversión: error máximo nulo en expertos (w1_max_err = 0.0, exact_w2 = 14.848/14.848), coseno mínimo de salida 1.00000, SQNR medio de Q8_0 de 45.274 dB y mínimo de 41.065 dB. No son benchmarks de capacidad, sino de preservación numérica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los tres shards del núcleo suman 49,738 GiB en formato GGUF; el sidecar MTP añade 1,68 GiB y el encoder de visión 3,11 GiB. El README indica que el backbone denso ocupa 4,299 GiB en GPU más 0,797 GiB de embeddings en host.
-- GPU recomendadas: Blackwell con Tensor Cores FP4 nativos (sm_120/sm_120a) para aprovechar el formato MXFP4; el README indica carga universal en CUDAXceed, BlackwellXceed, AmpereXceed y VoltaXceed, pero el rendimiento óptimo se asume en Blackwell.
-- Compatibilidad con GPU de consumo: no se indica explícitamente que quepa en una RTX 5090 o similar; dado el tamaño de 49,7 GiB del núcleo, sería necesario al menos una GPU con más de 48 GiB de VRAM o un reparto multi-GPU/offload a CPU (se menciona offload híbrido con AVX2/FMA x86_64).
-- Opciones de despliegue: el README recomienda `vx serve` (CUDAXceed/BlackwellXceed) con `--draft 3 --ctx 16384`; no se mencionan vLLM, llama.cpp, Ollama ni TGI como soportados.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el repositorio completo ocupa 58.6 GB; la parte densa en Q8_0 ocupa 4.299 GiB en GPU más 0.797 GiB de embeddings en host. Los expertos MXFP4 dominan el resto.
+- GPU recomendadas: Blackwell nativas (B200, RTX PRO 6000, RTX 50, DGX Spark) para velocidad FP4 Tensor Core; compatibilidad declarada con Ampere (A100, RTX 30), Ada (RTX 40, L40S), Turing (T4, 2080 Ti) y Volta (V100) mediante ejecución portable CUDA Q8-activación.
+- No cabe en una GPU de consumo típica de 24 GB por el tamaño total; puede requerir offload de expertos a RAM o disco, con penalización de latencia.
+- Despliegue: motores del ecosistema Xceed (CUDAXceed, BlackwellXceed, AdaXceed, AmpereXceed, TuringXceed, VoltaXceed). Compatibilidad con vLLM, llama.cpp, Ollama o TGI no disponible.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Activos | Contexto | Formato | Licencia | Estado en el repositorio |
-|---|---|---|---|---|---|---|
-| BX-NemoChonk-Nano-95B-Uncensored-MXFP4 | ~95B | ~7B | 1M | GGUF MXFP4/Q8_0 | Mistral 5 Ecosystem Open Weight | 0 descargas, 0 likes (2026-12-25) |
-| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | ~95B | ~7B | 1M | BF16 (modelo base) | Mistral 5 Ecosystem Open Weight | Referenciado como base |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | ~95B | ~7B | 1M | BF16 | Mistral 5 Ecosystem Open Weight | Modelo original de Mistral |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| BX-NemoChonk-Nano-95B-Uncensored-MXFP4 | 95B totales / 7B activos | 1M | mistral-5-ecosystem-open-weight-license | Variante abliterated, GGUF MXFP4, sidecars MTP y visión |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B / 7B activos | 1M | No disponible | Modelo base original sin abliteración |
+| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95B / 7B activos | No disponible | No disponible | Variante abliterated sin cuantizar |
 
-No hay información sobre modelos alternativos de otros developedores en la documentación proporcionada; los tres modelos comparados son la cadena de derivación de este release.
+No se dispone de comparativas de rendimiento con otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Alucinación: no hay datos de evaluación que midan tasas de alucinación en esta variante cuantizada.
-- Sesgos: la variante abliterated elimina las direcciones de rechazo, lo que incrementa el riesgo de generar contenido dañino, ilegal o sesgado; se recomienda supervisión humana y filtros externos en producción.
-- Idiomas: solo se declara soporte para en, ko, zh y ja; no se ha confirmado el rendimiento en castellano.
-- Contexto: aunque se declara 1M, el ejemplo de uso del README usa `--ctx 16384`, lo que sugiere que la ventana amplia puede no estar operativa o no haber sido verificada en esas condiciones.
-- Licencia: mistral-5-ecosystem-open-weight-license, con términos que deben revisarse en `LICENSE.md`; no es una licencia open source estándar, por lo que las restricciones de uso comercial y redistribución no están claras en la información disponible.
-- Dependencia de ecosistema: el formato MXFP4 tipo GGML 39 es específico de CUDAXceed/BlackwellXceed; el despliegue en otros backends puede no funcionar sin conversión adicional.
-- Reputación del repositorio: el autor tiene 0 descargas y 0 likes; no hay evidencia de validación por la comunidad.
-- Riesgo de uso dual: la combinación de modelo uncensored, contexto largo y multimodalidad de visión aumenta el riesgo de generación de contenido no deseado.
-- Tamaño: 49,7 GiB de núcleo más 4,8 GiB de sidecars; la inferencia requiere hardware fuera del rango de consumidor típico o técnicas de offload agresivas.
+- Al ser una variante "uncensored" / "abliterated", el modelo puede generar contenido sensible o inapropiado sin rechazo; requiere filtros externos en producción.
+- Riesgo de alucinación estándar en modelos de lenguaje; no se dispone de datos de evaluación.
+- La licencia `mistral-5-ecosystem-open-weight-license` impone restricciones específicas para uso comercial; es necesario revisar el texto completo antes de desplegar.
+- Los metadatos del Hub indican 1.669.615.616 parámetros, incoherente con el nombre "95B"; conviene verificar el tamaño real de los pesos en producción.
+- Ejecución limitada a los motores Xceed declarados; otros runtimes GGUF no están confirmados.
+- Soporte de tool calling y agentes no confirmado en la documentación.
+- Idiomas: solo en, ko, zh, ja según la model card; el español no está listado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/karwin7664/BX-NemoChonk-Nano-95B-Uncensored-MXFP4
-- Modelo base (uncensored): https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
-- Modelo original de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Repositorio y herramienta CUDAXceed/BlackwellXceed: no disponible
-- Paper o blog del modelo: no disponible
-- Demo: no disponible
+- Hugging Face: https://huggingface.co/karwin7664/BX-NemoChonk-Nano-95B-Uncensored-MXFP4
+- Modelo base abliterated: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
+- Modelo base original: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- CUDAXceed (hub de inferencia): https://github.com/wjsghk7664/CUDAXceed
+- BlackwellXceed: https://github.com/wjsghk7664/BlackwellXceed
+- Adaptador GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks: https://github.com/wjsghk7664/CUDAXceed/discussions
+- X (Twitter): https://x.com/CudaXceed
+- Sponsors: https://github.com/sponsors/wjsghk7664

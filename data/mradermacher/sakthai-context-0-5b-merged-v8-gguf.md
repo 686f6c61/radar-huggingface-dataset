@@ -2,48 +2,49 @@
 
 ## Resumen
 
-sakthai-context-0.5b-merged-v8-GGUF es la version cuantizada en formato GGUF del modelo Nanthasit/sakthai-context-0.5b-merged-v8, publicada por el usuario mradermacher. Se trata de un modelo de lenguaje conversacional de pequeno tamano (494.032.768 parametros, aproximadamente 0,5B) basado en la arquitectura Qwen2.5 y orientado a tareas de tool calling, function calling y uso como agente.
+`sakthai-context-0.5b-merged-v8-GGUF` es la version cuantizada en formato GGUF del modelo `Nanthasit/sakthai-context-0.5b-merged-v8`, publicada por el usuario mradermacher. Se trata de un modelo de lenguaje de aproximadamente 494 millones de parametros derivado de la familia Qwen2.5, orientado a tareas de tool calling, function calling y uso como agente conversacional. El modelo base pertenece al proyecto "sakthai" / "house-of-sak" y esta etiquetado como un merge (fusion de pesos) en su version v8.
 
-El modelo se distribuye bajo licencia Apache 2.0, solo soporta ingles y esta pensado para ejecutarse en hardware muy modesto, incluidas CPU y GPU de consumo, gracias a sus cuantizaciones GGUF que ocupan entre 0,4 GB y 1,1 GB. Su relevancia radica en que permite desplegar un asistente con capacidades de llamada a herramientas en entornos con recursos limitados, como dispositivos de borde o portatiles sin GPU dedicada.
+La relevancia de esta publicacion radica en que ofrece 12 variantes de cuantizacion estaticas (desde Q2_K de 0.4 GB hasta f16 de 1.1 GB) que permiten ejecutar el modelo en hardware muy modesto, incluyendo CPU y GPU de gama baja, mediante llama.cpp y entornos compatibles con GGUF. El modelo se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en pipelines de agentes ligeros.
 
-La model card del repositorio cuantizado es escasa: no incluye detalles sobre datos de entrenamiento, longitud de contexto ni benchmarks. La informacion disponible procede principalmente de los metadatos del Hub y de las etiquetas asociadas al modelo base.
+No se dispone de informacion detallada sobre la longitud de contexto, la composicion del dataset de entrenamiento ni los resultados de benchmarks en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2.5 (transformer decoder-only, segun etiquetas del modelo) |
-| Parametros totales | 494.032.768 (aproximadamente 0,5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | ingles (en) |
+| Arquitectura | Transformer (familia Qwen2.5, segun tags del repositorio) |
+| Parametros totales | 494.032.768 (aproximadamente 0.5B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en transformers/safetensors |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base sigue la arquitectura Qwen2.5, un transformer decoder-only con atencion causal estandar. El identificador y las etiquetas indican que se trata de un modelo "merged" (fusionado), lo que sugiere que se ha combinado mediante tecnicas de merge de pesos a partir de otros checkpoints, aunque no se especifica el metodo concreto ni los modelos origen.
+El modelo sigue una arquitectura transformer de la familia Qwen2.5, con 494 millones de parametros totales. Segun las etiquetas del repositorio, se trata de un modelo "merged", es decir, resultado de la fusion de pesos de variantes o checkpoints previos, en su iteracion v8. No se especifica si emplea atencion lineal, decodificacion especulativa u otras innovaciones tecnicas.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. Las etiquetas "tool-calling", "function-calling", "agent" y "zero-leak" apuntan a un entrenamiento orientado a agentes y a evitar filtraciones de informacion, pero no hay documentacion tecnica que lo detalle. La model card del repositorio cuantizado no describe innovaciones tecnicas adicionales.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. Las etiquetas indican que el modelo esta especializado o afinado para tool calling y function calling, y que su uso previsto es como agente conversacional, pero no se detallan los procedimientos de ajuste empleados. Las cuantizaciones GGUF fueron generadas por mradermacher con `quantize_version: 2` y `convert_type: hf`, y no se ofrecen cuantizaciones ponderadas por imatrix en el momento de la publicacion.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles.
-- Soporte de tool calling y function calling, segun las etiquetas del modelo.
-- Orientado a uso como agente (agent) y razonamiento multi-paso, segun etiquetas.
-- Capacidad declarada de "zero-leak" (evitar filtraciones), sin documentacion tecnica que la respalde.
-- Capacidades multilingues: limitadas al ingles.
-- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
+- Tool calling y function calling, segun las etiquetas del repositorio.
+- Uso como agente en flujos de multiple paso (agent), segun las etiquetas.
+- Capacidad de ejecucion local en entornos con recursos limitados gracias a las cuantizaciones GGUF.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se ha documentado soporte de vision, audio, modo de razonamiento explicito ni capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Asistentes de llamada a herramientas en local: el modelo puede integrarse en aplicaciones que necesiten invocar APIs o funciones externas, ejecutandose en un portatil o dispositivo de borde gracias a sus cuantizaciones de menos de 1 GB.
-- Automatizacion de agentes ligeros: adecuado para pipelines de agentes con pasos acotados en entornos donde no hay GPU dedicada, usando llama.cpp u Ollama.
-- Prototipado rapido de chatbots en ingles: permite validar flujos conversacionales con un coste de infraestructura minimo antes de escalar a modelos mayores.
-- Clasificacion y enrutamiento de intenciones: su tamano reducido permite baja latencia en tareas de extraccion de intencion o seleccion de herramienta dentro de un sistema mayor.
-- Educacion y experimentacion: util para aprender a desplegar modelos GGUF y tecnicas de cuantizacion en cursos o laboratorios con recursos limitados.
-- Componente de respaldo en sistemas hibridos: puede actuar como fallback local cuando el modelo principal en la nube no esta disponible, para tareas simples de function calling.
+- Agentes ligeros de automatizacion de tareas: el modelo puede actuar como planificador o ejecutor de llamadas a funciones en flujos de automatizacion, aprovechando su soporte de tool calling y su bajo requisito de recursos.
+- Asistentes de linea de comandos: integrado mediante llama.cpp u Ollama, puede ofrecer respuestas conversacionales y sugerencias de comandos en un portatil sin GPU dedicada.
+- Clasificacion y enrutamiento de intenciones: su tamano reducido permite desplegarlo como primer filtro en arquitecturas multi-modelo para decidir que herramienta o modelo mayor invocar.
+- Prototipado rapido de pipelines de function calling: util para desarrolladores que quieran validar esquemas de herramientas y prompts antes de escalar a modelos mayores.
+- Educacion y experimentacion: adecuado para estudiar el comportamiento de modelos fusionados (merge) y comparar calidad entre cuantizaciones (Q2_K frente a Q8_0).
+- Despliegue en entornos con restricciones de memoria: con cuantizaciones de 0.4 a 0.6 GB, es viable en contenedores con poca RAM o en dispositivos edge con CPU.
+- Generacion de respuestas en aplicaciones conversacionales de nicho en ingles donde no se requiera conocimiento profundo ni contexto largo.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 0,4 GB (Q2_K/Q3_K_S) y 0,6 GB (Q8_0) para las cuantizaciones habituales; 1,1 GB para f16.
-- Cabe en cualquier GPU de consumo moderna (RTX 3060, RTX 4090, GTX 1660, etc.) y tambien en CPU con RAM suficiente.
-- Despliegue recomendado con llama.cpp, Ollama o cualquier runtime compatible con GGUF; tambien puede usarse el modelo base con transformers.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por el tamano, se espera una generacion muy rapida en GPU de consumo, pero no hay datos medidos.
+- VRAM estimada para inferencia: entre 0.4 GB y 0.6 GB para cuantizaciones Q2_K a Q8_0; 1.1 GB para f16, mas el overhead de la ventana de contexto y el runtime.
+- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente; tambien funciona en CPU. No se requieren A100 ni H100.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1050 Ti, RTX 3060, RTX 4090, etc.).
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers.
+- Latencia y throughput estimados: no disponibles en la documentacion; por el tamano (0.5B) se espera una generacion rapida en CPU y muy rapida en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| sakthai-context-0.5b-merged-v8-GGUF | ~0,5B | no disponible | Apache 2.0 | GGUF | Enfocado a tool calling y agentes, solo ingles |
-| Qwen2.5-0.5B-Instruct | ~0,5B | 32K (segun documentacion publica de Qwen) | Apache 2.0 | safetensors, GGUF | Modelo base de referencia de la misma familia |
-| SmolLM2-360M-Instruct | ~0,36B | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Alternativa pequena de Hugging Face |
-| Llama-3.2-1B-Instruct | ~1,2B | 128K (segun documentacion publica) | Llama 3.2 Community License | safetensors, GGUF | Mayor tamano y contexto, licencia mas restrictiva |
+| sakthai-context-0.5b-merged-v8-GGUF | 494M | No disponible | Apache 2.0 | GGUF | Enfoque en tool calling y agentes, en ingles |
+| Qwen2.5-0.5B | 0.5B | No disponible en esta ficha | Apache 2.0 | Safetensors, GGUF | Modelo base de la familia; capacidades generales |
+| Modelos 0.5B alternativos (p. ej. TinyLlama, Phi-1.5) | 1.1B / 1.3B | No disponible en esta ficha | Licencias variables | Safetensors, GGUF | Mayor tamano y, en general, mayor capacidad general |
 
-La comparativa se basa en datos publicos generales de los modelos citados; no se dispone de benchmarks del modelo evaluado para comparar rendimiento real.
+La comparativa detallada con benchmarks no es posible con la informacion disponible; las alternativas se listan por categoria y tamano, pero no se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- Modelo muy pequeno (0,5B): alta probabilidad de alucinaciones y errores en tareas complejas de razonamiento.
-- Solo soporta ingles; no se garantiza un buen rendimiento en castellano u otros idiomas.
-- No hay informacion sobre la longitud de contexto efectiva, lo que dificulta planificar su uso en conversaciones largas.
-- La model card del cuantizado no documenta el proceso de entrenamiento ni evaluaciones; el comportamiento real en tool calling no esta verificado.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar la licencia del modelo base y de los datos de entrenamiento originales.
-- No se recomienda para produccion critica sin evaluacion previa en el dominio concreto.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al ser un modelo de 0.5B entrenado principalmente en ingles, es previsible que presente sesgos propios del corpus de Qwen2.5.
+- Riesgo de alucinacion: alto en modelos de este tamano, especialmente en tareas de conocimiento factual y razonamiento complejo.
+- Limitaciones de contexto e idioma: solo se declara soporte de ingles (`language: en`); no se conoce la longitud de contexto, por lo que no se debe asumir una ventana larga.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, con las obligaciones habituales de atribucion y aviso de licencia.
+- Caveats para produccion: al ser un modelo "merged" y cuantizado por un tercero (mradermacher), no hay garantia de que las cuantizaciones de baja precision (Q2_K, Q3_*) preserven la calidad del modelo base; se recomienda Q4_K_M o superior para uso en produccion.
+- Las cuantizaciones ponderadas por imatrix no estan disponibles en el momento de la publicacion.
+- No hay informacion sobre el procedimiento de merge ni sobre evaluaciones de seguridad.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/sakthai-context-0.5b-merged-v8-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/sakthai-context-0.5b-merged-v8-GGUF
 - Modelo base: https://huggingface.co/Nanthasit/sakthai-context-0.5b-merged-v8
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#sakthai-context-0.5b-merged-v8-GGUF
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#sakthai-context-0.5b-merged-v8-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa patrocinadora: https://www.nethype.de/

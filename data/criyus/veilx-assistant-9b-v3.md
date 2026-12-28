@@ -2,102 +2,104 @@
 
 ## Resumen
 
-VeilX-Assistant-9B-v3 es un modelo de lenguaje en turco de 9B de parámetros, desarrollado por el usuario criyus como fine-tuning mediante QLoRA sobre `merterbak/Kivilcim-Bilge-9B-Instruct-TR`, que a su vez deriva de `BILGEM-AI/Bilge-9B-base` (TÜBİTAK BİLGEM, arquitectura Qwen3). El modelo está especializado en una tarea muy concreta: generar JSON determinista de una sola línea con 31 acciones posibles para la aplicación de escritorio VeilX, un dock de widgets y barra superior estilo Dynamic Island para Windows escrito en Rust y Win32 API.
+VeilX-Assistant-9B-v3 es un ajuste fino (QLoRA) del modelo instruct en turco Kivilcim-Bilge-9B-Instruct-TR, desarrollado por el usuario criyus para alimentar VeilX, una aplicación de barra superior («dynamic island») y dock de widgets para Windows escrita en Rust y Win32 API. El modelo está especializado en convertir instrucciones en lenguaje natural turco en una única línea de JSON determinista con una matriz `actions` de hasta 37 comandos, leyendo en tiempo real el contexto de escritorio marcado como `[Durum: ...]`.
 
-Su relevancia radica en que es un ejemplo de fine-tuning extremadamente focalizado para function calling en un dominio cerrado: no pretende ser un asistente generalista, sino un motor de enrutamiento de comandos que lee contexto dinámico de escritorio (`[Durum: ...]`), admite múltiples acciones encadenadas en un array `actions` y rechaza comandos fuera de alcance. El modelo se distribuye en GGUF Q4_K_M (5,53 GB) y como adaptador LoRA PEFT en safetensors (191 MB), con una licencia comunitaria específica de TÜBİTAK Bilge.
+La relevancia de este modelo no reside en su rendimiento generalista, sino en su función como cabecera de intención (*intent parser*) para un asistente de escritorio de código abierto: el autor publica métricas propias de un benchmark OOD de 80 comandos no vistos, con un 98,75 % de validez JSON y un 97,50 % de acierto de acción en la variante v4.1. Está construido sobre la familia Bilge-9B de TÜBİTAK BİLGEM, de arquitectura Qwen3, con contexto operativo recomendado de 4096 tokens y licencia comunitaria `bilge-community-1.0`.
 
-## Especificaciones tecnicas
+El repositorio distribuye principalmente pesos GGUF cuantizados con `llama-imatrix` y un adaptador PEFT LoRA en safetensors (191 MB), lo que permite desplegarlo en equipos de consumo mediante `llama.cpp` u Ollama con requisitos de VRAM moderados.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3, según el árbol de linaje declarado) |
-| Parametros totales | 9B (según el nombre del modelo y el base model; recuento no verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens (configuración recomendada en la model card) |
-| Tipos de cuantizacion | GGUF Q4_K_M (4,89 BPW); adaptador LoRA en safetensors |
+| Arquitectura | Transformer tipo Qwen3 (modelo base de la familia Bilge-9B de TÜBİTAK BİLGEM) |
+| Parámetros totales | 9B (según etiqueta de la familia Bilge-9B; recuento no verificado en la ficha de HF) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens (configuración recomendada en los comandos de despliegue del autor) |
+| Tipos de cuantización | GGUF Q4_K_M con calibración imatrix turca (4,89 BPW); adaptador LoRA PEFT en safetensors |
 | Idiomas soportados | Turco (tr) |
-| Licencia | TÜBİTAK Bilge Community License (`bilge-community-1.0`) |
-| Formato de pesos | GGUF y safetensors (adaptador PEFT LoRA) |
+| Licencia | `bilge-community-1.0` (Bilge Community License de TÜBİTAK) |
+| Formato de pesos | GGUF (`VeilX-Assistant-9B-v4.1-Q4_K_M.gguf`, 5,15 GiB) y safetensors (adaptador LoRA en `lora-adapter/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Qwen3 del modelo base `BILGEM-AI/Bilge-9B-base` de TÜBİTAK BİLGEM, pasado por un SFT + DPO comunitario (`merterbak/Kivilcim-Bilge-9B-Instruct-TR`) y finalmente ajustado por criyus con QLoRA de rango 16 y alpha 32, dropout 0,1, sobre cuantización 4-bit NF4 con `completion_only_loss=True` (la pérdida se calcula únicamente sobre los tokens JSON del asistente). El entrenamiento se realizó en Colab Pro con una Tesla T4, con `max_seq_length=1536`, learning rate 1,2e-4 con scheduler cosine, weight decay 0,05 y 2 épocas (174 pasos), seleccionando el checkpoint con menor `eval_loss` (0,1066).
+El modelo hereda la arquitectura Qwen3 del modelo base BILGEM-AI/Bilge-9B-base, que fue entrenado por TÜBİTAK BİLGEM para turco, y pasa por el instruct comunitario merterbak/Kivilcim-Bilge-9B-Instruct-TR (SFT + DPO). Sobre esa cadena, criyus aplicó un ajuste QLoRA con Unsloth, `r=32`, `alpha=64`, `dropout=0`, pérdida solo sobre las respuestas (`train_on_responses_only`, con 1768 tokens enmascarados y 24 supervisados), `batch=2` con acumulación 8 (lote efectivo 16), tasa de aprendizaje 1,5e-4 con decaimiento coseno, 2 épocas (374 pasos, 56,04 min en NVIDIA L4 en bf16), con `train_loss=0.0998` y `best_eval_loss=0.1951` en el checkpoint 374.
 
-El dataset de entrenamiento contiene 695 ejemplos únicos (`train_v3.jsonl`) que cubren las 31 acciones, 96 casos de múltiples acciones, 82 casos con contexto dinámico `[Durum: ...]` e identidad, y 68 ejemplos de rechazo de comandos no soportados, más 60 ejemplos de validación (`eval_v3.jsonl`). Se aplicó una puerta anti-leakage basada en `SequenceMatcher >= 0.80` frente a 24 comandos OOD, con 0 filtraciones declaradas. La innovación técnica principal no está en la arquitectura sino en la restricción del espacio de salida: JSON de una línea, determinista, con temperatura 0,0 y opcionalmente gramática GBNF o `response_format: {"type": "json_object"}`.
+El conjunto de datos propio para la variante v4.1 comprende 2978 ejemplos únicos que cubren las 37 acciones, con un 81,4 % en formato compacto y un 18,6 % con prompt de sistema completo, un 61,7 % con contexto vivo `[Durum: ...]`, ruido de STT Whisper, 285 cadenas de acciones múltiples, 250 ejemplos de preguntas sobre `[Durum: ...]`, 150 ejemplos de rechazo a alarmas, acciones no soportadas o campos vacíos y casos de contraste para `weather_get`. Se añadieron 200 ejemplos de validación y 80 comandos OOD no vistos con 0 fugas. La cuantización se realizó con `llama-imatrix` sobre 180 líneas de calibración turca en formato ChatML y `llama-quantize` a Q4_K_M (4,8942 BPW). En la versión v3 documentada en el repositorio se empleó QLoRA `r=16/alpha=32` con 31 acciones.
 
 ## Capacidades
 
-- Generación de JSON determinista de una sola línea con esquema fijo para 31 acciones de escritorio.
-- Soporte de múltiples acciones encadenadas mediante el array `actions`.
-- Lectura e interpretación de contexto dinámico de escritorio en formato `[Durum: ...]` e identidad.
-- Function calling orientado a un esquema cerrado y predefinido (no arbitrario).
-- Rechazo explícito de comandos no soportados (capacidad entrenada, con rendimiento parcial).
-- Generación de texto conversacional en turco, heredada del modelo instruct base.
-- No dispone de visión, audio, modo thinking ni capacidades multimodales.
-- Multilingüe limitado: solo turco declarado en la model card.
+- Generación de texto conversacional y de comandos en turco con salida en JSON determinista de una sola línea.
+- Soporte de múltiples comandos por turno mediante la matriz `actions` (cadenas de hasta varias acciones encadenadas, 285 ejemplos en entrenamiento).
+- Lectura e interpretación del contexto vivo de escritorio `[Durum: ...]` para condicionar la respuesta (estado de volumen, notificaciones, ventana activa, etc.).
+- Function calling restringido al catálogo de 37 acciones de VeilX (`chat`, `volume_set`, `volume_adjust`, `media_control`, `timer_start`, `capture`, `launcher_open`, `todo_add`, `widget_set`, `wifi_set`, `bluetooth_set`, `brightness_set`, `power_mode_set`, `open_quick_link`, `push_notification`, `weather_get`, entre otras).
+- Rechazo controlado de acciones no soportadas, alarmas y campos vacíos (150 ejemplos de entrenamiento específicos).
+- Tolerancia a ruido de entrada procedente de transcripción STT (Whisper).
+- Modo de respuesta configurable: formato compacto o prompt de sistema completo.
+- No dispone de visión, audio ni modo de razonamiento extendido documentados.
 
 ## Casos de uso
 
-- Enrutamiento de comandos en la aplicación VeilX: el modelo recibe una frase del usuario en turco y devuelve un JSON con la acción y parámetros exactos que el cliente Rust ejecuta contra la Win32 API; es adecuado porque el esquema está cerrado y el modelo fue entrenado específicamente para él.
-- Automatización de escritorio multi-acción: para peticiones como "abre el navegador y silencia el volumen", el modelo emite un array `actions` con varias operaciones en una sola respuesta, reduciendo round-trips.
-- Asistentes contextuales con estado del sistema: el modelo lee el bloque `[Durum: ...]` inyectado en el prompt (hora, ventana activa, identidad) y adapta la acción, útil para widgets que reaccionan al estado en vivo.
-- Filtrado y rechazo de peticiones fuera de dominio: en un asistente de escritorio restringido, el modelo puede negarse a ejecutar comandos no contemplados, evitando que el cliente tenga que implementar validación semántica propia.
-- Prototipado de function calling en turco: sirve como referencia para desarrolladores que quieran evaluar cómo un modelo de 9B cuantizado a Q4_K_M se comporta en generación estructurada con llama.cpp u Ollama.
-- Despliegue local en portátiles con GPU de 8 GB: el GGUF Q4_K_M cabe en una RTX 4070 Laptop con 6870 MiB de VRAM y ~0,84 s de latencia media, adecuado para uso interactivo en escritorio.
-- Integración en pipelines con LM Studio o llama-server: el modelo expone una API compatible con OpenAI y puede consumirse desde clientes que esperan JSON estricto con `response_format`.
+- Control por voz de un escritorio Linux o Windows: el modelo traduce transcripciones de Whisper a JSON de acciones, de modo que el cliente Rust/Win32 ejecuta sobre volumen, brillo, Wi-Fi, Bluetooth, modo noche y modo enfoque sin lógica de intents en código nativo.
+- Barra superior o widget dock («dynamic island») en macOS, Windows o Linux: el modelo genera la acción correspondiente al clic o a la orden hablada y el cliente renderiza la respuesta en la notificación o widget apuntado.
+- Automatización de escritorio con cadenas de acciones: gracias al entrenamiento en 285 cadenas, una orden como «mutea el micro, pon un temporizador de diez minutos y abre la pestaña de documentación» se convierte en una matriz `actions` ejecutable secuencialmente.
+- Asistentes locales sin conexión: con un GGUF Q4_K_M de 5,15 GiB y 4096 tokens de contexto, cabe en un portátil con GPU de 8 GB o incluso en CPU con llama.cpp, lo que permite un asistente que no envía datos de escritorio a la nube.
+- Previo a la ejecución: validación de JSON y gramática GBNF. El autor recomienda emplear `response_format: {"type": "json_object"}` o una restricción GBNF para garantizar el 100 % de validez de JSON, y con ello la robustez de la cadena de acciones.
+- Análisis de estado de escritorio a partir de `[Durum: ...]`: el modelo puede responder preguntas del tipo «¿qué tengo pendiente en la lista de tareas?» o «¿qué notificaciones hay?», usando el contexto vivo como fuente.
+- Filtrado de falsos positivos: el entrenamiento con ejemplos de rechazo permite descartar alarmas, acciones fuera de catálogo o campos vacíos antes de que el cliente intente ejecutar nada.
+- Base para extensiones de la comunidad: la arquitectura LoRA y la licencia comunitaria permiten añadir nuevas acciones con datasets pequeños sin reentrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-Evaluación OOD local declarada por el autor sobre 24 comandos, ejecutada en una RTX 4070 Laptop GPU con 8 GB de VRAM, `llama.cpp` con `-c 4096 -np 1 -fa on`:
+El autor publica resultados autoinformados de un benchmark OOD de 80 comandos no vistos, ejecutados con `temperature=0,0` en `llama-server -c 4096 -np 1 -fa on` sobre NVIDIA L4, comparando la variante v4 (2478 ejemplos) con la v4.1 (2978 ejemplos):
 
-| Metrica | Resultado |
-|---|---|
-| Validez JSON | 95,8% (23/24) |
-| Validez de esquema y parámetros | 95,8% (23/24) |
-| Corrección lógica global (31 acciones) | 79,2% (19/24) |
-| Comandos diarios únicos (8) | 87,5% (7/8) |
-| Herramientas nuevas (6) | 83,3% (5/6) |
-| Múltiples acciones (`actions`) (4) | 50,0% (2/4) |
-| Lectura de `[Durum: ...]` e identidad (3) | 100,0% (3/3) |
-| Rechazo de comandos no soportados (3) | 66,7% (2/3) |
-| Latencia media | 0,838 s |
-| VRAM utilizada | 6870 MiB / 8188 MiB |
+| Métrica | v4 Q4_K_M | v4.1 Q4_K_M | Variación |
+|---|---:|---:|---:|
+| Validez JSON | 98,75 % (79/80) | 98,75 % (79/80) | 0,00 |
+| Acierto de acción | 85,00 % (68/80) | 97,50 % (78/80) | +12,50 puntos |
+| Coincidencia exacta de parámetros | 77,50 % (62/80) | 93,75 % (75/80) | +16,25 puntos |
+| Latencia media (L4) | 0,761 s | 0,774 s | +0,013 s |
+| Tamaño del archivo | 5 531 046 688 B | 5 531 046 688 B | Igual |
 
-Además, el entrenamiento reporta una precisión de tokens de evaluación del 96,5% y una `eval_loss` final de 0,1066. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la información disponible. Los pesos de la variante v3 reseñada en esta ficha no tienen métricas propias publicadas; las cifras anteriores corresponden a la rama v4.1.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~6,9 GB con el GGUF Q4_K_M y contexto de 4096 tokens, medido por el autor en una RTX 4070 Laptop (8 GB).
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM para Q4_K_M; para el adaptador LoRA en FP16/BF16 haría falta bastante más memoria, aunque no se han publicado cifras.
-- Cabe en GPU de consumo: sí, en tarjetas de 8 GB como RTX 3060 Ti, RTX 4060 Ti, RTX 4070 Laptop o superiores.
-- Opciones de despliegue: `llama.cpp` (`llama-server`), Ollama (con Modelfile), LM Studio y cualquier runtime compatible con GGUF; el adaptador LoRA se puede cargar con PEFT sobre el modelo base.
-- Latencia y throughput estimados: 0,838 s de latencia media por petición en RTX 4070 Laptop con `-c 4096 -np 1 -fa on`; no se ha publicado throughput en tokens por segundo.
+- VRAM estimada para inferencia: el GGUF Q4_K_M de 5,15 GiB requiere alrededor de 6-8 GB de VRAM para contexto de 4096 tokens con `-fa on`, y aproximadamente 6,5 GB de RAM si se ejecuta en CPU.
+- GPU de datacenter: NVIDIA L4 es la plataforma donde el autor midió latencias (0,774 s de media por comando con 80 comandos en bucle); también es ejecutable en A10, A100 o H100 con margen amplio.
+- GPU de consumo: puede ejecutarse en GPU con 8 GB o más, como RTX 3060 Ti, 3070, 4060 Ti 16 GB, 4070 o 4090; el tamaño encaja en tarjetas de 8 GB con margen limitado.
+- Modo CPU: viable con llama.cpp en procesadores moderados, con la latencia mayor, dado que la carga es de un único token de salida corta seguida de ejecución JSON.
+- Opciones de despliegue: `llama-server` (el autor proporciona el comando exacto con `-ngl 99 -c 4096 -np 1 -fa on --host 127.0.0.1 --port 8080`), Ollama, llama.cpp CLI, y vLLM o TGI solo si se convierte a safetensors con el adaptador LoRA correspondiente (no documentado por el autor).
+- Rendimiento medido: 0,774 s medios de latencia por comando en L4 con `temperature=0,0` y un único slot (`-np 1`). No se han publicado medidas de throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VeilX-Assistant-9B-v3 | 9B | 4096 (recomendado) | JSON determinista para 31 acciones de escritorio en turco | bilge-community-1.0 | GGUF Q4_K_M y LoRA |
-| merterbak/Kivilcim-Bilge-9B-Instruct-TR | 9B | No disponible | Instruct generalista en turco (modelo base) | Bilge Community | Safetensors |
-| BILGEM-AI/Bilge-9B-base | 9B | No disponible | Modelo base en turco (Qwen3) | Bilge Community | Safetensors |
+| VeilX-Assistant-9B-v3 / v4.1 | 9B | 4096 tokens (recomendado) | 37 acciones VeilX en turco, salida JSON | bilge-community-1.0 | GGUF Q4_K_M (5,15 GiB) + LoRA safetensors |
+| merterbak/Kivilcim-Bilge-9B-Instruct-TR | 9B | No disponible | Instruct general en turco (SFT + DPO) | Bilge Community License | safetensors |
+| BILGEM-AI/Bilge-9B-base | 9B | No disponible | Modelo base en turco | Bilge Community License | safetensors |
+| Qwen3-8B Instruct | 8B | 32 768 tokens | Instruct generalista multilingüe | Apache 2.0 (según familia Qwen3) | safetensors, GGUF |
 
-No se dispone de datos de benchmarks comparativos frente a modelos de la misma categoría en la información proporcionada.
+La comparación se basa únicamente en las fichas y enlaces proporcionados; no se han publicado métricas cruzadas con Qwen3-8B ni con el modelo base en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado para un esquema JSON cerrado de 31 acciones; fuera de ese dominio su utilidad conversacional es limitada y no debe emplearse como asistente generalista.
-- Solo declara soporte de turco; el rendimiento en castellano u otros idiomas no está verificado.
-- Tasa de acierto del 50% en peticiones con múltiples acciones, lo que lo hace poco fiable para encadenar operaciones sin validación en el cliente.
-- Rechazo de comandos no soportados al 66,7%: existe riesgo de que ejecute acciones fuera de dominio si el prompt no está bien acotado.
-- Riesgo de alucinación en parámetros de acción: se recomienda imponer `response_format: {"type": "json_object"}` o una gramática GBNF para fijar la validez JSON al 100%.
-- Licencia `bilge-community-1.0` con restricciones específicas (ver LICENSE, NOTICE y TRADEMARK.md); es obligatorio revisar los términos antes de uso comercial.
-- El autor declara explícitamente que el proyecto no tiene relación oficial con TÜBİTAK ni con TÜBİTAK BİLGEM.
-- El recuento de parámetros es el declarado por el nombre del modelo, no verificado por la plataforma; no se deben inferir tamaños de pesos ni VRAM a partir de él.
-- El modelo se publicó con 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente.
+- Restricción de licencia: `bilge-community-1.0` no es una licencia permisiva; conviene revisar el texto completo (`LICENSE`, `NOTICE`, `TRADEMARK.md`) antes de cualquier uso comercial o de redistribución, especialmente por la cláusula de marca y por el requisito de mantener el aviso de Bilge.
+- Uso especializado: el modelo está ajustado para emitir JSON de acciones VeilX; fuera del dominio (conversación general, código o matemáticas) la calidad y el formato pueden degradarse.
+- Riesgo de alucinación del propio modelo en tareas generales: no se han publicado benchmarks que permitan cuantificar el riesgo fuera del catálogo de acciones.
+- Contexto acotado: el modelo se probó a 4096 tokens; no se recomienda superar ese límite sin revalidación, aunque la arquitectura base admite ventanas mayores.
+- JSON no garantizado al 100 % sin restricciones: la validez se mide en 98,75 % (79/80) en OOD; el autor recomienda `response_format: json_object` o GBNF para blindarla.
+- Un único idioma documentado: turco. No hay evaluación de rendimiento en castellano u otras lenguas.
+- Sin resultados de benchmarks generalistas publicados: no se puede comparar de forma objetiva con modelos instruct de talla similar en MMLU, HumanEval o GSM8K.
+- Sesgos heredados del modelo base Bilge-9B y de su cadena de SFT + DPO, no evaluados en la información disponible.
+- Caveat de producción: la variante v3 usa 31 acciones, la v4.1 usa 37; mezclar cliente y modelo puede provocar comandos no reconocidos.
+- Aviso legal del autor: proyecto independiente, no afiliado ni respaldado por TÜBİTAK ni por TÜBİTAK BİLGEM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/criyus/VeilX-Assistant-9B-v3
-- Repositorio GitHub (código, esquema, dataset, entrenamiento y benchmarks): https://github.com/criyus/veilx-assistant-9b
-- Licencia Bilge: https://bilge.gov.tr/license
 - Modelo base: https://huggingface.co/merterbak/Kivilcim-Bilge-9B-Instruct-TR
+- Repositorio GitHub del proyecto: https://github.com/criyus/veilx-assistant-9b
+- Licencia Bilge: https://bilge.gov.tr/license
+- Ficha de la familia Bilge-9B (referencia): BILGEM-AI/Bilge-9B-base (citado en el linaje del modelo; sin URL explícita en la model card)

@@ -1,100 +1,110 @@
 # Xylolabs/INTELLECT-4-GGUF
 
 ## Resumen
+INTELLECT-4-GGUF es la conversión a formato GGUF (cuantización Q8_0) del modelo INTELLECT-4 de Prime Intellect, publicada por Xylolabs para su uso con llama.cpp. Se trata de un modelo Mixture-of-Experts (MoE) con 284.334.567.511 parámetros totales (aproximadamente 284B), de los cuales 13B están activos según la model card del modelo base. El modelo original se obtuvo por post-entrenamiento de DeepSeek-V4-Flash-Base y está diseñado específicamente para trabajo agéntico de larga duración (long-horizon agentic work).
 
-INTELLECT-4-GGUF es la conversión a formato GGUF del modelo INTELLECT-4 de Prime Intellect, realizada por Xylolabs en cuantización Q8_0 para su uso con llama.cpp (arquitectura `deepseek4`, build mínimo de llama.cpp `80d05b1` del 19 de diciembre de 2026). INTELLECT-4 es un modelo de mezcla de expertos (MoE) de 284.000 millones de parámetros totales y 13.000 millones activos, post-entrenado a partir de DeepSeek-V4-Flash-Base para tareas agénticas de larga duración.
+El modelo es relevante porque introduce un enfoque nativo de "recursive language model" (RLM): opera escribiendo Python en un kernel persistente, llama herramientas desde código, compacta su propio contexto para superar la ventana y delega subtareas a sub-agentes. La versión GGUF de Xylolabs pesa 305,07 GB repartidos en ocho ficheros y reproduce el siguiente token del modelo MXFP8 original con una coincidencia top-1 del 97,5%.
 
-La particularidad del modelo base es que está entrenado de forma nativa como modelo de lenguaje recursivo (RLM): actúa escribiendo código Python en un kernel persistente, invoca herramientas desde código, compacta su propio contexto para superar la ventana e delega subtareas a subagentes. Cuenta con 1 millón de tokens de contexto y modos de razonamiento `low`, `high` y `max`. Es relevante ahora porque permite ejecutar localmente, con llama.cpp, un modelo de casi 300.000 millones de parámetros cuantizado con fidelidad alta respecto al MXFP8 original (KL medio de 0,005275 y 97,50% de acuerdo Top-1), algo impensable en término domésticos y orientado a estaciones de trabajo con mucha VRAM o a configuraciones híbridas GPU/CPU.
+Esta ficha documenta la variante cuantizada en GGUF publicada por Xylolabs, si bien recurre a la información del modelo base cuando la tarjeta de la cuantización no ofrece el dato. La licencia es MIT, tanto para el modelo base como para esta conversión.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (DeepSeek-V4-Flash), etiquetada como `deepseek_v4` / `deepseek4` en GGUF |
-| Parametros totales | 284.334.567.511 (según metadatos del Hub) |
-| Parametros activos | 13.000 millones |
-| Longitud de contexto | 1M tokens en el modelo base; el ejemplo de llama.cpp usa `-c 32768` |
-| Tipos de cuantizacion | Q8_0 (10)\\0 (10)HIO\\0 (10) | Idiomas soportados | No disponible |
+| Arquitectura | Mixture-of-Experts (MoE); tags de la model card indican `deepseek_v4` |
+| Parametros totales | 284.334.567.511 (~284B) |
+| Parametros activos | 13B (según model card de INTELLECT-4) |
+| Longitud de contexto | 32.768 tokens en el ejemplo de arranque con `-c 32768`; la model card indica que Q8_0 cabe en un Mac Studio de 512 GB con contexto 256K |
+| Tipos de cuantizacion | Q8_0 (esta publicación); también existen NVFP4 y MLX 4-bit del mismo autor |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (8 ficheros shard, 305,07 GB / 284,1 GiB) |
+| Formato de pesos | GGUF (8 ficheros: `INTELLECT-4-Q8_0-00001-of-00008.gguf` a `-00008-of-00008.gguf`) |
 
 ## Arquitectura y entrenamiento
+INTELLECT-4 es un modelo Mixture-of-Experts derivado de DeepSeek-V4-Flash-Base mediante post-entrenamiento realizado por Prime Intellect con sus herramientas `prime-rl` y `verifiers`. La arquitectura base corresponde a la familia DeepSeek-V4, con 284B parámetros totales y 13B activos por token. El modelo se entrena de forma nativa como *recursive language model* (RLM): actúa escribiendo Python en un kernel persistente, invoca herramientas desde código, compacta su propio contexto cuando excede la ventana disponible y delega subtareas a sub-agentes.
 
-El modelo base es una mezcla de expertos de 284.000 millones de parámetros totales con 13.000 millones activos, derivada de DeepSeek-V4-Flash-Base mediante post-entrenamiento con prime-rl y verifiers (herramientas de Prime Intellect para RL y verificación). La arquitectura es de tipo transformer con expertos enrutados y compartidos; en la conversión a GGUF, los tensores que circulan en MXFP8 (expertos enrutados, expertos compartidos y proyecciones de atención) pasan a Q8_0, mientras que los tensores BF16 y F32 se copian sin cambios.
-
-La innovación principal es el entrenamiento como modelo de lenguaje recursivo (RLM): el modelo actúa escribiendo Python en un kernel persistente, llama a herramientas desde código, compacta su contexto para operar más allá de la ventana y delega subtareas a subagentes. Se recomienda utilizarlo con Prime Agent, el arnés nativo RLM de Prime Intellect. No dispone de plantilla de chat Jinja; usa un renderer propio del repositorio `renderers`, por lo que en llama.cpp se debe cargar con `--jinja` y el renderer correspondiente.
+En cuanto a la cuantización Q8_0 publicada por Xylolabs, la model card documenta las métricas de fidelidad frente al modelo MXFP8 original: KL media de 0,0053 (WikiText-2: 0,0080; chat: 0,0034; texto reservado: 0,0044) y coincidencia top-1 media del 97,5%. No se detallan en la información disponible el número exacto de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas concretas de RLHF o DPO. La model card sí menciona que el formato de prompt es propio de INTELLECT-4 (no el de DeepSeek-V4) y que la plantilla de chat del primer fichero incluye las herramientas.
 
 ## Capacidades
-
-- Generación de texto en modalidad solo-texto (sin visión ni audio).
-- Razonamiento con niveles de esfuerzo `low`, `high` y `max`.
-- Escritura y ejecución de código Python en un kernel persistente (modelo RLM nativo).
-- Llamada a herramientas desde código (tool calling/function calling).
-- Delegación de subtareas a subagentes y razonamiento multi-paso.
-- Compactación automática de contexto para trabajar más allá de la ventana de 1M tokens.
-- Flujos agénticos de larga duración (long-horizon agentic work).
-- Capacidad de trabajo de conocimiento (knowledge work) y programación, según la evaluación del modelo base (54,3% global, 43,2% en coding, 62,0% en knowledge work).
+- Generación de texto conversacional y razonamiento general (pipeline `text-generation`, tag `conversational`).
+- Trabajo agéntico de larga duración: el modelo está entrenado para sostener tareas multi-paso con un kernel de Python persistente.
+- Llamada a herramientas desde código Python, no solo mediante tool calling estructurado. La model card aclara que las llamadas a herramientas se devuelven como texto.
+- Compactación de contexto autónoma: el modelo puede resumir y comprimir su propio contexto para continuar más allá de la ventana nominal.
+- Delegación a sub-agentes para dividir subtareas.
+- Compatible con el harness Prime Agent (RLM) recomendado por el autor del modelo base.
+- Compatible con `llama-server` mediante `--jinja --skip-chat-parsing`; la plantilla de chat del primer fichero reproduce los tokens del renderer del autor en 107 de 120 conversaciones de prueba.
+- Capacidades multilingües: no disponible (los idiomas no se declaran en la información proporcionada).
+- Capacidades de visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Agentes de programación autónomos: el modelo puede escribir código Python en un kernel persistente, ejecutarlo, leer resultados y corregir errores en bucle, lo que encaja con pipelines de CI/CD que requieren iteración sobre repositorios reales.
-- Investigación y análisis de repositorios extensos: con 1M tokens de contexto y compactación automática, es adecuado para revisar documentación, código y logs de gran volumen en una sola sesión.
-- Automatización de tareas de larga duración: trabajos que requieren decenas de pasos (consulta a APIs, extracción de datos, generación de informes) se benefician de su entrenamiento específico para cargas prolongadas.
-- Orquestación de subagentes: el modelo puede repartir subtareas entre subagentes especializados, útil para sistemas multi-agente en entornos de desarrollo.
-- Asistente de trabajo de conocimiento: elaboración y revisión de documentos técnicos con razonamiento ajustable (`low` para respuestas rápidas, `max` para análisis profundos).
-- Despliegue local en entornos con confidencialidad estricta: al poder ejecutarse con llama.cpp y pesos GGUF, permite inferencia sobre datos sensibles sin salida a la nube, siempre que se disponga del hardware adecuado.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye datos de KL y acuerdo Top-1 frente al MXFP8 original, lo que facilita validar la fidelidad del cuantizado en un pipeline propio.
+- Agentes de programación autónomos: el modelo puede ejecutar bucles de razonamiento-código-verificación en un kernel persistente, adecuado para tareas de refactorización o corrección de bugs en repositorios medianos.
+- Orquestación de pipelines CI/CD con agentes: al devolver llamadas a herramientas como texto y soportar plantilla de chat con herramientas, puede integrarse en flujos que invocan compiladores, linters y ejecutores de tests.
+- Investigación reproducible con sub-agentes: la capacidad de delegar subtareas permite dividir un experimento en consultas paralelas (extracción, análisis, redacción) coordinadas por un agente raíz.
+- Tareas de conocimiento extensas con compactación de contexto: útil cuando el trabajo supera la ventana nominal de 32K o 256K tokens, ya que el modelo resume y comprime su propio estado.
+- Asistentes técnicos de larga conversación: con `llama-server` y la plantilla correcta, sostiene sesiones multi-turno con razonamiento intermedio y respuesta final entre las marcas de contenido.
+- Despliegue en hardware tipo Apple Silicon de gran capacidad: la model card indica que Q8_0 cabe en un Mac Studio de 512 GB con contexto 256K, lo que permite ejecutar el modelo en local sin GPUs de datacenter.
+- Evaluación comparativa de cuantizaciones: útil como referencia para medir fidelidad frente al MXFP8 original usando las métricas KL y top-1 publicadas.
 
 ## Benchmarks y rendimiento
+La model card de INTELLECT-4 menciona una puntuación global de 54,3% (43,2% en código y 62,0% en trabajo de conocimiento) frente a seis modelos en una gráfica de Pareto coste-rendimiento. No se detallan los benchmarks individuales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-Datos de fidelidad de la cuantización publicados por Xylolabs frente al MXFP8 original (8.176 tokens predichos por split):
+La única tabla numérica completa proporcionada es la de fidelidad de la cuantización Q8_0 frente al modelo MXFP8 original:
 
-| Cuantización | Tamaño | Wiki KL | Chat KL | Held-out KL | Mean KL | Mean Top-1 |
+| Cuantizacion | Tamano (GB) | WikiText-2 KL | Chat KL | Held-out KL | KL media | Top-1 medio |
 |---|---:|---:|---:|---:|---:|---:|
-| Xylolabs Q8_0 | 305,07 GB | 0,008043 | 0,003424 | 0,004359 | 0,005275 | 97,50% |
+| Xylolabs Q8_0 | 305,07 | 0,0080 | 0,0034 | 0,0044 | 0,0053 | 97,5% |
 
-Resultados del modelo base INTELLECT-4 en la evaluación de Prime Intellect (puntuación global frente a coste de inferencia): 54,3% global, 43,2% en coding y 62,0% en knowledge work. No se han publicado en la información disponible resultados detallados de benchmarks estándar (MMLU, HumanEval, GSM8K) para esta conversión GGUF.
+No se han publicado resultados de benchmarks por tarea (MMLU, HumanEval, GSM8K, etc.) en la información disponible para esta cuantización.
 
 ## Requisitos de hardware
+- VRAM estimada: descarga completa de 305,07 GB (ocho ficheros); la model card indica que el offload completo a GPU requiere 284 GiB más la caché KV.
+- GPU recomendadas: no se especifican modelos concretos en la información disponible. Con 284 GiB de pesos en GPU se requiere hardware de gama alta tipo multi-GPU; la model card menciona explícitamente un Mac Studio de 512 GB con contexto 256K como configuración viable.
+- Opción mixta GPU/CPU: añadiendo `-ot exps=CPU` se mantienen los expertos enrutados en RAM, lo que reduce la VRAM necesaria a costa de latencia.
+- Cabe en GPU de consumo: no de forma íntegra con esta cuantización; la model card no documenta configuraciones en tarjetas de consumo individuales.
+- Opciones de despliegue: `llama.cpp` (commit `80d05b1` o posterior), `llama-server` con `--jinja --skip-chat-parsing -ngl 99 -c 32768`. Formatos alternativos del mismo autor: NVFP4 y MLX 4-bit (para Apple Silicon).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
-- VRAM estimada: unos 284 GiB para los pesos (305,07 GB en 8 partes) más la caché KV; el offload completo a GPU exige ese margen.
-- Con menos memoria de GPU, usar `-ot exps=CPU` para mantener los expertos enrutados en RAM del sistema y solo parte de la red en GPU.
-- GPU recomendadas: configuraciones multi-GPU de centro de datos (A100/H100 de 80 GB en varias unidades) o estaciones con gran cantidad de VRAM; no cabe en GPUs de consumo como la RTX 4090 (24 GB).
-- Despliegue: llama.cpp (build `80d05b1` del 2026-12-19 o posterior) mediante `llama-server`; requiere `--jinja` para el renderer y `-c 32768` en el ejemplo. No hay indicaciones de compatibilidad con Ollama, vLLM o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+Comando de arranque documentado:
+
+```bash
+hf download Xylolabs/INTELLECT-4-GGUF --local-dir INTELLECT-4-GGUF
+llama-server \
+  -m INTELLECT-4-GGUF/INTELLECT-4-Q8_0-00001-of-00008.gguf \
+  --jinja --skip-chat-parsing -ngl 99 -c 32768
+```
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| INTELLECT-4-GGUF (Q8_0) | 284B totales / 13B activos | 32K en ejemplo; 256K en Mac Studio 512 GB | MIT | GGUF | Fidelidad top-1 97,5% frente a MXFP8 |
+| INTELLECT-4 (MXFP8) | 284B / 13B activos | no disponible | MIT | MXFP8 | Modelo base de la cuantización |
+| INTELLECT-4-BF16 | 284B / 13B activos | no disponible | MIT | BF16 | Versión BF16 publicada por Prime Intellect |
+| DeepSeek-V4-Flash-Base | no disponible | no disponible | no disponible | no disponible | Modelo base del post-entrenamiento |
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| INTELLECT-4-GGUF (Xylolabs) | 284B totales, 13B activos | 1M tokens | MIT | GGUF Q8_0, 305,07 GB |
-| INTELLECT-4 (Prime Intellect) | 284B totales, 13B activos | 1M tokens | MIT | BF16 y MXFP8 en Hugging Face |
-| INTELLECT-4-NVFP4 (Xylolabs) | 284B totales, 13B activos | 1M tokens | MIT | NVFP4, formato alternativo |
-| DeepSeek-V4-Flash-Base | No disponible | No disponible | No disponible | Modelo base en Hugging Face |
+No se dispone de datos de benchmarks por tarea para comparar de forma cuantitativa con otras alternativas en la misma categoría.
 
 ## Limitaciones y advertencias
-
-- Modalidad solo-texto: no soporta visión ni audio.
-- Requiere un build reciente de llama.cpp (al menos `80d05b1` del 2026-12-19) por la arquitectura `deepseek4`.
-- No usa plantilla Jinja estándar; un renderer propio es necesario para el formato de chat.
-- Los idiomas soportados no aparecen en la información disponible.
-- El tamaño de pesos (305,07 GB) lo hace inviable en hardware de consumo; sin offload a CPU de los expertos es inaccesible.
-- Riesgos de alucinación y sesgos propios de un modelo de este tamaño no están documentados en la información proporcionada.
-- Licencia MIT: permite uso comercial, pero conviene revisar el fichero `LICENSE` y `NOTICE` del repositorio para atribución de cambios.
-- Los datos de evaluación publicados se centran en la fidelidad de la cuantización, no en benchmarks de capacidad del modelo convertido.
+- Riesgo de alucinación: inherente a modelos de lenguaje; la model card no documenta mitigaciones específicas en la cuantización.
+- Plantilla de chat específica: la model card advierte de que las versiones del primer fichero anteriores al 2026-12-27 llevaban la plantilla de DeepSeek-V4 y solo una de las dos marcas de fin, lo que producía prompts incorrectos y respuestas sin cierre. Hay que descargar de nuevo la primera parte si es anterior a esa fecha.
+- Llamadas a herramientas en texto plano: `llama-server` devuelve las llamadas como texto, no como estructuras tipadas; el cliente debe parsearlas.
+- Compatibilidad de servidor: la model card indica que `llama-server` alteró o eliminó campos en 13 de 120 conversaciones de prueba respecto al renderer del autor (por ejemplo, metadatos de mensaje o herramientas sin descripción).
+- Descarga fragmentada: los ocho ficheros deben mantenerse juntos y cargarse solo el primero; no se pueden usar de forma aislada.
+- Restricciones de licencia: MIT permite uso comercial, modificación y redistribución manteniendo el aviso de copyright. La model card remite a `NOTICE` para avisos adicionales.
+- Idiomas soportados no declarados: no se puede garantizar calidad en idiomas distintos del inglés sin evaluación propia.
+- Cuantización Q8_0: la coincidencia top-1 del 97,5% implica que aproximadamente 1 de cada 40 tokens difiere del modelo original; esto puede acumularse en tareas agénticas largas.
+- Requisitos de instalación: se requiere `llama.cpp` commit `80d05b1` o posterior para cargar correctamente la plantilla de chat.
 
 ## Enlaces
-
-- Modelo Hugging Face: https://huggingface.co/Xylolabs/INTELLECT-4-GGUF
-- Modelo base: https://huggingface.co/PrimeIntellect/INTELLECT-4
-- Versión BF16: https://huggingface.co/PrimeIntellect/INTELLECT-4-BF16
+- Hugging Face: https://huggingface.co/Xylolabs/INTELLECT-4-GGUF
+- Modelo base (MXFP8): https://huggingface.co/PrimeIntellect/INTELLECT-4
+- Versión BF16 del modelo base: https://huggingface.co/PrimeIntellect/INTELLECT-4-BF16
 - DeepSeek-V4-Flash-Base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-Base
-- Conversión NVFP4 de Xylolabs: https://huggingface.co/Xylolabs/INTELLECT-4-NVFP4
-- Conversión Strata de Xylolabs: https://huggingface.co/Xylolabs/INTELLECT-4-Strata-tt-model
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Prime Agent (arnés RLM): https://github.com/PrimeIntellect-ai/prime-agent
-- prime-rl: https://github.com/PrimeIntellect-ai/prime-rl
-- verifiers: https://github.com/PrimeIntellect-ai/verifiers
-- renderers: https://github.com/PrimeIntellect-ai/renderers
-- Informe técnico (PDF): https://www.primeintellect.ai/papers/intellect-4.pdf
-- Blog de Prime Intellect: https://www.primeintellect.ai/blog/intellect-4
+- Cuantización NVFP4 del mismo autor: https://huggingface.co/Xylolabs/INTELLECT-4-NVFP4
+- Cuantización MLX 4-bit: https://huggingface.co/Xylolabs/INTELLECT-4-MLX-4bit
+- Guía de ejecución en Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/intellect-4-gguf/
+- Repositorio `ggml-org/llama.cpp`: https://github.com/ggml-org/llama.cpp
+- Renderers de Prime Intellect: https://github.com/PrimeIntellect-ai/renderers
+- Prime Agent (harness RLM): https://github.com/PrimeIntellect-ai/prime-agent
+- `prime-rl`: https://github.com/PrimeIntellect-ai/prime-rl
+- `verifiers`: https://github.com/PrimeIntellect-ai/verifiers
+- Informe técnico de INTELLECT-4 (PDF): https://www.primeintellect.ai/papers/intellect-4.pdf
+- Blog de INTELLECT-4: https://www.primeintellect.ai/blog/intellect-4

@@ -2,94 +2,111 @@
 
 ## Resumen
 
-Sakhiya GGUF v1 es un paquete de pesos en formato GGUF y runtimes precompilados (C++17 nativo y WebAssembly SIMD128) para la familia de modelos de síntesis de voz en nepalí Sakhiya, desarrollada por NikitHamal. Incluye cuatro niveles de tamaño (`v2b`, `micro-am2`, `nano` y `femto`) que van desde 9,71 M hasta 38 K parámetros, todos ejecutables con el mismo binario porque las dimensiones arquitectónicas, el vocoder y las tablas de símbolos se almacenan en los metadatos del GGUF.
+Sakhiya GGUF v1 es un paquete de pesos en formato GGUF y un runtime en C++17/WebAssembly (SIMD128) para la familia de modelos de síntesis de voz (text-to-speech) en nepalí Sakhiya, publicados por NikitHamal. El repositorio reúne cuatro niveles de tamaño —`v2b` (9,71 M parámetros), `micro-am2` (998 K), `nano` (152 K) y `femto` (38 K)— junto con dos variantes de cuantización (Q8_0 y FP16), de modo que un mismo binario puede ejecutar cualquier tier.
 
-El problema que resuelve es el despliegue de TTS nepalí en entornos con recursos muy limitados: navegador (WASM de ~120 KB frente a los 11 MB de `onnxruntime-web`) o CLI nativa Linux x86_64 con AVX2+FMA. El modelo más grande, `v2b`, sintetiza una frase de 4,4 s a 24 kHz en 745 ms en un solo hilo de WASM (5,9x tiempo real), con una carga en frío de 14,3 ms. Es relevante ahora por su propuesta de runtime mínimo y por cubrir una lengua de bajos recursos (nepalí, código `ne`) con pesos de entre 57 KB y 18,62 MB.
+La relevancia del proyecto está en el objetivo de despliegue: sustituir un runtime de inferencia de ~11 MB (`onnxruntime-web`) por un motor WebAssembly de ~120 KB y un único fichero de pesos, sin cabeceras COOP/COEP y con ejecución monohilo. En las mediciones del autor sobre una frase de nepalí de 4,4 s a 24 kHz en un Intel Xeon a 2,30 GHz (Node.js v22), esto reduce la carga en frío de 3.356 ms a 14,3 ms en `v2b` y la síntesis de 859 ms a 745 ms, con una similitud de coseno log-spec de 0,984 frente a la referencia ONNX.
+
+El modelo está orientado exclusivamente a nepalí (`ne`) y su licencia de pesos restringe el uso a fines no comerciales, por lo que es adecuado para prototipos, investigación y demostraciones en navegador, no para producto comercial sin acuerdo adicional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de síntesis de voz (TTS) con vocoder; dimensiones y capas almacenadas en metadatos GGUF (detalle interno no disponible) |
-| Parametros totales | 9,71 M (v2b) / 998 K (micro-am2) / 152 K (nano) / 38 K (femto) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica: entrada de texto TTS) |
-| Tipos de cuantizacion | Q8_0, FP16, FP32 (según fichero) |
-| Idiomas soportados | nepalí (`ne`) |
-| Licencia | Código MIT; pesos bajo Sakhiya Preview Model License (etiqueta `other`) |
-| Formato de pesos | GGUF (un único fichero por modelo) |
+| Arquitectura | Red neuronal de síntesis de voz (TTS) con vocoder; dimensiones de capas, ajustes de vocoder y tablas de símbolos almacenados en metadatos GGUF. Arquitectura interna detallada no disponible |
+| Parametros totales | 9,71 M (`v2b`); 998 K (`micro-am2`); 152 K (`nano`); 38 K (`femto`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | Q8_0 (con FP16/FP32 en capas no cuantizadas) y FP16 (con FP32) |
+| Idiomas soportados | Nepalí (`ne`) |
+| Licencia | Sakhiya Preview Model License 2.0, solo uso no comercial (código bajo MIT) |
+| Formato de pesos | GGUF (un único fichero por modelo); runtime C++17/WebAssembly SIMD128 y CLI Linux x86_64 (AVX2+FMA) |
+
+Tamaños de fichero por variante:
+
+| Fichero | Modelo | Parametros | Formato | Tamano |
+|---|---|---|---|---|
+| `sakhiya_v2b_q8_0.gguf` | Sakhiya v2b | 9,71 M | Q8_0 + FP16/FP32 | 10,02 MB |
+| `sakhiya_v2b_f16.gguf` | Sakhiya v2b | 9,71 M | FP16 + FP32 | 18,62 MB |
+| `sakhiya_micro_am2_q8_0.gguf` | Sakhiya Micro AM2 | 998 K | Q8_0 + FP16/FP32 | 1,06 MB |
+| `sakhiya_micro_am2_f16.gguf` | Sakhiya Micro AM2 | 998 K | FP16 + FP32 | 1,93 MB |
+| `sakhiya_nano_q8_0.gguf` | Sakhiya Nano | 152 K | FP16 + FP32 | 315 KB |
+| `sakhiya_femto_q8_0.gguf` | Sakhiya Femto | 38 K | Q8_0 + FP16/FP32 | 57 KB |
+| `sakhiya_femto_f16.gguf` | Sakhiya Femto | 38 K | FP16 + FP32 | 86 KB |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna más allá de indicar que es un sistema TTS con vocoder y que todas las dimensiones arquitectónicas, el número de capas, los ajustes del vocoder y las tablas de símbolos residen en los metadatos del GGUF, lo que permite que un mismo runtime ejecute las cuatro variantes. No se proporcionan datos sobre el conjunto de entrenamiento, número de tokens, composición del dataset ni si hubo ajuste por RLHF/DPO; estos datos no están disponibles.
+El paquete no documenta en detalle la topología de red (tipo de encoder/decoder, número de capas, tamaño de las representaciones) ni el vocoder empleado; esos datos se guardan en los metadatos GGUF para permitir que el mismo binario ejecute todos los tiers, pero no se reproducen en la model card. Lo que sí se explicita es la salida: audio muestreado a 24 kHz.
 
-La innovación técnica destacable es el empaquetado: pesos GGUF de fichero único más un runtime C++17/WebAssembly SIMD128 sin dependencias, con un WASM de ~120 KB que sustituye a un runtime ONNX de 11 MB. El runtime WASM es monohilo y no requiere cabeceras COOP/COEP. Se ofrece también un CLI nativo `sakhiya-voca-cli` compilado con AVX2+FMA y una cabecera única `sakhiya_voca.hpp`.
+Tampoco se proporcionan datos sobre el conjunto de entrenamiento (número de horas de audio, hablantes, composición del corpus), la estrategia de cuantización entrenada, ni si hubo ajuste fino supervisado, destilación entre tiers o preferencias (RLHF/DPO). La existencia de cuatro tamaños (de 9,71 M a 38 K parámetros) sugiere una familia escalonada, probablemente con destilación o entrenamiento independiente por tamaño, pero no se detalla el procedimiento.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en nepalí a 24 kHz.
-- Cuatro niveles de calidad/tamaño intercambiables con el mismo binario: `v2b`, `micro-am2`, `nano` y `femto`.
-- Ejecución en navegador mediante WebAssembly SIMD128 monohilo, sin cabeceras COOP/COEP.
-- Ejecución nativa en Linux x86_64 mediante CLI y cabecera C++ de un solo fichero.
-- Carga en frío muy reducida (0,3 ms a 14,3 ms según modelo) gracias a los metadatos GGUF.
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso.
+- Síntesis de voz (texto a audio) en nepalí, con salida a 24 kHz.
+- Ejecución nativa en navegador mediante WebAssembly SIMD128 monohilo, sin necesidad de cabeceras COOP/COEP.
+- Ejecución nativa en Linux x86_64 mediante CLI (`sakhiya-voca-cli`) con AVX2+FMA y cabecera única C++17 (`sakhiya_voca.hpp`).
+- Selección de tier según presupuesto de recursos: el mismo runtime carga cualquiera de los cuatro modelos y sus dos cuantizaciones.
+- Carga en frío muy reducida (0,3 ms a 14,3 ms medidos), apta para aplicaciones web interactivas.
+- No contempla generación de texto, tool calling, razonamiento multi-paso, visión, audio de entrada (reconocimiento del habla) ni capacidades agénticas.
 
 ## Casos de uso
 
-- Síntesis de voz en el navegador sin backend: el runtime WASM de ~120 KB y la carga en frío de 14,3 ms (v2b) permiten integrar TTS nepalí en una página web sin servidor ni cabeceras COOP/COEP, usando `sakhiya_voca_wasm.wasm` y `gguf_session.js`.
-- Aplicaciones offline en dispositivos de bajos recursos: `femto` (57 KB en Q8_0) sintetiza una frase de 4,4 s en 117 ms (34,8x tiempo real) en un solo hilo, adecuado para dispositivos embebidos o móviles sin GPU.
-- Lectura de contenidos en nepalí para accesibilidad: convertir noticias, artículos o avisos a audio a 24 kHz con `v2b` o `nano` (199 ms por frase de 4,4 s, 21,2x tiempo real) en aplicaciones de lectura asistida.
-- Integración en pipelines C++ nativos: el CLI `sakhiya-voca-cli` (AVX2+FMA) y la cabecera `sakhiya_voca.hpp` permiten incrustar TTS en servicios Linux x86_64 sin dependencias externas.
-- Evaluación y prototipado de TTS en lenguas de bajos recursos: la disponibilidad de cuatro tamaños con la misma interfaz facilita comparar calidad y coste computacional en investigación sobre nepalí.
-- Sistemas de megafonía o kioscos con restricciones de memoria: `micro-am2` (1,06 MB en Q8_0) ofrece 12,6x tiempo real con una huella mínima, útil en kioscos o terminales con poca RAM.
-- Demostraciones web ligeras: el demo en vivo y el runtime de 120 KB permiten publicar un TTS nepalí funcional en GitHub Pages sin infraestructura de servidor.
+- Accesibilidad web en nepalí: integrar la síntesis de voz en el navegador con un bundle de ~120 KB de WASM y 57 KB–10 MB de pesos, para lectores de pantalla o lectura de contenido en personas con baja alfabetización.
+- Aplicaciones educativas offline: usar `micro-am2` (1,06 MB) o `nano` (315 KB) dentro de apps PWA para leer lecciones y ejercicios en nepalí sin conexión.
+- Interfaces de voz para servicios públicos: en puntos de información y formularios guiados, donde el límite de 24 kHz y la latencia de 117–745 ms permiten respuestas habladas pregrabadas por patrón.
+- Prototipado rápido de TTS en dispositivos de bajo presupuesto: el tier `femto` (38 K parámetros, 57 KB) permite ejecutar síntesis en CPU sin GPU, útil para altavoces inteligentes embebidos o microcontroladores con recursos limitados.
+- Evaluación comparativa de cuantización: el par Q8_0 vs FP16 por tier permite medir el impacto de la cuantización en calidad perceptual (referencia de coseno log-spec ≥ 0,975) antes de elegir una variante en producción.
+- Investigación en TTS de bajos recursos: la familia de cuatro tamaños con la misma interfaz de metadatos simplifica experimentos de escalado y destilación en un idioma con datos limitados como el nepalí.
+- Soporte a aplicaciones de lectura de noticias o documentos: la carga en frío de 0,9–14,3 ms permite sintetizar bajo demanda en sesiones cortas, evitando el coste de arranque de un runtime ONNX de 11 MB.
 
 ## Benchmarks y rendimiento
 
-Datos medidos en WASM de navegador, 1 hilo, frase nepalí de 4,4 s a 24 kHz, sobre Intel Xeon a 2,30 GHz (Node.js v22, WASM SIMD128 monohilo), comparando `onnxruntime-web@1.20.1` (runtime WASM de 11 MB) con Sakhiya GGUF v1 (runtime WASM de ~120 KB):
+Mediciones del autor en WASM monohilo (Node.js v22, SIMD128), procesador Intel Xeon a 2,30 GHz, frase de nepalí de 4,4 s y 24 kHz. Se compara `onnxruntime-web@1.20.1` (runtime de 11 MB) con Sakhiya GGUF v1 (runtime de ~120 KB).
 
-| Modelo | Runtime WASM | Tamano modelo (ONNX -> GGUF) | Carga en frio (ONNX -> GGUF) | Sintesis (ONNX -> GGUF) | Carga + sintesis | Cosine log-spec vs ONNX |
+| Modelo | Runtime WASM | Tamano modelo (ONNX -> GGUF) | Carga en frio (ONNX -> GGUF) | Sintesis (ONNX -> GGUF) | Carga + sintesis | Coseno log-spec vs ONNX |
 |---|---|---|---|---|---|---|
-| v2b | 11 MB -> 120 KB | 10,02 MB -> 10,02 MB | 3.356 ms -> 14,3 ms (235x) | 859 ms -> 745 ms (5,9x RT, 1,15x) | 4.215 ms -> 759 ms (5,6x) | 0,984 |
-| micro-am2 | 11 MB -> 120 KB | 1,51 MB -> 1,06 MB (-29%) | 842 ms -> 0,9 ms (935x) | 419 ms -> 344 ms (12,6x RT, 1,22x) | 1.261 ms -> 345 ms (3,7x) | 0,975 |
-| nano | 11 MB -> 120 KB | 237 KB -> 315 KB | 806 ms -> 1,1 ms (732x) | 279 ms -> 199 ms (21,2x RT, 1,40x) | 1.085 ms -> 200 ms (5,4x) | 0,996 |
-| femto | 11 MB -> 120 KB | 91 KB -> 57 KB (-37%) | 471 ms -> 0,3 ms (1.568x) | 205 ms -> 117 ms (34,8x RT, 1,75x) | 675 ms -> 117 ms (5,8x) | 0,989 |
+| v2b | 11 MB -> 120 KB | 10,02 MB -> 10,02 MB | 3.356 ms -> 14,3 ms (235x) | 859 ms -> 745 ms (5,9x tiempo real, 1,15x) | 4.215 ms -> 759 ms (5,6x) | 0,984 |
+| micro-am2 | 11 MB -> 120 KB | 1,51 MB -> 1,06 MB (-29 %) | 842 ms -> 0,9 ms (935x) | 419 ms -> 344 ms (12,6x tiempo real, 1,22x) | 1.261 ms -> 345 ms (3,7x) | 0,975 |
+| nano | 11 MB -> 120 KB | 237 KB -> 315 KB | 806 ms -> 1,1 ms (732x) | 279 ms -> 199 ms (21,2x tiempo real, 1,40x) | 1.085 ms -> 200 ms (5,4x) | 0,996 |
+| femto | 11 MB -> 120 KB | 91 KB -> 57 KB (-37 %) | 471 ms -> 0,3 ms (1.568x) | 205 ms -> 117 ms (34,8x tiempo real, 1,75x) | 675 ms -> 117 ms (5,8x) | 0,989 |
 
-No se han publicado resultados de benchmarks de calidad de voz (MOS, WER, etc.) en la información disponible.
+No se han publicado resultados de benchmarks de calidad subjetiva (MOS, CMOS, WER de transcripción inversa) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo más grande ocupa 10,02 MB en Q8_0 y 18,62 MB en FP16, y puede ejecutarse en CPU.
-- GPU recomendadas: no disponible; los benchmarks publicados son en CPU (Intel Xeon a 2,30 GHz) con WASM SIMD128 monohilo.
-- Cabe en cualquier GPU de consumo e incluso en CPU sin GPU: la huella de memoria es de kilobytes a decenas de megabytes según nivel.
-- Opciones de despliegue: runtime WASM (`sakhiya_voca_wasm.wasm` + `sakhiya_voca_wasm.js` + `gguf_session.js`), CLI nativo Linux x86_64 (`sakhiya-voca-cli`, AVX2+FMA) y cabecera C++17 `sakhiya_voca.hpp`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: carga en frío de 0,3 ms a 14,3 ms; síntesis de 117 ms a 745 ms para una frase de 4,4 s (5,9x a 34,8x tiempo real) en WASM monohilo.
+- VRAM: no aplica en la práctica; los modelos son de 38 K a 9,71 M parámetros con pesos de 57 KB a 18,62 MB, y el autor mide inferencia en CPU sin GPU.
+- GPU recomendadas: no disponibles; el diseño apunta a CPU monohilo (WASM SIMD128) y CPU x86_64 con AVX2+FMA.
+- Compatibilidad con GPU de consumo: innecesaria, cabe en cualquier CPU moderna; los benchmarks se obtuvieron en un Intel Xeon a 2,30 GHz sin acelerador gráfico.
+- Opciones de despliegue: runtime WebAssembly propio (`sakhiya_voca_wasm.wasm` de ~120 KB + `sakhiya_voca_wasm.js` de 17 KB + `gguf_session.js`) y CLI Linux x86_64 (`sakhiya-voca-cli`); no se indica soporte en llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput medidos (1 hilo, frase de 4,4 s): `v2b` 745 ms (5,9x tiempo real), `micro-am2` 344 ms (12,6x), `nano` 199 ms (21,2x), `femto` 117 ms (34,8x). La carga en frío es de 0,3 ms a 14,3 ms.
+- Memoria en ejecución no documentada; acotada por el tamaño del fichero GGUF más los buffers de audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento TTS | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Sakhiya v2b (GGUF) | 9,71 M | no aplica | 5,9x RT en WASM 1 hilo (745 ms / 4,4 s) | Código MIT, pesos Sakhiya Preview Model License | Hugging Face + demo web |
-| Sakhiya micro-am2 (GGUF) | 998 K | no aplica | 12,6x RT en WASM 1 hilo (344 ms / 4,4 s) | Código MIT, pesos Sakhiya Preview Model License | Hugging Face + demo web |
-| Sakhiya nano (GGUF) | 152 K | no aplica | 21,2x RT en WASM 1 hilo (199 ms / 4,4 s) | Código MIT, pesos Sakhiya Preview Model License | Hugging Face + demo web |
-| Sakhiya femto (GGUF) | 38 K | no aplica | 34,8x RT en WASM 1 hilo (117 ms / 4,4 s) | Código MIT, pesos Sakhiya Preview Model License | Hugging Face + demo web |
+No hay comparativas con otros modelos TTS de nepalí en la información disponible. La única referencia directa es el propio pipeline ONNX del autor, con la que se comparan los números de la tabla de benchmarks:
 
-No se dispone de datos de modelos TTS nepalí alternativos comparables en la información proporcionada; no disponible.
+| Criterio | Sakhiya GGUF v1 | Referencia ONNX del autor |
+|---|---|---|
+| Runtime | ~120 KB WASM SIMD128 | 11 MB `onnxruntime-web` |
+| Carga en frío (v2b, 4,4 s) | 14,3 ms | 3.356 ms |
+| Síntesis (v2b, 4,4 s) | 745 ms | 859 ms |
+| Similitud log-spec (v2b) | 0,984 | referencia |
+| Requisito COOP/COEP | No | No especificado |
+| Idiomas | nepalí | nepalí |
+| Licencia | Sakhiya Preview 2.0 (no comercial) | no disponible |
 
 ## Limitaciones y advertencias
 
-- Cobertura de un solo idioma: nepalí (`ne`); no se documentan otros idiomas.
-- La licencia de los pesos es la Sakhiya Preview Model License, distinta de la licencia MIT del código; hay que revisar sus términos antes de uso comercial.
-- No se publican métricas de calidad de voz (MOS, inteligibilidad, naturalidad) ni comparativas con otros sistemas TTS.
-- No se documenta la arquitectura interna ni el proceso de entrenamiento, lo que dificulta evaluar sesgos o robustez ante textos fuera de dominio.
-- El cosine log-spec frente a ONNX es de 0,975 a 0,996 según modelo, lo que indica pequeñas diferencias espectrales respecto a la implementación ONNX de referencia.
-- El modelo `nano` ocupa más en GGUF (315 KB) que en ONNX (237 KB), a diferencia del resto de niveles.
-- Los benchmarks son en CPU con WASM monohilo; no hay datos de rendimiento en GPU ni con paralelismo.
-- El recuento de parámetros figura como no verificado según la información de Hugging Face.
+- Licencia de pesos no comercial: la Sakhiya Preview Model License 2.0 restringe el uso comercial de los pesos; cualquier producto que genere ingresos requiere permiso o negociación aparte (el código sí es MIT).
+- Un solo idioma: no se documenta soporte para otros idiomas ni para código-mescla nepalí-inglés, frecuencia habitual en el discurso real.
+- Calidad no evaluada subjetivamente: no hay MOS, CMOS ni pruebas con hablantes nativos; la fidelidad frente a ONNX se mide con coseno log-spec (0,975–0,996), que no garantiza naturalidad prosódica.
+- Ausencia de datos de entrenamiento: sin información sobre horas de audio, número de hablantes, licencia del corpus ni sesgos asociados (género, acento, dialecto), es difícil evaluar cobertura y sesgos.
+- Riesgo de artefactos en texto fuera de dominio: al ser modelos de 38 K a 9,71 M parámetros, se espera degradación con frases largas, nombres propios o números poco representados, aunque no se aportan métricas.
+- Repositorio con 0,0 GB declarados y 0 likes: los ficheros reales no estaban cargados o el recuento no se había actualizado en el momento de la consulta; conviene verificar la disponibilidad de los `.gguf` antes de integrarlos.
+- Recomendación de verificación: comparar audios de la demo en navegador con grabaciones de referencia en nepalí antes de adoptar cualquier tier en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NikitHamal/sakhiya-gguf-v1
 - Demo web: https://nikithamal.github.io/Sakhiya/
-- Licencia de modelos: https://github.com/NikitHamal/Sakhiya/blob/main/LICENSE-MODELS.md
-- Repositorio GitHub: https://github.com/NikitHamal/Sakhiya
+- Repositorio de código y licencia de modelos: https://github.com/NikitHamal/Sakhiya
+- Licencia de pesos (LICENSE-MODELS.md): https://github.com/NikitHamal/Sakhiya/blob/main/LICENSE-MODELS.md

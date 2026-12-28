@@ -5,7 +5,7 @@
   "author": "litetune",
   "url": "https://huggingface.co/litetune/gemma-3-270m-it-onnx-genai",
   "created_at": "2026-12-26T03:25:49.000Z",
-  "updated_at": "2026-12-26T17:30:08.000Z",
+  "updated_at": "2026-12-28T10:02:45.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 18,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

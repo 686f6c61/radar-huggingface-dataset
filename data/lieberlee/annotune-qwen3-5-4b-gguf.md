@@ -2,96 +2,111 @@
 
 ## Resumen
 
-annotune-qwen3.5-4b-gguf es un ajuste fino del modelo Qwen/Qwen3.5-4B orientado a una tarea muy concreta: la anotacion de tipos celulares a nivel de cluster en datos de scRNA-seq (RNA de celula unica). Dado un conjunto de evidencias por cluster, el modelo devuelve una etiqueta de tipo celular o bien se abstiene y escala el caso cuando la evidencia es insuficiente. Lo publica el usuario lieberlee en Hugging Face bajo licencia Apache-2.0, heredada del modelo base.
+AnnoTune Qwen3.5-4B GGUF es un ajuste fino (SFT) de Qwen/Qwen3.5-4B orientado a una tarea muy concreta: ayudar a la anotacion de tipos celulares a partir de evidencia agregada por clusters en datos de scRNA-seq. Dado un conjunto de evidencias a nivel de cluster, el modelo propone una etiqueta de tipo celular, o bien se abstiene y escala la decision cuando la evidencia es insuficiente. El autor lo plantea explicitamente como una ayuda complementaria a comprobaciones basadas en reglas, no como un evaluador autonomo.
 
-El modelo no es un asistente generalista: se plantea como un apoyo junto a comprobaciones basadas en reglas, no como un scorer autonomo. Es un modelo solo de texto (sin vision) y se distribuye en formato GGUF para su uso con llama.cpp. El repositorio incluye dos artefactos: el modelo fusionado listo para ejecutar (Q6_K, variante V11 con DPO) y el adaptador LoRA en GGUF previo a la fusion.
+El modelo lo publica el usuario lieberlee y se distribuye en formato GGUF (Q6_K) para su uso con llama.cpp, con 4.326.350.848 parametros en los pesos completos del modelo base y una ventana de contexto practica de 4096 tokens segun el ejemplo de despliegue. La version actual es la V15 (`v15_clean`, checkpoint `ckpt_1113`), entrenada con LoRA bf16 sobre el modelo base y publicada bajo licencia Apache-2.0.
 
-Por su tamano (modelo base de 4B) y su empaquetado en GGUF cuantizado Q6_K, esta pensado para desplegarse en entornos con recursos moderados, incluidos equipos de investigacion que trabajan con pipelines de anotacion celular y prefieren ejecucion local. La relevancia actual radica en la especializacion: un modelo pequeno afinado para una tarea bioinformatica concreta, con comportamiento de abtencion explicito, en lugar de un modelo generalista de mayor tamano.
+Su relevancia practica radica en que incorpora un comportamiento selectivo calibrado: alrededor del 29 % de las filas del conjunto de entrenamiento corresponden a escalado o abstención, de modo que el modelo puede rechazar anotaciones cuando no hay evidencia suficiente. No es un modelo multimodal ni de proposito general: es texto unicamente y su uso recomendado es como asistente dentro de un flujo de anotacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-4B); ajuste mediante LoRA y DPO |
-| Parametros totales | 42.467.328 (dato de safetensors del repo; el modelo base es de categoria 4B, ver advertencia) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (configuracion de uso indicada: `-c 4096`) |
-| Tipos de cuantizacion | Q6_K (modelo fusionado); LoRA en f16 GGUF; KV-cache opcional en q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (modelo base Qwen/Qwen3.5-4B, ajustado con LoRA y fusionado; 393 tensores coincidentes con el layout completo del base) |
+| Parametros totales | 4.326.350.848 |
+| Parametros activos | No aplica (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | 4096 tokens (valor usado en el ejemplo de llama-server de la model card; no se indica la longitud maxima nativa) |
+| Tipos de cuantizacion | GGUF Q6_K (unico archivo publicado); KV-cache opcional en q8_0 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer decoder-only, y se afina con un adaptador LoRA de rango 32 y alpha 32 en bf16. El proceso consta de dos fases: primero un SFT de 2 epocas (mejor checkpoint en el paso 800) y despues un DPO con beta 0.1 y learning rate 5e-6 sobre 1.028 pares de preferencia minados a partir de errores (mistake-mined). La variante publicada como modelo fusionado es la V11 (DPO). El adaptador LoRA se distribuye tambien en formato GGUF f16 para poder aplicarlo sobre el modelo base sin usar el fusionado.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer de 4.326.350.848 parametros, y se ajusta mediante LoRA en bf16 con rango 32 y alfa 32 sobre las proyecciones `q/k/v/o/gate/up/down`, con dropout 0.0. El entrenamiento es un SFT de 2 epocas sobre el conjunto `dataset_v15_clean` (10.171 filas) con evidencia de tipo `high_neg`, una proporcion de escalado del 28,95 %, tasa de aprendizaje 1e-4, warmup coseno de 0,05, tamano de batch efectivo de 16 y semilla 42. El checkpoint final es `ckpt_1113`, seleccionado tras 1,75 epocas segun el equilibrio entre errores y rechazos sobre `val.jsonl`.
 
-La innovacion tecnica principal no esta en la arquitectura sino en el diseno de la tarea: el modelo aprende a emitir una etiqueta o a abstenerse/escalar cuando la evidencia es insuficiente, lo que encaja con flujos de anotacion donde los falsos positivos son costosos. El entrenamiento con DPO sobre pares derivados de errores busca precisamente corregir esos casos limite. No se dispone de informacion sobre el volumen total de tokens de entrenamiento ni sobre la composicion del dataset mas alla de los conjuntos de evaluacion citados.
+El procedimiento de publicacion fusiona el adaptador en los pesos del modelo base y convierte el resultado a GGUF Q6_K. La model card menciona una version anterior (V11) entrenada con DPO que se conserva en el historial de git del repositorio en el commit `2667d45e`. La evaluacion se realizo sobre `val.jsonl` (868 filas, sin umbralizar) y sobre una comparacion de desarrollo con TME Atlas (68 clusters). No se indica el numero de tokens de entrenamiento ni la composicion del dataset base mas alla del recuento de filas y la proporcion de escalado.
 
 ## Capacidades
 
-- Anotacion de tipos celulares a nivel de cluster en scRNA-seq: dado un conjunto de evidencias, devuelve una etiqueta o se abstiene.
-- Abtencion y escalado: cuando la evidencia es insuficiente, el modelo indica que no puede etiquetar en lugar de forzar una respuesta.
-- Generacion de texto especializada en el dominio bioinformatico de anotacion celular.
-- Modo de razonamiento desactivable: la configuracion recomendada usa `--reasoning off`.
-- Compatibilidad con llama.cpp mediante servidor (`llama-server`) y plantillas Jinja (`--jinja`).
-- Soporte de LoRA: el adaptador puede aplicarse sobre el modelo base con `--lora`.
-- Solo texto: no dispone de vision ni de otras modalidades.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso ni capacidades multilingues.
+- Anotacion de tipos celulares a partir de evidencia agregada por cluster en scRNA-seq, devolviendo una etiqueta o una abstención.
+- Comportamiento selectivo: escalado explicito cuando la evidencia es insuficiente, con un 28,95 % de filas de escalado en el conjunto de entrenamiento.
+- Salida compatible con ontologias: la metrica `ontology_compat` se mide sobre la validacion (0,7431).
+- Uso conversacional segun los tags del Hub (`conversational`).
+- Plantillas de chat procesadas con Jinja en llama-server (`--jinja`).
+- Modo de razonamiento configurable mediante el flag `--reasoning off` de llama.cpp (etiquetas think del base, segun la documentacion de uso).
+- Integracion con AnnoTuneAgent version 0.2.7 o superior, entrenado para evidencia `high_neg` (`--evidence high_neg`).
+- Sin capacidades de vision: el modelo es solo texto.
+- No se documentan capacidades de tool calling, agentes autonomos ni multilingues.
 
 ## Casos de uso
 
-- Anotacion asistida de clusters en pipelines de scRNA-seq: el modelo recibe la evidencia agregada de cada cluster y propone una etiqueta de tipo celular, que despues se valida con comprobaciones basadas en reglas. Es adecuado porque su entrenamiento esta centrado exactamente en esa tarea.
-- Triaje de clusters ambiguos: cuando la evidencia es debil, el modelo se abstiene y escala el caso a revision manual, reduciendo el riesgo de etiquetas erroneas en el analisis posterior.
-- Pre-anotacion en estudios de tejido con dominios poco representados: el resultado en el conjunto OOD TME (75,3% de coincidencia exacta frente al 50,0% de la version anterior) sugiere utilidad en datos fuera de distribucion, siempre con supervision.
-- Estandarizacion de nomenclatura entre laboratorios: al devolver etiquetas de tipo celular de forma consistente, puede ayudar a homogeneizar anotaciones entre conjuntos de datos procesados por distintos equipos.
-- Integracion en entornos locales de investigacion: al ejecutarse con llama.cpp en GGUF Q6_K, puede desplegarse en estaciones de trabajo sin GPU de gran capacidad ni servicios en la nube, lo que facilita el cumplimiento de politicas de datos.
-- Experimentacion con adaptadores LoRA: el LoRA en GGUF permite probar el ajuste sobre distintas versiones del modelo base sin reentrenar, util para equipos que quieran comparar variantes.
-- Docencia y prototipado de flujos de anotacion: sirve como componente didactico para ilustrar como combinar un modelo de lenguaje pequeno con reglas y revision humana en bioinformatica.
+- Anotacion asistida de clusters en scRNA-seq: el modelo recibe la evidencia agregada de un cluster y devuelve una etiqueta de tipo celular, o escala la decision cuando la evidencia es ambigua, integrándose en un flujo donde un revisor humano confirma las etiquetas.
+- Control de calidad en pipelines de anotacion: combinado con comprobaciones basadas en reglas, sus abstenciones senalan clusters que requieren revision manual, reduciendo los falsos positivos frente a un etiquetado automatico sin umbral.
+- Integracion con AnnoTuneAgent: como backend de un agente de anotacion con version 0.2.7 o superior, usando evidencia en formato `high_neg`, tal como se entreno el modelo.
+- Evaluacion comparativa de etiquetados: en el atlas TME de desarrollo (68 clusters) el modelo logra 36 aciertos exactos, 13 etiquetas mas gruesas y 4 errores, con 92,5 % de precision frente al 78,9 % del base sin ajustar, lo que permite usarlo como segundo arbitro sobre anotaciones existentes.
+- Clasificacion controlada de conjuntos con alta pureza: en 39 clusters puros (`min-purity` 0.7) alcanza 31/39 aciertos con 93,9 % de precision (2 errores) en la variante `v15_high_neg`, util para validar anotaciones de referencia.
+- Despliegue en servidor local con llama.cpp: llama-server con `-c 4096 --jinja --reasoning off` expone un endpoint compatible con OpenAI (`endpoints_compatible` en los tags del Hub), apto para entornos con GPU de poca VRAM mediante KV-cache en q8_0 (`-ctk q8_0 -ctv q8_0`).
+- Prototipado bioinformatico en CPU o GPU consumer: el unico archivo GGUF Q6_K (3,56 GB) permite ejecutar inferencia en estaciones de trabajo sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los de la model card, medidos como coincidencia exacta (exact match) en conjuntos retenidos:
+Validacion interna del autor sobre `val.jsonl` (868 filas, sin umbralizar):
 
-| Conjunto | V11 DPO | v10.2 |
-|---|---|---|
-| frozen_test (999 filas) | 76,0% | 76,7% |
-| TME OOD test | 75,3% | 50,0% |
+| Metrica | Valor |
+|---|---|
+| overall_exact | 0,7154 |
+| ontology_compat | 0,7431 |
+| selective_exact | 0,7199 |
+| wrong_rate | 0,2120 (184/868) |
+| mixed_exact | 0,6000 |
+| nucleus_exact | 0,7681 |
 
-Ademas, en la evaluacion propia del autor sobre 12.042 filas, la variante DPO supero a la variante SFT en el conjunto de test congelado (76,2% frente a 74,7% exact match) y en datos no vistos en conjunto (74,8% frente a 74,2%). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Comparativa de desarrollo con TME Atlas (68 clusters, `min-labeled` 0.5, `min-purity` 0):
+
+| Variante | Exactos | Mas gruesos | Errores | Precision |
+|---|---|---|---|---|
+| v15_high_neg | 36 | 13 | 4 | 92,5 % |
+| V11 high_only | no disponible | no disponible | 8 | 85,2 % |
+| Base sin ajustar | no disponible | no disponible | 12 | 78,9 % |
+
+Subconjunto de 39 clusters puros (`min-purity` 0.7): `v15_high_neg` obtiene 31/39 aciertos, 93,9 % de precision y 2 errores; `v15_high_only` obtiene 96,8 % de precision con 1 error. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q6_K ocupa aproximadamente 3,56 GB; con contexto de 4096 tokens y KV-cache en q8_0 el consumo adicional es reducido. Una GPU con 6-8 GB de VRAM deberia ser suficiente.
-- GPU recomendadas: cualquier GPU consumer con al menos 8 GB (por ejemplo, RTX 3060, RTX 4060, RTX 4070) para el modelo cuantizado; en A100 o H100 se ejecutaria con holgura, aunque el modelo es pequeno para ese hardware.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 8 GB o mas; en GPUs con menos VRAM puede usarse `-ctk q8_0 -ctv q8_0` para reducir el KV-cache.
-- Opciones de despliegue: llama.cpp mediante `llama-server` con `--jinja --reasoning off`; tambien es posible aplicar el LoRA GGUF sobre el modelo base con `--lora`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM para inferencia: el archivo GGUF Q6_K ocupa 3.563.032.736 bytes (unos 3,3 GiB); con KV-cache en q8_0 (`-ctk q8_0 -ctv q8_0`) y 4096 tokens de contexto el consumo adicional se reduce a la mitad respecto al KV-cache por defecto, segun la model card.
+- GPU recomendadas: no hay GPU recomendadas explicitas en la informacion disponible; doce comentarios de la model card se refieren a GPUs de poca VRAM, por lo que se asume compatibilidad con tarjetas consumer de 8 GB o mas, sin cifras confirmadas por el autor.
+- Cabe en GPU consumer: si, segun la referencia del propio autor a GPUs de baja VRAM; el modelo no especifica que tarjetas concretas.
+- Opciones de despliegue: llama.cpp (`llama-server`), con flags `-c 4096`, `--jinja` y `--reasoning off`, y KV-cache opcional q8_0; los tags indican compatibilidad con endpoints (OpenAI-compatible). No se menciona soporte para vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables de la misma categoria (anotacion de tipos celulares en scRNA-seq con modelos de lenguaje). Como referencia del modelo base, se indica lo siguiente:
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| annotune-qwen3.5-4b-gguf (V15) | 4.326.350.848 | 4096 (uso documentado) | 0,7154 overall_exact; 92,5 % precision en TME Atlas | Apache-2.0 | GGUF Q6_K en el Hub |
+| Qwen/Qwen3.5-4B (base sin ajustar) | 4.326.350.848 | No disponible | 12 errores y 78,9 % precision en TME Atlas | Apache-2.0 | Pesos completos en el Hub |
+| annotune V11 (DPO, commit `2667d45e`) | misma base | No disponible | 8 errores y 85,2 % precision (high_only) en TME Atlas | Apache-2.0 | Historial de git del repositorio |
+| Otros modelos de anotacion de scRNA-seq | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| annotune-qwen3.5-4b-gguf | 4B (base) | 4096 | Apache-2.0 | GGUF |
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible | Apache-2.0 | safetensors |
-| Alternativas especializadas en anotacion celular | no disponible | no disponible | no disponible | no disponible |
+No se identifican en la informacion disponible otros modelos comparables de la misma tarea (anotacion de tipos celulares desde evidencia por cluster) para establecer una comparativa externa.
 
 ## Limitaciones y advertencias
 
-- Modelo de dominio muy especifico: no es un asistente generalista; su uso fuera de la anotacion de tipos celulares en scRNA-seq no esta validado.
-- Abtencion como comportamiento esperado: el modelo puede rechazar etiquetar cuando la evidencia es insuficiente, lo que exige un flujo de revision humana o de reglas que gestione esos casos.
-- Riesgo de alucinacion: como modelo de lenguaje, puede generar etiquetas plausibles pero incorrectas; debe usarse junto a comprobaciones basadas en reglas y no como scorer autonomo.
-- Solo texto: no admite vision ni otras modalidades.
-- Idiomas soportados no documentados; no se garantiza un comportamiento multilingue.
-- Discrepancia en el dato de parametros: el repo indica 42.467.328 parametros en safetensors, mientras que la denominacion del modelo base es 4B; conviene verificar el modelo base real antes de desplegar.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se recomienda revisar `LICENSE` y `NOTICE` del repositorio y del modelo base.
-- Fecha de creacion futura en los metadatos (2026-11-09): conviene verificar la integridad y procedencia de los archivos antes de usarlos en produccion.
-- Rendimiento en datos fuera de distribucion variable: aunque el conjunto TME OOD muestra buenos resultados, el frozen_test es ligeramente inferior a la version anterior (76,0% frente a 76,7%), por lo que la mejora no es uniforme.
+- Es un asistente, no un evaluador: el autor advierte que debe usarse junto a comprobaciones basadas en reglas y no como scorer autonomo.
+- Especificidad de dominio: el ajuste esta especializado en anotacion de tipos celulares a partir de evidencia por cluster; su uso como modelo conversacional general no esta validado.
+- Riesgo de error medido: `wrong_rate` de 0,2120 (184 de 868 filas) y 4 errores en 68 clusters del TME Atlas en la configuracion recomendada; se recomienda revision humana.
+- Entrenamiento solo texto: no procesa imagenes, graficos ni matrices de expresion; la evidencia debe presentarse como texto agregado.
+- Dependencia de la evidencia `high_neg`: el modelo V15 esta entrenado con esta variante; usar otras variantes puede degradar el resultado (la model card muestra diferencias entre `high_neg` y `high_only`).
+- Idiomas soportados no declarados: no hay garantia documentada de comportamiento multilingue.
+- Contexto documentado limitado a 4096 tokens en el ejemplo de despliegue; entradas mas largas pueden requerir ajuste de flags y comprobacion de la longitud nativa del base.
+- Cobertura de benchmarks generales ausente: no hay datos de MMLU, HumanEval, GSM8K ni similares.
+- Licencia Apache-2.0 permite uso comercial, con las obligaciones habituales de conservar avisos de licencia y `NOTICE`.
+- El repositorio ocupa 30,3 GB aunque el archivo Q6_K util pesa 3,56 GB; conviene descargar unicamente el archivo necesario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/lieberlee/annotune-qwen3.5-4b-gguf
+- Hugging Face: https://huggingface.co/lieberlee/annotune-qwen3.5-4b-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Commit de la version anterior V11 (DPO): https://huggingface.co/lieberlee/annotune-qwen3.5-4b-gguf/tree/2667d45e

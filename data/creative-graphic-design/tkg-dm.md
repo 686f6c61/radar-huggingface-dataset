@@ -1,90 +1,81 @@
 # creative-graphic-design/tkg-dm
 
 ## Resumen
+TKG-DM (Training-free Chroma Key Content Generation Diffusion Model), presentado en CVPR 2025, es un metodo de generacion de imagenes texto-a-imagen que produce objetos sobre un fondo verde plano, apto para recorte croma. Lo desarrollan Ryugo Morita, Stanislav Frolov, Brian Bernhard Moser, Takahiro Shirakawa, Ko Watanabe, Andreas Dengel y Jinjia Zhou, y lo distribuye la organizacion creative-graphic-design en Hugging Face bajo licencia Apache-2.0.
 
-TKG-DM (Training-free Chroma-Key Generation with Diffusion Models) es un metodo de muestreo sin entrenamiento que permite generar imagenes con fondo de croma verde (chroma-key) utilizando como base Stable Diffusion 1.5 y SDXL. Lo desarrollan Ryugo Morita, Stanislav Frolov, Brian Bernhard Moser, Takahiro Shirakawa, Ko Watanabe, Andreas Dengel y Jinjia Zhou, y se publica a traves de la organizacion creative-graphic-design en Hugging Face bajo la libreria diffusers.
+No es un modelo con pesos propios: modifica el ruido inicial de los modelos de difusion base empujando hacia el verde las regiones cercanas a los bordes y dejando el centro intacto, de modo que el objeto se genera en el centro sobre un fondo croma. Funciona sobre Stable Diffusion 1.5 (512x512) y Stable Diffusion XL (1024x1024).
 
-El metodo desplaza el ruido latente inicial mediante una mascara gaussiana centrada antes del proceso de denoising, de modo que el resultado final incluye un fondo verde uniforme listo para composicion. El parametro `target_shift` controla la intensidad del desplazamiento (0,07 para SD 1.5 y 0,11 para SDXL). No se publican pesos propios del modelo: el repositorio es solo de codigo y la inferencia utiliza los checkpoints base de Stable Diffusion, que conservan sus licencias originales.
-
-La relevancia practica radica en que evita entrenar o ajustar un modelo especifico para generar fondos extraibles, manteniendo las interfaces estandar de carga y generacion DDIM de diffusers. El trabajo ha sido aceptado en CVPR 2025 (arXiv:2411.15580).
+Su relevancia practica es que elimina la necesidad de entrenamiento o ajuste fino para obtener salidas listas para composicion grafica: el objeto generado puede recortarse con cualquier herramienta de croma y reutilizarse en carteles, banners o collages.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Metodo de muestreo sobre modelos de difusion (Stable Diffusion 1.5 y SDXL) |
-| Parametros totales | No disponible (depende del checkpoint base: SD 1.5 o SDXL) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo text-to-image; condicionamiento por prompt de texto) |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | Metodo de condicionamiento de ruido sobre modelos de difusion (Stable Diffusion 1.5 y SDXL); no introduce pesos nuevos |
+| Parametros totales | No disponible (depende del checkpoint base; el paquete no contiene pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (prompts de texto; no se especifica limite de tokens) |
+| Tipos de cuantizacion | No disponible especificamente; hereda los formatos del checkpoint base (float16 en los ejemplos) |
 | Idiomas soportados | Ingles (prompts) |
-| Licencia | Apache-2.0 (codigo); los checkpoints base conservan sus licencias upstream |
-| Formato de pesos | No se distribuyen pesos propios; se usan los checkpoints de SD 1.5 y SDXL en el formato de diffusers |
+| Licencia | Apache-2.0 para el paquete; los modelos base conservan sus propias licencias |
+| Formato de pesos | No contiene pesos; el codigo se distribuye como paquete Python con pipelines de diffusers |
 
 ## Arquitectura y entrenamiento
+TKG-DM no entrena ningun modelo: actua sobre el ruido inicial del proceso de difusion. Empuja el ruido de las regiones perifericas hacia tonos verdes y mantiene el centro sin modificar, de forma que el objeto generado aparece centrado sobre un fondo croma. La intensidad de esa modificacion es fija para cada modelo base: 0,07 para Stable Diffusion 1.5 y 0,11 para SDXL. El articulo indica 0,07 para ambos, pero el codigo original de SDXL usa 0,11 y el paquete sigue el codigo.
 
-TKG-DM no es un modelo entrenado, sino un procedimiento de muestreo training-free. Sobre un modelo de difusion base (Stable Diffusion 1.5 o SDXL), el metodo aplica una mascara gaussiana centrada al ruido latente inicial antes de la fase de denoising. Este desplazamiento sesga la generacion hacia un fondo de croma verde uniforme, manteniendo intactas las interfaces estandar de diffusers y la generacion con DDIM.
-
-El parametro `target_shift` regula la fuerza del desplazamiento: el articulo reporta 0,07 para ambas familias, donde 0,07 incrementa la proporcion de valores positivos en siete puntos porcentuales. La implementacion del autor para SDXL usa 0,11, valor que constituye el default del pipeline SDXL y la referencia de paridad end-to-end; SD 1.5 emplea 0,07 porque el repositorio del autor no incluye un pipeline para SD 1.5. No hay datos de entrenamiento propios ni fases de RLHF o DPO, ya que el metodo no entrena ningun parametro.
+Proporciona dos pipelines de diffusers: `TKGStableDiffusionPipeline` para SD 1.5 (512x512) y `TKGStableDiffusionXLPipeline` para SDXL (1024x1024). Ambos funcionan unicamente con el planificador DDIM. No hay pesos liberados para TKG-DM, ya que el metodo reutiliza los checkpoints base sin alterarlos. El paquete tambien puede cargarse desde el Hub.
 
 ## Capacidades
-
-- Generacion de imagenes text-to-image con fondo de croma verde extraible para composicion.
-- Compatible con dos familias de checkpoints: Stable Diffusion 1.5 y SDXL.
-- Integracion con la libreria diffusers mediante pipelines estandar y generacion DDIM.
-- Control de la fuerza del fondo verde a traves del parametro `target_shift`.
-- Condicionamiento exclusivamente por prompt de texto en ingles.
-- No incluye tool calling, soporte de agentes, vision, audio ni modo de razonamiento.
+- Generacion de imagenes texto-a-imagen de objetos individuales (productos, frutas, personajes) sobre fondo verde croma.
+- Salida en RGB estandar, lista para eliminacion de fondo posterior con herramientas de croma-key.
+- Integracion con dos checkpoints base: Stable Diffusion 1.5 (512x512) y SDXL (1024x1024).
+- Uso de prompt negativo para excluir elementos indeseados (por ejemplo, "background").
+- Proceso sin entrenamiento ni ajuste fino adicional.
+- Reproducibilidad mediante semillas manuales (`torch.Generator`).
+- Capacidades de tool calling, agentes, razonamiento, vision o audio: no disponibles; es un modelo de generacion de imagenes.
 
 ## Casos de uso
-
-- Generacion de assets para diseno grafico: el modelo produce figuras sobre fondo verde que se pueden recortar y componer en flujos de diseno, aprovechando la mascara gaussiana para obtener un croma uniforme sin entrenamiento adicional.
-- Composicion automatizada en pipelines de produccion: al usar las interfaces estandar de diffusers, el pipeline puede integrarse en scripts que generen imagenes con fondo extraible y las pasen a una etapa de keying y composicion.
-- Prototipado rapido de material grafico: permite obtener borradores de primer plano para revision humana antes de editar, tal como recomienda la model card para uso downstream.
-- Generacion de variantes controladas: fijando checkpoint base, scheduler, `target_shift`, dimensiones, semilla, precision y pasos de inferencia se pueden reproducir y comparar resultados de forma sistematica.
-- Investigacion sobre muestreo training-free: el metodo sirve como referencia reproducible para estudiar como el desplazamiento del ruido latente inicial afecta a la segregacion de fondo y primer plano.
-- Evaluacion comparativa de checkpoints: al soportar SD 1.5 y SDXL con el mismo procedimiento, permite comparar calidad de croma y fidelidad del sujeto entre ambas familias bajo condiciones equivalentes.
-- Generacion de material para montaje de video o presentaciones: los fondos verdes permiten aplicar keying en postproduccion sobre imagenes generadas como borradores.
+- Generacion de recortes para diseno grafico: el modelo produce un objeto centrado sobre fondo verde que se recorta con croma y se coloca en carteles, banners o collages.
+- Catalogo de productos ecommerce: generar imagenes base de productos (por ejemplo, una fruta o un articulo) con fondo uniforme para composicion rapida sobre fondos de marca.
+- Prototipado de composiciones publicitarias: iterar objetos aislados en 1024x1024 con SDXL y reutilizarlos en varias piezas graficas.
+- Creacion de assets para videojuegos o animacion: producir personajes u objetos sobre croma que se componen sobre otros entornos en postproduccion.
+- Automatizacion de plantillas graficas: integrar los pipelines en un flujo de diseno que aplique croma-key automatico y monte el objeto sobre fondos predefinidos.
+- Generacion de material educativo o ilustrativo: crear objetos aislados (por ejemplo, alimentos o utensilios) para diagramas y fichas didacticas.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; depende del checkpoint base seleccionado (SD 1.5 o SDXL) y de la precision empleada.
-- GPU recomendadas: no disponible; al apoyarse en SD 1.5 y SDXL, los requisitos son los de esos checkpoints, pero la informacion no detalla GPU concretas.
-- Compatibilidad con GPU de consumo: no disponible de forma explicita; depende del checkpoint base y de la precision.
-- Opciones de despliegue: pipelines de diffusers con generacion DDIM; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a modelos de difusion).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion. Depende del checkpoint base; los ejemplos usan `torch.float16` en CUDA.
+- GPU recomendadas: no especificadas. Los modelos base (SD 1.5 y SDXL) usan CUDA; el ejemplo se ejecuta en dispositivo "cuda".
+- Encaje en GPU de consumo: no disponible en la informacion.
+- Opciones de despliegue: libres de diffusers (pipelines `TKGStableDiffusionPipeline` y `TKGStableDiffusionXLPipeline`), carga del pipeline desde el Hub. Se requiere el planificador `DDIMScheduler`.
+- Latencia y throughput: no disponibles; el ejemplo usa 50 pasos de inferencia y `guidance_scale=7.5`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Pesos propios | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| TKG-DM | Metodo de muestreo training-free sobre SD 1.5 / SDXL | No (solo codigo) | Apache-2.0 (codigo); base con licencia upstream | Hugging Face (code-only) y GitHub del autor |
-| Stable Diffusion 1.5 | Modelo text-to-image base | Si | Licencia upstream de Stability AI | Hugging Face (stable-diffusion-v1-5/stable-diffusion-v1-5) |
-| SDXL base 1.0 | Modelo text-to-image base | Si | Licencia upstream de Stability AI | Hugging Face (stabilityai/stable-diffusion-xl-base-1.0) |
-
-La comparativa con alternativas especificas de generacion de croma no esta disponible en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TKG-DM | Sin pesos propios (depende de SD 1.5 o SDXL) | No disponible | Entrenamiento cero; no hay benchmarks publicados | Apache-2.0 (paquete) | Hugging Face y GitHub |
+| Stable Diffusion 1.5 | No disponible | No disponible | No disponible | Licencia del modelo base | Hugging Face |
+| Stable Diffusion XL | No disponible | No disponible | No disponible | Licencia del modelo base | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- El paquete no garantiza que todas las salidas tengan un fondo uniformemente extraible.
-- No ofrece garantia de seguridad ni establece derechos sobre el contenido generado.
-- El comportamiento de generacion hereda los datos de entrenamiento, sesgos, licencia y terminos de acceso del checkpoint base elegido.
-- El repositorio del autor no declara licencia; el paquete no redistribuye su codigo fuente.
-- Los resultados varian segun checkpoint, scheduler, dispositivo, precision y versiones de libreria.
-- Solo admite prompts en ingles.
-- Se recomienda inspeccionar cada imagen generada antes de componerla y registrar checkpoint base, revision, scheduler, `target_shift`, dimensiones, semilla, precision y pasos de inferencia para comparar resultados.
-- No se distribuyen pesos propios de TKG-DM; es necesario disponer de los checkpoints base de SD 1.5 o SDXL y aceptar sus terminos.
+- El fondo no esta garantizado como un verde uniforme; algunas imagenes pueden requerir limpieza manual.
+- El fondo siempre es verde: los pipelines no permiten elegir otro color.
+- La salida es una imagen RGB normal; la eliminacion del fondo es un paso separado con una herramienta de croma-key.
+- Los resultados heredan los sesgos y limitaciones del modelo base (Stable Diffusion 1.5 o SDXL).
+- Los prompts funcionan en ingles.
+- La licencia Apache-2.0 aplica al paquete; los modelos base conservan sus propias licencias, que deben respetarse para uso comercial.
+- El repositorio original de los autores no declara licencia y ningun codigo de dicho repositorio se incluye en este paquete.
+- Los pipelines solo funcionan con el planificador DDIM; otros planificadores no son compatibles.
+- Se recomienda revisar los bordes del objeto antes del recorte y listar en el prompt negativo elementos no deseados, incluido "background".
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/creative-graphic-design/tkg-dm
-- Paper (arXiv): https://arxiv.org/abs/2411.15580
-- Repositorio del autor: https://github.com/ryugo417/TKG-DM
-- Paquete de instalacion (design-generators): https://github.com/creative-graphic-design/design-generators/archive/6041a98a850b7491d695eeb8d2ceb0c29fd45fd6.zip#subdirectory=models/tkg-dm
-- SD 1.5 base weights: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
-- SDXL base weights: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
+- Paper (arXiv:2411.15580): https://arxiv.org/abs/2411.15580
+- Repositorio de los autores: https://github.com/ryugo417/TKG-DM
+- Paquete de instalacion: https://github.com/creative-graphic-design/design-generators/archive/079a46b87fa5a437eda5b000925ee2a24711b7c7.zip#subdirectory=models/tkg-dm
 - Documentacion de diffusers: https://huggingface.co/docs/diffusers/index
+- Base SD 1.5: https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5
+- Base SDXL: https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0

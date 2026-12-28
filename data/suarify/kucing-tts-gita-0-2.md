@@ -1,86 +1,84 @@
 # Suarify/kucing-tts-gita-0.2
 
 ## Resumen
+Kucing TTS: Gita es un modelo de sintesis de voz (text-to-speech) en malayo desarrollado por Suarify, disenado como una voz femenina suave y suave dentro de la serie Kucing TTS. Se trata de un modelo compacto: el peso principal en formato ONNX cuantizado ocupa 8,46 MB (8,07 MiB) y contiene aproximadamente 7,9 millones de pesos int8, lo que lo hace apto para ejecucion en un navegador (WebGPU o WASM) o en un unico hilo de CPU en Node.js y Python mediante ONNX Runtime.
 
-Kucing TTS: Gita es un modelo de síntesis de voz (text-to-speech) en malayo desarrollado por Suarify, distribuido como un único fichero ONNX cuantizado de 8,46 MB. Forma parte de la serie Kucing TTS, en la que cada voz se empaqueta por separado; Gita corresponde a una voz femenina descrita por el autor como suave y delicada. El modelo resuelve la generación de audio hablado en malayo en entornos con recursos muy limitados: está diseñado para ejecutarse en un navegador (WebGPU o WASM) o en un solo hilo de CPU en Node.js y Python.
-
-Técnicamente es un decodificador compacto de tipo source-filter con unos 7,9 millones de pesos en int8, acompañado de un front-end G2P basado en reglas para el malayo. El repositorio completo ocupa unos 8,7 MB e incluye el modelo, el G2P, la configuración y el código de inferencia. Su relevancia actual radica en su huella mínima y en su licencia Apache 2.0, que permiten integrarlo en aplicaciones web y dispositivos sin GPU dedicada, aunque el propio autor advierte de que la calidad no está verificada con métricas objetivas.
+El modelo utiliza un decodificador compacto de tipo source-filter para sintesis de voz en malayo, con un front-end de texto basado en reglas (G2P, grapheme-to-phoneme). Su utilidad practica reside en su extremadamente bajo requirimiento de recursos: puede integrarse en entornos edge, aplicaciones web y pipelines ligeros sin necesidad de GPU dedicada, con velocidades reportadas de aproximadamente 24 veces tiempo real en un hilo de CPU y 4,4 veces en navegador sobre WASM. La version 0.2 corrige el grafo para compatibilidad con WebGPU (sin operaciones float64 y con limites de slice int64 acotados) manteniendo los pesos de la version 0.1.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador source-filter compacto para voz en malayo, con front-end G2P basado en reglas |
-| Parametros totales | ~7,9 M (7.795.388 pesos int8 contados del fichero ONNX liberado) |
+| Arquitectura | Decodificador source-filter compacto para sintesis de voz (TTS), exportado a ONNX; front-end G2P basado en reglas |
+| Parametros totales | ~7,9 M (7.795.388 pesos int8 contados en el archivo ONNX) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el texto largo se trocea en fragmentos) |
-| Tipos de cuantizacion | int8 (pesos), fp16 (constantes), bases DFT generadas |
+| Longitud de contexto | No disponible (el texto largo se trocea en chunks) |
+| Tipos de cuantizacion | int8 para los pesos, fp16 para las constantes; bases DFT generadas |
 | Idiomas soportados | Malayo (ms) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`onnx/model_quantized.onnx`, 8.461.467 bytes / 8,46 MB) |
+| Formato de pesos | ONNX (`onnx/model_quantized.onnx`, 8.461.467 bytes / 8,46 MB / 8,07 MiB); repo completo ~8,7 MB con G2P, config y codigo de inferencia |
 
 ## Arquitectura y entrenamiento
+El modelo se describe como un decodificador compacto source-filter para voz en malayo. El front-end de texto emplea un G2P basado en reglas del proyecto, con correcciones especificas para palabras como "setengah" (sin /h/ final) y para el termino code-switched en ingles "confirmed" (pronunciado como "kohn-firm"). La salida de audio es float32 a 24 kHz, tal como se muestra en el ejemplo de uso en Python.
 
-El modelo emplea un decodificador source-filter compacto orientado a voz en malayo. El texto de entrada pasa por un front-end G2P (grafema a fonema) basado en reglas propio del proyecto, que incluye correcciones específicas para la palabra "setengah" (sin /h/ final) y para el anglicismo "confirmed" (pronunciado "kohn-firm"). La salida de audio es float32 a 24 kHz.
-
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens o muestras, ni sobre si se aplicaron técnicas de ajuste como RLHF o DPO. La versión 0.2 no modifica los pesos respecto a la 0.1: los cambios se limitan al grafo ONNX, que se hace seguro para WebGPU eliminando operaciones float64 y acotando los límites de slice int64. No se mencionan innovaciones como decodificación especulativa o atención lineal.
+No se proporciona informacion sobre el volumen de datos de entrenamiento, la composicion del dataset, ni sobre el uso de tecnicas de alineamiento o refuerzo (RLHF/DPO). Tampoco se detalla el proceso de entrenamiento ni los metodos de preprocesado. La version 0.2 introduce cambios en el grafo ONNX para compatibilidad con WebGPU: elimina operaciones float64 y acota los limites de slice int64, sin modificar los pesos respecto a la version 0.1.
 
 ## Capacidades
-
-- Síntesis de voz en malayo a partir de texto, con salida de audio float32 a 24 kHz.
-- Voz femenina suave y delicada (perfil "Gita" de la serie Kucing TTS).
-- Ejecución en navegador mediante WebGPU o WASM.
-- Ejecución en Node.js y Python en un solo hilo de CPU mediante ONNX Runtime.
-- API de alto nivel en Python (`Kucing.from_pretrained`) y en JavaScript (`speak` de `@suarify/kucing-tts`).
-- Front-end G2P basado en reglas con correcciones puntuales para malayo y algún préstamo del inglés.
-- No dispone de tool calling, capacidades de agente, razonamiento multi-paso ni procesamiento de visión o audio de entrada.
+- Sintesis de voz (text-to-speech) en malayo a 24 kHz con salida float32.
+- Ejecucion en navegador mediante WebGPU o WASM.
+- Ejecucion en Node.js y Python sobre un unico hilo de CPU con ONNX Runtime.
+- Front-end G2P integrado basado en reglas para malayo, con correcciones para palabras especificas y prestamos del ingles.
+- Empaquetado compacto: un archivo ONNX por voz.
+- No se reportan capacidades de clonacion de voz, control de prosodia, emocion, vision, audio understanding ni tool calling.
 
 ## Casos de uso
-
-- Lectura de avisos y notificaciones en aplicaciones web en malayo: el modelo se ejecuta en el navegador con WebGPU o WASM y un fichero de 8,46 MB, por lo que puede cargarse sin infraestructura de servidor y sintetizar frases cortas como saludos o alertas.
-- Asistentes de voz embebidos en dispositivos con CPU limitada: al funcionar en un solo hilo de CPU con ONNX Runtime y a unas 24 veces el tiempo real, es adecuado para sistemas con poca memoria y sin GPU.
-- Generación de audio para contenidos educativos o de accesibilidad en malayo: permite convertir textos en voz para lectores de pantalla o material didáctico, troceando el texto largo en fragmentos.
-- Integración en bots de mensajería en Node.js: la API `speak` devuelve un WAV directamente, lo que simplifica la respuesta de voz en servicios backend ligeros.
-- Prototipado de interfaces conversacionales en malayo: el tamaño reducido y la licencia Apache 2.0 facilitan pruebas rápidas en entornos de desarrollo sin coste de infraestructura.
-- Síntesis de voz en el cliente para aplicaciones de bajo consumo: al no requerir servidor, se reducen la latencia de red y los costes de cómputo en la nube, a cambio de una calidad no verificada.
+- Integracion web sin backend: el modelo puede ejecutarse directamente en el navegador del usuario mediante WebGPU o WASM para locuciones de interfaz, avisos o lectura de contenido, evitando llamadas a servidores externos y reduciendo la latencia percibida.
+- Aplicaciones edge en Node.js: un unico archivo ONNX de 8,46 MB y ejecucion en un hilo de CPU permiten incrustar sintesis de voz en herramientas CLI, bots o servicios ligeros sin GPU.
+- Generacion de audio en Python para prototipos: el snippet de uso con `Kucing.from_pretrained(...)` permite generar audio float32 a 24 kHz en entornos de investigacion o pruebas de concepto.
+- Audiolibros o lectura de texto en malayo: con fragmentacion de texto largo en chunks, el modelo puede narrar documentos o articulos en malayo a ~24x tiempo real en CPU.
+- Accesibilidad en aplicaciones locales: lectura en voz alta de notificaciones, mensajes o interfaces en malayo para usuarios con discapacidad visual, ejecutandose sin depender de servicios en la nube.
+- Sistemas de informacion publica en malasia: anuncios, avisos o contenidos institucionales en malayo generados offline en dispositivos de bajo consumo, con la advertencia de que la calidad no es de estudio y debe escucharse antes de publicar.
+- Pruebas de pipelines TTS multi-voz (serie Kucing): al compartir arquitectura y formato con otras voces de la serie (por ejemplo, Elena), sirve para evaluar integracion de multiples voces en un mismo runtime ONNX.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de calidad (CER, UTMOS ni test de escucha humana) en la informacion disponible. El autor indica explicitamente que no se ha medido CER para Gita y que la calidad debe considerarse no verificada.
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se ha medido CER para Gita y que no hay puntuación publicada; tampoco se han medido UTMOS ni pruebas de escucha humana.
-
-Los únicos datos de rendimiento publicados son de velocidad, medidos sobre la voz Elena y no cronometrados por separado para Gita:
-
-| Metrica | Valor |
-|---|---|
-| Velocidad en CPU (1 hilo, ONNX Runtime) | ~24x tiempo real |
-| Velocidad en navegador (WASM) | ~4,4x tiempo real |
-| CER | No medido |
-| UTMOS | No medido |
-| Prueba de escucha humana | No realizada |
+| Metrica | Resultado | Contexto |
+|---|---|---|
+| Velocidad CPU (1 hilo, ONNX Runtime) | ~24x tiempo real | Medido sobre Elena, no cronometrado por voz |
+| Velocidad navegador (WASM) | ~4,4x tiempo real | Medido sobre Elena, no cronometrado por voz |
+| Velocidad WebGPU | No disponible | — |
+| CER | No disponible (no medido) | — |
+| UTMOS | No disponible (no medido) | — |
+| Test de escucha humana | No disponible (no medido) | — |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no aplica; el modelo está pensado para CPU y navegador, con un fichero ONNX de 8,46 MB.
-- GPU recomendadas: no se especifican; el modelo puede ejecutarse en navegador con WebGPU, sin GPU dedicada concreta indicada.
-- Cabe en cualquier GPU consumer y en CPU de un solo hilo; el repositorio completo ocupa unos 8,7 MB.
-- Opciones de despliegue: ONNX Runtime en Python, Node.js (`@suarify/kucing-tts`), navegador con WebGPU o WASM. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: ~24x tiempo real en un hilo de CPU con ONNX Runtime y ~4,4x en navegador con WASM (medidos sobre Elena, no por voz).
+- VRAM estimada para inferencia: no aplica en CPU; en GPU/navegador, el consumo es minimo dado el tamano de 8,46 MB del archivo ONNX (~7,9 M pesos int8), pero no se publican cifras de VRAM.
+- GPU recomendadas: no disponibles; el modelo no esta pensado para GPU dedicada. Se menciona soporte en navegador via WebGPU y WASM.
+- Cabe en consumer GPU: si, en cualquier GPU moderna con soporte WebGPU, aunque no es su escenario principal; el modelo esta disenado para CPU de un hilo.
+- Opciones de despliegue: ONNX Runtime en Python, Node.js, navegador (WebGPU o WASM). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: ~24x tiempo real en un hilo de CPU y ~4,4x en WASM en navegador (medidas sobre Elena, no por voz). No se publican cifras de latencia absoluta.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks ni de otros modelos comparables en la informacion proporcionada. La referencia mas cercana es la propia serie Kucing TTS (por ejemplo, la voz Elena, usada para las mediciones de velocidad), pero no se publican especificaciones comparativas detalladas por voz.
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. No se han publicado datos de parámetros, contexto, rendimiento ni licencia de alternativas en la información disponible.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kucing TTS: Gita 0.2 | ~7,9 M | No aplica | No disponible (CER no medido) | Apache 2.0 | ONNX en Hugging Face |
+| Elena (Kucing TTS) | No disponible | No aplica | Referencia de velocidad (~24x CPU, ~4,4x WASM) | No disponible en la informacion | No disponible |
+| Otros modelos TTS malayo | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- Calidad no verificada: el autor indica que no hay CER ni UTMOS publicados y recomienda escuchar el resultado antes de desplegarlo.
-- No es calidad de estudio; la voz es sintética y debe indicarse como tal cuando se use.
-- Los nombres propios, siglas y préstamos del inglés pueden pronunciarse mal debido al G2P basado en reglas; no hay puntuación publicada de code-switching.
-- El texto largo se trocea en fragmentos, lo que puede alterar el ritmo de la locución.
-- Solo soporta malayo (ms); no hay capacidades multilingües declaradas.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribución y aviso correspondientes; el autor remite a `NOTICE` y `LICENSE` para los términos.
-- La versión 0.2 solo cambia el grafo ONNX (sin operaciones float64 y con límites de slice int64 acotados); los pesos son idénticos a la 0.1.
+- Calidad no verificada: no se ha medido CER, UTMOS ni test de escucha humana; el autor recomienda escuchar antes de publicar.
+- No es calidad de estudio: el propio autor lo declara explicitamente.
+- Errores de pronunciacion en nombres propios, acronimos y prestamos del ingles debido al G2P basado en reglas.
+- No hay puntuacion publicada para code-switching (malayo-ingles).
+- El texto largo se trocea en chunks, lo que puede alterar el ritmo de la locucion.
+- Solo malayo (ms): no se reporta soporte para otros idiomas.
+- Es voz sintetica: el autor pide indicar explicitamente que el habla es sintetica cuando se use.
+- Licencia Apache 2.0, pero con clausula de ausencia de garantia: el modelo y sus salidas se entregan "AS IS", sin garantia de ningun tipo, expresa o implicita, y Suarify no asume responsabilidad por su uso.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no aplica de forma directa en TTS, pero se han de asumir errores de pronunciacion en casos no cubiertos por las reglas.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/Suarify/kucing-tts-gita-0.2
+- Hugging Face: https://huggingface.co/Suarify/kucing-tts-gita-0.2
 - Demo en navegador: https://huggingface.co/spaces/Suarify/kucing-tts-web

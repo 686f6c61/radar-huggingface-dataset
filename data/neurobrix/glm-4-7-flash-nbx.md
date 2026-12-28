@@ -2,53 +2,47 @@
 
 ## Resumen
 
-Glm-4.7-Flash-nbx es una adaptación del modelo base zai-org/GLM-4.7-Flash publicada por Neurobrix bajo el ecosistema de librería propio "neurobrix", orientada a inferencia local con kernels Triton. El modelo se distribuye en Hugging Face con licencia MIT, acceso restringido (gated) y un repositorio de 179,8 GB, lo que indica pesos en formato nativo de alta fidelidad (probablemente bf16/fp16 sin cuantización incluida en el repo principal).
+GLM-4.7-Flash-nbx es la exportación de Neurobrix del modelo GLM-4.7-Flash desarrollado originalmente por ZAI (zai-org). Se trata de una variante orientada a inferencia local empaquetada con el runtime propio de Neurobrix sobre kernels Triton, que permite ejecutar el modelo sin depender de las librerías habituales de serialización y ejecución de LLM. El repositorio se publica bajo licencia MIT y el acceso está restringido: es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
 
-La propuesta es relevante para desarrolladores que quieren ejecutar un modelo de la familia GLM-4.7 Flash en hardware local sin pasar por infraestructura gestionada, aprovechando la librería neurobrix y sus kernels Triton como alternativa a vLLM, llama.cpp o TGI. Al ser un fine-tune del modelo de Z.ai (zai-org), hereda la arquitectura y capacidades del GLM-4.7-Flash original, pero no se dispone de documentación pública detallada en la ficha de Hugging Face sobre hiperparámetros del ajuste, datasets o cambios concretos.
+El modelo no es un entrenamiento nuevo, sino un fine-tune/export del GLM-4.7-Flash base, tal como indican las etiquetas `base_model:zai-org/GLM-4.7-Flash` y `base_model:finetune`. Con un tamaño de repositorio de 59,9 GB, la ficha apunta a un modelo grande en términos de almacenamiento, pero la información pública disponible no detalla el número de parámetros, la longitud de contexto ni la arquitectura interna. Es relevante para desarrolladores que quieran desplegar GLM-4.7-Flash en entornos locales con la pila de Neurobrix y kernels Triton, aceptando las restricciones de acceso y la dependencia del runtime propietario de Neurobrix.
 
-El interés ahora reside en la combinación de licencia permisiva (MIT), soporte explícito de inferencia local y el stack Triton, que puede reducir la fricción de despliegue en GPUs consumer y de datacenter. Sin embargo, la ausencia de benchmarks publicados, de lista de idiomas y de detalles Técnicos en la model card obliga a tratar las prestaciones declaradas como no verificadas.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la del modelo base zai-org/GLM-4.7-Flash) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponibles (el repo principal ocupa 179,8 GB, presumiblemente en bf16/fp16 sin cuantizar) |
+| Tipos de cuantización | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (repo de librería "neurobrix", 179,8 GB) |
-
-Otros metadatos relevantes: pipeline `text-generation`, librería `neurobrix`, acceso restringido (gated), 726 descargas, 0 likes, creado el 2026-11-28 y actualizado el 2026-12-23. Modelo base: `zai-org/GLM-4.7-Flash` (finetune).
+| Formato de pesos | no disponible (librería `neurobrix`, runtime Triton) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado en la información proporcionada la arquitectura concreta del checkpoint nbx, ni el número de parámetros, ni la longitud de contexto efectiva. La ficha de Hugging Face indica que se trata de un finetune de `zai-org/GLM-4.7-Flash`, por lo que estructuralmente debería corresponder a la arquitectura GLM-4.7-Flash del fabricante Z.ai (zai-org); sin embargo, no se detalla si se ha mantenido el tokenizador, el vocabulario, la ventana de atención ni el esquema de pesos del original.
+No se ha publicado información sobre la arquitectura interna del modelo en la ficha de Hugging Face. Las etiquetas indican que se ejecuta con `triton` y la librería `neurobrix`, lo que sugiere una pila de inferencia propia basada en kernels Triton en lugar de las librerías estándar de serialización de transformers. El modelo deriva de `zai-org/GLM-4.7-Flash` mediante un proceso de fine-tune o export, pero no se detallan datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF, DPO u otras técnicas de alineación.
 
-Tampoco se documenta el dataset de ajuste, el número de tokens empleados, la composición de datos, ni si hubo etapas de RLHF, DPO o instrucción supervisada. La única señal técnica explícita es el uso de kernels Triton para inferencia local, lo que sugiere que el foco del trabajo de Neurobrix está en el runtime y la eficiencia de ejecución más que en cambios arquitectónicos. No se debe asumir ninguna innovación (decodificación especulativa, atención lineal, MoE) sin verificación directa contra el modelo base.
+Se desconoce si el modelo base es un transformer denso, MoE o híbrido. Tampoco se documentan innovaciones técnicas como decodificación especulativa, atención lineal o modos de pensamiento. Cualquier afirmación sobre arquitectura o entrenamiento por parte de esta ficha sería especulativa y no se incluye.
 
 ## Capacidades
 
-- Generación de texto autorregresiva (pipeline `text-generation`).
-- Capacidades heredadas del modelo base zai-org/GLM-4.7-Flash: no detalladas en la información disponible.
-- Razonamiento, código, matemáticas, visión o audio: no se confirman en la ficha.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingües: no disponible (no se lista el campo de idiomas).
-- Modo "thinking" con etiquetas think: no disponible.
-- Inferencia local optimizada con kernels Triton mediante la librería neurobrix.
+- Generación de texto (pipeline declarado: `text-generation`).
+- Razonamiento, código y matemáticas: no se confirma de forma explícita en la información disponible, aunque son capacidades esperables en la familia GLM; no se detallan cifras ni modos específicos.
+- Tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible (el campo de idiomas aparece vacío en la ficha).
+- Capacidades especiales (modo pensamiento, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Ejecución local de un LLM de la familia GLM-4.7 Flash en estaciones de trabajo con GPU: el paquete nbx está diseñado para inferencia local con Triton, lo que permite desplegar el modelo sin depender de servicios en la nube y con control total sobre los pesos.
-- Integración en pipelines de desarrollo con licencia MIT: la permisividad del MIT facilita usar el checkpoint en productos internos, herramientas de desarrollo y prototipos sin las restricciones habituales de licencias tipo research-only.
-- Servidores de generación de texto self-hosted: el pipeline `text-generation` y el formato de librería neurobrix permiten exponer el modelo detrás de una API interna para tareas de redacción, resumen o clasificación, siempre que se valide previamente su calidad real.
-- Sustitución de backends en prototipos con vLLM/llama.cpp: equipos que ya utilizan el modelo base `zai-org/GLM-4.7-Flash` pueden evaluar este checkpoint como alternativa de inferencia con Triton sin cambiar la lógica de aplicación.
-- Investigación en eficiencia de kernels: al estar orientado a Triton, sirve como banco de pruebas para medir rendimiento de operadores, comparar throughput frente a implementaciones estándar y validar mejoras de runtime.
-- Escenarios con requisitos de soberanía de datos: al ejecutarse en local, encaja en entornos con restricciones de envío de datos a terceros (por ejemplo, documentación interna o análisis de código propietario), una vez confirmada la calidad y el comportamiento del modelo en esos dominios.
-- Evaluación comparativa de fine-tunes: como finetune del GLM-4.7-Flash original, es candidato para A/B testing frente al base en tareas de generación de texto, siempre que se dispongan métricas propias al no haber benchmarks publicados.
+- Inferencia local en estaciones de trabajo: el modelo se distribuye con el runtime `neurobrix` y kernels Triton, pensado para ejecución local sin depender de librerías de serialización estándar. Adecuado para equipos que ya usan la pila de Neurobrix.
+- Despliegue en servidores con GPU propia: con 59,9 GB de repositorio, se orienta a entornos con GPUs de datacenter o configuraciones multi-GPU consumer de gama alta; no se garantiza su encaje en una única GPU consumer.
+- Experimentación e investigación sobre kernels Triton: al estar empaquetado con kernels Triton, resulta útil para estudiar o comparar el rendimiento de la pila de inferencia de Neurobrix frente a vLLM o llama.cpp.
+- Generación de texto en pipelines de backend: el uso declarado es text-generation; se puede integrar en servicios REST que consuman el runtime neurobrix, aunque no hay documentación sobre endpoints.
+- Fine-tuning posterior: al estar licenciado bajo MIT y derivar de GLM-4.7-Flash, puede servir como punto de partida para ajustes adicionales, siempre que se respete el acceso restringido del repositorio.
+- Evaluación comparativa de calidad frente a GLM-4.7-Flash original: útil para medir si el export de Neurobrix introduce degradación respecto al modelo base.
+- Uso educativo en entornos con GPU limitada al runtime específico: no disponible como caso realista sin más documentación.
 
 ## Benchmarks y rendimiento
 
@@ -56,36 +50,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma directa. Con un repositorio de 179,8 GB, si los pesos están en bf16/fp16 el modelo rondaría decenas de miles de millones de parámetros, lo que situaría la inferencia en el rango de múltiples GPUs de datacenter; no obstante, este dato es una inferencia a partir del tamaño del repo y debe verificarse con el modelo base.
-- GPU recomendadas: no disponibles. Un repo de 179,8 GB difícilmente cabe en una única GPU consumer de 24 GB sin cuantización adicional; sería necesario bf16 en GPUs de datacenter (A100 80 GB, H100 80 GB) o cuantización agresiva en consumer de gama alta (RTX 4090/5090).
-- Cabe en consumer GPU: no se confirma. Dependerá de si existe una versión cuantizada en el repo; la información disponible no la documenta.
-- Opciones de despliegue: librería `neurobrix` con kernels Triton (backend nativo del repo). Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (59,9 GB) sugiere que la inferencia en precisión completa requiere al menos esa cantidad de memoria, pero no hay datos confirmados sobre cuantizaciones disponibles.
+- GPU recomendadas: no disponible. Por tamaño de repositorio, se apunta a GPUs de datacenter (A100 80 GB, H100) o configuraciones multi-GPU; no se confirma compatibilidad con consumer.
+- GPU consumer: no disponible. No hay confirmación de que quepa en RTX 4090, 3090 u otras.
+- Opciones de despliegue: runtime `neurobrix` con kernels Triton (librería declarada). No se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni otros motores.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo nbx ni de especificaciones verificadas del modelo base en la información proporcionada, por lo que no es posible construir una comparativa cuantitativa fiable.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Neurobrix/GLM-4.7-Flash-nbx | no disponible | no disponible | MIT | Gated en Hugging Face, 726 descargas |
-| zai-org/GLM-4.7-Flash (base) | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Disponible en Hugging Face (referenciado como base) |
-| Alternativas de la familia GLM-4.x Flash | no disponible | no disponible | no disponible | no disponible |
+| GLM-4.7-Flash-nbx (este) | no disponible | no disponible | MIT | Gated en Hugging Face, runtime neurobrix |
+| zai-org/GLM-4.7-Flash (base) | no disponible | no disponible | no disponible | no disponible |
+| Alternativas de la misma familia | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para comparar con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Sin benchmarks publicados: no hay métricas verificables de MMLU, HumanEval, GSM8K ni de tareas específicas, por lo que no se puede comparar objetivamente con el base ni con modelos similares.
-- Sin información sobre datos de entrenamiento: sesgos, dominios cubiertos y calidad del ajuste son desconocidos.
-- Idiomas no declarados: no se especifica qué idiomas dominan ni la calidad en castellano.
-- Contexto efectivo desconocido: no se documenta la longitud máxima de entrada, lo que impide planificar aplicaciones de contexto largo.
-- Repositorio de 179,8 GB: el almacenamiento y la memoria necesarios para ejecutarlo son elevados, con impacto directo en coste y en requisitos de GPU.
-- Acceso restringido (gated): hay que aceptar las condiciones en Hugging Face antes de descargar; conviene revisar el texto exacto del acuerdo antes de integrarlo en producción.
-- Dependencia del runtime propio "neurobrix": no se garantiza compatibilidad con ecosistemas estándar como vLLM o llama.cpp, lo que incrementa el coste de integración y el riesgo de lock-in técnico.
-- Riesgo de alucinación y comportamiento inesperado: sin evaluación propia, cualquier uso en producción debería pasar primero por una batería interna de pruebas, y más aún en un finetune comunitario con 0 likes y documentación mínima.
-- Trazabilidad limitada: la model card no detalla hiperparámetros del ajuste ni cambios respecto al base, lo que dificulta reproducir o auditar el modelo.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de la descarga, lo que limita la automatización en entornos CI/CD.
+- Dependencia del runtime propietario de Neurobrix (`neurobrix` + Triton): no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, por lo que la portabilidad es limitada.
+- Ausencia de datos técnicos: sin parámetros, contexto, cuantizaciones ni idiomas declarados, la evaluación previa al despliegue es difícil.
+- Idiomas soportados no disponibles: no se garantiza soporte multilingüe.
+- Benchmarks no publicados: no hay evidencia de rendimiento ni comparación con el modelo base, por lo que existe riesgo de degradación tras el export.
+- Riesgo de alucinación: no cuantificado; sin benchmarks ni documentación de alineación, no se puede estimar.
+- Sesgos conocidos: no disponible.
+- Licencia MIT: permite uso comercial, pero conviene revisar la licencia del modelo base `zai-org/GLM-4.7-Flash` por si impone restricciones adicionales.
+- No se indica si los pesos están en safetensors, GGUF u otro formato; el formato de almacenamiento no está confirmado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/GLM-4.7-Flash-nbx
-- Modelo base: https://huggingface.co/zai-org/GLM-4.7-Flash
-- Repositorio o documentación de la librería neurobrix: no disponible en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/Neurobrix/GLM-4.7-Flash-nbx
+- Modelo base: https://huggingface.co/zai-org/GLM-4.7-Flash (referencia en la ficha, no verificado)
+- Paper, blog, demo o repositorio adicionales: no disponibles en la información proporcionada.

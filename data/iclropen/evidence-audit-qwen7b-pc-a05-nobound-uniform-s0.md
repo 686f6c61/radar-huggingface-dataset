@@ -2,88 +2,101 @@
 
 ## Resumen
 
-`evidence-audit-qwen7b-pc-a05-nobound-uniform-s0` es un adaptador LoRA publicado por el usuario `iclropen` sobre el modelo base Qwen2.5-VL-7B-Instruct, un modelo vision-lenguaje de 7 mil millones de parametros desarrollado por Alibaba Qwen. El adaptador no es un modelo generalista: es un artefacto de investigacion asociado al paper *Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding*, enviado a ICLR 2027 y actualmente en revision. Su proposito es el anclaje temporal de evidencia en video (video temporal grounding), concretamente sobre el conjunto de datos Charades-STA.
+`evidence-audit-qwen7b-pc-a05-nobound-uniform-s0` es un adaptador LoRA para Qwen2.5-VL-7B-Instruct desarrollado por el grupo de investigacion de iclropen (autores de arXiv:2611.30320) y liberado como material de revision de ICLR 2027. Su proposito es el ground-temporal de evidencia en video: localizar el intervalo temporal donde ocurre un evento descrito por texto, pero forzando al modelo a basar su prediccion en la evidencia visual del evento y no en atajos del dataset.
 
-La relevancia de este repositorio es metodologica mas que practica. El paper propone medir y entrenar la *dependencia de evidencia*: que el modelo base sus respuestas en el fragmento de video realmente anotado y no en atajos espurios. Para ello introduce un objetivo con control de placebo, donde se comparan ediciones del video dentro del intervalo anotado (evidencia) frente a ediciones equivalentes fuera de el (placebo). Este adaptador concreto corresponde a una ablation especifica: sin cota de placebo (hinge weight 0) y con pesos uniformes entre operadores de edicion.
+El adaptador se entrena con un objetivo "placebo-controlled" sobre 2.400 pares del split de entrenamiento de Charades-STA, aplicando operadores de edicion (swap, mask, blur, tshift, shuffle) y comparando la verosimilitud de la respuesta anotada con la de videos editados. La configuracion aqui publicada corresponde a una ablacion concreta: pesos de operador uniformes, alpha = 0,5, beta = 0,1 y sin cota de placebo.
 
-El repositorio contiene unicamente los pesos LoRA (190.442.760 bytes, unos 0,2 GB), no el modelo completo. La licencia es Apache 2.0, heredada del modelo base. Al tratarse de un adaptador de investigacion con cero descargas y cero likes en el momento de la consulta, debe considerarse un artefacto reproducible para experimentacion, no un componente listo para produccion.
+Es relevante ahora porque la tesis del articulo es que la precision de un modelo de temporal grounding no garantiza que este usando la evidencia visual correcta; este checkpoint sirve como referencia reproducible para elites de investigacion sobre dependencia de evidencia. El repo ocupa 0,2 GB y solo contiene los pesos LoRA, por lo que requiere cargar la base Qwen2.5-VL-7B-Instruct (que no se incluye).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre transformer vision-lenguaje (Qwen2.5-VL); rango r=16, lora_alpha=32, dropout 0,05 |
-| Parametros totales | no disponible (el adaptador pesa 190.442.760 bytes; el modelo base Qwen2.5-VL-7B-Instruct tiene 7B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen2.5-VL-7B-Instruct) |
-| Tipos de cuantizacion | no disponible (los pesos del adaptador se distribuyen en safetensors; la cuantizacion depende del modelo base) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors`, PEFT/LoRA) |
+| Arquitectura | LoRA (r=16, alpha=32, dropout 0.05) sobre Qwen2.5-VL-7B-Instruct (transformer multimodal, atencion a vision y texto) |
+| Parametros totales | No disponible (los parametros del adaptador no se detallan; el repo completo pesa 0,2 GB) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (el input de video se limita a 2 fps y un maximo de 768 frames; la ventana de contexto textual no se detalla) |
+| Tipos de cuantizacion | No disponible (adapter en safetensors; la cuantizacion dependera de la base Qwen2.5-VL-7B-Instruct) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (formato PEFT/LoRA) |
+| Modelo base | Qwen/Qwen2.5-VL-7B-Instruct |
+| Libreria | peft, transformers 5.x (probado con 5.12.1 y peft 0.19.1+) |
+| Operadores de edicion | swap, mask, blur, tshift, shuffle (dos por ejemplo) |
+| Hiperparametros de entrenamiento | 2.400 pares, 300 pasos, grad. accumulation 8, lr 5e-6, seed 0 |
+| Entrada de video | 2 fps, maximo 768 frames |
+| Prompt template | `timer1_default` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen2.5-VL-7B-Instruct, un transformer multimodal que procesa video e imagen junto con texto. Los modulos objetivo del LoRA son `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`, con rango 16, alpha 32 y dropout 0,05. El entrenamiento se realizo con 2.400 pares de entrenamiento extraidos de Charades-STA (primeras lineas de `data_ids/training_pairs_pool_8434.jsonl`), durante 300 pasos de optimizador, con learning rate 5e-6, acumulacion de gradiente 8 y semilla 0. La entrada de video se muestrea a 2 fps con un maximo de 768 fotogramas, y el orden de mensajes es video primero y texto despues.
+El adaptador se aplica sobre Qwen2.5-VL-7B-Instruct, un transformer multimodal de 7.000 millones de parametros con modulo visual, pero no se anaden parametros nuevos al backbone: se insertan matrices LoRA de rango 16 (alpha 32, dropout 0.05) en las proyecciones q/k/v/o y gate/up/down. La red de atencion del backbone, la torre de vision y el tokenizador no se modifican.
 
-La innovacion tecnica reside en la funcion de perdida, descrita en la Seccion 4 del paper: `L = alpha * NLL(clean) + suma sobre operadores de w_op * [softplus(-beta [r(x) - r(x_E)]) + softplus(-beta [r(x_O) - r(x_E)]) + hinge sobre la caida de placebo]`, donde `x_E` es el video con edicion de evidencia y `x_O` la edicion placebo emparejada fuera del intervalo anotado. En esta ablation concreta, alpha = 0,5, beta = 0,1, el peso del hinge de placebo es 0 (sin cota) y los pesos de operador son uniformes. Los operadores de edicion usados en entrenamiento son swap, mask, blur, tshift y shuffle, aplicando dos por ejemplo. El entrenador es `code/27_papo_train_qcdro_v3seln_r5.py`, con revisiones r3, r4 y la version sin sufijo con valores por defecto identicos.
-
-Un detalle critico de ingenieria documentado por el autor: los adaptadores entrenados con transformers 4.51 almacenan las claves como `base_model.model.model.layers.*` / `base_model.model.visual.*`, mientras que transformers 5 espera `base_model.model.model.language_model.layers.*` / `base_model.model.model.visual.*`. Cargar el adaptador con la version equivocada no lanza error, pero deja los pesos LoRA sin cargar (no-op silencioso). Este repositorio esta pensado para transformers 5.x (probado con 5.12.1) y peft 0.19.1 o superior.
+El entrenamiento sigue el objetivo placebo-controlled descrito en la seccion 4 del articulo. Para cada par (video, query) se genera una respuesta anotada y se aplican dos operadores de edicion de video: uno que altera el evento (para que el modelo deba rechazarlo) y otro "placebo" que edita fuera del evento (que no deberia cambiar la prediccion). El objetivo combina la verosimilitud de la respuesta anotada ponderada por alpha y dos margenes de hinge por operador, con una cota de placebo (aqui desactivada). Concretamente, se entrena con 2.400 pares del split de entrenamiento de Charades-STA, 300 pasos de optimizacion, acumulacion de gradientes de 8, tasa de aprendizaje 5e-6 y semilla 0.
 
 ## Capacidades
 
-- Anclaje temporal de evidencia en video (video temporal grounding): localizacion de intervalos temporales en un video a partir de una consulta en lenguaje natural, evaluado sobre Charades-STA.
-- Robustez ante ediciones del video: el entrenamiento con operadores (swap, mask, blur, tshift, shuffle) busca que la prediccion dependa de la evidencia anotada y no de artefactos.
-- Razonamiento multimodal video-texto heredado de Qwen2.5-VL-7B-Instruct.
-- Procesamiento de video a 2 fps con hasta 768 fotogramas como configuracion de entrenamiento.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, thinking mode, audio ni otras modalidades adicionales especificas de este adaptador.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Grounding temporal de video: estima el intervalo (inicio y fin en segundos) donde ocurre el evento descrito por una query en lenguaje natural.
+- Razonamiento multimodal sobre video: Qwen2.5-VL-7B-Instruct aporta comprension visual y de secuencias de frames a 2 fps.
+- Resistencia a atajos de evidencia: el objetivo placebo-controlled busca que la prediccion dependa del contenido visual del evento y no de sesgos del dataset o de caracteristicas irrelevantes.
+- Auditabilidad de evidencia: el repo proporciona scripts que miden la caida de verosimilitud cuando se edita el evento y la estabilidad con ediciones placebo.
+- Adaptacion parametro-eficiente: solo se entrenan matrices LoRA r=16, sin reentrenar el modelo base.
+- No se documentan capacidades de tool calling, agentes, multilingue o generacion de codigo especificas para este adaptador.
+- No se documentan capacidades de vision de imagenes fijas, audio o thinking mode en el adaptador.
 
 ## Casos de uso
 
-- Investigacion en video temporal grounding: reproducir las tablas 2, 6, 7, 10 y 13 y la figura 3 del paper, cargando este adaptador como una de las ablations comparadas. Es su uso principal y previsto.
-- Auditoria de dependencia de evidencia: usar los scripts de evaluacion del repositorio de codigo (`--model  --adapter <folder>`) para medir si las predicciones cambian cuando se edita el video dentro del intervalo anotado frente a una edicion placebo fuera de el.
-- Estudio de ablations controladas: comparar esta variante (sin cota de placebo, pesos uniformes) con otras variantes del mismo autor para aislar el efecto de cada componente del objetivo de entrenamiento.
-- Analisis de robustez de modelos VLM: emplear los operadores de edicion (mask, blur, tshift, shuffle, swap) como suite de estres para medir la sensibilidad de un modelo vision-lenguaje a perturbaciones del video.
-- Generacion de datos de evaluacion: reutilizar el esquema de pares evidencia/placebo sobre Charades-STA como plantilla para construir conjuntos de auditoria en otros dominios de video.
-- Docencia y divulgacion: ilustrar en un curso o articulo como se entrena un adaptador PEFT con un objetivo de margen contrastivo y como se verifica que los pesos LoRA se han cargado realmente (el self-check del model card es un ejemplo didactico de verificacion de integridad).
+- Investigacion en grounding temporal: usar el adaptador para reproducir las metricas de las tablas 2, 6, 7, 10 y 13 del articulo y validar la dependencia de evidencia frente a la precision bruta.
+- Auditoria de modelos de video: aplicar los operadores swap, mask, blur, tshift y shuffle a los videos de prueba y medir si el modelo cambia su prediccion cuando se edita el evento frente a ediciones placebo fuera del evento.
+- Comparacion de objetivos de entrenamiento: usar este checkpoint como baseline (ablacion con pesos uniformes y sin cota de placebo) frente a variantes del mismo articulo para decidir que regularizacion adoptar en produccion.
+- Deteccion de atajos en datasets: emplear la diferencia entre caida de verosimilitud con edicion del evento y con edicion placebo para diagnosticar si un conjunto de datos permite soluciones sin mirar la evidencia.
+- Investigacion academica: servir como material reproducible para ICLR 2027 y para grupos que estudien interpretabilidad de modelos VLM en video.
+- Seleccion de datos de entrenamiento: identificar ejemplos de Charades-STA donde el modelo base confia en la anotacion pese a editar el evento, y priorizarlos para re-etiquetado o descarte.
+- Prototipo de localizacion de eventos en video: integrar el adaptador sobre Qwen2.5-VL-7B-Instruct para localizar acciones descritas por texto en clips cortos (por ejemplo, en analisis de video deportivo o vigilancia, a 2 fps y hasta 768 frames).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El model card referencia las tablas 2, 6, 7, 10 y 13 y la figura 3 del paper como lugares donde aparecen los resultados de este adaptador, pero no incluye las cifras. No se inventan valores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que el checkpoint aparece en las tablas 2, 6, 7, 10 y 13 y en la figura 3 del articulo arXiv:2611.30320, pero no reproduce las cifras en la ficha publica.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El adaptador LoRA ocupa unos 0,2 GB en disco; el consumo dominante es el del modelo base Qwen2.5-VL-7B-Instruct en bfloat16, que requiere del orden de 15-16 GB de VRAM solo para pesos (estimacion estandar para 7B en bf16, no confirmada en la informacion proporcionada).
-- GPU recomendadas: no especificadas por el autor. Por tamano del modelo base, son razonables A100, H100, L40S o RTX 4090; no confirmado.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) con el modelo base en bf16 y margen limitado para el procesamiento de hasta 768 fotogramas; no confirmado en la informacion disponible.
-- Opciones de despliegue: el model card solo documenta carga con transformers 5.x (probado 5.12.1) y peft 0.19.1 o superior, mas `qwen-vl-utils`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La evaluacion descrita usa decodificacion greedy a 2 fps.
+- El adaptador pesa 0,2 GB, por lo que el requisito real es el modelo base Qwen2.5-VL-7B-Instruct (no incluido).
+- VRAM estimada para el base en bfloat16: aproximadamente 15-16 GB solo para pesos, mas la cache de activaciones y el modulo visual; con video de hasta 768 frames la memoria adicional de vision puede ser significativa.
+- No hay datos de VRAM exactos para el checkpoint completo en la informacion disponible.
+- GPUs recomendadas: no documentadas en la model card; por tamano del base, se requiere una GPU de al menos 24 GB (por ejemplo, RTX 3090/4090) para bfloat16 a 7B, o una A100/H100 de 40-80 GB para cargas concurrentes y procesamiento de video mas largo.
+- Cuantizacion para consumer GPU: se aplica sobre la base Qwen2.5-VL-7B-Instruct (GGUF, AWQ o GPTQ), no sobre el adaptador; no se documentan recetas especificas en la model card.
+- Opciones de despliegue: transformers 5.x (probado 5.12.1) con peft >= 0.19.1; la model card no menciona vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- Latencia y throughput: no disponibles.
+- Advertencia de versiones: cargar un adaptador guardado con transformers 4.51 bajo 5.x (o viceversa) no lanza error pero deja las matrices LoRA sin usar; usar el script `tools/check_lora_keys.py` para verificarlo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Grounding temporal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| evidence-audit-qwen7b-pc-a05-nobound-uniform-s0 (este) | LoRA sobre 7B | no disponible | Video temporal grounding (Charades-STA) | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen2.5-VL-7B-Instruct (base) | 7B | no disponible en esta ficha | VLM generalista | Apache 2.0 | Hugging Face, ampliamente usado |
-| Otras ablations del mismo autor (`evidence-audit-*`) | LoRA sobre 7B | no disponible | Video temporal grounding | Apache 2.0 | Hugging Face |
-| Alternativas de grounding temporal de terceros | no disponible | no disponible | Video temporal grounding | no disponible | no disponible |
+| `evidence-audit-qwen7b-pc-a05-nobound-uniform-s0` | LoRA r=16 sobre Qwen2.5-VL-7B | No disponible (video 2 fps, max 768 frames) | Adaptado con objetivo placebo-controlled; sin cifras publicas en la ficha | Apache-2.0 | Publico en Hugging Face (15 descargas, 0 likes) |
+| Qwen/Qwen2.5-VL-7B-Instruct | 7B | No disponible en la informacion | Base multimodal sin adaptar | Apache-2.0 | Publico en Hugging Face |
+| Otros adaptadores del mismo articulo (`jinzijie-bupt`) | LoRA sobre el mismo base | Igual al base | Variantes con cota de placebo y pesos no uniformes | No disponible | Publicos en huggingface.co/jinzijie-bupt |
+| Modelos dedicados de Charades-STA (por ejemplo, ActionFormer, InternVideo) | No disponible | No disponible | Evaluados en Charades-STA | No disponible | No disponible en la informacion proporcionada |
 
-No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones de modelos comparables de terceros para establecer una comparacion cuantitativa.
+No se han proporcionado cifras comparativas en la informacion disponible mas alla de los identificadores de las variantes del propio articulo.
 
 ## Limitaciones y advertencias
 
-- Es un adaptador de investigacion, no un modelo autonomo: requiere descargar y cargar Qwen2.5-VL-7B-Instruct por separado.
-- Entrenado exclusivamente sobre Charades-STA (2.400 pares, 300 pasos): la generalizacion a otros dominios de video, idiomas o tareas de grounding no esta validada.
-- Riesgo de carga silenciosa como no-op si se usa transformers 4.x en lugar de 5.x; el propio autor advierte que no se lanza error. Es imprescindible ejecutar el self-check incluido en el model card.
-- El paper esta en revision (ICLR 2027) y la autoria es anonima; los resultados pueden cambiar en la version final.
-- No hay informacion sobre sesgos, tasas de alucinacion ni evaluacion multilingue de este adaptador.
-- Cero descargas y cero likes en el momento de la consulta: sin validacion por parte de la comunidad.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, el adaptador esta disenado para experimentacion cientifica; no se recomienda su uso en produccion sin una evaluacion propia.
-- El objetivo de entrenamiento incluye terminos de placebo y edicion de video; su comportamiento fuera de la distribucion de ediciones usadas en entrenamiento (swap, mask, blur, tshift, shuffle) es desconocido.
+- El adaptador depende de Qwen2.5-VL-7B-Instruct y solo contiene pesos LoRA (0,2 GB); no es utilizable de forma autonoma.
+- Incompatibilidad silenciosa entre transformers 4.51 y 5.x: sin verificacion explicita (`tools/check_lora_keys.py`) las LoRA pueden no cargarse y el resultado parece correcto sin serlo.
+- Sea una ablacion: pesos uniformes de operador y sin cota de placebo, lo que segun el articulo puede dar peor compromiso entre precision y dependencia de evidencia que las variantes completas.
+- Dominio de entrenamiento restringido a Charades-STA (videos de actividades cotidianas, 2.400 pares); no hay evidencia de generalizacion a otros dominios como cine, vigilancia o clips largos.
+- Entrada de video limitada a 2 fps y 768 frames; eventos muy breves o videos longs pueden no resolverse bien.
+- No se documentan sesgos linguisticos, culturales ni de idioma; los idiomas soportados figuran como no disponibles.
+- Riesgo de alucinacion: no se han publicado cifras de precision en la ficha, por lo que no puede dimensionarse la tasa de falsos intervalos.
+- Licencia Apache-2.0 en el adaptador; la base Qwen2.5-VL-7B-Instruct tambien es Apache-2.0 segun los tags, pero conviene revisar la model card de la base antes de uso comercial.
+- Checkpoint de revision: la model card indica que se mantiene sin cambios como material de ICLR 2027; puede quedar obsoleto frente a las versiones con autor visible en `huggingface.co/jinzijie-bupt`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/iclropen/evidence-audit-qwen7b-pc-a05-nobound-uniform-s0
-- Repositorio de codigo del paper: https://huggingface.co/iclropen/evidence-audit-code
+- Repositorio Hugging Face del adaptador: https://huggingface.co/iclropen/evidence-audit-qwen7b-pc-a05-nobound-uniform-s0
+- Articulo (arXiv): https://arxiv.org/abs/2611.30320
+- Codigo: https://github.com/jinzijie-bupt/Accuracy-Is-Not-Evidence
+- Modelos y datos de los autores: https://huggingface.co/jinzijie-bupt
+- Pagina del proyecto: https://jinzijie-bupt.github.io/Accuracy-Is-Not-Evidence/
+- Codigo y scripts de evaluacion en Hugging Face: https://huggingface.co/iclropen/evidence-audit-code
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-7B-Instruct
-- Paper: *Accuracy Is Not Evidence: Measuring and Training Evidence Dependence in Video Temporal Grounding* (ICLR 2027 submission, under review); no se proporciona URL en la informacion disponible.

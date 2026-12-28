@@ -2,102 +2,112 @@
 
 ## Resumen
 
-Fast-ACVNet es una familia de modelos de emparejamiento estéreo (stereo matching) para estimación de disparidad y profundidad a partir de un par de imágenes rectificadas izquierda/derecha. El trabajo original es de Xu et al. (2022) y esta implementación la distribuye el proyecto fastforks, que no aloja pesos propios: descarga los checkpoints de los autores originales (gangweix/Fast-ACVNet) y los verifica mediante SHA-256. El repositorio de Hugging Face es únicamente una model card, sin pesos.
+Fast-ACVNet es un modelo de estimación de disparidad estéreo (stereo matching) que, a partir de un par de imágenes estéreo rectificadas, produce un mapa de disparidad en píxeles correspondiente a la vista izquierda. Fue propuesto originalmente por Xu et al. (2022) y esta ficha corresponde a la integración mantenida por el proyecto `fastforks`, que distribuye únicamente la model card y descarga los pesos originales de los autores verificándolos con SHA-256.
 
-La arquitectura emplea MobileNetV2 como extractor de características y un mecanismo de atención basado en un volumen de correlación (agrupado a 1/8 y propagado a 1/4; en la variante Fast-ACVNet+ directamente a 1/4) que selecciona las 24 disparidades más probables de un volumen de concatenación. A continuación aplica un hourglass 3D, un soft-argmax top-2 y un upsampling por superpíxeles, con disparidad máxima de 192 píxeles. El resultado es un mapa de disparidad en píxeles de la vista izquierda.
+El modelo emplea características extraídas con una red MobileNetV2, un volumen de correlación y mecanismos de atención para seleccionar las 24 disparidades más probables, seguidas de una red 3-D en forma de reloj de arena y un post-procesado con soft-argmax top-2 y sobremuestreo por superpíxeles, con disparidad máxima de 192 píxeles. Existen dos familias: Fast-ACVNet y Fast-ACVNet+, con pesos específicos para distintos dominios (generalización, KITTI 2012, KITTI 2015 y SceneFlow).
 
-Su relevancia actual radica en el rendimiento computacional: en resolución 994x1482 procesa un par estéreo en torno a 38-70 ms según backend y variante, con un pico de memoria de aproximadamente 650-1450 MiB. Se ofrecen ocho variantes de pesos (generalization, KITTI 2012, KITTI 2015 y SceneFlow, en versiones base y plus) y dos backends de ejecución (`portable` y `kernels`).
+Es relevante porque el paquete `fastforks` ofrece backends `portable` y `kernels` con aceleración CUDA, reduciendo la latencia de inferencia de decenas de milisegundos a alrededor de 20 ms en resoluciones de 994x1482 (hasta 3,3x más rápido que el backend portable) y con picos de memoria en torno a 533–685 MiB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN con extractor MobileNetV2, volumen de correlación con atención, hourglass 3D, soft-argmax top-2 y upsampling por superpíxeles |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; entrada de cualquier H x W >= 32, con padding a múltiplo de 32 |
-| Tipos de cuantizacion | fp32 (original) y fp16 (portable y kernels) |
-| Idiomas soportados | no aplica (modelo de visión) |
-| Licencia | Código MIT; pesos sin licencia explícita de los autores ("MIT assumed from code"); licencia del repo: other / see-model-card |
-| Formato de pesos | checkpoints `.ckpt` de PyTorch (no safetensors ni GGUF) |
+| Arquitectura | Red de matching estéreo con encoder MobileNetV2, volumen de correlación con pesos de atención, selección de top-24 disparidades, red 3-D hourglass y soft-argmax top-2 con sobremuestreo por superpíxeles |
+| Parámetros totales | No disponible (no se especifica en la información proporcionada) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; resolución de entrada mínima 32x32, redondeada a múltiplo de 32 (probada hasta 3000x4000) |
+| Tipos de cuantización | fp32 y fp16 (según la información sobre rendimiento) |
+| Idiomas soportados | No disponible (modelo de visión; no procesa texto) |
+| Licencia | Código MIT; licencia de pesos no declarada explícitamente por los autores (`other`, `see-model-card`, referenciada a LICENSE.md del repositorio original) |
+| Formato de pesos | Checkpoints `.ckpt` de los autores (no se hostean en el repositorio de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-Fast-ACVNet sigue un diseño de dos etapas. Primero extrae características con MobileNetV2 y construye un volumen de correlación agrupado a resolución 1/8, del que deriva pesos de atención que se propagan a 1/4 (en Fast-ACVNet+ la atención se calcula directamente a 1/4). Esos pesos seleccionan las top-24 disparidades de un volumen de concatenación, lo que reduce drásticamente el coste frente a los métodos que procesan el volumen completo. Después, un hourglass 3D refina las coincidencias, un soft-argmax top-2 produce la disparidad subpíxel y un módulo de upsampling por superpíxeles recupera la resolución completa. La disparidad máxima soportada es de 192 píxeles.
+Fast-ACVNet extrae características con MobileNetV2 y construye un volumen de correlación agrupado a resolución 1/8 que se propaga a 1/4 (en Fast-ACVNet+ la atención se calcula directamente a 1/4). A partir de ese volumen se generan pesos de atención que seleccionan las 24 disparidades más probables de un volumen de concatenación. Sobre esa selección opera una red 3-D en forma de reloj de arena (3-D hourglass), seguida de un soft-argmax top-2 y un sobremuestreo por superpíxeles, con una disparidad máxima de 192 píxeles. La salida es un mapa de disparidad en píxeles para la vista izquierda.
 
-El entrenamiento se realizó sobre el dataset Freiburg SceneFlow, compuesto por FlyingThings3D, Driving y Monkaa. No se documenta en la información disponible el número exacto de tokens ni de pares de entrenamiento, ni si hubo etapas de refinamiento específicas más allá del entrenamiento supervisado con ground truth sintético. Las variantes KITTI 2012 y KITTI 2015 corresponden a ajuste fino sobre esos conjuntos de datos reales.
+El entrenamiento se realizó sobre datos de Freiburg SceneFlow (FlyingThings3D, Driving y Monkaa). La información disponible no detalla el número de tokens o épocas, la composición exacta de los datasets, ni si se aplicaron fases de RLHF o DPO, que en cualquier caso no aplican a un modelo de visión.
 
 ## Capacidades
 
-- Estimación de disparidad estéreo densa a partir de un par de imágenes rectificadas izquierda/derecha.
-- Generación de mapas de profundidad derivados de la disparidad (pipeline `depth-estimation`).
-- Procesamiento de resoluciones arbitrarias con H y W múltiplos de 32; probado hasta 3000x4000 píxeles.
-- Ocho variantes de pesos especializadas: generalization (escenas generales), KITTI 2012, KITTI 2015 y SceneFlow, en versiones base y plus.
-- Dos backends de ejecución: `portable` (compatible, fp16) y `kernels` (kernels CUDA optimizados, mayor velocidad).
-- Verificación de integridad de pesos mediante SHA-256 antes de la carga.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües; es un modelo puramente visual.
+- Estimación de disparidad estéreo a partir de un par de imágenes rectificadas, con salida de mapa de disparidad en píxeles para la vista izquierda.
+- Soporte de entrada de cualquier resolución H x W mayor o igual a 32, redondeada a múltiplo de 32; probado hasta 3000x4000.
+- Variantes especializadas: generalización, KITTI 2012, KITTI 2015 y SceneFlow, para contextos de conducción, escenas sintéticas y dominios generales.
+- Dos familias de modelos: Fast-ACVNet y Fast-ACVNet+, con la segunda usando atención a resolución 1/4.
+- Ejecución en dos backends: `portable` y `kernels` (acelerado con CUDA).
+- Soporte de precisión fp16, con reducción de memoria y latencia.
+- No dispone de: generación de texto, razonamiento, tool calling, capacidades de agente ni procesamiento de lenguaje natural.
 
 ## Casos de uso
 
-- **Reconstrucción 3D y nubes de puntos**: a partir del mapa de disparidad se puede triangular la profundidad y generar nubes de puntos para escenas de interior o exterior; el modelo es adecuado por su bajo coste de memoria (unos 650 MiB en backend portable a 994x1482).
-- **Vehículos autónomos y ADAS**: las variantes KITTI 2012 y KITTI 2015 están ajustadas sobre datos de conducción real, por lo que sirven para estimar distancia a obstáculos y peatones en tiempo casi real (38-70 ms por par).
-- **Robótica de manipulación**: la variante generalization permite obtener profundidad densa en escenas no estructuradas con una cámara estéreo, sin necesidad de calibración distinta a la rectificación estándar.
-- **Drones y navegación aérea**: el soporte de resoluciones de hasta 3000x4000 píxeles con unos 5 GiB de pico permite procesar imágenes de alta resolución de cámaras aéreas para mapeo y evitación de obstáculos.
-- **Realidad aumentada y captura volumétrica**: la rapidez del backend `kernels` (38-46 ms a 994x1482) facilita la reconstrucción de profundidad por fotograma en aplicaciones interactivas.
-- **Inspección industrial y metrología**: la disparidad subpíxel mediante soft-argmax top-2 permite medir distancias y deformaciones en piezas con precisión de fracción de píxel.
-- **Procesamiento por lotes de pares estéreo**: la API portable permite ejecutar en GPU consumer (probado en RTX 5060 Ti de 16 GB) para tareas offline de generación de mapas de profundidad a gran escala.
+- Visión estéreo en robótica y drones: el modelo convierte pares de cámaras estéreo calibradas en mapas de profundidad para navegación y evitación de obstáculos, con latencias de en torno a 20 ms en el backend `kernels` a resolución 994x1482.
+- Conducción autónoma y ADAS: apreciación de distancia a vehículos y peatones mediante disparidad estéreo, utilizando las variantes KITTI 2012 y KITTI 2015, entrenadas en entornos de conducción.
+- Reconstrucción 3-D de interiores: combinando el mapa de disparidad con los parámetros intrínsecos de las cámaras, se genera una nube de puntos para modelado de espacios.
+- Inspección industrial: estimación de altura o separación de componentes en cadenas de producción mediante cámaras estéreo de alta resolución, aprovechando que el modelo gestiona entradas de hasta 3000x4000.
+- Generación de datos sintéticos: uso de las variantes SceneFlow para generar mapas de disparidad de referencia sobre imágenes sintéticas, como paso previo a entrenamiento o validación de otros modelos.
+- Investigación en visión por computador: reproducción de resultados de Fast-ACVNet y Fast-ACVNet+ con el backend `portable` o `kernels`, gracias a que el repo incluye hashes SHA-256 para verificar pesos.
+- Productos con GPU consumer: despliegue en tarjetas con poca VRAM, ya que el modelo consume en torno a 533–685 MiB a 994x1482 y alrededor de 4,9–5,0 GiB en el caso extremo de 3000x4000 en fp16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precisión (EPE, D1, etc.) en la información disponible. Los únicos datos cuantitativos son de velocidad y memoria:
+No se han publicado resultados de benchmarks de precisión (por ejemplo, D1-all sobre KITTI o Middlebury) en la información disponible. Sí hay datos de velocidad y memoria medidos por el proveedor del paquete:
 
-| Modelo | Resolución | Backend | Tiempo (ms) | Memoria pico (MiB) |
-|---|---|---|---|---|
-| fast-acvnet-generalization | 994x1482 | original fp32 | 101 | 1421 / 1506 |
-| fast-acvnet-generalization | 994x1482 | portable fp16 | 54.7 | 653 / 756 |
-| fast-acvnet-generalization | 994x1482 | kernels | 38.1 | 654 / 716 |
-| fast-acvnet-plus-generalization | 994x1482 | original fp32 | 138 | 1441 / 1522 |
-| fast-acvnet-plus-generalization | 994x1482 | portable fp16 | 70.5 | 651 / 756 |
-| fast-acvnet-plus-generalization | 994x1482 | kernels | 46.5 | 651 / 716 |
-| fast-acvnet-plus-kitti12 | 994x1482 | portable fp16 | 70.6 | 651 / 756 |
-| fast-acvnet-plus-kitti12 | 994x1482 | kernels | 46.5 | 651 / 716 |
+| Modelo | Resolución | Original fp32 (ms) | Original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs portable | Memoria pico portable (MiB alloc/reserv) | Memoria pico kernels (MiB alloc/reserv) |
+|---|---|---|---|---|---|---|---|---|
+| fast-acvnet-generalization | Middlebury 2014 half, 994x1482 | 101 | 60,6 | – | – | – | 1421 / 1506 | – |
+| fast-acvnet-plus-generalization | Middlebury 2014 half, 994x1482 | 138 | 80,9 | – | – | – | 1441 / 1522 | – |
+| fast-acvnet-generalization | Sintético, 994x1482 | – | – | 53,2 | 20,6 | 2,6x | 685 / 796 | 536 / 636 |
+| fast-acvnet-plus-generalization | Sintético, 994x1482 | – | – | 63,8 | 19,3 | 3,3x | 683 / 776 | 533 / 658 |
+| fast-acvnet-plus-kitti12 | Sintético, 994x1482 | – | – | 63,9 | 19,3 | 3,3x | 683 / 776 | 533 / 658 |
+| fast-acvnet-plus-sceneflow | Sintético, 994x1482 | – | – | 63,9 | 19,4 | 3,3x | 683 / 776 | 533 / 658 |
 
-El backend `kernels` ofrece una aceleración de 1.4x a 1.5x frente a `portable`. En resolución 3000x4000 el pico asignado es de 4.9-5.0 GiB y el reservado de 7.9 GiB (fp16, RTX 5060 Ti 16 GB). El tiempo de carga es de 0.18-0.68 s y la primera llamada de 0.62-1.73 s según backend.
+| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
+|---|---|---|---|---|---|---|
+| fast-acvnet-generalization | 0,24 | 0,24 | 0,36 | 1,73 | 0,78 | 0,18 |
+
+Las mediciones se realizaron sobre una RTX 5060 Ti de 16 GB con fp16 y resolución 375x1242 para los tiempos de carga y primera llamada.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: unos 650 MiB asignados (756 MiB reservados) a 994x1482 en fp16; unos 4.9-5.0 GiB asignados (7.9 GiB reservados) a 3000x4000.
-- **GPU probada**: RTX 5060 Ti de 16 GB (backend portable y kernels, fp16).
-- **GPU recomendadas**: cualquier GPU CUDA con al menos 8 GB para resoluciones medias; 16 GB o más para resoluciones de 3000x4000. No se documentan pruebas en A100 ni H100.
-- **Cabe en GPU consumer**: sí, en tarjetas de gama media-alta con 8-16 GB.
-- **Opciones de despliegue**: librería `fastforks` con backends `portable` y `kernels`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
-- **Latencia y throughput**: 38-101 ms por par a 994x1482 según backend y variante; la primera llamada tarda entre 0.62 y 1.73 s.
+- VRAM estimada: aproximadamente 685 MiB asignados (796 reservados) en backend `portable` y 536 MiB asignados (636 reservados) en `kernels` para 994x1482 en fp16. En resoluciones extremas de 3000x4000 en fp16, alrededor de 4,9–5,0 GiB asignados y 7,9 GiB reservados.
+- GPU recomendadas: para uso ligero, cualquier GPU NVIDIA con CUDA y al menos 2 GB de VRAM libre; para resoluciones altas, al menos 8 GB. Las pruebas del proveedor se hicieron con una RTX 5060 Ti de 16 GB.
+- GPU consumer: cabe con holgura en tarjetas como RTX 3060, RTX 4060, RTX 4090 y RTX 5060 Ti, siempre que se disponga de CUDA para el backend `kernels`.
+- Opciones de despliegue: backends `portable` (compatible con PyTorch) y `kernels` (aceleración CUDA mediante las librerías de `fastforks/kernel-libs`).
+- Latencia y throughput: 19–21 ms por par de imágenes a 994x1482 en `kernels` sobre RTX 5060 Ti 16 GB; entre 53 y 64 ms en `portable` a la misma resolución. La carga tarda menos de 0,4 s y la primera llamada entre 0,18 y 0,78 s según el backend.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de precisión de Fast-ACVNet en la información proporcionada, por lo que no es posible comparar su calidad frente a alternativas como ACVNet, CREStereo, RAFT-Stereo o IGEV-Stereo. A continuación se indican únicamente los datos estructurales conocidos de este modelo:
+| Modelo | Familia / tarea | Resolución de entrada | Disparidad máxima | Licencia | Latencia / puntos de referencia |
+|---|---|---|---|---|---|
+| Fast-ACVNet (esta ficha) | Matching estéreo denso | Cualquiera >=32, múltiplo de 32; probado hasta 3000x4000 | 192 | Código MIT; pesos sin licencia explícita | 20,6 ms kernels / 53,2 ms portable a 994x1482 |
+| Fast-ACVNet+ | Matching estéreo denso | Igual | 192 | Igual | 19,3 ms kernels / 63,8 ms portable a 994x1482 |
+| Alternativas comparables | No disponible en la información proporcionada | – | – | – | – |
 
-| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Fast-ACVNet | no disponible | H x W >= 32, hasta 3000x4000 probado | Código MIT; pesos sin licencia explícita | Pesos vía enlaces de los autores, verificados por SHA-256 |
-| ACVNet (original) | no disponible | no disponible | no disponible | Repo de los autores |
-| Alternativas estéreo (CREStereo, RAFT-Stereo, IGEV-Stereo) | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de otros modelos estéreo (como ACVNet original, RAFT-Stereo o IGEV-Stereo) en la información proporcionada, por lo que la comparación queda limitada a las dos variantes disponibles aquí.
 
 ## Limitaciones y advertencias
 
-- **Sesgos**: al entrenarse principalmente sobre SceneFlow (sintético) y ajustarse sobre KITTI, puede degradarse en dominios muy distintos (interiores, escenas nocturnas, texturas repetitivas).
-- **Alucinación**: en zonas ocluidas, sin textura o con reflejos, el mapa de disparidad puede contener errores que no son evidentes visualmente; conviene validar con métricas de confianza.
-- **Limitaciones de contexto**: requiere pares de imágenes rectificadas; la disparidad máxima está limitada a 192 píxeles, lo que restringe la profundidad mínima alcanzable según la línea base estéreo.
-- **Idioma**: no aplica, es un modelo de visión.
-- **Licencia**: el código es MIT, pero los autores no declaran una licencia separada para los pesos; la model card indica "MIT assumed from code" y califica el paquete como de uso en investigación. Es necesario revisar los términos antes de un uso comercial.
-- **Producción**: el repositorio de Hugging Face no contiene pesos; la descarga depende de enlaces de Google Drive de los autores, lo que puede afectar a la reproducibilidad y a la disponibilidad a largo plazo. La verificación SHA-256 mitiga el riesgo de integridad, pero no el de disponibilidad.
-- **Formato**: los pesos están en `.ckpt` de PyTorch, no en safetensors, lo que implica riesgos de seguridad en la carga si no se verifica la procedencia.
+- Uso previsto para investigación según la documentación del repositorio original; aunque el código es MIT y el paquete `fastforks` indica que el uso comercial es posible, la licencia de los pesos no está declarada explícitamente por los autores, por lo que conviene revisar el LICENSE.md antes de desplegar en producción.
+- La entrada debe ser un par de imágenes estéreo rectificadas; si la calibración o la rectificación no son correctas, la precisión del mapa de disparidad se degrada.
+- Resolución mínima 32x32 y redondeo a múltiplos de 32: entradas no múltiplos de 32 requieren padding, lo que puede introducir artefactos en los bordes.
+- Disparidad máxima de 192 píxeles: escenas con disparidades mayores (objetos muy cercanos) pueden quedar saturadas o mal estimadas.
+- El modelo está entrenado sobre datasets de conducción y sintéticos (Freiburg SceneFlow y KITTI); su generalización a dominios muy distintos (interiores, microscopía, escenas médicas) puede ser limitada.
+- El repositorio de Hugging Face no contiene pesos, solo la model card; el uso depende de descargar los checkpoints desde los enlaces de Google Drive indicados, lo que añade un paso externo y un riesgo de disponibilidad.
+- El backend `kernels` depende de CUDA y de las librerías de `fastforks/kernel-libs`; en entornos sin NVIDIA se debe usar `portable`, con una latencia 2,6x–3,3x mayor.
+- No es un modelo de lenguaje: no admite instrucciones de texto, razonamiento, tool calling ni conversación; todo uso debe limitarse a estimación de disparidad.
+- No se han publicado métricas de precisión detalladas (D1-all, EPE) en la información disponible, por lo que cualquier evaluación de calidad requiere reproducción propia sobre el dataset objetivo.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/fast-acvnet
-- Código de fastforks: https://github.com/kleinicke/fastforks
-- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernels
-- Código original de Fast-ACVNet: https://github.com/gangweix/Fast-ACVNet (commit `61d5375e1816`)
-- Licencia del código original: https://github.com/gangweix/Fast-ACVNet/blob/61d5375e1816f124f4417cea506eeaddac1504e4/LICENSE.md
-- Fichero `card.toml` con hashes completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/stereo/models/fast_acvnet/card.toml
+- Modelo en Hugging Face: https://huggingface.co/fastforks/fast-acvnet
+- Código del paquete `fastforks`: https://github.com/kleinicke/fastforks
+- Repositorio original Fast-ACVNet: https://github.com/gangweix/Fast-ACVNet
+- Licencia original (referencia): https://github.com/gangweix/Fast-ACVNet/blob/61d5375e1816f124f4417cea506eeaddac1504e4/LICENSE.md
+- Librerías de kernels: https://huggingface.co/fastforks/kernel-libs
+- Pesos Fast-ACVNet generalization: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1lWdOoNIY2YGfoKPhRAmekoU05RDW4orK
+- Pesos Fast-ACVNet KITTI 2012: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1NzUgZkfvzqbB_4GLIvr1Kpvfr1aZiq1O
+- Pesos Fast-ACVNet KITTI 2015: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1Mq8G4bNLip238IKI3Z3F4hQYfJ-dTvqN
+- Pesos Fast-ACVNet+ generalization: https://drive.usercontent.google.com/download?export=download&confirm=t&id=138iDN7m-DUzgk9okzAoASh93dSTE8IoA
+- Pesos Fast-ACVNet+ KITTI 2012: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1oqkrVLc-mzCZwjBSTse1zZaEuFl4SL-z
+- Pesos Fast-ACVNet+ KITTI 2015: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1LiIreLmQfOzsjTY-4V8ygcbsgS-k_0rt
+- Pesos Fast-ACVNet+ SceneFlow: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1VQMJg2scaRLspIzIBB9ErTC86TvfJTSH
+- Pesos Fast-ACVNet SceneFlow: https://drive.usercontent.google.com/download?export=download&confirm=t&id=1NUByydKfHWB6k8VBmhCDjrbQ9Uk8XRvu

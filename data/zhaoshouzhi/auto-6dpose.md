@@ -2,85 +2,84 @@
 
 ## Resumen
 
-Auto-6DPose es un modelo de visión por computador orientado a la estimación de pose 6D de objetos a partir de un modelo CAD, los parámetros intrínsecos de la cámara, una máscara de instancia visible y un identificador candidato de objeto. Lo desarrollan conjuntamente Dexmal y la Guanghua School of Management de la Universidad de Pekín, y se publica en Hugging Face como un checkpoint de PyTorch de 853.505.529 parámetros (paso de entrenamiento 70.200).
+Auto-6DPose es un modelo de visión por computador para estimación de pose 6D (posición 3D y orientación) de objetos no vistos previamente, a partir de modelos CAD e instancias segmentadas. Lo desarrollan Shouzhi Zhao, Cong Wang y Haoqiang Fan, en un proyecto conjunto entre Dexmal y la Guanghua School of Management de la Universidad de Pekín.
 
-Su propuesta diferencial es que un único conjunto de pesos sirve para observaciones RGB, en escala de grises y RGB-D, con una o varias cámaras, lo que simplifica el despliegue en pipelines robóticos reales donde los sensores pueden variar. Además, el modelo está planteado como zero-shot sobre objetos nuevos descritos mediante CAD, de modo que no requiere entrenamiento específico por instancia.
+El modelo resuelve un problema clásico de robótica: localizar y orientar objetos nunca vistos durante el entrenamiento (zero-shot) sin necesidad de reentrenamiento. Un único checkpoint admite inferencia con una sola vista o con múltiples vistas, y funciona tanto con imágenes RGB como en escala de grises o RGB-D, en dos modos de operación (Standard y Fast). Esta flexibilidad modal es su rasgo diferenciador.
 
-La relevancia actual reside en que las tareas de manipulación robótica necesitan poses precisas y generalizables sin reentrenar por objeto. Auto-6DPose se apoya en el backbone DINOv3 ViT-L/16 de Meta, lo que hereda sus representaciones visuales de propósito general y condiciona también la licencia de los pesos.
+Su relevancia actual radica en que cubre estimación de pose zero-shot con modalidades mixtas en un mismo checkpoint, algo poco frecuente en la literatura. El repositorio ocupa 6,8 GB y el checkpoint principal pesa 3,41 GB. La licencia es MIT + NO CLAUDE (MITNC-1.0), con restricciones adicionales asociadas a materiales de DINOv3 de Meta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone DINOv3 ViT-L/16 (transformer de visión) con solucionador de pose compartido |
-| Parametros totales | 853.505.529 (checkpoint, paso de entrenamiento 70.200) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (solo checkpoint FP32/estándar de PyTorch mencionado) |
-| Idiomas soportados | No disponible (modelo de visión, sin capacidades de texto) |
-| Licencia | Other, con nombre "dinov3" (DINOv3 License); LICENSE.md incluido |
-| Formato de pesos | PyTorch (model.pt); tamaño de repositorio 3,4 GB |
+| Arquitectura | no disponible (modelo de vision para estimacion de pose 6D; el repositorio cita materiales de DINOv3) |
+| Parametros totales | no disponible en la model card (checkpoint de 3,41 GB) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no aplica (modelo de vision; no especificado) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica / no disponible |
+| Licencia | MITNC-1.0 (MIT + NO CLAUDE); materiales DINOv3 sujetos a la DINOv3 License |
+| Formato de pesos | PyTorch (model.pt, 3,41 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina un backbone DINOv3 ViT-L/16 con un solucionador de pose compartido, denominado "shared pose solver" en la model card. El mismo checkpoint admite entradas RGB, escala de grises y RGB-D, y está pensado para operar con una o varias cámaras. El proceso de inferencia requiere que el usuario aporte de forma separada la máscara de instancia visible y el ID candidato de objeto, junto con el modelo CAD y las intrínsecas de la cámara.
+La model card no detalla la arquitectura interna, el número de parámetros ni el procedimiento de entrenamiento. Se sabe que es un modelo de visión implementado en PyTorch y que se apoya en materiales de DINOv3 de Meta, cuyos términos de licencia se aplican por separado. El modelo recibe como entrada modelos CAD de los objetos e instancias segmentadas (máscaras) junto con imágenes RGB, en escala de grises o RGB-D, y produce la pose 6D (posición y orientación) de objetos no vistos, en modo zero-shot.
 
-La model card indica que existen modos de inferencia "standard" y "high-precision" que comparten exactamente los mismos pesos. En el refinamiento conjunto (joint refinement) se asume que los objetos permanecen fijos entre vistas. La estimación de cámara automática requiere múltiples puntos de referencia consistentes. No se detallan en la información disponible la composición del dataset de entrenamiento, el número de tokens, ni si se emplearon técnicas como RLHF o DPO (poco habituales en visión), ni innovaciones concretas de decodificación. El checkpoint corresponde al paso de entrenamiento 70.200.
+Un mismo checkpoint soporta inferencia con vista única y con múltiples vistas, además de los modos Standard y Fast. No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de ajuste con refuerzo o preferencias humanas. Tampoco se describe ninguna innovación técnica concreta (decodificación especulativa, atención lineal, etc.) en la información disponible.
 
 ## Capacidades
 
-- Estimación de pose 6D de objetos a partir de un modelo CAD, intrínsecas de cámara, máscara de instancia visible e ID de objeto candidato.
-- Procesamiento de observaciones RGB, escala de grises y RGB-D con el mismo checkpoint.
-- Fusión de múltiples cámaras y vistas, con refinamiento conjunto bajo la hipótesis de objetos estacionarios.
-- Funcionamiento zero-shot sobre objetos descritos por CAD, sin entrenamiento específico por instancia (según la etiqueta "zero-shot" del repositorio).
-- Modos de inferencia estándar y de alta precisión con los mismos pesos.
-- Registro automático de cámara cuando se dispone de múltiples puntos de referencia consistentes.
-- No soporta generación de texto, razonamiento lingüístico, matemáticas ni tool calling, al no ser un modelo de lenguaje.
+- Estimación de pose 6D (posición 3D y orientación) de objetos no vistos, en régimen zero-shot.
+- Inferencia con una sola vista y con múltiples vistas usando el mismo checkpoint.
+- Soporte de múltiples modalidades de entrada: RGB, escala de grises y RGB-D.
+- Dos modos de ejecución: Standard y Fast.
+- Uso en el pipeline de robótica de Hugging Face (pipeline: robotics).
+- No se documentan capacidades de generación de texto, tool calling, agentes ni multilingüismo (modelo de visión puro).
 
 ## Casos de uso
 
-- Manipulación robótica con brazo y pinza: dado el CAD de la pieza a agarre y su máscara segmentada, el modelo estima la pose 6D para planificar el agarre; es adecuado porque funciona zero-shot con objetos nuevos y acepta profundidad (RGB-D), lo que mejora la precisión de la pose.
-- Localización de piezas en línea de montaje con cámara fija RGB: usando un único checkpoint RGB se estiman poses de piezas cadistas a partir de una máscara de segmentación externa, sin necesidad de reentrenar por referencia.
-- Sistemas multi-cámara (célula de trabajo o estantería): el modelo admite observaciones de varias cámaras y su refinamiento conjunto, útil cuando una sola vista sufre oclusiones.
-- Registro inicial de escenas con objetos rígidos estacionarios: el refinamiento conjunto asume objetos fijos entre vistas, escenario típico en Bin Picking estático o inspección de bandejas.
-- Benchmarking y evaluación BOP: el modelo se puede emplear como componente de un pipeline de evaluación 6D pose, aunque requiere detectores y pasos de refinamiento adicionales para reproducir los resultados completos del leaderboard.
-- Investigación en visión por computador: la integración de DINOv3 ViT-L/16 con un solucionador de pose compartido permite estudiar transferencia de representaciones hacia tareas geométricas.
-- Pipeline de robótica móvil o percepción industrial que necesite soportar sensores heterogéneos (grayscale, RGB, RGB-D) sin cambiar de modelo.
+- Manipulación robótica de objetos desconocidos: con el modelo CAD del objeto y una máscara de instancia, el modelo estima su pose 6D en una escena real para guiar la pinza; el modo zero-shot evita reentrenar por cada nuevo objeto del almacén.
+- Bin picking industrial: usando imágenes RGB-D y múltiples vistas, se obtiene la posición y orientación de piezas apiladas para planificar la extracción, lo que hace útil el soporte RGB-D y multivista del mismo checkpoint.
+- Montaje y ensamblaje asistido: el modelo localiza piezas en bruto o semiprocesadas a partir de su CAD, lo que permite al robot verificar la orientación antes de encajar componentes.
+- Realidad aumentada y superposición: con una única vista RGB, se estima la pose de objetos para superponer anotaciones o instrucciones sobre la escena; el modo Fast reduce los requisitos de cómputo para aplicaciones interactivas.
+- Logística y clasificación de paquetes: el modelo estima la orientación de paquetes para decidir cómo cogerlos o etiquetarlos, usando la modalidad RGB en un entorno de producción sin sensores de profundidad.
+- Investigación en visión 3D: sirve como línea base zero-shot para evaluar nuevos benchmarks de estimación de pose 6D con objetos desconocidos y compararlos en modalidades RGB y RGB-D.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card advierte explícitamente que los pipelines completos de evaluación BOP emplean detectores adicionales y pasos de refinamiento, y que el checkpoint por sí solo no reproduce los resultados completos del leaderboard.
-
 ## Requisitos de hardware
 
-- Checkpoint de 853.505.529 parámetros con repositorio de 3,4 GB en PyTorch (pesos en FP32). En GPU, se recomienda al menos 8-12 GB de VRAM para cargar el modelo; con activaciones y procesado de imagen, se sugiere 16 GB para inferencia cómoda, como valor orientativo dado que no se indican requisitos oficiales.
-- GPU recomendadas: tarjetas con CUDA y al menos 16 GB de VRAM tipo RTX 4090, RTX A5000 o superiores (A100, H100) para procesar múltiples vistas o el modo de alta precisión.
-- En GPU de consumo: cabe en tarjetas de 16 GB o más (RTX 4080/4090, RTX 3090); no se garantiza disponibilidad en tarjetas con menos VRAM para el modo de alta precisión o multi-vista.
-- Opciones de despliegue: PyTorch con el loader propio de Auto-6DPose según el repositorio de inferencia; no se mencionan soportes nativos para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles. La model card solo indica que existen modos estándar y de alta precisión con los mismos pesos, sin cifras de latencia.
+- VRAM estimada para inferencia: no disponible en la model card. Como referencia, el checkpoint pesa 3,41 GB en precisión completa, lo que sugiere un consumo mínimo del orden de esos GB más el overhead de activaciones, pero no hay cifras oficiales.
+- GPU recomendadas: no disponibles. No se especifica ningún modelo de GPU.
+- No disponible si cabe en GPU de consumo (por ejemplo, RTX 4090) ni en cuáles.
+- Opciones de despliegue: no se documentan servidores de inferencia (vLLM, llama.cpp, Ollama, TGI); el modelo se distribuye como PyTorch (`pytorch`) con archivo `model.pt`.
+- Latencia y throughput estimados: no disponibles. El modo Fast indica que existe una configuración orientada a menor coste computacional, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-No disponible en la informacion proporcionada. No se mencionan modelos competidores directos ni resultados comparables en la model card.
+| Modelo | Parametros | Contexto/modalidad | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Auto-6DPose | no disponible (checkpoint 3,41 GB) | Vision; RGB, grises y RGB-D; vista unica y multivista; zero-shot | No publicado | MITNC-1.0 (+ DINOv3 License) | Hugging Face y GitHub |
+| Alternativas de estimacion de pose 6D | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | no disponible |
+
+No se proporcionan datos de otros modelos comparables en la información disponible; la comparación con alternativas queda no disponible.
 
 ## Limitaciones y advertencias
 
-- La máscara de instancia visible y el ID candidato de objeto deben proporcionarse externamente; el modelo no los infiere.
-- El refinamiento conjunto asume que los objetos permanecen fijos entre vistas; violaciones de esta hipótesis introducen error.
-- El registro automático de cámara necesita múltiples puntos de referencia consistentes.
-- El checkpoint por sí solo no reproduce los resultados completos de los pipelines BOP; estos requieren detectores y refinamiento adicionales.
-- Licencia "other" con nombre "dinov3": el uso está sujeto a la DINOv3 License (LICENSE.md). Revisar restricciones de uso comercial antes de desplegar en producción.
-- Modelo de visión sin capacidades de texto ni de razonamiento; no aplicable a tareas de lenguaje, código o matemáticas.
-- No se han publicados sesgos conocidos ni estudios de robustez en la información disponible; en aplicaciones reales conviene evaluar el comportamiento con objetos simétricos, oclusiones y cambios de iluminación.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; validación comunitaria muy limitada.
-- Tamaño del repo (3,4 GB) exige conexión y almacenamiento considerables para la descarga del checkpoint.
+- La model card no documenta sesgos conocidos del modelo.
+- Riesgo de alucinación en el sentido de poses erróneas: al operar en zero-shot sobre objetos no vistos, no hay garantía de que las poses estimadas sean correctas si la apariencia difiere mucho del CAD.
+- No se indican limitaciones de idioma (no aplica en un modelo de visión) ni de longitud de contexto.
+- Restricciones de licencia: MIT con la cláusula "NO CLAUDE"; los materiales de DINOv3 de Meta quedan sujetos a la DINOv3 License, por lo que el uso comercial debe revisar ambas licencias.
+- Caveat de producción: la información disponible no incluye benchmarks, requisitos de hardware, ni detalles de arquitectura; conviene evaluar el modelo contra datos propios antes de integrarlo en un sistema crítico.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 2026-12-25, por lo que es muy reciente y cuenta con poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zhaoshouzhi/Auto-6DPose
-- Repositorio de inferencia (GitHub): https://github.com/ShouzhiZhao/Auto-6DPose
-- Quick start (sección del repositorio): https://github.com/ShouzhiZhao/Auto-6DPose#quick-start
-- Licencia DINOv3 (LICENSE.md en el repositorio del modelo): https://huggingface.co/zhaoshouzhi/Auto-6DPose/blob/main/LICENSE.md
-- Metadatos del checkpoint (MODEL.json): https://huggingface.co/zhaoshouzhi/Auto-6DPose/blob/main/MODEL.json
+- Hugging Face: https://huggingface.co/zhaoshouzhi/Auto-6DPose
+- Checkpoint directo: https://huggingface.co/zhaoshouzhi/Auto-6DPose/resolve/main/model.pt?download=true
+- GitHub: https://github.com/ShouzhiZhao/Auto-6DPose
+- Detalles del modelo (MODEL.json): https://huggingface.co/zhaoshouzhi/Auto-6DPose/blob/main/MODEL.json
+- Licencia: https://huggingface.co/zhaoshouzhi/Auto-6DPose/blob/main/LICENSE
+- Licencia DINOv3: https://huggingface.co/zhaoshouzhi/Auto-6DPose/blob/main/LICENSE.md

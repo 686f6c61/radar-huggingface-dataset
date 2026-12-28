@@ -5,7 +5,7 @@
   "author": "STEL-LIUM",
   "url": "https://huggingface.co/STEL-LIUM/Triton-V1.1-GGUF",
   "created_at": "2026-12-13T23:30:34.000Z",
-  "updated_at": "2026-12-27T05:18:47.000Z",
+  "updated_at": "2026-12-27T09:13:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1316,
+  "downloads_30d": 2537,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

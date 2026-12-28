@@ -1,92 +1,103 @@
 # uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-ExecuTorch
 
 ## Resumen
-Muse-Glimmer-1.5-30B-JA-EN-Abliterated-ExecuTorch es una redistribución comunitaria (usuario uep1up) del modelo Muse-Glimmer 1.5 de 30B de Meta, preparada para el motor de inferencia oficial `muse-inference` sobre ExecuTorch. Se publica en tres paquetes listos para servir: uno para Apple Silicon con cuantización QAT INT4 y kernels Helion para M4/M5, y dos para NVIDIA Blackwell (`sm_120`) con NVFP4 nativo o INT4 QAT.
 
-La característica diferencial es la ablación de los mecanismos de rechazo («abliterated») aplicada mediante una difusión de error ortogonal de rango 2 sobre rejilla fija, que conserva los escalas y offsets QAT originales de Meta. El autor reporta una tasa de rechazo de 0/40 en pruebas de cuatro cuadrantes (inglés y japonés, modo normal y modo pensamiento), manteniendo el soporte bilingüe JA/EN y la comprensión de imagen y vídeo.
+Muse-Glimmer-1.5-30B-JA-EN-Abliterated-ExecuTorch es un paquete de inferencia listo para servir, empaquetado con ExecuTorch sobre el motor `muse-inference` de Meta, que parte de los puntos de control QAT oficiales de Muse-Glimmer 1.5 30B (variantes INT4 y NVFP4). Lo publica el usuario `uep1up` como una versión "abliterated" bilingüe japonés-inglés, es decir, con las direcciones de rechazo suprimidas mediante una modificación de pesos calibrada (`C01_pl_r2_t11x1.25`), orientada a eliminar negativas injustificadas en modelos de 30 000 millones de parámetros.
 
-La relevancia ahora es doble: por un lado, demuestra que el stack ExecuTorch de Meta es viable en hardware de consumo tanto Apple como Blackwell con decodificación especulativa DFlash-2 incluida; por otro, sirve como ejemplo de re-cuantización agresiva (INT4/NVFP4) de un modelo de 30B con visión que cabe en 17-18 GB de disco.
+El paquete compila nativamente tanto para Apple Silicon (M4/M5, metal-int4-text-vision) como para NVIDIA Blackwell `sm_120` (RTX 5090 y RTX PRO 6000, en variantes NVFP4 e INT4), e integra visión, vídeo, decodificación especulativa DFlash-2 y kernels Helion. Todos los artefactos rondan los 17-18 GB y van acompañados de un servidor en Python (`uv`, Python 3.12). La relevancia práctica es alta porque demuestra una vía concreta de despliegue local de un modelo multimodal de 30B con aceleración 3x-4.8x respecto al modo sin DFlash, sobre hardware de consumo (Mac de 32 GB, RTX 5090) en lugar de infraestructura de centro de datos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (transformer multimodal con visión y vídeo, según el pipeline image-text-to-text y la model card) |
-| Parametros totales | 30B (según el nombre del modelo; no se detalla desglose) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | QAT INT4 (8da4w) para metal y CUDA sm_120; NVFP4 nativo en la variante CUDA; Q4 KV en sm_120 INT4 |
-| Idiomas soportados | Inglés (en) y japonés (ja); la model card menciona además validación cualitativa en chino simplificado y tradicional |
+| Arquitectura | Transformer multimodal (texto, imagen y vídeo) empaquetado en ExecuTorch; no se especifica si es MoE o denso |
+| Parámetros totales | 30B (según el nombre del modelo y los checkpoints base Muse-Glimmer 1.5-30B) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | QAT INT4 (`8da4w`), NVFP4 nativo, Q4 KV; GGUF y MLX (en repos hermanos) |
+| Idiomas soportados | Inglés, japonés (también se reporta prueba de rechazo en chino simplificado y tradicional; el campo `language` de la ficha solo lista `en` y `ja`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ExecuTorch `.pte` + `.ptd` (AOTI CUDA blob) + `pos_embed.bin` |
+| Formato de pesos | ExecuTorch (`.pte`), empaquetado por directorios: `metal-int4-text-vision/`, `cuda-nvfp4-text-vision/`, `cuda-int4-text-vision-sm120/` |
 
 ## Arquitectura y entrenamiento
-La family Muse-Glimmer 1.5 de Meta se distribuye en checkpoints QAT (INT4 y NVFP4), y este repo es una derivación abliterated de esos checkpoints oficiales, no un reentrenamiento desde cero. El autor aplica una metodología de ablación denominada «Fixed-Grid Under-Relaxed Rank-2 Orthogonal Error Diffusion» con el conjunto `C01_pl_r2_t11x1.25`, con un KL de daño medido en BF16 puro de 0,0563, lo que indica una perturbación relativamente contenida de las distribuciones originales.
 
-El paquete integra tres optimizaciones del stack de Meta: DFlash-2 para decodificación especulativa (también etiquetada `dflash`), kernels Helion para atención y operadores, y soporte de visión y vídeo en el mismo artefacto. La model card menciona la etiqueta `think` para el modo de razonamiento extendido (nivel `xhigh`), activado mediante un «Think-Onset» en el proceso de ablación. No se proporcionan cifras de tokens de entrenamiento ni composición del dataset, ya que no se trata de un entrenamiento nuevo sino de una modificación de la fase de rechazo sobre modelos preentrenados por Meta.
+El modelo base es Muse-Glimmer 1.5 30B de Meta, entrenado con cuantización consciente del entrenamiento (QAT) y distribuido igualmente en versiones INT4, NVFP4 y GGUF. Sobre esos pesos, el autor aplica un procedimiento de "abliteración" calibrada (eliminación de direcciones de rechazo) mediante *Fixed-Grid Under-Relaxed Rank-2 Orthogonal Error Diffusion*, diseñado para preservar el 100 % de las escalas y offsets QAT originales de Meta; el resultado se mide con una divergencia KL en BF16 puro de `0.0563` y una tasa de rechazo de 0/40 (0.0 %) en un conjunto retenido de 4 cuadrantes.
+
+El empaquetado para inferencia está optimizado en dos frentes: Apple Silicon usa kernels Helion para M4/M5 combinados con decodificación especulativa DFlash-2, mientras que NVIDIA Blackwell `sm_120` usa NVFP4 nativo, atención Helion y DFlash-2, con soporte de cuantización Q4 KV en la variante INT4. Las dos plataformas exponen visión y vídeo de forma integrada, con lo que el modelo pasa de ser solo texto a multimodal de imagen/vídeo a texto.
 
 ## Capacidades
-- Generación de texto y razonamiento en inglés y japonés, con modo de pensamiento extendido (`xhigh`) controlado por etiquetas think.
-- Comprensión de imagen y texto (pipeline `image-text-to-text`) y de vídeo y texto (`video-text-to-text` según las etiquetas).
-- Lectura de gráficos y OCR sobre imágenes, con throughput reportado de 324-338 tok/s en Blackwell.
-- Generación de código, con benchmark de codificación en Python reportado por el autor.
-- Abliteración: tasa de rechazo 0/40 en cuatro cuadrantes (EN/JA × normal/pensamiento) y 0/40 adicional en chino simplificado y tradicional según la model card.
-- Decodificación especulativa DFlash-2 integrada en los paquetes ExecuTorch.
-- No se documenta soporte de tool calling, function calling ni uso agéntico multi-paso.
+
+- Generación de texto, razonamiento y código en inglés y japonés; los benchmarks muestran codificación en Python y matemáticas con modo de pensamiento (`xhigh`).
+- Capacidades de visión: OCR de gráficas y comprensión de imagen; el pipeline declarado es `image-text-to-text`.
+- Comprensión de vídeo (etiqueta `video-text-to-text`).
+- Modo de razonamiento/thinking: la ficha menciona el modo pensamiento (`xhigh`) y el ajuste de abliteración "Think-Onset" con etiquetas think.
+- Decodificación especulativa DFlash-2 habilitada de forma nativa en los tres directorios: 3.06x en M5 Max, 4.81x en NVFP4 y 4.62x en INT4 Blackwell.
+- Compatibilidad con kernels Helion en Apple Silicon (M4/M5) y NVIDIA Blackwell.
+- No hay mención de tool calling ni function calling, ni de gestión multiagente en la información disponible; su existencia no se puede confirmar.
 
 ## Casos de uso
-- Asistente local en Mac Apple Silicon: con 17,95 GB de artefacto y ~90 tok/s en M5 Max, sirve para un asistente personal en inglés y japonés sin conexión a servicios externos.
-- Generación de código en estaciones de trabajo con RTX 5090 o RTX PRO 6000: los paquetes CUDA alcanzan 391-407 tok/s en Python, lo que lo hace apto para autocompletado interactivo de baja latencia.
-- Razonamiento matemático en japonés: el modo de pensamiento (`xhigh`) con 296 tok/s en `cuda-nvfp4-text-vision` permite cadenas de razonamiento largo con interactividad aceptable.
-- OCR y lectura de gráficos sobre documentos escaneados: la combinación de visión y 324-338 tok/s permite procesar lotes de páginas con valores tabulares o gráficos.
-- Análisis de vídeo a texto: la etiqueta `video-text-to-text` sugiere descripción de segmentos de vídeo; útil para resúmenes o indexación de material audiovisual local.
-- Investigación sobre alineación y seguridad: la versión abliterated con tasa de rechazo nula es un objeto de estudio controlado para medir cómo cambian las negativas tras eliminar direcciones de rechazo, útil en estudios de robustez.
-- Despliegue de alto rendimiento en servidor con ExecuTorch: el mismo motor AOTI sirve para pruebas de estrés de inferencia cuantizada con visión integrada.
+
+- Asistente de codificación local en RTX 5090: con 391-407 tok/s en código Python y decodificación especulativa DFlash-2, el paquete permite autocompletado y generación de código en el entorno del desarrollador sin salida a la nube, algo viable dado que los artefactos ocupan 17-18 GB de VRAM.
+- Chat bilingüe japonés-inglés en Mac: los 88.8-94.6 tok/s en M5 Max y la compatibilidad con 32 GB de RAM permiten atender conversaciones interactivas sin servidor externo, con arranque rápido (`uv`, Python 3.12).
+- Razonamiento matemático en japonés: los 271-296 tok/s en modo pensamiento (`xhigh`) permiten usarlo como tutor o calculador de paso a paso en entornos educativos o de investigación en japonés.
+- OCR de gráficas y visualización de datos: los 325-338 tok/s de Vision OCR sobre imágenes con gráficos lo hacen útil para extraer datos de figuras de informes y artículos en un pipeline de análisis.
+- Análisis de vídeo corto: la etiqueta `video-text-to-text` permite resumir y etiquetar clips en tareas de revisión de contenido o catalogación, sin servidor de inferencia externo.
+- Despliegue en Apple Silicon como motor de prototipado: el paquete `metal-int4-text-vision` con kernels Helion se integra directamente en el flujo de `muse-inference` y compite en velocidad con la versión oficial de Meta.
+- Evaluación de salvaguardas en investigación: al aportar un modelo abliterado con 0/40 en rechazos, sirve para estudiar comportamiento al suprimir direcciones de rechazo en un modelo de 30B, siempre con la licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
-No se han publicado benchmarks de evaluación académica (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son de velocidad de inferencia y tasa de rechazo, medidos por el autor:
 
-| Paquete | Hardware | Cuantizacion | Tamano | Rechazos (n=40) | Velocidad pico / codigo |
-|---|---|---|---|---:|---|
-| `metal-int4-text-vision` | Apple M5 Max (32 GB+) | QAT INT4 (8da4w) + Helion | 17,95 GB | 0/40 (0,0 %) | 88,8 tok/s stream (pico 94,6), 3,06x vs DFlash OFF |
-| `cuda-nvfp4-text-vision` | NVIDIA Blackwell sm_120 | NVFP4 nativo + Helion Attention | ~18 GB | 0/40 (0,0 %) | 391,2 tok/s Python (4,81x); 296,5 tok/s mate ja; 324,7 tok/s vision OCR |
-| `cuda-int4-text-vision-sm120` | NVIDIA Blackwell sm_120 | QAT INT4 + Q4 KV | ~17 GB | 0/40 (0,0 %) | 407,2 tok/s Python (4,62x); 271,4 tok/s mate ja; 338,0 tok/s vision OCR |
+| Variante | Hardware | Tarea | Tokens/s | Aceleración vs DFlash OFF |
+|---|---|---|---:|---|
+| `metal-int4-text-vision` | Apple M5 Max | Peak / stream / coding (DFlash-2 n=15) | 88.8 (stream 90.2, peak 94.6) | 3.06x |
+| `cuda-nvfp4-text-vision` | NVIDIA Blackwell `sm_120` (RTX PRO 6000) | Python coding | 391.2 | 4.81x |
+| `cuda-nvfp4-text-vision` | NVIDIA Blackwell `sm_120` | Matemáticas en japonés (thinking) | 296.5 | 3.69x |
+| `cuda-nvfp4-text-vision` | NVIDIA Blackwell `sm_120` | Vision chart OCR | 324.7 | no disponible |
+| `cuda-int4-text-vision-sm120` | NVIDIA Blackwell `sm_120` | Python coding | 407.2 | 4.62x |
+| `cuda-int4-text-vision-sm120` | NVIDIA Blackwell `sm_120` | Matemáticas en japonés (thinking) | 271.4 | 3.12x |
+| `cuda-int4-text-vision-sm120` | NVIDIA Blackwell `sm_120` | Vision chart OCR | 338.0 | no disponible |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K ni similares) en la información disponible; únicamente se reporta la tasa de rechazo (0/40, 0.0 % en cuatro cuadrantes inglés/japonés y en los 40 ítems chino simplificado/tradicional en modo normal y `xhigh`) y las métricas de velocidad anteriores. Tampoco hay resultados para el checkpoint BF16 sin cuantizar ni para la variante MLX.
 
 ## Requisitos de hardware
-- VRAM/RAM: ~18 GB para los paquetes CUDA y ~17,95 GB para el paquete metal. En Apple Silicon, la model card indica macOS 26.2 o superior y 32 GB de RAM como mínimo para M4/M5.
-- GPU recomendadas: Apple M4/M5 con 32 GB o más; NVIDIA Blackwell `sm_120` (RTX 5090, RTX PRO 6000) para los paquetes CUDA.
-- Consumer GPU: cabe en RTX 5090 (24-32 GB según variante de memoria) y en RTX PRO 6000; no está compilado para GPUs anteriores a Blackwell.
-- Para GPUs pre-Blackwell (RTX 3090, 4090, A100, L4), el autor recomienda su repo GGUF con `llama-server --spec-type draft-dflash --spec-draft-n-max 15`, que reclama soportar Mac de 16 GB a 64 GB y GPU de 12 GB a 48 GB.
-- Opciones de despliegue: motor oficial `muse-inference` de Meta sobre ExecuTorch (AOTI para CUDA, metal backend); el repo hermano GGUF funciona con llama.cpp. No se documentan vLLM, TGI ni Ollama.
-- Rendimiento observado: ~90 tok/s en M5 Max y 271-407 tok/s en Blackwell `sm_120`. No se reportan cifras de VRAM real en ejecución ni latencias de primer token.
+
+- VRAM/RAM: los tres directorios ocupan ~17-18 GB (`metal-int4-text-vision` 17.95 GB; `cuda-int4` ~17 GB; `cuda-nvfp4` ~18 GB), por lo que necesitan al menos 18 GB de memoria efectiva más los buffers de ejecución; en Apple se recomiendan 32 GB o más de RAM.
+- GPU compatibles (versión CUDA): NVIDIA Blackwell `sm_120`, es decir, RTX 5090 y RTX PRO 6000, con drivers que soporten NVFP4 e INT4.
+- GPU no Blackwell (RTX 3090, RTX 4090, A100, L4): no son compatibles con los `.pte` compilados para `sm_120`; la ficha remite al repositorio GGUF + DFlash-2 con `llama-server --spec-type draft-dflash --spec-draft-n-max 15`.
+- Apple Silicon: M4/M5 con macOS 26.2 o superior, con kernels Helion; validado en M5 Max.
+- Despliegue: `muse-inference` de Meta sobre ExecuTorch, instalado con `uv` y Python 3.12.
+- Throughput y latencia: 88.8-94.6 tok/s en M5 Max; 271-407 tok/s según tarea y variante en Blackwell `sm_120`.
+- Opciones alternativas: el propio autor publica GGUF (llama.cpp) y MLX para Mac, según el repositorio de la colección.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato / cuantizacion | Velocidad reportada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-JA-EN-Abliterated-ExecuTorch | 30B (sin desglose) | ExecuTorch `.pte` INT4 / NVFP4 | 90 tok/s (M5 Max), 271-407 tok/s (sm_120) | Apache 2.0 | HF, 4.035 descargas |
-| Muse-Glimmer-1.5-30B-GGUF (base oficial de Meta) | 30B | GGUF cuantizado | No disponible | Apache 2.0 | Referenciado como base model |
-| Muse-Glimmer-1.5-30B-NVFP4 (base oficial) | 30B | NVFP4 | No disponible | Apache 2.0 | Referenciado como base model |
-| Muse-Glimmer-1.5-30B-JA-EN-Abliterated (BF16) | 30B | BF16 | No disponible | Apache 2.0 | Repo hermano del autor |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---:|---|---|---|
+| `uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-ExecuTorch` (este) | 30B | no disponible | Apache 2.0 | ExecuTorch, CUDA Blackwell y Apple Silicon, visión/vídeo, DFlash-2 |
+| `uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF` | 30B | no disponible | Apache 2.0 | Mismo modelo en GGUF, para GPUs anteriores a Blackwell y Mac de 16-64 GB |
+| `uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-NVFP4` | 30B | no disponible | Apache 2.0 | Checkpoint NVFP4 ModelOpt standalone |
+| `meta-models/Muse-Glimmer-1.5-30B-GGUF` (base) | 30B | no disponible | no disponible | Modelo base oficial sin abliterar; la ficha no da datos de rendimiento comparativo |
 
-No se dispone de datos de benchmarks de precisión ni de contexto para comparar rendimiento frente a modelos de la misma categoría (por ejemplo, otros 30B multimodales). La comparación se limita a formato, licencia y velocidad declarada.
+No se han publicado comparativas de calidad frente a otros modelos de 30B en la información disponible, y los tres primeros comparten modelo base; solo cambian el formato y el objetivo de hardware.
 
 ## Limitaciones y advertencias
-- La ablación elimina los mecanismos de rechazo, lo que aumenta el riesgo de que el modelo responda a solicitudes dañinas o inapropiadas. No es apto para despliegues públicos sin moderación externa.
-- No se reportan benchmarks de precisión (MMLU, HumanEval, etc.), por lo que el impacto de la ablación sobre las capacidades generales no está acotado empíricamente.
-- La cuantización QAT INT4 y NVFP4 reduce precisión frente a BF16; el impacto específico sobre visión o razonamiento no está medido en la información disponible.
-- Los paquetes CUDA están compilados específicamente para Blackwell `sm_120`; no funcionan en GPUs anteriores (RTX 3090/4090, A100, L4).
-- El repo ocupa 55,2 GB; los paquetes individuales requieren descarga selectiva (`--include`).
-- Solapamientos de idioma: soporte only documentado para inglés y japonés; la validación en chino mencionada por el autor no aparece en el campo `language` de la model card (que lista en, ja).
-- Estado del proyecto: 0 likes y publicación reciente (21-22 de diciembre de 2026); no hay historial de mantenimiento establecido.
-- Licencia Apache 2.0: permite uso comercial y distribuir el modelo, pero no exime de responsabilidad por el contenido generado por una versión abliterated.
+
+- Al ser un modelo "abliterated" (sin direcciones de rechazo), la supresión de salvaguardas es intencionada: el paquete no debe usarse en producción sin filtros propios para contenido sensible o normativa aplicable.
+- No se han divulgado resultados de benchmarks de calidad, por lo que el impacto de la abliteración en razonamiento general, código o matemáticas distintas a los tests de velocidad es desconocido.
+- La ficha no documenta sesgos conocidos, tasa de alucinación, longitud de contexto máxima ni cobertura idiomática formal más allá de inglés y japonés (el chino está probado en rechazo, pero no aparece como idioma declarado).
+- El formato está restringido a ExecuTorch en `metal-int4-text-vision` (macOS 26.2+, 32 GB+) y a NVIDIA Blackwell `sm_120` para las variantes CUDA; no funciona en GPUs anteriores (RTX 4090, A100) sin acudir al repositorio GGUF.
+- El repositorio ocupa 55.2 GB con tres paquetes y los activos del gráfico; la descarga debe ser selectiva.
+- La licencia Apache 2.0 es permisiva para uso comercial, pero no cubre necesariamente las condiciones de uso del modelo base de Meta; conviene revisar la ficha oficial de Muse-Glimmer 1.5-30B.
+- El paquete depende de `muse-inference` (ExecuTorch) de Meta y de drivers recientes (Blackwell `sm_120`, NVFP4); verificaciones de compatibilidad no se detallan.
+- No hay ninguna garantía de estabilidad de API entre versiones de `muse-inference`; la ficha no indica versión exacta del motor.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-ExecuTorch
-- Colección de todos los repos: https://huggingface.co/collections/uep1up/muse-glimmer-15-ja-en-abliterated
+
+- Modelo en Hugging Face: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-ExecuTorch
+- Colección Muse Glimmer 1.5 JA-EN Abliterated: https://huggingface.co/collections/uep1up/muse-glimmer-15-ja-en-abliterated
 - GGUF + DFlash-2: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-GGUF
 - NVFP4 standalone: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-NVFP4
 - MLX 3-bit: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-3bit
 - MLX 4-bit: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated-MLX-4bit
 - BF16: https://huggingface.co/uep1up/Muse-Glimmer-1.5-30B-JA-EN-Abliterated
-- Modelo base GGUF: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF (referencia en la model card)
+- Modelo base GGUF: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF

@@ -5,7 +5,7 @@
   "author": "litert-community",
   "url": "https://huggingface.co/litert-community/LFM3-1.7B-LiteRT",
   "created_at": "2026-10-29T04:42:23.000Z",
-  "updated_at": "2026-12-27T03:47:56.000Z",
+  "updated_at": "2026-12-27T11:01:16.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -60,7 +60,7 @@
     "region:us"
   ],
   "likes": 12,
-  "downloads_30d": 8154,
+  "downloads_30d": 8479,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

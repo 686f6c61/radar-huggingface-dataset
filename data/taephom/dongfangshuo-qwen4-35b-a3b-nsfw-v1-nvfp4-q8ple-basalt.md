@@ -2,98 +2,103 @@
 
 ## Resumen
 
-Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-NVFP4-Q8PLE.basalt es una conversion cuantizada del modelo dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1, un modelo de lenguaje de arquitectura Qwen4 con 35B de parametros totales y 3B activos (MoE) y una ventana de contexto de hasta 128.000 tokens. La ficha la publica el usuario Taephom en Hugging Face y no es un modelo entrenado desde cero, sino un empaquetado en formato Basalt (version 2, fichero unico) de pesos NVFP4 calibrados originalmente en `compressed-tensors`.
+El modelo `Taephom/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-NVFP4-Q8PLE.basalt` es una conversion cuantizada, en formato Basalt v2, del modelo base `dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1`, un fine-tune NSFW orientado a generacion de texto en chino e ingles. Lo publica el usuario Taephom el 25 de diciembre de 2026 y acumula 1545 descargas con un unico like. Su objetivo es ofrecer el modelo en un unico fichero compatible con el runtime Basalt, manteniendo los expertos enrutados (MoE) en NVFP4 sin perdida y elevando la tabla PLE de n-gramas a `Q8_0`.
 
-El objetivo del empaquetado es doble: por un lado, conservar sin perdida los pesos NVFP4 de los expertos enrutados (E2M1 + escalas UE4M3) y, por otro, mejorar la tabla PLE (per-layer token embedding, de dimension [128, 160003584]) sustituyendo su cuantizacion IQ4_NL por Q8_0, lo que eleva su tamano de 11,52 GB a 21,76 GB. El resultado es un unico fichero de 41,05 GiB que incluye tambien un drafter MTP nativo y una torre de vision, pensado para inferencia local en GPU de consumo.
+La nomenclatura 35B-A3B indica un modelo de mezcla de expertos con aproximadamente 35 mil millones de parametros totales y del orden de 3 mil millones activos por token, aunque la model card no explicita esas cifras de forma numerica. La arquitectura combina capas densas con un bloque de expertos MoE (40 capas x 256 expertos segun la descripcion de los tensores), mas un tower de vision y un drafter MTP para decodificacion especulativa. El contexto maximo soportado en la configuracion de referencia es de 128 000 tokens con KV cache en `int8`.
 
-Es relevante ahora porque demuestra un flujo de conversion de checkpoints NVFP4 a un formato de empaquetado unico con cuantizacion mixta por tipo de tensor (NVFP4 nativo para expertos, int8 para backbone y cabeza, FP8 para hiperconexiones, Q8_0 para la tabla PLE) y porque reporta una medicion real de rendimiento en una RTX 5060 Ti de 16 GB, un perfil de hardware muy extendido.
+Es relevante ahora porque demuestra que un modelo de ~35B en MoE con cuantizacion NVFP4 y tabla PLE en `Q8_0` (21,76 GB frente a 11,52 GB en `IQ4_NL`) puede cargarse en 16 GB de VRAM gracias a un offload de ~19,9 GiB en memoria del sistema, alcanzando unos 120 tok/s en una RTX 5060 Ti, un dato de referencia util para despliegues en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con Qwen4 (attention, Gated DeltaNet, shared experts, hyper-connections, drafter MTP y torre de vision) |
-| Parametros totales | 35B (segun nombre del modelo) |
-| Parametros activos | 3B (segun nombre del modelo) |
-| Longitud de contexto | 128.000 tokens (configuracion de referencia; `max-context: 128000`) |
-| Tipos de cuantizacion | NVFP4 (E2M1 + escalas UE4M3) en expertos enrutados; int8 en backbone y `lm_head`; FP8 en matrices de hiperconexion; Q8_0 en tabla PLE; q2_0 en expertos del drafter MTP; BF16 en tensores pequenos |
+| Arquitectura | Transformer con bloques MoE; mezcla de capas densas (Attention, Gated DeltaNet, shared experts) y expertos enrutados; incluye tower de vision y drafter MTP |
+| Parametros totales | ~35B (segun nomenclatura del modelo; cifra exacta no disponible) |
+| Parametros activos | ~3B (segun nomenclatura "35B-A3B"; cifra exacta no disponible) |
+| Longitud de contexto | 128 000 tokens (contexto maximo configurado en el ejemplo de uso; no disponible si proviene del modelo base o es limite fijo) |
+| Tipos de cuantizacion | NVFP4 (E2M1 con escalas UE4M3) para expertos enrutados; Q8_0 para tabla PLE; int8 para backbone denso, `lm_head`, matrices hyper-connection en `hc_fp8`; `q2_0` en los expertos del MTP drafter; BF16 en tensores pequenos (router, norms, conv1d) |
 | Idiomas soportados | chino (zh) e ingles (en) |
-| Licencia | other (sin detalle adicional en la informacion disponible) |
-| Formato de pesos | Basalt `format version 2` (fichero unico `.basalt` de 44.073.094.894 bytes / 41,05 GiB) |
+| Licencia | other (revisar condiciones; etiqueta `not-for-all-audiences` y contenido NSFW) |
+| Formato de pesos | Basalt v2 (`.basalt`), fichero unico de 44 073 094 894 bytes (41,05 GiB) |
+| Hash SHA256 | `50f726371afdaf07a9b142ae2d43d9eadf6c716dba2164ecbe2f23623fa5b92a` |
+| Tamanio del repositorio | 44,1 GB |
+| Runtime requerido | Basalt 0.8.0 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la familia Qwen4 en variante MoE de 35B totales y 3B activos. La conversion describe 40 capas con 256 expertos enrutados por capa, ademas de expertos compartidos, mecanismos de attention y Gated DeltaNet (attention lineal), matrices de hyper-connection y una tabla PLE de grandes dimensiones (`per_layer_token_embd.weight`, forma [128, 160003584]). El paquete incorpora tambien un drafter MTP (`mtp/*`, 31 tensores BF16 con expertos q2_0 y `draft_vocab`) para decodificacion especulativa, y una torre de vision (`vision/*`, `mmproj` + `text_vocab`) procedente de `model.visual.*`.
+Se trata de un MoE con expertos enrutados repartidos en 40 capas x 256 expertos, segun el desglose de conversion del autor. Los expertos enrutados ocupan 16,875 GiB y se importan de forma bit-exacta desde los `nvfp4-pack-quantized` del checkpoint fuente (calibrado con `requires_calibration_data: true`), sin dequantizar y requantizar: los `weight_packed` en E2M1 y los `weight_scale` en UE4M3 se transfieren tal cual a los bloques NVFP4 nativos de Basalt, con `1.0 / weight_global_scale` almacenado en el tail FP32. El backbone no experto se cuantiza una sola vez desde BF16: `dense_i8` (1,323 GiB) para atencion, Gated DeltaNet y shared experts; `head_i8` (0,475 GiB) para `lm_head`; `hc_fp8` (0,329 GiB) para las matrices hyper-connection; y `dense` (0,121 GiB) para gates del router, norms, conv1d y tensores pequenos.
 
-El proceso de construccion tiene dos etapas. La primera importa el checkpoint NVFP4 calibrado (`nvfp4-pack-quantized`, con `requires_calibration_data: true` y capas sensibles no-expertas en BF16) mediante `convert.py` de Basalt: los expertos enrutados (16,875 GiB) se transfieren bit a bit a bloques NVFP4 nativos de Basalt sin descomprimir ni recuantizar, archivando `1.0 / weight_global_scale` en el tail FP32 `{s_gate, s_up, s_down, 0}`; el backbone no-experto se cuantiza una sola vez desde BF16 (`dense_i8` 1,323 GiB; `head_i8` 0,475 GiB; `hc_fp8` 0,329 GiB; `dense`/`dense.index` 0,121 GiB). La segunda etapa sustituye la tabla PLE IQ4_NL (11,52 GB) por Q8_0 (21,76 GB) extraida byte a byte de `Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-Q4_K_M-imatrix.gguf`. No se incluye DFlash2 (`Has DFlash2: False`).
+El fichero incluye tambien un drafter MTP (`mtp/*`, 0,252 GiB) convertido desde `model_mtp.safetensors`, con 31 tensores BF16, expertos MTP en `q2_0` y un `draft_vocab`, asi como un tower de vision (`vision/*`, 0,856 GiB) convertido desde `model.visual.*` con `mmproj` y `text_vocab`. El componente DFlash2 no esta incluido (`Has DFlash2: False`). Una etapa posterior sustituye `per_layer_token_embd.weight` de forma `[128, 160003584]` desde `IQ4_NL` a `Q8_0`, extrayendola byte a byte de `Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-Q4_K_M-imatrix.gguf`; el resto de secciones se conserva identica a la conversion NVFP4 original.
 
-Se trata, por tanto, de un fine-tune con orientacion NSFW (la ficha esta marcada como `not-for-all-adults`) del que no se dispone en la informacion proporcionada de datos sobre volumen de entrenamiento, composicion del dataset ni uso de RLHF o DPO. La receta upstream de sampling recomienda `reasoning_effort: low`, `temperature: 0.72`, `top_p: 0.92`, `top_k: 40`, `min_p: 0.05`, `repetition_penalty: 1.03` y `presence_penalty: 0.05`.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO. Si se documentan los parametros de muestreo recomendados del `recipe.json` upstream: `reasoning_effort="low"`, `temperature=0.72`, `top_p=0.92`, `top_k=40`, `min_p=0.05`, `repetition_penalty=1.03`, `presence_penalty=0.05`.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en chino e ingles, con modo de razonamiento estructurado (etiquetas think) controlado por `reasoning_effort`.
-- Razonamiento multi-turno con ventana de hasta 128.000 tokens y cache KV en int8.
-- Decodificacion especulativa mediante drafter MTP nativo (tasa de aceptacion reportada de ~40 %).
-- Capacidades multimodales de vision, con torre de vision empaquetada y modo `vision: dynamic`.
-- Soporte de cuantizacion selectiva por tensor que reduce huella de memoria manteniendo los expertos en NVFP4.
-- Capacidad de ajuste del formato de razonamiento mediante parche en el codificador de chat de Basalt (consistencia de las etiquetas think en turnos historicos).
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling ni uso como agente.
+- Generacion de texto en chino e ingles, con capacidad de razonamiento estructurado mediante etiquetas think (el modelo usa un formato de "thinking" que conviene respetar con el parche de encoding indicado por el autor).
+- Capacidad de vision: el fichero incluye el tower de vision, y la configuracion de ejemplo activa `vision: dynamic`.
+- Decodificacion especulativa integrada con drafter MTP (`drafter: mtp`), con una tasa de aceptacion aproximada del 40 % reportada por el autor.
+- Soporte de contexto extendido hasta 128 000 tokens con KV cache cuantizado a `int8`.
+- No se documenta en la model card soporte de tool calling, function calling ni uso como agente multi-paso.
+- Modelo orientado a contenido NSFW y etiquetado como `not-for-all-audiences`, lo que sugiere un fine-tune orientado a dominios de contenido adulto, sin que la model card detalle la composicion exacta de los datos.
 
 ## Casos de uso
 
-- Inferencia conversacional local en GPU de consumo: el paquete cabe en 16 GB de VRAM con `kv: int8`, `drafter: mtp` y `vision: dynamic` (19,9 GiB cargados con 32 GB de RAM del sistema), lo que lo hace adecuado para escritorios con RTX 5060 Ti o similares.
-- Chat multi-turno con contexto largo: con 128.000 tokens de ventana se pueden mantener sesiones extensas o procesar documentos largos en chino o ingles sin truncar el historial.
-- Generacion de rol y narrativa interactiva: el modelo esta ajustado con orientacion NSFW y la model card menciona clientes como SillyTavern, por lo que encaja en aplicaciones de roleplay donde la consistencia de las etiquetas think entre turnos es critica.
-- Fine-tunes y desarrollos sobre Qwen4: al mantener expertos en NVFP4 bit-exactos y backbone en int8, sirve como base cuantizada para experimentos de investigacion o ajustes que partan de un checkpoint ligero.
-- Evaluacion de formatos de cuantizacion mixta: util para investigadores que comparan NVFP4 nativo frente a GGUF Q4_K_M en el mismo modelo, dado que la tabla PLE Q8_0 se extrajo del empaquetado GGUF.
-- Prototipado multimodal: la torre de vision incluida permite probar escenarios que combinen texto e imagen, aunque no se detallan las tareas visuales soportadas.
-- Comparacion de decodificacion especulativa: permite medir el efecto del drafter MTP y ajustar la tasa de aceptacion en pipelines de estudio de rendimiento.
+- Generacion de rol y ficcion interactiva en chino o ingles: el contexto de 128 000 tokens permite mantener conversaciones largas con memoria de turnos previos. Requiere aplicar el parche de `qwen4_encoding.py` para que el modelo conserve el formato de etiquetas think entre turnos.
+- Despliegue local en hardware de consumo: con `kv: int8` y el drafter MTP, el autor reporta 19,9 GiB cargados en 16 s y unos 120 tok/s en una RTX 5060 Ti de 16 GB con 32 GB de RAM, lo que lo hace viable para estaciones de trabajo domesticas sin GPU de datacenter.
+- Prototipado de analisis multimodal ligero: el tower de vision incluido permite procesar imagenes junto a texto, util para descripcion de imagenes o dialogos sobre contenido visual, aunque no se detalla la calidad ni el formato soportado.
+- Investigacion sobre cuantizacion NVFP4: el fichero sirve como caso de estudio reproducible de conversion bit-exacta de expertos MoE a NVFP4 con preserves de precisión en capas sensibles, y de sustitucion controlada de la tabla PLE a `Q8_0`.
+- Evaluacion de decodificacion especulativa: la integracion de MTP con una tasa de aceptacion del 40 % permite medir el impacto en throughput de la especulacion en modelos MoE cuantizados.
+- Benchmark de latencia para memoria offload: el caso "cabe en 16 GB con 19,9 GiB cargados" sirve para validar estrategias de offload en runtimes Basalt y comparar con cuantizaciones GGUF alternatives.
+- Pruebas de consistencia de thinking: el autor documenta tres parches necesarios en Basalt (`qwen4_encoding.py`) para evitar que se omita el bloque think; util para quien integre este modelo en SillyTavern u otros clientes que no reenvian `reasoning_content`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de rendimiento reportado es de inferencia:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Solo se reporta una medida de throughput:
 
-| Metrica | Valor | Hardware y ajustes |
-|---|---|---|
-| Memoria cargada | 19,9 GiB | RTX 5060 Ti 16 GB + 32 GB RAM + i5-12600KF |
-| Tiempo de carga | 16 s | Con `kv: int8`, `drafter: mtp`, `vision: dynamic` |
-| Velocidad de decodificacion | ~120 tok/s | 128K de contexto maximo |
-| Aceptacion del drafter MTP | ~40 % | - |
+| Metrica | Valor | Hardware | Configuracion |
+|---|---|---|---|
+| Memoria cargada | 19,9 GiB | RTX 5060 Ti 16 GB + 32 GB RAM + i5-12600KF | KV `int8`, contexto 128K, drafter MTP, vision dynamic |
+| Tiempo de carga | ~16 s | mismo equipo | - |
+| Velocidad de decodificacion | ~120 tok/s | mismo equipo | - |
+| Tasa de aceptacion MTP | ~40 % | mismo equipo | - |
+
+No hay comparativa con variantes GGUF del mismo modelo ni con otros fines-tunes de la misma familia en los datos disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero ocupa 41,05 GiB en disco, pero con la configuracion reportada se cargan 19,9 GiB ocupando parte en VRAM (16 GB de GPU) y el resto en RAM del sistema (32 GB).
-- GPU de referencia del autor: RTX 5060 Ti 16 GB. No se documentan pruebas en A100, H100 u otras GPU de datacenter.
-- Cabe en GPU de consumo, pero no de forma holgada: se necesita una GPU de 16 GB acompanada de al menos 32 GB de RAM del sistema.
-- Opciones de despliegue: Basalt 0.8.0 o superior es obligatorio para el formato `.basalt`; la model card menciona tambien clientes GGUF/llama.cpp/LM Studio con una plantilla Jinja equivalente (sin desarrollo completo en la informacion disponible). No se documentan vLLM, TGI ni Ollama.
-- Latencia y throughput: ~120 tok/s de decodificacion en la configuracion de referencia; no se reportan cifras de prefill ni de latencia de primera token.
-- Cache KV: recomendada cuantizacion `int8`; el contexto maximo probado es de 128.000 tokens.
-- Parche necesario: el codificador de chat `serve/models/qwen4_encoding.py` de Basalt debe modificarse en tres puntos (fijar `reasoning_effort = "low"`, anadir salto de linea tras la etiqueta think de apertura y omitir bloques think vacios en turnos historicos), dejando `serve/models/qwen4.py` sin cambios.
+- VRAM para inferencia: el autor reporta 19,9 GiB cargados en 16 GB de VRAM con 32 GB de RAM, lo que implica offload parcial a memoria del sistema; el fichero `.basalt` ocupa 41,05 GiB en disco y la tabla PLE en `Q8_0` suma 21,76 GB, por lo que en configuraciones sin offload la huella es notablemente mayor.
+- GPU recomendadas: RTX 5060 Ti 16 GB (configuracion probada por el autor), con margen por encima de 16 GB en GPUs como RTX 4090, A100 o H100 para mantener todo en VRAM y evitar offload.
+- Cabe en GPU de consumo: si, en el caso medido (RTX 5060 Ti 16 GB con RAM adicional), con un rendimiento de ~120 tok/s.
+- Runtimes/opciones de despliegue: Basalt 0.8.0 o superior (formato nativo `.basalt`); no se indica compatibility con vLLM, llama.cpp, Ollama o TGI para este fichero concreto (el autor menciona solo un "Working Reference Jinja Template (for GGUF / llama.cpp / LM Studio Clients)", pero sin completarlo en la model card).
+- Latencia y throughput: ~120 tok/s en decodificacion en el hardware referido; no se reporta latencia de prefilling ni throughput para lotes mayores.
+- KV cache: `int8` en la configuracion probada, con `max-context` de 128 000.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (total/activo) | Contexto | Cuantizacion/formato | Licencia | Rendimiento | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-NVFP4-Q8PLE.basalt | 35B / 3B MoE | 128K | Basalt v2, NVFP4 + int8 + FP8 + Q8_0 | other | ~120 tok/s en RTX 5060 Ti 16 GB | 0 descargas, 0 likes (reciente) |
-| dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1 (modelo base) | 35B / 3B MoE | no disponible | compressed-tensors NVFP4 calibrado | other | no disponible | modelo origen de la conversion |
-| Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-Q4_K_M-imatrix.gguf | 35B / 3B MoE | no disponible | GGUF Q4_K_M con tabla PLE IQ4_NL | other | no disponible | fuente de la tabla PLE Q8_0 |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1` | ~35B (A3B), BF16 original | no disponible | no disponible | other (upstream) | Hugging Face, modelo base |
+| `Taephom/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-NVFP4-Q8PLE.basalt` | ~35B (A3B), cuantizado NVFP4 + Q8_0 PLE | 128K con KV int8 | ~120 tok/s decodificacion en RTX 5060 Ti 16 GB + 32 GB RAM | other | Hugging Face, 1545 descargas |
+| `Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-Q4_K_M-imatrix.gguf` (origen de la tabla PLE) | ~35B (A3B), GGUF en Q4_K_M | no disponible | no disponible | other | Referenciado en la model card; no se detalla su disponibilidad publica |
 
-No se dispone de datos sobre modelos comparables de otras familias en la informacion proporcionada, por lo que la comparativa se limita a las variantes del propio modelo.
+La comparativa se limita a variantes del mismo modelo base, ya que no hay datos de otros modelos de la misma clase NSFW y tamano en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido NSFW: la ficha esta marcada como `not-for-all-audiences`; el modelo esta ajustado para contenido sensible y no es apropiado para uso general sin controles de contenido.
-- Licencia `other` sin texto explicito en la informacion disponible: no se puede confirmar si permite uso comercial ni que restricciones adicionales impone; es necesario consultar la licencia del modelo base antes de produccion.
-- Solo chino e ingles: no se garantiza calidad en castellano ni en otros idiomas.
-- Riesgo de alucinacion no medido: no hay benchmarks publicados de calidad ni de evaluacion de sesgo.
-- Requiere Basalt 0.8.0 o superior y un parche manual en `serve/models/qwen4_encoding.py` para que el formato de razonamiento sea consistente en turnos historicos; sin el parche el modelo puede omitir el razonamiento estructurado tras el primer turno.
-- La tabla PLE Q8_0 procede de un GGUF Q4_K_M-imatrix, no del checkpoint original, por lo que su fidelity respecto al modelo base en BF16 no esta verificada.
-- No se documenta soporte de tool calling ni de agentes; no asumir estas capacidades sin validacion.
-- Documentacion de la ficha escasa y recien creada (0 descargas y 0 likes en el momento de la consulta).
-- La version de Qwen4 sobre la que se construye el modelo base no esta detallada en la informacion disponible, lo que dificulta la busqueda de referencias externas.
+- Contenido NSFW: la model card incluye la etiqueta `not-for-all-audiences`; el modelo esta afinado para contenido adulto y no es apto para despliegues abiertos ni para uso con publico general sin filtrado adicional.
+- Licencia `other`: no se especifican los terminos concretos, por lo que antes de uso comercial es necesario revisar la licencia del modelo base `dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1` y del runtime Basalt.
+- Idiomas limitados a chino e ingles; no hay informacion sobre calidad en castellano u otros idiomas.
+- No se publican benchmarks estandar, por lo que las afirmaciones de calidad del modelo base no estan verificadas numericamente en la model card.
+- Riesgo de alucinacion no caracterizado en los datos; el modelo de base es un fine-tune NSFW sin datos de RLHF visibles.
+- El formato de thinking requiere un parche manual del runtime Basalt (`serve/models/qwen4_encoding.py`, tres ediciones concretas: forzar `reasoning_effort = "low"`, anadir salto de linea tras `THINK_O`, y omitir bloques think vacios en turnos historicos). Sin este parche, el modelo puede omitir el formato de razonamiento o perderlo a partir del segundo turno.
+- El runtime minimo es Basalt 0.8.0; no se documenta compatibilidad con llama.cpp, vLLM u otros motores para este fichero.
+- El fichero `.basalt` pesa 41,05 GiB y la tabla PLE en `Q8_0` aporta 21,76 GB, por lo que el espacio en disco y la RAM para offload son requisitos practicos relevantes.
+- En la model card se menciona un "Working Reference Jinja Template" para clientes GGUF/llama.cpp/LM Studio, pero el fragmento no se incluye completo en la informacion disponible.
+- La cuantizacion de los expertos es bit-exacta respecto al checkpoint NVFP4 calibrado, pero no se documenta la perdida de calidad frente al modelo BF16 original.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Taephom/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-NVFP4-Q8PLE.basalt
+- Hugging Face del modelo: https://huggingface.co/Taephom/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-NVFP4-Q8PLE.basalt
 - Modelo base: https://huggingface.co/dongfangshuo/Dongfangshuo-Qwen4-35B-A3B-NSFW-v1
-- SHA256 del fichero: 50f726371afdaf07a9b142ae2d43d9eadf6c716dba2164ecbe2f23623fa5b92a
+- Checkpoint GGUF de origen de la tabla PLE (referenciado, sin URL explicita): `Dongfangshuo-Qwen4-35B-A3B-NSFW-v1-Q4_K_M-imatrix.gguf`
+- No se proporcionan enlaces a papers, blogs, repositorios ni demos en la informacion disponible.

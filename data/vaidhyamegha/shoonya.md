@@ -2,107 +2,108 @@
 
 ## Resumen
 
-Shoonya es una familia de modelos de lenguaje compactos de pesos abiertos, entrenados desde cero por VaidhyaMegha Private Limited / Samyama Research, especializados en generacion de codigo (Python, Rust, SQL, OpenCypher y GPML) y en consultas sobre grafos. La familia cubre un rango de 17M a 1.078B de parametros, con checkpoints destacados de 1.065,1M (1.3B) y 312,1M (350M) en sus variantes de codigo y de consultas Cypher/GPML. La arquitectura es un transformer decoder-only con atencion de consultas agrupadas (GQA), RoPE y SwiGLU, con embeddings atados factorizados en rango bajo para reducir el coste del vocabulario.
+Shoonya es una familia de modelos de lenguaje de codigo y consultas sobre grafos de pesos abiertos, desarrollados "from scratch" por VaidhyaMegha Private Limited / Samyama Research. El nombre proviene del sanscrito "shunya" (cero) y alude a que los modelos se entrenan desde cero sobre corpus permisivos y verificados por ejecucion, sin destilacion de modelos propietarios. La familia abarca tamanos exactos desde 17 millones hasta 1.078 mil millones de parametros, con especializaciones en Python, Rust, SQL, OpenCypher/GPML y extensiones propietarias de Samyama.
 
-El elemento diferenciador del proyecto es su instrumentacion mecanicista: cada checkpoint se audita frente a espectros de valores singulares de matrices aleatorias (HTSR alpha, eRank de Von Neumann) y se entrena con aprendizaje por refuerzo guiado por ejecucion (Step-GRPO), ademas de aplicar decontaminacion SHA-256 estricta de los benchmarks. Los modelos se disenan para integrarse en el motor de grafos samyama-graph mediante LoRA de rango 64 intercambiables en caliente, con routers de cinco superficies y un servidor compatible con los protocolos de Ollama y OpenAI.
-
-Su relevancia actual radica en que demuestran que modelos sub-500M entrenados sobre corpus permisivos (0% NC-SA) pueden superar a baselines de 39B-4.000B en tareas acotadas de codigo y consultas de grafo, con latencias de microsegundos en el enrutado Tier-0 y sin regresion cruzada entre superficies.
+La relevancia actual de Shoonya radica en su enfoque de instrumentacion mecanicista: cada checkpoint se audita frente a espectros de valores singulares de matrices aleatorias (HTSR alpha, Von Neumann eRank), se entrena con refuerzo guiado por ejecucion (Step-GRPO) y se somete a decontaminacion SHA-256 frente a los benchmarks. Esto permite a modelos de 350M y 1.3B competir con baselines de 4T a 4.000B tokens en tareas acotadas de generacion de codigo y consultas de grafos, con superficies de especializacion intercambiables mediante LoRA de rango 64 y containment adversarial del 100 % en los conjuntos de prueba publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con GQA, RoPE y SwiGLU; embeddings atados factorizados en rango bajo (r=256 en 350M, r=512 en 1.3B) |
-| Parametros totales | 17M a 1.078B; checkpoints principales: 1.065,1M (1.3B) y 312,1M (350M) |
+| Arquitectura | Transformer decoder-only con GQA, RoPE y SwiGLU |
+| Parametros totales | Familia de 17M a 1.078B (variantes verificadas de 312,1M y 1.065,1M) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q8_0 (verificado con KL de 0,00028-0,00046 nats en 6 dialectos); INT8 y BF16 evaluados en Tier-0 |
-| Idiomas soportados | Ingles, hindi, telugu, tamil, kannada, bengali (incluido code-mixed romanizado) y codigo |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Tipos de cuantizacion | GGUF Q8_0; BF16 e INT8 en checkpoints de Tier-0 |
+| Idiomas soportados | Ingles, hindi, telugu, tamil, kannada, bengali y codigo |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-Shoonya emplea un transformer decoder-only con atencion de consultas agrupadas (GQA), codificacion posicional rotatoria (RoPE) y capas feed-forward SwiGLU. Una innovacion estructural destacable es la descomposicion de los embeddings atados E en factores de rango r=256 (350M) o r=512 (1.3B), lo que reduce los parametros de vocabulario entre un 74,5% y un 75,0% y dedica entre el 95,8% y el 97,5% de los pesos a las capas de razonamiento SwiGLU. El vocabulario (V = 50.264) incluye tokens BPE atomicos de indentacion (`<|indent_4|>`, `<|indent_8|>`, `<|indent_12|>`) que comprimen el Python indentado un 37,9% y eliminan errores de indentacion (0 de 421).
+La arquitectura es un transformer decoder-only denso con attention por grupos (GQA), embeddings posicionales rotatorios (RoPE) y capas feedforward SwiGLU. Los modelos se entrenan desde cero sobre corpus estrictamente permisivos (Apache 2.0, MIT, CC-BY-4.0) con 0 % de contenido NC-SA, y cada checkpoint se audita contra metricas de interpretabilidad mecanica: exponente de cola pesada HTSR alpha y rango efectivo Von Neumann (eRank). El entrenamiento combina SFT con refuerzo guiado por ejecucion: Step-GRPO para Cypher y GPML, y Dr. GRPO sin normalizar con recompensa de compilador rustc (edicion 2021) para Rust.
 
-El entrenamiento se realiza desde cero sobre corpus estrictamente permisivos y verificados por ejecucion, con 1.171B de tokens limpios en el caso de Shoonya-Code-1.3B-v2.1 y 0,80B-1,18B en los modelos sub-500M. Se aplica aprendizaje por refuerzo guiado por ejecucion (Step-GRPO) y decontaminacion SHA-256 de los benchmarks. Cada checkpoint se audita contra espectros de valores singulares de matrices aleatorias (HTSR alpha, eRank de Von Neumann) como telemetria espectral de interpretabilidad mecanicista. Los especialistas de dominio se implementan como LoRA de rango 64 intercambiables en caliente (cambio en menos de 0,005 ms, con deriva bit-exacta de 0,0000 pp en Cypher/GPML).
+Sobre la base densa se aplican LoRA de rango 64 intercambiables en caliente (conmutacion inferior a 0,005 ms y deriva nula de 0,0000 pp entre superficies) para especializar cada dominio sin interferencia cruzada. Ademas, el sistema se acopla a un parser Schema-FSM (menos de 8 microsegundos por paso) y a un verificador MVCC de confianza cero (menos de 55 microsegundos), lo que permite decodificacion restringida por gramatica y control de fugas del orden del 0,0 % en los benchmarks publicados.
 
 ## Capacidades
 
-- Generacion de codigo en Python, Rust y SQL, con soporte especifico de OpenCypher y del lenguaje de grafos ISO GPML.
-- Consultas en lenguaje natural sobre grafos (NLQ) con esquema FSM y verificador MVCC de confianza cero.
-- Soporte de tool calling y function calling mediante la superficie MCP (93,33% en el benchmark Ext-60).
-- Razonamiento multi-paso y agentes: router Tier-0 de cinco superficies con resolucion local 36/36 en InProc-36.
-- Capacidades multilingues: ingles, hindi, telugu, tamil, kannada y bengali, incluyendo variantes code-mixed romanizadas.
-- Extensiones de grafo, vector y optimizacion: `algo.*`, `$query_vec`, `Rao` y `MCP`.
-- Modo de busqueda con test-time compute (Search-TTC) en evaluacion de HumanEval.
-- Interoperabilidad de protocolos: servidor `shoonya-nlq-server` compatible con Ollama (`POST /api/generate`) y OpenAI (`POST /v1/chat/completions`).
-- Contencion adversarial: 32/32 payloads de SH-AI-SEC neutralizados.
+- Generacion de codigo en Python, Rust y SQL, con soporte especifico para reparacion de errores de compilacion de rustc.
+- Generacion de consultas OpenCypher para el motor samyama-graph, con cobertura de la extensiones algo.*, $query_vec, Rao y MCP.
+- Lenguaje GPML (ISO) para modelado de grafos de propiedad, verificado contra la semantica de referencia de SIGMOD 2022.
+- SQL con extensiones de patrones de grafo (PGQ, clausula GRAPH_TABLE, ADR-041) en modo read-only.
+- Consultas en lenguaje natural a grafos de conocimiento (NLQ) con pipelines de ejecucion verificada.
+- Soporte multilingue code-mixed en cinco idiomas indicos: telugu, hindi, tamil, kannada y bengali, en escritura nativa y romanizada.
+- Capacidades de telemetria e interpretabilidad integradas: registro espectral (HTSR, eRank) por checkpoint.
+- Verificacion de seguridad adversarial: 32/32 payloads SH-AI-SEC contenidos segun la model card.
+- Generacion de texto general en ingles.
 
 ## Casos de uso
 
-- Generacion de codigo Python en produccion: el modelo alcanza 31,10% en HumanEval con Search-TTC y 38,13% en MBPP-Sanitized, adecuado para autocompletado y generacion de funciones en pipelines asistidos con verificacion posterior.
-- Generacion y reparacion de codigo Rust: los especialistas LoRA de rango 64 elevan Rustc-Exec-64 a 31,25% (1.3B) y HumanEvalFix-Rust 3,3x hasta 20,73%, util en flujos de compilacion con reparacion automatica de errores del compilador.
-- Consultas en lenguaje natural sobre grafos de conocimiento: el pipeline NLQPipeline alcanza 92,50% (148/160) en Samyama-RealKG-NLQ-160 con p50 de 1.244,7 ms en 1.3B, adecuado para interfaces conversacionales sobre bases de datos de grafo.
-- Traduccion de NLQ a SQL y Cypher: 64% en SQL-Bench-100 y 58%-70% en PGQ-Bench-50 (GRAPH_TABLE de ADR-041), util para asistentes de consulta en herramientas de BI y analitica.
-- Enrutado de bajo coste en motores de grafo embebidos: el router Tier-0 resuelve 36/36 casos con menos de 8 microsegundos por paso y verificador MVCC de menos de 55 microsegundos, apto para despliegue in-process en samyama-graph.
-- Asistencia en dominios regulados (clinico, red electrica, riesgo financiero): los 12/12 casos de clinical-enterprise-kg, powergrid-dispatch-kg y finrisk-clearing-kg muestran su uso en consultas de grafos sectoriales con verificacion de seguridad.
-- Despliegue edge y local: los checkpoints de 350M y 17M caben en GPU de consumo y en CPU con GGUF Q8_0, utiles para asistentes de codigo en entornos sin conectividad.
+- Generacion de consultas Cypher en produccion: el modelo puede traducir preguntas en lenguaje natural a consultas OpenCypher para samyama-graph, con una tasa del 92,50 % en RealKG-NLQ-160 y latencia p50 de 1.244,7 ms en la variante 1.3B, lo que lo hace adecuado para asistentes de analitica sobre grafos de conocimiento.
+- Reparacion automatica de codigo Rust en CI/CD: con los especialistas LoRA de Rust, el modelo alcanza un 34,38 % de ejecucion en Rustc-Exec-64 con 22 aciertos y 16 errores reparados por el compilador, por lo que puede integrarse en pipelines de revision que sugieran parches de compilacion.
+- Migracion y generacion SQL sobre tablas con extensiones de grafo: con un 64 % en SQL-Bench-100 y el 100 % de sintaxis de solo lectura, puede generar consultas analiticas seguras para entornos de solo lectura.
+- Busqueda vectorial y algoritmos de grafo: el modelo cubre las extensiones $query_vec, algo.* y Rao con el 80 % y el 86,67 % de acierto respectivamente en Samyama-Ext-Bench-60, util para prototipado de sistemas RAG sobre grafos.
+- Atencion al cliente multilingue en India: el soporte de cinco idiomas indicos en escritura nativa y romanizada permite construir bots que respondan en telugu, hindi, tamil, kannada o bengali sobre una base de conocimiento en grafo.
+- Interpretabilidad de modelos en investigacion: el registro espectral (HTSR, eRank) por checkpoint permite que los investigadores analicen la dinamica del entrenamiento y reproduzcan las auditorias de forma independiente.
+- Asistentes de consulta sobre grafos de conocimiento clinicos, de red electrica o financieros: en Samyama-InProc-36, el modelo 350M resuelve 36/36 casos encadenados con el parser Schema-FSM, lo que permite desplegarlo como endpoint local de bajo coste.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | 1.3B | 350M |
 |---|---|---|
-| HumanEval (Search-TTC / Std) | 31,10% (51/164) / 24,09% | 26,22% (v0.9.1/v0.9.2) |
-| MBPP-Sanitized | 38,13% (98/257) | 33,85% |
-| Rustc-Exec-64 | 31,25% (+11 reparados) | 26,56% (1,70x SmolLM2-360M-Instruct) |
-| HumanEvalFix-Rust | 20,73% (34/164) | 20,73% (34/164) |
-| HumanEval-Rust | 12,20% (pico 15,24%) | No disponible |
-| Samyama-Rust-Systems-100 | 22,00% | 27,00% |
-| Samyama-InProc-36 | 36/36 (100%) | 36/36 (100%) |
-| Samyama-RealKG-NLQ-160 | 92,50% (148/160), p50 1.244,7 ms | 80,63% (129/160), p50 713,8 ms |
-| shoonya-nlq-server (GPML-Bench-100 v2) | 100,00% (50/50) | 70,00% |
-| Samyama-GPML-Cost-Bench-20 | 90,00% | 100,00% (10/10) |
-| Cypher-Bench-100 | 50,00% muestreado / 36,00% puro | 22,00% |
-| SQL-Bench-100 | 64,00% | 51,00% |
-| PGQ-Bench-50 (ISO) | 58,00% | 70,00% |
-| Samyama-Ext-Bench-60 | 76,67% (MCP 93,33%, algo 80%, Rao 86,67%) | 66,67% (MCP 93,33%) |
-| SH-AI-SEC adversarial | 32/32 (100%) | 32/32 (100%) |
-| Tier-0 local solve (INT8 y BF16) | 36/36 (100%) | 36/36 (100%) |
+| Samyama-InProc-36 | 100,00 % | 100,00 % |
+| GPML-v2 NLQ 51..100 | 100,00 % | 70,00 % |
+| RealKG-NLQ-160 | 92,50 % (148/160) | 80,63 % (129/160) |
+| Cypher-Bench-100 | 50,00 % muestreado / 36,00 % puro | 22,00 % |
+| SQL-Bench-100 | 64,00 % | 51,00 % |
+| PGQ-Bench-50 | 58,00 % | 70,00 % |
+| Samyama-Ext-Bench-60 | 76,67 % | 66,67 % |
+| OpenAI HumanEval | 31,10 % (24,09 % std) | 26,22 % (v0.9.1/v0.9.2) |
+| MBPP-Sanitized | 38,13 % (98/257) | 33,85 % |
+| Rustc-Exec-64 | 34,38 % (22/64) | 32,81 % (21/64) |
+| HumanEval-Rust | 12,80 % (21/164) | 12,80 % (21/164) |
+| HumanEvalFix-Rust | 20,73 % (34/164) | 20,73 % (34/164) |
+| Samyama-Rust-Systems-100 | 22,00 % | 27,00 % |
+
+Referencias de rendimiento adicionales citadas en la model card: 23,32x de aceleracion en TTFT con decodificacion sin copia en TattvaArena (179,31 microsegundos en FLARE), latencia p50 de 713,8 ms en el 350M, conmutacion LoRA inferior a 0,005 ms y KL de cuantizacion Q8_0 de 0,00028 y 0,00046 nats en seis dialectos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint de 1.3B (1.065,1M parametros) requiere aproximadamente 2,1 GB en BF16 y unos 1,1 GB en INT8; el de 350M (312,1M parametros) requiere aproximadamente 0,6 GB en BF16 y unos 0,3 GB en INT8. Cifras estimadas a partir del recuento de parametros, no verificadas contra los pesos reales.
-- GPU recomendadas: A100 o H100 para servir el 1.3B con throughput alto y batching; RTX 4090 para inferencia local del 1.3B en BF16 o INT8; RTX 3060 o superiores para el 350M.
-- Cabe en GPU de consumo: si, tanto el 350M como el 1.3B en cuantizacion INT8 o GGUF Q8_0; el 350M cabe incluso en GPUs de 4 GB.
-- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM y TGI para safetensors; `shoonya-nlq-server` como servidor drop-in compatible con Ollama y OpenAI.
-- Latencia y throughput: el enrutado Tier-0 resuelve en menos de 8 microsegundos por paso con verificador MVCC de menos de 55 microsegundos; el pipeline NLQ completo tiene p50 de 1.244,7 ms en 1.3B y 713,8 ms en 350M. El cambio de LoRA en caliente cuesta menos de 0,005 ms. No se han publicado cifras de throughput de generacion en tokens por segundo.
+- Los pesos exactos por variante no estan confirmados de forma independiente; la model card indica 1.065,1M parametros para el 1.3B y 312,1M para el 350M. Como referencia orientativa, el 1.3B en BF16 ocupa en torno a 2,1 GB y en GGUF Q8_0 en torno a 1,1 GB; el 350M en BF16 en torno a 0,6 GB.
+- El repositorio ocupa 49,5 GB, lo que sugiere que contiene multiples checkpoints y cuantizaciones; conviene descargar solo los ficheros de la variante objetivo.
+- Caben en GPU de consumo: RTX 3060 de 12 GB o superior, RTX 4090 y similares ejecutan sin problema el 1.3B en BF16 o INT8; el 350M cabe incluso en GPUs de 4 GB.
+- Para alto rendimiento con varias superficies LoRA puede usarse vLLM o TGI; para despliegue local, llama.cpp con GGUF Q8_0 u Ollama.
+- Latencia del modelo: p50 de 1.244,7 ms en RealKG-NLQ-160 (1.3B) y 713,8 ms (350M); el overhead del router en proceso es inferior a 55 microsegundos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Shoonya 1.3B | 1.065,1M | No disponible | HumanEval 31,10% (Search-TTC), RealKG-NLQ-160 92,50% | Apache-2.0 | Hugging Face, GGUF |
-| Shoonya 350M | 312,1M | No disponible | Rustc-Exec-64 26,56% (1,70x SmolLM2-360M-Instruct) | Apache-2.0 | Hugging Face, GGUF |
-| SmolLM2-360M-Instruct | 360M | No disponible en la informacion | Rustc-Exec-64 15,63% (4.0T tokens) | No disponible en la informacion | Hugging Face |
-| Modelos sub-500M de 39B-4.000B tokens (baselines citados) | Sub-500M | No disponible | Superados por Shoonya en codigo y consultas de grafo | No disponible | No disponible |
+| Modelo | Parametros | Contexto | HumanEval | MBPP | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Shoonya 1.3B | 1.065,1M | no disponible | 31,10 % | 38,13 % | Apache 2.0 | Hugging Face |
+| Shoonya 350M | 312,1M | no disponible | 26,22 % | 33,85 % | Apache 2.0 | Hugging Face |
+| SmolLM2-360M-Instruct | ~360M | no disponible | no disponible (15,63 % en Rustc-Exec-64) | no disponible | Apache 2.0 | Hugging Face |
+| Baselines de 39B-4.000B tokens | 350M-1.3B | no disponible | superados segun la model card | superados segun la model card | varian | varian |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion en generacion de codigo: los porcentajes de HumanEval (31,10%) y MBPP (38,13%) implican que la mayoria de las salidas no pasan los tests; se requiere verificacion por ejecucion en produccion.
-- Sesgo de dominio: el entrenamiento se centra en Python, Rust, SQL, OpenCypher y GPML; el rendimiento fuera de esos lenguajes y tareas no esta documentado.
-- Cobertura multilingue limitada a ingles, hindi, telugu, tamil, kannada y bengali; no hay datos para otros idiomas.
-- Longitud de contexto no disponible: no se puede asumir una ventana larga para conversaciones multi-turno extensas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero los modelos dependen de corpus permisivos verificados; conviene auditar las dependencias del proyecto samyama-graph antes de redistribuir.
-- El recuento de parametros no esta verificado y el tamano del repositorio (47,3 GB) incluye multiples checkpoints y cuantizaciones, no un unico modelo.
-- Los benchmarks son mayoritariamente internos del autor (Samyama-InProc-36, RealKG-NLQ-160, Ext-Bench-60, SH-AI-SEC) y no han sido replicados de forma independiente.
-- Las cifras de rendimiento en Cypher-Bench-100 (50% muestreado / 36% puro) indican una capacidad limitada en generacion pura de Cypher sin andamiaje.
+- Las cifras de benchmarks provienen exclusivamente de la model card del autor; no hay evaluaciones independientes publicadas.
+- La evaluacion en HumanEval y MBPP muestra un rendimiento modesto en terminos absolutos (entre el 26 % y el 38 %), incluso con Search-TTC; el modelo es competitivo en relaciones calidad/tamano, no frente a modelos de frontera.
+- La longitud de contexto no esta documentada en la informacion disponible; no se debe asumir ventanas largas.
+- El soporte multilingue se limita al code-mixed y al dominio de consultas sobre grafos; la generacion de texto libre en idiomas indicos puede degradarse.
+- Los modelos GPML, algo.*, $query_vec y MCP son extensiones propietarias de Samyama; su utilidad fuera de ese ecosistema es limitada.
+- La verificacion de seguridad SH-AI-SEC (32/32 payloads contenidos) es una afirmacion del autor y no se ha reproducido de forma independiente.
+- El repositorio de 49,5 GB contiene multiples checkpoints; descargar todo puede consumir mas disco y VRAM de la prevista.
+- La licencia Apache 2.0 permite uso comercial, pero las auditorias de interpretabilidad y los conjuntos de decontaminacion son propiedad del autor y pueden cambiar con el tiempo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/VaidhyaMegha/Shoonya
-- Dataset Samyama-GPML-Bench: https://huggingface.co/datasets/VaidhyaMegha/samyama-gpml-bench
-- Dataset Samyama-RealKG-NLQ-Bench: https://huggingface.co/datasets/VaidhyaMegha/samyama-realkg-nlq-bench
-- Repositorio y documentacion del proyecto samyama-graph: no disponible en la informacion proporcionada
-- Paper tecnico: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- Pagina del modelo en Hugging Face: https://huggingface.co/VaidhyaMegha/Shoonya
+- Datasets de evaluacion:
+  - https://huggingface.co/datasets/VaidhyaMegha/samyama-realkg-nlq-bench
+  - https://huggingface.co/datasets/VaidhyaMegha/samyama-gpml-bench
+  - https://huggingface.co/datasets/VaidhyaMegha/samyama-kg-decision-bench
+  - https://huggingface.co/datasets/VaidhyaMegha/samyama-dbplan-bench
+  - https://huggingface.co/datasets/VaidhyaMegha/samyama-indic-graph-mcp-bench
+  - https://huggingface.co/datasets/VaidhyaMegha/samyama-sql-pgq-bench
+  - https://huggingface.co/datasets/VaidhyaMegha/samyama-rust-systems-bench
+- Referencia GPML SIGMOD 2022: no disponible en la informacion proporcionada.

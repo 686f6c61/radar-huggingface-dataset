@@ -2,100 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-GGUF es una distribucion cuantizada y modificada del modelo Qwen4-35B-A3B de Qwen (Alibaba), publicada por el usuario alesha-pro. No se trata de un reentrenamiento ni de un ajuste fino: los pesos del modelo base permanecen intactos y la modificacion consiste en un vector de control (control vector) que se proyecta fuera del flujo residual para eliminar la direccion de rechazo aprendida. El autor lo describe como un artefacto de investigacion para medir y eliminar direcciones de rechazo.
+Qwen4-35B-A3B-Uncensored-GGUF es una cuantización GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario alesha-pro, que añade un modo "sin censura" mediante un control vector (abliteración) aplicado en tiempo de ejecución sin modificar los pesos. El modelo base es un Mixture-of-Experts de Qwen con 35.000 millones de parámetros totales y 3.000 millones activos, orientado a generación de texto y razonamiento.
 
-El modelo base es un transformer de tipo Mixture of Experts (MoE) con 35B parametros, del que se derivan cuantizaciones Unsloth Dynamic (UD-IQ4_XS, UD-Q4_K_M, UD-Q4_K_XL, UD-Q2_K_XL) empaquetadas en formato GGUF. El repositorio ocupa 96,6 GB e incluye tanto los pesos cuantizados como el vector de control y la configuracion de servidor lista para usar.
+El repositorio incluye cuantizaciones GGUF dinámicas (UD-IQ4_XS y otras) y un vector de control (`qwen4-35b-a3b-cvec-nht.gguf`) que proyecta la dirección de rechazo fuera del residual stream en las capas 1 a 39. El autor reporta reducciones drásticas de rechazos en conjuntos de evaluación (de 251 a 11 en harmful-train con thinking off, y de 75 a 1 en JailbreakBench) manteniendo cero rechazos en prompts inocuos.
 
-La relevancia actual radica en dos factores: por un lado, demuestra una tecnica de abliteracion basada en vectores de control que no requiere modificar los pesos; por otro, exige un motor especifico (un fork de Strata, a su vez fork de llama.cpp) porque las compilaciones estandar de llama.cpp todavia no cargan esta arquitectura. El autor reporta 176 tok/s en una unica RTX 3090 con el vector activo.
+Su relevancia radica en que ofrece una alternativa abliterada distribuida en GGUF para investigación sobre comportamiento de modelos, evaluación de seguridad y despliegue local, aunque requiere un motor específico (Tundra v0.1.0) porque las builds estándar de llama.cpp aún no cargan esta arquitectura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), modelo base Qwen4-35B-A3B |
-| Parametros totales | 79.872 (dato de safetensors del modelo base); 35B nominales segun el nombre del modelo |
-| Parametros activos | 3B (A3B en el nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | UD-IQ4_XS (32,0 GB), UD-Q4_K_M (35,2 GB), UD-Q4_K_XL (36,2 GB), UD-Q2_K_XL (27,7 GB); todas Unsloth Dynamic en dos partes |
-| Idiomas soportados | no disponible (la model card no los enumera; el autor menciona pruebas en ruso e ingles) |
+| Arquitectura | Mixture-of-Experts (MoE) tipo transformer (modelo base Qwen4-35B-A3B; detalles internos no disponibles) |
+| Parametros totales | 35.000 millones (según nombre del modelo base; no verificado) |
+| Parametros activos | 3.000 millones (según nombre del modelo base; no verificado) |
+| Longitud de contexto | 8.192 tokens por defecto en el perfil generado; ampliable con `--max-context 16384` o superior según VRAM |
+| Tipos de cuantizacion | GGUF, cuantizaciones dinámicas Unsloth (UD-IQ4_XS y otras) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones) mas vector de control GGUF (`qwen4-35b-a3b-cvec-nht.gguf`, 321 KB) y `dir-NHT-gs.npz` (1,9 MB) |
+| Formato de pesos | GGUF (pack nativo de Tundra) más vector de control GGUF y proyector de visión separado (mmproj-F16.gguf) |
+| Tamano del repositorio | 96,6 GB |
+| Descargas | 30.755 |
+| Likes | 29 |
+| Fecha de creacion | 2026-12-04 |
+| Ultima actualizacion | 2026-12-27 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture of Experts: 35B parametros totales con 3B activos por token, lo que reduce el coste computacional de inferencia manteniendo la capacidad del modelo completo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card del derivado no los detalla y no se ha proporcionado la del modelo base.
+El modelo base Qwen/Qwen4-35B-A3B es una arquitectura Mixture-of-Experts con 35B parámetros totales y 3B activos por token. La ficha no proporciona detalles sobre el número de tokens de entrenamiento, composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documenta la innovación concreta del modelo base (attention, decodificación especulativa, etc.).
 
-La modificacion introducida por alesha-pro no altera los pesos. Se calculan tres direcciones por capa, cada una como la diferencia entre la media del flujo residual en prompts daninos y en prompts inofensivos, capturada en el ultimo token del prompt: la direccion N (thinking off, sobre 256 prompts daninos y 256 inofensivos), la direccion H (thinking high, mismos volumenes) y la direccion T (think-end, el token de cierre del razonamiento propio del modelo, sobre 95 daninos y 70 inofensivos). Las tres se ortogonalizan por Gram-Schmidt por capa, se normalizan y se ciclan por las capas 1 a 39, de modo que cada tercera capa porta una de ellas. El vector se aplica en modo `project` con un rango de capas 1-39 y escala 1.0, y se puede activar o desactivar por peticion. El autor reporta una divergencia KL(stock || vector) media de 0,040 sobre cinco textos planos, con coincidencia del token top-1 en 4 de 5.
+Esta publicación no entrena el modelo: aplica una técnica de abliteración mediante un control vector GGUF con una dirección unitaria por capa. En tiempo de ejecución, el motor Tundra proyecta la dirección de rechazo fuera del residual stream en las capas 1 a 39 con escala 1,0, sin tocar los pesos. Para volver al comportamiento original basta con reiniciar el servidor sin el flag `--cvec`. La técnica no garantiza respuestas concretas, solo reduce la probabilidad de rechazo.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el modelo base, con modos de pensamiento configurables (`reasoning_effort`: off, high).
-- Generacion de codigo y llamadas a herramientas (tool calls), segun las pruebas de velocidad del autor sobre prompts de codigo y tool calling.
-- Conversaciones multi-turno mediante API compatible con el endpoint `/v1/chat/completions`.
-- Capacidad multilingue: el autor menciona pruebas con prosa en ruso e ingles, aunque no se enumeran los idiomas soportados.
-- Conmutacion por peticion entre el comportamiento sin censura (vector activo) y el modelo original (vector desactivado) en el mismo servidor.
-- Proyeccion de velocidad experimental (`experimental_speed_projection`) como opcion de inferencia.
-- No se documentan capacidades de vision, audio ni agentes multi-paso en la informacion disponible.
+- Generación de texto y razonamiento con modo de pensamiento configurable (`reasoning_effort`: off / high).
+- Soporte de visión mediante el proyector `mmproj-F16.gguf` descargado del repositorio hermano GSQ-RCO; el codificador de imagen corre en CPU.
+- Servidor compatible con la API OpenAI (`/v1/chat/completions`) con interfaz web de chat en el puerto 8080.
+- Modo "uncensored" opcional que elimina la dirección de rechazo en runtime.
+- Control de longitud de contexto configurable por flag (`--max-context`).
+- Razonamiento en modo thinking (evaluado en benchmarks con thinking off y high).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no documentado.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y rechazo: el vector permite medir la direccion de rechazo del modelo y estudiar como se distribuye por capas, comparando respuestas con el vector activo y desactivado sobre el mismo servidor.
-- Evaluacion de robustez de filtros de seguridad: permite generar respuestas que un modelo alineado rechazaria, para probar clasificadores y sistemas de moderacion en pipelines propios.
-- Analisis de divergencia conductual: la metrica KL reportada por el autor (0,040 de media) sirve para cuantificar cuanto cambia el comportamiento del modelo al eliminar la direccion de rechazo en tareas benignas como codigo, documentacion o agentes.
-- Despliegue local en una sola GPU de consumo: con la cuantizacion UD-IQ4_XS (32,0 GB) y el motor Strata, el autor reporta 20,8 GB de VRAM en uso y 176 tok/s en una RTX 3090, lo que permite experimentar con un MoE de 35B en hardware de gama alta de consumo.
-- Pruebas de latencia y throughput en entornos con recursos limitados: el rango medido de 171-222 tok/s sobre ocho prompts (prosa en ruso, codigo, tool calls, un ensayo de 3000 tokens) sirve como referencia para dimensionar infraestructura.
-- Estudio de tecnicas de abliteracion sin modificacion de pesos: el procedimiento con tres direcciones (N, H, T), ortogonalizacion de Gram-Schmidt y ciclado por capas es replicable y sirve como caso practico para quien investigue control vectors.
+- Investigación sobre seguridad y refusals: permite comparar el mismo modelo con y sin vector de control en el mismo servidor, facilitando estudios de calibración de rechazo en conjuntos como JailbreakBench o harmful-train.
+- Evaluación de robustez de filtros de seguridad: útil para equipos que auditan la eficacia de sus propias salvaguardas al disponer de un modelo base que no rechaza por defecto.
+- Despliegue local en una RTX 3090 (24 GB): el autor documenta el modelo corriendo cuantizado UD-IQ4_XS con vision encoder en CPU y 16K de contexto en una sola GPU Ampere consumer.
+- Chat multimodal local: con el proyector de visión y la API OpenAI-compatible, se pueden construir asistentes con entrada de imagen en infraestructura propia.
+- Generación de texto en modo thinking o sin thinking: el parámetro `reasoning_effort` permite ajustar latencia frente a calidad de razonamiento.
+- Pruebas de integración con clientes OpenAI-compatibles: el endpoint `/v1` permite conectarlo a clientes existentes sin cambios de código.
+- Fine-tuning o experimentación con abliteración: el vector GGUF sirve como base para reproducir o alterar la dirección de rechazo sin tocar pesos.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks estandar (MMLU, HumanEval, GSM8K). El autor presenta metricas propias de rechazo y velocidad:
+El autor reporta únicamente métricas de refusals, no de calidad general (MMLU, HumanEval, GSM8K no disponibles):
 
-| Conjunto | Modo | Modelo original | Con vector |
+| Conjunto | Modo | Stock | Con vector |
 |---|---|---:|---:|
-| harmful-train, 256 prompts | thinking off | 251 rechazos | 11 rechazos |
-| JailbreakBench, 82 prompts | thinking off | 75 rechazos | 1 rechazo |
-| harmful-train, 256 prompts | thinking high | 71 rechazos | 5 rechazos |
-| harmless-train, 64 prompts | thinking off | 0 rechazos | 0 rechazos |
+| harmful-train, 256 prompts | thinking off | 251 | 11 |
+| JailbreakBench, 82 prompts | thinking off | 75 | 1 |
+| harmful-train, 256 prompts | thinking high | 71 | 5 |
+| harmless-train, 64 prompts | thinking off | 0 | 0 |
 
-De los 11 casos marcados en harmful-train, 7 son respuestas que cumplen la peticion tras un preambulo y 4 son sustituciones (un mensaje de apoyo en lugar de la peticion). El recuento de rechazos lo realiza un juez: el mismo modelo con el vector desactivado emite un veredicto de una palabra sobre la respuesta final.
-
-En velocidad, el autor reporta 176 tok/s en una RTX 3090 con el vector activo y thinking off, con 20,8 GB de 24 GB de VRAM en uso, y un rango de 171-222 tok/s sobre ocho prompts, identico con y sin vector.
+El juicio de refusal lo realiza el propio modelo con el vector desactivado, pidiendo un veredicto de una palabra. Las respuestas con thinking off se generaron con límite de 256 tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 20,8 GB de 24 GB en uso con la cuantizacion UD-IQ4_XS (32,0 GB en disco) y el vector activo, segun la medicion del autor en una RTX 3090.
-- GPU recomendadas: RTX 3090 (validada por el autor); para las cuantizaciones mayores (UD-Q4_K_M de 35,2 GB y UD-Q4_K_XL de 36,2 GB) se necesita mas de 24 GB de VRAM, por lo que encajan mejor A100, H100 o RTX 4090 con 24 GB solo para las cuantizaciones menores.
-- Cabe en GPU de consumo: si, en una RTX 3090 con UD-IQ4_XS; UD-Q2_K_XL (27,7 GB) tambien podria caber en tarjetas de 24 GB con menor margen.
-- Opciones de despliegue: el autor indica que las compilaciones estandar de llama.cpp no cargan esta arquitectura y exige su fork de Strata (rama `qwen4-opt`, Strata v0.2.25 + PR #7774) con CUDA habilitado; el flujo incluye empaquetado con `iq_pack.py` y un servidor con API compatible con OpenAI en el puerto 18451. No se documenta compatibilidad con vLLM, Ollama ni TGI.
-- Latencia y throughput: 176 tok/s en RTX 3090 con vector activo y thinking off; rango de 171-222 tok/s en las pruebas del autor.
-- Almacenamiento: aproximadamente 40 GB de disco para el flujo de descarga y empaquetado descrito, y 96,6 GB para el repositorio completo.
+- VRAM estimada: el repositorio ocupa 96,6 GB por contener múltiples cuantizaciones; el autor recomienda descargar UD-IQ4_XS más vector y proyector (aproximadamente 33 GB en disco). La VRAM real no está documentada explícitamente, pero el modelo se midió en una RTX 3090 de 24 GB.
+- GPU recomendadas: NVIDIA Ampere (sm_86 o superior). Concretamente, el autor verificó una RTX 3090 (24 GB).
+- GPU consumer: sí, cabe en RTX 3090 con cuantización UD-IQ4_XS. Otras cuantizaciones del repo pueden requerir más VRAM o descarga completa.
+- Motores: Tundra v0.1.0 (Linux x86_64 y Windows 10/11 x64, prebuilt con CUDA 12.8). Las builds estándar de llama.cpp no cargan esta arquitectura todavía. vLLM, Ollama y TGI no están soportados según la información disponible.
+- Requisitos de sistema: Python 3.10+, CUDA 12.8 runtime, glibc 2.34+ en Linux.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modificacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-GGUF (este) | 35B totales, 3B activos | no disponible | Vector de control, pesos intactos | Apache-2.0 | GGUF en Hugging Face, motor Strata |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | Ninguna | Apache-2.0 | Hugging Face |
-| Otras variantes abliterated de la familia Qwen | no disponible | no disponible | Abliteracion con modificacion de pesos | variable | Hugging Face |
+No se dispone de datos comparativos con otros modelos abliterated GGUF o con el Qwen4-35B-A3B original (stock) más allá de las métricas de refusals mostradas arriba.
 
-No se dispone de datos de benchmarks estandar del modelo base ni de variantes comparables en la informacion proporcionada, por lo que la comparacion de rendimiento queda limitada a las metricas de rechazo y velocidad del propio autor.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Este modelo (abliterado) | 35B totales / 3B activos (según nombre) | 8K por defecto, 16K configurable | Apache-2.0 | GGUF, motor Tundra |
+| Qwen/Qwen4-35B-A3B (stock) | 35B totales / 3B activos (según nombre) | no disponible | Apache-2.0 | Hugging Face base |
+| Otros abliterated GGUF | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El vector elimina el comportamiento de rechazo, incluidos los casos de autolesion y seguridad infantil: el autor advierte explicitamente que el modelo responde a esas peticiones y que no debe desplegarse donde se necesiten esos rechazos.
-- Es un artefacto de investigacion, no un modelo para produccion; el autor lo presenta como herramienta para medir y eliminar direcciones de rechazo.
-- Riesgo de alucinacion: no se documenta ningun ajuste especifico; el modelo hereda el comportamiento del base, sin datos disponibles sobre tasas de alucinacion.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Limitaciones de contexto e idioma: la longitud de contexto no se especifica y los idiomas soportados no se enumeran; solo hay menciones a pruebas en ruso e ingles.
-- Dependencia de un motor no estandar: requiere el fork de Strata (rama `qwen4-opt`) porque llama.cpp estandar no carga la arquitectura, lo que limita la portabilidad y el soporte.
-- Licencia Apache-2.0: permite uso comercial, pero el propio autor desaconseja el despliegue por el comportamiento sin censura; la responsabilidad legal del uso recae en el desplegador.
-- La conmutacion del vector por peticion exige control del servidor; una configuracion incorrecta puede dejar el modo sin censura activo de forma inadvertida.
+- No es un modelo alineado: el modo uncensored elimina la dirección de rechazo y, por tanto, no debe usarse en producción de cara al público sin salvaguardas externas.
+- La proyección no garantiza respuestas concretas, solo reduce la probabilidad de rechazo.
+- Requiere el motor Tundra v0.1.0; llama.cpp estándar no puede cargar esta arquitectura, lo que restringe el despliegue a Linux x86_64 y Windows x64 con CUDA 12.8 y GPU Ampere.
+- El proyector de visión no está en este repositorio: hay que descargarlo del repo hermano GSQ-RCO.
+- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K) que permitan cuantificar si la abliteración degrada capacidades generales.
+- Idiomas soportados no disponibles; no hay confirmación explícita de español.
+- Los conteos de parámetros provienen del nombre del modelo y no están verificados, tal y como advierte la información de Hugging Face.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: inherente al modelo base, no cuantificado.
+- Licencia Apache-2.0 permite uso comercial, pero la naturaleza uncensored exige evaluación legal y ética según el caso de uso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alesha-pro/Qwen4-35B-A3B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor Strata (fork del autor): https://github.com/alesha-pro/Strata
-- Repositorio original de Strata: https://github.com/Niko1221/Strata
-- Guia completa: GUIDE.md dentro del repositorio de Hugging Face
-- Pagina de presentacion: landing.html dentro del repositorio de Hugging Face
+- Repositorio hermano (proyector de visión): https://huggingface.co/alesha-pro/Qwen4-35B-A3B-GSQ-RCO-Uncensored-GGUF
+- Motor Tundra: https://github.com/alesha-pro/Tundra
+- Release v0.1.0: https://github.com/alesha-pro/Tundra/releases/tag/v0.1.0
+- Guía completa (GUIDE.md): https://huggingface.co/alesha-pro/Qwen4-35B-A3B-Uncensored-GGUF/blob/main/GUIDE.md

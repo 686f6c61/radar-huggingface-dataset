@@ -2,97 +2,104 @@
 
 ## Resumen
 
-Gemma-4-E4B-PrismJQ-GGUF es la distribucion en formato GGUF del modelo flintglass/Gemma-4-E4B-PrismJQ, un ajuste fino de la familia Gemma 4 orientado especificamente a la generacion y transformacion de JSON mediante `jq`. Lo desarrolla Flintglass Labs, un laboratorio independiente, y su proposito es cubrir una tarea muy concreta: producir filtros `jq` correctos y ejecutables para transformaciones de documentos JSON en entornos de linea de comandos, DevOps y agentes de terminal. El modelo base declarado en los metadatos del Hub cuenta con 7.463.013.674 parametros, aunque la nomenclatura "E4B" sugiere una variante eficiente derivada de la arquitectura Gemma 4.
+Gemma-4-E4B-PrismJQ-GGUF es la version cuantizada en GGUF (Q4_K_M) del ajuste fino PrismJQ sobre google/gemma-4-e4b-it, publicado por el usuario flintglass. El modelo esta especializado en la generacion de filtros jq 1.7 para transformacion de JSON y pipelines declarativos, un nicho habitual en automatizacion DevOps, procesamiento de logs y clasificacion de manifiestos. El adaptador LoRA original (en PEFT) se convirtio a pesos GGUF para su despliegue en llama.cpp y Ollama.
 
-La relevancia de esta publicacion es doble. Por un lado, demuestra que un ajuste fino pequeno y focalizado puede multiplicar el rendimiento en una tarea de dominio estrecho: segun la model card, el modelo pasa del 9,40% al 59,20% en Pass@1 de ejecucion sobre el benchmark PrismJQ-Hard. Por otro, la disponibilidad de cuantizaciones GGUF Q4_K_M, Q5_K_M y Q8_0 permite ejecutar el modelo en local con llama.cpp, Ollama u otros runtimes compatibles, sin depender de infraestructura en la nube.
+El ajuste se realizo sobre el corpus sintetico flintglass/PrismJQ-Hard-Corpus (3.200 ejemplos de entrenamiento, 300 de validacion y 500 de test retenido), con verificacion automatica de cada filtro mediante jq-1.7.1 tanto sobre entradas visibles como sobre payloads adversariales ocultos (nulos, claves opcionales ausentes, arrays vacios, empates y IDs duplicados). Segun la ficha del autor, el modelo base solo obtenia un 0,60 % de Pass@1 en el test retenido, mientras que el ajustado alcanza el 20,00 %, con una tasa de ejecucion limpia del 79,2 % y una reduccion del 48,3 % en tokens de salida (de 551,5 a 285,1 de media).
 
-La licencia Apache-2.0 y el enfoque en un unico idioma (ingles) lo posicionan como una herramienta de infraestructura mas que como un asistente generalista: un componente especializado para pipelines que necesitan manipular JSON de forma programatica y verificable.
+Su relevancia practica reside en que, con un modelo de tamano compacto (4,5B efectivos), supera en esta tarea concreta a modelos mucho mayores como Gemma-4-31B-IT, Qwen3.6-35B-A3B, DeepSeek-V3.2 o GPT-OSS-120B en el benchmark declarado por el autor. La distribucion se ofrece bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 4, variante E4B); no se detalla la configuracion exacta en la informacion disponible |
-| Parametros totales | 7.463.013.674 (metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (4,94 GB), Q5_K_M (5,33 GB), Q8_0 (7,43 GB); evaluacion de referencia en BF16 |
-| Idiomas soportados | ingles |
+| Arquitectura | Transformer (derivada de google/gemma-4-e4b-it); el adaptador PrismJQ se publica como LoRA PEFT y se empaqueta en GGUF |
+| Parametros totales | 7.463.013.674 (pesos completos segun metadatos del Hub; la ficha indica 4,5B efectivos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (unica publicada; fichero Gemma-4-E4B-PrismJQ-Q4_K_M.gguf de 4,94 GB) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (para llama.cpp, Ollama y runtimes compatibles) |
+| Formato de pesos | GGUF (llama.cpp / Ollama); el adaptador original esta en PEFT LoRA |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de la familia Gemma 4 en su variante E4B y se distribuye como un ajuste fino de flintglass sobre el checkpoint base. La model card no detalla la arquitectura interna (numero de capas, dimension del modelo, tipo de atencion ni ventana de contexto), por lo que esos datos deben considerarse no disponibles a partir de la informacion proporcionada. El ajuste se realizo mediante LoRA, segun se desprende de la nota de evaluacion, que indica que las metricas se midieron sobre el modelo BF16 fusionado (merged BF16 / LoRA model).
+La arquitectura subyacente corresponde al modelo base google/gemma-4-e4b-it, un transformer de la familia Gemma 4; sobre el se aplico un ajuste fino LoRA (adaptador PEFT publicado por separado como flintglass/Gemma-4-E4B-PrismJQ, Wave 55). El resultado se exporto a GGUF en cuantizacion Q4_K_M para su uso directo con llama.cpp y Ollama. La model card no detalla hiperparametros de entrenamiento, composicion exacta del dataset ni tecnicas de RLHF o DPO.
 
-El entrenamiento se apoya en el dataset flintglass/PrismJQ-Hard-Corpus, disenado para tareas de transformacion JSON con `jq`. La model card no especifica el numero de tokens de entrenamiento, la composicion exacta del corpus ni si se aplicaron fases de RLHF o DPO. La innovacion principal no es arquitectonica sino de especializacion: el ajuste concentra la capacidad del modelo en generar filtros `jq` sintacticamente validos y semanticamente correctos, reduciendo ademas la longitud media de las respuestas un 25,2% (de 114,4 a 85,6 tokens), lo que abarata la inferencia en produccion.
+El dato de entrenamiento si esta documentado: flintglass/PrismJQ-Hard-Corpus, con 3.200 ejemplos de entrenamiento, 300 de validacion y 500 de hard_test. Los datos son sinteticos, generados con google/gemma-4-26b-a4b-it y validados en vivo con jq 1.7.1. Cada filtro se evalua tanto sobre la entrada JSON visible como sobre un payload oculto adversarial (valores nulos, claves opcionales ausentes, arrays vacios, empates y IDs duplicados). La seleccion de checkpoint es estricta y solo con validacion, con best_epoch=2. En el test retenido se reporta Pass@1 del 20,00 % frente al 0,60 % del base identico, tasa de ejecucion limpia del 79,2 % (desde 6,0 %) y 285,1 tokens de salida medios frente a 551,5.
 
 ## Capacidades
 
-- Generacion de filtros `jq` para transformaciones de documentos JSON: seleccion, filtrado, mapeo, agrupacion y reestructuracion de datos.
-- Ejecucion correcta de pipelines `jq` en tareas de dificultad alta, con una tasa de validez sintactica del 89,40% segun la model card.
-- Generacion de texto conversacional en ingles, heredada del modelo base Gemma 4.
-- Integracion en flujos de linea de comandos y agentes de terminal (tags `cli`, `devops`).
-- Compatibilidad con llama.cpp y Ollama mediante formato GGUF.
-- Soporte de endpoints compatibles (tag `endpoints_compatible` en el Hub).
-- No se documentan capacidades de vision, audio, tool calling estructurado ni modo de razonamiento explicito en la informacion disponible.
+- Generacion de filtros jq 1.7 para transformar JSON: seleccion, agrupacion, ordenacion, agregacion y reestructuracion de documentos.
+- Generacion de pipelines jq de un solo filtro sobre JSON visible y sobre payloads con casos limite (nulos, claves ausentes, arrays vacios, duplicados).
+- Modo conversacional segun los tags del Hub.
+- Compatibilidad con endpoints y despliegue en llama.cpp y Ollama.
+- Uso orientado a DevOps, CLI y automatizacion de procesamiento de JSON.
+- Capacidad multilingue: solo ingles en los metadatos.
+- Sin soporte documentado de tool calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Transformacion de JSON en pipelines de CI/CD: el modelo genera filtros `jq` que se aplican sobre artefactos de build, manifiestos de despliegue o salidas de herramientas, reduciendo el tiempo de escritura manual de expresiones complejas.
-- Procesamiento de respuestas de API en scripts de automatizacion: dado un JSON de entrada y un esquema de salida deseado, el modelo produce el filtro `jq` intermedio, lo que simplifica la integracion en shell scripts y herramientas de orquestacion.
-- Asistentes de terminal para DevOps: integrado en un agente CLI, el modelo traduce instrucciones en lenguaje natural ("extrae todos los pods con estado distinto de Running") a filtros `jq` ejecutables sobre la salida de `kubectl`.
-- Limpieza y normalizacion de logs estructurados: el modelo genera expresiones para aplanar, renombrar claves o filtrar eventos en ficheros JSONL de gran volumen.
-- Educacion y documentacion tecnica: sirve para generar ejemplos de filtros `jq` comentados y verificables, utiles en manuales internos o cursos de ingenieria de datos.
-- Extraccion de campos en pipelines ETL ligeros: en entornos donde no se justifica un motor de procesamiento completo, el modelo produce el filtro `jq` que un script aplica sobre cada registro.
-- Prototipado rapido de transformaciones ad hoc: para analistas que trabajan con `jq` de forma esporadica, el modelo reduce la curva de aprendizaje al generar expresiones correctas a partir de una descripcion en lenguaje natural.
+- Automatizacion de tuberias DevOps: el modelo puede escribir filtros jq para agrupar y contar contenedores o pods a partir de la salida JSON de kubectl, idoneo por su enfoque en jq 1.7 y su verificacion con jq-1.7.1.
+- Procesamiento de logs estructurados: extraccion y normalizacion de campos en NDJSON de una linea por registro, tarea para la que el modelo fue entrenado (aunque no se evaluan NDJSON en streaming `--stream`).
+- Enriquecimiento de manifiestos y configuracion: reescritura de ficheros JSON de configuracion (Kubernetes, Terraform, CI) usando filtros reproducibles en lugar de scripts ad hoc.
+- Asistentes de CLI para equipos de plataforma: generacion de filtros jq bajo demanda en la terminal, donde el modelo compacto y cuantizado a Q4_K_M cabe en portatiles y entornos sin GPU dedicada.
+- Tests de regresion de transformaciones JSON: produccion de filtros candidatos para validar con jq en un pipeline de CI antes de aplicarlos a datos reales.
+- Prototipado de ETL ligero: limpieza y agregacion de respuestas de APIs JSON sin introducir dependencias de Python o Spark, mediante jq en el propio pipeline.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el benchmark PrismJQ-Hard (500 tareas, 1.500 ejecuciones JSON, evaluacion en BF16):
+Resultados declarados por el autor en hard_test (n=500), con el mismo protocolo para todos los modelos:
 
-| Modelo | All-3 Exec Pass@1 | Sample Exact | Tasa de `jq` valido | Tokens medios |
-|---|---:|---:|---:|---:|
-| Gemma-4-E4B-PrismJQ (BF16) | 59,20% (+49,80 pts) | 65,80% | 89,40% | 85,6 (-25,2%) |
-| google/gemma-4-e4b-it (base sin ajustar) | 9,40% | 11,00% | 23,00% | 114,4 |
+| Modelo | All-JQ Pass@1 | Exec Rate | Visible Pass | Hidden Pass | Avg Tokens |
+|---|---:|---:|---:|---:|---:|
+| flintglass/Gemma-4-E4B-PrismJQ (4,5B efectivos) | 20,00 % | 79,2 % | 33,0 % | 20,0 % | 285,1 |
+| Qwen3.8-27B (qwen/qwen3.5-27b) | 13,20 % | 66,8 % | 28,0 % | 13,2 % | 401,3 |
+| DeepSeek-V3.2 | 11,80 % | 50,6 % | 21,6 % | 11,8 % | 226,4 |
+| Qwen3.6-35B-A3B | 11,60 % | 57,4 % | 21,8 % | 11,6 % | 465,2 |
+| Gemma-4-31B-IT | 11,40 % | 50,8 % | 22,6 % | 11,4 % | 324,7 |
+| GPT-OSS-120B | 7,00 % | 26,2 % | 15,4 % | 7,0 % | 1795,9 |
+| Base identico google/gemma-4-e4b-it | 0,60 % | 6,0 % | 1,4 % | 0,6 % | 551,5 |
 
-La model card advierte que las metricas se midieron sobre el modelo BF16 fusionado y que las cuantizaciones GGUF solo se probaron con `llama-cli` (smoke test), sin evaluacion cuantitativa publicada. No se han publicado resultados en benchmarks generales como MMLU, HumanEval o GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores corresponden exclusivamente al benchmark especifico de transformaciones jq de un solo filtro definido por el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB para Q4_K_M, 6-7 GB para Q5_K_M y 8-9 GB para Q8_0, considerando pesos mas overhead de contexto.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, A100 y H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: si, en cualquier GPU con 8 GB o mas para Q4_K_M y Q5_K_M; Q8_0 requiere al menos 10-12 GB para operar con contexto comodo.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama, y cualquier runtime compatible con GGUF (koboldcpp, LM Studio, Jan). No se documenta soporte especifico de vLLM o TGI para esta cuantizacion.
-- Latencia y throughput: no disponibles en la informacion proporcionada; la reduccion del 25,2% en tokens de salida respecto al base sugiere un ahorro proporcional en tiempo de generacion a igual hardware.
+- El fichero GGUF Q4_K_M ocupa 4,94 GB en disco; la VRAM necesaria para inferencia debe contemplar el tamano de pesos mas la cache KV, cuyo calculo no se detalla en la informacion disponible.
+- Con 4,94 GB de pesos cuantizados, el modelo cabe en GPU de consumo con 8 GB o mas de VRAM, siempre que la ventana de contexto configurada no incremente la cache KV por encima del margen libre; en una RTX 4090 (24 GB) el margen es amplio, en GPUs de 8 a 12 GB puede ajustarse reduciendo el contexto.
+- GPU profesionales recomendadas: A100, H100 y similares si se necesita un throughput alto en servicios; para uso interactivo es suficiente una GPU de consumo o incluso CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp (llama-cli/llama-server) y Ollama (ollama run hf.co/flintglass/Gemma-4-E4B-PrismJQ-GGUF:Q4_K_M); vLLM y TGI no estan verificados en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El autor reporta una reduccion del 48,3 % en tokens de salida medios (285,1 frente a 551,5 del base) en el benchmark, lo que implica una generacion mas corta en esta tarea.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tamano efectivo | Contexto | All-JQ Pass@1 | Ejecucion limpia | Licencia |
 |---|---|---|---|---|---|
-| Gemma-4-E4B-PrismJQ-GGUF | 7,46 B | no disponible | Generacion de `jq` / JSON | Apache-2.0 | GGUF en HF |
-| google/gemma-4-e4b-it | 7,46 B (aprox.) | no disponible | Asistente generalista | Gemma Terms (no verificada en la informacion) | Pesos originales en HF |
-| Modelos generalistas tipo Llama 3.1 8B Instruct | 8 B | 128 K (segun documentacion publica del modelo) | Asistente generalista | Llama Community License | Multiples formatos |
+| flintglass/Gemma-4-E4B-PrismJQ-GGUF | 4,5B (7,46B en pesos) | no disponible | 20,00 % | 79,2 % | Apache-2.0 |
+| Qwen3.8-27B | 27B | no disponible | 13,20 % | 66,8 % | no disponible |
+| DeepSeek-V3.2 | MoE desconocido | no disponible | 11,80 % | 50,6 % | no disponible |
+| Qwen3.6-35B-A3B | 35B totales / A3B activos | no disponible | 11,60 % | 57,4 % | no disponible |
+| Gemma-4-31B-IT | 31B | no disponible | 11,40 % | 50,8 % | no disponible |
+| GPT-OSS-120B | 120B | no disponible | 7,00 % | 26,2 % | no disponible |
 
-La comparacion directa con alternativas especializadas en `jq` no esta disponible: no se han identificado en la informacion proporcionada otros modelos ajustados especificamente para esta tarea. Frente al base sin ajustar, la mejora medida en PrismJQ-Hard es de 49,80 puntos en Pass@1, lo que constituye la referencia mas solida para evaluar la utilidad del ajuste.
+La comparativa se limita al benchmark declarado por el autor; no se dispone de datos de contexto, licencias ni rendimiento general para los modelos de referencia.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado exclusivamente en ingles; las instrucciones en castellano pueden degradar la calidad de los filtros generados.
-- Aunque la tasa de `jq` valido es del 89,40%, un 10,6% de las salidas no son sintacticamente ejecutables: cualquier integracion en produccion debe validar el filtro antes de aplicarlo.
-- El Pass@1 de ejecucion correcta es del 59,20%, por lo que aproximadamente 4 de cada 10 tareas no se resuelven correctamente en el primer intento; se recomienda disenar reintentos o validacion con el esquema de salida.
-- Las metricas se midieron en BF16; el rendimiento de las cuantizaciones GGUF no se ha evaluado cuantitativamente, solo con smoke tests.
-- No se documentan sesgos especificos, pero al derivar de un modelo generalista puede heredar sesgos del corpus original de Gemma 4.
-- Riesgo de alucinacion en la construccion de filtros: el modelo puede generar expresiones plausibles pero semanticamente incorrectas que se ejecutan sin error y producen resultados erroneos.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Gemma 4 de Google, ya que las licencias de los modelos derivados pueden estar sujetas a los terminos del modelo original.
-- No se especifica la longitud de contexto soportada, lo que limita la planificacion de casos con documentos JSON de gran tamano.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria independiente.
+- Especializacion estrecha: el rendimiento solo esta documentado para transformaciones JSON de un filtro jq; tareas generales de texto, codigo o razonamiento no estan evaluadas y probablemente se degradan respecto al base.
+- Fuera de distribucion de evaluacion: el streaming `--stream` de NDJSON de varios GB y los modulos externos de jq no fueron medidos.
+- Dependencia del corpus sintetico: el entrenamiento usa datos generados por modelo (gemma-4-26b-a4b-it) y verificados con jq-1.7.1; sesgos propios del generador pueden trasladarse a los filtros.
+- Riesgo de alucinacion: en jq, un filtro sintacticamente valido pero semanticamente incorrecto puede ejecutarse sin error y devolver datos incorrectos; conviene validar el resultado con jq en produccion, no solo la ejecucion.
+- Idiomas: solo ingles en los metadatos del Hub, por lo que peticiones en castellano pueden degradar la precision.
+- Licencia Apache-2.0: permite uso comercial y modificaciones, pero la model card no detalla obligaciones adicionales ni la licencia del modelo base mas alla de la declarada.
+- Seleccion de checkpoint: el autor indica seleccion estricta solo por validacion con best_epoch=2; no hay detalle de hiperparametros, semillas ni replicabilidad.
+- Datos incompletos: la longitud de contexto, los parametros activos y la arquitectura interna no estan publicados en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flintglass/Gemma-4-E4B-PrismJQ-GGUF
-- Modelo base: https://huggingface.co/flintglass/Gemma-4-E4B-PrismJQ
+- Adaptador LoRA PEFT original: https://huggingface.co/flintglass/Gemma-4-E4B-PrismJQ
+- Modelo base: https://huggingface.co/google/gemma-4-e4b-it
 - Dataset de entrenamiento: https://huggingface.co/datasets/flintglass/PrismJQ-Hard-Corpus
-- Modelo original de Google (referencia): https://huggingface.co/google/gemma-4-e4b-it
-- llama.cpp: https://github.com/ggerganov/llama.cpp
+- Repositorio de jq 1.7 (verificador citado en la model card): https://jqlang.github.io/jq/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
 - Ollama: https://ollama.com

@@ -2,86 +2,90 @@
 
 ## Resumen
 
-Baral AI 1.0 LoRA es un ajuste fino (fine-tuning) del modelo Qwen2.5-3B-Instruct en su variante cuantizada a 4 bits, publicado por el usuario shimulbaral en Hugging Face. Se trata de un adaptador LoRA entrenado con Unsloth y TRL sobre la librería de transformers, lo que reduce de forma significativa los requisitos de memoria durante el entrenamiento y permite afinar modelos de 3.000 millones de parámetros en hardware de consumo.
+Baral AI (baral-ai-1.0-lora) es un adaptador LoRA para generacion de texto desarrollado por Shimul Baral, afinado sobre el modelo base unsloth/Qwen2.5-3B-Instruct-bnb-4bit. Su proposito es actuar como asistente conversacional orientado al bengali, cubriendo dialectos regionales, banglish (bengali escrito con alfabeto latino), gramatica y poesia bengali. El adaptador se publica en formato safetensors y es compatible con text-generation-inference.
 
-El modelo hereda la arquitectura Qwen2 de la familia Qwen2.5, un transformer decoder-only con 3B parámetros y una ventana de contexto de 32.768 tokens (según las especificaciones oficiales de Qwen2.5-3B-Instruct). El ajuste está orientado al idioma inglés y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integración en pipelines de generación de texto.
+El modelo hereda la arquitectura Qwen2 del modelo base, con 3.000 millones de parametros, y se ha entrenado mediante las librerias Unsloth y TRL sobre una version cuantizada en 4 bits del modelo base. La licencia declarada es Apache 2.0, lo que facilita su reutilizacion comercial. Su relevancia radica en que cubre un nicho poco atendido en modelos abiertos de pequeno tamano (3000M de parametros) como es la conversacion natural en bengali y sus variantes escritas online.
 
-Su relevancia radica en que ejemplifica el flujo actual de personalización low-cost: partir de un modelo base cuantizado a 4 bits (bnb-4bit), aplicar LoRA con Unsloth y publicar el resultado como un repositorio ligero de 0,1 GB, compatible con text-generation-inference y endpoints de Hugging Face. No obstante, el repositorio no incluye información sobre el dataset de entrenamiento, los hiperparámetros ni evaluaciones, por lo que su calidad real debe verificarse antes de usarlo en producción.
+Dado que el repositorio ocupa 0,6 GB y la model card no incluye resultados de evaluacion, el modelo debe considerarse un proyecto experimental o comunitario, con una adopcion practicamente nula hasta la fecha (0 descargas y 1 like en el momento de la consulta).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), ajuste LoRA sobre Qwen2.5-3B-Instruct-bnb-4bit |
-| Parametros totales | 3.000 millones (modelo base Qwen2.5-3B-Instruct) |
+| Arquitectura | Transformer Qwen2 (adaptador LoRA sobre Qwen2.5-3B-Instruct) |
+| Parametros totales | 3000 millones (modelo base); tamano del adaptador no disponible |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5-3B) |
-| Tipos de cuantizacion | Base en 4 bits (bnb-4bit); el adaptador LoRA se distribuye en safetensors |
-| Idiomas soportados | Inglés (según la model card); el modelo base Qwen2.5 soporta multilingual |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Modelo base entrenado en 4 bits (bnb-4bit); el adaptador es safetensors |
+| Idiomas soportados | Bengali (bn) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador LoRA, repo de 0,1 GB) |
+| Formato de pesos | Safetensors (adaptador LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen2.5-3B-Instruct, un transformer decoder-only con mecanismos de atención estándar, RoPE y normalización RMSNorm, propia de la familia Qwen2. Sobre esa base se aplica un adaptador LoRA entrenado con Unsloth (que acelera el fine-tuning mediante kernels optimizados y menores requisitos de memoria) y TRL (Transformer Reinforcement Learning), la librería de Hugging Face para ajuste supervisado y alineamiento.
+El modelo es un adaptador LoRA entrenado sobre unsloth/Qwen2.5-3B-Instruct-bnb-4bit, una version del Qwen2.5-3B-Instruct cuantizada en 4 bits mediante bitsandbytes. La arquitectura subyacente es un transformer Qwen2 con atencion por ventanas y RoPE, propio de la familia Qwen2.5. El adaptador modifica los pesos del modelo base para especializarlo en conversacion bengali, sin cambiar la arquitectura ni el tamano de la red.
 
-Los detalles concretos del entrenamiento —número de pasos, dataset, composición, uso de RLHF o DPO, hiperparámetros de LoRA (rango, alpha, módulos objetivo)— no están disponibles en la información proporcionada. La model card únicamente indica que el modelo fue entrenado "2x faster with Unsloth" y que parte de unsloth/Qwen2.5-3B-Instruct-bnb-4bit. No se documentan innovaciones técnicas adicionales más allá del uso de LoRA con cuantización 4-bit.
+Segun la model card, el entrenamiento se realizo con Unsloth y TRL, lo que segun el autor permitio un entrenamiento aproximadamente dos veces mas rapido. No se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de ajuste por preferencias (RLHF o DPO). La model card no describe innovaciones tecnicas adicionales mas alla del propio procedimiento de afinado LoRA.
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada de Qwen2.5-3B-Instruct.
-- Razonamiento básico y respuesta a instrucciones (modelo base tipo instruct).
-- Generación de código y matemáticas a nivel de un modelo de 3B (capacidades del base).
-- Soporte de conversaciones multi-turno dentro de la ventana de contexto del base.
-- Compatibilidad con text-generation-inference y endpoints de Hugging Face.
-- Capacidades específicas del ajuste (dominio, estilo, tarea concreta) no documentadas en la model card.
-- Tool calling y function calling: no documentado explícitamente para este ajuste; el base Qwen2.5-3B-Instruct sí lo soporta.
+- Generacion de texto conversacional en bengali e ingles.
+- Comprension de dialectos regionales del bengali, segun la model card.
+- Manejo de banglish (bengali en caracteres latinos) para conversacion informal.
+- Ayuda con gramatica y estructura gramatical del bengali.
+- Creacion y discusion de poesia bengali.
+- Capacidad de razonamiento, codigo y matematicas heredada del modelo base Qwen2.5, aunque no se documenta de forma especifica en la model card.
+- Soporte de tool calling y agentes: no documentado en la informacion disponible.
+- Modo de razonamiento explicito (thinking mode), vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Prototipado rápido de asistentes conversacionales en inglés: el modelo puede desplegarse con text-generation-inference o mediante la API de Hugging Face para validar ideas de producto antes de invertir en un modelo mayor.
-- Fine-tuning continuado: al ser un adaptador LoRA sobre una base de 3B, sirve como punto de partida para ajustes específicos en GPUs de consumo (por ejemplo, RTX 4090) con Unsloth, reduciendo coste frente a entrenar un modelo completo.
-- Clasificación y extracción de información ligera: tareas de resumen, extracción de entidades o reescritura de textos breves en inglés donde no se requiere un modelo de mayor tamaño.
-- Generación de código en entornos educativos o de bajo presupuesto: el modelo base Qwen2.5-3B-Instruct tiene capacidades de programación razonables para snippets y explicaciones, útiles en herramientas de apoyo a estudiantes.
-- Investigación sobre técnicas de personalización: el repositorio sirve como ejemplo reproducible del flujo Unsloth + TRL + LoRA con cuantización 4-bit, útil para estudiar metodologías de ajuste eficiente.
-- Evaluación comparativa de adaptadores LoRA: al ser un repo pequeño (0,1 GB), es fácil de integrar en pipelines de evaluación de calidad de adaptadores frente al modelo base.
+- Asistente conversacional en bengali: el adaptador puede atender conversaciones multi-turno en bengali estandar, aprovechando la ventana de contexto del Qwen2.5-3B base (no documentada en el repositorio).
+- Atencion al usuario para hablantes de bengali: el modelo reconoce variantes regionales y banglish, util en chats de soporte donde el usuario mezcla alfabetos.
+- Correccion y ensenanza de gramatica bengali: se puede integrar en una aplicacion educativa para revisar frases, explicar casos y proponer reformulaciones.
+- Generacion de poesia y contenido cultural: la model card destaca la poetica bengali como una capacidad entrenada, aplicable a agentes de escritura creativa.
+- Normalizacion de banglish a bengali formal: util para pipelines de preprocesado linguistico que convierten texto informal en escritura estandar.
+- Despliegue ligero en entornos con recursos reducidos: al ser un adaptador LoRA sobre un modelo de 3000M, puede combinarse con el modelo base cuantizado para inferencia en GPU de gama media.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador LoRA requiere fusionarse con el modelo base para su uso en inferencia. Con la base en 4-bit (bnb-4bit), la huella aproximada es de 2 a 3 GB de VRAM; en fp16 el modelo base de 3B ocupa unos 6 GB.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para inferencia en cuantización 4-bit; RTX 3060, RTX 4060, RTX 4090, A10, L4 o superiores.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM, especialmente con cuantización 4-bit.
-- Opciones de despliegue: transformers, text-generation-inference (TGI), vLLM, llama.cpp (si se convierte a GGUF), Ollama (previa conversión), endpoints de Hugging Face (etiqueta endpoints_compatible).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el modelo base Qwen2.5-3B en 4 bits requiere aproximadamente 2-3 GB de VRAM para inferencia; la cuantizacion completa a 8 o 16 bits no esta documentada para el adaptador.
+- GPU recomendadas: una GPU consumer con 6-8 GB de VRAM deberia ser suficiente para el modelo base en 4 bits. Tarjetas como RTX 3060, RTX 4070 o superiores pueden ejecutarlo con holgura. Para cuantizacion completa a FP16 se recomiendan GPUs con 8-12 GB (RTX 4080, L4, A10G).
+- Cabe en GPU consumer: si, al menos en cuantizacion 4 bits.
+- Opciones de despliegue: compatible con transformers y text-generation-inference segun las etiquetas del repositorio. Tambien puede usarse con llama.cpp u Ollama si se mergea el adaptador con el modelo base y se exporta a GGUF, aunque este flujo no esta documentado oficialmente.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| shimulbaral/baral-ai-1.0-lora | 3B (base Qwen2.5-3B) | 32.768 tokens (heredado) | Apache 2.0 | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| Qwen/Qwen2.5-3B-Instruct | 3B | 32.768 tokens | Apache 2.0 | Hugging Face, ampliamente usado |
-| unsloth/Qwen2.5-3B-Instruct-bnb-4bit | 3B | 32.768 tokens | Apache 2.0 | Hugging Face, base de este ajuste |
-| Llama 3.2 3B Instruct | 3B | 128.000 tokens | Llama 3.2 Community License | Hugging Face, uso comercial sujeto a licencia |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| baral-ai-1.0-lora | 3000M (base) | No disponible | bn, en | Apache 2.0 | Hugging Face |
+| Qwen2.5-3B-Instruct | 3000M | 32768 tokens (segun model card oficial, no en la informacion proporcionada) | multiidioma | Apache 2.0 | Hugging Face |
+| Gemma 2 2B | 2000M | 8192 tokens (segun model card oficial, no en la informacion proporcionada) | multiidioma | Gemma License | Hugging Face |
+| Llama 3.2 3B Instruct | 3000M | 128000 tokens (segun model card oficial, no en la informacion proporcionada) | multiidioma | Llama 3.2 License | Hugging Face |
 
-El modelo se diferencia de las alternativas únicamente por el adaptador LoRA específico; no hay datos públicos que permitan afirmar mejoras de rendimiento frente al base.
+Nota: los datos de contexto de los modelos comparables no provienen de la informacion proporcionada en esta consulta y se incluyen solo como referencia de categoria.
 
 ## Limitaciones y advertencias
 
-- No se documenta el dataset de entrenamiento ni la tarea objetivo del ajuste, por lo que el comportamiento real puede diferir del modelo base.
-- Riesgo de alucinación propio de un modelo de 3B; no hay evaluaciones publicadas que lo mitiguen.
-- El idioma declarado es inglés; el rendimiento en castellano no está garantizado aunque el base Qwen2.5 sea multilingüe.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar que el modelo base y el proceso de cuantización cumplen con las condiciones del ecosistema (Qwen2.5 es Apache 2.0, por lo que no hay conflicto aparente).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validación comunitaria.
-- Para usar el adaptador LoRA es necesario fusionarlo con el modelo base; la model card no detalla el procedimiento ni los módulos objetivo.
-- No hay información sobre sesgos, seguridad ni filtros de contenido.
+- No hay datos de benchmarks ni de evaluacion cualitativa en la informacion proporcionada; el rendimiento real es desconocido.
+- El repositorio registra 0 descargas y 1 like, lo que indica que el modelo no ha sido ampliamente validado por la comunidad.
+- La model card no documenta el dataset de entrenamiento, por lo que no se puede evaluar el riesgo de sesgos ni de contaminacion de datos.
+- Riesgo de alucinacion: no documentado; al tratarse de un ajuste sobre un modelo base de 3000M es esperable un riesgo relevante, aunque no verificable sin evaluacion.
+- La model card declara que el modelo esta orientado al bengali, pero las etiquetas de idioma del repositorio solo incluyen "en"; hay una posible inconsistencia que conviene verificar antes de usarlo en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el adaptador no incluye el modelo base; el usuario debe descargar y respetar la licencia del Qwen2.5-3B-Instruct (tambien Apache 2.0).
+- El adaptador esta disenado para cargarse sobre el modelo base en 4 bits; intentar cargarlo sobre otra cuantizacion puede degradar su rendimiento.
+- No se documentan capacidades de tool calling, agentes ni seguimiento de instrucciones complejas; no deben asumirse en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/shimulbaral/baral-ai-1.0-lora
+- Modelo en Hugging Face: https://huggingface.co/shimulbaral/baral-ai-1.0-lora
+- Web oficial del proyecto: https://baral-ai-pink.vercel.app
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-3B-Instruct-bnb-4bit
+- Repositorio de Qwen2.5-3B-Instruct: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
 - Unsloth: https://github.com/unslothai/unsloth
 - TRL: https://github.com/huggingface/trl

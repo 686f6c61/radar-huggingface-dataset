@@ -2,99 +2,85 @@
 
 ## Resumen
 
-birefnet-lite-fp16 es una conversión a float16 de los pesos de BiRefNet_lite, un modelo de segmentación dicotómica de imágenes de alta resolución (DIS) y matting desarrollado por ZhengPeng y colaboradores y publicado en el artículo "Bilateral Reference for High-Resolution Dichotomous Image Segmentation" (CAAI AIR 2024). No se trata de un modelo nuevo ni reentrenado: es exactamente el mismo conjunto de pesos que el original en float32, redondeado a media precisión para reducir a la mitad el espacio en disco y, presumiblemente, el uso de memoria en inferencia. La conversión la firma fastforks, un proyecto de herramientas de carga de pesos que no tiene relación con los autores originales.
+birefnet-lite-fp16 es una conversión a float16 del modelo BiRefNet_lite, una red de segmentación dicotómica de alta resolución (DIS, dichotomous image segmentation) y matting desarrollada por ZhengPeng7 y colaboradores. El modelo original se publicó junto al artículo "Bilateral Reference for High-Resolution Dichotomous Image Segmentation" (CAAI AIR 2024) y esta variante ha sido generada por el proyecto fastforks sin reentrenamiento, reduciendo el peso de 177,6 MB a 119,9 MB.
 
-El modelo resuelve la tarea de separar un objeto saliente del fondo con un canal alfa de alta calidad, es decir, genera una máscara de matting (alpha matte) a partir de una imagen RGB. Su relevancia práctica está en el tamaño: con 89,2 MB en float16 (frente a 177,6 MB del original), es un candidato ligero para pipelines de recorte, edición fotográfica, generación de assets o preprocesado en producción donde el presupuesto de memoria y almacenamiento importa.
+La relevancia de esta ficha radica en que ofrece una versión cuantizada a media precisión (fp16) del modelo base, pensada para inferencia en GPU con menor huella de memoria y mayor velocidad, manteniendo la fidelidad numérica del original en las capas críticas. No es un modelo de lenguaje: es un modelo de visión por computador especializado en separar objetos salientes del fondo y en matting de alta resolución.
 
-La arquitectura subyacente es BiRefNet, una red con backbone Swin Transformer de variante ligera (Swin-T) y módulos de referencia bilateral para combinar información de alto y bajo nivel. La model card no detalla el número de parámetros ni la longitud de contexto (no aplica, al ser un modelo de visión), y la información disponible se limita a la conversión de pesos y su verificación numérica.
+El modelo se distribuye bajo licencia MIT, con 77 descargas registradas y sin likes en el momento de la consulta. El repositorio ocupa 0,2 GB y contiene un único archivo safetensors de 119,9 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BiRefNet (backbone Swin Transformer ligero, Swin-T) con módulos de referencia bilateral |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen) |
-| Tipos de cuantizacion | float16 (esta versión); el original está en float32 |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Arquitectura | Red de segmentación con backbone Swin-T y módulo de referencia bilateral (BiRefNet) |
+| Parametros totales | no disponible (el repositorio no declara el recuento de parámetros) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantizacion | float16 (conversión desde float32; 64 de 531 tensores flotantes convertidos) |
+| Idiomas soportados | no aplica (modelo de visión) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`birefnet_lite-fp16.safetensors`, 89,2 MB) |
+| Formato de pesos | safetensors (float16, 119,9 MB; original float32 de 177,6 MB) |
 
 ## Arquitectura y entrenamiento
 
-BiRefNet es una red de segmentación diseñada para la tarea de segmentación dicotómica de imágenes de alta resolución (DIS), en la que se separa un objeto saliente del fondo con bordes finos. Emplea un backbone Swin Transformer en su variante ligera (Swin-T) y añade módulos de referencia bilateral que combinan características de alto nivel (semántica) con características de bajo nivel (detalle espacial) para refinar la máscara. El resultado es un canal alfa (alpha matte) por píxel.
+BiRefNet_lite emplea un backbone Swin-T preentrenado en ImageNet (licencia MIT) y un módulo de referencia bilateral que combina información de alto y bajo nivel para mejorar la delimitación de bordes en segmentación dicotómica. El modelo está diseñado para producir máscaras de segmentación y matting de alta resolución, separando objetos salientes del fondo con precisión en los contornos.
 
-El modelo original se entrenó con conjuntos de datos de objeto saliente y matting de estilo DIS5K / HRSOD, según indica la model card, y el backbone Swin-T se preentrenó en ImageNet. No hay información sobre el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables en este tipo de modelo). La conversión a float16 realizada por fastforks no incluye reentrenamiento: cada valor float16 es el redondeo del float32 original. De los 531 tensores en coma flotante, 158 son float16 y el resto se mantienen en float32: 98 por nombre (estadísticas de normalización, embeddings de posición y de tokens) y 275 tensores de dimensión 0 o 1 (sesgos, afines de normalización, escalas). Los nombres de claves, las formas y los tensores enteros no cambian. La conversión es determinista y se realizó con el script `convert_fp16.py` del repositorio de fastforks.
+La conversión a float16 realizada por fastforks no implica reentrenamiento: se redondean 64 de los 531 tensores flotantes a media precisión, mientras que las estadísticas de normalización, embeddings de posición/token, tensores 0-d y 1-d, y las matrices que float16 alteraría de forma notable (valores absolutos mayores que 65504 o error relativo superior a 1e-3) permanecen en float32. También se mantienen en float32 los tensores bajo `decoder.`, `squeeze_module.0.conv_in.`, `squeeze_module.0.conv_out.`, `squeeze_module.0.dec_att.conv1.` y `squeeze_module.0.dec_att.global_avg_pool.`, que fastforks calcula en float32 durante la carga. Los nombres de clave, formas y tensores enteros no cambian.
+
+El entrenamiento original se realizó sobre conjuntos de datos de objetos salientes y matting de estilo DIS5K / HRSOD, según la información del repositorio. No se detallan en la información disponible el número de tokens ni la composición completa del dataset, ni si hubo etapas de RLHF o DPO (no aplica en un modelo de visión).
 
 ## Capacidades
 
-- Segmentación dicotómica de imágenes de alta resolución: genera una máscara alfa que separa el objeto saliente del fondo.
-- Matting de bordes finos: produce un canal alfa continuo, útil para recortes con detalle en pelo, bordes suaves o transparencias.
-- Procesamiento de imagen RGB de entrada y salida de máscara por píxel.
-- No soporta tool calling ni function calling (no es un modelo de lenguaje).
-- No soporta razonamiento multi-paso ni agentes.
-- No tiene capacidades multilingües (no procesa texto).
-- No dispone de modo thinking, visión general, audio ni otras capacidades multimodales más allá de la imagen de entrada.
-- Compatible con la ruta de carga de fastforks (`fastforks.matting.load`) y, como safetensors estándar, con `load_state_dict` que convierte los tensores float16 al dtype del modelo original.
+- Segmentación dicotómica de alta resolución: separa objetos salientes del fondo con máscaras precisas.
+- Matting de imágenes: genera máscaras con transparencia para composición y edición.
+- Procesamiento de imágenes a alta resolución gracias al diseño de referencia bilateral.
+- Inferencia en float16 en CUDA con fidelidad numérica verificada frente al original float32.
+- Carga directa como safetensors estándar mediante `load_state_dict`, que convierte los tensores float16 al dtype del modelo.
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Recorte automático de producto en e-commerce: el modelo genera la máscara alfa del producto sobre fondo neutro; con 89,2 MB en float16 se puede desplegar en servidores modestos y procesar lotes de imágenes sin reentrenar.
-- Edición fotográfica y eliminación de fondo: integrado en una herramienta de escritorio o web, produce un canal alfa de bordes finos que se compone sobre un nuevo fondo; el tamaño reducido permite incluirlo en aplicaciones de cliente ligero.
-- Generación de assets para diseño gráfico: extracción de sujetos de fotos para stickers, miniaturas o composiciones; la naturaleza determinista de los pesos facilita resultados reproducibles.
-- Preprocesado en pipelines de visión por computador: como paso previo a clasificación, detección o generación de imágenes, se usa para aislar el objeto de interés y reducir ruido de fondo.
-- Procesamiento por lotes en CPU/GPU de gama media: al ser un modelo ligero, se puede ejecutar en lotes grandes en una sola GPU consumer, lo que abarata el coste por imagen en tareas de moderación o catalogación.
-- Investigación en segmentación y matting: sirve como baseline reproducible en float16 para comparar el impacto de la precisión reducida frente al original float32, con tolerancias verificadas (error medio de 4e-06 a 5e-06 en la máscara alfa).
-- Integración en aplicaciones móviles o edge: el archivo de 89,2 MB es manejable para empaquetarse en apps que necesiten recorte local sin conexión.
+- Eliminación de fondos en producción: el modelo genera máscaras de segmentación de alta resolución que permiten recortar objetos salientes de imágenes de catálogo o fotografías de producto, con bordes precisos gracias al módulo de referencia bilateral.
+- Matting para edición y composición: la salida con transparencia sirve para integrar objetos en nuevos fondos en flujos de diseño gráfico o publicidad, donde el matting de alta resolución es crítico.
+- Segmentación en pipelines de visión por computador: puede integrarse como etapa de preprocesado para aislar regiones de interés antes de tareas de clasificación, detección o reconocimiento.
+- Procesamiento de imágenes médicas o científicas: la segmentación dicotómica permite separar estructuras de interés del fondo en imágenes de alta resolución, siempre que el dominio esté cubierto por el entrenamiento del modelo.
+- Automatización de recortes en comercio electrónico: el modelo puede procesar lotes de imágenes para generar recortes consistentes con fondo transparente, reduciendo el trabajo manual de retoque.
+- Inferencia en GPU con recursos limitados: la versión float16 reduce el peso a 119,9 MB, lo que facilita desplegar el modelo en GPUs consumer para tareas de segmentación en tiempo casi real.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.), que no aplican a un modelo de segmentación. Sí incluye una verificación numérica de la conversión frente al original float32, con la media y el máximo del error absoluto de la máscara alfa contra la salida de referencia almacenada, ejecutada en una RTX 5060 Ti con torch 2.14.1+cu130 el 2026-12-07:
-
-| Modo | Este archivo (media / máx) | Original (media / máx) | Cota (media / máx) | Este archivo vs original | Resultado |
-|---|---|---|---|---|---|
-| portable | 4e-06 / 1,4e-05 | 4e-06 / 1,4e-05 | 6e-06 / 2,1e-05 | idéntico | PASS |
-| kernels | 5e-06 / 1,5e-05 | 5e-06 / 1,5e-05 | 6e-06 / 2,1e-05 | idéntico | PASS |
-
-No se han publicado resultados de benchmarks en la información disponible más allá de esta verificación de equivalencia numérica.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el archivo de pesos ocupa 89,2 MB en float16, por lo que la huella de memoria es reducida y cabe holgadamente en GPUs consumer.
-- GPU recomendadas: la verificación se ejecutó en una RTX 5060 Ti; por tamaño, debería funcionar en cualquier GPU con al menos unos pocos GB de VRAM (no se especifica el mínimo exacto).
-- Cabe en GPU consumer: sí, con alta probabilidad en cualquier GPU moderna de gama media o superior; el dato exacto de VRAM mínima no está disponible.
-- Opciones de despliegue: la vía documentada es `fastforks.matting.load("birefnet-lite", weights=<archivo>)`; como safetensors estándar también se puede cargar con `load_state_dict` en el modelo de los autores. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el archivo de pesos ocupa 119,9 MB en float16, por lo que la huella de memoria es reducida y cabe holgadamente en GPUs consumer.
+- GPU recomendadas: el repositorio cita una verificación en NVIDIA GeForce RTX 5060 Ti con torch 2.14.1+cu130 y fastforks 0.5.1; no se especifican otras GPU recomendadas.
+- Cabe en GPU consumer: sí, dado el tamaño del archivo (119,9 MB) y la naturaleza del modelo de visión.
+- Opciones de despliegue: carga mediante fastforks en float16 sobre CUDA, o como safetensors estándar con `load_state_dict`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| birefnet-lite-fp16 (este) | no disponible | no aplica | Segmentación DIS / matting | MIT | Hugging Face, 89,2 MB |
-| ZhengPeng7/BiRefNet_lite (original) | no disponible | no aplica | Segmentación DIS / matting | MIT | Hugging Face, 177,6 MB en float32 |
-| Otros modelos de matting/segmentación | no disponible | no aplica | Segmentación / matting | no disponible | no disponible |
+| birefnet-lite-fp16 | no disponible | no aplica | no disponible | MIT | Hugging Face (fastforks) |
+| BiRefNet_lite (original float32) | no disponible | no aplica | no disponible | MIT | Hugging Face (ZhengPeng7) |
+| BiRefNet (versión completa) | no disponible | no aplica | no disponible | MIT | Hugging Face (ZhengPeng7) |
 
-La única comparación con datos concretos es frente al original float32: misma arquitectura y mismos pesos, con la mitad de tamaño y una diferencia numérica en la máscara alfa indistinguible según la verificación (idéntico en media y máximo). No se dispone de información sobre otros modelos comparables en la documentación proporcionada.
+La comparativa se limita a las variantes del mismo linaje BiRefNet, ya que la información disponible no incluye datos de modelos alternativos de segmentación dicotómica ni métricas comparativas. La diferencia principal entre birefnet-lite-fp16 y BiRefNet_lite original es el formato de pesos (float16 frente a float32) y el tamaño del archivo (119,9 MB frente a 177,6 MB), sin cambios en la arquitectura ni en el entrenamiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse con conjuntos de objeto saliente y matting, puede tener un rendimiento desigual según el tipo de objeto o fondo.
-- Riesgo de alucinación: no aplica en el sentido de texto, pero la máscara puede incluir regiones incorrectas en imágenes ambiguas o con múltiples objetos salientes.
-- Limitaciones de contexto o idioma: no aplica contexto de texto; no procesa lenguaje natural ni instrucciones.
-- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución del aviso de copyright original (Copyright (c) 2024 ZhengPeng). La conversión float16 es de los mantenedores de fastforks, no de los autores.
-- Caveat de producción: fastforks no usa este repositorio por defecto; la model card de `birefnet-lite` sigue apuntando al archivo float32 original, por lo que hay que indicar explícitamente la ruta de los pesos al cargar.
-- La carga con fastforks registra un aviso de "pesos proporcionados por el usuario"; sin fastforks, `load_state_dict` convierte los tensores float16 al dtype del modelo original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la librería `fastforks` es específica del proyecto; la integración en otros frameworks no está documentada.
-- No se dispone de información sobre latencia, throughput ni VRAM mínima, lo que limita la planificación de capacidad en producción.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero la segmentación puede producir máscaras imprecisas en dominios no cubiertos por el entrenamiento (DIS5K / HRSOD).
+- Limitaciones de contexto o idioma: no aplica; el modelo no procesa texto ni idiomas.
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución y conservación del aviso de copyright (Copyright (c) 2024 ZhengPeng). La conversión float16 es obra de los mantenedores de fastforks, no afiliados a los autores.
+- Caveats para producción: la conversión mantiene en float32 ciertos tensores críticos y requiere que el entorno de carga (fastforks o `load_state_dict`) gestione correctamente la mezcla de dtypes; fastforks 0.5.0 y versiones anteriores fijan el archivo anterior del repositorio por su commit, por lo que conviene verificar la versión usada. No se ha reentrenado el modelo, por lo que la calidad depende íntegramente del BiRefNet_lite original.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/fastforks/birefnet-lite-fp16
-- Modelo base: https://huggingface.co/ZhengPeng7/BiRefNet_lite
-- Revisión concreta del modelo base: https://huggingface.co/ZhengPeng7/BiRefNet_lite/tree/aa62cd87eafb9cc43056d08ef3615a14628b831d
-- Repositorio de fastforks: https://github.com/kleinicke/fastforks
-- Script de conversión: https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/tools/convert_fp16.py
-- Script de verificación: https://github.com/kleinicke/fastforks/blob/f1afffdf1c2590a1c9bab0541e8f1ee54c69dda4/results/weights_16bit_survey/verify_batch1.py
-- Repositorio de BiRefNet: https://github.com/ZhengPeng7/BiRefNet
-- Licencia del código de BiRefNet: https://github.com/ZhengPeng7/BiRefNet/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/fastforks/birefnet-lite-fp16
+- Modelo base BiRefNet_lite: https://huggingface.co/ZhengPeng7/BiRefNet_lite
+- Repositorio fastforks: https://github.com/kleinicke/fastforks
+- Código BiRefNet: https://github.com/ZhengPeng7/BiRefNet
+- Licencia BiRefNet: https://github.com/ZhengPeng7/BiRefNet/blob/main/LICENSE

@@ -22,8 +22,8 @@
     "base_model:drafter:deepseek-ai/DeepSeek-V4-Flash",
     "region:us"
   ],
-  "likes": 2,
-  "downloads_30d": 185,
+  "likes": 3,
+  "downloads_30d": 187,
   "trending_score": 0,
   "parameters": 1803763712,
   "parameters_human": "1.80B",

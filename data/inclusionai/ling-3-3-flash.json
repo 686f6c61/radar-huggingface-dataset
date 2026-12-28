@@ -23,9 +23,9 @@
     "fp8",
     "region:us"
   ],
-  "likes": 454,
+  "likes": 470,
   "downloads_30d": 2934,
-  "trending_score": 384,
+  "trending_score": 380,
   "parameters": 564465283888,
   "parameters_human": "564.47B",
   "storage_bytes": 566702211967,
@@ -44,11 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Discussion forums | eBay France",
-      "url": "https://communaute.ebay.fr/forum/forums-de-discussion-17/",
-      "snippet": "May 9, 2026 · Forums are one of the best places to find tips for buying and selling on eBay."
-    }
-  ]
+  "sources": []
 }

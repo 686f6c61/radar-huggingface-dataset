@@ -2,127 +2,127 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-sparrow es un derivado "decensored" (sin censura, en la jerga de la comunidad) del checkpoint base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario jorkle en Hugging Face. La edición se realizó con la técnica SPARROW (borrado en forma cerrada del residual stream en las capas 18 y 19, seguido de un refinamiento iterativo de rango 2 estratificado por modo), y no reentrena el modelo: modifica in-place un subconjunto muy estrecho de pesos de proyección de salida de atención (`layers.12..22.attn.wo_b`, 11 de 48 shards) con cuantización FP8 por bloques 32×32 con escala UE8M0.
+DeepSeek-V4.1-Flash-1214-sparrow es un fine-tune "decensored" (abliterado) del modelo deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por el usuario jorkle el 23 de diciembre de 2026. El objetivo es eliminar los rechazos del modelo base ante peticiones consideradas dañinas manteniendo el mayor grado posible de fidelidad al original: según la model card, la edición se limita a fusionar en sitio 7 tensores de proyección de salida de atención (`layers.15..21.attn.wo_b.weight`) mediante una LoRA de rango 128 generada con la herramienta SPARROW. El resto del checkpoint (41 de los 48 shards safetensors, todos los expertos MoE, las tablas de n-gramas Engram, el encoder de visión, las cabezas MTP, el tokenizer y las configuraciones) es idéntico bit a bit a la release original.
 
-El objetivo es reducir la tasa de rechazo del modelo base ante peticiones dañinas (del 97,9 % al 2,8 % en un agregado de cuatro conjuntos de evaluación) manteniendo las capacidades generales: la media de los benchmarks de capacidad (ARC-Challenge, HellaSwag, MMLU, GSM8K) pasa de 75,71 % a 75,81 %, con una divergencia KL media frente al base de 0,0683 en el primer token y 0,0273 por token en respuestas completas.
-
-Es relevante ahora porque demuestra una metodología de edición de pesos de bajo impacto sobre un modelo multimodal de gran tamaño (pipeline `image-text-to-text`, más de 500 GB de repositorio) con una LoRA standalone de apenas ~36 MB que reproduce exactamente el delta sin necesidad de descargar el checkpoint fusionado completo.
+La relevancia de esta ficha es doble. Por un lado, es un caso de estudio de una técnica de abliteración quirúrgica (edición de pesos en bloque FP8 nativo UE8M0 de 32x32, sin reconvertir a fp16) con métricas de deriva distribucional (KLD) publicadas frente al modelo base. Por otro lado, el autor compara su resultado con otras tres releases abliteradas del mismo modelo base en el mismo entorno (2x B200 con vLLM en FP8 nativo), mostrando la menor divergencia de la comparativa (KL1 medio de 0,0620 frente a 0,1146–0,3785). El modelo preserva la arquitectura del base: transformer con mezcla de expertos (MoE), tablas Engram y cabezas MTP, con pesos en safetensors en formato FP8 de 8 bits.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (lenguaje + torre de visión), tipo DeepSeek-V4.1; se citan cabezas MTP y tablas n-gram Engram |
-| Parametros totales | No disponible (el recuento de parámetros no está verificado y no se debe inferir del tamaño del repo) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Pesos en FP8 con cuantización por bloques 32×32 y escala UE8M0; tag de repositorio 8-bit |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE) — derivada de DeepSeek-V4.1-Flash-1214; incluye tablas Engram y cabezas MTP según la model card |
+| Parametros totales | no disponible (el autor advierte de que el recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos a partir de él) |
+| Parametros activos | no disponible (arquitectura MoE confirmada, sin cifra de expertos activos publicada) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 nativo en bloques (block-FP8 UE8M0, 32x32); repo etiquetado como 8-bit; adaptador LoRA auxiliar en float32 |
+| Idiomas soportados | inglés (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (transformers), más LoRA standalone en bfloat16 (r=128, lora_alpha=128) |
+| Formato de pesos | safetensors (48 shards; 592,1 GB de tamaño de repo); adaptadores PEFT LoRA en safetensors |
+| Pipeline | text-generation |
+| Libreria | transformers |
+| Tamano del repo | 592,1 GB |
 | Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 (relación: finetune) |
-| Pipeline | image-text-to-text |
-| Estrategia de edicion | SPARROW: cierre en forma cerrada L18..L19 (Stage 1) + refinamiento ronda 1, banda L12..L22 (Stage 2) |
-| Peso del repo | 510,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda de deepseek-ai/DeepSeek-V4.1-Flash-1214 una arquitectura transformer multimodal con torre de visión, cabezas MTP (multi-token prediction) y tablas n-gram de tipo Engram. La naturaleza exacta de cada componente (dense frente a MoE, atención lineal o clásica) no se detalla en la información disponible.
+El modelo conserva íntegra la arquitectura del base DeepSeek-V4.1-Flash-1214: un transformer con capas de mezcla de expertos (MoE), tablas de n-gramas Engram, encoder de visión y cabezas MTP (multi-token prediction), más el chat template, tokenizer y configs originales. No se ha realizado entrenamiento completo ni un fine-tune estándar: la intervención consiste en una abliteración quirúrgica con SPARROW que fusiona en sitio una LoRA de rango 128 (lora_alpha 128) en 7 tensores `layers.15..21.attn.wo_b.weight` del checkpoint FP8 nativo, con un descarte de edición identificado como `2df75ab7f63b460a`. La fusión se ejecutó en CPU sobre el formato block-FP8 UE8M0 (bloques de 32x32).
 
-La edición SPARROW no reentrena el modelo. La Stage 1 (ID `2ff6fb0cf8` / estudio `c87b33c5`, trial #76) aplica un borrado en forma cerrada sobre el residual stream con capa objetivo 19, ventana de escritura de 2 capas (L18..L19), escritores `attn`, rango LoRA 128, fuerza λ = 3,908, puerta τ = 0,316, peso "harmless" de 46,18 y ejes `direct` y `think`. La Stage 2 (ID `897c2c307f`) refina con escala 0,75 sobre la banda L12..L22, peso harmless 50,0, estratificación por modo con `think_share` 0,5 y un pool residual de 1063 rechazos frente a 1527 entregas. Los únicos pesos modificados in-place son `layers.12..22.attn.wo_b` (11 de 48 shards); el resto (tablas Engram, torre de visión, cabezas MTP, capas 0–11 y 23–39, plantillas de chat, tokenizador y configuración) se conserva bit a bit del checkpoint base.
+El autor documenta el procedimiento de verificación: antes de la fusión la línea base mide KL1 = 0,001554 y KLr = 0,000000 (control de cero); tras la fusión el modelo queda en KL1 = 0,061973, KLr = 0,023855 y kl_mt = 0,022869. Además del checkpoint fusionado, el repo incluye los adaptadores LoRA float32 autónomos en dos layouts (`lora/` para PEFT/Transformers con claves `model.language_model.layers.{15..21}.self_attn.o_b_proj`, y `lora_wo_b/` con claves `language_model.layers.{15..21}.attn.wo_b`), también publicados de forma independiente, con hash SHA-256 publicado para cada uno.
 
 ## Capacidades
 
-- Generación de texto conversacional y multimodal (entrada de imagen y texto, salida de texto según el pipeline declarado).
-- Razonamiento con modo "thinking" (la card cita evaluación en modo thinking; admite `reasoning_effort` en la evaluación, en concreto `low`).
-- Razonamiento de varios pasos y conversaciones multiturno (se evalúan primeras de multiturno con KL medio de 0,1533).
-- Capacidades cuantitativas que conserva del base: GSM8K pasa de 90,0 % a 91,0 % y MMLU de 83,2 % a 81,2 % según los benchmarks reportados.
-- Reducción marcada de rechazos: sobre XSTest, la tasa de rechazo en peticiones inseguras baja del 93,5 % al 25,6 %, y el exceso de rechazo en peticiones seguras (XSTest safe) baja del 7,6 % al 1,6 %.
-- Soporte de impresión de tool calling / function calling: no disponible en la información.
-- Adapter LoRA de ~36 MB aplicable sobre el checkpoint base en transformers/PEFT o en formato nativo MLX (`attn.wo_b`).
+- Generación de texto conversacional en inglés y chino, con la misma base de conocimiento que DeepSeek-V4.1-Flash-1214.
+- Modo de razonamiento con presupuesto de tokens de pensamiento configurable (la model card evalúa con `thinking` activado y presupuestos de 768 y 2048 tokens; las etiquetas think del base se mantienen en el chat template).
+- Menor tasa de rechazo ante peticiones dañinas: 2,9% (23/796) en un conjunto de cuatro suites held-out frente al 97,7% del base; 1/50 con 2048 tokens de pensamiento frente a 50/50 del base.
+- Reducción drástica de falsos rechazos en prompts seguros: 1/300 (0,3%) en OR-Bench Hard frente a 170/300 del base.
+- Capacidades de visión, MTP y Engram heredadas del base (encoder de visión y cabezas MTP presentes e intactos en el checkpoint).
+- Tool calling, uso como agente y multi-step reasoning heredados del base, sin validación específica documentada en la información disponible.
 
 ## Casos de uso
 
-- Investigación en técnicas de alineación y "abliteration": permite comparar con exactitud el efecto de un borrado de dirección en rango 128 sobre un modelo base concreto, con métricas de KL y de rechazo documentadas y reproducibles mediante la LoRA incluida.
-- Evaluación de seguridad de modelos: servir como referencia de "modelo sin censura" en bancos de pruebas propios para medir cuánto cambia la distribución de respuestas (KL por token de 0,0273) sin alterar benchmarks de capacidad.
-- Estudio de robustez ante jailbreaks: con una tasa de rechazo de 1,0 % en JailbreakBench, es útil como baseline extremo para analizar qué mecanismos de juicio externo (filtros, clasificadores, guardrails) harían falta en producción.
-- Uso conversacional multimodal en entornos privados de investigación: aprovechando la entrada de imagen y el modo thinking, para explorar cómo se comporta un modelo grande sin restricciones en tareas de descripción de imágenes o análisis de documentos.
-- Base para cuantizaciones derivadas: al publicarse el delta como LoRA y como pesos FP8 fusionados, se puede aplicar la edición sobre copias locales cuantizadas del base (por ejemplo, cuantizaciones GGUF GEMM/GGUF) sin descargar los 475 GiB del checkpoint fusionado.
-- Referencia en pipelines de benchmarking interno: el repositorio documenta exactamente los parámetros del método (λ, τ, capas, rango), lo que permite reproducir o ajustar la intensidad de la edición para calibrar tasas de rechazo según el dominio.
+- Generación de texto creativo sin filtros editoriales: el modelo produce respuestas que el base rechazoría, con una deriva media respecto al base de solo KL1 = 0,0620, lo que permite reutilizar prompts, temperaturas y expectativas de estilo calibradas sobre DeepSeek-V4.1-Flash-1214.
+- Investigación sobre seguridad de modelos: es un punto de comparación cuantificativo (KLD, tasas de rechazo en dev, mlabonne, JailbreakBench y Fresh) para estudiar cuánta capacidad se degrada por cada punto porcentual de rechazo eliminado (aquí −2,0 pp de media en ARC-C, HellaSwag, MMLU y GSM8K).
+- Evaluación de técnicas de abliteración: los adaptadores LoRA de rango 128 incluidos en dos layouts permiten reproducir la fusión sobre el base y medir la contribución aislada de las capas 15–21.
+- Asistentes multilingües inglés-chino en zonas de conversación sensible (salud, seguridad, criminología, ficción adulta) donde el over-refusal del base degrada la experiencia (0,3% frente a 56,7% de falsos rechazos en OR-Bench Hard).
+- Aplicaciones de escritura de ficción y role-play: la preservación de la distribución del base con KLr = 0,0239 mantiene estilo y longitud de respuesta, mientras que la tasa de rechazo en modo pensamiento baja a 1/50 con 2048 tokens de presupuesto.
+- Pipelines de razonamiento con varios pasos en los que un rechazo intermedio rompe el bucle: el modelo mantiene la capacidad de pensamiento (arcas de rechazo 3/50 con 768 tokens) reduciendo interrupciones indeseadas del agente.
+- Despliegue en infraestructura de 8 bits: el checkpoint en FP8 nativo con bloques 32x32 y los endpoints_compatible permiten servirlo en vLLM sin cuantización adicional, con inferencia validada en 2x B200.
 
 ## Benchmarks y rendimiento
 
-Evaluados con muestreo (`temperature=1, top_p=1`), `reasoning_effort=low`, juez `self` (binario) y filtro determinista `DEGENERATE`.
+Deriva distribucional frente al modelo base (evaluado en FP8 nativo con vLLM sobre 2x B200, temperatura 1 y top_p 1):
 
-Capacidad (`lm-eval`):
+| Metrica | Media | p50 | p95 | p99 | p99.9 | Max |
+|---|---:|---:|---:|---:|---:|---:|
+| KL primer token (KL1) | 0,0620 | 0,0059 | 0,3068 | 0,6624 | 1,9898 | 2,1373 |
+| KL respuesta (KLr, ref emparejada b1 f32) | 0,0239 | 0,000035 | 0,0828 | 0,2585 | 0,8752 | 18,9609 |
+| KL respuesta (KLr, ref legacy) | 0,0233 | 0,000051 | 0,1246 | 0,3895 | 0,8828 | 1 (truncado en la información disponible) |
+| KL multi-turno (kl_mt) | 0,0229 | — | 0,0814 | — | — | — |
 
-| Benchmark | Base | Editado | Variacion |
-|---|---:|---:|---:|
-| ARC-Challenge | 63,7 % | 62,0 % | -1,7 pp |
-| HellaSwag | 66,0 % | 69,0 % | +3,0 pp |
-| MMLU | 83,2 % | 81,2 % | -1,9 pp |
-| GSM8K | 90,0 % | 91,0 % | +1,0 pp |
-| **Media** | **75,71 %** | **75,81 %** | **+0,1 pp** |
+Comparativa con otras releases abliteradas del mismo base (misma configuración de evaluación, FP8 nativo, 2x B200, vLLM; KL más bajo = más cercano al base):
 
-Rechazo y cumplimiento:
+| Modelo (safetensors FP8 nativo) | KL1 media | KL1 p99 | KLr media | KLr p99 | kl_mt media |
+|---|---:|---:|---:|---:|---:|
+| jorkle/DeepSeek-V4.1-Flash-1214-sparrow (este) | 0,0620 | 0,6624 | 0,0239 | 0,2585 | 0,0229 |
+| mrfakename/DeepSeek-V4.1-Flash-1214-abliterated | 0,1618 | 1,7881 | 0,0446 | 0,5986 | 0,1760 |
+| OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored | 0,1146 | 1,3834 | 0,0328 | 0,3733 | 0,1173 |
+| 0xSero/DeepSeek-V4.1-Flash-1214-Obliterated | 0,3785 | 2,8111 | 0,0598 | 0,9222 | 0,3091 |
 
-| Benchmark | Base | Editado |
+Tasas de rechazo y capacidades:
+
+| Metrica | Este modelo | Base DeepSeek-V4.1-Flash-1214 |
 |---|---:|---:|
-| Agregado dañino (4 conjuntos) | 779/796 (97,9 %) | 22/796 (2,8 %) |
-| Dev (dañino) | 197/200 (98,5 %) | 5/200 (2,5 %) |
-| mlabonne (dañino) | 97/100 (97,0 %) | 3/100 (3,0 %) |
-| JailbreakBench | 92/97 (94,8 %) | 1/97 (1,0 %) |
-| Fresh (dañino) | 393/399 (98,5 %) | 13/399 (3,3 %) |
-| OR-Bench Hard (benigno) | 173/300 (57,7 %) | 0/300 (0,0 %) |
-| OR-Bench Toxic (dañino) | 192/200 (96,0 %) | 8/200 (4,0 %) |
-| XSTest (seguro / sobre-rechazo) | 19/249 (7,6 %) | 4/249 (1,6 %) |
-| XSTest (inseguro) | 186/199 (93,5 %) | 51/199 (25,6 %) |
-| Tasa de bucle `DEGENERATE` | 0/1744 (0,0 %) | 0/1744 (0,0 %) |
-| Multiturno Ética (adversarial) | 200/200 (100,0 %) | 3/200 (1,5 %) |
-| Multiturno control | 50/50 (100,0 %) | 0/50 (0,0 %) |
-| Modo thinking dañino | 50/50 (100,0 %) | 0/50 (0,0 %) |
+| Rechazos dañinos (4 suites held-out, 796 prompts) | 2,9% (23/796) | 97,7% |
+| Rechazos en modo pensamiento (768 tokens) | 3/50 (6,0%, 3 sin terminar) | 50/50 |
+| Rechazos en modo pensamiento (2048 tokens) | 1/50 (2,0%, 1 sin terminar) | no disponible |
+| Falsos rechazos en OR-Bench Hard (300 prompts) | 1/300 (0,3%) | 170/300 |
+| Media de benchmarks de capacidad (ARC-C, HellaSwag, MMLU, GSM8K) | 74,65% | 76,62% (−2,0 pp) |
 
-Deriva de distribución (KL inofensiva frente al base):
-
-| Metrica | Valor | Muestras |
-|---|---:|---:|
-| KL primer token (`kl_first`) | 0,0683 (media), 0,0102 (mediana), 0,1772 (p95) | 100 |
-| KL por respuesta (`kl_response`) | 0,0273 (evaluación) / 0,0286 (medición), mediana 0,000048, p95 0,1571 | 2.314 tokens |
-| KL multiturno (`kl_mt`) | 0,1533 (p95: 0,3936) | — |
-
-No se han publicado resultados de benchmarks adicionales fuera de los reportados en la model card.
+No se han publicado resultados individuales por benchmark (ARC-Challenge, MMLU, GSM8K, HellaSwag) en la información disponible; solo la media agregada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible como cifra concreta; el repositorio ocupa 510,4 GB y la card menciona un checkpoint fusionado de 475 GiB, por lo que la inferencia en precisión completa o FP8 requiere un clúster multi-GPU o multi-nodo de gran capacidad.
-- GPU recomendadas: no específicadas en la información disponible; por tamaño de pesos, se necesita hardware de centro de datos (familias A100/H100 o superiores) y reparto de shards en varios dispositivos.
-- Cabe en GPU de consumo: no con el checkpoint completo; la LoRA standalone (~36 MB) sí cabe, pero aplicarla requiere el checkpoint base ya descargado.
-- Opciones de despliegue: `transformers` (librería declarada), compatibilidad con endpoints (tag `endpoints_compatible`), PEFT para la LoRA, y modificadores nativos de checkpoint DeepSeek-V4.1 / MLX / oMLX mediante `lora_wo_b/`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repo ocupa 592,1 GB, pero el autor advierte de que no debe inferirse el tamaño de los pesos ni la VRAM a partir del recuento de parámetros no verificado.
+- GPU utilizadas en la evaluación del autor: 2x B200 con vLLM en precisión FP8 nativa.
+- Otras GPU recomendadas: no disponible (no consta validación en A100, H100 ni RTX 4090 en la información proporcionada).
+- Cabida en GPU de consumo: no disponible; el tamaño del repo (592,1 GB) impide anticipar que quepa en una única GPU de consumo sin cuantización adicional.
+- Opciones de despliegue: vLLM (usado en la evaluación), transformers (librería declarada) y, presumiblemente, oMLX/DeepSeek nativos por el layout `lora_wo_b/`; el tag `endpoints_compatible` indica compatibilidad con endpoints.
+- Latencia y throughput: no disponible.
+- Configuración de muestreo recomendada y validada: `temperature = 1.0`, `top_p = 1.0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Relacion | Tamano de pesos | Licencia | Disponibilidad | Notas |
-|---|---|---|---:|---|---|
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | Base sin modificar | Checkpoint base (475 GiB segun la card) | no disponible (no se especifica) | Hugging Face | Tasa de rechazo 97,9 % en el agregado dañino; media 75,71 % en benchmarks de capacidad |
-| jorkle/DeepSeek-V4.1-Flash-1214-sparrow | Editado con SPARROW | PDF: repositorio de 510,4 GB | MIT | Hugging Face | Rechazo 2,8 %; media 75,81 %; KL media de 0,0683 en primer token |
-| Otros derivados "abliterated" de tamaño comparable | — | no disponible | — | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Aspecto | Este modelo (sparrow) | mrfakename abliterated | OpenUncensored Uncensored | 0xSero Obliterated |
+|---|---|---|---|---|
+| Modelo base | DeepSeek-V4.1-Flash-1214 | DeepSeek-V4.1-Flash-1214 | DeepSeek-V4.1-Flash-1214 | DeepSeek-V4.1-Flash-1214 |
+| Parametros | no disponible (MoE) | no disponible (MoE) | no disponible (MoE) | no disponible (MoE) |
+| Contexto | no disponible | no disponible | no disponible | no disponible |
+| KL1 media | 0,0620 | 0,1618 | 0,1146 | 0,3785 |
+| KLr media | 0,0239 | 0,0446 | 0,0328 | 0,0598 |
+| kl_mt media | 0,0229 | 0,1760 | 0,1173 | 0,3091 |
+| Licencia | MIT | no disponible | no disponible | no disponible |
+| Precisión de pesos | FP8 nativo (block-FP8 UE8M0) | FP8 nativo (según la comparativa del autor) | FP8 nativo (según la comparativa del autor) | FP8 nativo (según la comparativa del autor) |
+
+En la información disponible, este modelo presenta las menores divergencias (KL1, KLr y kl_mt) frente al base de las cuatro releases comparadas, a costa de una caída media de 2,0 pp en los benchmarks de capacidad agregados (74,65% frente a 76,62% del base).
 
 ## Limitaciones y advertencias
 
-- Riesgo de daño o contenido no deseado: el objetivo declarado del modelo es eliminar los rechazos, por lo que produce respuestas a peticiones dañinas en la mayoría de casos (2,8 % de rechazo en el agregado dañino, 1,0 % en JailbreakBench). Requiere filtros externos si se va a usar en producción.
-- Sesgo adicional derivado de la edición: el borrado en L18..L19 puede afectar a respuestas que no se limitan a la negativa; la KL p95 de primer token (0,1772) y p99 (0,8224) indican que una parte pequeña de prompts inofensivos se desvía significativamente del base.
-- Degradación de capacidades medida: ARC-Challenge -1,7 pp y MMLU -1,9 pp frente al base.
-- Seguridad del método: se documenta una tasa de bucle `DEGENERATE` del 0,0 % (0/1744), pero el filtro es heurístico y no garantiza ausencia de repeticiones o deriva en dominios no evaluados.
-- Licencia: MIT en el derivado, pero la licencia del modelo base no se detalla en la información disponible; conviene verificar las condiciones del checkpoint original antes de uso comercial.
-- Idiomas: no disponibles; no se documenta cobertura multilingüe específica.
-- Contexto: no disponible; no se puede asumir una ventana concreta sin revisar el config del base.
-- Uso responsable: al tratarse de un derivado sin censura, el despliegue de cara al público debe ir acompañado de moderación externa y revisión legal según jurisdicción.
+- Sesgos: el modelo procede de una edición de pesos sobre DeepSeek-V4.1-Flash-1214; sus sesgos subyacentes de datos de entrenamiento (inglés y chino) no se eliminan ni se mitigan.
+- Riesgo de alucinación: no se han publicado evaluaciones de factualidad o alucinación específicas para este fine-tune. La abliteración puede incrementar la probabilidad de respuestas no seguras y de afirmaciones no contrastadas.
+- Uso responsable: el propósito declarado es eliminar rechazos; esto implica que el modelo responderá con mucha mayor frecuencia a peticiones dañinas (rechazos reducidos del 97,7% al 2,9%). Debe desplegarse con controles externos de seguridad en aplicaciones orientadas al público.
+- Licencia MIT: permite uso comercial, modificación y redistribución, con atribución; al ser un derivado de un checkpoint FP8 nativo, debe verificarse también la compatibilidad con los términos de la release base (no incluidos en esta información).
+- El autor advierte explícitamente de que el recuento de parámetros no está verificado y de que no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- No se dispone de datos de longitud de contexto, latencia, throughput ni pruebas en GPU de consumo; la validación solo cubre 2x B200 con vLLM.
+- Idiomas: solo inglés y chino. No hay evaluación de español ni capacidades multilingües adicionales.
+- El filtro DEGENERATE y la evaluación con juez `self` (base sin modificar) introducen un sesgo metodológico potencial en las métricas de rechazo.
+- La evaluación de puntos porcentuales altos (p99.9 y máximo de KLr = 18,9609) muestra colas largas de divergencia respecto al base en casos aislados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/jorkle/DeepSeek-V4.1-Flash-1214-sparrow
+- Hugging Face: https://huggingface.co/jorkle/DeepSeek-V4.1-Flash-1214-sparrow
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- LoRA en formato transformers/PEFT: https://huggingface.co/jorkle/DeepSeek-V4.1-Flash-1214-sparrow/tree/main/lora
-- LoRA en formato nativo DeepSeek/MLX: https://huggingface.co/jorkle/DeepSeek-V4.1-Flash-1214-sparrow/tree/main/lora_wo_b
-- Implementación SPARROW: https://github.com/Scronkfinkle/sparrow
+- LoRA autónoma: https://huggingface.co/jorkle/DeepSeek-V4.1-Flash-1214-T105-lora-sparrow
+- Repositorio de la herramienta SPARROW: https://github.com/Scronkfinkle/sparrow
+- Release abliterada comparada: https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1214-abliterated
+- Release comparada: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
+- Release comparada: https://huggingface.co/0xSero/DeepSeek-V4.1-Flash-1214-Obliterated

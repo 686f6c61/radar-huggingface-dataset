@@ -2,87 +2,87 @@
 
 ## Resumen
 
-awkweave-7b-synthetic-v2 (GGUF) es una colección de cuantizaciones en formato GGUF del modelo base asterbraid/awkweave-7b-synthetic-v2, realizada por mradermacher. El modelo original es un modelo de 7.615.616.512 parámetros orientado a la generación de código AWK a partir de texto (text-to-code), según indican sus etiquetas y los datasets de entrenamiento declarados (asterbraid/awkweave-data y asterbraid/awkweave-realistic-data). La model card destaca la característica "execution-verified", lo que sugiere que el ajuste se verificó ejecutando el código AWK generado.
+awkweave-7b-synthetic-v2-GGUF es la version cuantizada en formato GGUF del modelo asterbraid/awkweave-7b-synthetic-v2, un modelo de lenguaje de 7.615.616.512 parametros especializado en generacion de codigo, en concreto en la generacion de scripts y programas en el lenguaje awk. La cuantizacion ha sido realizada por mradermacher, un autor habitual en el ecosistema de cuantizaciones GGUF para llama.cpp.
 
-La relevancia práctica de esta publicación es la disponibilidad de pesos cuantizados para ejecución local, con ficheros Q2_K de 3,1 GB hasta f16 de 15,3 GB, compatibles con llama.cpp y herramientas derivadas (Ollama, LM Studio). La ficha se centra en lo disponible en la información proporcionada: no se han publicado detalles sobre arquitectura interna, contexto, benchmarks ni proceso de entrenamiento, y la model card no describe el modelo base más allá de su procedencia. Según las etiquetas, el modelo base emplea una arquitectura de la familia Qwen, pero no se especifica cuál ni su tamaño exacto.
+El modelo esta pensado para ejecutarse en local, con soporte para inferencia mediante llama.cpp y derivados (Ollama, LM Studio, etc.), y esta orientado a tareas de text-to-code con verificacion de ejecucion ("execution-verified" segun las etiquetas del repositorio). Su base arquitectonica es Qwen, segun la etiqueta "qwen" presente en la model card, aunque los detalles concretos de la arquitectura no se especifican en la informacion proporcionada.
 
-Se distribuye bajo licencia Apache 2.0, con idioma declarado inglés (en), lo que restringe su uso principal a prompts y documentación en inglés. El repo ocupa 42,2 GB e incluye múltiples cuantizaciones del mismo modelo.
+La relevancia actual de esta ficha radica en que ofrece una via practica para desplegar un modelo especializado en awk en hardware de consumo, con una amplia gama de cuantizaciones (desde Q2_K de 3,1 GB hasta f16 de 15,3 GB) y una licencia Apache 2.0 permisiva para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiquetas: familia Qwen, transformers) |
-| Parametros totales | 7.615.616.512 (7,6 B) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16 (según etiquetas de la model card) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer basada en Qwen (según etiqueta "qwen"); detalles no disponibles |
+| Parametros totales | 7.615.616.512 (approx. 7,6 mil millones) |
+| Parametros activos | no disponible (no es MoE, según los datos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo base en safetensors según formato transformers del repo original, no disponible en detalle) |
+| Formato de pesos | GGUF (ademas del modelo base en transformers/safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no incluye detalles sobre la arquitectura interna del modelo base (tipo de atención, normalización, número de capas, dimensiones). Las etiquetas del autor lo asocian a la familia Qwen y lo marcan como "conversational", lo que apunta a un transformer de tipo decoder-only con plantilla de chat compatible con Qwen, pero no se especifica cuál.
+La informacion disponible indica que el modelo base es asterbraid/awkweave-7b-synthetic-v2, con 7.615.616.512 parametros, etiquetado como basado en Qwen, lo que sugiere una arquitectura transformer decodificador con atencion estandar. No se dispone de detalles sobre el numero de capas, dimensiones de atencion, uso de atencion lineal o decodificacion especulativa.
 
-Tampoco se describen el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento. La model card solo declara los datasets asterbraid/awkweave-data y asterbraid/awkweave-realistic-data, y la etiqueta "execution-verified", que indica que se verificó la ejecución del código AWK generado. La cuantización GGUF se ha realizado con un pipeline de conversión a HF y cuantización por tensores (quantize_version 2, output_tensor_quantised 1, convert_type hf), sin consta de quants ponderados o con imatrix por el momento, según la propia model card.
+El entrenamiento se realizo sobre los datasets asterbraid/awkweave-data y asterbraid/awkweave-realistic-data, segun la model card. Las etiquetas indican "execution-verified", lo que sugiere que los ejemplos de entrenamiento fueron verificados mediante ejecucion real del codigo generado, un enfoque habitual para mejorar la correccion sintactica y semantica en generacion de codigo. No se especifica el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La cuantizacion GGUF fue generada por mradermacher con quantize_version 2 y output_tensor_quantised 1 (segun comentarios en la model card).
 
 ## Capacidades
 
-- Generación de código en AWK a partir de descripción en lenguaje natural (text-to-code).
-- Generación de texto y conversación multi-turno (etiqueta "conversational").
-- Interfaz compatible con endpoints (etiqueta "endpoints_compatible").
-- Ejecución verificada durante el entrenamiento (etiqueta "execution-verified"), lo que sugiere mayor tasa de código AWK sintácticamente válido y ejecutable.
-- Generación de scripts AWK sobre datos sintéticos y realistas (según datasets declarados).
-- No disponible: tool calling, function calling, agentes, razonamiento multi-paso explícito, visión, audio, matemáticas o capacidades multilingües (solo inglés declarado).
+- Generacion de texto y codigo en lenguaje awk, con enfoque en text-to-code.
+- Generacion de scripts de awk a partir de descripciones en lenguaje natural.
+- Verificacion de ejecucion implícita en el proceso de entrenamiento (etiqueta "execution-verified"), orientada a reducir errores sintacticos.
+- Capacidad conversacional (etiqueta "conversational").
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: únicamente ingles (en) segun los metadatos.
+- Capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Asistentes de shell scripting orientados a AWK: el modelo genera comandos awk a partir de descripciones en inglés, útil para administradores de sistemas y equipos de SRE que automatizan procesamiento de logs.
-- Automatización de pipelines ETL ligeros: el modelo produce scripts AWK que filtran y agregan ficheros delimitados, integrándose en scripts cron o Makefiles en entornos Linux sin Python.
-- Migración y revisión de scripts heredados: el modelo puede reescribir expresiones awk concretas a partir de un lenguaje natural, para equipos que mantienen legado de Unix.
-- Generación asistida en editores y CLIs locales: al estar cuantizado en GGUF y pesar 4,6 GB en Q4_K_S, se puede ejecutar offline en portátiles, ofreciendo autocompletado de comandos awk sin dependencias cloud.
-- Formación y soporte a desarrolladores: como asistente didáctico en inglés, explica y genera ejemplos de expresiones AWK para tutoriales, documentación o pruebas unitarias.
-- Evaluación y experimentación en entornos de investigación: el formato GGUF y licencia Apache 2.0 facilitan la comparación local con otros modelos pequeños cuantizados, sin restricciones de servicio.
+- Generacion automatica de scripts de awk para procesamiento de logs: el modelo puede transformar descripciones en lenguaje natural (por ejemplo, "filtra las lineas con codigo de error 500 y extrae la columna 4") en scripts de awk listos para ejecutar, gracias a su entrenamiento especifico en text-to-code para awk.
+- Migracion de tareas de procesamiento de texto a awk: en pipelines de Unix, se puede usar el modelo para convertir expresiones de procesamiento escritas en otros lenguajes (sed, perl) a awk, facilitando la estandarizacion de herramientas de shell.
+- Asistente local para administradores de sistemas: al ejecutarse en hardware de consumo (desde 3,1 GB en Q2_K), permite a un administrador generar y depurar comandos awk sin enviar datos a servicios en la nube, lo que es relevante para entornos con requisitos de privacidad.
+- Integracion en editores y herramientas de desarrollo: mediante llama.cpp o bindings, el modelo puede ofrecer autocompletado y generacion de scripts awk en IDEs o terminales, gracias a su bajo requisito de VRAM en cuantizaciones Q4_K_M (4,8 GB).
+- Generacion de codigo en pipelines de CI/CD: el modelo puede generar scripts de awk para tareas de normalizacion o validacion de salidas de build, integrándose en scripts de automatizacion existentes.
+- Prototipado rapido de procesadores de texto en entornos de investigacion: para investigadores que necesitan procesar grandes corpus de texto con awk, el modelo reduce el tiempo de escritura de scripts complejos, y su licencia Apache 2.0 permite su uso y redistribucion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q2_K (3,1 GB) cabe en GPUs con 4 GB de VRAM; Q4_K_S (4,6 GB) requiere en torno a 6 GB; f16 (15,3 GB) requiere al menos 16 GB. Los tamaños de los ficheros son los declarados en la model card.
-- GPUs recomendadas: RTX 3060 12 GB o superior para Q4_K_Q4_K_S-Q5; RTX 4090 (24 GB) para Q6/Q8 o f16 con contexto moderado. No hay datos específicos sobre A100/H100 en la información.
-- Cabe en consumer GPU: sí en GPUs de 6-8 GB con Q4_K_S y en 12-16 GB con cuantizaciones mayores; el Q2_K permite equipos con 4 GB.
-- Opciones de despliegue: llama.cpp (formato natural GGUF), Ollama, LM Studio, koboldcpp, text-generation-webui y servidores compatibles con endpoints GGUF. También TGI si se convierte a safetensors, pero no es la ruta estándar de este repo.
-- Latencia y throughput: no disponible; no se han reportado mediciones.
+- VRAM estimada para inferencia (segun tamano de cuantizacion): desde aproximadamente 3,1 GB (Q2_K) hasta 15,3 GB (f16); las cuantizaciones recomendadas Q4_K_S (4,6 GB) y Q4_K_M (4,8 GB) permiten ejecucion en GPUs consumer.
+- GPUs recomendadas: para cuantizaciones Q4_K_M y superiores, una RTX 3060 Ti (8 GB) o RTX 4060 Ti (8 GB) es suficiente; para Q8_0 (8,2 GB) se recomienda una RTX 4070 (12 GB) o superior; para f16 (15,3 GB) se recomienda una RTX 4090 (24 GB) o GPU de datacenter como A100 o H100.
+- Cabe en GPU consumer: si, en cuantizaciones desde Q2_K hasta Q6_K (hasta 6,4 GB) en GPUs de 8 GB o mas; Q8_0 cabe en GPUs de 12 GB o mas; f16 requiere 16 GB o mas de VRAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; tambien es posible usar el modelo base en transformers/safetensors con vLLM o TGI si se dispone de suficiente VRAM (aproximadamente 15-16 GB en f16).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| awkweave-7b-synthetic-v2 (GGUF, mradermacher) | 7,6 B | No disponible | Apache 2.0 | GGUF en HF | Especializado en AWK, solo inglés |
-| Modelos Qwen base de 7-8 B | ~7-8 B | No disponible en esta información | Variables según variante | Múltiples cuantizaciones | Generales, sin especialización explícita en AWK |
-| Base asterbraid/awkweave-7b-synthetic-v2 | 7,6 B | No disponible | Apache 2.0 | Pesos HF | Versión sin cuantizar del mismo modelo |
+No se dispone de informacion sobre modelos comparables especializados en awk o con el mismo perfil (7B, text-to-code, ejecucion verificada). Se indica "no disponible".
 
-No hay datos de benchmarks comparativos en la información proporcionada para evaluar el rendimiento frente a alternativas. Otras alternativas como CodeLlama o Qwen-Coder no aparecen en el material, y su inclusión sería especulativa. La única comparativa objetiva aquí es con el modelo base sin cuantizar, del que este repo es una derivación.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| awkweave-7b-synthetic-v2-GGUF | 7.615.616.512 | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se reportan; al declarar solo inglés y entrenarse con datasets específicos de AWK, es probable un sesgo hacia patrones de ese dominio y hacia expresiones comunes en los datasets.
-- Riesgo de alucinación: presente en cualquier modelo generativo de código; pese a la etiqueta "execution-verified", el código generado en producción debe validarse antes de ejecutarse.
-- Limitaciones de contexto e idioma: solo inglés; no se especifica ventana de contexto, lo que dificulta planificar prompts largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, con atribución y sin garantías; sí conviene revisar los términos del modelo base y de los datasets declarados.
-- Caveats de producción: las cuantizaciones Q2_K pueden degradar la calidad del código generado respecto a f16; se recomienda Q4_K_S o superior si la precisión es crítica. Los quants ponderados/imatrix no están disponibles y la cuantización se hizo sin ellos, lo que puede penalizar los tamaños pequeños.
-- El repo no documenta parámetros de decodificación recomendados ni plantilla de prompt; la plantilla de la familia Qwen no está confirmada en la card, aunque el autor la sugiere.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada; al estar entrenado solo en ingles, puede presentar sesgos linguisticos y culturales propios de los datos de entrenamiento.
+- Riesgo de alucinacion: como todo modelo generativo de codigo, puede producir scripts awk sintacticamente validos pero semanticamente incorrectos, o inventar funciones o sintaxis no existentes; la etiqueta "execution-verified" reduce este riesgo pero no lo elimina.
+- Limitaciones de contexto o idioma: solo soporta ingles; no hay datos sobre la longitud de contexto, lo que impide garantizar el manejo de entradas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion, siempre que se incluya el aviso de licencia y la atribucion correspondiente.
+- Caveats para produccion: el modelo esta especializado en awk, por lo que no es adecuado para tareas generales de generacion de texto o codigo en otros lenguajes; se recomienda validar los scripts generados mediante ejecucion en un entorno aislado antes de desplegarlos en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mradermacher/awkweave-7b-synthetic-v2-GGUF
+- Repositorio Hugging Face del modelo cuantizado: https://huggingface.co/mradermacher/awkweave-7b-synthetic-v2-GGUF
 - Modelo base: https://huggingface.co/asterbraid/awkweave-7b-synthetic-v2
-- Dataset: https://huggingface.co/datasets/asterbraid/awkweave-data
-- Dataset: https://huggingface.co/datasets/asterbraid/awkweave-realistic-data
-- Listado de quants y detalles: https://hf.tst.eu/model#awkweave-7b-synthetic-v2-GGUF
-- Guía de uso GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
-- Nethype GmbH (patrocinador de las cuantizaciones): https://www.nethype.de/
+- Cuantizaciones weighted/imatrix: https://huggingface.co/mradermacher/awkweave-7b-synthetic-v2-i1-GGUF
+- Pagina de overview del autor: https://hf.tst.eu/model#awkweave-7b-synthetic-v2-GGUF
+- FAQ y solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafica de comparacion de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de README de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

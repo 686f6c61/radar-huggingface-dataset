@@ -2,86 +2,89 @@
 
 ## Resumen
 
-Mud Logger's Eye Specialist es un modelo de lenguaje de 3.075 millones de parámetros (3,075B) derivado de HuggingFaceTB/SmolLM3-3B, especializado en el dominio de mud logging (registro de lodos de perforación), evaluación de cuttings y detección de hidrocarburos en perforación petrolera. Lo publica el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador `ambitionmagician/drbrentallenjensen-mud-loggers-eye`.
+Mud Logger's Eye Specialist (Demo) es un ajuste fino del modelo base HuggingFaceTB.SmolLM3-3B, publicado por ambitionmagician (atribuido a Dr. Brent Allen Jensen, Radical Blueprinting Research). Está orientado a un dominio muy concreto: técnicas de mud logging, análisis de cuttings y evaluación de emplazamientos de perforación. El modelo se distribuye como archivo GGUF cuantizado en Q4_K_M (unos 1,9 GB) y se presenta como una demo gratuita que funciona en local sin depender de la nube ni de cuentas de usuario.
 
-El modelo consiste en un adaptador especialista fusionado sobre SmolLM3-3B y cuantizado a GGUF Q4_K_M (1,9 GB), pensado para ejecutarse íntegramente en local, sin nube ni cuenta, en hardware modesto. Su propósito declarado es servir como herramienta de estudio y consulta en campo: explicar conceptos, comparar opciones, recorrer ejemplos y preparar preguntas para expertos.
+El interés práctico radica en que lleva el ajuste especializado al terreno del despliegue en el borde: un modelo de 3.075.098.624 parámetros (aproximadamente 3B) con pesos cuantizados a 4 bits que cabe en equipos convencionales y se ejecuta mediante Ollama o cualquier runner compatible con llama.cpp. El autor declara un incremento de +0,6640 de F1 medio sobre conjuntos de tokens frente al modelo base en su examen interno de mud logging, medido sobre ejercicios plantillados dentro de la distribución, no sobre datos de campo.
 
-Es relevante ahora porque demuestra un caso de uso vertical de bajo coste: adaptar un modelo base pequeño y abierto (Apache-2.0) a un nicho técnico especializado con distribución lista para Ollama y llama.cpp, priorizando la portabilidad offline sobre el rendimiento bruto. Se trata explícitamente de una demo gratuita; el autor comercializa por separado un kit "Pro" con un especialista mayor y biblioteca de referencia.
+Con 260 descargas y 0 likes en el Hub, es un artefacto de nicho, de reciente publicación (creado el 19 de diciembre de 2026 y actualizado el 27 de diciembre de 2026). Está pensado como apoyo de estudio y referencia, no como sustituto del juicio de un profesional autorizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de SmolLM3-3B, con adaptador especialista fusionado); detalles internos de la arquitectura base no disponibles |
-| Parametros totales | 3.075.098.624 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer (derivado de SmolLM3-3B); detalles específicos de atención y capas no disponibles |
+| Parametros totales | 3.075.098.624 (aproximadamente 3B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (única variante publicada en el repositorio) |
+| Idiomas soportados | inglés (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de SmolLM3-3B de HuggingFaceTB y aplica un adaptador especialista en el dominio de mud logging, que posteriormente se fusiona con la base y se cuantiza a GGUF Q4_K_M. No se han publicado datos sobre el tamaño del dataset de adaptación, su composición, ni sobre si se emplearon técnicas como RLHF, DPO o SFT.
+El modelo parte de SmolLM3-3B de Hugging Face, un transformer de aproximadamente 3.000 millones de parámetros, sobre el que se ha aplicado un adaptador especializado de mud logging ("Mud Logger's Eye") y cuyo resultado se ha fusionado y cuantizado a GGUF Q4_K_M. La model card describe el proceso como "base model: HuggingFaceTB/SmolLM3-3B con mi adaptador especializado Mud Logger's Eye fusionado, cuantizado GGUF Q4_K_M".
 
-El autor reporta una medida de evaluación propia: un delta de +0,6640 de F1 sobre conjuntos de tokens (mean token-set F1) respecto al modelo base en un examen interno de "Mud Logger's Eye" con ejercicios plantillados en distribución. El propio autor advierte que esta puntuación de entrenamiento/prueba no constituye una garantía de rendimiento en campo.
+No se publican en la información disponible el número de tokens de entrenamiento del ajuste, la composición del dataset ni si se emplearon técnicas de alineamiento como RLHF, DPO o RLVR. Tampoco se detallan innovaciones técnicas singulares más allá de la fusión del adaptador y la cuantización a 4 bits. La evaluación declarada por el autor es un "sealed exam receipt" con una mejora de +0,6640 de F1 medio sobre conjuntos de tokens respecto al modelo base, sobre un examen de mud logging de retención con ejercicios plantillados en la distribución; el propio autor advierte que una puntuación de ejercicio no garantiza el rendimiento en campo.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con pipeline `text-generation`.
-- Explicacion de conceptos de mud logging, cuttings y evaluacion de shows.
-- Comparacion de opciones tecnicas y recorrido de ejemplos resueltos.
-- Generacion de preguntas de estudio y simulacion de examenes.
-- Redaccion de preguntas para consultar a un experto humano.
-- Ejecucion completamente offline en hardware convencional.
-- Capacidades multilingues: solo ingles.
-- No se documentan capacidades de tool calling, function calling, vision, audio ni modo de razonamiento explicito.
+- Generación de texto en inglés con sesgo conversacional (etiqueta `conversational` en el Hub).
+- Explicación de conceptos de mud logging, descripción e interpretación de cuttings y lectura de registros de lodo.
+- Elaboración de ejemplos resueltos paso a paso, comparación entre opciones técnicas y formulación de preguntas de examen.
+- Soporte de conversaciones multiturno dentro de la ventana de contexto del modelo base (longitud exacta no disponible).
+- Ejecución local y offline mediante Ollama o runners compatibles con llama.cpp.
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de visión, audio, tool calling o agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Formacion de nuevos operarios: el modelo actua como companero de estudio para explicar que es una descripcion de cuttings y que observar en un mud log, con respuestas enfocadas y sin conexion.
-- Consulta en campo sin internet: al ejecutarse en GGUF con Ollama o llama.cpp, permite resolver dudas en sondeos, aviones o ubicaciones remotas donde no hay red.
-- Preparacion de examenes tecnicos: genera quizzes y preguntas de repaso sobre conceptos de registro de lodos antes de una evaluacion.
-- Redaccion de preguntas para especialistas: ayuda a un tecnico a formular preguntas precisas antes de consultar a un experto humano o a un supervisor de sitio.
-- Comparacion de alternativas: sirve para contrastar dos enfoques de evaluacion de shows o dos interpretaciones de un registro, como punto de partida para la revision humana.
-- Entrenamiento de personal junior en lectura de mud log: recorrer ejemplos paso a paso para entender que senales vigilar.
-- Borrador de documentacion interna: generar explicaciones introductorias o glosarios de dominio que luego se revisan contra fuentes primarias.
+- Formación de nuevos operarios en el manejo de registros de lodo: el modelo actúa como compañero de estudio que explica conceptos, plantea preguntas de repaso y corrige respuestas antes de un examen o de una incorporación al turno.
+- Consulta en campo sin conectividad: al ejecutarse en local sobre un portátil con Ollama, permite resolver dudas sobre descripción de cuttings o interpretación de un registro cuando no hay acceso a internet en el emplazamiento.
+- Apoyo a la preparación de preguntas para especialistas: sirve para redactar baterías de preguntas técnicas que después se contrastan con un ingeniero de lodos o un geólogo acreditado.
+- Elaboración de material didáctico interno: generación de ejemplos resueltos y comparativas de técnicas de evaluación de cuttings para manuales de formación de la plantilla.
+- Prácticas de examen autoformadas: dado que el autor reporta un rendimiento superior al base en su examen interno de mud logging, el modelo es adecuado para simulacros de evaluación de conocimientos dentro de la distribución de entrenamiento.
+- Prototipado de asistentes de nicho en el borde: como demo pequeña (1,9 GB en Q4_K_M), permite validar flujos de integración con llama.cpp u Ollama en entornos con recursos limitados antes de invertir en modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento reportado es el delta de +0,6640 mean token-set F1 sobre el modelo base en el examen interno del autor, que no es comparable con benchmarks publicos.
+| Evaluacion | Resultado | Notas |
+|---|---|---|
+| Examen interno de Mud Logger's Eye (F1 medio sobre conjuntos de tokens) | +0,6640 respecto al modelo base | Ejercicios plantillados en la distribución, conjunto de retención del autor; no es una garantía de campo |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2 GB en Q4_K_M (fichero de 1,9 GB mas overhead de contexto y runtime).
-- Cabe en GPU de consumo: si, en cualquier GPU con 4 GB o mas de VRAM (por ejemplo GTX 1650, RTX 3050, RTX 3060, RTX 4060, RTX 4090); tambien en CPU.
-- GPU recomendadas: no requiere GPU de datacenter; A100 o H100 no aportan ventaja practica para un modelo de este tamano.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-mud-loggers-eye`), llama.cpp y cualquier runtime compatible con GGUF; etiquetado como compatible con endpoints.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 2–2,5 GB en cuantización Q4_K_M (archivo de 1,9 GB más overhead de contexto y KV cache), dependiendo de la longitud de contexto configurada.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (por ejemplo, GTX 1650 4 GB, RTX 3050, RTX 4060); también funciona en CPU con llama.cpp u Ollama, con mayor latencia.
+- Cabe en GPU consumer: sí, en modelos con 4 GB o más de VRAM; en configuraciones de 8 GB o más queda margen amplio para contexto largo.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-mud-loggers-eye`), llama.cpp y cualquier runner compatible con GGUF; también compatible con endpoints según la etiqueta del Hub. No se documenta soporte específico para vLLM o TGI con este archivo GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mud Logger's Eye Specialist | 3,075B | no disponible | delta +0,6640 F1 en examen interno del autor frente a SmolLM3-3B | Apache-2.0 | GGUF en Hugging Face y Ollama |
-| SmolLM3-3B (modelo base) | 3,075B | no disponible en esta ficha | referencia base del delta anterior | Apache-2.0 | Hugging Face |
-| Otros especialistas GGUF de 3B en Ollama | variable | variable | no disponible | variable | Ollama |
+| ambitionmagician/drbrentallenjensen-mud-loggers-eye | 3.075.098.624 (aprox. 3B) | no disponible | Mud logging, cuttings, evaluación de emplazamiento | Apache-2.0 | GGUF en Hugging Face y Ollama |
+| HuggingFaceTB/SmolLM3-3B (modelo base) | aprox. 3B | no disponible en esta ficha | Generalista, multilingüe | Apache-2.0 (según el modelo base referenciado) | Pesos originales y GGUF en Hugging Face |
+| Otros ajustes de dominio sobre modelos de 3B | no disponible | no disponible | variable | variable | no disponible |
 
-No se dispone de datos publicos comparables de benchmarks para este modelo frente a alternativas de la misma categoria; la comparacion se limita al modelo base declarado y a la disponibilidad de distribucion.
+La comparación directa con el modelo base es la más informativa: el ajuste especializado añade vocabulario y comportamiento de dominio a costa de una posible pérdida de generalidad, y el autor declara una mejora de +0,6640 de F1 en su examen interno. No se dispone de datos verificables sobre otros modelos especializados comparables en mud logging.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeno (3,075B): el propio autor advierte que puede ser fluido pero incorrecto; el riesgo de alucinacion es relevante en un dominio tecnico.
-- Solo ingles: no soporta castellano ni otros idiomas.
-- Evaluacion limitada: el unico dato de rendimiento es un examen interno con ejercicios plantillados en distribucion, no una garantia de comportamiento en campo.
-- No sustituye el juicio profesional: no debe usarse como sustituto de criterio profesional licenciado, normativa vigente ni procedimientos de sitio.
-- Longitud de contexto no documentada: limita el diseno de conversaciones o documentos largos.
-- Licencia Apache-2.0: permite uso comercial, pero el autor ofrece un kit "Pro" de pago, por lo que conviene verificar la procedencia de los datos de entrenamiento y el alcance del adaptador.
-- Descargas y traccion bajas (156 descargas, 0 likes en el momento de la consulta): comunidad reducida y poca validacion externa.
+- El propio autor advierte de que es un modelo pequeño y que "puede ser fluido y estar equivocado"; recomienda verificar cualquier dato crítico contra fuentes primarias.
+- Riesgo de alucinación relevante en un dominio técnico y regulado: no debe usarse como sustituto del juicio de un profesional autorizado, de la normativa vigente ni de los procedimientos del emplazamiento.
+- La puntuación de +0,6640 de F1 procede de ejercicios plantillados en la distribución y no constituye una garantía de rendimiento en condiciones de campo.
+- Soporte exclusivo de inglés; no se declara ni se garantiza el funcionamiento en castellano u otros idiomas.
+- Longitud de contexto no documentada, lo que dificulta planificar conversaciones largas o análisis de registros extensos.
+- Al ser una demo con cuantización Q4_K_M, la precisión puede ser inferior a la de los pesos en precisión completa del ajuste original, que no se publican en el repositorio.
+- Licencia Apache-2.0: permite uso comercial con las obligaciones de atribución y aviso correspondientes, pero el modelo base y el adaptador deben cumplir también sus propias condiciones; conviene revisar los términos del ajuste antes de integrarlo en un producto.
+- Adopción mínima (260 descargas, 0 likes) y publicación muy reciente: no existe comunidad ni validación independiente documentada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-mud-loggers-eye
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-mud-loggers-eye
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Modelo base: HuggingFaceTB/SmolLM3-3B (referenciado en la model card; no se proporciona URL directa en la información disponible)

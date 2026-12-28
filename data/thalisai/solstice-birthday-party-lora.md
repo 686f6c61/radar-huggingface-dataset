@@ -2,94 +2,94 @@
 
 ## Resumen
 
-Solstice Birthday Party LoRA es un adaptador de estilo (LoRA) de rango 16 desarrollado por ThalisAI para el modelo de generacion de imagenes pixel art Solstice 62M. Su funcion es anadir elementos tematicos de fiesta de cumpleaños —una tarta pequena con velas encendidas y un grupo de globos de colores con cuerdas— alrededor del sujeto indicado en el prompt, manteniendo la forma y los colores originales del sujeto. Se activa anteponiendo la etiqueta `birthday party, ` a cualquier caption.
+Solstice Birthday Party LoRA es un adaptador de estilo (LoRA) para el modelo generativo de pixel art Solstice 62M, desarrollado por ThalisAI (thalismind). Su función es introducir un motivo festivo de cumpleaños —una tarta pequeña con velas encendidas y globos de colores con cuerdas— alrededor del sujeto descrito en el prompt, manteniendo la forma y los colores originales del sprite. Se activa anteponiendo el disparador `birthday party` a cualquier caption.
 
-El adaptador tiene 2,5 millones de parametros en fp32 (o la mitad en bf16) y se distribuye en formato safetensors, compatible con el flujo de generacion del modelo base mediante `generate.py` o con el nodo LoRA de Pixel Art Nodes en ComfyUI. Es relevante como ejemplo de LoRA de estilo especializado para modelos de difusion pequenos (62M de parametros) orientados a sprites de 32x32, un nicho donde el ajuste fino de bajo rango permite anadir vocabulario visual concreto sin reentrenar el modelo base.
+El adaptador se publica en formato safetensors con rango 4 y 0,64 millones de parámetros en fp32 (más una variante bf16), y se apoya en el modelo base ThalisAI/solstice-62m-pixel-art (release d62-1224, versión 1.0). La generación es de texto a imagen en 32×32 píxeles, con una longitud de contexto y unos idiomas no especificados en la información disponible.
 
-La licencia es Apache 2.0 y el repositorio tiene un tamano de 0,0 GB (solo contiene los pesos del adaptador, no el modelo base).
+Su relevancia radica en que demuestra un método de entrenamiento sintético: los sprites de entrenamiento se generaron redibujando sprites del propio modelo base mediante un modelo de imagen (Krea 2) con un LoRA de pixel art propio, para luego volver a leerlos como tiles de 32×32. Es un ejemplo de especialización de un modelo generativo pequeño (62M) mediante adaptadores de bajo rango y datos derivados del propio modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image Solstice 62M |
-| Parametros totales | 2,5M (adaptador LoRA, rango 16) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo text-to-image; no hay contexto textual) |
-| Tipos de cuantizacion | fp32 (archivo principal) y bf16 (archivo `birthday-party.bf16.safetensors`) |
-| Idiomas soportados | No disponible (prompts en ingles segun los ejemplos de la model card) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion text-to-image Solstice 62M |
+| Parametros totales | 0,64 M (rango 4, fp32); no disponible el total del modelo base |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en fp32 y bf16) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (`birthday-party.safetensors`, `birthday-party.bf16.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado sobre todas las capas lineales de atencion y MLP del modelo base, ademas de las capas de pixel. Se entreno con AdamW a 2e-4, batch de 16, durante 1.500 pasos con mirroring activado. El modelo base es Solstice 62M (release d62-1211), un modelo de difusion text-to-image para sprites pixel art de 32x32.
+El LoRA se entrenó a rango 16 (alpha 16) sobre todas las capas lineales de atención y MLP más las capas de píxel del modelo base, y después se redujo a rango 4 con el comando `reduce` del entrenador oficial del release. El optimizador fue AdamW con tasa 2e-4, 100 pasos de warmup y tasa constante después, batch 16 y 5.000 pasos (el dato de pasos aparece truncado en la model card).
 
-Los datos de entrenamiento se generaron a partir de los propios sprites del modelo base: cada sprite se amplio y se redibujo con Krea 2 usando un LoRA de pixel art del mismo autor, en modo image-to-image con fuerza 0,9, con un prompt que describia el sujeto en una fiesta de cumpleaños con tarta y globos. El resultado se reescalo de vuelta a 32x32. El LoRA se entreno sobre el sprite redibujado bajo el caption plano (incluyendo palabras de color) con la etiqueta `birthday party, ` antepuesta. Como conjunto previo se usaron los sprites originales sin la etiqueta, que constituyen la mitad de cada batch. Un 10% de los pares se reservo para validacion y ninguno de los sujetos de las imagenes aparece en el conjunto de entrenamiento.
-
-La seleccion del checkpoint se hizo por perdida de validacion en los pares reservados: 0,3176 para el modelo base, 0,2088 a 750 pasos y 0,2016 a 1.500 pasos. Se eligio el checkpoint de 750 pasos por inspeccion visual, ya que el de 1.500 anade tarta a mas sujetos pero satura el tile; sobre sprites reservados sin la etiqueta, su perdida es un 2,1% superior a la del modelo base. La generacion de las imagenes de muestra uso 30 pasos Heun, guidance 4,0 y semillas 42 y 43.
+En cuanto a los datos, se partió de sprites del propio modelo base, redibujados por un modelo de imagen (Krea 2 con el LoRA de pixel art de ThalisAI) mediante image-to-image a fuerza 0,9, con prompts de fiesta de cumpleaños, y se volvieron a leer como tiles de 32×32. El LoRA se entrenó con el sprite redibujado de cada par bajo el caption original (incluidas las palabras de color) y con el disparador antepuesto. Para la versión 1.0, el conjunto de prior son los mismos captions planos regenerados por el modelo base 1.0 sin disparador; el 10% de los pares se reservó para validación. La versión beta (d62-1211) se distribuye en el subdirectorio `d62-1211/` y solo es compatible con los pesos beta.
 
 ## Capacidades
 
-- Generacion de imagenes pixel art de 32x32 con tematica de fiesta de cumpleaños: tarta blanca con velas de colores y globos azules, amarillos y rojos con cuerdas finas.
-- Aplicacion sobre cualquier tipo de sujeto: objetos, animales y personas reciben los mismos accesorios de fiesta.
-- Preservacion de la forma y los colores del sujeto original, que se dibuja ligeramente mas pequeno para dejar espacio a los accesorios.
-- Control de intensidad mediante `--lora-strength`: a 0,5 aparece un solo globo o vela; a 0,75 la mayoria de sujetos reciben tarta y globos; a 1,25 se anade una segunda tarta y mas globos, saturando el tile.
-- Comportamiento controlado sin la etiqueta: los prompts sin `birthday party, ` se mantienen cercanos al modelo base.
-- Compatible con las variantes Regular y Turbo de Solstice 62M (en Turbo el efecto puede ser mas fuerte y conviene reducir la fuerza).
-- Integracion con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues documentadas.
+- Generación de imágenes pixel art de 32×32 a partir de captions de texto.
+- Aplicación de estilo festivo (tarta con velas y globos de colores) mediante el disparador `birthday party`.
+- Funciona con objetos, animales y personas como sujeto; el sujeto conserva forma y colores.
+- Control de intensidad del efecto mediante `--lora-strength` (rango recomendado 0,75 a 1,0).
+- Integración con el nodo LoRA de Pixel Art Nodes para ComfyUI.
+- Compatible con las variantes Regular y Turbo del modelo base (en Turbo el efecto puede ser más fuerte y conviene bajar la fuerza).
+- Sin soporte declarado de tool calling, agentes, visión ni capacidades multilingües; son capacidades de imagen, no de lenguaje.
 
 ## Casos de uso
 
-- Generacion de sprites tematicos para videojuegos: anteponer `birthday party, ` a un caption de personaje (por ejemplo, `birthday party, orange cat with a white chest, sitting, side view, facing left`) produce un sprite de 32x32 con tarta y globos listo para una escena de celebracion en un juego 2D.
-- Ilustraciones para tarjetas de felicitacion retro: generar sprites de cumpleaños con estetica pixel art para tarjetas digitales o fisicas sin necesidad de un artista dedicado.
-- Contenido para redes sociales de tematica festiva: crear rapidamente variaciones de un mismo sujeto (gato, pato, cangrejo) con accesorios de fiesta manteniendo coherencia visual entre publicaciones.
-- Assets para mods o packs de sprites: ampliar un catalogo existente de sprites con versiones festivas de cada personaje sin reentrenar el modelo base, gracias a que el LoRA funciona sobre cualquier sujeto.
-- Prototipado rapido de escenas de celebracion en prototipos de juego: combinar el LoRA con el modelo base para poblar una habitacion de fiesta con multiples sprites coherentes en estilo y paleta.
-- Demostracion tecnica de ajuste fino de bajo rango: servir como referencia reproducible (configuracion en `train-config.json`) para entrenar LoRAs de estilo sobre modelos de difusion pequenos con datos sinteticos generados por image-to-image.
-- Exploracion de embeddings y prompts: el autor ofrece un Embedding Atlas y un LoRA Atlas para inspeccionar como la etiqueta `birthday party` modifica el espacio de prompts del modelo base.
+- Generación de sprites con motivo de cumpleaños para videojuegos 2D: se antepone el disparador al caption del personaje u objeto y se obtiene el sprite con tarta y globos, preservando la silueta y la paleta del sujeto.
+- Creación de assets temáticos para eventos o promociones: sprites de cumpleaños para tarjetas, avatares o decoración de interfaz, generados en lote con distintos seeds y la misma fuerza.
+- Prototipado rápido de estilos en pipelines de arte pixel art: el LoRA permite evaluar variantes de un estilo concreto sin reentrenar el modelo base.
+- Control de intensidad en producción: la fuerza entre 0,75 y 1,0 permite ajustar la densidad de props (a 0,5 el efecto es parcial y a 1,0 pueden aparecer dos tartas y cuatro a seis globos).
+- Integración en ComfyUI: mediante el nodo LoRA de Pixel Art Nodes se puede montar un flujo de generación con el modelo base Solstice 62M y este adaptador.
+- Validación de técnicas de datos sintéticos: sirve como caso reproducible de entrenamiento de LoRA a partir de sprites redibujados por un modelo de imagen y vueltos a 32×32.
+- Experimentación en entornos con poca VRAM: con el text encoder Prism 60M el flujo de generación cabe en 1,0 a 1,4 GB de memoria de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (FID, CLIP score, etc.) en la informacion disponible. Los unicos datos cuantitativos son las perdidas de validacion del entrenamiento:
-
-| Metrica | Modelo base | LoRA 750 pasos | LoRA 1.500 pasos |
-|---|---|---|---|
-| Perdida de validacion en pares con etiqueta | 0,3176 | 0,2088 | 0,2016 |
-| Perdida en sprites reservados sin etiqueta | Referencia | +2,1% | No disponible |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 1,0 a 1,4 GB de memoria GPU usando el text encoder alternativo Solstice Prism 60M (`--text-encoder prism-60m`), segun la model card. El text encoder por defecto esta restringido (gated) y no se especifica su requisito de memoria.
-- GPU recomendadas: no se indican modelos concretos; el rango de 1,0 a 1,4 GB permite ejecucion en practicamente cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4060 o superiores).
-- Cabe en GPU consumer: si, con el text encoder Prism 60M.
-- Opciones de despliegue: `generate.py` del repositorio de Solstice 62M con los flags `--lora` y `--lora-strength`; ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- Latencia y throughput estimados: no disponibles. La generacion de las muestras uso 30 pasos Heun con guidance 4,0, pero no se publican tiempos.
+- VRAM estimada para inferencia: entre 1,0 y 1,4 GB de GPU usando el text encoder Prism 60M; el text encoder por defecto está restringido (gated) y su requisito no se detalla.
+- GPU recomendadas: no disponible en la información proporcionada; el consumo de memoria indicado permite ejecución en GPU de consumo, aunque no se especifican modelos concretos.
+- Cabe en GPU de consumo: sí, según el rango de 1,0 a 1,4 GB con Prism 60M, aunque no se enumeran tarjetas concretas.
+- Opciones de despliegue: `generate.py` y `model.py` del repositorio de Solstice 62M; ComfyUI mediante Pixel Art Nodes; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre otros LoRAs de tematica de cumpleaños para modelos de pixel art de 62M con los que comparar directamente. Como referencia del ecosistema del mismo autor, el LoRA de pixel art para Krea 2 se uso en la generacion de datos de entrenamiento, pero no es un adaptador equivalente para Solstice 62M. La comparativa cuantitativa con alternativas queda como no disponible.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Solstice Birthday Party LoRA | LoRA de estilo sobre Solstice 62M | 0,64 M (rango 4) | no disponible | sin benchmarks publicados | Apache 2.0 | Hugging Face, repo de 0,0 GB |
+| Solstice 62M (base) | Modelo text-to-image pixel art | 62 M (modelo base) | no disponible | sin benchmarks publicados | no disponible | Hugging Face |
+| Otros LoRAs de Solstice 62M | Adaptadores de estilo sobre el mismo base | no disponible | no disponible | sin benchmarks publicados | no disponible | Catálogo de LoRAs para Solstice 62M en Hugging Face |
+
+No se dispone de datos de modelos comparables de otros autores en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la model card.
-- Riesgo de alucinacion: no aplica en el sentido textual, pero el LoRA puede introducir elementos de fiesta no solicitados cuando la fuerza es alta; a 1,25 anade una segunda tarta y satura el tile.
-- Limitacion de contexto: el LoRA solo encaja con los pesos d62-1211 del modelo base; no es compatible con otras versiones de Solstice 62M.
-- En las variantes Turbo el efecto puede ser mas fuerte de lo esperado y requiere reducir `--lora-strength`.
-- Los prompts sin la etiqueta `birthday party, ` se mantienen cercanos al modelo base, con una perdida un 2,1% superior en sprites reservados; el efecto residual es pequeno pero no nulo.
-- Restricciones de licencia: Apache 2.0, permite uso comercial con atribucion y sin garantias; no se documentan restricciones adicionales.
-- Caveat para produccion: el tamano de 32x32 limita el detalle; los sujetos se dibujan mas pequenos para hacer sitio a los accesorios, lo que puede degradar la legibilidad de sujetos complejos. Los datos de entrenamiento son sinteticos (redibujados por Krea 2), lo que puede introducir artefactos propios del modelo generador.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
+- Riesgo de saturación visual: a fuerza 1,0 los globos pueden tapar parte del sujeto en tiles pequeños (cráneo, rana, pato); se recomienda 0,75 para resultados más limpios.
+- A fuerza 0,5 el efecto es inconsistente: algunos sujetos (cráneo, árbol, bota, manzana) a menudo no reciben ni tarta ni globos.
+- El efecto desplaza y reduce el sujeto para hacer sitio a la tarta y los globos, lo que puede alterar composiciones ajustadas.
+- Sin el disparador, los sprites se mantienen cercanos al modelo base, pero se detectan derivas menores (por ejemplo, el escudo del caballero se vuelve dorado en ambos seeds probados).
+- Compatibilidad restringida: los archivos principales solo funcionan con los pesos d62-1224 (1.0); la beta d62-1211 requiere los archivos de `d62-1211/`.
+- En las variantes Turbo el efecto puede ser más intenso y sobrescribir el sujeto si no se baja la fuerza.
+- El text encoder por defecto está restringido (gated), lo que complica la descarga; como alternativa se indica Prism 60M.
+- Sesgos conocidos: no disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del text encoder utilizados.
+- Los datos de idiomas, contexto y benchmarks no están disponibles, lo que limita la evaluación cuantitativa en producción.
 
 ## Enlaces
 
-- Repositorio Hugging Face del LoRA: https://huggingface.co/ThalisAI/solstice-birthday-party-lora
-- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Text encoder alternativo Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- LoRA de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Listado de todos los LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-birthday-party-lora
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=birthday-party
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos de ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Perfil del autor en GitHub: https://github.com/thalismind
+- Repositorio del autor: https://github.com/thalismind
+- Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- LoRA de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Catálogo de LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art

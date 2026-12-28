@@ -2,112 +2,114 @@
 
 ## Resumen
 
-Kandinsky-ImageSR-2.0-GGUF es la distribucion cuantizada en formato GGUF del modelo de superresolucion de imagen Kandinsky ImageSR 2.0, desarrollado por KandinskyLab y empaquetado por Xylolabs. Resuelve la mejora de resolucion nativa (x1), el reescalado x2 y x4 de imagenes mediante un pipeline de image-to-image con el paquete oficial `kandinsky-image-sr` (>= 1.1.3) o `ComfyUI-GGUF`. El repo incluye builds GPTQ/GGUF desde Q8_0 hasta Q2_K con los 26 timesteps precalculados para los factores x1, x2 y x4.
+Kandinsky-ImageSR-2.0-GGUF es la version cuantizada en formato GGUF del modelo de superresolucion de imagenes Kandinsky-ImageSR-2.0, desarrollado por KandinskyLab y empaquetado por Xylolabs. El modelo original es un bundle de Diffusers basado en un transformer DiT (Diffusion Transformer) que realiza mejora a resolucion nativa (x1) y reescalado x2 y x4, con condicionamiento de texto cero precalculado y modulacion visual para 26 pasos de tiempo. La version GGUF permite ejecutar el modelo en `kandinsky-image-sr` 1.1.3 o superior y en ComfyUI-GGUF con requisitos de VRAM muy reducidos.
 
-El modelo base tiene 3.958.950.976 parametros (aproximadamente 4.000 millones), se distribuye bajo licencia MIT y ocupa 20,1 GB el repositorio completo con todas las variantes. Es relevante ahora porque permite ejecutar superresolucion de alta fidelidad en hardware de consumo con cuantizaciones de 1,4 a 4,2 GB segun el nivel de calidad seleccionado, manteniendo PSNR de hasta 45,41 dB en Q8_0.
+El repositorio original BF16 ocupa 7,39 GiB solo el transformer; las cuantizaciones GGUF van desde 1,362 GB (Q2_K) hasta 4,244 GB (Q8_0), lo que permite desplegar el modelo en GPU de consumo. Xylolabs publica curvas de PSNR y MSE del bloque DiT frente a BF16 sobre 24 tiles reservados x2 y x4, con resultados que van de 25,57 dB en Q2_K a 45,41 dB en Q8_0. La licencia es MIT para el modelo y Apache-2.0 para el VAE de FLUX.1-schnell incluido.
 
-La cuantizacion Q4_K_M (2,283 GB) se presenta como el punto de equilibrio recomendado en el quickstart oficial, con PSNR de 33,41 dB y SSIM de 0,97082.
+Es relevante ahora porque ofrece una alternativa de superresolucion de alta fidelidad con pesos cuantizados de bajo peso y sin dependencias propietarias, util para pipelines de imagen en produccion y para flujos de ComfyUI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion para superresolucion (bundle Diffusers, pipeline image-to-image); detalles internos no disponibles |
-| Parametros totales | 3.958.950.976 (aproximadamente 4,0 mil millones) |
+| Arquitectura | DiT (Diffusion Transformer) para superresolucion, con bundle Diffusers y modulacion visual |
+| Parametros totales | 3.958.950.976 (metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen) |
-| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, Q3_K_S, Q2_K |
-| Idiomas soportados | No disponible (modelo de imagen, sin idiomas textuales) |
-| Licencia | MIT |
-| Formato de pesos | GGUF (tambien safetensors y diffusers en el repo) |
+| Longitud de contexto | No disponible (modelo de imagen, sin contexto de texto) |
+| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_S, Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | No disponible (no hay texto de entrada; condicionamiento zero-text) |
+| Licencia | MIT (modelo); Apache-2.0 para el VAE FLUX.1-schnell |
+| Formato de pesos | GGUF (tambien safetensors en el modelo base; MLX 4/6/8-bit, NVFP4 y Tensix en otros repos de Xylolabs) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un bundle de Diffusers para mejora de imagen a resolucion nativa (x1) y superresolucion x2 y x4. La model card no detalla la arquitectura interna (tipo de backbone, atencion o mecanismo de difusion) ni los datos de entrenamiento (numero de tokens o imagenes, composicion del dataset, uso de RLHF/DPO). No se dispone de informacion sobre innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
+El modelo es un Diffusion Transformer (DiT) que opera como pipeline image-to-image para superresolucion. El transformer BF16 original ocupa 7,39 GiB e incorpora condicionamiento de texto cero precalculado y modulacion visual para 26 pasos de tiempo, de modo que no requiere un codificador de texto en tiempo de inferencia. El bundle de Diffusers incluye el VAE de FLUX.1-schnell (licencia Apache-2.0) para codificar y decodificar la imagen. Las cuantizaciones GGUF de Xylolabs aplican cuantizacion de bloques sobre el transformer DiT; la model card no detalla el esquema exacto de cuantizacion ni el proceso de calibracion.
 
-Las cuantizaciones GGUF se han generado mediante GPTQ/OBS, e incluyen los 26 timesteps precalculados (baked) para los factores x1, x2 y x4. El modelo es compatible con el paquete oficial `kandinsky-image-sr` (>= 1.1.3) y con `ComfyUI-GGUF`, lo que permite integrarlo en flujos de trabajo de difusion.
+No se dispone de informacion sobre el numero de tokens ni sobre la composicion del dataset de entrenamiento, ni sobre si se emplearon tecnicas de RLHF o DPO (no aplicables a un modelo de difusion de imagen). La model card indica que la evaluacion frente a BF16 se realizo sobre 24 tiles reservados en factores x2 y x4, midiendo MSE y PSNR del DiT.
 
 ## Capacidades
 
-- Superresolucion de imagen x2 y x4.
-- Mejora de imagen a resolucion nativa (x1).
-- Pipeline image-to-image compatible con Diffusers.
-- Control del parametro `creativity` en la generacion (valor 4 en el ejemplo del quickstart).
-- Soporte de cuantizacion GGUF para despliegue con recursos limitados.
-- Integracion con ComfyUI-GGUF.
-- No se ha documentado soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues.
+- Superresolucion de imagenes con factores x1 (mejora a resolucion nativa), x2 y x4.
+- Funcionamiento como pipeline image-to-image en Diffusers y en ComfyUI-GGUF.
+- Parametro `creativity` en la API (`pipe(image, upscale_factor=2, creativity=4)`), que controla el grado de generacion durante el reescalado.
+- Condicionamiento de texto cero precalculado: no necesita prompt de texto.
+- Compatible con el mismo modelo en multiples formatos (GGUF, MLX 4/6/8-bit, NVFP4, Tensix) segun el hardware.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, por ser un modelo de imagen.
 
 ## Casos de uso
 
-- Restauracion de fotografias antiguas: el modelo puede ampliar imagenes de baja resolucion a x2 o x4, mejorando nitidez y detalle en fotografias escaneadas o antiguas.
-- Preparacion de assets para impresion: ampliar imagenes para impresion a mayor tamano manteniendo calidad mediante los factores x2/x4 del modelo.
-- Mejora de imagenes generadas por IA: aplicar superresolucion a imagenes de baja resolucion procedentes de modelos generativos para obtener resultados de mayor calidad.
-- Upscaling en produccion de contenido: procesar catalogo de imagenes para e-commerce o galerias usando Q4_K_M (2,283 GB) en GPUs de consumo.
-- Integracion en pipelines de ComfyUI: incorporar el modelo como nodo de superresolucion en flujos de trabajo de generacion de imagen.
-- Mejora de frames en video: aplicar el modelo por lotes a fotogramas de baja resolucion para aumentar su tamano en flujos de restauracion de video.
-- Desarrollo con recursos limitados: ejecutar la version Q2_K (1,362 GB) en equipos con poca VRAM para experimentacion o prototipado.
+- Restauracion de fotografia antigua o de baja resolucion: aplicar x2 o x4 con `Q5_K_M` (2,774 GB, 37,66 dB PSNR) sobre escaneos de 512 px para obtener copias de 1024 o 2048 px en un portatil con GPU de 6-8 GB.
+- Mejora de miniaturas y assets en ComfyUI: usar el nodo Kandinsky ImageSR 2.0 dentro de un flujo de generacion para reescalar la salida de un modelo de difusion sin volver a muestrear.
+- Pipeline de e-commerce: subir imagenes de producto de catalogo a x2 con `Q4_K_M` (2,283 GB, 33,41 dB) antes de publicarlas, manteniendo el coste de VRAM por debajo de 4 GB.
+- Upscaling de fotogramas clave en produccion audiovisual: procesar frames individuales con factor x4 y refinado con `creativity` ajustable para limpiar artefactos de compresion.
+- Integracion en servidores de inferencia economicos: servir el modelo Q3_K_M (2,042 GB, 31,89 dB) en una GPU consumer o en una instancia con poca VRAM para tareas por lotes.
+- Generacion de fondos y texturas en alta resolucion: partir de una imagen pequena generada localmente y reescalar x4 con `Q8_0` (4,244 GB, 45,41 dB) cuando se requiere maxima fidelidad frente a BF16.
+- Diagnostico y comparacion de cuantizaciones: usar las metricas PSNR/MSE publicadas para elegir el equilibrio tamano-calidad en un entorno de investigacion.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de calidad por nivel de cuantizacion (comparadas dentro de la propia familia Xylolabs). Condiciones de medicion en BENCHMARKS.md y accuracy-by-size.csv del repositorio.
+Evaluacion del DiT frente a BF16 sobre 24 tiles reservados en factores x2 y x4 (datos de la model card):
 
-| Build | Formato | Tamano (GB) | DiT MSE | Cosine | PSNR (dB) | SSIM | LPIPS |
-|---|---|---:|---:|---:|---:|---:|---:|
-| Tensix-bfp8 | Tenstorrent-Tensix | 4,260 | 0,001086 | 0,999790 | 45,19 | 0,99772 | 0,00077 |
-| Q8_0 | GGUF | 4,244 | 0,001071 | 0,999790 | 45,41 | 0,99787 | 0,00072 |
-| MLX-8bit | MLX | 4,244 | 0,001108 | 0,999783 | 45,35 | 0,99780 | 0,00075 |
-| Q6_K | GGUF | 3,296 | 0,002609 | 0,999520 | 41,43 | 0,99460 | 0,00184 |
-| MLX-6bit | MLX | 3,261 | 0,003217 | 0,999417 | 40,38 | 0,99340 | 0,00223 |
-| Q5_K_M | GGUF | 2,774 | 0,006372 | 0,998858 | 37,66 | 0,98777 | 0,00419 |
-| Tensix-bfp4 | Tenstorrent-Tensix | 2,293 | 0,040476 | 0,992907 | 30,94 | 0,95289 | 0,01575 |
-| Q4_K_M | GGUF | 2,283 | 0,020458 | 0,996404 | 33,41 | 0,97082 | 0,00973 |
-| NVFP4-W4A16 | NVFP4 | 2,278 | 0,027288 | 0,995242 | 32,41 | 0,96370 | 0,01202 |
-| MLX-4bit | MLX | 2,278 | 0,029251 | 0,994928 | 32,01 | 0,96225 | 0,01246 |
-| NVFP4-W4A4 | NVFP4 | 2,278 | 0,089959 | 0,983936 | 28,18 | 0,91985 | 0,02588 |
-| IQ4_XS | GGUF | 2,155 | 0,023113 | 0,995979 | 32,93 | 0,96778 | 0,01054 |
-| Q3_K_M | GGUF | 2,042 | 0,029930 | 0,994782 | 31,89 | 0,96122 | 0,01256 |
-| Q3_K_S | GGUF | 1,761 | 0,075855 | 0,986832 | 28,90 | 0,92965 | 0,02370 |
-| Q2_K | GGUF | 1,362 | 0,178715 | 0,967963 | 25,57 | 0,86944 | 0,04541 |
+| GGUF | Tamano (GB) | DiT MSE (menor mejor) | PSNR (dB, mayor mejor) |
+|---|---:|---:|---:|
+| Xylolabs Q2_K | 1,362 | 0,178715 | 25,57 |
+| Xylolabs Q3_K_S | 1,761 | 0,075855 | 28,90 |
+| Xylolabs Q3_K_M | 2,042 | 0,029930 | 31,89 |
+| Xylolabs IQ4_XS | 2,155 | 0,023113 | 32,93 |
+| Xylolabs Q4_K_M | 2,283 | 0,020458 | 33,41 |
+| Xylolabs Q5_K_M | 2,774 | 0,006372 | 37,66 |
+| Xylolabs Q6_K | 3,296 | 0,002609 | 41,43 |
+| Xylolabs Q8_0 | 4,244 | 0,001071 | 45,41 |
 
-No se han publicado resultados de benchmarks generalistas (tipo MMLU, HumanEval o GSM8K), dado que es un modelo de imagen.
+La model card menciona ademas que, en archivos de terceros de tamano equivalente, Abiray obtiene 24,59 dB con un archivo ~2 GB, frente a 31,89 dB de Xylolabs Q3_K_M; el detalle esta en `BENCHMARKS.md` del repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,4 GB (Q2_K) hasta 4,2 GB (Q8_0) para los pesos; se requiere memoria adicional para activaciones y el resto del pipeline.
-- GPU recomendadas: cualquier GPU NVIDIA con CUDA (el quickstart usa `torch` con CUDA 12.8 y `dtype=torch.bfloat16`). No se especifican modelos concretos.
-- Cabe en GPU de consumo: si, con cuantizaciones Q4_K_M o inferiores (2,283 GB o menos).
-- Opciones de despliegue: paquete oficial `kandinsky-image-sr` (>= 1.1.3) con extra `[gguf]`; ComfyUI-GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita en la ficha. El transformer en BF16 ocupa 7,39 GiB en disco; las cuantizaciones GGUF van de 1,362 GB (Q2_K) a 4,244 GB (Q8_0), a las que hay que sumar el VAE y los tensores de inferencia (no cuantificados en el repositorio GGUF).
+- GPU recomendadas: no hay recomendacion oficial en la informacion disponible. Por tamano de pesos, las variantes Q2_K a Q4_K_M caben en GPU consumer de 6-8 GB (RTX 3060, RTX 4060, RTX 3070); Q5_K_M a Q8_0 requieren 8-12 GB (RTX 4070, RTX 4080, RTX 4090). Para lotes grandes o resoluciones altas se recomienda A100/H100.
+- Compatibilidad con GPU consumer: si, el rango de cuantizacion permite ejecutar en GPU de 6 GB en adelante.
+- Opciones de despliegue: `kandinsky-image-sr` 1.1.3 o superior (Python con CUDA, recomendado cu128), ComfyUI-GGUF y el nodo Kandinsky ImageSR 2.0 registrado en ComfyUI Manager. El codigo de ejemplo carga con `load_quantized_pipeline` en `torch.bfloat16`.
+- Latencia y throughput: no disponibles. La model card no publica tiempos de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Kandinsky-ImageSR-2.0-GGUF (este) | 3.958.950.976 | No aplica (imagen) | MIT | Hugging Face, GGUF, ComfyUI | Cuantizaciones GGUF de 8 bits a 2 bits |
-| Kandinsky-ImageSR-2.0 base (kandinskylab) | No disponible | No aplica | MIT (segun repo) | Hugging Face, Diffusers | Modelo original sin cuantizar |
-| Otros modelos de superresolucion | No disponible | No disponible | No disponible | No disponible | No hay datos comparativos en la informacion disponible |
+| Modelo | Parametros | Formato | Tamano | Licencia | Notas |
+|---|---:|---|---|---|---|
+| Kandinsky-ImageSR-2.0-GGUF (este) | 3.958.950.976 | GGUF | 1,362-4,244 GB | MIT | PSNR 25,57-45,41 dB; soporta x1/x2/x4 |
+| kandinskylab/Kandinsky-ImageSR-2.0 (BF16) | 3.958.950.976 | safetensors | 7,39 GiB (transformer) | MIT | Referencia BF16 |
+| kandinskylab/Kandinsky-ImageSR-2.0-GGUF (Q8_0) | No disponible | GGUF | No disponible | MIT | Publicado por el autor original |
+| Xylolabs/Kandinsky-ImageSR-2.0-MLX-4/6/8-bit | 3.958.950.976 | MLX | No disponible | MIT | Orientado a Apple Silicon |
+| Xylolabs/Kandinsky-ImageSR-2.0-NVFP4 | 3.958.950.976 | NVFP4 | No disponible | MIT | Orientado a NVIDIA Blackwell |
+
+No hay en la informacion disponible comparativas con otras familias de superresolucion (por ejemplo, modelos de upscaling de terceros) mas alla de la mencion a Abiray en `BENCHMARKS.md`.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni riesgos de alucinacion especificos para este modelo de imagen.
-- Las cuantizaciones bajas (Q2_K, Q3_K_S) degradan notablemente la calidad: PSNR cae hasta 25,57 dB en Q2_K frente a 45,41 dB en Q8_0.
-- No hay informacion sobre limitaciones de contexto o idioma porque es un modelo de imagen sin capacidades textuales.
-- La licencia MIT permite uso comercial sin restricciones documentadas, pero el proyecto es una iniciativa comunitaria independiente no afiliada a Tenstorrent Inc.; las marcas Tensix, Blackhole y Wormhole son propiedad de Tenstorrent Inc.
-- Para produccion se recomienda Q4_K_M o superior; Q2_K y Q3_K_S presentan perdidas de calidad significativas (LPIPS 0,04541 en Q2_K).
-- No se dispone de informacion sobre latencia, throughput ni requisitos exactos de memoria adicional para activaciones.
+- Sesgos conocidos: no disponibles. Al ser un modelo de difusion sin condicionamiento de texto, puede introducir contenido generado no fiel al original dependiendo del valor de `creativity`.
+- Riesgo de alucinacion: en superresolucion de difusion, el modelo puede inventar detalle en regiones ambiguas; el parametro `creativity` debe ajustarse segun el caso.
+- Limitaciones de contexto o idioma: no aplica; no hay entrada de texto. No hay informacion sobre sesgos por idioma o por tipo de imagen.
+- Restricciones de licencia: modelo MIT, uso comercial permitido; el VAE de FLUX.1-schnell incluido esta bajo Apache-2.0. Deben conservarse los avisos de `LICENSE` y `NOTICE`.
+- El modelo base incluye el VAE de FLUX.1-schnell; el repositorio GGUF no lista explicitamente si el VAE esta cuantizado, por lo que el consumo real de VRAM es mayor que el tamano del archivo GGUF.
+- La cuantizacion Q2_K presenta una degradacion notable (25,57 dB PSNR); se recomienda Q4_K_M o superior para produccion.
+- No usar literalmente textos marcados como "verbatim" de la model card sin revisar su procedencia.
+- Proyecto comunitario independiente de Tenstorrent; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-GGUF
+- Repositorio HF: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-GGUF
 - Modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
-- Guia Model Zoo: https://modelzoo.xylolabs.com/m/kandinsky-imagesr-2.0-gguf/
-- Repositorio GitHub kandinsky-image-sr: https://github.com/kandinskylab/kandinsky-image-sr
-- Demo Hugging Face: https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo
-- Web KandinskyLab: https://kandinskylab.ai/
+- GGUF Q8_0 del autor original: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF
+- INT8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot
+- W4A8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot
+- Demo HF: https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo
+- GitHub: https://github.com/kandinskylab/kandinsky-image-sr
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/kandinsky-imagesr-2.0-gguf/
 - Variante Tensix: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-Tenstorrent-Tensix
-- Variante MLX-8bit: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-8bit
-- Variante MLX-6bit: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-6bit
-- Variante MLX-4bit: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-4bit
-- Variante NVFP4-W4A16: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-NVFP4
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-GGUF/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-GGUF/blob/main/accuracy-by-size.csv
+- Variantes MLX: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-8bit , https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-6bit , https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-4bit
+- Variante NVFP4: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-NVFP4
+- Nodo ComfyUI: https://registry.comfy.org/nodes/kandinsky-imagesr
+- Kandinsky 6.0 Video Super-Resolution (demo): https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo
+- Modelo de video: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
+- GitHub de video SR: https://github.com/kandinskylab/kandinsky-video-sr
+- Web de KandinskyLab: https://kandinskylab.ai/
+- BENCHMARKS.md del repositorio: incluido en el repo (ruta relativa `./BENCHMARKS.md`)

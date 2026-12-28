@@ -32,11 +32,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2893,
+  "downloads_30d": 2902,
   "trending_score": 0,
   "parameters": 21615999079,
   "parameters_human": "21.62B",
-  "storage_bytes": 185164789056,
+  "storage_bytes": 185231897920,
   "storage_human": "185.2 GB",
   "context_length": 1048576,
   "base_model": "baidu/ERNIE-5.5-Flash-Preview",

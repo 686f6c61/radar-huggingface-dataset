@@ -1,101 +1,97 @@
 # clintbailo94/FlorenceNM-4B-1.1
 
 ## Resumen
-
-FlorenceNM-4B-1.1 es un adaptador LoRA de rango 16 (alpha 32, dropout 0,05) entrenado mediante SFT sobre el modelo base google/medgemma-2-E4B-it, orientado al sector de enfermeria y atencion social del Reino Unido. Lo desarrolla NurseMate (nursemate.co.uk) y su proposito es dotar a un modelo medico compacto de fluidez en normativa britanica: Mental Capacity Act 2005, DoLS, safeguarding, terminologia centrada en la persona y herramientas clinicas del NHS como NEWS2, MUST, PainChek, IDDSI o Waterlow.
-
-El modelo se distribuye como adaptador PEFT (0,2 GB de repositorio) que se fusiona con el base de 4B parametros efectivos, de modo que puede ejecutarse en una unica GPU de consumo o de estacion de trabajo con 8-12 GB de VRAM, manteniendo los datos de pacientes en local sin enviarlos a APIs externas. Es relevante ahora porque combina el enfoque de modelos medicos abiertos de Google con un ajuste de dominio muy especifico y verificable, y porque su autoria reporta mejoras sustanciales frente al base en pruebas de enfermeria britanica.
-
-El entrenamiento se realizo sobre fuentes estatutarias y de salud publica del Reino Unido bajo Open Government Licence v3.0, junto con material educativo propietario de NurseMate, excluyendo textos de guias con derechos de autor no OGL. El idioma soportado es unicamente ingles.
+FlorenceNM-4B-1.1 es un adaptador LoRA de dominio, de 4 mil millones de parámetros efectivos, desarrollado por NurseMate (nursemate.co.uk) para el sector de enfermería y cuidados sociales del Reino Unido. Se construye sobre el modelo base google/medgemma-2-E4B-it mediante SFT (supervised fine-tuning), y su propósito es ofrecer asistencia educativa y de redacción de planes de cuidados conforme a normativa británica (Mental Capacity Act 2005, DoLS, safeguarding) y escalas clínicas locales (NEWS2, MUST, PainChek, IDDSI, Waterlow).
+El modelo destaca por su enfoque de privacidad: está diseñado para ejecutarse localmente en una única GPU de consumo o estación de trabajo (RTX 3060/4060 o superior, 8-12 GB), evitando enviar datos de pacientes a APIs en la nube. Su tamaño compacto (repositorio de 0,2 GB para el adaptador) y su licencia vinculada a los términos HAI-DEF de Google lo sitúan como una opción especializada para formación y borradores supervisados, no como dispositivo médico.
+Publicado en diciembre de 2026 por un autor individual (clintbailo94), cuenta con 34 descargas y 1 like, lo que refleja un proyecto emergente y de nicho. Su relevancia radica en la adaptación de un modelo multimodal grande de Google a un caso de uso muy concreto con datos de procedencia pública (OGL v3.0) y material educativo propietario.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre google/medgemma-2-E4B-it, transformer multimodal con decodificador causal de lenguaje |
-| Parametros totales | 4B (tamano efectivo del modelo base); el adaptador LoRA no declara su numero de parametros |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el ejemplo de uso emplea bfloat16) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | health-ai-developer-foundations (terminos HAI-DEF de Google) |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA, libreria peft) |
+| Arquitectura | LoRA (PEFT) sobre modelo multimodal google/medgemma-2-E4B-it (etiqueta gemma4); LoRA r=16, alpha=32, dropout=0.05, bf16 |
+| Parametros totales | 4B (según nombre del modelo; base medgemma-2-E4B-it) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (adaptador en bf16; cuantización del modelo base no especificada) |
+| Idiomas soportados | en (inglés) |
+| Licencia | other: health-ai-developer-foundations (Google HAI-DEF) |
+| Formato de pesos | safetensors (adaptador PEFT; repo de 0,2 GB) |
 
 ## Arquitectura y entrenamiento
-
-FlorenceNM-4B-1.1 no es un modelo completo sino un adaptador LoRA de rango 16 con alpha 32 y dropout 0,05, entrenado en bfloat16 mediante SFT sobre el checkpoint google/medgemma-2-E4B-it. El modelo base es un transformer multimodal con envoltorio de lenguaje multimodal (la model card usa AutoModelForMultimodalLM) y un decodificador causal de lenguaje; el adaptador se carga con PeftModel y se fusiona con merge_and_unload para inferencia. En el ejemplo de la model card se ajusta la implementacion de atencion del decodificador a SDPA tras cargar el envoltorio multimodal.
-
-Los datos de entrenamiento combinan fuentes estatutarias y de salud publica britanicas bajo OGL v3.0 con tareas educativas propietarias de enfermeria de NurseMate. La model card indica explicitamente que se excluyeron textos de guias con derechos de autor no OGL, y que el ajuste cubre legislacion de enfermeria britanica, principios de la Mental Capacity Act 2005, DoLS, safeguarding, terminologia centrada en la persona y herramientas clinicas del NHS (NEWS2, MUST, PainChek, IDDSI, Waterlow). No se detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO; el unico metodo declarado es SFT. Tampoco se documenta ninguna innovacion de inferencia como decodificacion especulativa o atencion lineal.
+FlorenceNM-4B-1.1 no es un modelo entrenado desde cero, sino un adaptador LoRA de rango 16 (alpha=32, dropout=0.05, precisión bf16) fusionado sobre google/medgemma-2-E4B-it, un modelo multimodal de Google basado en la familia Gemma con un decodificador causal de lenguaje. La librería utilizada es PEFT (versión 0.22.0) con transformers >= 5.5.0.
+El ajuste se realizó mediante SFT sobre una combinación de estándares de enfermería del Reino Unido, guías estatutarias y clínicas bajo Open Government Licence v3.0, y material educativo propietario de NurseMate. Se excluyeron textos de guías con derechos de autor que no fueran OGL. No se indica el número exacto de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO. El informe técnico (PDF enlazado) describe la metodología completa, los criterios de rúbrica C1-C10 y un análisis de ablación.
 
 ## Capacidades
-
-- Generacion de texto en ingles con registro clinico y de atencion social.
-- Conocimiento de normativa britanica de enfermeria: Mental Capacity Act 2005, DoLS, safeguarding y terminologia centrada en la persona.
-- Manejo de herramientas clinicas del NHS: NEWS2, MUST, PainChek, IDDSI y Waterlow.
-- Redaccion de planes de cuidados residenciales con salida estructurada y terminologia neutral ("the digital care record") en lugar de nombres de software propietario.
-- Razonamiento en escenarios clinicos y resolucion de preguntas tipo examen de enfermeria del Reino Unido, incluida numeracion con desarrollo del calculo.
-- Soporte de plantilla de chat con opcion de desactivar el modo de razonamiento (enable_thinking=False en el ejemplo de la model card).
-- Capacidad multimodal heredada del modelo base (el ejemplo usa AutoModelForMultimodalLM), aunque la model card no detalla tareas de vision especificas del adaptador.
-- Soporte de tool calling y de agentes multi-paso: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento aplicado a contextos clínicos y educativos de enfermería.
+- Dominio específico de enfermería británica: principios de la Mental Capacity Act 2005, DoLS, safeguarding, terminología centrada en la persona.
+- Manejo de escalas y herramientas clínicas del Reino Unido: NEWS2, MUST, PainChek, IDDSI, Waterlow.
+- Redacción estructurada de planes de cuidados con terminología neutra ("the digital care record") y sin dependencia de proveedor.
+- Resolución de escenarios clínicos y preguntas tipo examen CBT de enfermería.
+- Capacidad numérica limitada: en el benchmark CBT Numeracy obtiene 81,8% con desarrollo ("worked") y 45,5% en respuesta directa, frente al 90,9% del base MedGemma 2 E4B.
+- Soporte de plantilla de chat y modo "thinking" desactivadle (etiquetas think controladas mediante enable_thinking=False en la plantilla).
+- Multilingüe: no; declarado únicamente en inglés.
+- Tool calling / function calling: no disponible en la información.
+- Capacidades de agente multi-paso: no documentadas específicamente, aunque el uso de chat template permite conversaciones multi-turno.
+- Visión/audio: el modelo base es multimodal (wrapper AutoModelForMultimodalLM), pero el adaptador está orientado a texto y no se documentan capacidades multimodales del adaptador.
 
 ## Casos de uso
-
-- Preparacion de examenes de enfermeria del Reino Unido: el modelo se evalua precisamente sobre preguntas tipo CBT britanica con items reservados, por lo que puede usarse como tutor de estudio y generador de explicaciones razonadas en un entorno educativo.
-- Formacion regulatoria en MCA 2005, DoLS y safeguarding: permite generar escenarios de simulacion y preguntas de comprobacion de comprension para personal de residencias y trusts, con la ventaja de ejecutarse en local sin exponer datos de residentes.
-- Borrador supervisado de planes de cuidados residenciales: la evaluacion publicada sobre 40 casos con un juez Qwen3-14B reporta 4,68/5 y 32 casos PASS, lo que lo hace adecuado como asistente de redaccion que un profesional revisa antes de firmar.
-- Calculo de escalas clinicas en modo asistido: NEWS2, MUST, IDDSI o Waterlow pueden generarse como borrador estructurado a partir de observaciones introducidas por el profesional, siempre con verificacion humana.
-- Despliegue en residencias con requisitos de privacidad: al caber en una GPU de 8-12 GB y no requerir llamadas a la nube, encaja en entornos donde el RGPD y la politica del centro impiden enviar texto de residentes a terceros.
-- Integracion en pipelines internos de documentacion clinica: el adaptador se fusiona con el base y se sirve con transformers en un servidor propio, de modo que puede alimentar formularios o borradores de registro asistencial sin dependencia de proveedor.
-- Investigacion en ajuste de dominio sanitario: sirve como referencia reproducible de LoRA sobre MedGemma 2 E4B con fuentes OGL y evaluacion por ejes separados (escenarios clinicos, numeracion, planes de cuidados).
+- Formación para exámenes CBT de enfermería del Reino Unido: el adaptador está entrenado con miles de escenarios y preguntas tipo test, con 97,2% en 500 ítems reservados, lo que lo hace adecuado para simulacros de examen y feedback explicativo.
+- Apoyo a la formación reglada sobre la Mental Capacity Act 2005 y DoLS: permite generar explicaciones en lenguaje claro de principios estatutarios y casos prácticos, siempre con supervisión docente.
+- Borradores estructurados de planes de cuidados en residencias: en una evaluación con 40 casos, obtuvo 4,68/5 y 39/40 casos con reglas cumplidas, útil como plantilla inicial que el profesional revisa.
+- Documentación en residencias y cuidados sociales con requisito de residencia de datos: al ejecutarse en una GPU local (RTX 3060/4060, 8-12 GB) permite redactar borradores sin enviar datos identificativos a servicios en la nube, facilitando el cumplimiento del RGPD.
+- Formación de personal auxiliar en escalas clínicas (NEWS2, MUST, IDDSI, Waterlow): el modelo puede explicar criterios, rangos y actuaciones asociadas como material de estudio complementario.
+- Simulación de conversaciones clínicas en entornos educativos: mediante su plantilla de chat y SFT orientado a terminología centrada en la persona, sirve para role-play formativo con estudiantes de enfermería.
+- Evaluación temprana de proveedores de software sanitario: su salida "vendor-agnostic" permite generar borradores de plan de cuidados independientes del proveedor y adaptarlos después al sistema de cada centro.
+- Investigación en adaptación de dominio sobre modelos médicos abiertos: su configuración LoRA pública (r=16, alpha=32) sirve como referencia reproducible para ajustes sobre medgemma-2-E4B-it.
 
 ## Benchmarks y rendimiento
+Resultados reportados por el autor (ítems del Reino Unido estrictamente reservados, sin solapamiento con entrenamiento):
 
-Los resultados publicados en la model card corresponden a items estrictamente reservados del Reino Unido, sin solapamiento con el entrenamiento:
-
-| Eje de benchmark | Direccion | FlorenceNM-4B-1.1 | MedGemma 1.5 4B (Base) | MedGemma 2 E4B |
+| Eje de benchmark | Dirección | FlorenceNM-4B-1.1 | MedGemma 1.5 4B (Base) | MedGemma 2 E4B |
 |---|---|---|---|---|
-| UK CBT global (500 items reservados) | Mayor es mejor | 97,2 % (486/500; 98,0 % con numeracion desarrollada) | 90,4 % (452/500) | 89,4 % (447/500) |
-| UK CBT escenarios clinicos (489 items) | Mayor es mejor | 98,4 % (481/489) | 91,6 % (448/489) | 89,4 % (437/489) |
-| UK CBT numeracion (11 items) | Mayor es mejor | 81,8 % con desarrollo (45,5 % respuesta directa) | 36,4 % (4/11) | 90,9 % (10/11) |
-| Salidas no parseadas o con timeout | Menor es mejor | 0/500 | 0/500 | 38/500 |
-| Planes de cuidados residenciales (40 casos, juez Qwen3-14B) | Mayor es mejor | 4,68/5 (32 PASS, 39/40 limpios de reglas) | 3,31/5 (0 PASS) | 4,35/5 (28 PASS, 2,79 en auditoria humana) |
+| CBT UK global (500 ítems) | Mayor es mejor | 97,2% (486/500; 98,0% con "worked numeracy") | 90,4% (452/500) | 89,4% (447/500) |
+| CBT UK escenarios clínicos (489 ítems) | Mayor es mejor | 98,4% (481/489) | 91,6% (448/489) | 89,4% (437/489) |
+| CBT UK numeracy (11 ítems) | Mayor es mejor | 81,8% worked (45,5% directa) | 36,4% (4/11) | 90,9% (10/11) |
+| Salidas no parseadas / timeout | Menor es mejor | 0/500 | 0/500 | 38/500 |
+| Planes de cuidados en residencia (40 casos, evaluados con Qwen3-14B) | Mayor es mejor | 4,68/5 (32 PASS, 39/40 con reglas limpias) | 3,31/5 (0 PASS) | 4,35/5 (28 PASS, 2,79 en auditoría humana) |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K. La metodologia completa, los criterios de rubrica C1-C10 y el analisis de ablacion se remiten al informe tecnico en PDF enlazado en la model card.
+No se han publicado resultados de benchmarks adicionales en la información disponible. Los datos provienen del propio autor y están documentados en el informe técnico.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el modelo base tiene 4B parametros efectivos; en bfloat16 requiere del orden de 8-9 GB solo para pesos, y con cache KV y overhead de ejecucion conviene disponer de 10-12 GB. La model card menciona explicitamente GPUs de 8-12 GB (RTX 3060/4060 o superior) y estaciones de trabajo.
-- GPUs recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o superiores para uso local; A100, H100 o L40S para despliegue en servidor. No se publican cifras de latencia ni throughput.
-- Cabe en GPU de consumo: si, segun la propia model card, en tarjetas de 8-12 GB o mas.
-- Opciones de despliegue: el ejemplo oficial usa transformers >= 5.5.0 con peft >= 0.15.0 (la model card cita PEFT 0.22.0 en las versiones del framework), cargando el adaptador con PeftModel y fusionandolo con merge_and_unload. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, y al ser un adaptador sobre un base multimodal conviene validar la compatibilidad antes de asumir soporte.
-- Requisitos de acceso: el modelo base google/medgemma-2-E4B-it esta restringido bajo terminos HAI-DEF, por lo que es necesario aceptar el acceso en su repositorio y autenticarse con huggingface-cli login o hf auth login antes de descargarlo.
+- VRAM estimada para inferencia (bf16) del modelo base de 4B: aproximadamente 8-10 GB en bf16, sin contar cuantización. El adaptador LoRA es de 0,2 GB en disco.
+- GPU recomendadas: RTX 3060/4060 o superiores (8-12 GB), estación de trabajo con GPU profesional (según indicaciones del autor); no se especifican A100/H100 por ser un modelo orientado a despliegue local.
+- Cabe en GPU de consumidor: sí, sobre RTX 3060/4060 (8-12 GB) según la model card. No se dan cifras para cuantizaciones de 4 bits o 8 bits, pero serían razonablemente posibles.
+- Opciones de despliegue: no se documentan explícitamente vLLM, llama.cpp, Ollama o TGI. El quickstart usa transformers >= 5.5.0 con AutoModelForMultimodalLM, peft >= 0.15.0 (versión entrenada 0.22.0), dtype torch.bfloat16, device_map="auto", attn_implementation="eager" en la carga multimodal y "sdpa" en el decodificador lingüístico tras el merge_and_unload.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Se recomienda max_new_tokens=512, do_sample=False y repetition_penalty=1.1 en el ejemplo del autor.
+- Nota: la base google/medgemma-2-E4B-it está restringida (gated) bajo términos HAI-DEF; es necesario aceptar los términos en el repositorio base y autenticarse con huggingface-cli login.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento UK CBT (segun la model card) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Rendimiento CBT UK (autor) | Disponibilidad |
 |---|---|---|---|---|---|
-| FlorenceNM-4B-1.1 | 4B efectivos (LoRA r=16 sobre MedGemma 2 E4B) | No disponible | 97,2 % global; 4,68/5 en planes de cuidados | HAI-DEF (hereda terminos de Google) | Abierto en HF, requiere acceso al base |
-| MedGemma 2 E4B | 4B efectivos | No disponible | 89,4 % global; 38/500 salidas no parseadas | HAI-DEF | Abierto en HF con acceso restringido |
-| MedGemma 1.5 4B (Base) | 4B | No disponible | 90,4 % global; 3,31/5 en planes de cuidados | HAI-DEF | Abierto en HF con acceso restringido |
+| FlorenceNM-4B-1.1 | ~4B efectivos (base + LoRA) | no disponible | HAI-DEF (other) | 97,2% (500 ítems) | HF: clintbailo94/FlorenceNM-4B-1.1 (34 descargas) |
+| google/medgemma-2-E4B-it | ~4B | no disponible | HAI-DEF | 89,4% (mismo benchmark, referencia) | HF gated |
+| MedGemma 1.5 4B | 4B | no disponible | HAI-DEF | 90,4% | HF gated |
+| Gemma 2 4B / Gemma 3 4B | 4B | no disponible | Gemma Terms | no evaluado en este benchmark | HF público |
 
-La comparativa se limita a los modelos incluidos en la evaluacion del autor. No se dispone de datos para comparar con alternativas de proposito general del mismo tamano (por ejemplo, familias Qwen o Llama de 4B) porque la model card no las evalua.
+Nota: la comparativa se limita a los datos aportados por el autor; no se dispone de cifras de MMLU, HumanEval, GSM8K ni de otros benchmarks públicos para estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- No es un dispositivo medico: la model card lo define como ayuda educativa y de redaccion, y prohibe su uso autonomo para diagnostico, prescripcion, calculo de dosis en atencion clinica real o sustitucion del juicio de un enfermero o prescriptor registrado.
-- Riesgo de alucinacion: el prompt de sistema del ejemplo oficial instruye explicitamente no inventar observaciones de pacientes, lo que indica que el modelo puede generar datos clinicos no aportados si no se le restringe.
-- Alcance normativo limitado: el ajuste es especifico del Reino Unido y del idioma ingles; no hay evidencia de generalizacion a otros sistemas sanitarios ni a otros idiomas.
-- Numeracion: en la evaluacion de 11 items de numeracion, la respuesta directa fue del 45,5 % frente al 90,9 % de MedGemma 2 E4B; la mejora a 81,8 % depende de permitir el desarrollo del calculo, por lo que no debe usarse para calculo de dosis sin verificacion.
-- Evaluacion parcial: los benchmarks son de autoria propia sobre un conjunto de 500 items y 40 casos de planes de cuidados, con un juez LLM (Qwen3-14B); no hay resultados en benchmarks estandar independientes.
-- Restricciones de licencia: el adaptador hereda los terminos Health AI Developer Foundations de Google; el uso comercial requiere revisar y cumplir esos terminos, y el repositorio del modelo base es de acceso restringido.
-- Trazabilidad de datos: aunque se declara el uso de fuentes OGL v3.0 y material propietario de NurseMate, no se publica la composicion exacta del dataset ni el numero de tokens de entrenamiento.
-- Contexto y cuantizacion no documentados: no se indica la longitud de contexto soportada ni se han publicado pesos cuantizados, lo que complica planificar despliegues con llama.cpp u Ollama.
-- Madurez del proyecto: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el producto Florence se anuncia como "coming soon"; conviene tratarlo como un artefacto de investigacion joven.
+- No es un dispositivo médico: el autor lo describe como herramienta educativa y de redacción; nunca debe usarse de forma autónoma para diagnóstico, prescripción, cálculo de dosis en clínica real ni para sustituir el juicio de un enfermero o prescriptor.
+- Sesgos y cobertura geográfica: el dominio está circunscrito a enfermería y cuidados sociales del Reino Unido; en otros países su comportamiento será previsiblemente peor. El único idioma declarado es inglés.
+- Riesgo de alucinación: como todo LLM, puede inventar observaciones clínicas, datos normativos o referencias; el propio system prompt de ejemplo insiste en no inventar observaciones del paciente. Los profesionales deben revisar todo el contenido.
+- Rendimiento numérico limitado: 45,5% en respuesta directa en CBT Numeracy (11 ítems), por debajo del base MedGemma 2 E4B (90,9%), lo que desaconseja su uso para cálculos de dosis o numéricos sin validación.
+- Métricas autoinformadas: los benchmarks provienen del autor; no se han replicado de forma independiente en la información disponible.
+- Licencia: hereda los términos Health AI Developer Foundations de Google; el uso comercial y sanitario está sujeto a dichos términos y a la aceptación del modelo base gated. El uso clínico autónomo queda fuera de los términos razonables de explotación.
+- Procedencia de datos: el autor declara haber excluido textos con derechos de autor no OGL, lo que puede sesgar la cobertura hacia guías públicas y reducir la exposición a literatura clínica específica.
+- Tamaño de muestra de benchmarks limitado: 500 ítems CBT y 40 casos de plan de cuidados, con un único evaluador automático (Qwen3-14B) en estos últimos.
+- Requisitos de versión estrictos: transformers >= 5.5.0 y peft >= 0.15.0 (entrenado con 0.22.0); versiones anteriores pueden fallar en la carga del wrapper multimodal.
+- Repositorio pequeño y reciente (34 descargas, 1 like, actualizado en diciembre de 2026), sin validación comunitaria amplia.
+- Restricciones de acceso: el modelo base google/medgemma-2-E4B-it es gated, por lo que hay que aceptar los términos antes de descargar.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/clintbailo94/FlorenceNM-4B-1.1
+- Hugging Face: https://huggingface.co/clintbailo94/FlorenceNM-4B-1.1
 - Modelo base: https://huggingface.co/google/medgemma-2-E4B-it
-- Informe tecnico (PDF): https://nursemate.co.uk/papers/florence-nm-4b-technical-report.pdf
-- Sitio del desarrollador: https://nursemate.co.uk
-- Terminos Health AI Developer Foundations: https://developers.google.com/health-ai-developer-foundations/terms
+- Términos HAI-DEF: https://developers.google.com/health-ai-developer-foundations/terms
+- Informe técnico (PDF): https://nursemate.co.uk/papers/florence-nm-4b-technical-report.pdf
+- Sitio del autor: https://nursemate.co.uk
+- Paper, blog, demo o repositorio adicionales: no disponibles en la información proporcionada.

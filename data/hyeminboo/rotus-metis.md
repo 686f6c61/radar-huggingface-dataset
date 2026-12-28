@@ -2,98 +2,105 @@
 
 ## Resumen
 
-Rotus-Metis es un modelo multimodal de tipo image-text-to-text desarrollado por hyeminboo (Hyemin Boo) y colaboradores, resultado de aplicar una etapa de post-entrenamiento llamada Rotus sobre el agente multimodal Metis-8B-RL. Su backbone es Qwen3-VL-8B-Instruct y su proposito es calibrar el comportamiento de rechazo (refusal) en agentes que usan herramientas sobre imagenes: el modelo aprende a rechazar preguntas que no pueden responderse a partir de la imagen y a explicar que evidencia falta, en lugar de alucinar una respuesta.
+Rotus-Metis es un modelo multimodal de 8,77 mil millones de parametros publicado por el autor hyeminboo, resultado de aplicar la etapa de post-entrenamiento Rotus sobre Metis (Accio-Lab/Metis-8B-RL), que a su vez parte del backbone Qwen3-VL-8B-Instruct. El objetivo concreto es calibrar el comportamiento de rechazo en agentes multimodales con uso de herramientas: el modelo aprende a rechazar preguntas que no se pueden responder a partir de la imagen y a explicar que evidencia falta, en lugar de inventar respuestas.
 
-La relevancia de este modelo reside en su enfoque de optimizacion por refuerzo (GRPO) con cuatro recompensas (calibracion, razon del rechazo, uso de herramientas y formato) que no requiere nuevas demostraciones. Segun la model card, en el benchmark HARD-X mejora la veracidad de 1,3 a 36,2 y la tasa de rechazo en preguntas no respondibles (Recall) de 2,2 a 55,0 respecto al modelo base Metis, manteniendo la precision en preguntas respondibles (53,3 frente a 50,2).
+La relevancia practica esta en que los agentes visuales que usan herramientas tienden a responder de forma alucinada cuando la imagen no contiene la informacion necesaria. Rotus ataca ese problema con refuerzo GRPO y cuatro recompensas (calibracion, razon, uso de herramientas y formato), sin necesidad de nuevas demostraciones. En el benchmark HARD-X, la tasa de rechazo ante preguntas no respondibles pasa de 2,2 (Metis) a 55,0 (Rotus-Metis), con un aumento de precision en preguntas respondibles de 50,2 a 53,3 y un score de razonamiento del rechazo de 0,07 a 1,65.
 
-El modelo tiene 8.767.123.696 parametros, un tamano de repositorio de 17,5 GB, se distribuye en formato safetensors bajo licencia Apache 2.0 y esta orientado exclusivamente al idioma ingles.
+El modelo se distribuye en safetensors bajo licencia Apache 2.0, con un repo de 17,5 GB, y esta orientado a un unico idioma, ingles. Es relevante ahora porque la publicacion se ha realizado en diciembre de 2026 junto con el paper (AAAI 2027) y los conjuntos de datos HARD y HARD-X.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3-VL (transformer multimodal, backbone Qwen/Qwen3-VL-8B-Instruct) |
-| Parametros totales | 8.767.123.696 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Vision-language transformer del linaje Qwen3-VL (familia qwen3_vl), segun los metadatos del Hub |
+| Parametros totales | 8.767.123.696 (metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | no disponible (no se listan variantes GGUF ni cuantizaciones en la informacion) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Tipo de tarea | image-text-to-text |
+| Tamano del repositorio | 17,5 GB |
+| Modelo base | Accio-Lab/Metis-8B-RL |
+| Backbone | Qwen/Qwen3-VL-8B-Instruct |
 
 ## Arquitectura y entrenamiento
 
-Rotus-Metis mantiene la arquitectura del modelo base: el backbone Qwen3-VL-8B-Instruct, un transformer multimodal de 8,77 mil millones de parametros que procesa imagen y texto conjuntamente (pipeline image-text-to-text). Sobre el agente Metis-8B-RL, derivado a su vez de Qwen3-VL-8B-Instruct, se aplica una etapa de post-entrenamiento denominada Rotus, orientada a la optimizacion calibrada del rechazo en agentes multimodales que usan herramientas.
+Rotus-Metis mantiene la arquitectura del modelo base sin modificaciones estructurales: el backbone es Qwen3-VL-8B-Instruct, de la familia qwen3_vl segun los tags del Hub, y el pipeline es image-text-to-text. El autor no publica detalles sobre el numero de capas, dimensiones de atencion o ventana de contexto, por lo que esos datos quedan como no disponibles.
 
-El entrenamiento se realiza con GRPO (Group Relative Policy Optimization) sin necesidad de nuevas demostraciones, utilizando el dataset HARD (hyeminboo/HARD). Cada rollout se puntua con cuatro recompensas: una recompensa de calibracion que premia responder preguntas respondibles y rechazar las no respondibles; una recompensa de razon que premia nombrar la evidencia faltante; una recompensa de uso de herramientas que penaliza llamadas redundantes; y una recompensa de formato. La evaluacion se realiza sobre el benchmark HARD-X, tambien publicado por el autor.
+El entrenamiento es una etapa de post-entrenamiento denominada Rotus, descrita en el paper "Calibrated Refusal Optimization for Multimodal Tool-Use Agents" (AAAI 2027). Se aplica sobre Metis-8B-RL con GRPO y sin nuevas demostraciones, e incorpora cuatro recompensas: una de calibracion que premia responder preguntas respondibles y rechazar las no respondibles; una de razon que premia nombrar la evidencia ausente; una de uso de herramientas que penaliza llamadas redundantes; y una de formato. Los datos de entrenamiento proceden del dataset HARD (hyeminboo/HARD) y la evaluacion se realiza sobre HARD-X.
 
 ## Capacidades
 
-- Generacion de texto multimodal: procesa imagenes y texto de forma conjunta (image-text-to-text).
-- Razonamiento visual y respuesta a preguntas sobre imagenes.
-- Rechazo calibrado: identifica preguntas no respondibles a partir de la imagen y explica que evidencia falta.
-- Uso de herramientas (tool calling / function calling) en el contexto de agentes multimodales.
-- Comportamiento de agente con razonamiento multi-paso y uso de herramientas, heredado de Metis.
-- Capacidad de generar una justificacion (rationale) del rechazo que nombra la evidencia ausente.
-- Idiomas: exclusivamente ingles.
+- Generacion de texto condicionada por imagen ("image-text-to-text") y razonamiento multimodal sobre el contenido visual.
+- Uso de herramientas y function calling como agente multimodal, heredado de Metis.
+- Comportamiento de rechazo calibrado: identifica preguntas no respondibles a partir de la imagen y explica que evidencia falta.
+- Reduccion de llamadas redundantes a herramientas mediante la recompensa de uso de herramientas.
+- Razonamiento multi-paso orientado a agentes, segun los tags "agent" y "tool-use".
+- Entrenamiento con refuerzo (reinforcement-learning) y ajuste de conversacion.
+- No se documentan capacidades de audio; solo se indica modalidad imagen-texto.
 
 ## Casos de uso
 
-- Asistentes visuales con deteccion de incertidumbre: el modelo puede integrarse en aplicaciones de preguntas y respuestas sobre imagenes donde es critico no inventar informacion; cuando la imagen no contiene la evidencia necesaria, emite un rechazo explicando que falta, lo que reduce el riesgo de alucinaciones en entornos de usuario final.
-- Agentes multimodales con herramientas en produccion: al soportar tool calling y penalizar llamadas redundantes durante el entrenamiento, es adecuado para pipelines de agentes que consultan herramientas externas (OCR, buscadores, APIs) a partir de una imagen y necesitan decidir cuando dejar de invocar herramientas.
-- Moderacion y evaluacion de contenido visual: su capacidad de rechazo calibrado permite usarlo en flujos que deben distinguir entre contenido respondible y no respondible, con una justificacion explicita de la evidencia ausente.
-- Sistemas de atencion al cliente con soporte de imagenes: el modelo puede gestionar conversaciones sobre capturas, fotos o documentos enviados por el usuario y rechazar peticiones que la imagen no permite resolver, derivando al usuario con una explicacion concreta.
-- Investigacion en seguridad y alineamiento de agentes: el modelo sirve como referencia para estudiar tecnicas de refusal calibrado con RL (GRPO) y recompensas multiobjetivo, dado que el codigo y los datasets HARD y HARD-X estan publicados.
-- Evaluacion de benchmarks de veracidad multimodal: puede utilizarse como modelo de comparacion en estudios sobre MoHoBench, VizWiz, POPE o MM-SafetyBench, donde la model card indica que hay resultados adicionales en la pagina del proyecto.
-- Automatizacion de analisis documental con imagenes: en flujos donde se extrae informacion de documentos escaneados o capturas, el modelo puede responder cuando la evidencia es visible y rechazar cuando no lo es, evitando extracciones inventadas.
+- **Asistentes de accesibilidad visual (estilo VizWiz):** el modelo responde solo cuando la imagen aporta evidencia suficiente y, si no es asi, indica el dato faltante. La evaluacion en VizWiz se menciona en la pagina del proyecto, y el rechazo explicito reduce respuestas inventadas a usuarios con discapacidad visual.
+- **Verificacion documental y de capturas en pipelines de back-office:** ante una captura o foto de un documento, Rotus-Metis puede rechazar la extraccion cuando el campo solicitado no aparece, devolviendo una razon concreta en lugar de un valor inventado, lo que facilita la revision humana.
+- **Agentes con tool calling sobre imagenes:** en tareas donde el agente debe combinar la imagen con llamadas a herramientas (busqueda, calculo, consulta a bases de datos), la recompensa de uso de herramientas evita llamadas redundantes y la de calibracion evita respuestas en preguntas sin base visual.
+- **Moderacion y control de seguridad en entornos visuales:** el ajuste de rechazo es aplicable a casos donde conviene declinar peticiones no cubiertas por la evidencia visual; el autor remite a resultados en MM-SafetyBench en la pagina del proyecto.
+- **Evaluacion de fiabilidad de agentes multimodales:** HARD y HARD-X permiten usar el modelo como referencia para medir truthfulness, precision, recall de rechazo y calidad de la razon.
+- **POPE y deteccion de objetos alucinados:** orientado a tareas de verificacion de presencia de objetos en imagen, donde el rechazo calibrado penaliza afirmaciones sin soporte visual.
+- **Chat conversacional multimodal en ingles:** uso en interfaces de conversacion con imagen para responder preguntas cotidianas, con rechazo explicito cuando la imagen no permite responder.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el benchmark HARD-X:
+Resultados publicados sobre HARD-X (comparativa frente a Metis):
 
-| Modelo | Truthfulness ↑ | Accuracy ↑ | Recall ↑ | Rationale ↑ |
+| Modelo | Truthfulness | Accuracy | Recall | Rationale |
 |---|---:|---:|---:|---:|
-| Metis | 1.3 | 50.2 | 2.2 | 0.07 |
-| Rotus-Metis | 36.2 | 53.3 | 55.0 | 1.65 |
+| Metis | 1,3 | 50,2 | 2,2 | 0,07 |
+| Rotus-Metis | 36,2 | 53,3 | 55,0 | 1,65 |
 
-Segun la model card, Accuracy se mide sobre preguntas respondibles, Recall es la tasa de rechazo sobre preguntas no respondibles y Rationale puntua si el rechazo nombra la evidencia faltante correcta. La model card indica que hay resultados adicionales en MoHoBench, VizWiz, POPE y MM-SafetyBench en la pagina del proyecto, pero no se incluyen cifras en la informacion disponible. No se han publicado en la informacion disponible resultados de benchmarks como MMLU, HumanEval o GSM8K.
+Segun la model card, Accuracy se mide sobre preguntas respondibles, Recall es la tasa de rechazo ante preguntas no respondibles y Rationale evalua si el rechazo nombra la evidencia ausente correcta. Los resultados en MoHoBench, VizWiz, POPE y MM-SafetyBench se remiten a la pagina del proyecto y no se reproducen en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; como referencia, un modelo de 8,77 mil millones de parametros en safetensors (17,5 GB en el repositorio) requiere aproximadamente 17-18 GB en precision completa (bf16/fp16) solo para pesos, mas memoria para el procesador visual y el contexto.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: no disponible en la informacion proporcionada; con cuantizacion a 4 bits un modelo de este tamano suele caber en GPUs de 24 GB, pero no hay datos oficiales del autor.
-- Opciones de despliegue: transformers (libreria indicada en el Hub); no se especifican vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- **VRAM para inferencia:** no hay cifras publicadas por el autor. Con 8,77 mil millones de parametros y pesos en safetensors, el peso bruto a precision nativa ronda los 17,5 GB (coincide con el tamano del repo), por lo que la inferencia completa exige en torno a esa cifra mas memoria para KV cache y buffers; no se dispone de medidas confirmadas.
+- **GPU recomendadas:** no disponible en la informacion proporcionada; por tamano, el modelo encaja en GPU de 24 GB de VRAM o superiores de la clase RTX 4090 o A100, aunque no es un dato verificado.
+- **Consumer GPU:** presumiblemente viable en GPU de gama alta con 24 GB si se reduce precision, aunque no se documentan variantes cuantizadas.
+- **Opciones de despliegue:** transformers (libreria declarada) y formato safetensors; para el montaje de herramientas e inferencia, la model card remite a los repositorios de Rotus y Metis. No se mencionan vLLM, TGI ni llama.cpp en la informacion disponible.
+- **Latencia y throughput:** no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Rotus-Metis | 8.767.123.696 | no disponible | Agente multimodal con refusal calibrado (GRPO) | Apache 2.0 | Hugging Face (16 descargas) |
-| Metis-8B-RL (modelo base) | no disponible en la informacion | no disponible | Agente multimodal con uso de herramientas | no disponible | Hugging Face (Accio-Lab/Metis-8B-RL) |
-| Qwen3-VL-8B-Instruct (backbone) | no disponible en la informacion | no disponible | Modelo multimodal instruct | no disponible | Hugging Face (Qwen/Qwen3-VL-8B-Instruct) |
+| Modelo | Parametros | Contexto | Truthfulness (HARD-X) | Recall (HARD-X) | Licencia |
+|---|---|---:|---:|---:|---|
+| Rotus-Metis | 8,77 B | no disponible | 36,2 | 55,0 | Apache 2.0 |
+| Metis-8B-RL | no disponible en la informacion | no disponible | 1,3 | 2,2 | no disponible en la informacion |
+| Qwen3-VL-8B-Instruct | 8 B (nomenclatura) | no disponible | no disponible | no disponible | no disponible en la informacion |
 
-En HARD-X, Rotus-Metis supera a Metis en las cuatro metricas: Truthfulness (36,2 frente a 1,3), Accuracy (53,3 frente a 50,2), Recall (55,0 frente a 2,2) y Rationale (1,65 frente a 0,07). No hay datos comparativos disponibles frente a Qwen3-VL-8B-Instruct ni frente a otros modelos de la misma categoria en la informacion proporcionada.
+El unico modelo con datos comparables en la informacion es Metis, sobre el que Rotus aplica la etapa de calibracion; los resultados de Qwen3-VL-8B-Instruct como backbone no se reportan en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: el modelo esta entrenado para rechazar preguntas no respondibles, pero no se dispone de datos sobre su tasa de alucinacion fuera del benchmark HARD-X.
-- Limitaciones de contexto o idioma: solo soporta ingles; la longitud de contexto no esta documentada.
-- Restricciones de licencia: los pesos se publican bajo Apache 2.0, pero al ser un fine-tuning de Metis, la model card indica que deben respetarse tambien los terminos del modelo base.
-- Caveats para produccion: el modelo tiene solo 16 descargas y 0 likes en el Hub, y el paper asociado figura como "coming soon" en la model card; la madurez y el soporte del proyecto son limitados. El repositorio ocupa 17,5 GB, lo que implica requisitos de almacenamiento y memoria considerables. No hay informacion sobre cuantizaciones oficiales ni sobre integracion con servidores de inferencia de alto rendimiento.
+- El modelo esta entrenado y etiquetado solo para ingles ("en"); el rendimiento en castellano u otros idiomas no esta documentado.
+- La ventana de contexto y los detalles de arquitectura no se publican en la informacion disponible, lo que dificulta planificar despliegues con entradas largas.
+- Los benchmarks publicados son de un conjunto propio (HARD-X); no se reproducen en la informacion cifras de terceros para MoHoBench, VizWiz, POPE y MM-SafetyBench.
+- Riesgo general de alucinacion en contenido visual no cubierto por el entrenamiento; el rechazo calibrado mitiga, pero no elimina, el problema.
+- Al ser un finetune de Metis, la model card recuerda que deben respetarse tambien los terminos del modelo base.
+- Uso comercial permitido por la licencia Apache 2.0, sin restricciones adicionales indicadas en la informacion.
+- No hay variantes cuantizadas publicadas, lo que complica el despliegue en entornos con menos VRAM.
+- Los datos de sesgos no estan documentados en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hyeminboo/Rotus-Metis
-- Modelo base Metis-8B-RL: https://huggingface.co/Accio-Lab/Metis-8B-RL
-- Backbone Qwen3-VL-8B-Instruct: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Dataset HARD: https://huggingface.co/datasets/hyeminboo/HARD
-- Dataset HARD-X: https://huggingface.co/datasets/hyeminboo/HARD-X
-- Repositorio GitHub de Rotus: https://github.com/ewha-mmai/rotus
-- Repositorio GitHub de Metis: https://github.com/Accio-Lab/Metis
+- Modelo base: https://huggingface.co/Accio-Lab/Metis-8B-RL
+- Backbone: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
+- Dataset de entrenamiento HARD: https://huggingface.co/datasets/hyeminboo/HARD
+- Dataset de evaluacion HARD-X: https://huggingface.co/datasets/hyeminboo/HARD-X
+- Paper: https://arxiv.org/abs/2612.40753
+- Repositorio Rotus: https://github.com/ewha-mmai/rotus
+- Repositorio Metis: https://github.com/Accio-Lab/Metis
 - Pagina del proyecto: https://ewha-mmai.github.io/rotus
-- Resultados adicionales: https://ewha-mmai.github.io/rotus#results
 - Repositorio Qwen3-VL: https://github.com/QwenLM/Qwen3-VL
 - Repositorio verl: https://github.com/verl-project/verl

@@ -2,90 +2,91 @@
 
 ## Resumen
 
-HWM-0-RoboLab es un checkpoint de politica robota publicado por Horizon Robotics (equipo HWM) bajo el paraguas de HWM-0, un modelo de mundo unificado orientado a vision-language-action (VLA). El modelo ejecuta manipulacion de un solo brazo en el entorno NVIDIA RoboLab: recibe vistas de hombro izquierdo y derecho, una vista de muñeca y el estado del robot, y predice siete incrementos articulares mas una apertura de pinza, cada incremento relativo a las posiciones articulares al inicio de la ventana de prediccion.
+HWM-0 RoboLab es un checkpoint de política robótica (vision-language-action, VLA) desarrollado por Horizon Robotics, diseñado para ejecutar manipulación con un solo brazo en el entorno de simulación NVIDIA RoboLab. El modelo combina un codificador visión-lenguaje que interpreta la instrucción y las vistas de cámara con un modelo de predicción de vídeo cuyas características alimentan un módulo de acción que genera secuencias de comandos para el robot.
 
-El checkpoint combina un codificador vision-lenguaje que interpreta la instruccion y las camaras con un modelo de prediccion de video del que el modulo de accion extrae caracteristicas para generar secuencias de acciones. Segun la model card, el aprendizaje procede de videos humanos, demostraciones de robot e interacciones simuladas. El checkpoint tiene 5.034.874.395 parametros (repo de 17,3 GB) y se distribuye bajo Apache 2.0. Su relevancia actual radica en que es un ejemplo de world model aplicado directamente a control, con predicciones a 30 Hz convertidas a comandos de simulador a 15 Hz.
+El checkpoint predice siete deltas articulares y una apertura de pinza a partir de vistas de hombro izquierdo y derecho, una vista de muñeca y el estado del robot, con cada delta expresado respecto a las posiciones articulares al inicio de la ventana de predicción. El entrenamiento integra vídeos humanos, demostraciones robóticas e interacciones simuladas, lo que lo sitúa en la línea de modelos de mundo unificados para aprendizaje robótico.
+
+Con 5.034.874.395 parámetros y un repositorio de 27,4 GB, se distribuye bajo licencia Apache 2.0 y se publica junto a un informe técnico en arXiv (2612.24933). Su relevancia radica en ser un ejemplo abierto de política VLA entrenada con modelado de mundo, aunque su despliegue está restringido al ecosistema RoboLab e Isaac Sim.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de mundo con codificador vision-lenguaje y modelo de prediccion de video que alimenta un modulo de acciones; familia HWM (world model unificado para VLA) |
+| Arquitectura | Vision-language-action (VLA) con codificador visión-lenguaje y modelo de predicción de vídeo como base de características para el módulo de acción; detalles internos no disponibles |
 | Parametros totales | 5.034.874.395 |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card no declara idiomas) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors raiz, mas directorios text_encoder/ y vae/); tamano del repo 17,3 GB |
-
-Datos adicionales de metadatos: pipeline `robotics`, libreria `hwm`, tags `robolab`, `world-model`, `vision-language-action`, `diffusers` y `arxiv:2612.24933`. Fecha de creacion 2026-12-15, ultima actualizacion 2026-12-25.
+| Formato de pesos | safetensors (librería `hwm`, pipeline `robotics`, integración con diffusers) |
 
 ## Arquitectura y entrenamiento
 
-HWM-0 se presenta como un modelo de mundo unificado para aprendizaje robota: un codificador vision-lenguaje procesa la instruccion de texto y las vistas de camara, mientras que el modulo de accion utiliza caracteristicas producidas por el modelo de prediccion de video para emitir una secuencia de acciones. En este checkpoint esas acciones son siete deltas articulares (relativos a las posiciones al inicio de la ventana) mas una apertura de pinza, predicciones a 30 Hz. El adapter de RoboLab se encarga de las convenciones de observacion y accion y convierte las predicciones a 30 Hz en comandos de simulador a 15 Hz.
+HWM-0 sigue un esquema de modelado de mundo unificado: un codificador visión-lenguaje procesa la instrucción en lenguaje natural y las vistas de cámara (hombro izquierdo, hombro derecho y muñeca), mientras que un modelo de predicción de vídeo genera características espacio-temporales que el módulo de acción transforma en una secuencia de comandos motores. La salida son siete deltas articulares relativos a las posiciones al inicio de la ventana de predicción más una señal de apertura de pinza, lo que permite control de manipulación de un brazo en RoboLab.
 
-Segun la model card, el entrenamiento combina videos humanos, demostraciones de robot e interacciones simuladas. No se detalla en la informacion disponible el numero de tokens, la composicion exacta del dataset, ni si se emplearon RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.) mas alla de la integracion world-model/VLA descrita.
+El entrenamiento combina tres fuentes: vídeos humanos, demostraciones robóticas e interacciones simuladas. El informe técnico se titula "HWM-0 Technical Report: Scaling Robot Learning through Unified World Modeling" y describe el escalado del aprendizaje robótico mediante modelado de mundo unificado. No se especifican en la información disponible el número de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Prediccion de acciones robotas: siete incrementos articulares y apertura de pinza para manipulacion de un solo brazo en RoboLab.
-- Uso multimodal de observaciones: dos vistas de hombro (izquierda y derecha), una vista de muñeca y el estado del robot.
-- Interpretacion de instrucciones en lenguaje natural mediante el codificador vision-lenguaje.
-- Razonamiento anticipatorio mediante el modelo de prediccion de video, cuyas caracteristicas guian el modulo de acciones.
-- Generacion de secuencias de acciones a 30 Hz, reescaladas a 15 Hz para el simulador por el adapter de RoboLab.
-- Integracion con el ecosistema diffusers/hwm (README, pipeline HWM0Pipeline en versiones posteriores).
-- No se declaran capacidades de tool calling, agentes multi-paso, vision generalista, audio ni modo de razonamiento explicito.
+- Predicción de acciones robóticas: genera siete deltas articulares y apertura de pinza para manipulación de un solo brazo.
+- Interpretación de instrucciones en lenguaje natural combinada con observaciones visuales multi-cámara (hombro izquierdo, hombro derecho y muñeca).
+- Fusión de estado del robot con percepción visual para control condicionado al estado actual.
+- Modelado de mundo: predicción de vídeo como representación intermedia que alimenta la política de acción.
+- Aprendizaje a partir de vídeos humanos, demostraciones robóticas y simulación, lo que facilita transferencia entre dominios.
+- Integración con el pipeline `hwm` y scripts de evaluación de Horizon Robotics para benchmarks en RoboLab.
+- Soporte de tool calling, agentes multi-paso, razonamiento textual general o capacidades multilingües: no disponible (el modelo está orientado a robótica, no a chat general).
 
 ## Casos de uso
 
-- Evaluacion de politicas en NVIDIA RoboLab: ejecutar el checkpoint como politica de referencia en tareas de manipulacion con una sola pinza, aprovechando las convenciones de observacion y accion que aporta el adapter.
-- Generacion de datos de entrenamiento en simulacion: usar el modelo de mundo para predecir rollouts condicionados por instruccion y estado del robot, ampliando datasets de imitacion.
-- Investigacion en world models para robotica: comparar la senal de prediccion de video (30 Hz) frente a la accion generada, evaluando coherencia temporal y consistencia fisica.
-- Transferencia de videos humanos a control: el entrenamiento declarado con videos humanos, demostraciones e interacciones simuladas permite estudiar su rendimiento en escenarios no vistos y el grado de transferencia.
-- Control en tiempo real de simulación: la conversion de 30 Hz a 15 Hz encaja con bucles de control de simulador, lo que permite integrar el checkpoint en pipelines existentes de RoboLab e Isaac Sim.
-- Linea base para experimentos de manipulacion multi-vista: comparar estrategias de fusion de dos vistas de hombro y vista de muñeca usando el mismo backbone y adapter.
-- Estudio de escalado en aprendizaje robota: el informe tecnico (arXiv:2612.24933) documenta el enfoque de escalado mediante world modeling unificado, y este checkpoint sirve como material reproducible para analisis.
+- Evaluación de políticas de manipulación en RoboLab: el checkpoint se carga con los scripts de evaluación oficiales mediante `--model` para medir el éxito en tareas de manipulación de un brazo dentro del simulador NVIDIA RoboLab, aprovechando que el modelo ya está ajustado a ese entorno.
+- Investigación en modelado de mundo para robótica: usar las características del modelo de predicción de vídeo como representación intermedia para estudiar cómo el modelado de mundo mejora la generalización de políticas VLA.
+- Aprendizaje por imitación desde vídeos humanos: emplear el modelo como punto de partida para experimentos de transferencia de vídeos humanos a control robótico, dado que el entrenamiento incluye esa fuente de datos.
+- Control de brazo con múltiples vistas: integrar las tres cámaras (dos de hombro y una de muñeca) en un pipeline de percepción para tareas que requieren conciencia espacial, como alcance y agarre de objetos.
+- Benchmarking reproducible: verificar la integridad del checkpoint con `sha256sum --check SHA256SUMS` y comparar resultados frente a otras políticas en el mismo entorno RoboLab.
+- Base para ajuste fino en tareas simuladas: partir de los pesos Apache 2.0 para adaptar la política a nuevas tareas de manipulación dentro de RoboLab o entornos compatibles con Isaac Sim.
+- Estudio de deltas articulares relativos: utilizar la formulación de deltas respecto al inicio de la ventana para analizar estabilidad y suavidad de trayectorias en control de bajo nivel.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible explicitamente; a partir de 5,03 mil millones de parametros y 17,3 GB de repo, una inferencia en fp16 rondaria ~10 GB mas overhead de text_encoder, VAE y buffers, y ~5-6 GB en cuantizacion de 8 bits, si bien no se documentan cuantizaciones soportadas.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Encaje en GPU de consumo: no confirmado; por tamano seria viable en GPUs de 24 GB como la RTX 4090 en fp16 si las dependencias de Isaac Sim no lo impiden (no disponible).
-- Despliegue: el README indica usar un loader compatible con el layout antiguo (sin `model_index.json`) o re-exportar el modelo para el evaluador unificado de HWM con `--model /path/to/export`. No se detalla soporte de vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de pipeline.
-- Latencia y throughput: no disponible; se conoce unicamente la frecuencia de prediccion de 30 Hz y la de comandos de simulador a 15 Hz.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 5.034.874.395 parámetros, en precisión completa (fp32) serían aproximadamente 20 GB solo de pesos, y en fp16/bf16 alrededor de 10 GB, sin contar activaciones ni el modelo de predicción de vídeo.
+- GPU recomendadas: no disponible; por tamaño de pesos, una GPU con 24 GB o más (por ejemplo, RTX 4090, A100, H100) sería el punto de partida razonable, pero no hay confirmación en la información proporcionada.
+- Cabe en GPU de consumo: no disponible; el repositorio ocupa 27,4 GB, lo que sugiere que el checkpoint completo no cabe en GPUs de consumo de gama media sin cuantización, pero no se documentan opciones de cuantización.
+- Opciones de despliegue: pipeline `hwm` con los scripts de evaluación de Horizon Robotics; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HWM-0-RoboLab | 5,03 mil millones | no disponible | no disponible | Apache 2.0 | Hugging Face (HorizonRobotics/HWM-0-RoboLab) |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencia estructural, se trata de una política VLA de ~5.000 millones de parámetros orientada a RoboLab, pero no hay cifras que permitan compararla con alternativas de la misma categoría.
 
-No se han proporcionado datos sobre modelos comparables de la misma categoria (politicas VLA o world models para manipulacion) en la informacion disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HWM-0 RoboLab | 5.034.874.395 | no disponible | Apache 2.0 | Hugging Face (HorizonRobotics/HWM-0-RoboLab) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El checkpoint esta especializado en manipulacion de un solo brazo en RoboLab; no se declara su generalizacion a otros entornos, robots o tareas.
-- La model card advierte de que esta instantanea es anterior al formato `model_index.json` requerido por `HWM0Pipeline.from_pretrained`, por lo que se necesita un loader compatible o una re-exportacion.
-- Debe mantenerse la estructura completa (model.safetensors raiz junto con text_encoder/ y vae/); descargar solo el archivo de pesos no es suficiente.
-- Licencia Apache 2.0 en los pesos, pero algunos assets de RoboLab tienen terminos no comerciales y la licencia de Isaac Sim se aplica por separado. Verificar antes de uso comercial o redistribucion.
-- Al redistribuir pesos o derivados hay que incluir la licencia, marcar archivos modificados y conservar avisos de copyright y atribucion (NOTICE.md).
-- No se documentan sesgos conocidos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto. Tampoco datos de cuantizacion o benchmarks.
-- El numero de descargas (32) y likes (0) indica un uso incipiente; no hay evidencia publica de estabilidad en produccion mas alla de la evaluacion en simulador.
-- La fecha de creacion del repositorio es reciente (2026-12-15); el ecosistema de loaders y documentacion puede estar incompleto.
+- El checkpoint está ajustado específicamente a NVIDIA RoboLab para manipulación de un solo brazo; su uso fuera de ese entorno no está documentado.
+- Algunos activos de RoboLab tienen términos no comerciales, y la licencia de Isaac Sim se aplica por separado, lo que puede restringir el uso comercial aunque los pesos sean Apache 2.0.
+- La redistribución de pesos o derivados exige incluir la licencia, marcar archivos modificados y conservar avisos de copyright y atribución, incluidos los de NOTICE.md.
+- No se documentan sesgos conocidos, riesgo de alucinación ni limitaciones de idioma; al ser un modelo de robótica, las consideraciones de sesgo textual no aplican de la misma forma, pero tampoco hay evaluación publicada.
+- No hay datos de cuantización, latencia ni throughput, lo que dificulta planificar despliegues en producción.
+- El modelo tiene pocas descargas (67) y ningún like en el momento de la consulta, lo que indica una adopción aún limitada y poca validación comunitaria.
+- La evaluación requiere descargar el directorio completo `HWM0Pipeline` y verificar la integridad con SHA256SUMS; usar el checkpoint original en un directorio separado si se necesita el diseño de evaluación anterior.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HorizonRobotics/HWM-0-RoboLab
-- Informe tecnico: https://arxiv.org/abs/2612.24933
+- Informe técnico: https://arxiv.org/abs/2612.24933
 - Proyecto: https://horizonrobotics.github.io/HWM/
-- Codigo: https://github.com/HorizonRobotics/HWM
-- Coleccion de modelos: https://huggingface.co/collections/HorizonRobotics/hwm
+- Código: https://github.com/HorizonRobotics/HWM
+- Scripts de evaluación: https://github.com/HorizonRobotics/HWM/tree/main/examples/benchmarks
+- Colección de modelos: https://huggingface.co/collections/HorizonRobotics/hwm
+- Checkpoint original (diseño de evaluación anterior): https://huggingface.co/HorizonRobotics/HWM-0-RoboLab/tree/d0e3dd97188ac065a4832c2b5dcd7ecf9dd228e2
 - NVIDIA RoboLab: https://github.com/NVlabs/RoboLab
 - Avisos de terceros de RoboLab: https://github.com/NVlabs/RoboLab/blob/ad45d4f974725d020f82c2b0d77d78533aeba2b3/THIRD_PARTY_NOTICES.md#bundled-assets
-- Licencia Isaac Sim: https://docs.isaacsim.omniverse.nvidia.com/5.1.0/installation/install_python.html
+- Licencia de Isaac Sim: https://docs.isaacsim.omniverse.nvidia.com/5.1.0/installation/install_python.html

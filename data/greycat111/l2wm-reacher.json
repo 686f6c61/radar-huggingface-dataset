@@ -5,7 +5,7 @@
   "author": "greycat111",
   "url": "https://huggingface.co/greycat111/L2WM-Reacher",
   "created_at": "2026-12-23T17:18:40.000Z",
-  "updated_at": "2026-12-23T17:18:47.000Z",
+  "updated_at": "2026-12-27T22:04:58.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -17,6 +17,7 @@
     "visual-planning",
     "l2wm",
     "reacher",
+    "arxiv:2612.39633",
     "region:us"
   ],
   "likes": 0,

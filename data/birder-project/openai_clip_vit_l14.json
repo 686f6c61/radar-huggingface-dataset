@@ -5,7 +5,7 @@
   "author": "birder-project",
   "url": "https://huggingface.co/birder-project/openai_clip_vit_l14",
   "created_at": "2026-12-26T09:32:21.000Z",
-  "updated_at": "2026-12-26T17:41:41.000Z",
+  "updated_at": "2026-12-27T21:00:44.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "zero-shot-image-classification",

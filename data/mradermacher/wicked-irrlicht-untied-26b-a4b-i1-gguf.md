@@ -2,80 +2,89 @@
 
 ## Resumen
 
-Wicked-Irrlicht-Untied-26B-A4B-i1-GGUF es una colección de cuantizaciones en formato GGUF, generadas mediante el método de cuantización con importancia (imatrix) de mradermacher, a partir del modelo base armstrong64/Wicked-Irrlicht-Untied-26B-A4B. El repositorio contiene múltiples niveles de cuantización (desde IQ1_S hasta Q6_K), lo que permite desplegar el modelo en hardware heterogéneo, desde GPUs de consumo hasta servidores de altas prestaciones.
+Wicked-Irrlicht-Untied-26B-A4B-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base armstrong64/Wicked-Irrlicht-Untied-26B-A4B, un merge de tipo MoE (etiquetado como gemma4 y untied-head) orientado a escritura creativa y conversacion en ingles. El modelo base combina 25.971.339.550 parametros totales con aproximadamente 4.000 millones de parametros activos por token (sufijo A4B), lo que lo situa en la categoria de modelos dispersos de gran capacidad pero coste de inferencia reducido.
 
-El modelo base tiene aproximadamente 25.970 millones de parámetros (25.97B), según los metadatos del Hub, y su nombre sugiere una arquitectura MoE (Mixture of Experts) con alrededor de 4 mil millones de parámetros activos (notación "A4B"), aunque esta característica no está confirmada explícitamente en la información disponible. La ficha se centra en los artefactos cuantizados y en las implicaciones prácticas de su despliegue, ya que la model card original solo proporciona las etiquetas de los quants generados.
+El repositorio ofrece cuantizaciones con imatrix (prefijo i1) en un rango muy amplio de tipos, desde IQ1_S (8,6 GB) hasta Q6_K (23,3 GB), lo que permite desplegar el modelo en hardware muy diverso, desde GPU de consumo con 12 GB de VRAM hasta estaciones de trabajo con 24 GB o mas. La relevancia actual radica en que permite ejecutar localmente un modelo de 26B con activacion de 4B mediante llama.cpp u Ollama, manteniendo un equilibrio razonable entre calidad y requisitos de memoria.
 
-Este repositorio es relevante para desarrolladores que necesitan ejecutar el modelo en local con llama.cpp u otras herramientas compatibles con GGUF, aprovechando cuantizaciones optimizadas con imatrix para preservar la calidad en niveles de compresión agresivos.
+La informacion disponible es limitada: no se publican datos de licencia, contexto, composicion del dataset de entrenamiento ni resultados de benchmarks, por lo que esta ficha se centra en lo verificable a partir de los metadatos del Hub y de la model card del cuantizador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE presumible por la nomenclatura (no confirmada en la informacion disponible) |
-| Parametros totales | 25.971.339.550 (~25.97B) |
-| Parametros activos | ~4B (segun la notacion "A4B" del nombre, no confirmado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors del modelo base, presumiblemente) |
+| Arquitectura | Transformer MoE (etiqueta gemma4, untied-head); detalles internos no disponibles |
+| Parametros totales | 25.971.339.550 |
+| Parametros activos | Aproximadamente 4.000 millones (sufijo A4B; cifra exacta no disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | Ingles (segun la model card del modelo base) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (cuantizaciones con imatrix); pesos originales en safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna, los datos de entrenamiento, el número de tokens ni si se aplicaron técnicas de RLHF o DPO. El nombre del modelo base (Wicked-Irrlicht-Untied-26B-A4B) indica un total de ~26B parámetros con ~4B activos, lo que es consistente con una arquitectura de mezcla de expertos (MoE), pero no se proporciona confirmación técnica.
+El modelo base es un merge construido con mergekit (etiquetas mergekit y merge), lo que indica que no se ha entrenado desde cero sino que combina pesos de modelos existentes. La etiqueta gemma4 sugiere una arquitectura de la familia Gemma, y el sufijo A4B junto con la etiqueta untied-head apuntan a un modelo de mezcla de expertos (MoE) con cabezas de salida no atadas (untied embeddings). No se dispone de informacion sobre el numero de expertos, la dimension del modelo, el numero de capas ni la longitud de contexto nativa.
 
-Lo que sí se especifica es el proceso de cuantización: se han generado cuantizaciones GGUF de tipo "weighted/imatrix", lo que implica el cálculo de una matriz de importancia (imatrix) para guiar la cuantización de los tensores, mejorando la calidad de los cuants de baja precisión. El repositorio tiene un tamaño de 82.0 GB, que incluye todos los cuants listados. No se dispone de información sobre innovaciones adicionales como decodificación especulativa, atención lineal, ni detalles de entrenamiento.
+Tampoco se han publicado datos sobre el dataset de entrenamiento, el numero de tokens procesados, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Las cuantizaciones i1 emplean un fichero imatrix (0,2 GB) generado para mejorar la calidad de las cuantizaciones de baja precision, una tecnica habitual en el ecosistema llama.cpp que pondera la importancia de cada tensor durante la cuantizacion. El cuantizador indica que este es un modelo de vision y que los ficheros mmproj, si existen, se encuentran en el repositorio estatico de cuantizaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional (la etiqueta "conversational" está presente en el Hub).
-- Compatible con endpoints (etiqueta "endpoints_compatible").
-- Soporte para cuantizaciones de diversas precisiones que permiten ajustar calidad y recursos.
-- No se dispone de información sobre tool calling, function calling, razonamiento multi-paso, capacidades multilingües, modo thinking, visión o audio.
-- Soporte de agentes: no disponible.
+- Generacion de texto en ingles, con enfasis declarado en escritura creativa y conversacion (tags creative-writing y conversational).
+- Razonamiento y generacion de codigo: no confirmado explicitamente en la informacion disponible; el modelo base no documenta estas capacidades.
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la model card del modelo base.
+- Capacidad de vision: la model card del cuantizador menciona que es un modelo de vision y remite a los ficheros mmproj del repositorio estatico, aunque no se detallan las capacidades visuales concretas.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Despliegue en local con llama.cpp: el repositorio ofrece cuantizaciones desde IQ1_S hasta Q6_K, lo que permite ejecutar el modelo en máquinas con diferentes capacidades de memoria (desde ~2-4 GB hasta ~17 GB de VRAM/RAM, según la cuantización).
-- Integración en aplicaciones de chat conversacional: el modelo está etiquetado como "conversational" y es compatible con endpoints, lo que facilita su uso mediante APIs locales o servidores como llama.cpp server.
-- Prototipado rápido de aplicaciones NLP: al disponer de formatos ligeros, se puede iterar en entornos de desarrollo sin necesidad de GPUs de gama alta.
-- Evaluación comparativa de cuantizaciones: los múltiples niveles permiten a investigadores medir el impacto de la compresión en la calidad de las respuestas para un modelo de ~26B.
-- Uso en entornos con memoria limitada: las cuantizaciones IQ (imatrix) de baja precisión (IQ1/IQ2) permiten, si la arquitectura es MoE con ~4B activos, un equilibrio entre calidad y recursos.
-- Experimentación en pipelines de inferencia: el formato GGUF es compatible con herramientas como Ollama, llama.cpp y otros, facilitando la integración en flujos existentes.
-- Investigación sobre cuantización con imatrix: el repositorio sirve como referencia de los diferentes niveles generados y puede usarse para estudiar el efecto de la matriz de importancia.
+- Escritura creativa y generacion de ficcion: el modelo esta etiquetado como creative-writing y es un merge orientado a este dominio; puede usarse para generar relatos, dialogos y continuaciones narrativas en ingles con un coste de inferencia bajo gracias a sus aproximadamente 4B parametros activos.
+- Asistente conversacional local en ingles: con cuantizaciones Q4_K_M (17,3 GB) o Q5_K_M (19,7 GB) puede ejecutarse en una GPU de 24 GB y mantener conversaciones multi-turno, aunque la longitud de contexto no esta documentada y debe verificarse antes de desplegar.
+- Prototipado de aplicaciones de texto en equipos de desarrollo sin GPU de datacenter: las cuantizaciones IQ3_S (12,6 GB) o Q4_K_S (16,0 GB) caben en GPU de consumo de 16-24 GB, lo que permite iterar sobre prompts y evaluar calidad antes de escalar.
+- Generacion de contenido editorial en ingles: el modelo puede asistir en redaccion de articulos, guiones o material de marketing, con la advertencia de que no hay benchmarks que respalden la calidad frente a alternativas.
+- Experimentacion con tecnicas de merge y cuantizacion: el repositorio incluye el fichero imatrix y una amplia gama de cuantizaciones, lo que lo convierte en un caso de estudio util para investigadores que quieran comparar el impacto de distintos niveles de cuantizacion en un MoE de 26B.
+- Despliegue en entornos con memoria limitada: las cuantizaciones IQ2_M (10,8 GB) o IQ3_XXS (11,7 GB) permiten ejecutar el modelo en GPU de 12 GB, sacrificando calidad, para tareas de generacion de texto no criticas.
+- Evaluacion de modelos de vision en local: si se descargan los ficheros mmproj del repositorio estatico, podria emplearse para tareas de descripcion de imagenes o analisis visual, aunque no hay documentacion que confirme el alcance de estas capacidades.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantización. Para 26B parámetros, los rangos aproximados (sujetos al modelo base) son:
-  - IQ1_S/IQ1_M: ~3-5 GB
-  - IQ2_*: ~6-9 GB
-  - Q3_*: ~10-12 GB
-  - Q4_*: ~13-16 GB
-  - Q5_*: ~16-19 GB
-  - Q6_K: ~20-22 GB
-- GPU recomendadas: para cuantizaciones Q5/Q6 se recomienda al menos una GPU con 24 GB (RTX 4090, A10, L40S). Para Q4 puede funcionar en RTX 3090/4090 (24 GB) o RTX 4080 (16 GB) si la arquitectura permite offload. Para cuants bajos, GPUs de 8-12 GB pueden ser suficientes.
-- Cabe en GPU de consumo: sí, en cuantizaciones IQ1/IQ2/IQ3 los modelos de ~26B pueden caber en GPUs de 8-12 GB (RTX 3060 12GB, RTX 4070, etc.), dependiendo del contexto y de la implementación.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier motor que soporte GGUF; también compatible con endpoints (según etiqueta). vLLM y TGI no están confirmados para este formato en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: entre aproximadamente 9 GB (i1-IQ1_M, 9,0 GB) y 24 GB (i1-Q6_K, 23,3 GB), dependiendo de la cuantizacion y del contexto utilizado. Para una calidad razonable se recomienda i1-Q4_K_M (17,3 GB) o i1-Q5_K_M (19,7 GB).
+- GPU recomendadas: NVIDIA RTX 4090 (24 GB) para cuantizaciones Q4_K_M a Q6_K; RTX 4080 o 4070 Ti (16 GB) para Q4_K_S (16,0 GB); RTX 3060 12 GB para cuantizaciones IQ3_S (12,6 GB) o IQ2_M (10,8 GB); A100 o H100 para despliegues de mayor concurrencia o contexto extendido.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB o superiores con cuantizaciones IQ2/IQ3, y en tarjetas de 24 GB con cuantizaciones Q4_K_M o superiores.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; los pesos originales en safetensors del modelo base pueden servirse con vLLM o TGI si la arquitectura MoE esta soportada por esas herramientas.
+- Latencia y throughput estimados: no disponibles. Al tratarse de un MoE con aproximadamente 4B parametros activos, se espera un throughput superior al de un modelo denso de 26B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para realizar una comparativa con modelos concretos de la misma categoría. La ausencia de benchmarks, licencia e información de arquitectura impide una comparación rigurosa con alternativas. Se indica "no disponible".
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo se situa en la categoria de MoE de ~26B totales con ~4B activos, similar en concepto a otros modelos dispersos de la familia Gemma o Mixtral, pero no se pueden establecer comparaciones cuantitativas sin datos de rendimiento.
+
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Wicked-Irrlicht-Untied-26B-A4B-i1-GGUF | 25,97B | ~4B | No disponible | No disponible | GGUF en Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se dispone de información sobre sesgos conocidos.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay evaluación específica en la información disponible.
-- Limitaciones de contexto o idioma: el idioma no está especificado; la ventana de contexto no está disponible.
-- Licencia: la licencia no está indicada en el repositorio, lo que impide confirmar si permite uso comercial. Es imprescindible verificar la licencia del modelo base (armstrong64/Wicked-Irrlicht-Untied-26B-A4B) antes de cualquier uso en producción.
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido ampliamente probado. La falta de model card detallada (solo etiquetas de quants) limita la evaluación de calidad. El tamaño total del repo (82 GB) implica múltiples archivos, y algunos cuants con nombres como "small-IQ4_NL" requieren atención al seleccionar el archivo adecuado. La naturaleza presumiblemente MoE no está confirmada; si no lo fuera, el rendimiento y los requisitos de memoria podrían diferir.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base armstrong64/Wicked-Irrlicht-Untied-26B-A4B antes de cualquier despliegue en produccion.
+- Modelo de merge sin documentacion de entrenamiento: al ser un merge construido con mergekit, no hay garantia de coherencia en dominios distintos de la escritura creativa, y el comportamiento en tareas de razonamiento o codigo es incierto.
+- Solo ingles: la model card declara unicamente el idioma ingles, por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
+- Longitud de contexto desconocida: no se puede planificar el uso en tareas que requieran ventanas largas sin verificar experimentalmente el contexto soportado.
+- Riesgo de alucinacion: no hay evaluaciones publicadas que cuantifiquen la tasa de alucinacion; en un modelo de merge orientado a ficcion, este riesgo puede ser especialmente relevante en tareas factuales.
+- Cuantizaciones de muy baja precision: las variantes IQ1 e IQ2 (8,6-10,8 GB) degradan notablemente la calidad; la propia model card las etiqueta como "for the desperate" o "very low quality".
+- Capacidades de vision no verificadas: aunque la model card menciona que es un modelo de vision, no se detallan los ficheros mmproj ni se confirma su disponibilidad en el repositorio estatico.
+- Sin soporte documentado de tool calling ni agentes: no se recomienda su uso en pipelines que dependan de function calling sin validacion previa.
+- Repositorio de gran tamano (309 GB): la descarga completa de todas las cuantizaciones es inviable en la mayoria de entornos; debe seleccionarse una unica variante.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mradermacher/Wicked-Irrlicht-Untied-26B-A4B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Wicked-Irrlicht-Untied-26B-A4B-i1-GGUF
 - Modelo base: https://huggingface.co/armstrong64/Wicked-Irrlicht-Untied-26B-A4B
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Wicked-Irrlicht-Untied-26B-A4B-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Wicked-Irrlicht-Untied-26B-A4B-i1-GGUF
+- Fichero imatrix: https://huggingface.co/mradermacher/Wicked-Irrlicht-Untied-26B-A4B-i1-GGUF/resolve/main/Wicked-Irrlicht-Untied-26B-A4B.imatrix.gguf
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

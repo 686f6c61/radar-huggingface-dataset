@@ -1,93 +1,83 @@
 # ThalisAI/solstice-april-oneil-lora
 
 ## Resumen
+Solstice April O'Neil LoRA es un adaptador de bajo rango (LoRA) entrenado por ThalisAI sobre el modelo base Solstice 62M, un generador de imágenes de texto a imagen especializado en sprites y retratos de pixel art a 32×32 píxeles. El adaptador incorpora el personaje de April O'Neil (Teenage Mutant Ninja Turtles) con seis conjuntos de ropa definidos y proporciones de videojuego o de película. El modelo base tiene 62 millones de parámetros y una arquitectura no detallada en la información disponible.
 
-Solstice April O'Neil LoRA es un adaptador de bajo rango (LoRA) para generación de imágenes de texto a imagen, publicado por ThalisAI sobre el modelo base ThalisAI/solstice-62m-pixel-art. Su propósito es especializar dicho modelo en la representación del personaje April O'Neil (de *Teenage Mutant Ninja Turtles*) en formato pixel art, con sprites de 32×32 píxeles y retratos, y con seis conjuntos de vestuario definidos mediante texto.
+La relevancia práctica reside en que permite generar sprites y retratos coherentes de un personaje concreto dentro de un pipeline muy ligero (62M de parámetros), adecuado para prototipado rápido de videojuegos o ilustración pixel art, sin necesidad de GPUs de gran tamaño. El adaptador se distribuye en safetensors en fp32 y bf16 y funciona tanto en modo Regular como en modo Turbo del modelo base.
 
-El adaptador se aplica sobre un modelo base de 62 millones de parámetros, una escala muy reducida que apunta a inferencia en hardware de consumo. El rango del LoRA es 16 y cubre las capas de atención y MLP, incluyendo los dos bloques de píxeles de 32×32. Según la model card, el entrenamiento se detuvo en el paso 5.000 de 10.000 y se entrenó con sprites sintéticos generados con Krea 2.
+La ficha se basa en la model card del repositorio y en los metadatos de Hugging Face; no hay información sobre licencia de los datos de entrenamiento más allá de que las imágenes son sintéticas generadas con Krea 2.
 
-Es relevante ahora por dos motivos: demuestra el flujo completo de especialización de personajes sobre un modelo de pixel art de código abierto, y publica los pesos en safetensors bajo licencia Apache 2.0, aunque con una advertencia explícita sobre los derechos del personaje subyacente.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo base de difusión de texto a imagen de 62M de parámetros; rango y alpha 16 |
-| Parametros totales | No disponible de forma explícita; el adaptador se aplica sobre un modelo base de 62M |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | LoRA (adapter) sobre el modelo base Solstice 62M (arquitectura del base no disponible) |
+| Parámetros totales | No disponible para el adaptador; modelo base: 62M |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible; se distribuyen pesos fp32 y bf16 |
-| Idiomas soportados | No disponible (la tarea es texto a imagen; los prompts de la model card están en inglés) |
-| Licencia | Apache 2.0 (solo sobre los pesos del adaptador) |
+| Tipos de cuantización | No especificados; se ofrecen pesos fp32 y bf16 |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 (pesos del adaptador) |
 | Formato de pesos | safetensors (fp32 y bf16) |
 
 ## Arquitectura y entrenamiento
+El adaptador es un LoRA de rango 16 y alpha 16 aplicado a las capas de atención y MLP del modelo base, incluyendo los dos bloques de píxel 32×32 ("all+pix"). Tras el entrenamiento se redujo a rango 8 mediante el comando `reduce` del trainer de la release; las hojas de semillas fijas coinciden visualmente entre rango 16 y rango 8. Se entrenó con preservación previa del 50 % (sprites ordinarios generados por el modelo base 1.0 sin el nombre del personaje), AdamW con tasa 2e-4 (100 pasos de warmup y luego constante), batch 16 y espejo activado.
 
-El adaptador es un LoRA con rango y alpha igual a 16 que se inyecta en las capas de atención y MLP del modelo base. La model card indica que cubre "all+pix", es decir, las capas habituales más los dos bloques de píxeles de 32×32. Se entrenó con un 50 % de preservación previa (prior preservation) para reducir la deriva del modelo base sobre prompts no relacionados con el personaje.
-
-Los datos de entrenamiento son sprites sintéticos generados con Krea 2, junto con un conjunto de validación reservado. No se han incluido fotogramas de juego, imágenes de películas ni otras fuentes originales en el repositorio. El entrenamiento se detuvo en el paso 5.000 de 10.000. La model card reporta que, a fuerza 0.75, la pérdida sobre 256 sprites ordinarios sin el nombre del personaje cambió un +4,80 % respecto al modelo base; el propio autor aclara que esa métrica mide deriva y no parecido.
-
-En la inferencia se recomienda una fuerza de 0.75 y escribir `April O'Neil` al principio del prompt. El modelo base admite dos modos, Regular y Turbo, y el mismo LoRA funciona con ambos. Se puede controlar la proporción con `game proportions` (cabeza más grande y cuerpo más corto) o `film proportions` (figura más alta), y omitir ambas para retratos.
+Los datos de entrenamiento son sprites sintéticos renderizados con Krea 2, el LoRA de pixel art de ThalisAI y adaptadores comunitarios de personajes para Krea 2, con aproximadamente una de cada doce imágenes reservada para validación. La versión 1.0 (d62-1224) se entrenó hasta el paso 5.000 de 5.000; la pérdida de validación pasó de 0,1223 a 0,0742. Sobre 156 sprites ordinarios retenidos, la pérdida cambió un -0,1 % respecto al base (métrica de deriva, no de parecido). Existe una versión beta (d62-1211) con paso 5.000 de 10.000. No se indica el número total de tokens ni la composición detallada del dataset; no consta RLHF ni DPO.
 
 ## Capacidades
-
-- Generación de sprites pixel art de 32×32 y retratos del personaje April O'Neil mediante prompts en texto.
-- Producción de figuras de cuerpo completo en varias vistas (frontal, lateral, trasera) y poses.
-- Seis conjuntos de vestuario controlables por texto: mono amarillo y botas blancas, gabardina beige, blazer verde, blusa blanca con falda lápiz, cazadora de cuero negra y vestido rojo de hombros desatados.
-- Control de proporciones mediante etiquetas de prompt (`game proportions`, `film proportions`) y de encuadre (cuerpo completo, retrato de busto).
-- Compatibilidad con los modos Regular y Turbo del modelo base.
-- No se documentan capacidades de tool calling, agentes, multilingüismo, visión ni audio: la tarea es exclusivamente texto a imagen.
+- Generación de sprites pixel art 32×32 de cuerpo completo y retratos con el personaje April O'Neil.
+- Siete variantes de indumentaria definidas por prompt (mono amarillo, gabardina, blazer verde, blusa blanca, chaqueta de cuero, vestido rojo, etc.).
+- Control de proporciones mediante los modificadores `game proportions` (cabeza grande, cuerpo corto) y `film proportions` (figura más alta).
+- Control de vistas: frontal, lateral, espalda y tres cuartos.
+- Funciona en modo Regular y Turbo del modelo base; la fuerza recomendada es 1.0.
+- Requiere anteponer `April O'Neil` al prompt para activar el personaje.
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá de la generación de imagen.
 
 ## Casos de uso
-
-- Generación de sprites para videojuegos independientes: a 32×32 píxeles y con proporciones de juego, el adaptador permite obtener hojas de personaje consistentes para prototipos de juegos 2D sin trabajo de pixel art manual.
-- Creación de retratos de busto para fichas de personaje o interfaces de juego: el prompt de retrato con el vestuario deseado produce imágenes coherentes con la estética del resto de sprites.
-- Iteración de vestuario en un mismo personaje: los seis conjuntos documentados permiten generar variantes de atuendo sobre la misma base sin reentrenar, útil en narrativas o escenarios con cambios de ropa.
-- Exploración de atención al personaje en un modelo pequeño: al tratarse de un LoRA de rango 16 sobre 62M, sirve como caso de estudio para investigar hasta qué punto un adaptador pequeño fija una identidad sin degradar el modelo base.
-- Pruebas de pipelines de generación de pixel art en ComfyUI: el nodo LoRA de Pixel Art Nodes permite integrar el adaptador en flujos de nodos existentes y comparar Regular frente a Turbo.
-- Evaluación comparativa de deriva: los pares de imágenes con y sin el nombre del personaje permiten medir empíricamente si el adaptador afecta a prompts no relacionados, útil para validar metodologías de entrenamiento con preservación previa.
+- Prototipado de personajes para videojuegos 2D: generar hojas de sprites 32×32 coherentes de un personaje concreto en minutos, con varias poses y vistas, usando un modelo base de solo 62M de parámetros.
+- Creación de retratos para fichas de personaje o diálogos de RPG: usar el modo retrato con las variantes de ropa para obtener avatares consistentes.
+- Diseño de atuendos alternativos: aprovechar las seis combinaciones predefinidas de ropa para explorar variantes visuales sin reentrenar.
+- Generación de assets para prototipos de game jams: el tamaño reducido del modelo permite iterar en local con hardware de consumo.
+- Pruebas de integración en pipelines ComfyUI: el LoRA se integra con el nodo de la extensión Pixel Art Nodes para flujos de generación por lotes.
+- Evaluación comparativa de adaptadores LoRA sobre un mismo modelo base: la model card incluye comparaciones base vs. adaptador para medir deriva en prompts no relacionados.
+- Investigación sobre drift de LoRA a pequeña escala: el autor publica métricas de pérdida y comparativas visuales que sirven como referencia metodológica.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo reportado es de pérdida durante el entrenamiento: a fuerza 0.75, la pérdida sobre 256 sprites ordinarios sin el nombre del personaje aumentó un +4,80 % respecto al modelo base, métrica que el autor califica de deriva y no de parecido.
+No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es la pérdida de validación (0,1223 → 0,0742) y la deriva de -0,1 % frente al modelo base en 156 sprites retenidos, que mide deriva y no parecido visual.
 
 ## Requisitos de hardware
-
-- El modelo base tiene 62M de parámetros, por lo que la inferencia debería caber con holgura en GPUs de consumo; no se publican cifras de VRAM.
-- El repositorio ocupa 0,0 GB según los metadatos de Hugging Face; no se especifica el tamaño exacto de los pesos del adaptador.
-- Se ofrecen dos ficheros de pesos, fp32 y bf16, siendo el segundo aproximadamente la mitad de tamaño.
-- GPU recomendadas: no disponible. Por escala, cualquier GPU con soporte bf16 o fp32 y suficiente memoria para el modelo base de 62M sería candidata, pero no hay confirmación en la documentación.
-- Opciones de despliegue documentadas: el nodo LoRA de Pixel Art Nodes para ComfyUI, y el script `generate.py` del repositorio del modelo base con las opciones `--lora` y `--lora-strength`.
-- No se documentan vLLM, llama.cpp, Ollama ni TGI: el modelo es de difusión, no un LLM, y la model card solo menciona las dos rutas anteriores.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explícita; el modelo base tiene 62M de parámetros, por lo que la inferencia debería caber sobradamente en GPUs de consumo (estimación orientativa, no confirmada en la información).
+- GPU recomendadas: no indicadas; por tamaño, sería ejecutable en GPUs de consumo tipo RTX 3060 o superior, pero no hay datos de latencia ni throughput.
+- Despliegue: pipeline `text-to-image` de Hugging Face; integración con ComfyUI mediante la extensión Pixel Art Nodes; los propios gráficos usan un script `generate.py` del checkout del modelo base.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No se dispone de información sobre modelos comparables en la búsqueda proporcionada. Por tamaño y categoría (modelos de imagen muy pequeños para pixel art), podría compararse con otros modelos de diffusion de menos de 100M de parámetros, pero faltan datos concretos para establecer una comparativa fiable.
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|---|
-| Solstice April O'Neil LoRA | LoRA sobre difusión de texto a imagen | Adaptador rango 16 sobre base de 62M | No aplica | Apache 2.0 en el adaptador | Plantilla de personaje en pixel art; el personaje no está cubierto por la licencia |
-| Solstice 62M Pixel Art | Modelo base de difusión de texto a imagen | 62M | No aplica | No disponible | Modelo sin especializar en personaje; es el punto de partida |
-| Krea 2 (con Pixel Art LoRAs) | Difusión de texto a imagen | No disponible | No aplica | No disponible | Usado para generar los datos sintéticos; sus avisos de licencia aplican aparte |
-
-No se dispone de otros adaptadores comparables en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Solstice April O'Neil LoRA (base 62M) | 62M (base) | No disponible | Apache-2.0 (adapter) | Hugging Face |
+| Alternativas | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- El personaje April O'Neil pertenece a *Teenage Mutant Ninja Turtles*; la licencia Apache 2.0 cubre únicamente los pesos del adaptador y no otorga derechos sobre el personaje, el nombre ni la imagen. El repositorio no está afiliado ni respaldado por Nickelodeon ni Paramount.
-- Para uso comercial hay que revisar las reglas aplicables al personaje, además de las condiciones de Krea 2 y del pixel-art LoRA, que son independientes.
-- El entrenamiento se interrumpió en el paso 5.000 de 10.000, por lo que la especialización del personaje está parcialmente entrenada.
-- La métrica de deriva reportada (+4,80 % de pérdida en prompts sin el nombre) indica que el adaptador introduce cambios en prompts no relacionados; debe usarse a fuerza moderada (0.75 recomendado).
-- La model card advierte de limitaciones concretas de control: el micrófono es más fácil de obtener que un gesto de saludo, y la vista trasera puede girar ligeramente hacia un lado.
-- Los datos de entrenamiento son 100 % sintéticos, generados con Krea 2 y adaptadores de personaje de la comunidad, lo que puede introducir sesgos artísticos de esas herramientas.
-- No hay resultados de benchmarks ni de calidad objetiva; la evaluación es cualitativa mediante hojas de muestra.
-- No se documentan idiomas soportados ni calidad multilingüe de los prompts.
+- Sesgos conocidos: la model card indica que, con prompts no relacionados, el pelo rojizo de April se propaga a personas no nombradas que llevan el mono amarillo y también al propio mono; no es una evaluación sistemática de sesgos.
+- Riesgo de alucinación: las imágenes generadas son sintéticas y pueden no corresponder al personaje original; el adaptador puede introducir artefactos en proporciones o detalles cuando el prompt se aleja de las configuraciones entrenadas.
+- Vista de tres cuartos trasera: la model card advierte de que la vista trasera de tres cuartos se asemeja más a una vista lateral que a una trasera.
+- Licencia: la licencia Apache-2.0 cubre los pesos del adaptador, pero no otorga derechos sobre April O'Neil, su nombre ni su imagen. El repositorio no está afiliado ni respaldado por Nickelodeon o Paramount. Antes de cualquier uso comercial hay que verificar las reglas aplicables al personaje.
+- Restricción de atribución: no se incluyen fotogramas de juegos, imágenes de películas ni otras imágenes fuente en el repositorio.
+- Idioma: los prompts están en inglés; no hay información sobre soporte multilingüe.
+- Repo de tamaño 0.0 GB reportado en metadatos, lo que puede deberse a redondeo o a una subida incompleta; conviene verificar la integridad de los archivos antes de usarlo en producción.
+- Modelo con 0 descargas y 0 likes en el momento de la ficha: no hay validación comunitaria independiente.
 
 ## Enlaces
-
-- Repositorio del LoRA: https://huggingface.co/ThalisAI/solstice-april-oneil-lora
-- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- LoRA Atlas de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=april-oneil
-- Embedding Atlas de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
-- Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
-- LoRAs de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Licencia del adaptador: https://huggingface.co/ThalisAI/solstice-april-oneil-lora/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/ThalisAI/solstice-april-oneil-lora
+- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=april-oneil
+- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Extensión Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes
+- LoRA de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Licencia: https://huggingface.co/ThalisAI/solstice-april-oneil-lora/blob/main/LICENSE
+- Configuración de entrenamiento: https://huggingface.co/ThalisAI/solstice-april-oneil-lora/blob/main/train-config.json
+- Configuración de beta: https://huggingface.co/ThalisAI/solstice-april-oneil-lora/blob/main/d62-1211/train-config.json
+- Prompts de showcase: https://huggingface.co/ThalisAI/solstice-april-oneil-lora/blob/main/prompts.txt

@@ -2,100 +2,93 @@
 
 ## Resumen
 
-Phi-4-mini-instruct-i1-GGUF es un repositorio de cuantizaciones GGUF del modelo instructivo Phi-4-mini-instruct de Microsoft, publicado por el usuario ggufvault. El modelo base es un transformer decoder-only de la familia Phi-3 (`Phi3ForCausalLM`) con 3.836.021.856 parametros (3,84 mil millones) y una ventana de contexto maxima de 131.072 tokens. Este repositorio ofrece versiones cuantizadas en formato no lineal IQ con calibracion por importancia (iMatrix), pensadas para su despliegue local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
+Phi-4-mini-instruct-i1-GGUF es un repositorio de cuantizaciones GGUF del modelo microsoft/Phi-4-mini-instruct, publicado por el usuario ggufvault el 21 de diciembre de 2026. No se trata de un modelo entrenado desde cero, sino de una reedicion cuantizada con llama.cpp orientada al despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de razonamiento, codigo y conversacion multilingue de 3,84B parametros en GPUs de consumo y ordenadores personales, con ficheros de entre 2,17 GB y 2,49 GB. La cuantizacion i1 emplea proteccion de tensores de salida y embeddings en `Q8_0` y una mezcla de calibracion estratificada (chat multi-turno, tool calling, matematicas de cadena de pensamiento y codigo).
+El modelo base es un transformer de 3.836.021.856 parametros (3,84B) con arquitectura Phi3ForCausalLM y una ventana de contexto de 131.072 tokens, licenciado bajo MIT. Esta orientado a generacion de texto conversacional, codigo y matematicas, con soporte multilingue (arabe, chino, checo, danes, neerlandes, ingles y fines).
 
-El modelo se distribuye bajo licencia MIT y soporta ocho idiomas declarados (ar, zh, cs, da, nl, en, fi, mas la etiqueta generica `multilingual`). Es una opcion adecuada cuando se necesita un asistente conversacional con soporte de function calling y contexto muy largo en hardware modesto.
+Su relevancia actual reside en que ofrece variantes de cuantizacion no lineal IQ (IQ4_NL, IQ4_XS, IQ3_M) calibradas con iMatrix sobre un corpus mixto de chat, tool calling, razonamiento matematico y codigo, lo que permite ejecutar un modelo de casi 4B con 128K de contexto en GPUs de consumo con menos de 3,5 GB de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only `Phi3ForCausalLM` (familia Phi-3) |
+| Arquitectura | Phi3ForCausalLM (transformer decoder-only) |
 | Parametros totales | 3.836.021.856 (3,84B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | IQ4_NL (~4,50 bpw), IQ4_XS (~4,25 bpw), IQ3_M (~3,66 bpw); los K-quants estaticos (Q8_0, Q6_K, Q5_K_M, Q4_K_M) se distribuyen en un repositorio aparte |
-| Idiomas soportados | Multilingue; declarados: arabe (ar), chino (zh), checo (cs), danes (da), neerlandes (nl), ingles (en), finlandes (fi) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | IQ4_NL (~4,50 bpw), IQ4_XS (~4,25 bpw), IQ3_M (~3,66 bpw); los K-quants estaticos (Q8_0, Q6_K, Q5_K_M, Q4_K_M) estan en el repositorio ggufvault/Phi-4-mini-instruct-GGUF |
+| Idiomas soportados | multilingual, ar, zh, cs, da, nl, en, fi |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizado), plantilla de chat Jinja2 embebida en `tokenizer.chat_template` |
-
-Datos adicionales del repositorio: tamano total del repo 7,0 GB; pipeline `text-generation`; biblioteca `transformers`; etiquetas de codigo, conversacional, imatrix y endpoints compatibles. La plantilla de chat tiene 423 caracteres y es compatible con `--jinja`.
+| Formato de pesos | GGUF (llama.cpp); el repositorio base usa safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `microsoft/Phi-4-mini-instruct`, un transformer causal denso clasificado como `Phi3ForCausalLM`, con 3,84B parametros y 128K tokens de contexto. No es un modelo MoE ni hibrido: toda la red se activa en cada token. La arquitectura emplea el formato de conversacion Phi, con tokens especiales `<|system|>`, `<|user|>`, `<|assistant|>`, `<|end|>`, `<|endoftext|>` y soporte de bloque `<|tool|>...<|/tool|>` dentro del mensaje de sistema para function calling.
+El modelo subyacente emplea la arquitectura Phi3ForCausalLM, un transformer decoder-only de 3,84B parametros con ventana de contexto maxima de 131.072 tokens. Esta es una cuantizacion del checkpoint oficial microsoft/Phi-4-mini-instruct, por lo que el entrenamiento original (datos, fases de alineacion, RLHF/DPO) corresponde a Microsoft y no se detalla en la informacion disponible de esta model card.
 
-Sobre el proceso de entrenamiento del modelo base (volumen de tokens, composicion del dataset, uso de RLHF o DPO) no se dispone de informacion en el material proporcionado; la model card de este repositorio solo documenta el proceso de cuantizacion. Respecto a este, la cuantizacion i1 se genero con llama.cpp mediante metodos no lineales IQ, aplicando proteccion de tensores de salida y embeddings en `Q8_0` y un perfil de proteccion de tensores (`sota_protect`) con corpus de referencia `bartowski_v6`.
-
-El corpus de calibracion es "GGUFVault v6 Hybrid (Chat + Tool + Code + CoT)", compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` y `iamtarun/python_code_instructions_18k_alpaca`. El objetivo es una mezcla estratificada de chat multi-turno, llamadas a funciones, matematicas con cadena de pensamiento y fragmentos de codigo, de modo que la perdida de precision de las cuantizaciones IQ se concentre en tensores menos sensibles.
+La innovacion tecnica de este repositorio reside en el proceso de cuantizacion: se usan cuantizaciones no lineales IQ* con proteccion de tensores de salida y embedding a Q8_0, perfil de proteccion `sota_protect` y calibracion iMatrix sobre el corpus GGUFVault v6 Hybrid. Ese corpus combina Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5 (chat multi-turno), openai/gsm8k (matematicas con cadena de pensamiento) e iamtarun/python_code_instructions_18k_alpaca (codigo Python), lo que busca preservar calidad en tool calling, CoT y generacion de codigo a bajos bits por peso. El chat template es el formato Phi, con etiquetas `system`, `user` y `assistant` delimitadas por `<|...|>` y tokens de parada `<|end|>` y `<|endoftext|>`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla de chat Phi y tokens de parada `<|end|>` y `<|endoftext|>`.
-- Razonamiento y matematicas, reforzados por la inclusion de `openai/gsm8k` en el corpus de calibracion.
-- Generacion y asistencia de codigo, con calibracion sobre instrucciones de codigo Python.
-- Soporte de tool calling y function calling mediante bloques `<|tool|>...<|/tool|>` en el mensaje de sistema y plantilla Jinja2 compatible con `--jinja`.
-- Flujos de agente de varios pasos, gracias al soporte de herramientas y la ventana de 131.072 tokens.
-- Capacidades multilingues en arabe, chino, checo, danes, neerlandes, ingles y finlandes, entre otros.
-- Compatibilidad de endpoints: puede exponerse como servidor compatible con la API de OpenAI (`llama serve`).
-- No se han documentado capacidades de vision, audio ni modo "thinking" explicito en la informacion proporcionada. La etiqueta `custom_code` se asocia a la libreria transformers para la arquitectura Phi3.
+- Generacion de texto conversacional en formato chat Phi con system prompt.
+- Razonamiento y matematicas con cadenas de pensamiento (la calibracion incluye gsm8k).
+- Generacion y explicacion de codigo, con enfasis en Python segun el corpus de calibracion.
+- Soporte de tool calling / function calling mediante el campo `tools` del template Jinja2, que inyecta bloques `<|tool|>...<|/tool|>`.
+- Soporte multilingue declarado para arabe, chino, checo, danes, neerlandes, ingles y fines, ademas de la etiqueta generica `multilingual`.
+- Ventana de contexto larga de 131.072 tokens, util para documentos extensos e hilos conversacionales largos.
+- Compatibilidad con endpoints y runtimes: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y servidor OpenAI de llama.cpp (`--jinja`).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con historial largo gracias a sus 131.072 tokens de contexto, manteniendo coherencia en sesiones extensas aunque residiendo en una GPU de consumo.
-- Generacion de codigo en produccion asistida: puede integrarse en pipelines de revision o en un IDE local con llama.cpp u Ollama, usando el bloque de herramientas para consultar el repositorio y proponer parches.
-- Agentes con function calling: la plantilla Phi permite declarar herramientas en el mensaje de sistema y encadenar llamadas en varios pasos, util para asistentes de operaciones o automatizacion de tareas internas.
-- Procesamiento de documentos largos: con 128K de contexto se pueden resumir informes, analizar contratos o extraer campos estructurados sin troceado agresivo.
-- Asistente de matematicas y analisis cuantitativo: la calibracion sobre GSM8K favorece respuestas razonadas en problemas de aritmetica, utiles en herramientas educativas o de apoyo financiero.
-- Despliegue en equipos con VRAM limitada (portatiles, mini-PC, Raspberry con GPU): los ficheros IQ3_M e IQ4_XS caben en menos de 3 GB, permitiendo un asistente local sin conexion.
-- Prototipado multilingue en Europa: soporte declarado de checo, danes, neerlandes y finlandes, util para aplicaciones internas en esos idiomas sin recurrir a modelos mas grandes.
-- Evaluacion y benchmarking de tecnicas de cuantizacion IQ frente a K-quants, usando este repo y el de `ggufvault/Phi-4-mini-instruct-GGUF`.
+- Asistente local de codigo: con 2,17-2,49 GB de peso, el modelo cabe en una GPU de consumo y puede usarse como autocompletado o generador de funciones Python en entornos sin conexion, calibrado especificamente sobre python_code_instructions_18k_alpaca.
+- Atencion al cliente automatizada en local: el chat template Phi con soporte de system prompt y 128K de contexto permite gestionar conversaciones multi-turno con historial extenso dentro de una aplicacion on-premise.
+- Agentes con function calling: el template Jinja2 reconoce el campo `tools` y emite bloques `<|tool|>`, lo que facilita integrar el modelo en pipelines de agentes que necesitan llamar a APIs externas.
+- Analisis de documentos largos: la ventana de 131.072 tokens permite resumir, extraer informacion o hacer preguntas sobre manuales, contratos o codigo fuente de gran extension sin trocear en exceso.
+- Tutoria matematica paso a paso: la calibracion con gsm8k favorece respuestas con cadena de razonamiento, util para explicaciones didacticas de problemas aritmeticos.
+- Despliegue embebido en estaciones de trabajo: las variantes IQ3_M (~2,8 GB de RAM/VRAM) permiten ejecutar el modelo en portatiles con GPU integrada o con CPU y RAM limitada mediante Ollama o llama.cpp.
+- Prototipado multilingue en mercados europeos: el soporte declarado de neerlandes, danes, checo, ingles y fines lo hace adecuado para pruebas de chat en esas lenguas antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe el corpus de calibracion y la mejora cualitativa de IQ4_NL frente a Q4_K_S o IQ3_M frente a Q3_K_M, pero no incluye tablas con metricas como MMLU, HumanEval o GSM8K para el modelo cuantizado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica comparaciones cualitativas: IQ4_NL "supera a Q4_K_S con tamano similar", IQ4_XS ofrece el "mejor equilibrio calidad/tamano" del repositorio e IQ3_M "supera a Q3_K_M mediante calibracion por importancia", sin cifras numericas de MMLU, HumanEval, GSM8K u otros.
 
 ## Requisitos de hardware
 
-- VRAM/RAM minima estimada segun fichero: IQ3_M ~2,8 GB, IQ4_XS ~3,0 GB, IQ4_NL ~3,1 GB (cifras publicadas por el autor).
-- GPU recomendadas: RTX 3060, 4060, 4070 y superiores; A100, H100 o L40S para servicio de alta concurrencia; tambien valido en Apple Silicon unificado.
-- Cabe en GPU de consumo: si, en cualquier GPU con 4 GB de VRAM o mas para IQ3_M/IQ4_XS, aunque con la ventana completa de 131K se requiere mas memoria por la cache KV.
-- Opciones de despliegue: llama.cpp (`llama serve` o `llama-cli`), Ollama, LM Studio, Jan y Open WebUI. En llama.cpp se recomienda `-ngl 99 -fa auto --jinja`.
-- Comando de referencia del autor: `llama serve -hf ggufvault/Phi-4-mini-instruct-i1-GGUF:IQ4_XS -ngl 99 -fa auto --jinja` y `ollama run hf.co/ggufvault/Phi-4-mini-instruct-i1-GGUF:IQ4_XS`.
-- Tamano del repo completo: 7,0 GB (todos los ficheros juntos).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM/RAM minima estimada segun la tabla del autor: IQ4_NL 2,49 GB de archivo y ~3,1 GB de RAM/VRAM; IQ4_XS 2,39 GB y ~3,0 GB; IQ3_M 2,17 GB y ~2,8 GB.
+- Cabe en GPU de consumo: cualquier GPU con 3,5 GB o mas de VRAM efectiva (por ejemplo GTX 1660 6 GB, RTX 3060, RTX 4060, RTX 4070/4090), asi como en Apple Silicon con memoria unificada.
+- GPUs de datacenter (A100, H100, L40S) sobran para este tamano; son mas utiles si se sirven muchas instancias concurrentes.
+- Opciones de despliegue: llama.cpp (`llama serve -hf ggufvault/Phi-4-mini-instruct-i1-GGUF:IQ4_XS -ngl 99 -fa auto --jinja`), Ollama (`ollama run hf.co/ggufvault/Phi-4-mini-instruct-i1-GGUF:IQ4_XS`), LM Studio, Jan y Open WebUI; el repositorio declara `endpoints_compatible`.
+- Latencia y throughput: no disponibles; el autor no publica mediciones de tokens por segundo. La recomendacion del autor es IQ4_XS por su equilibrio entre velocidad, precision y memoria.
+- Nota de contexto: el comando de ejemplo de `llama-cli` usa `-c 16384`, muy por debajo del maximo de 131.072 tokens, porque el coste de KV cache a 128K puede superar la VRAM disponible en GPUs de consumo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Phi-4-mini-instruct (i1-GGUF, este repo) | 3,84B | 131.072 | MIT | GGUF (IQ3_M, IQ4_XS, IQ4_NL) | Cuantizacion no lineal con imatrix |
-| Phi-4-mini-instruct-GGUF (mismos autor) | 3,84B | 131.072 | MIT | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | K-quants estaticos, referencia base |
-| microsoft/Phi-4-mini-instruct | 3,84B | 131.072 | MIT | safetensors | Modelo original en precision completa |
-| Modelos comparables de ~3-4B (p. ej. Qwen2.5-3B, Llama-3.2-3B) | no disponible | no disponible | no disponible | no disponible | No hay datos en la informacion proporcionada |
+| Phi-4-mini-instruct-i1-GGUF (este) | 3,84B | 131.072 | MIT | GGUF (IQ4_NL, IQ4_XS, IQ3_M) | Cuantizacion iMatrix con proteccion de tensores; ~3 GB de VRAM |
+| microsoft/Phi-4-mini-instruct | 3,84B | 131.072 | MIT | safetensors | Checkpoint original, requiere ~8 GB en bf16 |
+| ggufvault/Phi-4-mini-instruct-GGUF | 3,84B | 131.072 | MIT | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | K-quants estaticos del mismo autor, sin iMatrix |
+| Llama 3.2 3B Instruct | 3,21B aprox. | 128K aprox. | Licencia comunitaria Llama | safetensors, GGUF | Alternativa de tamano similar; datos no disponibles en esta ficha |
+| Qwen2.5 3B Instruct | 3,09B aprox. | 32K aprox. | Apache 2.0 | safetensors, GGUF | Alternativa de tamano similar; datos no disponibles en esta ficha |
 
-Solo se dispone de datos verificados del propio modelo y del repositorio hermano del mismo autor y del modelo base; para otras alternativas de la misma categoria no hay informacion en el material de referencia.
+Los datos de Llama 3.2 3B y Qwen2.5 3B se incluyen como referencia de categoria y no provienen de la documentacion proporcionada; verificar antes de usarlos en produccion.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: como cualquier modelo de 3,84B, puede inventar hechos o citas, especialmente en tareas de conocimiento abierto o contextos largos.
-- Sesgos: no se han documentado sesgos especificos en el repositorio, pero al ser una cuantizacion del modelo base de Microsoft, hereda los sesgos del mismo.
-- Perdida por cuantizacion: las variantes IQ3_M (~3,66 bpw) pueden degradar tareas sensibles al detalle, como generacion de codigo compleja o matematicas finas; para produccion se recomienda IQ4_NL o IQ4_XS.
-- Contexto: aunque la ventana declarada es de 131.072 tokens, el rendimiento en contextos muy largos y el consumo de cache KV pueden degradar la calidad y limitar el despliegue en GPU pequenas.
-- Idiomas: solo se declaran ocho idiomas; el rendimiento en castellano no esta verificado en la informacion proporcionada.
-- Licencia: MIT, sin restricciones conocidas para uso comercial; se debe respetar la atribucion correspondiente al modelo base de Microsoft y al autor de la cuantizacion.
-- Etiqueta `custom_code`: requiere versiones recientes de transformers o llama.cpp para cargar la arquitectura `Phi3ForCausalLM`; use siempre modelos actualizados.
-- Plantilla de chat: es obligatorio usar la plantilla Phi y los tokens de parada correctos; sin ellos el modelo puede generar texto con etiquetas visibles o respuestas truncadas.
+- Es una cuantizacion: las variantes IQ3_M e IQ4_XS introducen perdida de precision respecto al checkpoint original en bf16; para tareas sensibles conviene validar con IQ4_NL o con los K-quants del repositorio hermano.
+- Riesgo de alucinacion inherente a modelos de 3,84B; no se han publicado evaluaciones de fiabilidad en la informacion disponible.
+- La lista de idiomas declarada (ar, zh, cs, da, nl, en, fi) no garantiza calidad uniforme; el corpus de calibracion es mayoritariamente en ingles.
+- El autor no detalla sesgos conocidos ni composicion completa del dataset de entrenamiento original de Microsoft.
+- Aunque la licencia es MIT, el uso comercial del modelo base queda sujeto a los terminos originales de microsoft/Phi-4-mini-instruct, que no se reproducen aqui.
+- El contexto maximo de 131.072 tokens es teorico; en GPUs de consumo el coste de la KV cache obliga a usar ventanas mucho menores (el propio autor sugiere `-c 16384`).
+- Requiere `--jinja` en llama.cpp para usar correctamente el chat template Phi con soporte de tools; sin esa bandera el tool calling no funciona.
+- El modelo usa `custom_code` (etiqueta del repositorio), por lo que puede necesitar `trust_remote_code` en transformers; no se especifica en la informacion disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/Phi-4-mini-instruct-i1-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/ggufvault/Phi-4-mini-instruct-i1-GGUF
 - Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
-- Repositorio de K-quants del mismo autor: https://huggingface.co/ggufvault/Phi-4-mini-instruct-GGUF
+- Repositorio de K-quants estaticos del mismo autor: https://huggingface.co/ggufvault/Phi-4-mini-instruct-GGUF
 - Perfil del autor: https://huggingface.co/ggufvault
-- Fichero IQ4_XS: https://huggingface.co/ggufvault/Phi-4-mini-instruct-i1-GGUF/resolve/main/Phi-4-mini-instruct.i1-IQ4_XS.gguf
-- Fichero IQ4_NL: https://huggingface.co/ggufvault/Phi-4-mini-instruct-i1-GGUF/resolve/main/Phi-4-mini-instruct.i1-IQ4_NL.gguf
-- Fichero IQ3_M: https://huggingface.co/ggufvault/Phi-4-mini-instruct-i1-GGUF/resolve/main/Phi-4-mini-instruct.i1-IQ3_M.gguf
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Archivos directos: https://huggingface.co/ggufvault/Phi-4-mini-instruct-i1-GGUF/resolve/main/Phi-4-mini-instruct.i1-IQ4_XS.gguf (IQ4_XS), https://huggingface.co/ggufvault/Phi-4-mini-instruct-i1-GGUF/resolve/main/Phi-4-mini-instruct.i1-IQ4_NL.gguf (IQ4_NL), https://huggingface.co/ggufvault/Phi-4-mini-instruct-i1-GGUF/resolve/main/Phi-4-mini-instruct.i1-IQ3_M.gguf (IQ3_M)
+- Corpus de calibracion citado: teknium/OpenHermes-2.5, openai/gsm8k, iamtarun/python_code_instructions_18k_alpaca (disponibles en Hugging Face)

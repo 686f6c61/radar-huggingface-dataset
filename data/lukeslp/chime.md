@@ -2,113 +2,113 @@
 
 ## Resumen
 
-Chime 2 es un modelo de lenguaje a nivel de palabra disenado especificamente para prediccion de siguiente palabra y autocompletado en teclados moviles. Lo desarrolla Luke Steuber como componente del teclado Android LocalType, donde se ejecuta en el propio dispositivo en cada pulsacion. Con 2.025.114 parametros y un fichero int8 de solo 2,2 MB, es un ejemplo de modelo ultracompacto orientado a inferencia on-device con NumPy como unica dependencia.
+Chime 2 es un modelo de lenguaje a nivel de palabra desarrollado por Luke Steuber para la predicción del siguiente token y la autocompletado de palabras en teclados móviles. Con 2.025.114 parámetros, está diseñado específicamente para ejecutarse en dispositivo (on-device) en Android, concretamente en la aplicación de teclado LocalType, donde procesa cada pulsación de tecla con una latencia de aproximadamente 3 ms en un Pixel 9a o Pixel 10.
 
-La arquitectura es una unica capa CIFG-LSTM de 670 unidades proyectada a 96 dimensiones, con embeddings de entrada y salida atados, siguiendo el diseno del modelo de siguiente palabra publicado por Gboard (Hard et al., 2018). El vocabulario cubre 16.384 tokens (16.054 palabras, 293 emoji, 31 signos de puntuacion y 6 tokens especiales) y el contexto se limita a la frase en curso, hasta 63 tokens. Solo soporta ingles.
+Su relevancia radica en su enfoque extremadamente compacto y eficiente: el modelo cuantizado a int8 ocupa solo 2,2 MB, lo que permite integrarlo en el APK de una aplicación móvil sin comprometer el almacenamiento del dispositivo. A diferencia de los LLM generativos, Chime 2 no es un modelo conversacional ni de corrección ortográfica; su única tarea es clasificar y ordenar candidatos de palabras para la barra de sugerencias del teclado.
 
-La version 2 introduce un cambio en la seleccion del corpus: un filtro construido a partir de los mensajes de texto enviados por el propio autor selecciono 1.000.000 de frases de texto web publico con un registro similar al de los SMS, que se anadieron al material de entrenamiento de Chime 1.2. El modelo no es un generador de texto conversacional ni un corrector ortografico: su funcion es clasificar y ordenar candidatos para la banda de sugerencias del teclado.
+La versión 2 incorpora una mejora en la selección de datos de entrenamiento: un filtro construido a partir de un corpus privado de mensajes de texto seleccionó 1.000.000 frases de texto web público (C4) que se asemejan al estilo de mensajería, lo que mejora la predicción en texto escrito en teléfono.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CIFG-LSTM de una capa (670 unidades, proyeccion a 96 dimensiones), embeddings de entrada y salida atados |
+| Arquitectura | CIFG-LSTM de una capa (670 unidades, proyectada a 96 dimensiones) con embeddings de entrada y salida compartidos |
 | Parametros totales | 2.025.114 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | hasta 63 tokens (la frase en curso) |
-| Tipos de cuantizacion | float32 (safetensors) e int8 (fichero binario `cifg_int8.bin`) |
-| Idiomas soportados | ingles |
-| Licencia | CC BY-SA 4.0 para los pesos; Apache-2.0 para el codigo |
-| Formato de pesos | safetensors (float32) y binario int8 propio con vocabulario embebido |
-| Vocabulario | 16.384 tokens: 16.054 palabras, 293 emoji, 31 signos de puntuacion, 6 especiales |
-| Libreria de inferencia | NumPy |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 63 tokens (la frase que se está escribiendo) |
+| Tipos de cuantizacion | Float32 (safetensors) e int8 (archivo binario cifg_int8.bin) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | CC BY-SA 4.0 para los pesos; Apache-2.0 para el código |
+| Formato de pesos | safetensors (float32) y binario int8 (cifg_int8.bin) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un LM a nivel de palabra basado en una unica capa CIFG-LSTM (coupled input-forget gate LSTM) con 670 unidades ocultas proyectadas a 96 dimensiones, y con la matriz de embeddings de entrada atada a la de salida. Esta topologia replica el diseno del modelo de prediccion de siguiente palabra de Gboard descrito por Hard et al. (2018), optimizado para latencia minima y huella de memoria reducida en dispositivos moviles.
+Chime 2 emplea una arquitectura CIFG-LSTM (Coupled Input-Forget Gate LSTM) de una sola capa con 670 unidades proyectadas a 96 dimensiones y embeddings de entrada y salida compartidos. Este diseño sigue el modelo de predicción de siguiente palabra publicado por Gboard (Hard et al., 2018). El vocabulario consta de 16.384 tokens: 16.054 palabras, 293 emoji, 31 signos de puntuación y 6 tokens especiales. El contexto se limita a la frase en curso, con un máximo de 63 tokens.
 
-El entrenamiento combina datos de varias fuentes: allenai/soda, OpenAssistant/oasst2, google-research-datasets/taskmaster1, google-research-datasets/taskmaster3 y allenai/c4, ademas de frases de Tatoeba anadidas en la version 1.2 y fuentes escritas por humanos repetidas ocho veces en la 1.1. La novedad de Chime 2 es un filtro entrenado con los mensajes SMS del autor que selecciono 1.000.000 de frases de texto web con registro de mensajeria; segun la model card, las palabras de los mensajes del autor no forman parte del corpus, solo guiaron la seleccion. No se documenta el numero total de tokens de entrenamiento ni el uso de RLHF o DPO, algo esperable en un modelo de esta escala.
+El entrenamiento utilizó siete fuentes de texto en inglés con licencias permisivas: NUS SMS Corpus (mensajes de texto voluntarios, 2003-2015), Taskmaster-1 y Taskmaster-3 (diálogos escritos de tareas y reserva de entradas), OpenAssistant 2 (prompts en inglés), SODA (diálogos generados por GPT-3.5), Tatoeba (frases de ejemplo) y C4 (1.000.000 frases de páginas web públicas). Las fuentes humanas (NUS SMS, Taskmaster-1 y OpenAssistant) se repitieron ocho veces en cada pasada debido a que SODA, de naturaleza sintética, constituye la mayor parte del texto. Se filtraron números de teléfono, URLs, direcciones de correo y cadenas similares a credenciales, y se deduplicó el texto antes de dividirlo.
+
+La innovación principal de Chime 2 es el método de selección de las 1.000.000 frases extraídas de C4. Se utilizó un filtro basado en remuestreo por importancia sobre n-gramas hash (Xie et al., 2023): se contaron n-gramas de palabras en un corpus privado de mensajes de texto recopilados y en el pool de C4 (10.847.777 frases de 3 a 25 palabras), y se ponderó cada frase del pool según cuánto más se parecía su redacción al corpus de mensajes que al pool general. El corpus privado solo guió la selección; ninguno de sus textos está presente en el conjunto de entrenamiento.
 
 ## Capacidades
 
-- Prediccion de la siguiente palabra tras un espacio final en la entrada.
-- Autocompletado de la palabra parcialmente escrita cuando no hay espacio final.
-- Ranking de hasta k candidatos (por ejemplo, `k=6`) para la banda de sugerencias del teclado.
-- Manejo de emoji y signos de puntuacion como parte del vocabulario de 16.384 tokens.
-- Inferencia offline completa con solo NumPy, sin GPU ni frameworks de deep learning.
-- Ejecucion en el propio dispositivo con pesos fijos; el aprendizaje personalizado de palabras se gestiona fuera del modelo, en la aplicacion.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, vision ni audio.
-- No corrige ortografia ni genera texto libre conversacional.
+- Predicción del siguiente token a nivel de palabra: sugiere la palabra más probable tras un espacio.
+- Autocompletado de palabras parcialmente escritas: completa la última palabra en curso de escritura.
+- Clasificación y ordenación de candidatos para la barra de sugerencias del teclado.
+- Manejo de vocabulario de 16.384 tokens que incluye 293 emoji y 31 signos de puntuación.
+- Inferencia offline con solo NumPy, sin dependencias de frameworks de deep learning.
+- Consistencia de rankings entre la implementación en NumPy, el código Kotlin de LocalType y la demo en navegador.
+- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades de agente.
+- No es un modelo conversacional ni de generación de texto libre.
+- No corrige ortografía.
 
 ## Casos de uso
 
-- Teclados moviles con prediccion on-device: integracion directa en la banda de sugerencias de una app Android, ejecutando el fichero int8 de 2,2 MB en cada pulsacion sin conexion de red, como hace LocalType desde la version 0.5.58.
-- Autocompletado de palabras en campos de texto cortos: dado un prefijo sin espacio final, el modelo devuelve las continuaciones mas probables, util en apps de mensajeria, formularios o buscadores embebidos.
-- Prediccion de siguiente palabra en chats de mensajeria: el filtro de Chime 2 selecciona frases con registro de SMS, lo que mejora la adecuacion a conversaciones informales frente a la version 1.2 (de 24,85% a 26,01% de top-3 en texto telefonico no visto).
-- Asistencia a la escritura en dispositivos con recursos muy limitados: con 2,2 MB en int8 y solo NumPy, cabe en telefonos de gama baja, relojes o dispositivos embebidos donde un transformer no es viable.
-- Pruebas y demostraciones en navegador: la demo publica permite evaluar la calidad de las sugerencias sin instalacion, util para comparar recetas de entrenamiento o validar corpus.
-- Investigacion sobre modelos de lenguaje ultracompactos: sirve como linea base reproducible para estudiar tecnicas de cuantizacion int8 (el export subio la perplejidad de 13,517 a 13,523, un +0,047%) y para experimentos de seleccion de datos por filtros de estilo.
-- Filtrado o reranking de candidatos en pipelines de texto: al ser un modelo a nivel de palabra, puede puntuar secuencias cortas en tareas de normalizacion o desambiguacion lexica en ingles.
+- Teclados móviles Android: Chime 2 se integra en LocalType para ofrecer sugerencias de siguiente palabra y autocompletado en cada pulsación de tecla, con 3 ms de latencia en Pixel 9a y Pixel 10 y un archivo int8 de 2,2 MB que cabe en el APK.
+- Predicción de texto casual en mensajería: el filtro de selección de datos orientado a mensajes de texto mejora la predicción en frases informales escritas en teléfono (26,01% de acierto top-3 en el conjunto de evaluación de foros y blogs escritos en móvil).
+- Aplicaciones de accesibilidad: un teclado predictivo con sugerencias precisas reduce la carga de escritura para usuarios con dificultades motoras, aprovechando el bajo consumo de recursos y la ejecución offline.
+- Sistemas embebidos con restricciones de memoria: el modelo int8 de 2,2 MB puede desplegarse en dispositivos con recursos muy limitados que solo disponen de NumPy o un runtime mínimo.
+- Investigación en modelos de lenguaje compactos: Chime 2 sirve como referencia reproducible de un LSTM a nivel de palabra entrenado con selección de datos por remuestreo de importancia, con código de inferencia en NumPy y pesos en safetensors.
+- Demos interactivas en navegador: la demo publicada en dr.eamer.dev/chime/ permite evaluar el modelo sin instalación, útil para validar el comportamiento antes de integrarlo en una aplicación.
+- Evaluación de técnicas de cuantización: el modelo documenta que la cuantización a int8 aumenta la perplejidad solo un 0,05%, lo que lo convierte en un caso de estudio para pipelines de cuantización en modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre texto no visto (Mobile Text Dataset, lineas telefonico de foros y blogs, 18.554 frases, 216.806 palabras puntuadas):
+Evaluación sobre frases escritas en teléfono del Mobile Text Dataset (Vertanen y Kristensson, 2019), conjunto no visto durante el entrenamiento. Métrica: porcentaje de veces que la palabra escrita a continuación está entre las tres sugerencias, sin aprendizaje personal:
 
-| Conjunto no visto | Frases | Palabras | Chime 1.2 | Chime 2 | Diferencia (IC 95%) |
+| Conjunto no visto | Frases | Palabras evaluadas | Chime 1.2 | Chime 2 | Diferencia (intervalo 95%) |
 |---|---:|---:|---:|---:|---:|
-| Foros y blogs escritos en telefono | 18.554 | 216.806 | 24,85% | 26,01% | +1,16 (+1,04 a +1,28) |
+| Frases de foros y blogs escritas en teléfono | 18.554 | 216.806 | 24,85% | 26,01% | +1,16 (+1,04 a +1,28) |
 
-La metrica es la precision top-3 de siguiente palabra sin aprendizaje personal. El ahorro potencial de pulsaciones subio 1,12 puntos (+1,07 a +1,17). Los intervalos provienen de un bootstrap emparejado por frases.
+El ahorro potencial de pulsaciones (techo que asume que la palabra correcta se pulsa en cuanto aparece) aumentó 1,12 puntos (+1,07 a +1,17).
 
-Mediciones de desarrollo (no son resultados held-out, ya que se usaron para elegir receta):
+En 567 peticiones de Taskmaster-1 (pedidos de comida, reserva de transporte y citas por escrito), Chime 2 queda 1,14 puntos por detrás de Chime 1.2, porque las frases web seleccionadas inclinan el modelo hacia texto casual.
 
-| Conjunto de desarrollo | Lineas | Chime 1.2 | Chime 2 | Diferencia (IC 95%) |
-|---|---:|---:|---:|---:|
-| Mensajes SMS propios del autor | 5.000 | 24,17% | 25,51% | +1,34 (+1,12 a +1,57) |
-| Foros y blogs escritos en telefono | 5.000 | 25,35% | 26,38% | +1,03 (+0,79 a +1,26) |
-| NUS SMS | 463 | 19,28% | 19,51% | +0,23 (−0,55 a +1,00) |
-| Taskmaster-1 | 567 | 42,43% | 41,29% | −1,14 (−1,97 a −0,39) |
-
-En Taskmaster-1 (peticiones escritas: pedir comida, reservar transporte, concertar citas) Chime 2 retrocede 1,14 puntos respecto a Chime 1.2, con un intervalo que excluye el cero.
+Rendimiento de inferencia: una llamada de predicción del siguiente token tarda aproximadamente 3 ms en Pixel 9a y Pixel 10. La cuantización a int8 aumentó la perplejidad un 0,05%. Las implementaciones en NumPy, Kotlin (LocalType) y navegador producen los mismos rankings.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el fichero int8 ocupa 2,2 MB y la inferencia corre en CPU con NumPy.
-- GPU recomendadas: no aplica; cualquier CPU es suficiente.
-- Cabe en cualquier GPU de consumo y en practicamente cualquier dispositivo movil o embebido, dado el tamano de 2,2 MB en int8.
-- Opciones de despliegue: script `inference.py` incluido (clase `LocalTypeModel().predict(...)`), descarga via `huggingface_hub`, ejecucion offline con NumPy. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no se publican cifras concretas de latencia o throughput; la model card solo indica que el modelo se ejecuta en cada pulsacion en un telefono Android dentro de LocalType.
+- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo float32 ocupa aproximadamente 8 MB (2.025.114 parámetros × 4 bytes) y el archivo int8 con vocabulario ocupa 2,2 MB.
+- GPU recomendadas: no requiere GPU; está diseñado para ejecutarse en CPU de teléfono (Pixel 9a y Pixel 10 con ~3 ms por llamada).
+- Cabe en cualquier GPU consumer y en cualquier dispositivo móvil Android moderno; también en CPU de escritorio con NumPy.
+- Opciones de despliegue: inferencia en Python con NumPy (inference.py del repositorio), integración en Kotlin para Android (LocalType), demo en navegador. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~3 ms por llamada de predicción en Pixel 9a y Pixel 10; no se publican cifras de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chime 2 | 2.025.114 | 63 tokens | CIFG-LSTM a nivel de palabra | CC BY-SA 4.0 (pesos), Apache-2.0 (codigo) | Hugging Face, demo en navegador |
-| Chime 1.2 | mismo tamano | 63 tokens | CIFG-LSTM a nivel de palabra | CC BY-SA 4.0 | Hugging Face, tag `v1.2` |
-| Chime 1.1 | mismo tamano | 63 tokens | CIFG-LSTM a nivel de palabra | CC BY-SA 4.0 | lukeslp/chime-sms-2m |
-| Modelo de Gboard (Hard et al., 2018) | no disponible | no disponible | LSTM de siguiente palabra | no disponible (publicacion) | no disponible como pesos |
+| Chime 2 | 2.025.114 | 63 tokens | Predicción de siguiente palabra y autocompletado | CC BY-SA 4.0 (pesos), Apache-2.0 (código) | Hugging Face, demo en navegador, integrado en LocalType |
+| Chime 1.2 | 2.025.114 | 63 tokens | Predicción de siguiente palabra y autocompletado | CC BY-SA 4.0 (pesos) | Hugging Face (tag v1.2 del mismo repositorio) |
+| Chime 1.1 (chime-sms-2m) | 2.025.114 | 63 tokens | Predicción de siguiente palabra y autocompletado | CC BY-SA 4.0 (pesos) | Hugging Face (lukeslp/chime-sms-2m) |
 
-No se dispone de datos publicados para comparar con modelos de teclado comerciales (Gboard, SwiftKey) mas alla de la referencia arquitectonica.
+No se dispone de datos comparativos con otros modelos de predicción de teclado de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo ingles; no soporta otros idiomas.
-- Contexto limitado a 63 tokens (la frase en curso); no mantiene estado entre frases.
-- No es un modelo conversacional ni de generacion libre: usarlo como generador de texto produce resultados pobres.
-- No corrige ortografia.
-- El resultado principal (+1,16 puntos en top-3) proviene de un unico conjunto de evaluacion de prosa de foros y blogs escrita en telefono, no de mensajes de texto reales; la afirmacion de mejora en SMS se apoya en lineas de desarrollo que la propia model card califica de optimistas.
-- Retroceso medido de 1,14 puntos en Taskmaster-1 (peticiones escritas), por el sesgo del corpus hacia registro casual.
-- Las frases del Mobile Text Dataset no tienen licencia declarada; se usan solo para puntuar, no para entrenar.
-- El ahorro potencial de pulsaciones es un techo teorico que asume que el usuario pulsa la palabra correcta en cuanto aparece; no se ha medido en escritura real.
-- El filtro de seleccion de datos se construyo a partir de mensajes privados del autor; aunque la model card afirma que sus palabras no estan en el corpus, conviene tener en cuenta la procedencia del criterio de filtrado.
-- Licencia CC BY-SA 4.0 en los pesos: impone compartir bajo la misma licencia las obras derivadas, lo que puede condicionar el uso comercial de adaptaciones de los pesos.
-- Riesgo de alucinacion en el sentido de sugerencias plausibles pero incorrectas; al ser un clasificador de candidatos, el impacto se limita a la banda de sugerencias.
+- Solo inglés: no soporta otros idiomas.
+- Contexto limitado a 63 tokens; no mantiene estado más allá de la frase en curso.
+- No es un modelo conversacional ni de generación de texto libre; usarlo como tal produce resultados fuera de su dominio.
+- No corrige ortografía.
+- Rendimiento inferior a Chime 1.2 en peticiones de tareas formales (Taskmaster-1): 1,14 puntos por detrás, debido al sesgo hacia texto casual introducido por las frases web seleccionadas.
+- El entrenamiento incluye SODA, un dataset de diálogos generados por GPT-3.5, lo que puede introducir patrones sintéticos en las predicciones.
+- Riesgo de alucinación no aplicable en el sentido de generación libre, pero las sugerencias pueden ser inapropiadas en contextos formales por el sesgo hacia mensajería.
+- Licencia CC BY-SA 4.0 para los pesos: el uso comercial está permitido, pero las obras derivadas deben compartirse bajo la misma licencia (share-alike) y con atribución.
+- El código de inferencia está bajo Apache-2.0.
+- LocalType aprende las preferencias personales de palabras por separado; los pesos de Chime permanecen fijos en el teléfono.
+- Dependencia de NumPy para la inferencia en Python; no se documentan bindings para otros runtimes más allá de Kotlin.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lukeslp/chime
-- Version 1.1: https://huggingface.co/lukeslp/chime-sms-2m
+- Hugging Face: https://huggingface.co/lukeslp/chime
+- Repositorio anterior (Chime 1.1): https://huggingface.co/lukeslp/chime-sms-2m
 - Demo en navegador: https://dr.eamer.dev/chime/
-- App LocalType: https://dr.eamer.dev/downloads/apps/localtype/
-- Paper de referencia (Hard et al., 2018): https://arxiv.org/abs/1811.03604
-- Paper citado en tags (arXiv:2302.03169): https://arxiv.org/abs/2302.03169
+- Aplicación LocalType: https://dr.eamer.dev/downloads/apps/localtype/
+- Paper Gboard (Hard et al., 2018): https://arxiv.org/abs/1811.03604
+- Paper de selección de datos (Xie et al., 2023): https://arxiv.org/abs/2302.03169
+- NUS SMS Corpus: https://doi.org/10.25540/WVM0-4RNX
+- Taskmaster-1: https://github.com/google-research-datasets/Taskmaster
+- Taskmaster-3: https://github.com/google-research-datasets/Taskmaster/tree/master/TM-3-2020
+- OpenAssistant 2: https://huggingface.co/datasets/OpenAssistant/oasst2
+- SODA: https://huggingface.co/datasets/allenai/soda
+- Tatoeba: https://tatoeba.org
+- C4: https://huggingface.co/datasets/allenai/c4

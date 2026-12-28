@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Inola Decider Open es un modelo de decisión de pesos abiertos de 3,76 mil millones de parámetros, desarrollado por inola-ai y derivado de Qwen3.5-4B. A diferencia de un modelo generativo al uso, no produce texto: dado un estado (un correo, un documento, un log o una conversación) y una pregunta tipada, devuelve probabilidades en un único forward pass. Soporta tres tipos de decisión: `noul` (sí/no), `choice` (selección entre 2 y 26 opciones) y `score` (puntuación sobre una rúbrica ordenada de hasta 36 niveles).
+Inola Decider Open es un modelo de clasificacion de texto de 3,76 mil millones de parametros desarrollado por inola-ai, derivado mediante fine-tuning de Qwen/Qwen3.5-4B. En lugar de generar texto, devuelve probabilidades calibradas en un unico forward pass: recibe un estado (un correo, un documento, un log, una conversacion) y una pregunta tipada, y responde con la distribucion de probabilidad sobre las posibles respuestas.
 
-El modelo está pensado para tareas de enrutamiento, triaje, puertas de validación en pipelines, selección de opciones y puntuación basada en rúbricas. Su interés práctico radica en que sustituye la generación de texto por una cabeza de clasificación, lo que reduce la latencia y el coste por decisión a una sola pasada sobre la entrada. La versión 1.6.0 corresponde a los pesos del servicio decider-mini 1.6.0 en el formato de checkpoint abierto, e incorpora una nueva calibración en `prompt.json` ajustada sobre filas reservadas de los datos de entrenamiento.
+El modelo cubre tres tipos de decision: `noul` (si/no), `choice` (entre 2 y 26 opciones, una correcta) y `score` (rubrica ordenada de 1 a 10 niveles). Esta pensado para routing, triage, puertas de pipeline, seleccion de opciones y puntuacion basada en rubricas, ejecutandose localmente en una GPU de 16 GB.
 
-Con 7,5 GB en bf16, cabe en una GPU de 16 GB con margen para lotes. Se integra con TypecastLM y con Transformers, y su licencia Apache-2.0 permite uso comercial sin restricciones adicionales.
+La version actual es la 1.8.4 (actualizada el 28 de diciembre de 2026), que introduce una redaccion nueva del prompt, calibracion ajustada en `prompt.json` y requiere `typecastlm` 1.4 o superior. Su relevancia radica en ofrecer una alternativa open-weight (Apache-2.0) a modelos propietarios de decision, con metricas publicadas de precision, NLL y calibracion (ECE) sobre el conjunto JevBench.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5-4B con cabeza de clasificación (score.weight) en lugar de la salida de generación de texto |
+| Arquitectura | Transformer con cabeza de clasificacion (derivada de Qwen3.5-4B, `qwen3_5_text`) |
 | Parametros totales | 3.759.694.784 (3,76B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el autor indica 7,5 GB en bf16) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | no disponible (pesos en bf16, 7,5 GB) |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato de checkpoint de `typecastlm`; compatible con `text-classification` de Transformers y con vLLM) |
+| Formato de pesos | safetensors (checkpoint en formato `typecastlm`; compatible con Transformers como sequence classifier) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.5-4B (Alibaba Cloud, Apache-2.0) y sustituye la salida de generación de texto por una cabeza de clasificación (`score.weight`, una fila por etiqueta). Los pesos se han ajustado finos sobre datos de decisión. El checkpoint incluye un fichero `head.json` con las filas de cada marca (dos grafías de una letra, se lee la más fuerte) para lectores que aplican la cabeza por su cuenta, y un `prompt.json` con el fraseo de entrenamiento y la calibración (una temperatura por modo y un desplazamiento verdadero/falso para sí/no). La plantilla de chat escribe ella misma el hueco de respuesta, de modo que los dos mensajes de `prompt.json` (la línea de sistema y el turno de usuario) constituyen el prompt completo.
+El modelo parte de Qwen3.5-4B (Alibaba Cloud, Apache-2.0) y sustituye la salida de generacion de texto por una cabeza de clasificacion (`score.weight`, una fila por etiqueta). El checkpoint incluye `head.json` con todas las filas de cada marca, `prompt.json` con la redaccion del prompt usada en entrenamiento y la calibracion (una temperatura por modo y un desplazamiento verdadero/falso para si/no), y un formato propietario de `typecastlm` con una tercera fila de veredicto (`unsure`) que `noul` ignora. Las filas con formato `<kind>:<name>` tras las 39 etiquetas compartidas corresponden a la cabeza especifica de cada tipo de pregunta.
 
-El formato de checkpoint de `typecastlm` incluye una tercera fila de veredicto (`unsure`) que el modo `noul` ignora. Tras las 39 etiquetas compartidas, las filas con formato `<kind>:<name>` corresponden a la cabeza de ese tipo de pregunta. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+El entrenamiento consistio en fine-tuning sobre datos de decision (la model card no detalla el numero de tokens ni la composicion del dataset). La version 1.8.4 usa una redaccion nueva: una linea de sistema por tipo de pregunta, los niveles de la rubrica presentados por posicion y las respuestas permitidas nombradas en la pregunta. La calibracion se ajusto sobre filas de validacion retenidas del conjunto de entrenamiento. La inferencia es de un unico forward pass por respuesta, sin generacion autorregresiva. No se menciona uso de RLHF o DPO.
 
 ## Capacidades
 
-- Clasificación de decisión en un único forward pass, sin generación de texto.
-- Modo `noul`: respuesta sí/no con probabilidad `p(yes)`.
-- Modo `choice`: una probabilidad por opción, entre 2 y 26 opciones.
-- Modo `score`: una probabilidad por nivel sobre una rúbrica ordenada de hasta 36 niveles.
-- Salida calibrada: temperaturas por modo y desplazamiento verdadero/falso ajustados sobre datos reservados.
-- Integración como tarea `decision` de `transformers.pipeline` mediante el registro de `typecastlm.pipeline`.
-- Uso directo como clasificador de texto estándar (`pipeline("text-classification")`) y en vLLM con `--runner pooling --convert classify` y `"use_activation": false`.
-- Soporte en llama-server con `--embeddings --pooling last`.
-- Capacidad multilingüe: limitada al inglés según la model card.
-- No dispone de tool calling, razonamiento multi-paso ni modo thinking: su función es emitir probabilidades, no generar secuencias.
+- Clasificacion de texto en tres modos: `noul` (si/no, devuelve `p(yes)`), `choice` (2-26 opciones, una correcta, una probabilidad por opcion) y `score` (rubrica ordenada de 1 a 10 niveles, una probabilidad por nivel).
+- Clasificacion zero-shot: el modelo evalua preguntas tipadas sobre un estado dado sin entrenamiento adicional.
+- Devuelve probabilidades calibradas (temperatura por modo y desplazamiento si/no incluidos en `prompt.json`).
+- Inferencia en un unico forward pass, sin generacion de texto, lo que reduce latencia frente a modelos generativos.
+- Integracion con `typecastlm` (version 1.4 o superior) y con `transformers` mediante la tarea `decision` registrada por `typecastlm.pipeline`.
+- Compatibilidad con lectores sin `typecastlm`: como sequence classifier de `transformers` (`pipeline("text-classification")`), vLLM (`--runner pooling --convert classify`, endpoint `/classify` con `"use_activation": false`) y llama-server (`--embeddings --pooling last`), devolviendo el logit crudo de cada etiqueta.
+- Soporte de agentes y tool calling: no disponible.
+- Capacidades multilingues: solo ingles (`en`).
+- Vision, audio o modo de razonamiento explicito: no disponible.
 
 ## Casos de uso
 
-- Enrutamiento de correo entrante: dado el cuerpo de un correo y una pregunta tipo `choice` con las colas o departamentos disponibles, el modelo devuelve una probabilidad por cola y permite derivar el ticket al equipo correcto en una sola pasada.
-- Triaje de incidencias: con un log o una alerta como estado y una pregunta `noul` ("¿requiere intervención inmediata?"), se obtiene `p(yes)` para priorizar la cola de trabajo.
-- Puertas de validación en pipelines: insertar una llamada al modelo antes de publicar un documento o desplegar un cambio, con una pregunta `noul` sobre si se cumplen los criterios, y bloquear el flujo si la probabilidad cae por debajo de un umbral.
-- Selección de opciones en agentes: cuando un agente debe elegir entre varias herramientas o rutas (hasta 26), el modo `choice` proporciona la distribución de probabilidad sobre cada opción sin coste de generación.
-- Puntuación con rúbrica: evaluar la calidad de una respuesta o de un documento sobre una escala ordenada de hasta 36 niveles mediante el modo `score`, útil para control de calidad automatizado y para comparar variantes de un sistema.
-- Moderación y clasificación de contenido: usar el modelo como clasificador zero-shot sobre textos cortos, aprovechando su compatibilidad con `text-classification` de Transformers para integrarlo en servicios existentes.
-- Extracción de señales en procesos documentales: decidir si un documento cumple un requisito concreto (por ejemplo, "¿la factura está pagada?") a partir del texto, como en el ejemplo de la model card.
+- Triage de correo electronico: dado un correo como estado y una pregunta `choice` con categorias predefinidas (por ejemplo, "facturacion", "soporte", "comercial"), el modelo devuelve la distribucion de probabilidad por categoria en un solo forward pass, lo que permite enrutar mensajes a departamentos con umbral de confianza.
+- Puertas de calidad en pipelines de datos: con preguntas `noul` como "¿el documento cumple el formato?", el modelo actua como filtro binario en un pipeline ETL o de ingestion antes de pasar a etapas mas costosas.
+- Seleccion de opciones en agentes: con modo `choice` de hasta 26 opciones, el modelo elige la siguiente accion o herramienta a partir de un contexto conversacional, como paso de decision entre llamadas a LLM generativos.
+- Puntuacion basada en rubricas: con modo `score` de 1 a 10 niveles, evalua la calidad de una respuesta, un resumen o una traduccion segun criterios ordenados, util en evaluacion automatica de pipelines de generacion.
+- Monitorizacion de logs y alertas: clasificar entradas de log con preguntas `noul` o `choice` para detectar incidentes o asignar severidad, aprovechando la inferencia de un unico paso para procesar volumen alto.
+- Moderacion de contenido o cumplimiento normativo: comprobar con `noul` si un texto infringe una politica concreta, con probabilidad calibrada que permite fijar umbrales de escalado a revision humana.
+- Clasificacion zero-shot en produccion: al exponer etiquetas mediante `choice` en tiempo de inferencia, se pueden anadir categorias nuevas sin reentrenar el modelo.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre los 231 ítems públicos de JevBench, con la calibración incluida en `prompt.json`:
+Resultados sobre los 231 items publicos de JevBench con la calibracion incluida en `prompt.json` (intervalos de confianza de Wilson al 95 %; SE = error estandar binomial; NLL = log-probabilidad negativa media de la respuesta correcta; ECE = error de calibracion esperado con 10 bins de igual anchura):
 
-| Tipo | Preguntas | Precisión ± EE | NLL | ECE |
+| Tipo | Preguntas | Precision ± SE | NLL | ECE |
 |---|---|---|---|---|
-| `noul` | 74 | 0,865 ± 0,040 | 0,398 | 0,083 |
-| `choice` | 139 | 0,871 ± 0,029 | 0,370 | 0,046 |
-| `score` | 18 | 0,778 ± 0,098 | 0,512 | 0,135 |
-| Todos | 231 | 0,861 ± 0,023 | 0,390 | 0,059 |
+| `noul` | 74 | 0,865 ± 0,040 | 0,303 | 0,105 |
+| `choice` | 139 | 0,878 ± 0,028 | 0,319 | 0,042 |
+| `score` | 18 | 0,833 ± 0,088 | 0,287 | 0,129 |
+| Todos | 231 | 0,870 ± 0,022 | 0,311 | 0,049 |
 
-La precisión es la proporción de preguntas en las que la respuesta más probable es la correcta, con su error estándar binomial; NLL es la log-probabilidad negativa media de la respuesta correcta; ECE es el error de calibración esperado de la confianza en la respuesta más probable (10 intervalos de igual anchura). Según el autor, la precisión está cerca de la de Jev 1.14 y los intervalos de confianza al 95 % se solapan en todos los grupos, por lo que la diferencia entre ambos modelos queda dentro del ruido de un conjunto tan pequeño; las 18 preguntas de tipo `score` aportan poca información.
+Comparado con Jev 1.14 sobre el mismo conjunto, los intervalos de confianza se solapan en todos los grupos, por lo que la diferencia entre ambos queda dentro del ruido de un conjunto tan pequeno; el autor indica que las 18 preguntas `score` aportan poca informacion. La version 1.6.0 obtuvo 0,861 ± 0,023 (NLL 0,390) sobre los mismos items. No hay mas benchmarks publicados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7,5 GB en bf16, según el autor; cabe en una GPU de 16 GB con margen para lotes.
-- GPU recomendadas: tarjetas de 16 GB o más (por ejemplo, RTX 4090, A100, H100); no se detallan requisitos adicionales.
-- Cabe en GPU de consumo: sí, en modelos con 16 GB o más de VRAM.
-- Opciones de despliegue: `typecastlm` (paquete `typecastlm[local]>=1.3`), `transformers.pipeline` con la tarea `decision` o `text-classification`, vLLM (`--runner pooling --convert classify`, endpoint `/classify` con `"use_activation": false`) y llama-server (`--embeddings --pooling last`).
-- Latencia y throughput: no disponibles; el autor solo indica que cada respuesta es un único forward pass sobre la entrada.
+- VRAM estimada: 7,5 GB en bf16 para los pesos; la model card indica que cabe en una GPU de 16 GB con margen para lotes.
+- GPU recomendadas: cualquier GPU con al menos 16 GB de VRAM; no se especifican modelos concretos.
+- GPU de consumo: cabe en tarjetas de 16 GB o superiores (por ejemplo, gama RTX 4080/4090 de 16-24 GB), segun la afirmacion del autor.
+- Opciones de despliegue: `typecastlm` (lector local y tarea `decision` de `transformers`), `transformers` como `text-classification`, vLLM (`--runner pooling --convert classify`, endpoint `/classify`), llama-server (`--embeddings --pooling last`).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision en JevBench | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inola Decider Open 1.6.0 | 3,76B | no disponible | Clasificación de decisión (sí/no, elección, puntuación) | Apache-2.0 | Pesos abiertos en Hugging Face |
-| Jev 1.14 | no disponible | no disponible | Modelo de decisión comparable según JevBench | no disponible | no disponible |
-| Qwen3.5-4B (modelo base) | 4B (aproximado por el nombre) | no disponible | Generación de texto | Apache-2.0 | Pesos abiertos en Hugging Face |
+| Inola Decider Open 1.8.4 | 3,76B | no disponible | 0,870 ± 0,022 (NLL 0,311) | Apache-2.0 | Abierto, Hugging Face |
+| Jev 1.14 | no disponible | no disponible | Diferencia dentro del ruido frente a Inola Decider Open | no disponible | no disponible |
+| Inola Decider Open 1.6.0 | 3,76B | no disponible | 0,861 ± 0,023 (NLL 0,390) | Apache-2.0 | Version anterior |
 
-La comparación con Jev 1.14 se limita a los 231 ítems públicos de JevBench, donde las precisiones son 0,861 para Inola Decider Open y las del competidor quedan dentro del solapamiento de intervalos. No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas: la model card solo declara inglés; el rendimiento en castellano u otros idiomas no está evaluado.
-- Conjunto de evaluación pequeño: 231 ítems públicos, con intervalos de confianza amplios y solo 18 preguntas de tipo `score`; las conclusiones sobre calidad son frágiles.
-- Riesgo de calibración dependiente del dominio: la calibración se ajustó sobre filas reservadas de los datos de entrenamiento y puede no transferirse a distribuciones distintas.
-- No genera texto: no sirve para tareas de generación, resumen, traducción ni razonamiento multi-paso; es exclusivamente un clasificador de decisión.
-- Límites estructurales de las preguntas: máximo de 26 opciones en modo `choice` y de 36 niveles en modo `score`.
-- La tercera fila de veredicto (`unsure`) del formato `typecastlm` se ignora en el modo `noul`, lo que puede afectar a la interpretación de la confianza si se espera ese comportamiento.
-- Sesgos: no se documentan sesgos específicos en la información disponible; al derivar de Qwen3.5-4B, podría heredar sesgos del modelo base y de los datos de ajuste.
-- Licencia Apache-2.0: permite uso comercial, pero debe conservarse el aviso `NOTICE` y la atribución a Qwen3.5-4B (Alibaba Cloud) como modelo base modificado.
+- Solo soporta ingles (`en`); el rendimiento en otros idiomas no esta documentado.
+- El conjunto de evaluacion JevBench tiene solo 231 items publicos, de los cuales 18 son de tipo `score`; las estimaciones tienen intervalos amplios y el grupo `score` aporta poca evidencia.
+- Las rubricas de mas de 10 niveles se rechazan en lugar de leerse.
+- Requiere `typecastlm` 1.4 o superior; versiones anteriores construyen la redaccion de la 1.6.0 y leen este checkpoint de forma incorrecta.
+- Los lectores sin `typecastlm` (por ejemplo, `transformers` o vLLM) devuelven logits crudos y deben aplicar la cabeza (`head.json`) y la calibracion de `prompt.json` manualmente, ademas de anadir el `tail` (`Answer:`) al prompt, que la plantilla de chat no escribe.
+- La version 1.8.4 tiene una calibracion distinta a versiones anteriores; los resultados de versiones previas no son aplicables.
+- Al ser un modelo de decision sin generacion de texto, no sirve para tareas de generacion, razonamiento abierto ni tool calling.
+- Riesgo de alucinacion: no aplica en el mismo sentido que en modelos generativos, pero si puede producir clasificaciones erroneas con confianza alta; el ECE de 0,129 en el modo `score` indica calibracion peor que en `choice` (0,042).
+- No se detallan sesgos conocidos ni datos sobre composicion del dataset de entrenamiento.
+- Uso comercial permitido por la licencia Apache-2.0, con las obligaciones habituales de atribucion y NOTICE.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/inola-ai/decider-open
+- Hugging Face: https://huggingface.co/inola-ai/decider-open
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Repositorio del arnés de evaluación: https://github.com/inola-ai/model-evals
-- Paquete `typecastlm`: no disponible como enlace directo en la información proporcionada (se instala con `pip install "typecastlm[local]>=1.3"`)
+- Repositorio de evaluacion: https://github.com/inola-ai/model-evals

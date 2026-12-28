@@ -5,7 +5,7 @@
   "author": "Suarify",
   "url": "https://huggingface.co/Suarify/kecil-tts-michael-v0.3.0",
   "created_at": "2026-11-17T05:45:22.000Z",
-  "updated_at": "2026-11-17T05:45:28.000Z",
+  "updated_at": "2026-12-28T03:24:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -25,8 +25,6 @@
     "male-voice",
     "tiny",
     "ms",
-    "base_model:sahilmahendrakar/Paradee-8M-v1.3",
-    "base_model:quantized:sahilmahendrakar/Paradee-8M-v1.3",
     "license:apache-2.0",
     "region:us"
   ],

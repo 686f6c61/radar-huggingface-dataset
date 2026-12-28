@@ -1,103 +1,106 @@
 # thoinguyen/rfdetr-nano-fire-smoke
 
 ## Resumen
+RF-DETR Nano — Fire & Smoke Detection es un modelo de deteccion de objetos, ajustado a partir de la arquitectura RF-DETR Nano de Roboflow, especializado en la identificacion de dos clases: humo (`0`) y fuego (`1`). Lo publica el usuario thoinguyen en Hugging Face con licencia Apache-2.0 y una ventana de entrada fija de 384 x 384 pixeles.
 
-RF-DETR Nano — Fire & Smoke Detection es un modelo de deteccion de objetos especializado en la identificacion de humo y fuego en imagenes, desarrollado por el usuario thoinguyen como un fine-tuning del modelo RF-DETR Nano de Roboflow. El modelo parte de la arquitectura detectora RF-DETR, una variante de DETR (Detection Transformer) optimizada para deteccion en tiempo real, y ha sido ajustado sobre el conjunto de datos publico D-Fire junto con imagenes negativas adicionales para reducir falsos positivos.
+El modelo se ha afinado sobre el conjunto D-Fire junto con imagenes negativas adicionales, y se distribuye en tres formatos de pesos: checkpoint de PyTorch, ONNX FP32 y ONNX mixto FP16 con entradas y salidas FP32. Su propuesta de valor es un detector ligero, desplegable en produccion mediante ONNX Runtime o TensorRT, con metricas publicadas sobre un split interno de 4.025 imagenes (mAP50 de 0,7835 y mAP50-95 de 0,4477).
 
-El modelo resuelve la tarea de deteccion automatica de incendios y columnas de humo a partir de imagenes de entrada de 384 x 384 pixeles, ofreciendo dos clases de salida: `smoke` (humo) y `fire` (fuego). Es relevante porque proporciona un detector ligero (variante Nano) con pesos exportados a multiples formatos (PyTorch, ONNX FP32 y ONNX FP16 mixto), lo que facilita su despliegue en sistemas de vigilancia y monitorizacion medioambiental con requisitos de latencia bajos.
-
-El repositorio ocupa aproximadamente 0,3 GB e incluye checkpoints listos para inferencia con la libreria `rfdetr` version 1.11.2 o mediante ONNX Runtime. La licencia es Apache-2.0 y el modelo esta declarado unicamente para el idioma ingles en la metainformacion, aunque al tratarse de un detector de imagenes la relevancia linguistica es limitada.
+Es relevante para desarrolladores que necesiten prototipar sistemas de vigilancia temprana de incendios en camaras o video, ya que alcanza 583 imagenes por segundo con lotes de 1 y 1.007 imagenes por segundo con lotes de 8 en una NVIDIA L4 con TensorRT 10.9 en FP16. El repositorio ocupa aproximadamente 0,3 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR Nano (detector Transformer tipo DETR, variante Nano de Roboflow) |
+| Arquitectura | RF-DETR Nano (detector DETR de Roboflow); detalles internos de capas no disponibles |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision; entrada de imagen de 384 x 384 pixeles) |
-| Tipos de cuantizacion | FP32 (ONNX) y FP16 mixto (ONNX, con entrada/salida FP32) |
-| Idiomas soportados | en (segun metainformacion; tarea de vision, sin requisito linguistico real) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision con entrada fija de 384 x 384 pixeles) |
+| Tipos de cuantizacion | FP32 y FP16 mixto en ONNX; checkpoint PyTorch sin cuantizar |
+| Idiomas soportados | ingles (etiqueta `language: en`; el modelo no genera texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (.pth), ONNX (.onnx) FP32 y ONNX FP16 mixto |
+| Formato de pesos | PyTorch (`rfdetr-nano-fire-v2.pth`), ONNX FP32 (`rfdetr-nano-fire-v2.onnx`), ONNX mixto FP16 (`rfdetr-nano-fire-v2.fp16.onnx`) |
 
 ## Arquitectura y entrenamiento
+La arquitectura base es RF-DETR Nano de Roboflow, un detector de objetos de la familia DETR. El modelo se ha ajustado (fine-tuning) para dos clases: humo y fuego. La entrada es una imagen de 384 x 384 pixeles y la salida son cajas delimitadoras con puntuaciones por clase.
 
-El modelo emplea la arquitectura RF-DETR de Roboflow, un detector Transformer basado en el paradigma DETR (Detection Transformer) que combina un backbone de extraccion de caracteristicas con un decoder Transformer para la prediccion de cajas delimitadoras y clases. La variante Nano es la de menor tamano dentro de la familia RF-DETR, pensada para inferencia en tiempo real y despliegue en hardware con recursos limitados. La entrada del modelo es de 384 x 384 pixeles.
-
-El entrenamiento consistio en un fine-tuning del checkpoint base RF-DETR Nano sobre el conjunto de datos D-Fire, un dataset publico de deteccion de incendios y humo, complementado con imagenes negativas adicionales para reducir falsas detecciones. La model card no especifica el numero de tokens ni de imagenes de entrenamiento, la composicion detallada del dataset, ni si se emplearon tecnicas de RLHF o DPO (que, en un detector de imagenes, no serian aplicables). El autor proporciona tres exportaciones del mismo modelo: checkpoint PyTorch, ONNX FP32 y ONNX FP16 mixto con entrada y salida en FP32.
+El entrenamiento se ha realizado sobre el conjunto D-Fire (enlazado al repositorio `gaia-solutions-on-demand/DFireDataset`) y sobre imagenes negativas adicionales para reducir falsos positivos. La model card no detalla el numero de tokens ni de imagenes de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO (no aplicables a un detector). La evaluacion publicada se hace sobre un split interno de test de 4.025 imagenes con umbrales de confianza distintos por clase: 0,7 para humo y 0,3 para fuego.
 
 ## Capacidades
-
-- Deteccion de objetos en imagenes con dos clases: `smoke` (indice 0) y `fire` (indice 1).
-- Prediccion de cajas delimitadoras y puntuaciones de confianza para cada deteccion.
-- Inferencia por lotes (el autor reporta pruebas con batch 1 y batch 8).
-- Exportacion a ONNX para despliegue con ONNX Runtime, incluida variante FP16 mixta.
-- Ejecucion en GPU mediante ONNX Runtime CUDA y TensorRT.
-- Uso mediante la libreria `rfdetr` con la clase `RFDETRNano` y el parametro `num_classes=2`.
-- Umbrales de confianza configurables por clase (el ejemplo ONNX usa 0.7 para humo y 0.3 para fuego).
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, matemáticas, vision multimodal generativa, tool calling ni de agentes.
+- Deteccion de humo y fuego en imagenes RGB de 384 x 384 pixeles, devolviendo cajas delimitadoras y puntuaciones de confianza.
+- Dos clases: `0` humo y `1` fuego.
+- Soporte de inferencia en PyTorch mediante la libreria `rfdetr==1.11.2` y en ONNX Runtime (CPU o CUDA).
+- Exportacion ONNX FP32 y ONNX mixto FP16 con entradas y salidas FP32.
+- Umbrales de confianza configurables por clase (recomendados: 0,7 humo / 0,3 fuego).
+- No dispone de generacion de texto, tool calling, agentes, vision multimodal generativa ni capacidades multilingues: es exclusivamente un detector de objetos.
 
 ## Casos de uso
-
-- Vigilancia forestal automatizada: el modelo puede procesarse sobre imagenes capturadas por camaras fijas o drones para detectar columnas de humo o llamas en fases tempranas, gracias a su baja latencia (1,7 ms por imagen en batch 1 sobre L4 con TensorRT).
-- Monitorizacion industrial de plantas y almacenes: integracion en pipelines de vision por computador con ONNX Runtime para detectar conatos de incendio en camaras de CCTV, con umbrales ajustables por clase para priorizar fuego sobre humo.
-- Deteccion en tiempo real embebida: la variante Nano y la exportacion ONNX FP16 permiten desplegar el detector en GPUs de consumo o dispositivos edge con capacidad de inferencia superior a 500 imagenes por segundo en L4.
-- Sistemas de alerta temprana para satelites o drones: procesado por lotes (batch 8) para analizar imagenes aereas de zonas de riesgo y generar alertas cuando se detectan detecciones con confianza superior a los umbrales configurados.
-- Filtrado previo en pipelines multimodales: usar el detector como etapa de cribado para seleccionar imagenes que contengan fuego o humo antes de enviarlas a modelos de vision mas costosos o a revision humana.
-- Evaluacion y anotacion asistida de datasets: el modelo puede pre-anotar imagenes de incendios para acelerar la creacion de nuevos datasets o validar anotaciones existentes en proyectos de investigacion sobre deteccion de incendios.
-- Integracion en sistemas de respuesta a emergencias: como componente de vision en plataformas de gestion de incidentes que reciben imagenes de campo para clasificacion automatica de amenazas por fuego y humo.
+- Vigilancia temprana de incendios forestales: desplegar el modelo sobre clips de camaras fijas para emitir alertas cuando se detecte humo o fuego, aprovechando su velocidad (583 img/s en L4 con batch 1) para procesar multiples flujos en tiempo real.
+- Monitorizacion industrial en plantas y almacenes: procesar fotogramas de camaras CCTV para detectar focos incipientes; el modelo esta afinado con imagenes negativas para reducir falsos positivos en escenas normales.
+- Analisis offline de grabaciones: recorrer videos almacenados extrayendo fotogramas a 1-2 fps e identificar segmentos con indicios de incendio, util en investigacion post-evento.
+- Sistemas de alerta en drones o torretas: el bajo coste computacional de RF-DETR Nano permite ejecutarlo en dispositivos con GPU moderada o aceleradores de borde mediante ONNX Runtime, integrandolo con el sistema de vuelo.
+- Filtrado previo en pipelines de video: usar el detector como primera etapa para descartar el 99 % de fotogramas sin humo/fuego antes de pasar el resto a un clasificador o a revision humana.
+- Integracion en plataformas de gestion de emergencias: ingerir detecciones en un bus de eventos y activar notificaciones o tickets; el formato ONNX facilita el despliegue en microservicios con CUDA o TensorRT.
 
 ## Benchmarks y rendimiento
+Evaluacion sobre un split interno de test de 4.025 imagenes de D-Fire, ONNX Runtime CUDA en FP16 mixto, IoU >= 0,5 y umbrales de confianza humo 0,7 / fuego 0,3.
 
-Resultados reportados por el autor sobre un split de test interno de D-Fire de 4.025 imagenes, con ONNX Runtime CUDA y FP16 mixto:
-
-| Metrica | Global | Smoke | Fire |
+| Metrica | Global | Humo | Fuego |
 |---|---:|---:|---:|
-| mAP50 | 0,7835 | no disponible | no disponible |
-| mAP50–95 | 0,4477 | 0,5249 | 0,3704 |
-| mAP75 | 0,4451 | no disponible | no disponible |
+| mAP50 | 0,7835 | — | — |
+| mAP50-95 | 0,4477 | 0,5249 | 0,3704 |
+| mAP75 | 0,4451 | — | — |
+| Precision | 0,6962 | 0,9460 | 0,6049 |
+| Recall | 0,6739 | 0,5720 | 0,7502 |
+| F1 | 0,6848 | 0,7129 | 0,6698 |
 
-Rendimiento de velocidad reportado por el autor: NVIDIA L4, TensorRT 10.9, FP16, batch fijo, mediana de tres ejecuciones (incluye transferencias CPU-GPU, excluye preprocesado y postprocesado de imagen):
+Comparativa de umbrales de confianza (mismo split, NVIDIA T4, ONNX Runtime CUDA FP16 mixto, IoU >= 0,5, media micro):
 
-| Batch | Imagenes/s | Latencia P50 por lote |
+| Confianza humo / fuego | Precision | Recall | F1 |
+|---|---:|---:|---:|
+| 0,7 / 0,3 | 0,6960 | 0,6737 | 0,6846 |
+| 0,3 / 0,3 | 0,6656 | 0,7902 | 0,7225 |
+
+Velocidad (NVIDIA L4, TensorRT 10.9, FP16, batch fijo, mediana de tres ejecuciones, incluye transferencias CPU-GPU y excluye pre/postprocesado):
+
+| Batch | Imagenes/s | Latencia P50 |
 |---:|---:|---:|
 | 1 | 583 | 1,715 ms |
 | 8 | 1.007 | 7,968 ms |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks sobre datasets publicos estandarizados (COCO, etc.) ni comparativas con otros detectores en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 0,3 GB y los pesos son de una variante Nano, por lo que la huella de memoria es reducida (compatible con GPUs de consumo, aunque no se cifra el consumo exacto).
-- GPUs recomendadas: el autor reporta mediciones con NVIDIA L4 con TensorRT 10.9; el despliegue con ONNX Runtime CUDA es compatible con GPUs NVIDIA con soporte CUDA.
-- GPU de consumo: no se especifica, pero por el tamano del modelo y la variante Nano es previsible que funcione en GPUs de consumo con CUDA; no se proporcionan cifras concretas.
-- Opciones de despliegue: libreria `rfdetr` (version 1.11.2) para PyTorch; ONNX Runtime (CUDA) para los archivos ONNX; TensorRT 10.9 para el rendimiento reportado.
-- Latencia y throughput: 1,715 ms por imagen (P50, batch 1) y 7,968 ms por lote (P50, batch 8) en NVIDIA L4 con TensorRT concurrencia 10.9 FP16; 583 imagenes/s en batch 1 y 1.007 imagenes/s en batch 8.
-- No se han publicado requisitos de CPU, RAM ni latencias para despliegues en otros entornos (vLLM, llama.cpp, Ollama o TGI no son aplicables a un detector de objetos).
+- VRAM estimada para inferencia: no disponible de forma explicita; al ser un detector Nano con entrada de 384 x 384 pixeles, el consumo esperado es bajo (por debajo de 1-2 GB en FP16, estimacion orientativa no publicada por el autor).
+- GPUs recomendadas por el autor en sus pruebas: NVIDIA L4 (velocidad TensorRT) y NVIDIA T4 (evaluacion de umbrales).
+- Compatibilidad con GPU de consumo: previsible en tarjetas con soporte CUDA moderno (RTX 30/40 o superiores) mediante ONNX Runtime CUDA, aunque el autor no publica mediciones en consumer GPU.
+- Opciones de despliegue: ONNX Runtime (CPU o CUDA), TensorRT 10.9 (FP16), y PyTorch via `rfdetr==1.11.2`. La model card no menciona vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector).
+- Latencia y throughput conocidos: 1,715 ms por imagen con batch 1 y 7,968 ms por lote de 8 en L4 con TensorRT 10.9 FP16.
+- Ejecucion en CPU: no se publican metricas.
 
 ## Comparativa con modelos similares
+No se han publicado comparativas con otros detectores en la informacion disponible. Como referencia de la misma familia, el propio RF-DETR Nano de Roboflow (modelo base sin ajustar) sirve como punto de partida, pero no se dispone de metricas de ese modelo en la informacion proporcionada para comparar directamente.
 
-No se tienen disponibles datos de modelos comparables en la informacion proporcionada, por lo que no es posible elaborar una comparativa cuantitativa con alternativas como otros detectores de la familia RF-DETR (Small, Medium, Large), YOLO o DETR. La tabla siguiente recoge lo que si se conoce de este modelo frente a la referencia base declarada por el autor:
-
-| Modelo | Parametros | Entrada | Clases | Licencia | Disponibilidad |
-|---|---|---|---|---:|---|
-| RF-DETR Nano Fire & Smoke (este) | no disponible (variante Nano) | 384 x 384 | 2 (smoke, fire) | Apache-2.0 | Hugging Face |
-| Roboflow RF-DETR (base) | no disponible | no disponible | dependiente del fine-tuning | Apache-2.0 | GitHub Roboflow |
-| Alternativas YOLO/DETR | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Clases | Entrada | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| thoinguyen/rfdetr-nano-fire-smoke | 2 (humo, fuego) | 384 x 384 | Apache-2.0 | PyTorch, ONNX FP32/FP16 | Hugging Face |
+| RF-DETR Nano (base, Roboflow) | generica (dataset COCO u otro) | no disponible | Apache-2.0 | PyTorch | GitHub Roboflow |
+| Otros detectores de fuego (YOLO afinados) | 2+ | variable | variable (AGPL-3.0 en YOLO) | PyTorch, ONNX | no disponible como benchmark comparativo |
 
 ## Limitaciones y advertencias
-
-- El propio autor advierte que el modelo no es un sustituto de equipos certificados de alarma de incendios; no debe usarse como unica salvaguarda en entornos criticos.
-- Sesgos conocidos: no se documentan sesgos especificos, pero el rendimiento depende del dominio de las imagenes de D-Fire (posible sesgo hacia condiciones de iluminacion, camaras y escenarios similares a los del dataset). La clase `fire` obtiene un mAP50–95 de 0,3704 frente a 0,5249 de `smoke`, lo que indica menor precision en deteccion de fuego que de humo.
-- Riesgo de alucinacion: al ser un detector de objetos, el riesgo se manifiesta como falsos positivos (detecciones de fuego o humo inexistentes); el autor indica haber incluido imagenes negativas para mitigarlo, pero no cuantifica la tasa de falsos positivos.
-- Limitaciones de entrada: la resolucion de entrada es fija de 384 x 384 pixeles; no se documenta el comportamiento con imagenes de mayor resolucion, baja luz, oclusiones o detecciones pequenas.
-- Restricciones de licencia: Apache-2.0, permisiva para uso comercial, con la salvedad de la propia advertencia del autor sobre no sustituir equipos certificados.
-- Caveats de produccion: no se documentan pruebas en condiciones adversas (humo de otras fuentes, niebla, reflejos), ni calibracion de umbrales fuera del ejemplo proporcionado; la metainformacion declara idioma ingles sin implicacion practica para un modelo de vision.
-- El modelo tiene 0 descargas y 0 likes en el momento de redactar esta ficha, lo que indica un proyecto reciente y sin validacion comunitaria amplia.
+- El autor advierte explicitamente que el modelo no sustituye a equipamiento certificado de alarma de incendios.
+- Riesgo de falsos positivos y falsos negativos: la precision global es 0,6962 y el recall global 0,6739 con los umbrales recomendados; en la clase fuego la precision baja a 0,6049.
+- Evaluacion limitada a un split interno de 4.025 imagenes de D-Fire; no hay validacion sobre dominios externos (camaras termicas, nocturnas, escenas industriales), lo que puede degradar el rendimiento en produccion.
+- Sensibilidad a los umbrales de confianza: bajar el umbral de humo a 0,3 mejora el recall (de 0,6737 a 0,7902) pero reduce la precision (de 0,6960 a 0,6656); es necesario calibrar por despliegue.
+- Tamano de entrada fijo (384 x 384): imagenes con humo o fuego muy pequeno en escenas amplias pueden no detectarse; requiere redimensionado previo.
+- Sesgos conocidos: no se documentan en la model card; al entrenar sobre D-Fire, el rendimiento puede sesgarse hacia las condiciones de ese dataset (escenas de fuego forestal y domestico).
+- Licencia Apache-2.0: permite uso comercial con atribucion; los ficheros de demo (video y preview) tienen licencia CC BY-SA 4.0, distinta de los pesos.
+- El modelo solo procesa imagenes (no video de forma nativa); el tratamiento de video debe hacerse a nivel de fotogramas por el integrador.
+- Repositorio con 0 descargas en el momento de la consulta: no hay evidencia comunitaria de uso en produccion.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/thoinguyen/rfdetr-nano-fire-smoke
-- Dataset D-Fire: https://github.com/gaia-solutions-on-demand/DFireDataset
-- RF-DETR de Roboflow (base): https://github.com/roboflow/rf-detr
+- Modelo en Hugging Face: https://huggingface.co/thoinguyen/rfdetr-nano-fire-smoke
+- Repositorio de D-Fire: https://github.com/gaia-solutions-on-demand/DFireDataset
+- Roboflow RF-DETR (arquitectura base): https://github.com/roboflow/rf-detr
+- Video de demostracion (CC BY-SA 4.0): https://commons.wikimedia.org/wiki/File:Wildfire_Near_Monserrate.ogv
+- Demo en el repositorio: https://huggingface.co/thoinguyen/rfdetr-nano-fire-smoke/resolve/main/demo.mp4
+- Poster de la demo: https://huggingface.co/thoinguyen/rfdetr-nano-fire-smoke/resolve/main/demo-preview.jpg

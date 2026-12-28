@@ -2,111 +2,106 @@
 
 ## Resumen
 
-KD7 Full es un clasificador de imágenes binario para detectar imágenes generadas por IA, desarrollado por el usuario cen6655 (repo `cenLily/26CV-ai-picture-detect`) en el contexto de una competición de curso alojada en Kaggle. El modelo resuelve el problema de distinguir entre imágenes reales y sintéticas mediante una única red DenseNet-121 de 7,005,281 parámetros que consume 15 canales de entrada: RGB, residuos de píxeles vecinos (NPR) y filtros de paso alto (SRM).
+KD7 Full es un clasificador de imágenes diseñado para detectar imágenes generadas por inteligencia artificial. Lo desarrolla el usuario cen6655 (repositorio GitHub cenLily) en el marco de una competición de visión por computador, y se distribuye en Hugging Face bajo el identificador `cen6655/26CV-ai-gen-images-detect`. El modelo resuelve el problema de distinguir imágenes sintéticas de imágenes reales, un caso de uso cada vez más demandado en moderación de contenido, verificación de autenticidad y protección de marcas.
 
-Su relevancia radica en la destilación de conocimiento aplicada a una tarea de visión por computador: un estudiante de 7,01M de parámetros reduce en un 98,70 % los parámetros de inferencia respecto a un ensamblado docente de 40 clasificadores (540,69M en total) y, aun así, obtiene una puntuación superior en el leaderboard público de la competición (0,80600 frente a 0,79600). El modelo se distribuye como paquete de pesos PyTorch, con scripts de inferencia y dependencias fijadas, orientado a reproducir el envío de la competición.
+La propuesta técnica es una destilación de conocimiento: un estudiante DenseNet-121 de 7.005.281 parámetros aprende a replicar las predicciones de un ensamblado docente de 40 clasificadores (540,69 M de parámetros) repartidos en cinco familias de arquitecturas. El estudiante alcanza 0,80600 en el leaderboard público de la competición, superando al ensamblado docente (0,79600) con un 98,70 % menos de parámetros de inferencia.
 
-La ficha se limita a la información disponible en la model card y los metadatos de Hugging Face. No hay documentación sobre licencia, composición del dataset de entrenamiento ni resultados de benchmarks estándar (MMLU, HumanEval, etc.), que no aplican a un clasificador de imágenes.
+Su relevancia práctica radica en la eficiencia: el paquete recomendado (`student/kd7_full.tar`) ocupa 27,34 MiB, incluye código de inferencia, configuración y dependencias fijadas, y no requiere el docente en producción. El contexto de la ficha está limitado a la información publicada en la model card y el repositorio; no se dispone de la arquitectura textual del docente ni de los datos exactos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DenseNet-121 (clasificador de imagen, entrada de 15 canales) |
-| Parametros totales | 7.005.281 (7,01 M) para el estudiante KD7 Full |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (no aplica; entrada de 512 × 512 píxeles) |
-| Tipos de cuantizacion | No disponible (inferencia en BF16 y FP32 documentada) |
-| Idiomas soportados | No aplica; los tags `en` y `zh` se refieren al idioma de la documentación, no a capacidades lingüísticas |
+| Arquitectura | DenseNet-121 con stem de 15 canales (RGB, residuos entre píxeles vecinos y filtros de paso alto) |
+| Parametros totales | 7.005.281 parámetros (estudiante); el ensamblado docente B6 suma 540,69 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión, sin ventana de texto) |
+| Tipos de cuantizacion | No disponible (pesos BF16 en inferencia) |
+| Idiomas soportados | en, zh (etiquetas del repositorio) |
 | Licencia | No disponible |
-| Formato de pesos | PyTorch (`kd7_full_student.pt`, `checkpoint` con `model`, `args`) y archivos `tar` con los paquetes completos |
-
-Otros datos del repositorio: tamaño del repo en Hugging Face de 2,6 GB (mayoritariamente paquetes de profesor, podas y ablaciones); el archivo recomendado `student/kd7_full.tar` ocupa 27,34 MiB. Librería `pytorch`, pipeline `image-classification`, referenciado con Python 3.11, PyTorch 2.6.0 y torchvision 0.21.0.
+| Formato de pesos | Checkpoints PyTorch empaquetados en archivos `.tar`; librería PyTorch 2.6.0 y torchvision 0.21.0 |
 
 ## Arquitectura y entrenamiento
 
-El estudiante es una única DenseNet-121 que recibe un tensor NCHW de 15 canales calculado internamente por la propia red a partir de la imagen RGB normalizada en [0, 1] a 512 × 512: tres canales RGB, tres canales de residuos de píxeles vecinos (neighboring-pixel residuals) y nueve canales de filtros de paso alto (SRM). La red devuelve un único logit por imagen; la decisión se obtiene mediante un umbral, y la model card advierte explícitamente de que hay que evitar normalizar dos veces la entrada.
+El estudiante es una única red DenseNet-121 con un stem de 15 canales que combina la imagen RGB original, residuos entre píxeles vecinos (NPR) y filtros de paso alto (SRM), una técnica habitual en análisis forense de imágenes para exponer artefactos de generación. El docente B6 es un ensamblado de 40 clasificadores organizado en cinco familias con igual peso, ocho variantes y cinco folds por variante; cada imagen de entrenamiento recibe predicciones de los ocho clasificadores que no la incluyeron en su fold.
 
-El profesor (B6) no se usa en inferencia: es un ensamblado de 40 clasificadores (540,69M parámetros) que agrupa ocho variantes de modelo repartidas en cinco folds; cada imagen de entrenamiento recibe las predicciones de los ocho clasificadores que mantuvieron fuera su fold. El procesado final promedia múltiples vistas (la model card se corta en la sección de límites de evaluación, por lo que no se detalla el número exacto de vistas ni el umbral). Los controles documentados permiten aislar el efecto de la destilación: el estudiante con etiquetas duras (hard labels) obtiene 0,79600 en datos completos y 0,79500 en el fold 0, mientras que el estudiante destilado en el fold 0 alcanza 0,79700 y el destilado con todos los datos llega a 0,80600. No se detalla en la documentación disponible el número de tokens equivalentes (n/a), la composición del dataset ni si hubo técnicas de regularización adicionales.
+El entrenamiento del estudiante se basa en destilación de conocimiento sobre las puntuaciones del docente, con tres épocas y dos vistas emparejadas por imagen. Los experimentos publicados incluyen controles con etiquetas duras (0,79600 en el conjunto completo y 0,79500 en el fold 0), un entrenamiento desde cero con inicialización aleatoria (0,78800) y una destilación desde un docente podado de 25 clasificadores (371,96 M) que reproduce exactamente las predicciones de KD7 Full (0,80600) con un solo modelo de 7,01 M. Todos los entrenamientos a datos completos usan 8.000 identificadores de imagen etiquetados y carecen de validación independiente.
 
 ## Capacidades
 
-- Clasificación binaria de imágenes: devuelve un logit donde valores más altos indican mayor evidencia de que la imagen es generada por IA.
-- Detección de artefactos forenses de imagen sintética mediante residuos de píxeles vecinos y filtros de paso alto (SRM), además de la señal RGB.
-- Inferencia en una y dos vistas por imagen (el script `score_image.py` usa dos vistas en FP32 sobre CPU por defecto).
-- Ejecución independiente del profesor, del repositorio de entrenamiento y del resto de paquetes.
-- Exposición de interfaz programática: carga del checkpoint con `torch.load(..., weights_only=True)` y construcción del modelo con `build_model(ckpt["args"]["model"])`.
-- Verificación de integridad mediante `SHA256SUMS.txt` y comprobación de reproducibilidad con `predict.py --check` (informa de `1000/1000 reference labels matched`).
-- No es un modelo multimodal generativo: no genera texto, código ni respuestas; no hay tool calling ni capacidades de agente.
-- Multilingüismo: no aplica; la documentación está en inglés y chino.
+- Clasificación binaria de imágenes: distingue imágenes generadas por IA de imágenes reales, devolviendo una puntuación por imagen.
+- Detección basada en artefactos forenses: el stem de 15 canales explota residuos entre píxeles y filtros de paso alto, no solo apariencia visual.
+- Inferencia con dos vistas BF16 por imagen, lo que mejora la puntuación frente a una sola vista.
+- Puntuación individual mediante `score_image.py`, que devuelve la puntuación bruta sin umbral calibrado por imagen.
+- Despliegue independiente del docente y del repositorio de entrenamiento: el paquete de 27,34 MiB es autosuficiente.
+- No dispone de tool calling, razonamiento multi-paso, generación de texto, visión generalista ni modo de pensamiento.
 
 ## Casos de uso
 
-- Moderación de contenido en plataformas: filtrar imágenes subidas por usuarios con un clasificador de 7,01M de parámetros que puede ejecutarse en CPU para triage inicial y en GPU para lotes grandes.
-- Detección de desinformación visual en medios: priorizar manualmente las imágenes con logit alto para revisión editorial, usando el logit como puntuación de prioridad en lugar de como veredicto binario.
-- Verificación de autenticidad en marketplaces y anuncios: comprobar fotos de producto o de inmuebles antes de publicarlas, aprovechando que el modelo procesa 1.000 imágenes en aproximadamente 3,52 s en una A100 80GB PCIe (sin decodificación de imagen).
-- Revisión de datasets académicos: auditar corpus de imágenes antes de entrenar otros modelos, etiquetando las imágenes con mayor probabilidad de ser sintéticas para su inspección.
-- Flujos de peritaje forense preliminar: usar el logit como indicador de evidencia ("higher scores indicate stronger evidence for the generated class") que acompaña a un análisis humano posterior, nunca como decisión final.
-- Investigación sobre destilación de conocimiento: reproducir los experimentos de poda y ablación (slim58, slim15, controles de etiquetas duras) para estudiar la transferencia de profesor a estudiante en clasificación de imágenes.
-- Integración en pipelines de control de calidad de generación de imágenes sintéticas: detectar imágenes reales filtradas por error en un flujo de generación por IA comprobando el logit de cada imagen.
-- Evaluación comparativa de detectores de IA: punto de partida barato (27,34 MiB de paquete) para comparar con otros detectores en el mismo conjunto de prueba.
+- Moderación de contenido en plataformas: integrar el clasificador como filtro previo antes de la revisión humana, usando las puntuaciones brutas para ordenar la cola de revisión y reducir el volumen de imágenes a inspeccionar.
+- Verificación de autenticidad en medios de comunicación: comprobar imágenes recibidas de agencias o fuentes externas antes de publicarlas, con un modelo de 7,01 M parámetros que cabe en cualquier GPU de consumo.
+- Protección de marcas y publicidad: detectar creatividades generadas por IA en inventarios de anuncios o catálogos de producto, donde el coste por imagen es crítico y un modelo pequeño permite procesar lotes grandes.
+- Detección de fraude documental visual: analizar fotos de comprobantes o identificadores adjuntos en flujos de alta de usuarios, combinando la puntuación del modelo con reglas de negocio.
+- Investigación académica sobre forense de imágenes: reproducir los experimentos de destilación, poda de familias y controles con etiquetas duras usando los paquetes y scripts publicados en el repositorio.
+- Sistemas de clasificación a gran escala en entornos con recursos limitados: desplegar el modelo en CPU o en GPU de gama media para pipelines que procesan millones de imágenes al día, sacrificando precisión máxima a cambio de latencia y memoria.
+- Aprendizaje y docencia en visión por computador: el paquete `kd7_full.tar` incluye código, configuración y dependencias fijadas, y el repositorio documenta los controles de destilación paso a paso.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son los del leaderboard público de la competición del curso. No se incluyen benchmarks estándar de visión por computador.
+Solo se publican puntuaciones del leaderboard público de la competición del curso, sin métricas estándar como MMLU o HumanEval porque no aplican a un clasificador de imágenes.
 
-| Variante | Clasificadores | Parámetros | Puntuación pública | Predicciones de IA por 1.000 imágenes |
+| Modelo | Clasificadores | Parámetros | Puntuación pública | AI predichas / 1.000 |
 |---|---:|---:|---:|---:|
-| KD7 Full (estudiante destilado, datos completos) | 1 | 7,01 M | 0,80600 | 350 |
-| B6 (ensamblado de referencia, profesor) | 40 | 540,69 M | 0,79600 | 340 |
-| slimming slim58 (selección de 4 modelos) | 4 | 57,65 M | 0,79000 | 340 |
-| slimming slim15 (selección de 3 modelos) | 3 | 15,54 M | 0,78800 | 332 |
-| KD7 fold 0 (destilación fold 0) | 1 | 7,01 M | 0,79700 | 327 |
-| KD7 Full control (etiquetas duras) | 1 | 7,01 M | 0,79600 | 328 |
-| KD7 control (etiquetas duras, fold 0) | 1 | 7,01 M | 0,79500 | 321 |
+| KD7 Full (estudiante destilado) | 1 | 7,01 M | 0,80600 | 350 |
+| Destilación 25-modelos, fold 0 | 1 | 7,01 M | 0,79900 | 329 |
+| Ensamblado B6 de referencia | 40 | 540,69 M | 0,79600 | 340 |
+| KD7 Full con etiquetas duras | 1 | 7,01 M | 0,79600 | 328 |
+| KD7 fold 0 destilado | 1 | 7,01 M | 0,79700 | 327 |
+| Selección de cuatro modelos | 4 | 57,65 M | 0,79000 | 340 |
+| Selección de tres modelos | 3 | 15,54 M | 0,78800 | 332 |
+| Entrenamiento desde cero (época 44) | 1 | 7,01 M | 0,78800 | 308 |
+| Control fold 0 con etiquetas duras | 1 | 7,01 M | 0,79500 | 321 |
+| Baselines de poda de familias (docente) | 25 | 371,96 M | 0,79900 (mejor caso) | No disponible |
 
-Datos de rendimiento de inferencia: aproximadamente 3,52 s para 1.000 imágenes en caché con dos vistas BF16 por imagen sobre una A100 80GB PCIe, excluyendo decodificación, carga de checkpoint y selección de umbral. No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K) porque el modelo no es de texto.
+La ablación de eliminación de familias sobre el docente reporta: sin ResNet multi-escala 0,79900; sin SE-ResNeXt 0,79500; sin DenseNet 0,79400; sin Patch16 0,79100; sin Pure-RGB 0,78900. El throughput medido es de aproximadamente 3,52 segundos para 1.000 imágenes en caché sobre una A100 80GB PCIe, con dos vistas BF16 por imagen y excluyendo decodificación, carga de checkpoint y selección de umbral.
 
 ## Requisitos de hardware
 
-- Inferencia en GPU: el paquete está probado en una A100 80GB PCIe con BF16 y batch size 64; el footprint real de un DenseNet-121 de 7M de parámetros es pequeño, pero la model card no publica VRAM medida.
-- Batch reducido para GPUs menores: la documentación recomienda `--batch-size 8` para tarjetas más pequeñas.
-- Ejecución en CPU: soportada con `--device cpu`; `score_image.py` usa CPU en FP32 por defecto.
-- GPUs de referencia documentadas: A100 80GB PCIe (entorno de ejecución de los runs de referencia con Linux y CUDA 12.4). No se confirman otros modelos concretos.
-- Despliegue: paquetes `tar` autocontenidos con PyTorch 2.6.0 y torchvision 0.21.0; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no están orientados a clasificadores de imagen.
-- Latencia y throughput: alrededor de 0,00352 s por imagen en el modo cronometrado (dos vistas BF16, A100 80GB); se advierte de que cambios de hardware, precisión o batch pueden alterar las predicciones.
-- Comprobaciones de integridad: `sha256sum -c SHA256SUMS.txt`; el script de predicción admite `--workers 0` si no hay multiprocesado.
+- VRAM estimada: varios cientos de MB para el estudiante en BF16 (7,01 M de parámetros); el ensamblado docente de 540,69 M requiere del orden de 1-2 GB en BF16.
+- GPU recomendadas: A100 80GB PCIe para el rendimiento medido; cualquier GPU con soporte BF16 (RTX 4090, RTX 3090, L4, T4) es suficiente para el estudiante.
+- Cabe en GPU de consumo: sí, el estudiante de 7,01 M parámetros puede ejecutarse en GPUs de 8 GB o incluso en CPU para lotes pequeños.
+- Opciones de despliegue: PyTorch 2.6.0 con torchvision 0.21.0 y CUDA habilitado, según las instrucciones del repositorio; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI porque no es un modelo generativo.
+- Latencia y throughput: unos 3,52 ms por imagen en A100 80GB con imágenes ya decodificadas y dos vistas BF16; la decodificación y la carga del checkpoint se suman aparte.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Puntuación disponible | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| KD7 Full | Estudiante DenseNet-121 destilado | 7,01 M | 0,80600 (leaderboard del curso) | no disponible | Hugging Face, paquete de 27,34 MiB |
-| B6 teacher | Ensamblado de 40 clasificadores | 540,69 M | 0,79600 | no disponible | Hugging Face, paquete `teacher/b6_40model.tar` |
-| slim58 / slim15 | Ensamblados podados de 4 y 3 modelos | 57,65 M / 15,54 M | 0,79000 / 0,78800 | no disponible | Hugging Face |
-| Gaussian Bayesian / CFN (detectores alternativos) | Clasificadores forenses (Gaussian Bayesian, CNNDetection, CNNDetection/Co-) | no disponible | no disponible | no disponible | no disponible en la información proporcionada |
+| Modelo | Parámetros | Puntuación pública | Licencia | Disponibilidad |
+|---|---:|---:|---|---|
+| KD7 Full (estudiante) | 7,01 M | 0,80600 | No disponible | Paquete de 27,34 MiB en el repositorio |
+| Ensamblado B6 (docente) | 540,69 M | 0,79600 | No disponible | Parte del repositorio de experimentos |
+| Docente podado de 25 clasificadores | 371,96 M | 0,79900 | No disponible | Reutiliza checkpoints del B6 |
+| Selección de tres modelos | 15,54 M | 0,78800 | No disponible | Paquete de poda del repositorio |
 
-La comparación con detectores de imágenes generadas de carácter general no puede realizarse porque la model card no aporta métricas cruzadas con modelos externos. Las únicas alternativas comparables documentadas son las variantes del propio proyecto (profesor y ensamblados podados).
+No se dispone de comparación con detectores de imágenes generadas de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La puntuación de `score_image.py` es un logit de dos vistas en FP32, no una probabilidad ni una decisión verificada de autenticidad; no ha sido validada con umbral por imagen.
-- Los runs de datos completos no tienen conjunto de validación etiquetado independiente y las etiquetas de prueba no están disponibles; las puntuaciones provienen de los envíos registrados del equipo.
-- El leaderboard se consultó durante el desarrollo: existe riesgo de sobreajuste a la métrica pública de la competición.
-- Cambios de hardware, precisión o batch size pueden alterar las predicciones, según la propia model card.
-- La comprobación `--check` solo confirma la coincidencia de IDs y etiquetas de referencia (`1000/1000`), no la calidad de la predicción.
-- La model card se corta en la sección "Evaluation limits", por lo que los detalles sobre el número de vistas y el umbral no están disponibles.
-- Licencia no disponible: debe confirmarse con el autor antes de cualquier uso comercial.
-- El entrenamiento procede de una competición de curso con un dataset y unas etiquetas propietarias; la generalización a otros dominios de imagen (fotos de cámara, contenido médico, satélite) no está documentada.
-- Riesgo de sesgo por dominio y por generador: no se documentan qué modelos generativos formaron el conjunto de entrenamiento ni cómo se comporta el detector frente a generadores no vistos.
-- No es un modelo de texto ni multimodal generativo: no ofrece razonamiento, generación ni tool calling.
-- Los tags `en` y `zh` describen la documentación, no la capacidad del clasificador (que no procesa lenguaje).
-- Formato de entrada estricto: NCHW, RGB, 512 × 512, floats en [0, 1] y sin aplicar normalización externa, bajo riesgo de doble normalización.
+- Licencia no disponible: antes de cualquier uso comercial o redistribución es necesario contactar con el autor para confirmar los términos.
+- Las puntuaciones son del leaderboard público del curso y el leaderboard se consultó durante el desarrollo, por lo que pueden estar sobreajustadas a ese conjunto.
+- Las ejecuciones con datos completos (8.000 imágenes etiquetadas) no tienen un holdout independiente, lo que impide estimar la generalización real.
+- `score_image.py` devuelve la puntuación bruta sin un umbral validado por imagen; el umbral debe calibrarse con datos propios.
+- El modelo trabaja únicamente con las etiquetas en y zh y no cubre otros idiomas ni tareas de texto.
+- La detección se apoya en artefactos de generación (residuos entre píxeles, filtros de paso alto): generadores que introduzcan ruido o recompresión posterior pueden degradar la precisión.
+- En el conjunto de prueba, el modelo predice 350 imágenes como generadas por IA frente a 340 del docente, un desplazamiento hacia la clase AI que puede aumentar los falsos positivos.
+- Los idiomas y el pipeline se orientan a clasificación de imágenes; no existe soporte para vídeo, audio ni contenido textual.
 
 ## Enlaces
 
-- Hub: https://huggingface.co/cen6655/26CV-ai-gen-images-detect
-- Código y logs del proyecto (commit fijado): https://github.com/cenLily/26CV-ai-picture-detect/tree/00c7bb94b471ef7ecc745c14f0eb7ad6c61d07c8
-- Controles de destilación: https://github.com/cenLily/26CV-ai-picture-detect/tree/00c7bb94b471ef7ecc745c14f0eb7ad6c61d07c8/experiments/distill7
-- Estudio de subconjuntos (slimming): https://github.com/cenLily/26CV-ai-picture-detect/tree/00c7bb94b471ef7ecc745c14f0eb7ad6c61d07c8/experiments/slimming
-- Competición de referencia: https://www.kaggle.com/competitions/ai-generated-image-detection
+- Modelo en Hugging Face: https://huggingface.co/cen6655/26CV-ai-gen-images-detect
+- Repositorio de código y registros de experimentos: https://github.com/cenLily/26CV-ai-picture-detect/tree/32e5e174aff5524ebbf565095ed8fe11a35c0ea1
+- Controles de destilación: https://github.com/cenLily/26CV-ai-picture-detect/tree/32e5e174aff5524ebbf565095ed8fe11a35c0ea1/experiments/distill7
+- Estudio de subconjuntos: https://github.com/cenLily/26CV-ai-picture-detect/tree/32e5e174aff5524ebbf565095ed8fe11a35c0ea1/experiments/slimming
+- Entrenamiento desde cero con datos completos: https://github.com/cenLily/26CV-ai-picture-detect/tree/32e5e174aff5524ebbf565095ed8fe11a35c0ea1/experiments/full_scratch
+- Estudio de eliminación de familias: https://github.com/cenLily/26CV-ai-picture-detect/tree/32e5e174aff5524ebbf565095ed8fe11a35c0ea1/experiments/pruning
+- Destilación con docente de 25 modelos: https://github.com/cenLily/26CV-ai-picture-detect/tree/32e5e174aff5524ebbf565095ed8fe11a35c0ea1/experiments/distill7_25t
+- Competición del curso: https://www.kaggle.com/competitions/ai-generated-image-detection

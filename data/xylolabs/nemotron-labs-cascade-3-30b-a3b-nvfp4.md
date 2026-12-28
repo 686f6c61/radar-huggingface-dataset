@@ -1,114 +1,93 @@
 # Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-NVFP4
 
 ## Resumen
+Nemotron-Labs-Cascade-3-30B-A3B-NVFP4 es una cuantización a 4 bits en formato NVFP4 del modelo MoE `nvidia/Nemotron-Labs-Cascade-3-30B-A3B`, creada por Xylolabs. El modelo original de NVIDIA tiene 30.000 millones de parámetros totales con 3.000 millones activos por token, y está orientado a tareas de programación agéntica. La cuantización reduce el tamaño de las cinco matrices de expertos enrutados del MoE (5.888 matrices) mientras mantiene en BF16 las capas Mamba-2, atención, expertos compartidos, embeddings y proyección de salida.
 
-Nemotron-Labs-Cascade-3-30B-A3B-NVFP4 es una version cuantizada en formato NVFP4 del modelo Nemotron-Labs-Cascade-3-30B-A3B de NVIDIA, un Mixture-of-Experts (MoE) abierto de 30.000 millones de parametros totales con 3.000 millones de parametros activos. La cuantizacion la ha realizado Xylolabs partiendo de la revision `69f8b672dd15` del modelo base, empleando el formato ModelOpt NVFP4 (`group_size=16`, con `input_scale` calibrado). El objetivo es reducir el tamano de los pesos y la huella de memoria hasta aproximadamente 21 GB sin degradar de forma apreciable la fidelidad respecto al modelo BF16.
+La relevancia de esta variante radica en la compresión de memoria: los pesos en NVFP4 ocupan 20,93 GB, de modo que el modelo cabe en una GPU de 32 GB con vLLM. La model card reporta una divergencia KL media de 0,0479 (W4A16) y 0,1213 (W4A4), con coherencia Top-1 del 90,30 % y 84,76 % respectivamente respecto al modelo base. El formato requiere calibración específica (`modelopt_fp4`), por lo que no es portable a otros motores de inferencia sin soporte NVFP4.
 
-El modelo base esta disenado especificamente para tareas de programacion agentica: se ha entrenado con Cascade RL y destilacion on-policy multidisciplinar (MOPD) sobre casi un millon de entornos y tareas que cubren ingenieria de software, uso de terminal, desarrollo front-end, ciberseguridad y creacion 3D. Es relevante ahora porque ofrece un rendimiento competitivo frente a modelos de tamano similar (Qwen3.6, Qwen3.8, Muse Glimmer-30B) en benchmarks de programacion agentica, y esta disponible con pesos abiertos bajo licencia OpenMDW 1.1, lo que facilita su despliegue en produccion con vLLM sobre hardware compatible con NVFP4.
-
-La version NVFP4 mantiene las capas Mamba-2, atencion, experto compartido, embedding y salida en BF16, y cuantiza exclusivamente las 5.888 matrices de expertos MoE enrutadas, un enfoque selectivo que preserva la calidad del modelo mientras reduce el coste de almacenamiento e inferencia.
-
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+## Especificaciones técnicas
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) híbrida con capas Mamba-2 y atencion (`nemotron_h`) |
-| Parametros totales | 30B (30.000 millones) |
-| Parametros activos | 3B (3.000 millones) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (ModelOpt, `group_size=16`, `input_scale` calibrado); precision mixta: expertos MoE enrutados en NVFP4 W4A16/W4A4, resto de capas en BF16 |
+| Arquitectura | MoE con atención, capas Mamba-2 y expertos compartidos (`nemotron_h`) |
+| Parámetros totales | 30B (según nombre del modelo; recuento sin verificar) |
+| Parámetros activos | 3B (según nombre del modelo) |
+| Longitud de contexto | 32K (según referencia a caché de 32K en model card) |
+| Tipos de cuantización | NVFP4 W4A16 y W4A4, grupo de 16, escala de entrada calibrada |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW 1.1 (`openmdw-1.1`) |
-| Formato de pesos | safetensors (repo de 21,0 GB; 20,93 GB de pesos NVFP4) |
+| Licencia | OpenMDW 1.1 |
+| Formato de pesos | safetensors (formato ModelOpt NVFP4) |
 
 ## Arquitectura y entrenamiento
+La arquitectura del modelo base es un transformer MoE híbrido con capas Mamba-2, propuesta en la librería `transformers` bajo el identificador `nemotron_h`. Dispone de 30B de parámetros con 3B activos, y en esta variante NVFP4 solo los expertos enrutados del MoE se cuantifican, conservando en precisión BF16 las capas críticas de atención, Mamba-2, expertos compartidos, embeddings y salida. La cuantización emplea grupo de 16 elementos con calibración Hessiana y escala de entrada calibrada, según la model card de Xylolabs.
 
-El modelo base Nemotron-Labs-Cascade-3-30B-A3B combina un Mixture-of-Experts con 30B parametros totales y 3B activos por token, e integra en su arquitectura capas Mamba-2 junto con capas de atencion (arquitectura `nemotron_h`). Se post-entrena a partir de `NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16`, el mismo modelo base que Nemotron-Cascade 2. El entrenamiento posterior emplea Cascade RL y destilacion on-policy multidisciplinar (MOPD), con escalado masivo de entornos de tarea para programacion agentica (cerca de un millon de entornos que cubren SWE, uso de terminal, front-end, ciberseguridad y 3D).
-
-La cuantizacion realizada por Xylolabs aplica NVFP4 especificamente a las 5.888 matrices de los expertos MoE enrutados, utilizando calibracion basada en Hessian. El resto de componentes criticos (Mamba-2, atencion, experto compartido, embeddings y capa de salida) permanecen en BF16. Se ofrecen dos modos de evaluacion: NVFP4 W4A16 (pesos en 4 bits con activaciones efectivas de 16 bits) y NVFP4 W4A4 (tanto pesos como activaciones en 4 bits).
+Respecto al entrenamiento del modelo base, la información disponible indica que fue post-entrenado a partir de `NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16` (misma base que Nemotron-Cascade 2) con un proceso de Cascade RL y destilación on-policy multidominio (MOPD). Se escalaron aproximadamente 1 millón de entornos y tareas en dominios de ingeniería de software (SWE), uso de terminal, programación front-end, ciberseguridad y creación 3D. La model card no detalla la composición del corpus ni el número de tokens de entrenamiento.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento general.
-- Programacion y resolucion de tareas de ingenieria de software (SWE) de extremo a extremo.
-- Programacion agentica multi-paso, incluyendo uso de terminal y entornos interactivos.
-- Desarrollo front-end y generacion de codigo en contextos de aplicacion completos.
-- Tareas de ciberseguridad y creacion 3D dentro del dominio de entrenamiento.
-- Razonamiento matematico y cientifico (evaluado en GPQA-Diamond).
-- Capacidad multilingue parcial (evaluada en SWE Multilingual).
-- No se dispone de datos sobre soporte explicito de tool calling/function calling ni sobre modo de razonamiento (thinking mode) en la informacion proporcionada.
-- Licencia OpenMDW 1.1 para uso comercial abierto.
+- Generación de texto y razonamiento en tareas de programación agéntica.
+- Programación en contexto de repositorios, terminal y front-end, entrenado específicamente con datos de SWE y uso de terminal.
+- PSibilidad de ejecutar tareas de ciberseguridad y creación 3D (dominios incluidos en el entrenamiento de Cascade 3).
+- Capacidad conversacional (tag `conversational`).
+- Compatible con endpoints y vLLM (`endpoints_compatible`).
+- Aptitudes de razonamiento complejo y multi-paso derivadas del proceso Cascade RL y MOPD.
+- Soporte de agentes: la propia model card propone un prompt para agentes de código.
+- No se documenta tool calling ni function calling en la información disponible.
 
 ## Casos de uso
-
-- **Agentes de reparacion de bugs (SWE agents):** el modelo puntua 75,7 en SWE Verified y 59,4 en SWE Pro V1, lo que lo hace adecuado para integrarse en pipelines que reciben una issue del repositorio y generan un parche validable, automatizando tareas repetitivas de mantenimiento en CI/CD.
-- **Programacion agentica con herramientas:** dado su entrenamiento en uso de terminal y entornos interactivos, puede orquestar un agente que ejecute comandos, inspeccione el sistema de archivos y complete tareas de configuracion o despliegue multi-paso.
-- **Generacion front-end automatizada:** su dominio incluye desarrollo front-end, por lo que puede asistir en la generacion de componentes y vistas completas a partir de descripciones en lenguaje natural.
-- **Asistencia de ciberseguridad defensiva automatizada:** el modelo se ha entrenado en tareas de ciberseguridad; puede usarse para analisis de codigo, reproduccion de vulnerabilidades o generacion de parches dentro de flujos supervisados.
-- **Copiloto de codigo en lenguajes multiples:** dada su evaluacion en SWE Multilingual (73,1), resulta util para entornos poliglotas donde se requiere asistencia en varios lenguajes de programacion.
-- **Razonamiento cientifico y tecnico:** su rendimiento en GPQA-Diamond permite su uso en asistencia a preguntas de posgrado en ciencias, con supervisión humana por el riesgo de alucinacion.
-- **Despliegue con reduccion de memoria en infraestructura NVFP4:** la cuantizacion a ~21 GB facilita servir el modelo en GPUs de gama alta con menor huella que la variante BF16, usando vLLM con `--quantization modelopt_fp4`.
+- Automatización de revisión de código y pull requests: el modelo puede analizar diffs y sugerir cambios en repositorios con 32K de contexto, aprovechando su entrenamiento en SWE y su capacidad conversacional.
+- Asistente de terminal y DevOps: integrable en shells o pipelines de CI/CD para ejecutar diagnósticos, generar comandos y revisar logs, dado su adiestramiento en uso de terminal.
+- Generación de código front-end: puede producir componentes y páginas a partir de descripciones, con soporte de contexto suficiente para proyectos medianos.
+- Agentes autónomos de resolución de incidencias: el modelo base se entrenó con casi un millón de entornos de SWE, lo que lo hace adecuado para tareas de depuración multinivel.
+- Despliegue económico en GPU de 32 GB: al ocupar 20,93 GB de pesos y 0,2 GB de caché para 32K, permite servir el modelo en una sola GPU de gama profesional (por ejemplo, A10G/L4 de 24 GB no serían suficientes; una RTX 5090 de 32 GB o GPU de 32 GB sí), reduciendo costes frente al BF16.
+- Prototipado de agentes de programación en entorno vLLM: gracias a `endpoints_compatible`, se puede exponer el modelo como API compatible con OpenAI para pruebas de agentes.
+- Tareas de ciberseguridad asistida: análisis de código y generación de scripts defensivos, dado que el dominio estaba en el entrenamiento de Cascade 3.
 
 ## Benchmarks y rendimiento
+La model card no incluye una tabla completa de benchmarks de tareas (SWE Verified, GPQA-Diamond, etc.) cableada en la información disponible; solo se cita un gráfico comparativo con Qwen3.6, Qwen3.8, Qwen4, Inkling2 Mini y Muse Glimmer-30B, pero sin datos numéricos legibles. Las métricas de cuantización reportadas por Xylolabs son las siguientes:
 
-Resultados publicados del modelo base Nemotron-Labs-Cascade-3-30B-A3B comparado con modelos de tamano similar (extraidos de la model card del autor):
+| Modo de evaluación | Tamaño (GB) | KL media | Top-1 |
+|---|---:|---:|---:|
+| NVFP4 W4A16 | 20,93 | 0,0479 | 90,30 % |
+| NVFP4 W4A4 | 20,93 | 0,1213 | 84,76 % |
 
-| Benchmark | Qwen3.6 35B-A3B | Qwen3.8 27B | Muse Glimmer-30B | Inkling2 Mini 26B-A5B (loop) | Qwen4 35B-A3B | Nemotron-Labs-Cascade-3-30B-A3B |
-|---|---|---|---|---|---|---|
-| SWE Verified | 73,4 | — | 76,0 | 79,2 | — | 75,7 |
-| SWE Multilingual | 67,2 | — | 66,9 | 73,7 | — | 73,1 |
-| SWE Pro V1 | 49,5 | 61,7 | 51,2 | — | — | 59,4 |
-| SWE Pro V2 | — | — | — | — | — | 95,3 |
-
-Resultados de la cuantizacion NVFP4 (Xylolabs):
-
-| Modo de evaluacion | Tamano (GB) | Mean KL | Top-1 | ans7 |
-|---|---|---|---|---|
-| NVFP4 W4A16 | 20,93 | 0,0479 | 90,30 % | 7/7 |
-| NVFP4 W4A4 | 20,93 | 0,1213 | 84,76 % | 6/7 |
-
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval o GSM8K.
+Estas métricas comparan la salida de la cuantización frente al modelo base BF16 y no representan rendimiento en tareas finales. Para benchmarks de tareas del modelo base se referencia el blog de NVIDIA (no disponible en esta información).
 
 ## Requisitos de hardware
-
-- **VRAM para inferencia:** el repo pesa 21,0 GB (20,93 GB de pesos NVFP4). Se necesita adicionalmente memoria para KV cache y activaciones; el valor exacto depende de la longitud de contexto (no disponible). Estimar en torno a 24 GB o mas en placas de 24 GB en configuraciones conservadoras.
-- **GPU recomendadas:** GPUs NVIDIA con soporte NVFP4 (arquitecturas recientes de datacenter como Blackwell); no se proporcionan datos de compatibilidad explicita con A100, H100 ni RTX 4090 en la informacion disponible.
-- **Cabe en consumer GPU:** no disponible (no se confirma compatibilidad con RTX 4090 ni similares en la informacion proporcionada).
-- **Opciones de despliegue:** vLLM con `--quantization modelopt_fp4 --trust-remote-code` (comando proporcionado en la model card). Otras opciones (llama.cpp, Ollama, TGI) no estan confirmadas.
-- **Latencia y throughput:** no disponibles.
+- VRAM estimada: 20,93 GB de pesos en NVFP4 más 0,2 GB de caché para 32K de contexto; con búferes de vLLM se recomienda prever una GPU de 32 GB.
+- GPU recomendadas: GPU de 32 GB o superior (por ejemplo, RTX 5090 de 32 GB, A100 de 40/80 GB, H100). En GPU consumer de 24 GB no cabe con los búferes de vLLM a contexto largo.
+- Opciones de despliegue: vLLM con `--quantization modelopt_fp4 --trust-remote-code` (única opción documentada); no se soporta llama.cpp/Ollama sin conversión adicional, dado que el formato NVFP4 no es GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---:|---|---|---|
+| Nemotron-Labs-Cascade-3-30B-A3B-NVFP4 | 30B / 3B activos | 32K | OpenMDW 1.1 | Hugging Face (Xylolabs) | Cuantización NVFP4 en vLLM |
+| Nemotron-Labs-Cascade-3-30B-A3B (BF16) | 30B / 3B activos | no disponible | OpenMDW 1.1 | Hugging Face (NVIDIA) | Modelo base sin cuantizar |
+| Qwen3.6 35B-A3B | 35B / 3B activos | no disponible | no disponible | no disponible | Citado en comparativa de la model card |
+| Qwen3.8 27B | 27B | no disponible | no disponible | no disponible | Citado en comparativa |
+| Muse Glimmer-30B | 30B | no disponible | no disponible | no disponible | Citado en comparativa |
+| Inkling2 Mini 26B-A5B (loop) | 26B / 5B activos | no disponible | no disponible | no disponible | Citado en comparativa |
 
-| Modelo | Parametros | Contexto | SWE Verified | SWE Pro V1 | Licencia |
-|---|---|---|---|---|---|
-| Nemotron-Labs-Cascade-3-30B-A3B (NVFP4) | 30B totales / 3B activos | no disponible | 75,7 | 59,4 | OpenMDW 1.1 |
-| Qwen3.6 35B-A3B | 35B totales / 3B activos | no disponible | 73,4 | 49,5 | no disponible |
-| Qwen3.8 27B | 27B | no disponible | — | 61,7 | no disponible |
-| Muse Glimmer-30B | 30B | no disponible | 76,0 | 51,2 | no disponible |
-| Inkling2 Mini 26B-A5B (loop) | 26B totales / 5B activos | no disponible | 79,2 | — | no disponible |
-
-El modelo destaca en SWE Multilingual (73,1) y SWE Pro V1 (59,4), siendo superado por Inkling2 Mini en SWE Verified (79,2 frente a 75,7). La disponibilidad de pesos abiertos y licencia OpenMDW 1.1 es un diferencial frente a las alternativas, cuyas licencias no estan detalladas en la informacion proporcionada.
+Los datos de los modelos comparables provienen únicamente de la comparativa de la model card; no se dispone de sus especificaciones completas en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- **Sesgos conocidos:** no hay informacion proporcionada sobre sesgos.
-- **Riesgo de alucinacion:** como todo modelo de generacion de texto, puede producir codigo o explicaciones incorrectas; en tareas agenticas conviene validar resultados en entornos aislados.
-- **Degradacion por cuantizacion:** el modo NVFP4 W4A4 reduce la fidelidad (Top-1 del 84,76 % frente al 90,30 % en W4A16); para tareas sensibles a la precision se recomienda W4A16 o el modelo BF16 original.
-- **Idiomas soportados:** no disponibles; no se confirma cobertura completa de idiomas fuera del ingles.
-- **Contexto:** la longitud de contexto no esta especificada y limita el aprovechamiento en tareas de repositorios grandes.
-- **Dependencias de despliegue:** requiere vLLM con soporte `modelopt_fp4` y `--trust-remote-code`; la compatibilidad con otros motores de inferencia no esta confirmada.
-- **Licencia:** OpenMDW 1.1 (enlazada en `https://openmdw.ai/license/1-1/`); conviene revisar sus terminos exactos antes de uso comercial.
-- **Parametros y VRAM:** el recuento de parametros del repo es de alcance limitado; el tamano de pesos y la VRAM deben inferirse del peso real del repo (21,0 GB) y no del recuento de parametros.
-- **Estado del modelo:** creado el 2026-12-20 y actualizado el 2026-12-24, con 476 descargas y 2 likes; es un modelo muy reciente con poca traccion todavia.
+- La cuantización NVFP4 introduce degradación medible: la divergencia KL media de 0,0479 (W4A16) implica cierta pérdida de fidelidad frente al BF16, mayor en W4A4 (0,1213).
+- El formato `modelopt_fp4` restringe el despliegue a vLLM con el flag específico; no es portable a otros motores sin conversión adicional.
+- No se dispone de listado de idiomas soportados; la cobertura multilingüe no está garantizada.
+- Riesgo de alucinación inherente a modelos de 30B con 3B activos; en tareas de código conviene validar salidas con tests.
+- La model card no detalla número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO, lo que limita la evaluación del sesgo.
+- El recuento de parámetros (30B/3B) no ha sido verificado y procede del nombre del modelo.
+- La licencia OpenMDW 1.1 es una licencia abierta, pero conviene revisar sus términos por si hubiera restricciones de uso comercial o atribución antes de producción.
+- El tamaño del repo (21,0 GB) refleja únicamente pesos cuantizados; con búferes y caché la memoria efectiva puede superar los 22 GB.
+- No se han documentado soporte de tool calling ni function calling explícito.
 
 ## Enlaces
-
-- Hugging Face (modelo cuantizado): https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-NVFP4
+- Hugging Face: https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-NVFP4
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Modelo base de la familia: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
-- Coleccion Nemotron-Cascade: https://huggingface.co/collections/nvidia/nemotron-cascade
-- Coleccion Nemotron-Cascade 2: https://huggingface.co/collections/nvidia/nemotron-cascade-2
-- Blog de NVIDIA: https://research.nvidia.com/labs/nemotron/nemotron-cascade-3/
+- Modelo base original (Nano base): https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+- Blog de NVIDIA Cascade 3: https://research.nvidia.com/labs/nemotron/nemotron-cascade-3/
+- Colección Nemotron Cascade: https://huggingface.co/collections/nvidia/nemotron-cascade
+- Colección Nemotron Cascade 2: https://huggingface.co/collections/nvidia/nemotron-cascade-2
+- Guía Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/nemotron-labs-cascade-3-30b-a3b-nvfp4/
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Repositorio de Xylolabs (tensix-bfp-gptq): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Metricas detalladas: BENCHMARKS.md y accuracy-by-size.csv (referenciados en la model card, accesibles desde el repo de Hugging Face)

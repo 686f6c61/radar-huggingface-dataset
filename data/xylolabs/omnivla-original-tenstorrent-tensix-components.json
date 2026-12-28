@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/omnivla-original-Tenstorrent-Tensix-Components",
   "created_at": "2026-11-14T06:53:13.000Z",
-  "updated_at": "2026-12-20T22:14:40.000Z",
+  "updated_at": "2026-12-24T17:23:11.000Z",
   "license": "omnivla-mit-llama2-apache2",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 41,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -49,5 +49,11 @@
   "renamed_to": "Xylolabs/omnivla-original-Tenstorrent-Tensix",
   "renamed_at": "2026-11-28T06:43:22.664Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "How Modular Data Availability Layers Power Cross-Chain …",
+      "url": "https://dalayers.com/2025/11/20/how-modular-data-availability-layers-power-cross-chain-interoperability-in-blockchain-2025-guide",
+      "snippet": "Nov 20, 2025 · Modular data availability layers (DALs) are specialized blockchain components that ensure transaction data is …"
+    }
+  ]
 }

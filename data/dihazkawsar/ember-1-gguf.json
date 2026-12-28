@@ -53,7 +53,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 6158,
+  "downloads_30d": 6188,
   "trending_score": 0,
   "parameters": 504075292,
   "parameters_human": "504.1M",
@@ -73,5 +73,21 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Hina Kouser - Independent Business Owner | LinkedIn",
+      "url": "https://in.linkedin.com/in/hina-kouser-824a4320b",
+      "snippet": "View Hina Kouser’s profile on LinkedIn, a professional community of 1 billion members."
+    },
+    {
+      "title": "hina kouser - -- | LinkedIn",
+      "url": "https://in.linkedin.com/in/hina-kouser-5420835a",
+      "snippet": "View hina kouser’s profile on LinkedIn, a professional community of 1 billion members."
+    },
+    {
+      "title": "HINA KOUSER - Senior product Owner @Symplr | LinkedIn",
+      "url": "https://in.linkedin.com/in/hina-kouser-2243b5b4",
+      "snippet": "View HINA KOUSER’s profile on LinkedIn, a professional community of 1 billion members."
+    }
+  ]
 }

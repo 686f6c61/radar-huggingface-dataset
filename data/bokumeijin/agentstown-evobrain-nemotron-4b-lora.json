@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -55,6 +55,55 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "GSM8K (5-shot, limit=100)",
+      "metric": "Exact Match (strict-match)",
+      "value": 84
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "GSM8K (5-shot, limit=100)",
+      "metric": "Exact Match (flexible-extract)",
+      "value": 84
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "HellaSwag (0-shot, limit=100)",
+      "metric": "Normalized Accuracy (acc_norm)",
+      "value": 57
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "HellaSwag (0-shot, limit=100)",
+      "metric": "Accuracy (acc)",
+      "value": 47
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "ARC-Challenge (0-shot, limit=100)",
+      "metric": "Normalized Accuracy (acc_norm)",
+      "value": 50
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "ARC-Challenge (0-shot, limit=100)",
+      "metric": "Accuracy (acc)",
+      "value": 48
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval (0-shot raw completion, limit=100)",
+      "metric": "Prompt-Level Strict Accuracy",
+      "value": 3
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "IFEval (0-shot raw completion, limit=100)",
+      "metric": "Instruction-Level Strict Accuracy",
+      "value": 3.07
+    }
+  ],
   "sources": []
 }

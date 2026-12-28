@@ -2,132 +2,114 @@
 
 ## Resumen
 
-`KittenML/multimodal.cpp-ggufs` es un repositorio de pesos en formato GGUF preparados para [Multimodal.cpp](https://github.com/KittenML/multimodal.cpp), un runtime en C++ nativo que ejecuta modelos de voz, transcripción, clasificación de audio, imagen y vídeo sin depender de Python ni de frameworks de aprendizaje profundo. Lo mantiene KittenML y agrupa decenas de modelos de terceros convertidos a GGUF y cuantizados con la librería `ggml`, con el objetivo de habilitar inferencia multimodal directamente en dispositivo (on-device).
+Multimodal.cpp-ggufs es un repositorio de coleccion de pesos en formato GGUF publicados por KittenML para su motor de inferencia multimodal escrito en C++ nativo, multimodal.cpp. No contiene un unico modelo, sino el catalogo de conversiones a GGUF y ggml de decenas de modelos base de terceros que cubren voz sintetica (text-to-speech), reconocimiento automatico del habla, clasificacion de audio, generacion de imagen y generacion de video. El repositorio actua como espejo de distribucion: cada subcarpeta corresponde a un modelo original con sus precisiones disponibles (f32, bf16, f16, q8_0, q4_k y, en el caso de imagen, fp8, nvfp4, q6_k, q5_k, q3_k, q2_k).
 
-No es un modelo único, sino una colección de conversiones. El repositorio declara más de 40 modelos base distintos, entre ellos Breeze-TTS-2, FLUX.2-klein-4B, FLUX.3-image-klein, Whisper-large-v3-turbo, Kokoro-82M, Qwen3-ASR-0.6B, Qwen3-TTS-12Hz-0.6B, LTX-2.5, Wan2.2-TI2V-5B y varios modelos propios de KittenML (kitten-tts-2, kitten-asr-tiny, kitten-asr-small-enhanced, kitten-asr-medium-enhanced). Cada carpeta del repositorio contiene una o varias precisiones del mismo modelo original.
+El objetivo es permitir la ejecucion on-device de modelos de audio y generacion visual sin dependencias de Python ni de entornos CUDA propietarios, usando la libreria GGML y una interfaz de linea de comandos unificada (`multimodal pull`, `multimodal run`). Por su alcance, es un recurso de utilidad practica para equipos que desplieguen inferencia local en CPU, GPU o dispositivos embebidos, mas que un modelo innovador en si mismo. Su relevancia actual reside en la amplia cobertura de licencias y sistemas (desde Kokoro-82M hasta FLUX.2-klein-4B o Wan2.2-TI2V-5B) bajo una misma interfaz de ejecucion.
 
-Su relevancia actual radica en que ofrece una vía de despliegue portable para modelos multimodales (TTS, ASR, clasificación de audio, generación de imagen y vídeo) en C++, lo que facilita la integración en aplicaciones de escritorio, móviles y entornos embebidos donde no es viable cargar stacks de Python. El repositorio ocupa 1064,8 GB y acumula 96.255 descargas.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (colección de modelos heterogéneos: TTS, ASR, clasificación de audio, difusión de imagen y vídeo) |
-| Parámetros totales | No disponible (varía por modelo; el recuento de parámetros del repo no está verificado) |
-| Parámetros activos | No disponible |
+| Arquitectura | Coleccion de modelos heterogeneos (conformer, transformers de TTS/ASR, difusion, clasificadores de audio); no disponible un valor unico |
+| Parametros totales | No disponible; el repo agrupa modelos desde 82M hasta varios miles de millones |
+| Parametros activos | No aplica / no disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | `f32`, `bf16`, `f16`, `fp8`, `nvfp4`, `q8_0`, `q6_k`, `q5_k`, `q5_1`, `q5_0`, `q4_k`, `q4_1`, `q4_0`, `q3_k`, `q2_k`, `iq3_xxs`, `int8`, `int4` (según el modelo) |
-| Idiomas soportados | No disponible |
-| Licencia | `other` (hereda la licencia de cada modelo base; mezcla de MIT, Apache-2.0, BSD-3-Clause, FLUX Kommunity License, BreezeBlue Research and Non-Commercial License, Fish Audio Community License y modelos sin licencia declarada) |
-| Formato de pesos | GGUF (librería `gguf`, runtime `multimodal.cpp` sobre `ggml`) |
+| Tipos de cuantizacion | f32, bf16, f16, fp8, nvfp4, q8_0, q6_k, q5_k, q5_1, q5_0, q4_k, q4_1, q4_0, q3_k, q2_k, iq3_xxs, int8, int4 (Q4_K_M + Q8_0), segun cada modelo |
+| Idiomas soportados | No disponible (el modelo base indic-conformer-600m-multilingual sugiere soporte multilingue de lenguas indias, pero no se detalla) |
+| Licencia | other (licencia del repositorio). Cada submodelo conserva la licencia de origen: MIT, BSD-3-Clause, Apache-2.0, FLUX Kommunity License, BreezeBlue Research and Non-Commercial, Fish Audio Community License, etc. |
+| Formato de pesos | GGUF (ggml) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos propios: actúa como capa de conversión y cuantización. Cada entrada corresponde a un modelo base con su arquitectura original (Conformer para ASR de IndicConformer, difusión para FLUX y LTX, modelos TTS como Kokoro, Chatterbox, Breeze-TTS-2, Drama3 y la familia KittenTTS, y clasificadores de audio como AST-AudioSet). Los pesos se convierten a GGUF y se ofrecen en varias precisiones para ajustar el equilibrio entre tamaño y calidad.
+El repositorio no define una arquitectura unica: agrupa cuantizaciones de modelos de terceros. Cada carpeta contiene los pesos GGUF de un modelo original y una ficha en `README.md` propia. Se distinguen claramente varios dominios: clasificacion de audio (AST-AudioSet, basado en MIT/ast-finetuned-audioset-10-10-0.4593, en f32), ASR (IndicConformer-600M, Cohere-Transcribe-2.0 en variantes standard y nano, KittenASR en tiny/small/medium), TTS (KittenTTS-0.8, Chatterbox-Turbo, Breeze-TTS-2, Drama3-Small) y generacion visual (FLUX.2-Klein-4B, FLUX.3-Image-Klein, y referencias a Wan2.2-TI2V-5B, Qwen-Image-2.1 y Z-Image-Turbo entre los modelos base).
 
-No hay información sobre datos de entrenamiento, número de tokens, composición de datasets ni procesos de RLHF o DPO, ya que esos detalles pertenecen a cada modelo base y no se documentan en esta ficha. La innovación técnica del proyecto es el propio runtime `multimodal.cpp`: ejecución nativa en C++ con `ggml`, pensada para despliegue on-device y sin dependencias de Python.
+No se proporcionan detalles de entrenamiento propios (tokens, composicion de dataset, RLHF/DPO) porque el autor del repositorio no entrena modelos: realiza la conversion a GGUF. Las innovaciones tecnicas destacables son de infraestructura: la integracion con multimodal.cpp (inferencia nativa en C++ con GGML) y la disponibilidad de cuantizaciones multiples (desde f32 hasta q2_k o iq3_xxs) para ajustar huella de memoria y calidad.
 
 ## Capacidades
 
-- Texto a voz (TTS): Breeze-TTS-2, Chatterbox-Turbo, Drama3-Small, Kokoro, KittenTTS 0.8, KittenTTS-2 (mini, nano, pico, micro), Qwen3-TTS-12Hz-0.6B (Base y CustomVoice), VieNeu-TTS-v3-Turbo, kyutai/tts-1.6b-en_fr, k2-fsa/OmniVoice, ampixa/sanoTTS.
-- Reconocimiento automático de voz (ASR): Cohere-Transcribe-2.0 y su variante Nano, IndicConformer-600M, KittenASR (tiny, small-enhanced, medium-enhanced), Whisper-large-v3-turbo, Qwen3-ASR-0.6B, parakeet-tdt-0.6b-v3, moonshine-streaming (tiny, small, medium), nemotron-3.5-asr-streaming-0.6b.
-- Clasificación de audio: AST-AudioSet (MIT/ast-finetuned-audioset-10-10-0.4593).
-- Diarización de hablantes: nvidia/Nemotron-3-Diarization y Wespeaker (wespeaker-voxceleb-resnet34-LM).
-- Generación de imagen: FLUX.2-klein-4B, FLUX.3-image-klein, Qwen-Image-2.1 y su variante Turbo, Tongyi-MAI/Z-Image-Turbo.
-- Generación de vídeo: LTX-2.5, Wan2.2-TI2V-5B.
-- Ejecución on-device mediante el runtime `multimodal.cpp` con pesos cuantizados.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo thinking en la información disponible.
+- Sintesis de voz (TTS) con varios modelos y tamanos, desde KittenTTS-0.8 (714,4 MB en total con todas sus variantes) y Kokoro-82M hasta Breeze-TTS-2 (41,0 GB en el repositorio).
+- Reconocimiento automatico del habla (ASR), incluyendo variantes ASR ligadas a modelos de tipo Whisper, Cohere Transcribe, Parakeet TDT y Moonshine.
+- Clasificacion de audio con AST-AudioSet (clasificacion de eventos sonoros sobre AudioSet).
+- Generacion de imagen (text-to-image) mediante FLUX.2-Klein-4B, FLUX.3-Image-Klein y otros modelos de imagen listados como base.
+- Generacion de video (text-to-video / image-to-video) con soporte declarado en los tags y modelos base como Wan2.2-TI2V-5B o LTX-2.5.
+- Ejecucion on-device mediante GGML, sin necesidad de Python en tiempo de inferencia.
+- Gestion de modelos con CLI unificada (`multimodal pull` y `multimodal run`).
+- Múltiples precisiones y esquemas de cuantizacion para adaptar el modelo al hardware disponible.
+- No se documenta soporte de tool calling ni de agentes; esas capacidades no son propias de este repositorio.
 
 ## Casos de uso
 
-- Síntesis de voz en aplicaciones de escritorio: usar Kokoro o KittenTTS-0.8 (714,4 MB en `f32`/`int8`) para generar audio local sin servidor ni GPU dedicada, integrándolo en un cliente nativo en C++.
-- Transcripción local de reuniones y notas de voz: Cohere-Transcribe-2.0-Nano (1,8 GB en `bf16`/`q8_0`/`q4_k`) o KittenASR-Tiny (1,8 GB) permiten ASR en portátiles y dispositivos móviles con memoria limitada.
-- Subtitulado y transcripción multilingüe en servidor: Cohere-Transcribe-2.0 (8,5 GB) o Whisper-large-v3-turbo cubren casos de mayor calidad cuando hay GPU disponible.
-- Clasificación de eventos sonoros en sistemas de monitorización: AST-AudioSet en `f32` (0,3 GB) sirve para etiquetar audio ambiental en pipelines embebidos.
-- Generación de imágenes en producción con control de licencia: FLUX.2-klein-4B bajo Apache-2.0 (72,1 GB en todas las precisiones) o Z-Image-Turbo y Qwen-Image-2.1 para casos con requisitos de licencia permisiva.
-- Generación de vídeo de corta duración: LTX-2.5 o Wan2.2-TI2V-5B para prototipos de texto-a-vídeo o imagen-a-vídeo ejecutados con el runtime C++.
-- Diarización en transcripciones de reuniones: combinar Nemotron-3-Diarization o Wespeaker con un modelo ASR para separar hablantes en grabaciones multi-participante.
-- Integración en dispositivos sin Python: el runtime `multimodal.cpp` permite desplegar TTS y ASR en entornos donde no se puede instalar PyTorch, usando los GGUF directamente.
+- Sintesis de voz en dispositivos empotrados: ejecutar KittenTTS-0.8 o Kokoro-82M via multimodal.cpp sin dependencias Python, con pesos de pocos cientos de MB en CPU ARM o GPU integrada.
+- Transcripcion local en tiempo real: usar Cohere-Transcribe-2.0-Nano (1,8 GB) o KittenASR-Tiny (1,8 GB) para dictado, subtitulado o asistentes offline con baja huella de disco.
+- Generacion de imagenes local sin nube: cargar FLUX.2-Klein-4B en cuantizacion q4_k para prototipado creativo en estaciones de trabajo con GPU de gama alta.
+- Clasificacion de eventos acusticos: integracion de AST-AudioSet en pipelines de monitorizacion industrial, domotica o deteccion de sonidos de alerta.
+- Traduccion o accesibilidad multilingue: IndicConformer-600M para reconocimiento del habla en lenguas indias y modelos TTS multilingues para doblaje automatico en produccion local.
+- Generacion de video con modelos Wan2.2-TI2V-5B o LTX-2.5 en cuantizaciones bajas para prototipado de cortos o animaciones en equipos con VRAM limitada.
+- Empaquetado de cadenas ASR + LLM + TTS en aplicaciones de escritorio (por ejemplo, un asistente de voz) usando el mismo runtime C++ para todos los componentes.
+- Benchmarking comparativo de cuantizaciones: dado que cada modelo se ofrece en varios formatos (f32 hasta q2_k), permite evaluar la degradacion de calidad frente a la reduccion de tamano en pipelines propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se aportan metricas (MMLU, WER, MOS, FID, PSNR, latencias o throughput) en la model card ni en los metadatos de Hugging Face. El repositorio se limita a listar precisiones, tamanos y licencias por submodelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma agregada; depende del modelo y la precisión elegidos. Los tamaños de carpeta publicados van desde 0,3 GB (AST-AudioSet en `f32`) hasta 72,1 GB (FLUX.2-Klein-4B en todas las precisiones) y 62,3 GB (FLUX.3-Image-Klein).
-- Modelos pequeños aptos para consumer GPU: KittenTTS-0.8 (714,4 MB), Cohere-Transcribe-2.0-Nano (1,8 GB), KittenASR-Tiny (1,8 GB), KittenASR-Small-Enhanced (3,0 GB), AST-AudioSet (0,3 GB).
-- Modelos medianos: Chatterbox-Turbo (6,1 GB), IndicConformer-600M (6,4 GB), KittenASR-Medium-Enhanced (7,7 GB), Cohere-Transcribe-2.0 (8,5 GB), Drama3-Small (10,5 GB en `iq3_xxs`).
-- Modelos grandes: Breeze-TTS-2 (41,0 GB), FLUX.3-Image-Klein (62,3 GB), FLUX.2-Klein-4B (72,1 GB); requieren GPU de datacenter (A100, H100) o configuraciones multi-GPU.
-- GPU recomendadas: no disponibles de forma explícita en la información; por tamaño, los modelos pequeños caben en RTX 4090 y GPUs consumer de 8-16 GB, y los grandes necesitan A100/H100.
-- Opciones de despliegue: runtime `multimodal.cpp` (instalación vía `install.sh` y comandos `multimodal pull` / `multimodal run`). No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI para estos GGUF.
+- No es posible dar una cifra unica de VRAM porque el repositorio agrupa modelos con tamanos muy diferentes: desde KittenTTS-0.8 (714,4 MB) o KittenASR-Tiny (1,8 GB) hasta Breeze-TTS-2 (41,0 GB en su conjunto) o FLUX.2-Klein-4B (72,1 GB en todas sus precisiones). La huella de inferencia depende del submodelo y de la precision elegidos.
+- Modelos pequenos (KittenTTS-0.8, IndicConformer-600M, Cohere-Transcribe-2.0-Nano, KittenASR-Tiny) caben en GPUs de consumo (RTX 3060 8 GB o superiores) y en muchas CPU.
+- Modelos medios (Chatterbox-Turbo 6,1 GB, Cohere-Transcribe-2.0 8,5 GB, Drama3-Small 10,5 GB) requieren GPU con 12-24 GB o cuantizaciones q4_k/q8_0 en equipos de 8-16 GB.
+- Modelos grandes (FLUX.2-Klein-4B, FLUX.3-Image-Klein, Breeze-TTS-2) requieren cuantizaciones bajas (q4_k, q3_k, q2_k) para caber en 24 GB; en precision completa se recomienda A100/H100 80 GB o GPUs de 48 GB o mas.
+- Opciones de despliegue: el runtime oficial es multimodal.cpp, que usa GGML y ofrece CLI (`multimodal pull` / `multimodal run`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI, aunque el formato GGUF es compatible con herramientas del ecosistema.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño de pesos | Precisión | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| KittenML/multimodal.cpp-ggufs | Colección GGUF multimodal (TTS, ASR, audio, imagen, vídeo) | 1064,8 GB (repo completo) | Múltiples (`f32` a `q2_k`, `iq3_xxs`) | `other` (hereda licencias base) | Hugging Face + runtime C++ |
-| hexgrad/Kokoro-82M | TTS | 82M parámetros | Original | Apache-2.0 (según modelo base) | Hugging Face |
-| openai/whisper-large-v3-turbo | ASR | No disponible en la información | Original | MIT (según modelo base) | Hugging Face |
-| black-forest-labs/FLUX.2-klein-4B | Generación de imagen | 4B (según nombre) | Original | Apache-2.0 | Hugging Face |
+El repositorio no es comparable con un modelo concreto, por lo que se ofrece una comparativa de los submodelos mas representativos frente a alternativas de su misma categoria:
 
-La comparativa directa no está disponible porque el repositorio agrupa modelos de categorías distintas; las alternativas mostradas son los propios modelos base incluidos en la colección.
+| Componente | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| KittenTTS-0.8 (multimodal.cpp) | ~0,8 B | no disponible | TTS | Segun variante (0.8/int8) | HF (KittenML) |
+| Kokoro-82M | 82 M | no disponible | TTS | Apache-2.0 (segun modelo original) | HF (hexgrad/Kokoro-82M) |
+| IndicConformer-600M | 600 M | no disponible | ASR multilingue (lenguas indias) | MIT | HF (ai4bharat) |
+| Cohere-Transcribe-2.0 / Nano | no disponible | no disponible | ASR | Apache-2.0 | HF (CohereLabs) |
+| FLUX.2-Klein-4B | 4 B | no disponible | Text-to-image | Apache-2.0 | HF (black-forest-labs) |
+| Wan2.2-TI2V-5B | 5 B | no disponible | Text/image-to-video | no disponible | HF (Wan-AI) |
+
+La diferencia respecto a los modelos originales es la disponibilidad en formato GGUF y la integracion en un runtime C++ especifico, no una mejora de calidad del modelo subyacente.
 
 ## Limitaciones y advertencias
 
-- Licencias heterogéneas: el repositorio declara `other` y cada carpeta hereda la licencia del modelo base. Breeze-TTS-2 usa una licencia de investigación y no comercial; FLUX.3-Image-Klein usa FLUX Kommunity License; Drama3 usa Fish Audio Community License; KittenASR-Medium-Enhanced y KittenASR-Tiny no declaran licencia. Verificar la licencia de cada carpeta antes de uso comercial.
-- Riesgo de alucinación: no se documenta para cada modelo; aplica el riesgo propio de cada modelo base (ASR, TTS, difusión).
-- Idiomas: no disponibles en la ficha; dependen del modelo base (por ejemplo, IndicConformer está orientado a lenguas índicas y kyutai/tts-1.6b-en_fr a inglés y francés).
-- Tamaño del repositorio: 1064,8 GB, lo que implica descargas parciales por carpeta y no del repositorio completo.
-- El recuento de parámetros del repositorio no está verificado; no debe inferirse tamaño de pesos ni VRAM a partir de él.
-- El pipeline declarado es `text-to-speech`, pero la colección cubre varias tareas; no asumir que todas las carpetas son TTS.
-- No se documentan requisitos de hardware, latencia ni benchmarks; la planificación de producción debe basarse en pruebas propias por modelo y precisión.
+- Licencias heterogeneas: aunque el repositorio declara `license: other`, cada submodelo mantiene su propia licencia original; algunas restringen el uso comercial (BreezeBlue Research and Non-Commercial License, Fish Audio Community License, FLUX Kommunity License). Deben revisarse por separado antes de produccion.
+- Algunos modelos marcados como "No licence stated" (KittenASR-Medium-Enhanced, KittenASR-Tiny) tienen estatus legal incierto para uso comercial.
+- No hay datos de benchmarks, calidad, WER/MOS, ni de comportamiento en dominios no ingleses en la informacion disponible.
+- Ausencia de informacion sobre longitudes de contexto y ventanas de audio/video maximas.
+- Riesgo de alucinacion o artefactos en generacion (audio, imagen, video) no cuantificado; la cuantizacion agresiva (q2_k, iq3_xxs) puede degradar la calidad de forma perceptible, especialmente en modelos de difusion.
+- El repositorio pesa 1123,7 GB; el coste de almacenamiento y de descarga es alto si se desea todo el catalogo.
+- La inferencia via multimodal.cpp esta sujeta a la madurez del motor: no hay evidencia publicada en la informacion disponible de cobertura de GPUs, precision o multiplataforma.
+- Uso de video, imagen y audio generativos puede requerir cumplimiento con legislacion de derechos de autor y de transparencia en la Union Europea; no hay advertencias al respecto en el repositorio.
+- No hay garantia de compatibilidad con el ecosistema llama.cpp/vLLM; el formato GGUF es comun, pero la carga de tensores multimodales puede diferir.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/KittenML/multimodal.cpp-ggufs
-- Runtime Multimodal.cpp: https://github.com/KittenML/multimodal.cpp
-- Script de instalación: https://raw.githubusercontent.com/KittenML/multimodal.cpp/main/install.sh
-- Modelo base Breeze-TTS-2: https://huggingface.co/BreezeBlue/Breeze-TTS-2
-- Modelo base FLUX.2-klein-4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Modelo base FLUX.3-image-klein: https://huggingface.co/black-forest-labs/flux-3-image-klein
-- Modelo base Cohere-Transcribe-2.0: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Modelo base Cohere-Transcribe-2.0-Nano: https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
-- Modelo base Drama3: https://huggingface.co/fishaudio/drama-3
-- Modelo base IndicConformer-600M: https://huggingface.co/ai4bharat/indic-conformer-600m-multilingual
-- Modelo base AST-AudioSet: https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593
-- Modelo base Chatterbox-Turbo: https://huggingface.co/ResembleAI/chatterbox-turbo
-- Modelo base Kokoro-82M: https://huggingface.co/hexgrad/Kokoro-82M
-- Modelo base Whisper-large-v3-turbo: https://huggingface.co/openai/whisper-large-v3-turbo
-- Modelo base Qwen3-ASR-0.6B: https://huggingface.co/Qwen/Qwen3-ASR-0.6B
-- Modelo base Qwen3-TTS-12Hz-0.6B-Base: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base
-- Modelo base Qwen3-TTS-12Hz-0.6B-CustomVoice: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
-- Modelo base LTX-2.5: https://huggingface.co/Lightricks/LTX-2.5
-- Modelo base Wan2.2-TI2V-5B: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
-- Modelo base Nemotron-3-Diarization: https://huggingface.co/nvidia/Nemotron-3-Diarization
-- Modelo base Nemotron-3.5-asr-streaming-0.6b: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
-- Modelo base parakeet-tdt-0.6b-v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Modelo base moonshine-streaming-tiny: https://huggingface.co/moonshine-ai/moonshine-streaming-tiny
-- Modelo base moonshine-streaming-small: https://huggingface.co/moonshine-ai/moonshine-streaming-small
-- Modelo base moonshine-streaming-medium: https://huggingface.co/moonshine-ai/moonshine-streaming-medium
-- Modelo base Wespeaker: https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM
-- Modelo base Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Modelo base Qwen-Image-2.1-Turbo: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
-- Modelo base Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Modelo base VieNeu-TTS-v3-Turbo: https://huggingface.co/pnnbao-ump/VieNeu-TTS-v3-Turbo
-- Modelo base kyutai/tts-1.6b-en_fr: https://huggingface.co/kyutai/tts-1.6b-en_fr
-- Modelo base k2-fsa/OmniVoice: https://huggingface.co/k2-fsa/OmniVoice
-- Modelo base ampixa/sanoTTS: https://huggingface.co/ampixa/sanoTTS
-- Modelo base Oomni/mithi-v1-flash: https://huggingface.co/Oomni/mithi-v1-flash
-- Modelo base KittenML/kitten-asr-medium-enhanced: https://huggingface.co/KittenML/kitten-asr-medium-enhanced
-- Modelo base KittenML/kitten-asr-small-enhanced: https://huggingface.co/KittenML/kitten-asr-small-enhanced
-- Modelo base KittenML/kitten-asr-tiny: https://huggingface.co/KittenML/kitten-asr-tiny
-- Modelo base KittenML/kitten-tts-2: https://huggingface.co/KittenML/kitten-tts-2
-- Modelo base KittenML/kitten-tts-2-mini: https://huggingface.co/KittenML/kitten-tts-2-mini
-- Modelo base KittenML/kitten-tts-2-nano: https://huggingface.co/KittenML/kitten-tts-2-nano
-- Modelo base KittenML/kitten-tts-2-pico: https://huggingface.co/KittenML/kitten-tts-2-pico
-- Modelo base KittenML/kitten-tts-micro-0.8: https://huggingface.co/KittenML/kitten-tts-micro-0.8
-- Modelo base KittenML/kitten-tts-mini-0.8: https://huggingface.co/KittenML/kitten-tts-mini-0.8
-- Modelo base KittenML/kitten-tts-nano-0.8: https://huggingface.co/KittenML/kitten-tts-nano-0.8
-- Modelo base KittenML/kitten-tts-nano-0.8-int8: https://huggingface.co/KittenML/kitten-tts-nano-0.8-int8
+- Hugging Face: https://huggingface.co/KittenML/multimodal.cpp-ggufs
+- Repositorio del runtime: https://github.com/KittenML/multimodal.cpp
+- Script de instalacion: https://raw.githubusercontent.com/KittenML/multimodal.cpp/main/install.sh
+- Modelos base relevantes:
+  - https://huggingface.co/hexgrad/Kokoro-82M
+  - https://huggingface.co/ai4bharat/indic-conformer-600m-multilingual
+  - https://huggingface.co/CohereLabs/cohere-transcribe-2.0
+  - https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+  - https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+  - https://huggingface.co/black-forest-labs/flux-3-image-klein
+  - https://huggingface.co/BreezeBlue/Breeze-TTS-2
+  - https://huggingface.co/fishaudio/drama-3
+  - https://huggingface.co/ResembleAI/chatterbox-turbo
+  - https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+  - https://huggingface.co/MIT/ast-finetuned-audioset-10-10-0.4593
+  - https://huggingface.co/KittenML/kitten-asr-tiny
+  - https://huggingface.co/KittenML/kitten-tts-micro-0.8
+- Licencias referenciadas:
+  - https://opensource.org/license/mit
+  - https://opensource.org/license/bsd-3-clause
+  - https://www.apache.org/licenses/LICENSE-2.0

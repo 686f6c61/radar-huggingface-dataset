@@ -2,87 +2,100 @@
 
 ## Resumen
 
-Magibu Melez 304M es un modelo de generacion de texto de 304 millones de parametros desarrollado por el usuario alibayram y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo hibrido que combina capas del tipo Mamba (concretamente etiquetado como mamba-3) con componentes de atencion, una arquitectura que busca aunar la eficiencia lineal en contexto de los modelos de espacio de estados (SSM) con la capacidad expresiva de los transformers clasicos. El modelo esta orientado a generacion conversacional y declara soporte para turco e ingles.
+MagibuMelez 304M es un modelo de lenguaje de investigación entrenado desde cero sobre una arquitectura híbrida Mamba-3 / attention, publicado por alibayram en Hugging Face. Lo desarrolla el proyecto Magibu (Magibu AI Laboratuvarı) y está orientado principalmente al turco, con soporte secundario de inglés. El modelo tiene 304.379.316 parámetros y combina 15 capas Mamba-3 con 3 capas de atención global (capas 5, 11 y 17), lo que le permite mantener un estado recurrente de tamaño fijo y un KV cache restringido a solo 3 capas.
 
-El modelo es relevante por su caracter experimental: se trata de una implementacion hibrida de Mamba-3 en un tamano compacto (304M), lo que lo hace adecuado para experimentacion en entornos con recursos limitados y para estudiar el comportamiento de arquitecturas SSM hibridas frente a transformers puros. El repositorio tiene un tamano de 28,6 GB, lo que sugiere la presencia de multiples checkpoints o artefactos adicionales mas alla de los pesos en safetensors. El acceso esta restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
+Es relevante porque documenta, de forma transparente, una arquitectura híbrida estado-espacio/atención a escala compacta (304M) con métricas de bits por byte y de pérdida en chat por token, además de publicar el código de modelado (`MagibuMelezForCausalLM`) y de entrenamiento dentro del propio repositorio. El modelo se inicia como punto de partida sobre los trabajos de Mamba-3 y atención desarrollados a partir de Gemma 3 270M y utiliza el tokenizador Magibu4 (construido sobre el de Gemma 4) con 204.800 tokens.
 
-La informacion publica disponible es escasa: no se detallan en la model card los datos de entrenamiento, el numero de tokens, la composicion del dataset ni resultados de benchmarks. Esta ficha recoge unicamente los datos verificables a partir de los metadatos del repositorio y advierte explicitamente cuando un dato no esta disponible.
+No obstante, las muestras de generación incluidas en la model card muestran errores factuales y de repetición notables (por ejemplo, atribuye mal la capitalidad o responde de forma incoherente a preguntas conversacionales), lo que sitúa al modelo en el estadio de artefacto de investigación y no de producto listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba-3 (SSM) con componentes de atencion (custom_code) |
-| Parametros totales | 304.379.316 |
-| Parametros activos | no disponible (no es MoE segun los metadatos) |
+| Arquitectura | Híbrida Mamba-3 + attention global (MagibuMelezForCausalLM) |
+| Parametros totales | 304.379.316 (embedding: 157.286.400, con cabeza de salida atada) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan GGUF ni otras variantes) |
-| Idiomas soportados | Turco (tr), ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers, requiere custom_code) |
+| Tipos de cuantizacion | no disponible (el repo indica bfloat16 en el ejemplo de uso; existen artefactos ONNX) |
+| Idiomas soportados | tr, en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo se etiqueta como hibrido y mamba-3, lo que indica una arquitectura que combina bloques de espacio de estados (State Space Model, SSM) del tipo Mamba con capas de atencion. Los modelos Mamba procesan secuencias con coste lineal respecto a la longitud de contexto, a diferencia de la atencion cuadratica de los transformers, lo que en teoria permite ventanas de contexto mas largas con menor coste computacional. La etiqueta hybrid sugiere que no todas las capas son SSM puras, sino que se intercalan mecanismos de atencion para mejorar la capacidad de recuperacion de informacion exacta.
+La arquitectura consta de 18 capas: 15 capas Mamba-3 y 3 capas de atención global en las posiciones 5, 11 y 17. La dimensión oculta es 768 y la MLP es de 2.048 con activación GeLU con puerta. Cada capa Mamba-3 tiene 4 cabezas de tamaño 256, estado de 256 con regla trapezoidal y estado complejo rotacional, y suma 3.746.828 parámetros por capa. Cada capa de atención global tiene 4 query heads y 1 KV head de tamaño 256 con RoPE θ = 1M, y suma 1.966.592 parámetros por capa. El vocabulario es de 204.800 tokens (tokenizador Magibu4). En inferencia, las capas Mamba mantienen un estado de tamaño fijo (h: 4 × 256 × 256) y solo crece el KV cache de las 3 capas de atención global; el prefill de Mamba se hace con su forma paralela O(L²), y se admite batch con padding por la izquierda.
 
-El repositorio requiere custom_code, es decir, el modelo no funciona con una configuracion estandar de transformers sin cargar codigo especifico del autor. No se dispone de informacion publica sobre el numero de tokens de entrenamiento, la composicion del dataset, la posible fase de RLHF/DPO ni innovaciones adicionales como decodificacion especulativa. Todos estos datos deben considerarse no disponibles.
+El entrenamiento se realizó con pérdida de modelado de lenguaje estándar (siguiente token, cross-entropy), con el modelo completo entrenado conjuntamente: los embeddings usan SGD plano (norma de gradiente por fila ≤ 1) y el resto AdamW con calentamiento y decaimiento coseno. Después se aplicó un ajuste fino de chat/instrucciones con la misma pérdida, calculando el loss solo sobre las respuestas del modelo. El corpus total fue de 53.575.681 tokens, compuesto por bilge (47,5 %), hikaye (10,3 %), no_robots (6,4 %), tekrar (5,0 %, repetición de textos de preentrenamiento para mitigar el olvido), doktor (4,3 %), diyalog (3,5 %), sentetik_tr (1,1 %), hukuk (0,8 %), sentetik_en (0,6 %) e kimlik (0,2 %). El entrenamiento finalizó en el paso 1.635/1.635. El código de entrenamiento y de preparación de datos está incluido en el repositorio (`magibu_melez/`). No se documenta RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en turco e ingles, segun los tags del repositorio (conversational, text-generation).
-- Procesamiento de secuencias con arquitectura SSM hibrida, potencialmente eficiente en contextos largos (aunque la longitud de contexto no esta documentada).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues limitadas a turco e ingles segun los metadatos.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto en turco e inglés con plantilla de chat propia (`<|turn>user ... <turn|> <|turn>model ...`).
+- Conversación con plantilla de chat que, por defecto, inyecta un mensaje de sistema en turco al inicio del primer turno del usuario; se puede desactivar con `sistem_mesaji=False` o sustituir con `{"role": "system", ...}`.
+- Inferencia con estado recurrente de tamaño fijo en las capas Mamba y KV cache reducido a 3 capas de atención, lo que limita el coste de memoria frente a un transformer completo.
+- Soporte de batch con padding por la izquierda.
+- Ejecución mediante `trust_remote_code=True` en transformers 5.x (arquitectura no integrada aún en transformers).
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Experimentacion con arquitecturas SSM hibridas: el modelo sirve como banco de pruebas para investigadores que quieran comparar Mamba-3 hibrido frente a transformers de tamano similar en tareas de generacion, gracias a sus 304M de parametros y su coste de inferencia contenido.
-- Generacion de texto en turco para prototipos: adecuado para aplicaciones de generacion conversacional en turco en fase de prototipo, dado el soporte declarado de ese idioma y su tamano reducido.
-- Fine-tuning ligero en entornos academicos: con 304M de parametros, el modelo puede ajustarse con LoRA en una unica GPU consumer, lo que lo hace util para experimentos de adaptacion a dominios concretos.
-- Estudio de eficiencia de contexto largo: si la arquitectura Mamba-3 cumple su promesa de coste lineal, el modelo permite experimentar con secuencias largas en hardware modesto, aunque la longitud de contexto real no esta documentada.
-- Generacion aumentada por recuperacion (RAG) en prototipos: puede integrarse como generador en pipelines RAG de bajo coste para idiomas turco e ingles, siempre que se valide su calidad con evaluaciones propias.
-- Educacion y divulgacion: util como ejemplo didactico de implementacion hibrida Mamba-3 en transformers con custom_code, para quienes estudian arquitecturas alternativas a la atencion pura.
+- Investigación sobre arquitecturas híbridas estado-espacio/atención: sirve como base reproducible para medir el efecto de sustituir capas de atención por bloques Mamba-3 a escala 304M, aprovechando los datos de bits/byte y pérdida de chat ya publicados.
+- Experimento de coste de memoria: al mantener un estado fijo en Mamba y solo 3 capas de KV cache, permite estudiar el ahorro de memoria en secuencias largas y compararlo con un transformer convencional del mismo tamaño.
+- Evaluación de tokenizadores con vocabulario grande para turco: el tokenizador Magibu4 (204.800 tokens) permite comparar la eficiencia de codificación de textos turcos frente a tokenizadores de 32K-64K.
+- Prototipado académico de asistentes conversacionales en turco, con la plantilla de chat y el mensaje de sistema integrados, siempre con supervisión humana dada la tasa de error observada en las muestras.
+- Experimentación con ajuste fino supervisado (SFT) sobre una base pequeña y económica de entrenar (304M parámetros y ~53,6M tokens de corpus), útil para estudiar recetas de datos en turco y el efecto de mezclar dominios (bilge, hikaye, doktor, hukuk).
+- Benchmark de inferencia y despliegue: el repo incluye artefactos ONNX y safetensors, lo que facilita probar pipelines de exportación y medir latencia en distintos backends.
+- Reproducción de la receta de entrenamiento completa: el código de modelado y de entrenamiento está en el repositorio, lo que permite replicar el pipeline de entrenamiento conjunto con SGD de embeddings + AdamW del resto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Reporta en su lugar métricas de bits/byte sobre conjuntos no vistos (100 muestras por conjunto; menor es mejor) y pérdida por token de respuesta en chat:
+
+| Conjunto | Inicio | Este modelo (paso 1.635) |
+|---|---|---|
+| tr_vikipedi (bits/byte) | 0.755 | 0.800 |
+| tr_tatoeba (bits/byte) | 1.222 | 1.220 |
+| tr_haber (bits/byte) | 1.142 | 1.188 |
+| en_vikipedi (bits/byte) | 0.975 | 1.021 |
+| sohbet_nll | 2.755 | 2.752 |
+| sohbet_tr_nll | 2.848 | 2.493 |
+| sohbet_sentetik_nll | 2.764 | 2.538 |
+| sohbet_kimlik_nll | 2.011 | 2.125 |
+
+Los datos muestran una mejora clara en la pérdida de chat en turco (de 2.848 a 2.493 en sohbet_tr_nll) y un empeoramiento en bits/byte sobre Wikipedia turca e inglesa respecto al punto de partida, lo que sugiere un desplazamiento de capacitación hacia el dominio conversacional. No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 0,6 GB solo para pesos (304M x 2 bytes), mas overhead de activaciones y del codigo custom; en la practica, entre 1 y 2 GB.
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 0,3-0,4 GB para pesos; en 4 bits, unos 0,15-0,2 GB (estimaciones teoricas, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; tambien cabe en GPUs de gama baja e incluso en CPU para inferencia lenta.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU con 4 GB o mas de VRAM.
-- Opciones de despliegue: transformers con custom_code (requerido); vLLM, llama.cpp, Ollama y TGI no estan confirmados como soportados, dado que el modelo depende de codigo personalizado y no se publican variantes GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: con 304,4M de parámetros, en bfloat16 los pesos ocupan aproximadamente 0,61 GB, más el estado fijo de Mamba (4 × 256 × 256 por capa) y el KV cache de solo 3 capas de atención; el coste total es del orden de pocos gigabytes, muy por debajo de un transformer equivalente con KV cache en todas las capas.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en una RTX 3060 de 12 GB, RTX 4090 o incluso GPUs con 6-8 GB en cuantizaciones de menor precisión. Para lotes grandes o secuencias muy largas se recomiendan A10/A100/H100, aunque no es imprescindible.
+- Cabe en consumer GPU: sí, previsiblemente en la mayoría de tarjetas con 8 GB o más en bf16.
+- Opciones de despliegue: transformers 5.x con `trust_remote_code=True` (vía oficial documentada), además de artefactos ONNX presentes en el repositorio. No se documenta vLLM, llama.cpp ni Ollama; al no estar la arquitectura integrada en transformers, el soporte en backends de alto rendimiento es limitado.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Magibu Melez 304M | 304M | no disponible | Hibrida Mamba-3 | Apache 2.0 | Gated en HF |
-| Mamba-2.8B (state-spaces) | 2.8B | 2048 (entrenamiento) | Mamba puro | Apache 2.0 | Publico en HF |
-| Falcon-Mamba-7B | 7B | 2048 (entrenamiento) | Mamba puro | Apache 2.0 | Publico en HF |
-| TinyLlama-1.1B | 1.1B | 2048 | Transformer | Apache 2.0 | Publico en HF |
+| Modelo | Parametros | Arquitectura | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| MagibuMelez 304M | 304.379.316 | Híbrida Mamba-3 + 3 capas attention global | no disponible | tr, en | apache-2.0 | HF (transformers con trust_remote_code, ONNX) |
+| Gemma 3 270M | no disponible en la fuente | Transformer denso | no disponible | multilingüe (según fuente) | no disponible en la fuente | HF, integrado en transformers |
+| Mamba-3 (modelos de referencia) | no disponible | Mamba-3 puro | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa es orientativa: Magibu Melez 304M es mucho mas pequeno que las alternativas Mamba publicas y no dispone de benchmarks que permitan comparar calidad. Su interes radica en ser una implementacion hibrida Mamba-3 de bajo coste, no en competir en rendimiento con modelos mayores.
+La comparación más directa es con Gemma 3 270M, del que el propio autor indica que partió su trabajo, y con implementaciones puras de Mamba-3; no se dispone de datos de parámetros, contexto ni rendimiento de esas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay datos publicados de MMLU, HumanEval, GSM8K ni evaluaciones conversacionales, por lo que la calidad real del modelo es desconocida.
-- Riesgo de alucinacion elevado: al ser un modelo de 304M sin documentacion de entrenamiento, es probable que genere contenido inventado con frecuencia, especialmente en tareas de conocimiento factual.
-- Sesgos desconocidos: no se documenta la composicion del dataset ni procesos de alineacion, por lo que no se pueden evaluar sesgos de genero, etnia o idioma.
-- Cobertura idiomatica limitada: solo turco e ingles declarados; el rendimiento en castellano no esta garantizado.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que anade friccion para su uso en produccion o en pipelines automatizados.
-- Dependencia de custom_code: la carga del modelo exige codigo personalizado del autor, lo que puede romper la compatibilidad con versiones futuras de transformers y complica el despliegue en servidores de inferencia estandar.
-- Licencia Apache 2.0: permite uso comercial, pero al no haber evaluacion de calidad ni garantias del autor, su uso en produccion conlleva riesgo tecnico y reputacional.
-- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo sin validacion empirica previa.
+- Las muestras de generación en la model card muestran errores factuales graves (por ejemplo, afirmaciones incorrectas sobre capitales y población de Estambul) y bucles de repetición en inglés ("The capital of the country is Lyon…").
+- El modelo exhibe deriva en identidad: en las respuestas sobre quién es, repite "Magibu AI Lab" en cadenas incoherentes, lo que apunta a un ajuste de identidad débil.
+- Riesgo alto de alucinación y de respuestas incoherentes en preguntas abiertas; no debe usarse sin verificación humana en contextos de producción.
+- Cobertura idiomática limitada a turco e inglés; el rendimiento en inglés es peor según los bits/byte (1.021 frente a 0.975 del punto de partida).
+- La arquitectura no está integrada en transformers: requiere `trust_remote_code=True`, lo que implica ejecutar código Python del repositorio y un riesgo de seguridad en entornos no confiables.
+- No hay soporte documentado de tool calling, agentes ni razonamiento multi-paso, por lo que no es adecuado para pipelines de automatización complejos.
+- El tamaño del repositorio es de 29,3 GB, muy superior a lo esperado para 304M de parámetros, presumiblemente por artefactos ONNX y código adicional; hay que prever el espacio de descarga.
+- Licencia Apache 2.0: permite uso comercial, pero al tratarse de un modelo de investigación con calidad de generación deficiente, el uso comercial no está recomendado por razones de fiabilidad más que por restricciones legales.
+- El ajuste fino de chat se hizo solo sobre respuestas del modelo y con un corpus de ~53,6M tokens, muy pequeño, lo que limita el conocimiento del mundo y la generalización.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/alibayram/magibu-melez-304m
-- Repositorio de Mamba (referencia arquitectonica): https://github.com/state-spaces/mamba
-- Paper de Mamba: https://arxiv.org/abs/2312.00752
-- Paper de Mamba-2: https://arxiv.org/abs/2405.21060
+- Modelo en Hugging Face: https://huggingface.co/alibayram/magibu-melez-304m
+- Gemma 3 270M (punto de partida citado): https://huggingface.co/google/gemma-3-270m
+- Gemma 4 31B (origen del tokenizador y de la plantilla de chat): https://huggingface.co/google/gemma-4-31B
+- Plantilla de chat de Gemma 4: https://huggingface.co/google/gemma-4-31B-it/blob/main/chat_template.jinja

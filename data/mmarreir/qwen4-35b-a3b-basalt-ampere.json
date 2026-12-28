@@ -36,8 +36,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "mmarreir/Qwen4-35B-A3B-UD-Q4_K_XL-Basalt-Ampere",
+  "renamed_at": "2026-12-28T11:29:56.620Z",
   "benchmarks": [],
   "sources": []
 }

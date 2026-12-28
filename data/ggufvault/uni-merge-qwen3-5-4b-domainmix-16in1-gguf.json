@@ -5,7 +5,7 @@
   "author": "ggufvault",
   "url": "https://huggingface.co/ggufvault/Uni-Merge-Qwen3.5-4B-DomainMix-16in1-GGUF",
   "created_at": "2026-12-27T12:09:38.000Z",
-  "updated_at": "2026-12-27T12:18:44.000Z",
+  "updated_at": "2026-12-27T12:23:45.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

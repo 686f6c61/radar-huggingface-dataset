@@ -1,101 +1,98 @@
 # Xylolabs/Muse-Glimmer-1.5-30B-Mobilint-ARIES
 
 ## Resumen
+Muse-Glimmer-1.5-30B-Mobilint-ARIES es una compilaci\u00f3n cuantizada en formato `.mxqpack` del modelo de texto `meta-models/Muse-Glimmer-1.5-30B`, empaquetada por Xylolabs para ejecutarse en la NPU Mobilint ARIES (MLA100). El modelo base tiene 30.000 millones de par\u00e1metros y resuelve generaci\u00f3n de texto con un modo de razonamiento previo a la respuesta ("piensa antes de contestar"), pero esta variante solo conserva la parte de texto: no procesa im\u00e1genes.
 
-Muse-Glimmer-1.5-30B-Mobilint-ARIES es una compilacion cuantizada en formato `.mxqpack` del modelo de texto `meta-models/Muse-Glimmer-1.5-30B`, preparada por Xylolabs para ejecutarse sobre el acelerador NPU Mobilint ARIES (MLA100). Incluye pesos de 4 y 6 bits con activaciones de 16 bits y conserva unicamente la parte de texto del modelo base: no procesa imagenes. El paquete ocupa 18,39 GB en disco y requiere 14,57 GiB de DRAM en la NPU.
+La relevancia de esta ficha radica en que el artefacto est\u00e1 pensado para hardware de inferencia no convencional (NPUs ARIES de Mobilint) con calificaci\u00f3n mixta de 4 y 6 bits en pesos y activaciones de 16 bits, lo que reduce el consumo a unos 25,1 W en decodificaci\u00f3n. La distribuci\u00f3n round-trip es escasa: el repositorio tiene 18,4 GB y 0 descargas en el momento de la consulta, y no se publican datos sobre arquitectura interna, longitud de contexto ni idiomas soportados.
 
-El modelo base se ha publicado en el repositorio `meta-models/Muse-Glimmer-1.5-30B` (revision `4bc2b4050e`) y esta, segun la tarjeta, bajo Apache 2.0 con una politica de uso adicional. La relevancia de esta version es que permite ejecutar un modelo de 30B en un unico NPU ARIES con un consumo medido de 25,1 W durante la decodificacion, lo que interesa a quienes despliegan inferencia en hardware dedicado de bajo consumo en lugar de GPUs de datacenter.
+La licencia es Apache 2.0, heredando la pol\u00edtica de uso del modelo original, lo que la hace apta para uso comercial siempre que se respete dicha pol\u00edtica.
 
-La tarjeta declara que el modelo "piensa antes de responder" (modo de razonamiento con etiquetas think) y que la lectura del prompt se hace token a token, por lo que los prompts largos tienen latencia alta: el primer token tarda 32,2 s y la decodificacion alcanza 3,73 tok/s para 128 tokens generados tras un prompt de 128 tokens. La arquitectura subyacente, el numero de parametros totales y activos, la longitud de contexto y las cuantizaciones soportadas mas alla de las incluidas en este paquete no aparecen en la informacion disponible.
+## Especificaciones t\u00e9cnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Par\u00e1metro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de 30B; el paquete es una cuantizacion para NPU) |
-| Parametros totales | 30B (según nombre y modelo base `Muse-Glimmer-1.5-30B`) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | pesos de 4 y 6 bits con activaciones de 16 bits (W4/W6 A16 O16, `global8`), en formato `.mxqpack` |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0, con la politica de uso (`USAGE_POLICY.md`) del modelo original |
-| Formato de pesos | `.mxqpack` (weights 4/6-bit, activaciones 16-bit); archivo `muse_glimmer15_30b_w4w6a16o16_global8.mxqpack` de 18,39 GB |
+| Arquitectura | Transformer (decoder-only, no detallada en la informaci\u00f3n disponible) |
+| Par\u00e1metros totales | 30.000 millones (seg\u00fan nombre del modelo base) |
+| Par\u00e1metros activos | No aplica / no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizaci\u00f3n | Pesos 4-bit y 6-bit, activaciones 16-bit (W4W6A16) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (con pol\u00edtica de uso del modelo original) |
+| Formato de pesos | `.mxqpack` (formato propietario de Mobilint; no es safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
+La informaci\u00f3n proporcionada no detalla la arquitectura interna (tipo de atenci\u00f3n, normalizaci\u00f3n, n\u00famero de capas o dimensiones) ni los datos de entrenamiento del modelo base `meta-models/Muse-Glimmer-1.5-30B`. Se sabe que se trata de un modelo de generaci\u00f3n de texto de 30B par\u00e1metros con un modo de razonamiento previo a la respuesta, y que esta variante cuantizada conserva \u00fanicamente la torre de texto, descartando la capacidad de visi\u00f3n del modelo original.
 
-La informacion disponible no detalla la arquitectura del modelo base (tipo de transformer, atencion, numero de capas o cabezas), ni los datos de entrenamiento (tokens, composicion del dataset, uso de RLHF o DPO). El nombre indica un modelo de 30B y la tarjeta menciona un "FP32 original" contra el que se calcula la divergencia KL, lo que confirma que existe una version sin cuantizar del modelo.
-
-Lo especifico de esta publicacion es el proceso de empaquetado y cuantizacion: pesos en 4 y 6 bits con activaciones en 16 bits, agrupacion `global8`, empaquetados por Jiyong Youn (Xylolabs Inc.) para el NPU Mobilint ARIES (MLA100). La tarjeta reporta una divergencia KL respecto al original FP32 de 0,0441 en WikiText-2 y 0,0497 en conversacion (evaluada sobre 256 tokens), y una precision Top-1 de 93,4% y 89,1% respectivamente.
+El empaquetado `.mxqpack` aplica cuantizaci\u00f3n de pesos mixta (4 y 6 bits) con activaciones en 16 bits y un esquema de grupo "global8". El script de referencia (`tensix-bfp-gptq`) sugiere una pipeline de cuantizaci\u00f3n post-entrenamiento tipo GPTQ/BFP orientada a NPU. El modelo "piensa antes de responder", por lo que su inferencia incluye una fase de razonamiento interna (etiquetas think en el modelo original). No se ha publicado informaci\u00f3n sobre RLHF, DPO ni composici\u00f3n del dataset de entrenamiento en la informaci\u00f3n disponible.
 
 ## Capacidades
-
-- Generacion de texto en modo conversacional (`--chat` en `aries-rt`).
-- Razonamiento previo a la respuesta: la tarjeta indica que el modelo piensa antes de contestar (etiquetas think), lo que alarga la latencia.
-- Procesamiento solo de texto: "It holds the text part only and takes no pictures", es decir, no hay vision.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes multi-paso: no documentado en el paquete; la tarjeta si ofrece un prompt de arranque para agentes de programacion que lo ejecuten.
-- Capacidades multilingues: no disponibles (los idiomas del modelo no se indican).
-- Capacidad especial: ejecucion en NPU dedicada con perfil de consumo bajo (25,1 W en decodificacion).
+- Generaci\u00f3n de texto con fase de razonamiento previo a la respuesta (modo "pensar antes de contestar").
+- Razonamiento multi-paso (inferido del modo de razonamiento; sin datos de benchmark que lo confirmen).
+- Generaci\u00f3n de c\u00f3digo: no confirmado expl\u00edcitamente en la informaci\u00f3n disponible.
+- Visi\u00f3n: no soportada (la variante contiene \u00faltamente la parte de texto; "no toma im\u00e1genes").
+- Tool calling / function calling: no disponible en la informaci\u00f3n.
+- Soporte de agentes: s\u00ed en la pr\u00e1ctica del flujo de quickstart (se propone un agente que lanza `aries-open-runtime`), pero no como capacidad del modelo en s\u00ed.
+- Multiling\u00fce: no disponible (los idiomas no est\u00e1n listados).
+- Ejecuci\u00f3n orientada a NPU Mobilint ARIES MLA100 mediante `aries-rt` (v0.4.1 o superior) y `aries-open-driver`.
 
 ## Casos de uso
-
-- Despliegue de un modelo de 30B en hardware de bajo consumo: un unico NPU ARIES con 14,57 GiB de DRAM y 25,1 W durante la decodificacion permite ofrecer generacion de texto en entornos donde una GPU de datacenter no es viable por potencia o coste.
-- Asistencia conversacional en local: el paquete `muse_glimmer15_30b_w4w6a16o16_global8.mxqpack` se ejecuta con `aries-rt --chat`, apto para asistentes internos que no salen de la red del cliente.
-- Analisis de textos de hasta 128 tokens con baja latencia de generacion: los 3,73 tok/s y 32,2 s al primer token son adecuados para respuestas cortas y no para interaccion en tiempo real con prompts extensos.
-- Evaluacion de calidad de cuantizacion: las metricas KL (0,0441 / 0,0497) y Top-1 (93,4% / 89,1%) permiten a investigadores medir la perdida del paquete frente al FP32 en sus propios corpus comparando con `accuracy-by-size.csv`.
-- Pipelines con requisitos de trazabilidad de licencia: Apache 2.0 con politica de uso adjunta facilita revisiones legales en proyectos que exijan licencias permisivas.
-- Prototipos con agentes de programacion: la tarjeta propone un prompt para que un coding agent ejecute el modelo con `aries-open-runtime`, util en entornos de CI o laboratorio para tareas de generacion de texto por lotes.
-- Escenarios con restricciones de consumo energetico (edge, vehículo, robotica de bajo presupuesto termico): 25,1 W medidos en decode acotan el diseño de la fuente de alimentacion y la refrigeracion.
+- Inferencia sobre NPU ARIES: el pack est\u00e1 pensado para desplegar un LLM de 30B en una NPU MLA100 con 14,57 GiB de DRAM y 25,1 W en decodificaci\u00f3n, ideal para entornos con restricciones de consumo el\u00e9ctrico.
+- Asistente de razonamiento offline: el modo de "pensar antes de contestar" permite resolver preguntas de varios pasos en entornos sin GPU, siempre que la latencia de 32,2 s al primer token sea aceptable.
+- Evaluaci\u00f3n de cuantizaci\u00f3n W4W6A16: el repositorio incluye m\u00e9tricas KL frente al original FP32 (0,0441 en WikiText-2 y 0,0497 en chat) \u00fatiles para validar pipelines de cuantizaci\u00f3n en NPUs.
+- Automatizaci\u00f3n de agentes de codificaci\u00f3n: el prompt de quickstart permite que un agente descargue el modelo y lo ejecute con `aries-rt`, encajando en flujos de CI con hardware NPU.
+- Chat interactivo de baja concurrencia: con un throughput sostenido de 3,73 tok/s en decodificaci\u00f3n y 128 tokens de salida, sirve para prototipos de chat en local en una NPU dedicada.
+- Plataformas edge o embebidas con presupuesto t\u00e9rmico: el consumo de 25,1 W lo hace apto para cajas compactas y despliegues en industria sin refrigeraci\u00f3n activa agresiva.
 
 ## Benchmarks y rendimiento
+Se han publicado m\u00e9tricas de cuantizaci\u00f3n y velocidad, pero no benchmarks est\u00e1ndar (MMLU, HumanEval, GSM8K).
 
-| Metrica | WikiText-2 | chat |
-|---|---|---|
-| KL frente a FP32 (256 tokens, menor es mejor) | 0,0441 | 0,0497 |
-| Top-1 | 93,4% | 89,1% |
-| Decode (128 tokens tras prompt de 128) | 3,73 tok/s | 3,73 tok/s |
-| Primer token | 32,2 s | 32,2 s |
-| Potencia en decode | 25,1 W | 25,1 W |
-| Tamano del paquete | 18,39 GB | 14,57 GiB de DRAM en NPU |
+| M\u00e9trica | Valor |
+|---|---|
+| Archivo | `muse_glimmer15_30b_w4w6a16o16_global8.mxqpack` |
+| Tama\u00f1o en disco | 18,39 GB |
+| DRAM de NPU | 14,57 GiB |
+| KL divergencia WikiText-2 / chat | 0,0441 / 0,0497 (sobre 256 tokens, frente a FP32) |
+| Top-1 WikiText-2 / chat | 93,4% / 89,1% |
+| Velocidad de decodificaci\u00f3n | 3,73 tok/s (128 tokens generados tras prompt de 128 tokens) |
+| Tiempo al primer token | 32,2 s |
+| Consumo en decodificaci\u00f3n | 25,1 W |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores provienen de la tabla de "Accuracy and speed" de la tarjeta y de los archivos `BENCHMARKS.md`, `accuracy-by-size.csv` y `MANIFEST`.
+Nota: el prompt se procesa token a token, por lo que prompts largos encarecen la latencia de prefill.
 
 ## Requisitos de hardware
-
-- NPU objetivo: Mobilint ARIES (MLA100). La inferencia en GPU (CUDA, ROCm, Metal) o CPU llama.cpp no aparece documentada.
-- Memoria: 14,57 GiB de DRAM en la NPU para el paquete `global8`; 18,39 GB en disco.
-- Controlador y runtime: `aries-open-driver` y `aries-open-runtime` `v0.4.1` o superior (`aries-rt`).
-- Despliegue: descarga con `hf download` y ejecucion con `aries-rt pack-llm ... --chat --prompt ... --max-tokens 512`.
-- Latencia y rendimiento medidos: 3,73 tok/s de decodificacion y 32,2 s al primer token para 128 tokens de prompt y 128 generados; el prompt se procesa token a token, por lo que los prompts largos son lentos.
-- Consumo: 25,1 W unicamente durante la decodificacion.
-- No hay datos sobre si el modelo cabe en GPUs de consumo (RTX 4090, etc.) ni sobre soporte en vLLM, TGI, llama.cpp u Ollama.
+- NPU objetivo: Mobilint ARIES (MLA100), con 14,57 GiB de DRAM de NPU para el paquete W4W6A16.
+- No cabe en GPU de consumo: el formato `.mxqpack` no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Despliegue \u00fanicamente mediante `aries-rt` (v0.4.1+) y `aries-open-driver`, en el runtime oficial de Xylolabs.
+- Requisito de descarga: 18,4 GB de almacenamiento local.
+- Rendimiento esperado en MLA100: 3,73 tok/s de decodificaci\u00f3n, 32,2 s hasta el primer token despu\u00e9s de un prompt de 128 tokens y 25,1 W en decodificaci\u00f3n.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Par\u00e1metros | Contexto | Licencia | Hardware objetivo | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Mobilint-ARIES (esta ficha) | 30B (pesos 4/6-bit) | no disponible | KL 0,0441/0,0497; Top-1 93,4%/89,1%; 3,73 tok/s | Apache 2.0 + politica de uso | Hugging Face, solo NPU ARIES |
-| meta-models/Muse-Glimmer-1.5-30B (base) | 30B | no disponible | referencia FP32 | Apache 2.0 + politica de uso | Hugging Face |
-| Alternativas de 30B en cuantizacion para GPU/CPU | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Muse-Glimmer-1.5-30B-Mobilint-ARIES | 30B (W4W6A16) | No disponible | Apache 2.0 | NPU Mobilint ARIES (MLA100) | 0 descargas, 0 likes |
+| meta-models/Muse-Glimmer-1.5-30B (base) | 30B | No disponible | Apache 2.0 (pol\u00edtica de uso) | GPU/NPU gen\u00e9rica | Repositorio original en Hugging Face |
+| Alternativas de 30B cuantizadas (p. ej. familia Llama/Qwen) | No disponible en esta b\u00fasqueda | No disponible | Var\u00eda | GPU (GGUF, AWQ, GPTQ) | P\u00fablicas en Hugging Face |
 
-No se dispone de datos de modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a la relacion entre este paquete y su modelo base.
+No se dispone de datos en la informaci\u00f3n entregada para comparar rendimiento num\u00e9rico con modelos de la misma categor\u00eda.
 
 ## Limitaciones y advertencias
-
-- Solo texto: el paquete no procesa imagenes, a diferencia de lo que pudiera ofrecer el modelo base original.
-- Latencia alta: 32,2 s al primer token y 3,73 tok/s de decodificacion; el prompt se lee token a token, de modo que prompts largos penalizan gravemente el tiempo de respuesta.
-- Modo de razonamiento (etiquetas think): el modelo piensa antes de responder, lo que incrementa el coste en tokens generados y la latencia efectiva.
-- Divergencia de cuantizacion: la KL de 0,0441/0,0497 y la caida de Top-1 a 89,1% en chat implican pequeñas degradaciones frente al FP32, medibles sobre 256 tokens.
-- Sin datos de sesgos, idiomas, ventana de contexto ni alucinacion; no hay informacion para evaluar su comportamiento en produccion en esos aspectos.
-- Licencia: Apache 2.0 con la politica de uso del modelo original (`USAGE_POLICY.md`); conviene revisar esa politica antes de uso comercial, aunque no se especifican restricciones concretas en la informacion disponible.
-- Dependencia de hardware y software: requiere NPU Mobilint ARIES, `aries-open-driver` y `aries-open-runtime` v0.4.1 o superior; no hay soporte documentado en ecosistemas GPU o de CPU estandar.
-- Marca y soporte: proyecto comunitario independiente de Xylolabs, no afiliado ni patrocinado por Mobilint, Inc.; Mobilint y ARIES son marcas de Mobilint, Inc.
-- Popularidad nula en el momento de redaccion (0 descargas, 0 likes) y sin documentacion sobre el modelo base (arquitectura, entrenamiento, contexto).
+- El artefacto solo contiene la parte de texto: no admite entrada de im\u00e1genes, a diferencia del modelo base.
+- El formato `.mxqpack` est\u00e1 atado a la NPU ARIES y al runtime de Mobilint; no es portable a GPU sin recuantizar.
+- La latencia de prefill (token a token) puede ser prohibitiva en prompts largos; no se informa la longitud de contexto soportada.
+- Los idiomas soportados no est\u00e1n listados, por lo que el multiling\u00fce no puede garantizarse.
+- La cuantizaci\u00f3n W4W6A16 introduce una p\u00e9rdida medible: KL de 0,0441 en WikiText-2 y Top-1 del 89,1% en chat frente al original FP32.
+- Riesgo de alucinaci\u00f3n no evaluado en la informaci\u00f3n proporcionada; el modo de razonamiento previo no elimina este riesgo.
+- Licencia Apache 2.0 pero con la pol\u00edtica de uso del modelo original: revisar `USAGE_POLICY.md` antes de uso comercial.
+- Proyecto comunitario independiente; no hay afiliaci\u00f3n ni respaldo de Mobilint, Inc. "Mobilint" y "ARIES" son marcas de Mobilint.
+- Repositorio sin tracci\u00f3n (0 descargas, 0 likes) y con fecha de creaci\u00f3n reciente: sin validaci\u00f3n p\u00fablica de terceros.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-Mobilint-ARIES
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B/tree/4bc2b4050e6e7ea0d989131dbe55d7eb5b1a72aa
-- Driver abierto de ARIES: https://github.com/XylolabsInc/aries-open-driver
-- Runtime abierto de ARIES: https://github.com/XylolabsInc/aries-open-runtime
-- Repositorio de cuantizacion (Tensix BFP GPTQ): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Gu\u00eda del Model Zoo: https://modelzoo.xylolabs.com/m/muse-glimmer-1.5-30b-mobilint-aries/
+- Repositorio aries-open-suite: https://github.com/XylolabsInc/aries-open-suite
+- Runtime aries-open-runtime: https://github.com/XylolabsInc/aries-open-runtime
+- Driver aries-open-driver: https://github.com/XylolabsInc/aries-open-driver
+- Repositorio de cuantizaci\u00f3n tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Archivos de referencia en el repo: `BENCHMARKS.md`, `accuracy-by-size.csv`, `MANIFEST`, `LICENSE`, `USAGE_POLICY.md`, `NOTICE`

@@ -2,94 +2,100 @@
 
 ## Resumen
 
-HWcontrol2.0 no es un modelo de inteligencia artificial, sino una aplicación de escritorio multiplataforma para la monitorización y el control de hardware de PC. El repositorio de Hugging Face `lordkeremello45/Hwcontrol2.0` actúa como punto de distribución del proyecto, que está desarrollado por el usuario lordkeremello45 y se publica bajo licencia GPL-3.0. La aplicación cubre Windows 10/11, Linux y macOS 14+ en Apple Silicon, y su arquitectura combina un panel Flutter/Dart con un puente local en Go autenticado que ejecuta los recolectores de telemetría y los adaptadores de control por plataforma.
+El repositorio `lordkeremello45/Hwcontrol2.0` alojado en Hugging Face no contiene un modelo de inteligencia artificial, sino la model card de HWcontrol2.0, una aplicación de escritorio para monitorización y control del hardware de un PC. La ficha se publica bajo la etiqueta `region:us`, con licencia GPL-3.0, cero descargas y cero likes en el momento de la consulta, y sin idiomas declarados ni pipeline asociado.
 
-El proyecto se centra en reportar temperaturas de CPU y GPU, uso de memoria y almacenamiento, velocidades de ventilador y otros sensores cuando el sistema operativo y los drivers los exponen, además de ofrecer controles de ventilador y rendimiento con salvaguardas de seguridad en dispositivos compatibles. Incluye componentes opcionales de IA local (análisis con Gemma) y de audio (síntesis de voz Piper y un estudio de control de audio), aunque el núcleo de monitorización no depende de ellos. El proyecto se encuentra en fase Beta y la cobertura de hardware varía según dispositivo, driver, sistema operativo y permisos disponibles.
+HWcontrol2.0 se presenta como una utilidad multiplataforma para Windows 10/11, Linux y macOS 14+ sobre Apple Silicon. Recoge telemetría de CPU, GPU, memoria, almacenamiento y ventiladores cuando el sistema operativo y los controladores la exponen, y ofrece controles de ventilación y rendimiento con puertas de seguridad en los dispositivos compatibles. El autor advierte explícitamente de que no es un producto de automatización industrial ni un protocolo de control de flujo serie.
 
-La relevancia de esta ficha radica en aclarar que el artefacto alojado en Hugging Face no contiene pesos ni parámetros de un modelo de lenguaje, por lo que las secciones habituales de arquitectura, benchmarks y requisitos de inferencia no aplican y se marcan como no disponibles.
+La relevancia de esta entrada para el blog es, por tanto, documental: existe un componente opcional de análisis con Gemma ejecutado en local y un componente de texto a voz Piper, pero el núcleo de la aplicación no depende de ningún modelo. La ficha describe la entrada tal como está publicada y deja constancia de que no hay artefactos de pesos ni parámetros técnicos de un modelo que evaluar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: aplicación de escritorio (Flutter/Dart + puente Go + helpers nativos C++/CMake) |
-| Parametros totales | No disponible (no es un modelo de IA) |
+| Arquitectura | No aplica: el repositorio describe una aplicacion de escritorio (Flutter/Dart + puente Go en localhost + adaptadores de plataforma), no una arquitectura de modelo |
+| Parametros totales | No disponible |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | No disponibles |
 | Licencia | GPL-3.0 |
-| Formato de pesos | No disponible (el repositorio distribuye código y paquetes de aplicación, no pesos) |
+| Formato de pesos | No disponible (el repositorio no publica pesos de modelo; la model card remite a paquetes de release para Windows, Linux y macOS) |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado. La arquitectura del proyecto es una aplicación de escritorio con una ruta de ejecución verificada: GUI de escritorio en Flutter/Dart, puente local en Go autenticado sobre localhost, y recolectores de telemetría y adaptadores de control específicos de plataforma implementados en Go. Los componentes de IA y audio en C++/CMake se ejecutan como helpers nativos separados y no forman parte del motor actual de control de hardware.
+No hay información sobre arquitectura de red neuronal, datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO. La model card describe la arquitectura del software: una interfaz de escritorio en Flutter/Dart que se comunica mediante un puente Go autenticado en localhost, con colectores de telemetría y adaptadores de control específicos de plataforma. Los componentes de IA y audio en C++/CMake se ejecutan como ayudantes nativos independientes y, según el autor, no constituyen el motor actual de control de hardware.
 
-No existe información sobre datos de entrenamiento, número de tokens, composición del dataset ni técnicas de ajuste como RLHF o DPO, ya que el artefacto no es un modelo de lenguaje. Entre las innovaciones técnicas del proyecto destacan la comunicación segura en loopback entre el panel y el puente, la matriz de capacidades de hardware, la detección de anomalías con estados de salud a prueba de fallos, y la validación SHA-256 de las actualizaciones descargadas desde GitHub Releases.
+Los únicos elementos de IA mencionados son integraciones opcionales: un análisis local con Gemma de carácter consultivo y una integración de síntesis de voz Piper sin conexión, cuyo tiempo de ejecución y modelo se suministran por separado. La aplicación núcleo no requiere que el modelo esté instalado. No se detalla el tamaño, la versión concreta ni la cuantización de Gemma empleada.
 
 ## Capacidades
 
-- Telemetría de CPU, memoria, SSD/HDD/NVMe, GPU y ventiladores cuando el sistema operativo o el driver los exponen.
-- Uso por volumen de almacenamiento, capacidad libre y rendimiento de lectura/escritura; el estado de salud del dispositivo solo se reporta si existe una fuente de salud fiable específica de la plataforma.
-- Historial de temperaturas y alertas configurables de temperatura.
-- Comandos de control de hardware para plataformas y dispositivos compatibles.
-- Presets de aplicación Performance / Balanced / Quiet, con adaptadores separados de perfil de energía para Windows 11 y Linux (validación en tiempo de ejecución pendiente).
+- Monitorización de telefonía de CPU, memoria, SSD/HDD/NVMe, GPU y ventiladores cuando el sistema operativo y el controlador los exponen.
+- Uso por volumen de almacenamiento, capacidad libre y caudal de lectura/escritura; el estado de salud del dispositivo solo se informa cuando existe una fuente fiable específica de la plataforma.
+- Historial de temperaturas y alertas de temperatura configurables.
+- Comandos de control de hardware en plataformas y dispositivos compatibles.
+- Preajustes de rendimiento, equilibrado y silencioso, además de adaptadores de perfil de energía para Windows 11 y Linux con validación en ejecución pendiente.
 - Modo juego (Game Mode).
-- Editor de curvas de ventilador inteligentes normalizadas por seguridad, con suelo de refrigeración distinto de cero, anulación de emergencia térmica y control automático condicionado a las capacidades detectadas.
-- Inventario de ventiladores por canal, objetivos manuales independientes, perfiles locales de ventilador y selección de CPU/GPU/sensor más caliente donde la plataforma exponga canales PWM validados.
-- Telemetría opcional de refrigeración líquida en modo solo lectura mediante la CLI externa `liquidctl` (temperatura de refrigerante, RPM de bomba y ventilador, flujo y nivel solo si se reportan explícitamente).
+- Editor de curvas de ventilador con normalización de seguridad, suelo de refrigeración distinto de cero, anulación térmica de emergencia y control automático condicionado a las capacidades detectadas.
+- Inventario de ventiladores por canal, objetivos manuales independientes y perfiles locales de ventilador.
+- Telemetría opcional de refrigeración líquida en modo de solo lectura mediante la herramienta externa `liquidctl`.
 - Reglas locales de automatización por temperatura.
 - Microbenchmark acotado solo de CPU.
-- Panel de capacidad de batería y estado de carga en modo solo lectura (validación de hardware pendiente).
-- Indicador de condición térmica saludable de CPU/GPU (no es una estimación de desgaste del silicio ni de vida restante).
-- Análisis local opcional con Gemma, solo como recomendación y no requerido para la monitorización principal.
-- Integración opcional de texto a voz offline con Piper (runtime y modelo se suministran por separado).
-- Estudio de control de audio y pantalla offline de práctica de puntería (no integrada en juegos).
-- Contrato local de metadatos y capacidades de extensiones.
-- Perfiles de usuario locales y configuración de curvas de ventilador.
-- Diagnósticos del puente, matriz de capacidades de hardware, detección de anomalías y estados de salud a prueba de fallos.
-- Historial persistente de telemetría y almacenamiento local de perfiles.
-- Descarga verificada de actualizaciones desde GitHub Releases con validación SHA-256 cuando los digests de los assets están disponibles.
+- Panel de capacidad de batería y estado de carga en solo lectura, con validación de hardware pendiente.
+- Indicador de condición térmica de CPU y GPU; el autor aclara que no estima desgaste ni vida útil restante.
+- Análisis local opcional con Gemma, solo consultivo y no necesario para la monitorización.
+- Integración opcional de texto a voz Piper sin conexión.
+- Audio Controller Studio y pantalla de práctica de puntería sin conexión, no integrada en juegos.
+- Contrato local de metadatos y capacidades para extensiones.
+- Comunicación segura en bucle local entre el panel y el puente, con diagnóstico del puente, matriz de capacidades de hardware y estados de salud a prueba de fallos.
+- Descarga verificada de actualizaciones desde GitHub Releases con validación SHA-256 cuando los resúmenes de los artefactos están disponibles.
 
 ## Casos de uso
 
-- Monitorización térmica en estaciones de trabajo: el panel consulta temperaturas de CPU y GPU y el historial permite detectar picos sostenidos durante cargas de compilación o renderizado, con alertas configurables cuando se supera un umbral.
-- Control de ventiladores en equipos de sobremesa: en placas y drivers que exponen canales PWM validados, el editor de curvas permite definir perfiles locales con suelo de refrigeración y anulación de emergencia térmica, reduciendo ruido en reposo y asegurando refrigeración bajo carga.
-- Diagnóstico de almacenamiento en servidores domésticos: la aplicación reporta uso por volumen, capacidad libre y rendimiento de lectura/escritura de SSD, HDD y NVMe, útil para detectar volúmenes cerca del llenado o caídas de throughput.
-- Automatización de perfiles de energía en portátiles: los presets Performance/Balanced/Quiet y los adaptadores de perfil de energía de Windows 11 y Linux permiten cambiar el comportamiento del sistema según la carga térmica detectada.
-- Refrigeración líquida en modo solo lectura: mediante `liquidctl` instalado externamente se pueden consultar temperatura de refrigerante, RPM de bomba y ventilador, flujo y nivel, lo que ayuda a supervisar bucles personalizados sin escribir en el controlador.
-- Validación de capacidades antes de desplegar control: la matriz de capacidades de hardware y los diagnósticos del puente permiten saber qué sensores y canales de control están disponibles en cada máquina, evitando intentar controlar rutas no soportadas que permanecen en modo solo monitorización.
-- Análisis asistido opcional: si se instala el modelo local Gemma, la aplicación puede ofrecer recomendaciones sobre la telemetría, siempre como sugerencia y sin que el núcleo de monitorización dependa de él.
-- Práctica de puntería offline: la pantalla de práctica de puntería incluida sirve para entrenar precisión de ratón sin integrarse en juegos, útil en entornos de formación o pruebas de periféricos.
+- Monitorización de temperaturas en estaciones de trabajo de desarrollo: el panel muestra CPU, GPU y temperaturas de almacenamiento con historial y alertas configurables, útil para detectar problemas térmicos durante compilaciones largas o entrenamientos locales.
+- Control de ventilación en equipos de escritorio: el editor de curvas de ventilador aplica un suelo de refrigeración distinto de cero y una anulación térmica de emergencia, de modo que el usuario puede ajustar el ruido sin comprometer la refrigeración.
+- Diagnóstico de capacidades por hardware: la matriz de capacidades y el diagnóstico del puente permiten comprobar qué sensores y qué canales PWM expone realmente cada máquina antes de desplegar configuraciones.
+- Telemetría de refrigeración líquida: con `liquidctl` instalado por separado, la aplicación puede leer temperatura del refrigerante y revoluciones de bomba y ventiladores en modo de solo lectura.
+- Automatización local por umbrales: las reglas por temperatura permiten activar acciones cuando un sensor supera un umbral definido, sin depender de servicios en la nube.
+- Evaluación de rendimiento acotada: el microbenchmark solo de CPU ofrece una medida repetible y de alcance limitado para comprobar el estado de una máquina tras un cambio de configuración.
+- Análisis asistido opcional: si el usuario instala Gemma en local, la aplicación puede ofrecer análisis consultivos; el autor subraya que no es necesario para el funcionamiento núcleo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El proyecto menciona un microbenchmark acotado solo de CPU, pero no se proporcionan cifras de rendimiento en la model card ni en los metadatos del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el artefacto no es un modelo de IA y no requiere GPU para su función principal.
-- GPU recomendadas: no disponible; la aplicación monitoriza GPU, pero no se especifican modelos concretos soportados.
-- Cabe en consumer GPU: no aplica.
-- Opciones de despliegue: paquetes de aplicación para Windows, Linux y macOS 14+ Apple Silicon distribuidos mediante GitHub Releases (canal Beta). La ruta de ejecución es GUI Flutter/Dart más puente Go en localhost; los helpers C++/CMake de IA y audio son componentes separados.
-- Latencia y throughput estimados: no disponible.
-- Requisitos adicionales: permisos del sistema operativo y drivers que expongan los sensores; para refrigeración líquida opcional, la CLI `liquidctl` instalada externamente; para análisis con Gemma y texto a voz con Piper, los modelos y runtimes se suministran por separado.
+- No hay requisitos de VRAM para inferencia: el repositorio no distribuye pesos de modelo.
+- El análisis opcional con Gemma depende del modelo que el usuario instale por su cuenta; la model card no especifica tamaño, cuantización ni memoria necesaria.
+- La telemetría y el control dependen del sistema operativo, los controladores y los permisos disponibles; el autor indica que el soporte de hardware varía por dispositivo y que el proyecto está en fase Beta.
+- Plataformas declaradas: Windows 10/11, Linux y macOS 14+ sobre Apple Silicon, con paquetes publicados en GitHub Releases.
+- Opciones de despliegue: aplicación de escritorio con paquetes por plataforma (Windows, Linux, macOS) generados mediante GitHub Actions; la integración con `liquidctl` y con Piper se realiza mediante herramientas externas.
+- No se han publicado cifras de latencia ni de rendimiento en la información disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. El artefacto no es un modelo de IA, por lo que no existen modelos comparables en la misma categoría de pesos o inferencia. Como referencia de categoría de software, podría compararse con utilidades de monitorización de hardware como HWiNFO, LibreHardwareMonitor o `lm-sensors`, pero la información proporcionada no incluye datos de rendimiento ni comparativas con esas herramientas.
+No disponible. El repositorio no publica un modelo de IA, por lo que no existe una categoría de modelos comparables en parámetros, contexto o rendimiento. Como referencia funcional del software, cabría comparar con utilidades de monitorización de hardware de escritorio, pero la información proporcionada no incluye datos de esas alternativas.
+
+| Criterio | lordkeremello45/Hwcontrol2.0 | Alternativas de la misma categoría |
+|---|---|---|
+| Naturaleza | Aplicación de escritorio de monitorización y control de hardware, con integraciones opcionales de IA y TTS | No disponible |
+| Parámetros | No aplica | No disponible |
+| Contexto | No disponible | No disponible |
+| Rendimiento | Sin benchmarks publicados | No disponible |
+| Licencia | GPL-3.0 | No disponible |
+| Disponibilidad | Entrada en Hugging Face con model card; releases en GitHub, GitLab y Codeberg; versión Beta | No disponible |
 
 ## Limitaciones y advertencias
 
-- El proyecto está en fase Beta: la cobertura de hardware y las capacidades de control dependen del sistema operativo, los drivers y el hardware detectado.
-- Las rutas de control no soportadas permanecen en modo solo monitorización; no se debe asumir que un sensor o ventilador sea controlable.
-- La validación en hardware físico está pendiente para varias funciones, incluidos los adaptadores de perfil de energía de Windows 11 y Linux y el panel de batería.
-- El estado de salud del almacenamiento solo se reporta cuando existe una fuente de salud fiable específica de la plataforma; en caso contrario, no hay estimación.
-- El indicador de condición térmica de CPU/GPU no es una estimación de desgaste del silicio ni de vida restante.
-- El análisis con Gemma es opcional y solo advisory; no debe usarse como única fuente para decisiones de control.
-- La licencia GPL-3.0 impone obligaciones de copyleft: si se distribuye una versión modificada o se integra en un producto, deben respetarse las condiciones de la GPL, lo que puede ser restrictivo para uso comercial propietario.
-- No se dispone de información sobre idiomas de la interfaz ni sobre sesgos, alucinaciones o limitaciones de contexto, ya que no es un modelo de lenguaje.
-- Los assets de release solo deben considerarse descargables cuando los paquetes esperados están presentes en la página de releases y acompañados de manifiestos SHA-256.
+- El repositorio no contiene un modelo de IA: cualquier expectativa de pesos, tokenizador o pipeline de inferencia es infundada.
+- Estado Beta declarado por el autor: el soporte de hardware y las capacidades de control varían según sistema operativo, controladores y permisos; las rutas no soportadas quedan en modo de solo monitorización.
+- Varias funciones están marcadas como pendientes de validación en ejecución o de validación de hardware, entre ellas los adaptadores de perfil de energía de Windows 11 y Linux y el panel de batería.
+- El autor aclara que la aplicación no es un producto de automatización industrial ni SCADA, ni un protocolo de control de flujo serie, ni un controlador de DAW o mesa de mezclas; no debe emplearse en esos contextos.
+- El indicador de condición térmica no estima desgaste del silicio ni vida útil restante.
+- El análisis con Gemma es consultivo y opcional; no debe tratarse como una fuente fiable de diagnóstico de hardware.
+- La licencia GPL-3.0 impone obligaciones de copyleft en caso de redistribución o incorporación a productos derivados; conviene revisar la compatibilidad antes de un uso comercial.
+- No hay información sobre sesgos, alucinación o cobertura de idiomas del componente de Gemma, porque la model card no detalla el modelo empleado.
+- El autor advierte de que no debe considerarse descargable un release hasta que sus paquetes esperados aparezcan en la página de releases.
 
 ## Enlaces
 
@@ -100,6 +106,5 @@ No disponible. El artefacto no es un modelo de IA, por lo que no existen modelos
 - Espejo en GitLab: https://gitlab.com/lordkeremello45/HWcontrol2.0
 - Espejo en Codeberg: https://codeberg.org/lordkeremelllo45/HWcontrol2.0
 - Comunidad en Discord: https://discord.gg/nVF6The3Nu
-- Comunidad en Reddit: https://www.reddit.com/r/HWcontrol2_0Community/
-- Estado de implementación actual: docs/CURRENT-IMPLEMENTATION-STATUS.md (dentro del repositorio de GitHub)
-- Runbook de release final: docs/FINAL-RELEASE-RUNBOOK.md (dentro del repositorio de GitHub)
+- Estado de implementación actual: docs/CURRENT-IMPLEMENTATION-STATUS.md (dentro del repositorio)
+- Manual de ejecución de la versión final: docs/FINAL-RELEASE-RUNBOOK.md (dentro del repositorio)

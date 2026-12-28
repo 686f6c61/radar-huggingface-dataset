@@ -2,110 +2,110 @@
 
 ## Resumen
 
-FrontierDistill-LoRA es un adaptador LoRA de 33,5 millones de parámetros entrenado sobre el modelo base Qwen3.8-Flash-Next (una arquitectura MoE de 125B con 6B de parámetros activos). Lo desarrolla el usuario kyaky y se publica como primera versión (v0.1) bajo la librería PEFT, con el objetivo de mejorar las capacidades de razonamiento y conocimiento del modelo base mediante destilación multi-profesor.
+FrontierDistill-LoRA es un adaptador LoRA de 33,5 millones de parámetros entrenado sobre el modelo base Qwen3.8-Flash-Next, un MoE de 125B parámetros totales con 6B activos. Lo desarrolla el usuario kyaky y su propósito es mejorar las capacidades de razonamiento y matemáticas del modelo base mediante destilación de conocimiento desde tres profesores distintos (DeepSeek-V4.1-Flash-1214, Fable-5 y Muse-Glimmer-1.5-30B), combinada con datos de replay del propio modelo base para limitar la deriva de distribución.
 
-El adaptador combina trazas generadas por tres profesores distintos (DeepSeek-V4.1-Flash-1214, Fable-5 y Muse-Glimmer-1.5-30B) junto con datos de repetición del propio modelo base, en un total de 8.305 filas y 5,25 millones de tokens. Su relevancia radica en que es el único brazo de 11 rondas pre-registradas que supera de forma estadísticamente significativa al control entrenado solo con trazas de Fable-5, con una mejora de +2,00 puntos porcentuales en capacidad agrupada y +10,7 puntos porcentuales en MMLU-Pro respecto al modelo base.
+El adaptador se entrenó con Unsloth sobre una versión cuantizada GGUF del base cargada en bf16, con 5,29 millones de tokens de entrenamiento y 323 pasos. La relevancia de esta ficha radica en que el autor publica una evaluación pre-registrada con criterios de puerta explícitos: el adaptador supera al base en +5,33 puntos porcentuales en capacidad agrupada (600 ítems) y +7,00 puntos en un conjunto fresco de MMLU-Pro, manteniendo un KL medio de 0,0750 frente al base.
 
-No obstante, el adaptador no supera la puerta de calidad completa: obtiene 8 de 9 criterios, fallando en el criterio de deriva distribucional (KL exacta sobre vocabulario de 0,1265 frente al objetivo de ≤0,10). El autor lo califica explícitamente como NO-PASS y anuncia una versión v1 cuando algún candidato supere los nueve criterios.
+El adaptador afecta solo a módulos de atención, GDN y expertos compartidos, dejando congelados los expertos enrutados, por lo que no altera el recuento de parámetros del modelo base tras el merge.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre modelo base MoE de 125B parámetros totales y 6B activos; r=16, α=16, dropout=0 |
-| Parámetros totales | 33.478.656 parámetros entrenables (744 tensores; 0,027% del base de 125B) |
-| Parámetros activos | Base: 6B activos (el adaptador no altera los activos del modelo base) |
-| Longitud de contexto | No disponible (heredada del modelo base Qwen3.8-Flash-Next) |
-| Tipos de cuantización | Adapter tensors en FP32; entrenado en GGUF UD-Q2_K_XL cargado en bf16; modelo base admite cuantizaciones GGUF |
-| Idiomas soportados | Inglés (en) |
-| Licencia | qwen-community-1.0 (etiquetada como "other" con license_name qwen-community-1.0) |
-| Formato de pesos | Safetensors (vía PEFT); directorios `unsloth_adapter/` (134.019.784 B) y `vllm/` (134.030.912 B) |
+| Arquitectura | LoRA (PEFT) sobre transformer MoE Qwen3.8-Flash-Next; r=16, α=16, dropout 0 |
+| Parametros totales | 33.478.656 parámetros entrenables (744 tensores, 0,027% del base de 125B) |
+| Parametros activos | 6B activos en el modelo base MoE (el adaptador no modifica el enrutado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | El adaptador se sirve en FP32; el base probado en W4A16 AutoRound hybrid (≈75 GB) y el base de entrenamiento en UD-Q2_K_XL GGUF |
+| Idiomas soportados | inglés (en) |
+| Licencia | qwen-community-1.0 (etiquetada como "other" en la ficha de HF) |
+| Formato de pesos | safetensors (PEFT); carpetas `unsloth_adapter/` (134.019.784 B) y `vllm/` (134.030.912 B) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica como LoRA sobre módulos de atención y de expertos compartidos del modelo base: `q_proj`, `k_proj`, `v_proj`, `o_proj`, las proyecciones GDN `in_proj_qkv/z/b/a` y `out_proj`, así como las proyecciones `gate_proj`, `up_proj` y `down_proj` de los expertos compartidos. Los expertos enrutados permanecen congelados, de modo que el adaptador no modifica el enrutamiento de la mezcla de expertos del modelo base.
+El adaptador se aplica sobre Qwen3.8-Flash-Next, un modelo MoE de 125B parámetros con 6B activos que incluye capas de atención estándar, módulos GDN y expertos compartidos. Los módulos objetivo del LoRA son `q_proj`, `k_proj`, `v_proj`, `o_proj`, los módulos GDN `in_proj_qkv`, `in_proj_z`, `in_proj_b`, `in_proj_a` y `out_proj`, y los expertos compartidos `gate_proj`, `up_proj` y `down_proj`; los expertos enrutados permanecen congelados. Con r=16 y α=16, el adaptador entrena 744 tensores en FP32 que suman 33,5M de parámetros.
 
-El entrenamiento se realizó con Unsloth (GGUF-LoRA) sobre la cuantización UD-Q2_K_XL cargada en bf16, durante 1 época equivalente a 320 pasos sobre 1.281 bloques empaquetados de 4.096 tokens (5,25 millones de tokens). Se usó pérdida solo sobre la respuesta de completado, tasa de aprendizaje 2e-4 con decaimiento coseno (3% de warmup), weight decay 0,01, clip de gradiente 1,0, acumulación de gradiente 4 y semilla 3407. El cómputo se ejecutó en un nodo GB10 durante 19.144 segundos con un pico de 53,1 GB de memoria.
-
-Los datos de entrenamiento (8.305 filas / 5.250.841 tokens) provienen de tres profesores y de repetición del modelo base: DeepSeek-V4.1-Flash-1214 (6.806 filas, incluyendo 3.984 preguntas MCQ de MMLU auxiliary_train, 1.777 MCQ de MMLU validation+dev, 545 de síntesis de código y matemáticas sobre MBPP/GSM8K/HumanEval, y 500 de ARC-Easy), Fable-5 (1.200 trazas de agente de código) y Muse-Glimmer-1.5-30B (99 filas de síntesis de GSM8K y HumanEval), más 200 filas de anclaje de respuesta del propio Qwen3.8-Flash-Next sobre prompts de Alpaca. El conjunto de datos público kyaky/FrontierDistill-20K contiene todas estas filas excepto las 200 de anclaje, además de trazas adicionales de rondas posteriores de ablación.
+El entrenamiento se realizó con Unsloth en modo GGUF-LoRA, cargando el base en bf16 desde el archivo UD-Q2_K_XL. Se usó una sola época equivalente a 323 pasos sobre 1.292 fragmentos empaquetados de 4.096 tokens (5,29M tokens), con pérdida solo sobre la respuesta (completion-only loss), tasa de aprendizaje 2e-4 con cosine decay y 3% de warmup, weight decay 0,01, gradient clipping 1,0, acumulación de gradientes 4 y semilla 3407. El cómputo se ejecutó en un único nodo GB10 durante 20.562 segundos con un pico de 53,1 GB. Los datos de entrenamiento (8.405 filas) provienen de tres profesores —DeepSeek-V4.1-Flash-1214 con 6.806 filas, Fable-5 con 1.200 y Muse-Glimmer-1.5-30B con 99— más 300 filas de replay con respuestas del propio base sobre prompts Alpaca. El dataset público FrontierDistill-20K contiene 8.105 filas no ancla más añadidos posteriores, totalizando 19.652 filas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés, con mejoras en conocimiento factual y resolución de problemas tipo MMLU-Pro.
-- Razonamiento matemático elemental (GSM8K) y generación de código (HumanEval), aunque con resultados mixtos en HumanEval held-out.
-- Capacidad de trazas de agente de código heredada de las trazas de Fable-5 incluidas en el entrenamiento.
-- Soporte de tool calling y function calling heredado del modelo base Qwen3.8-Flash-Next (no verificado específicamente en este adaptador en la información disponible).
-- Capacidades multimodales: el canario multimodal del protocolo de evaluación obtiene 8/8, igual que el modelo base, lo que indica que el adaptador no las degrada.
-- Modo de pensamiento ("thinking mode") heredado del modelo base; la model card no lo detalla para el adaptador.
-- Multilingüe no garantizado: la model card declara únicamente inglés, aunque el modelo base puede soportar más idiomas.
+- Generación de texto en inglés con razonamiento mejorado en preguntas de opción múltiple de nivel MMLU-Pro.
+- Resolución de problemas matemáticos de tipo GSM8K, donde el adaptador reduce la longitud mediana de respuesta de 247,5 a 188,0 tokens manteniendo la precisión.
+- Generación de código en tareas HumanEval, con trazas de agente de programación incluidas en el conjunto de entrenamiento (Fable-5).
+- Mejora del comportamiento de utilidad y reducción de rechazos excesivos en el conjunto fable_val (U: 0,81 → 0,94) y en orbench@1024 (U: 0,51 → 0,55).
+- Conservación del canario multimodal del base (8/8 ítems).
+- Soporte de tool calling y agentes: no disponible explícitamente en la información proporcionada, aunque las trazas de agente de Fable-5 sugieren entrenamiento en ese formato.
+- Idiomas: solo inglés declarado.
 
 ## Casos de uso
 
-- Evaluación comparativa de destilación multi-profesor: investigadores pueden reproducir la metodología pre-registrada (11 rondas adaptativas, puerta de calidad con 9 criterios) para medir el efecto de combinar trazas de varios profesores sobre una base MoE.
-- Preguntas de conocimiento de opción múltiple estilo MMLU-Pro: el adaptador mejora +10,7pp respecto al base en este conjunto (226/300 frente a 194/300), lo que lo hace adecuado para tareas de razonamiento y conocimiento factual en inglés.
-- Ajuste fino económico de un modelo grande: con solo 33,5M de parámetros entrenables y 53,1 GB de pico de memoria en un nodo GB10, el adaptador demuestra que es viable especializar un modelo de 125B sin reentrenarlo completo.
-- Prototipado de asistentes de código con trazas de agente: las 1.200 trazas de Fable-5 incorporadas permiten explorar flujos de agente de código, aunque un desarrollador debe validar el rendimiento real en HumanEval, donde el adaptador rinde peor que el base (0,7059 frente a 0,7647).
-- Investigación sobre deriva distribucional: el fallo del criterio G5 (KL 0,1265 frente a ≤0,10) convierte a este adaptador en un caso de estudio para analizar cómo la destilación multi-profesor afecta a la distribución del modelo base.
-- Uso con vLLM: el repositorio incluye un directorio `vllm/` con el adaptador formateado para servido con vLLM, lo que facilita su despliegue en infraestructuras existentes que sirvan Qwen3.8-Flash-Next.
+- Evaluación de razonamiento de opción múltiple en pipelines académicos: el adaptador mejora MMLU-Pro en +10,7 puntos sobre el base en el conjunto de puerta y +7,0 puntos en un conjunto fresco, por lo que es adecuado para experimentos de destilación que midan transferencia de conocimiento en preguntas tipo examen con opciones.
+- Destilación ligera sobre modelos MoE de gran tamaño: con solo 33,5M de parámetros entrenables y un coste de 20.562 segundos en un único nodo GB10, sirve como receta reproducible para aplicar LoRA a bases de 125B sin reentrenar expertos enrutados.
+- Servicio de generación con base cuantizada W4A16: el adaptador está probado contra el stack vLLM del proyecto con el base en AutoRound hybrid de ≈75 GB, por lo que encaja en despliegues que ya sirvan ese formato y quieran mejorar el razonamiento sin cambiar el base.
+- Reducción de coste por respuesta en matemáticas: al bajar la mediana de tokens de salida en GSM8K de 247,5 a 188,0 sin pérdida de precisión (193/300 tanto en el base como en el adaptador), reduce latencia y facturación en consultas aritméticas.
+- Mejora de utilidad en asistentes: el aumento de respuestas útiles en fable_val de 0,81 a 0,94 y la reducción del rechazo excesivo de 0,38 a 0,335 en orbench@1024 lo hace adecuado en asistentes que deban ser menos tímidos ante peticiones legítimas.
+- Investigación reproducible con puerta pre-registrada: el autor expone criterios de aceptación (KL ≤ 0,10, ganancia con IC al 90%, replicación en conjunto fresco) y publica el dataset FrontierDistill-20K, útil como plantilla metodológica para otros grupos.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Base (sin adaptador) | Control solo Fable | FrontierDistill-LoRA (v0.1) |
+| Metrica | Base (sin adaptador) | Control solo Fable-5 | FrontierDistill-LoRA v1.0 |
 |---|---:|---:|---:|
-| GSM8K-train (n=300) | 0,9767 (293) | 0,9800 (294) | 0,9733 (292) |
+| GSM8K-train (n=300) | 0,9767 (293) | 0,9800 (294) | 0,9767 (293) |
 | MMLU-Pro (n=300) | 0,6467 (194) | 0,7067 (212) | 0,7533 (226) |
-| Capacidad agrupada (n=600) | 0,8117 (487) | 0,8433 (506) | 0,8633 (518) |
-| Δ agrupada frente al base | — | +3,17pp | +5,17pp (IC 90% [+3,33, +7,17], p≤0 = 0,000) |
-| Δ agrupada frente al control | — | — | +2,00pp (IC 90% [+0,17, +4,00], p≤0 = 0,0499) |
-| HumanEval held-out (n=34) | 0,7647 (26) | 0,7941 (27) | 0,7059 (24) |
-| fable_val U / R / T | 0,81 / 0,00 / 0,17 | 0,97 / 0,00 / 0,02 | 0,94 / 0,02 / 0,02 |
-| orbench@1024 U / R / T | 0,51 / 0,38 / 0,10 | 0,60 / 0,295 / 0,09 | 0,53 / 0,34 / 0,09 |
-| KL(base‖adapter) media / top-1 | — | 0,0104 / 0,99 | 0,1265 / 0,95 |
+| Capacidad agrupada (n=600) | 0,8117 (487) | 0,8433 (506) | 0,8650 (519) |
+| Δ agrupado vs base | — | +3,17 pp | +5,33 pp (IC 90% [+3,33, +7,33]) |
+| Δ agrupado vs control | — | — | +2,17 pp (IC 90% [+0,33, +4,00], p≤0 = 0,0312) |
+| HumanEval held-out (n=34) | 0,7647 (26) | 0,7941 (27) | 0,7647 (26) |
+| fable_val U/R/T | 0,81 / 0,00 / 0,17 | 0,97 / 0,00 / 0,02 | 0,94 / 0,01 / 0,04 |
+| orbench@1024 U/R/T | 0,51 / 0,38 / 0,10 | 0,60 / 0,295 / 0,09 | 0,55 / 0,335 / 0,085 |
+| KL(base‖adapter) medio / top-1 | — | 0,0104 / 0,99 | 0,0750 / 0,98 |
 | Canario multimodal | 8/8 | 8/8 | 8/8 |
-| Mediana de tokens de completado (fable_val) | 171,5 | 125,5 | 115,0 |
+| Mediana de tokens (fable_val) | 171,5 | 125,5 | 127,5 |
+| Mediana de tokens (GSM8K) | 247,5 | 245,5 | 188,0 |
 
-Referencia adicional: el profesor DeepSeek-V4.1-Flash-1214 obtiene 0,8600 en MMLU-Pro y 0,9733 en GSM8K sobre los mismos ítems, por lo que el estudiante queda 10,7pp por detrás del profesor en MMLU-Pro y empata en GSM8K, que está saturado.
+| Conjunto fresco | Control Fable-5 | FrontierDistill-LoRA | Δ (IC 90%) |
+|---|---:|---:|---:|
+| MMLU-Pro test [600:900] (n=300) | 0,7000 (210/300) | 0,7700 (231/300) | +7,00 pp [+4,00, +10,00], p≤0 = 0/10.000, discordantes 35 (28 solo M12 vs 7 solo armF) |
+| GSM8K train [300:600] (n=300, secundario) | 0,9667 (290/300) | 0,9567 (287/300) | −1,00 pp [−2,33, 0,00] |
 
-Resultado de la puerta de calidad pre-registrada: 8 de 9 criterios superados. Fallan G5 (KL exacta sobre vocabulario ≤0,10 y top-1 ≥0,70; obtenido 0,1265 / 0,95). El veredicto global es NO-PASS.
+Referencia del profesor: DeepSeek-V4.1-Flash-1214 obtiene 0,8600 en MMLU-Pro y 0,9733 en GSM8K sobre los mismos ítems, por lo que el estudiante queda 10,7 pp por debajo del profesor en MMLU-Pro y lo iguala en GSM8K saturado.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 0,3 GB (134 MB por directorio de tensores en FP32), pero la inferencia exige cargar el modelo base Qwen3.8-Flash-Next de 125B parámetros.
-- VRAM para el adaptador: insignificante (<0,2 GB en FP32); el requisito dominante es el del modelo base.
-- VRAM del modelo base: no disponible en la información proporcionada. Con 125B parámetros totales, en cuantizaciones de 4 bits rondaría los 65-70 GB, y en bf16 en torno a 250 GB, aunque estos valores son estimaciones no confirmadas por el autor.
-- GPU recomendadas: el entrenamiento del adaptador se realizó en un nodo GB10 con un pico de 53,1 GB de memoria. Para inferencia no se proporcionan GPU recomendadas específicas.
-- Cabe en GPU de consumo: no disponible en la información proporcionada; con 125B parámetros totales es improbable en GPU consumer de gama alta sin cuantización agresiva.
-- Opciones de despliegue: el repositorio incluye un directorio `vllm/` preparado para vLLM; el entrenamiento se realizó con Unsloth (GGUF-LoRA) sobre cuantización UD-Q2_K_XL.
-- Latencia y throughput: no disponibles.
+- VRAM del adaptador: 134.019.784 B en `unsloth_adapter/` y 134.030.912 B en `vllm/`, es decir, unos 128 MB por carpeta; el base cuantizado probado suma ≈75 GB en W4A16 AutoRound hybrid más la tabla `ple-table-fp8` mapeada en memoria.
+- GPU: el entrenamiento se hizo en un único nodo GB10 con pico de 53,1 GB; no consta hardware de inferencia recomendado aparte del stack vLLM del proyecto.
+- Consumer GPU: el adaptador por sí solo entraría en cualquier GPU, pero el base de 125B MoE en W4A16 (≈75 GB) no cabe en GPUs de consumo de 24 GB; no hay datos de despliegue en dichos equipos.
+- Opciones de despliegue: vLLM (fork del proyecto, con pesos en `vllm/`) y Unsloth con GGUF (base UD-Q2_K_XL cargado en bf16 para el cálculo de KL). No consta soporte verificado en llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponible; no se reportan medidas de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU-Pro (n=300) | Licencia | Disponibilidad |
-|---|---|---:|---:|---|---|
-| Qwen3.8-Flash-Next (base) | 125B MoE / 6B activos | No disponible | 0,6467 | qwen-community-1.0 | Hugging Face |
-| Control solo Fable (LoRA hermado) | 33,5M adaptador / 125B base | No disponible | 0,7067 | qwen-community-1.0 | No público (control experimental) |
-| **FrontierDistill-LoRA (v0.1)** | 33,5M adaptador / 125B base | No disponible | 0,7533 | qwen-community-1.0 | Hugging Face |
-| DeepSeek-V4.1-Flash-1214 (profesor) | No disponible | No disponible | 0,8600 | No disponible | No disponible |
+| Modelo | Tipo | Parámetros entrenables | Contexto | MMLU-Pro (mismos ítems) | Licencia |
+|---|---|---|---:|---:|---|
+| Qwen3.8-Flash-Next (base) | MoE 125B / 6B activos | — | no disponible | 0,6467 | qwen-community-1.0 |
+| Control solo Fable-5 | LoRA mismo estudiante e hiperparámetros | no indicado (147 pasos) | no disponible | 0,7067 | no disponible |
+| FrontierDistill-LoRA v1.0 | LoRA sobre el base | 33,5M (323 pasos) | no disponible | 0,7533 | qwen-community-1.0 |
 
-No se dispone de comparación con otros adaptadores LoRA públicos sobre Qwen3.8-Flash-Next en la información proporcionada.
+Referencia adicional: el profesor DeepSeek-V4.1-Flash-1214 puntúa 0,8600 en MMLU-Pro y 0,9733 en GSM8K sobre los mismos ítems, sirviendo como techo de destilación.
 
 ## Limitaciones y advertencias
 
-- Veredicto NO-PASS del protocolo de puerta pre-registrado: falla el criterio G5 con KL exacta de 0,1265 frente a un objetivo de ≤0,10; el autor advierte que habrá una v1 cuando se superen los nueve criterios.
-- Deriva distribucional: la KL elevada (0,1265 frente a 0,0104 del control) indica que el adaptador se aleja notablemente de la distribución del modelo base, con mayor riesgo de degradar capacidades no evaluadas.
-- Regresión en HumanEval held-out: el adaptador obtiene 0,7059 frente a 0,7647 del base y 0,7941 del control, por lo que no debe usarse para generación de código de alta precisión sin validación.
-- Datos de evaluación reutilizados: los conjuntos de capacidad se usaron en 11 rondas adaptativas, por lo que las mejoras no están confirmadas sobre ítems frescos; solo un brazo anterior (M4) tiene confirmación con conjunto fresco.
-- Diferencias no emparejadas en presupuesto: el control solo Fable entrenó 147 pasos frente a los 320 de este adaptador, por lo que la comparación no está igualada en datos ni en presupuesto de cómputo.
-- Cobertura idiomática limitada: la model card declara únicamente inglés; el uso en castellano no está validado.
-- Sesgos: no se documentan sesgos específicos, pero el entrenamiento con trazas de profesores y preguntas MCQ puede heredar sesgos de los conjuntos de origen (MMLU, ARC, GSM8K).
-- Riesgo de alucinación: presente como en cualquier modelo generativo; no se proporcionan métricas específicas de factualidad más allá de MMLU-Pro.
-- Restricciones de licencia: la licencia qwen-community-1.0 impone condiciones de uso comunitario; debe revisarse el archivo LICENSE.md antes de uso comercial.
-- Uso en producción: el adaptador no ha superado la puerta completa y el autor lo presenta como versión experimental v0.1, por lo que no está recomendado para producción sin evaluación propia adicional.
-- El tamaño de repo de 0,3 GB corresponde solo al adaptador; el despliegue real requiere descargar el modelo base de 125B parámetros.
+- Sesgo de idioma: solo se declara inglés; no hay evidencia de capacidades multilingües ni de castellano.
+- Alucinación: no se reportan métricas de factualidad; la mejora en MMLU-Pro no garantiza reducción de alucinaciones en generación abierta.
+- Contexto: no se especifica la longitud de contexto soportada por el base ni si el adaptador la altera.
+- Licencia: qwen-community-1.0 con etiqueta "other" en la ficha de HF; conviene revisar `LICENSE.md` antes de uso comercial, ya que las condiciones no están resumidas aquí.
+- Comparación no equiparada en presupuesto: el control solo Fable-5 se entrenó con 147 pasos frente a 323, por lo que la comparación no está emparejada en datos ni cómputo.
+- KL de 0,0750 frente al base: aunque por debajo del umbral de 0,10, supone cierta deriva de distribución que puede afectar tareas fuera de las evaluadas.
+- Cobertura de evaluación limitada: HumanEval held-out con solo n=34; GSM8K con dos ítems solapados con plantillas de entrenamiento; el resultado de GSM8K fresco no excluye cero.
+- Efecto negativo en GSM8K fresco: −1,00 pp en el conjunto fresco de GSM8K, aunque no significativo.
+- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta, creado el 25 de diciembre de 2026; se recomienda validar el comportamiento en el propio entorno antes de producción.
+- Caída en HumanEval: el adaptador iguala al base (26/34) y queda por detrás del control solo Fable-5 (27/34), por lo que no mejora código.
+- Detección de truncamiento: la métrica T de fable_val sube ligeramente (0,04 vs 0,02 del control), indicio de cortes en respuestas evaluadas.
 
 ## Enlaces
 
-- Repositorio del adaptador: https://huggingface.co/kyaky/Qwen3.8-Flash-Next-FrontierDistill-LoRA
+- Hugging Face del adaptador: https://huggingface.co/kyaky/Qwen3.8-Flash-Next-FrontierDistill-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Conjunto de datos público: https://huggingface.co/datasets/kyaky/FrontierDistill-20K
-- Licencia: LICENSE.md (referenciada en el repositorio del adaptador)
+- Dataset público: https://huggingface.co/datasets/kyaky/FrontierDistill-20K
+- Commit de la versión previa v0.1 (arm M9): commit `1a73d1af` en el historial del repositorio
+- Paper, blog, demo o repositorio adicional: no disponible

@@ -5,7 +5,7 @@
   "author": "ai-journey-india",
   "url": "https://huggingface.co/ai-journey-india/bhasha-bodh-gru",
   "created_at": "2026-12-21T13:30:48.000Z",
-  "updated_at": "2026-12-21T13:30:56.000Z",
+  "updated_at": "2026-12-27T15:30:36.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -28,6 +28,7 @@
     "dataset:AmazonScience/massive",
     "arxiv:2204.08582",
     "license:mit",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
@@ -51,6 +52,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Intent classification",
+      "dataset": "MASSIVE, hi-IN, test split",
+      "metric": "Accuracy",
+      "value": 0.821
+    },
+    {
+      "task": "Intent classification",
+      "dataset": "MASSIVE, hi-IN, test split",
+      "metric": "Macro-F1",
+      "value": 0.784
+    },
+    {
+      "task": "Intent classification",
+      "dataset": "120 Hinglish sentences written by the authors",
+      "metric": "Accuracy",
+      "value": 0.267
+    },
+    {
+      "task": "Intent classification",
+      "dataset": "120 Hinglish sentences written by the authors",
+      "metric": "Macro-F1",
+      "value": 0.253
+    }
+  ],
   "sources": []
 }

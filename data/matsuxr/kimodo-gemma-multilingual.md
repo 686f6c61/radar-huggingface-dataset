@@ -2,93 +2,90 @@
 
 ## Resumen
 
-El repositorio `matsuxr/kimodo-gemma-multilingual` no es un modelo de lenguaje generativo al uso, sino un paquete de tres artefactos de inferencia que en conjunto implementan la función de sugerencia de movimiento (motion suggestion) de la aplicación de escritorio AvaAvaDance para Windows. El autor, matsuxr, combina un codificador de texto multilingüe derivado de `google/embeddinggemma-2` con una cabeza de condicionamiento propia y una exportación ONNX del desnoizador de difusión `nvidia/Kimodo-SOMA-RP-ArdyRep-v1.2`. El resultado convierte una frase en japonés, inglés, chino o español en una secuencia de pose humana de 30 fps en el esqueleto SOMA30.
+kimodo-gemma-multilingual es un paquete de modelos distribuido por el usuario matsuxr para la aplicacion AvaAvaDance, que convierte prompts de texto multilingues (japones, ingles, chino y espanol) en sugerencias de movimiento para avatares humanoides en formato SOMA30 a 30 fps. El paquete combina un encoder de texto EmbeddingGemma 2 afinado y cuantizado en GGUF Q8_0, una cabeza de condicionamiento en ONNX que proyecta embeddings de 768 dimensiones a vectores de condicion de 2048 dimensiones para Kimodo, y una exportacion ONNX del denoiser Kimodo SOMA30.
 
-El problema que resuelve es concreto: traducir instrucciones en lenguaje natural a propuestas de animación de un humanoide sin depender de servicios en la nube, ya que la app distribuye los tres ficheros para ejecución local. La parte lingüística es un EmbeddingGemma 2 afinado y cuantizado a Q8_0 en GGUF (271.002.648 parámetros según los safetensors del repo), que produce embeddings de 768 dimensiones; la parte generativa es un modelo de difusión para movimiento, no un transformer autoregresivo de texto.
+El modelo resuelve un problema concreto: la generacion offline de animacion humana condicionada por texto dentro de una aplicacion de escritorio Windows, sin depender de servicios en la nube. Tecnicamente es un pipeline de difusion con condicionamiento textual: el texto se codifica con un modelo de embeddings, se proyecta a una representacion de condicion dividida en 1024 dimensiones de raiz y 1024 de cuerpo, y se usa en un sampler DDIM de 100 pasos que predice rasgos de pose.
 
-Es relevante ahora por dos motivos. Primero, muestra un patrón de empaquetado híbrido GGUF + ONNX para pipelines multimodales ligeros que caben en un equipo de consumo. Segundo, porque la licencia es un compuesto (`component-licenses`) donde conviven Apache 2.0 para la parte derivada de EmbeddingGemma y la NVIDIA Open Model License para la parte derivada de Kimodo, lo que obliga a revisar el NOTICE antes de cualquier uso comercial. El contexto de texto está limitado a 128 tokens por diseño del codificador.
+Es relevante ahora por su enfoque de empaquetado ligero y multilingue (1,5 GB de repo, ONNX y GGUF para inferencia local en CPU o GPU de consumo), y por apoyarse en dos modelos base de terceros: google/embeddinggemma-2 y nvidia/Kimodo-SOMA-RP-ArdyRep-v1.2.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline híbrido: codificador de texto tipo transformer (EmbeddingGemma 2 afinado) + cabeza densa de condicionamiento (ONNX) + desnoizador de difusión para movimiento (ONNX, Kimodo SOMA30) |
-| Parámetros totales | 271.002.648 (safetensors del repo, corresponden al codificador de texto) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128 tokens de entrada para el codificador de texto (BOS y EOS incluidos) |
-| Tipos de cuantización | Q8_0 para el GGUF del codificador; los ficheros ONNX se distribuyen sin cuantización declarada |
-| Idiomas soportados | ja, en, zh, es |
-| Licencia | `component-licenses`: Apache 2.0 para el derivado de EmbeddingGemma 2, NVIDIA Open Model License para el derivado de Kimodo |
-| Formato de pesos | GGUF (`ardy-text-v4-Q8_0.gguf`) y ONNX (`condition-head-v4.onnx`, `kimodo-denoiser.onnx`) |
+| Arquitectura | Pipeline hibrido: encoder Transformer de embeddings (EmbeddingGemma 2) + cabeza de proyeccion ONNX + denoiser de difusion Kimodo SOMA30 en ONNX |
+| Parametros totales | 271.002.648 (metadatos del Hub; suma del paquete) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128 tokens (BOS y EOS incluidos) para el encoder de texto GGUF |
+| Tipos de cuantizacion | GGUF Q8_0 para el encoder de texto; ONNX en float32 para cabeza y denoiser |
+| Idiomas soportados | japones (ja), ingles (en), chino (zh), espanol (es) |
+| Licencia | component-licenses (Apache License 2.0 para el GGUF derivado de EmbeddingGemma 2 y para condition-head-v4.onnx; NVIDIA Open Model License para el denoiser Kimodo convertido a ONNX) |
+| Formato de pesos | GGUF (ardy-text-v4-Q8_0.gguf) y ONNX (condition-head-v4.onnx, kimodo-denoiser.onnx) |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de tres etapas encadenadas. La primera es un EmbeddingGemma 2 afinado que recibe el texto con el prefijo `task: sentence similarity | query: `, procesa hasta 128 tokens, aplica mean pooling y L2-normaliza para devolver un vector `float32[1,768]`. La segunda es `condition-head-v4.onnx`, una cabeza que proyecta ese embedding a un vector de condicionamiento de 2048 dimensiones, donde los primeros 1024 elementos codifican la raíz (root) del movimiento y los 1024 restantes el cuerpo. La tercera es `kimodo-denoiser.onnx`, la exportación del desnoizador de difusión de NVIDIA Kimodo, que recibe el movimiento ruidoso `float32[1,T,366]`, el condicionamiento `float32[1,1,2048]` y el timestep `int64[1]`, y predice las características de pose.
+El paquete esta compuesto por tres componentes con interfaces definidas. El primero es `ardy-text-v4-Q8_0.gguf`, un EmbeddingGemma 2 microafinado y cuantizado a Q8_0 que convierte frases multilingues en embeddings de 768 dimensiones. El texto se procesa con el prefijo `task: sentence similarity | query: `, dentro de un limite de 128 tokens, con pooling por media y normalizacion L2. El segundo es `condition-head-v4.onnx`, una cabeza que transforma el embedding `float32[1,768]` en un vector de condicion `float32[1,2048]`; las primeras 1024 dimensiones condicionan la raiz y las 1024 restantes el cuerpo. El tercero es `kimodo-denoiser.onnx`, exportacion ONNX del denoiser SOMA30 de Kimodo (base nvidia/Kimodo-SOMA-RP-ArdyRep-v1.2), que recibe el movimiento ruidoso `float32[1,T,366]`, la condicion `float32[1,1,2048]` y el timestep `int64[1]`, y predice rasgos de pose.
 
-El bucle de muestreo no vive en el modelo sino en la aplicación: AvaAvaDance ejecuta 100 pasos de DDIM actualizando la salida `clean` y utiliza en el último paso las salidas `pose` y `reference`. La representación de salida es SOMA30 a 30 fps. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; la model card describe los artefactos y su uso, no el proceso de entrenamiento. La innovación destacable es de ingeniería de despliegue: separar el codificador de texto en GGUF (aprovechando llama.cpp) y el resto del pipeline en ONNX para inferencia local en Windows, con una interfaz de tensores explícita y verificable.
+La generacion sigue un muestreo DDIM de 100 pasos implementado por la aplicacion AvaAvaDance, que actualiza la variable `clean` y usa la salida `pose` y `reference` del ultimo paso. La salida es una secuencia de pose SOMA30 a 30 fps, que la aplicacion reutiliza para retargeting sobre el avatar. No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en los componentes originales.
 
 ## Capacidades
 
-- Conversión de texto a propuesta de movimiento de humanoide: transforma una descripción en lenguaje natural en una secuencia de pose SOMA30 a 30 fps.
-- Codificación de texto multilingüe en japonés, inglés, chino y español con embeddings de 768 dimensiones normalizados.
-- Condicionamiento desacoplado de raíz y cuerpo: el vector de 2048 dimensiones separa en dos mitades el control de la trayectoria raíz y de la pose corporal.
-- Generación por difusión con muestreo DDIM configurable (la app usa 100 pasos).
-- Ejecución totalmente local y offline, sin llamadas a servicios externos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking: no es un modelo de lenguaje generativo.
-- No tiene capacidades de visión, audio ni generación de texto libre.
-- El pipeline de retargeting al avatar la aporta la aplicación AvaAvaDance, no el modelo.
+- Generacion de movimiento humanoide condicionado por texto: convierte una descripcion en una secuencia de pose SOMA30 a 30 fps.
+- Codificacion semantica multilingue de prompts en japones, ingles, chino y espanol.
+- Extraccion de caracteristicas de texto: el componente GGUF es un modelo de `feature-extraction` con embeddings de 768 dimensiones.
+- Condicionamiento desacoplado de raiz y cuerpo mediante el vector de 2048 dimensiones.
+- Inferencia 100 % local y offline, con formatos ONNX y GGUF compatibles con multiples runtimes.
+- Integracion en escritorio: pensado para la version Windows de AvaAvaDance y su pipeline de retargeting de avatar.
+- No incluye tool calling, function calling, modo de razonamiento ni capacidades de vision o audio.
 
 ## Casos de uso
 
-- Previsualización de animaciones en herramientas de creación de avatares: el usuario escribe "saluda y da dos pasos a la derecha" y el pipeline devuelve una propuesta de pose que se retargetiza al avatar; encaja porque el condicionamiento separa raíz y cuerpo, lo que permite controlar desplazamiento y gesto por separado.
-- Prototipado rápido de clips de movimiento en estudios pequeños: al ejecutarse en local con un GGUF Q8_0 y dos ONNX, no requiere GPU de datacenter ni cuotas de API, y sirve como borrador antes de una captura de movimiento real.
-- Accesibilidad en creación de contenido: personas sin formación en animación pueden describir en su idioma (japonés, inglés, chino o español) el movimiento deseado y obtener una base editable.
-- Integración en motores de juego o simuladores de humanoides: la salida SOMA30 a 30 fps y el control explícito de la raíz facilitan el volcado a un rig compatible con el motor.
-- Generación por lotes de variaciones de movimiento: al ser un modelo de difusión, distintos ruidos iniciales sobre el mismo condicionamiento producen propuestas distintas, útil para explorar opciones de un mismo prompt.
-- Docencia e investigación en generación de movimiento: el pipeline expone tensores de entrada y salida documentados (`motion`, `condition`, `timestep`, `pose`, `reference`), lo que permite instrumentar y comparar variantes de muestreo.
-- Aplicaciones de escritorio offline con requisitos de privacidad: todo el procesamiento ocurre en la máquina del usuario, sin enviar prompts a terceros.
+- Animacion por prompt en tiempo de diseno: un animador escribe una descripcion en japones, ingles, chino o espanol y obtiene una propuesta de movimiento SOMA30 a 30 fps que luego edita en la herramienta.
+- Generacion de animaciones para streaming de avatares: la aplicacion de escritorio traduce frases o guiones a movimientos basicos para el avatar en emisiones en directo, sin conexion a servidores externos.
+- Prototipado rapido de escenas: equipos de desarrollo de videojuegos pueden generar borradores de animacion para NPC antes de pasar a captura de movimiento o animacion manual.
+- Accesibilidad para usuarios sin conocimientos de animacion: personas que crean contenido con avatares pueden describir el movimiento deseado en su idioma y aplicarlo directamente.
+- Integracion en herramientas educativas de animacion: instructores pueden mostrar la relacion entre una descripcion textual y una pose resultante para ensenar conceptos de animacion.
+- Generacion offline en entornos con requisitos de privacidad: al ejecutarse completamente en local con GGUF y ONNX, es adecuado para estudios o equipos que no pueden enviar prompts a servicios en la nube.
+- Reentrenamiento o sustitucion modular: el encoder se puede cambiar por otro GGUF compatible de 768 dimensiones sin tocar la cabeza de condicion ni el denoiser.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El repo ocupa 1,5 GB en total; el GGUF Q8_0 de un modelo de 271 millones de parámetros ronda los 0,3 GB y los dos ONNX suman el resto, por lo que la inferencia completa debería caber holgadamente en GPUs de consumo con 4-8 GB de VRAM.
-- GPU recomendadas: no disponibles en la documentación. Por tamaño, cualquier GPU consumer moderna (RTX 3060 en adelante) es candidata; no se documenta soporte CUDA, DirectML o CPU-only para los ONNX.
-- Cabe en GPU de consumo: sí, por el tamaño del conjunto (1,5 GB de repo), aunque el rendimiento real no está medido en la información disponible.
-- Opciones de despliegue: llama.cpp u otro runtime GGUF para el codificador de texto; ONNX Runtime para `condition-head-v4.onnx` y `kimodo-denoiser.onnx`; la app AvaAvaDance incluye un sampler en C# (`KimodoMotionSuggestion.cs`). No se documenta soporte de vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles. La app usa 100 pasos DDIM por propuesta, lo que condiciona el coste por generación, pero no se publican tiempos.
+- VRAM estimada: no disponible de forma explicita. El repo ocupa 1,5 GB; un GGUF Q8_0 de EmbeddingGemma 2 ronda el orden de 0,3-0,7 GB y los ONNX en float32 suman el resto, por lo que una GPU con 4-6 GB de VRAM deberia poder ejecutar el pipeline completo con margen.
+- GPU recomendadas: no disponibles; el diseno ONNX/GGUF permite ejecucion en CPU y en GPU de consumo.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas de gama media y alta (RTX 3060, RTX 4060, RTX 4090 y similares), aunque el autor no publica una lista oficial.
+- Opciones de despliegue: ejecucion nativa en Windows via la aplicacion AvaAvaDance (implementacion C# del sampler), y runtimes de GGUF y ONNX (llama.cpp, ONNX Runtime) para el uso independiente de los tres ficheros.
+- Latencia y throughput: no disponibles. El sampler DDIM de la aplicacion hace 100 pasos por generacion, lo que es el principal coste computacional.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| matsuxr/kimodo-gemma-multilingual | Pipeline texto-a-movimiento (GGUF + ONNX) | 271 M (codificador) | 128 tokens | component-licenses (Apache 2.0 + NVIDIA Open Model License) | Hugging Face, 266 descargas |
-| google/embeddinggemma-2 | Codificador de texto (modelo base) | no disponible | no disponible | no disponible en la información | Hugging Face |
-| nvidia/Kimodo-SOMA-RP-ArdyRep-v1.2 | Desnoizador de difusión para movimiento (modelo base) | no disponible | no aplica | NVIDIA Open Model License | Hugging Face |
+| matsuxr/kimodo-gemma-multilingual | 271.002.648 | 128 tokens | Generacion de movimiento humanoide por texto | component-licenses (Apache 2.0 + NVIDIA Open Model License) | Hub de Hugging Face |
+| google/embeddinggemma-2 | no disponible en la informacion | no disponible en la informacion | Embeddings de texto | Apache License 2.0 | Hub de Hugging Face |
+| nvidia/Kimodo-SOMA-RP-ArdyRep-v1.2 | no disponible en la informacion | no disponible en la informacion | Denoiser de movimiento SOMA30 | NVIDIA Open Model License | Hub de Hugging Face |
 
-No se dispone de datos de benchmarks ni de otros pipelines texto-a-movimiento comparables en la información proporcionada, por lo que la comparación se limita a origen, licencia y formato.
+Los dos modelos base son la comparacion natural porque el paquete es una integracion de ambos; para su tarea especifica (generacion de movimiento humanoide condicionado por texto) no se dispone de alternativas publicas con benchmark comparable en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no admite tool calling; usarlo como chatbot no es un caso válido.
-- Ventana de entrada de solo 128 tokens, incluidos BOS y EOS: prompts largos se truncan y pierden información.
-- Cobertura lingüística limitada a ja, en, zh y es; otros idiomas no están garantizados.
-- Riesgo de alucinación en el sentido de movimientos plausibles pero no solicitados: al ser un modelo de difusión, el resultado depende del ruido inicial y del muestreo, sin garantía de fidelidad exacta al prompt.
-- Licencia compuesta: es obligatorio revisar `NOTICE.txt`, `LICENSE-Apache-2.0.txt` y `LICENSE-NVIDIA-Open-Model.txt` antes de uso comercial; la NVIDIA Open Model License impone condiciones adicionales sobre el derivado de Kimodo.
-- Dependencia de la app AvaAvaDance para el muestreo DDIM y el retargeting: el repo no incluye el sampler, solo los pesos.
-- El pipeline está orientado a Windows y a la integración con AvaAvaDance; el uso fuera de ese contexto requiere reimplementar la orquestación.
-- No hay métricas publicadas de calidad de movimiento, latencia ni consumo, lo que dificulta evaluar su idoneidad en producción.
-- El repositorio tiene 0 likes y 266 descargas, con creación y actualización en la misma fecha: madurez y mantenimiento no verificables.
+- Riesgo de alucinacion: el denoiser puede producir poses fisicamente inverosimiles o mal alineadas con el prompt; la evaluacion cualitativa no esta documentada.
+- Contexto de texto limitado a 128 tokens (BOS y EOS incluidos): prompts largos o descripciones muy detalladas se truncan.
+- Idiomas limitados a japones, ingles, chino y espanol; el rendimiento en otras lenguas no esta garantizado.
+- Licencia fragmentada: el GGUF y la cabeza son Apache 2.0, pero el denoiser Kimodo tiene NVIDIA Open Model License, que impone condiciones adicionales; es obligatorio revisar el NOTICE y las licencias antes de un uso comercial o redistribucion.
+- La app incluida solo implementa el sampler y el retargeting para Windows; usar los modelos en otros sistemas exige implementar el bucle DDIM y el formato SOMA30.
+- No hay informacion publicada sobre sesgos, evaluacion de calidad de los movimientos ni datos de entrenamiento.
+- Las salidas dependen de la salida de 30 fps y del esqueleto SOMA30; no hay soporte documentado para otros esqueletos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/matsuxr/kimodo-gemma-multilingual
+- Modelo base EmbeddingGemma 2: https://huggingface.co/google/embeddinggemma-2
+- Modelo base Kimodo: https://huggingface.co/nvidia/Kimodo-SOMA-RP-ArdyRep-v1.2
 - Repositorio AvaAvaDance: https://github.com/matsuvr/AvaAvaDance
-- Documentación de integración de motion suggestion: https://github.com/matsuvr/AvaAvaDance/blob/main/Docs/motion-suggestion.md
-- Implementación del sampler en C#: https://github.com/matsuvr/AvaAvaDance/blob/main/Native/Desktop/Windows/KimodoMotionSuggestion.cs
-- Código nativo de Windows: https://github.com/matsuvr/AvaAvaDance/tree/main/Native/Desktop/Windows
-- NOTICE con atribuciones: https://huggingface.co/matsuxr/AvaAvaDance-MotionSuggestion/blob/main/NOTICE.txt
-- Modelo base del codificador: https://huggingface.co/google/embeddinggemma-2
-- Modelo base del desnoizador: https://huggingface.co/nvidia/Kimodo-SOMA-RP-ArdyRep-v1.2
+- Documentacion de integracion: https://github.com/matsuvr/AvaAvaDance/blob/main/Docs/motion-suggestion.md
+- Implementacion del sampler en C#: https://github.com/matsuvr/AvaAvaDance/blob/main/Native/Desktop/Windows/KimodoMotionSuggestion.cs
+- Codigo nativo Windows: https://github.com/matsuvr/AvaAvaDance/tree/main/Native/Desktop/Windows
+- NOTICE de licencias: https://huggingface.co/matsuxr/AvaAvaDance-MotionSuggestion/blob/main/NOTICE.txt

@@ -2,84 +2,78 @@
 
 ## Resumen
 
-Kucing TTS: Seri Expression 0.2 es un modelo de sintesis de voz (text-to-speech) en malayo desarrollado por Suarify, publicado bajo licencia Apache-2.0. Forma parte de la familia Kucing TTS y se distribuye como un grafo ONNX cuantizado de 8,46 MB (8.462.021 bytes), lo que lo convierte en un modelo extremadamente ligero orientado a inferencia en navegador o en dispositivos con recursos limitados. La innovacion principal de esta variante es la incorporacion de etiquetas de expresion en malayo que modifican tono, volumen y velocidad del habla antes del vocoder, junto con etiquetas de eventos que insertan clips cortos con la voz de Seri.
+Kucing TTS: Seri Expression 0.2 es un modelo text-to-speech (TTS) en malayo (código de idioma `ms`) desarrollado por Suarify, una voz sintética independiente del ecosistema Kucing TTS. Su particularidad es el control de expresividad mediante etiquetas de estilo y de eventos escritas directamente en el texto de entrada: las etiquetas de estilo (`[sedih]`, `[gembira]`, `[marah]`, etc.) modifican tono, volumen y velocidad de habla mediante multiplicadores fijos aplicados antes del vocoder, mientras que las etiquetas de evento (`[ketawa]`, `[nangis]`, etc.) insertan clips cortos locutados con la voz Seri.
 
-El modelo resuelve el problema de generar habla expresiva en malayo sin necesidad de un pipeline pesado: el usuario intercala etiquetas como `[sedih]` o `[ketawa]` en el texto y el modelo ajusta la prosodia o inserta el evento correspondiente. Es relevante ahora porque los modelos TTS pequenos y desplegables en WebGPU son escasos para idiomas de bajos recursos como el malayo, y porque la version 0.2 introduce compatibilidad con WebGPU manteniendo los pesos de la version 0.1.
+El modelo se distribuye en formato ONNX cuantizado con un peso de 8.462.021 bytes (aproximadamente 8,46 MB), lo que lo sitúa en la categoría de TTS ultraligero apto para despliegue en navegador o dispositivos con recursos limitados. La versión 0.2 introduce un grafo compatible con WebGPU manteniendo sin cambios los pesos respecto a la 0.1.
 
-La informacion disponible no detalla la arquitectura interna, el numero de parametros ni los datos de entrenamiento; unicamente se especifica el tamano del artefacto ONNX, el idioma (ms) y la licencia. La model card advierte que no se han publicado puntuaciones CER ni resultados de pruebas de escucha para las variantes con expresion.
+Es relevante para desarrolladores que necesiten síntesis de voz en malayo con variación prosódica controlable sin reentrenamiento, y por su licencia Apache-2.0 permisiva. El autor advierte explícitamente de que no ha publicado métricas de CER ni puntuaciones de escucha para las variantes de expresión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS con vocoder; grafo ONNX cuantizado) |
-| Parametros totales | no disponible |
+| Arquitectura | no disponible (modelo TTS con vocoder; detalles de arquitectura no publicados) |
+| Parametros totales | no disponible (peso ONNX cuantizado de 8.462.021 bytes) |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | modelo cuantizado en ONNX (`onnx/model_quantized.onnx`) |
-| Idiomas soportados | malayo (ms) |
+| Tipos de cuantizacion | ONNX cuantizado (`model_quantized.onnx`, 8,46 MB) |
+| Idiomas soportados | malayo (`ms`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (8.462.021 bytes, 8,46 MB) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo. La model card indica que se trata de un modelo de texto a voz con un componente vocoder, y que las etiquetas de estilo aplican multiplicadores fijos de tono, volumen y velocidad antes de dicho vocoder; no son emociones actuadas de forma generativa, sino transformaciones de prosodia predefinidas. Las etiquetas de evento insertan clips cortos pregrabados o sintetizados con la voz de Seri.
+La model card no detalla la arquitectura interna del modelo: no se especifica si el sintetizador es un transformer, un modelo acústico de tipo flow matching o un sistema basado en difusión, ni el diseño concreto del vocoder. Lo que sí se documenta es el mecanismo de control expresivo: las etiquetas de estilo aplican multiplicadores fijos de pitch, loudness y speaking rate antes de la etapa de vocoder, de modo que no se trata de emoción "actuada" sino de una transformación determinista de los parámetros prosódicos. Las etiquetas de evento insertan clips cortos pregenerados con la voz Seri.
 
-No se han publicado datos sobre el corpus de entrenamiento, el numero de tokens o horas de audio, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La version 0.2 mantiene los pesos de la 0.1 y solo cambia el grafo para ser compatible con WebGPU, segun la propia model card.
+No se han publicado datos sobre volumen de entrenamiento, composición del dataset, proceso de alineación ni uso de RLHF o DPO. El autor indica que se trata de un modelo independiente de Suarify y que la versión 0.2 solo cambia el grafo para hacerlo compatible con WebGPU, sin modificar los pesos de la 0.1.
 
 ## Capacidades
 
-- Sintesis de voz en malayo (ms) a partir de texto.
-- Etiquetas de estilo que modifican tono, volumen y velocidad: `[sedih]`, `[gembira]`, `[marah]`, `[takut]`, `[terkejut]`, `[tenang]`, `[keliru]`/`[bingung]`, `[kecewa]`, `[penat]`.
-- Etiquetas de evento que insertan clips de voz cortos: `[ketawa]`, `[hela]`, `[nangis]`, `[tercungap]`.
-- Inferencia mediante ONNX Runtime, con grafo compatible con WebGPU en la version 0.2.
-- Uso a traves de la libreria `kucing` de Python.
-- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni razonamiento multi-paso; es un modelo exclusivamente TTS.
+- Síntesis de voz (text-to-speech) en malayo a partir de texto con etiquetas inline.
+- Control de expresión mediante etiquetas de estilo: `[sedih]`, `[gembira]`, `[marah]`, `[takut]`, `[terkejut]`, `[tenang]`, `[keliru]`/`[bingung]`, `[kecewa]`, `[penat]`.
+- Inserción de eventos vocales no lingüísticos: `[ketawa]`, `[hela]`, `[nangis]`, `[tercungap]`.
+- Ejecución en ONNX Runtime; el grafo de la versión 0.2 es compatible con WebGPU.
+- API de uso simple mediante la librería `kucing`: `Kucing('onnx/model_quantized.onnx')` y llamada con texto que incluye etiquetas.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Narracion de contenido en malayo para audiolibros o articulos: el modelo permite intercalar etiquetas de estilo para dar variedad prosodica a parrafos largos sin cambiar de modelo ni de pipeline.
-- Generacion de voces para asistentes conversacionales en malayo: al ser un ONNX de 8,46 MB, puede ejecutarse en el navegador o en el dispositivo del usuario, reduciendo la latencia y la dependencia de servidores.
-- Prototipado rapido de interfaces de voz: la API de una linea (`Kucing('onnx/model_quantized.onnx')`) permite integrar TTS en demos y pruebas de concepto con muy poco codigo.
-- Accesibilidad: lectura en voz alta de contenido web o aplicaciones para usuarios con discapacidad visual en malayo, con posibilidad de marcar estados de animo en el texto.
-- Contenido para redes sociales y videojuegos: las etiquetas de evento (`[ketawa]`, `[nangis]`, `[tercungap]`) permiten generar reacciones vocales cortas en dialogos de personajes sin grabar actores.
-- Educacion de idiomas: generacion de frases de ejemplo con distintos estados emocionales para practicar la entonacion del malayo.
-- Despliegue en entornos con recursos limitados: al ser un artefacto de menos de 9 MB, es viable en dispositivos embebidos o en aplicaciones web que no pueden cargar modelos de cientos de megabytes.
+- Atención al cliente en malayo con respuestas habladas: el modelo permite generar locuciones en malayo para sistemas de respuesta de voz interactiva (IVR), ajustando el tono a `[tenang]` en mensajes informativos o `[sedih]` en comunicaciones de disculpa.
+- Audiolibros y narración de contenidos cortos: las etiquetas de estilo permiten variar la prosodia entre pasajes narrativos sin necesidad de grabar ni reentrenar el modelo.
+- Asistentes de voz en el navegador: al distribuirse como ONNX de 8,46 MB con grafo compatible con WebGPU, puede ejecutarse en cliente sin enviar el texto a un servidor, lo que reduce latencia y preserva la privacidad.
+- Aplicaciones móviles o embebidas con presupuesto de memoria reducido: el tamaño del fichero cuantizado facilita su inclusión en apps con recursos limitados donde un TTS en la nube no es viable.
+- Prototipado de videojuegos o personajes con barks y reacciones: las etiquetas de evento (`[ketawa]`, `[terkejut]`, `[tercungap]`) permiten insertar reacciones cortas sin clips grabados por separado.
+- Accesibilidad y lectores de pantalla para contenido en malayo: el modelo puede leer texto de interfaz o documentos con variación de énfasis mediante etiquetas de estilo.
+- Generación de contenido educativo o divulgativo en malayo: permite producir narraciones con cambios de registro (por ejemplo, `[gembira]` en secciones motivacionales y `[keliru]` en preguntas guía).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se ha publicado ninguna puntuacion CER ni prueba de escucha para las variantes con expresion.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no existe una puntuación de CER ni una evaluación de escucha publicada para las variantes de expresión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; el artefacto ONNX pesa 8,46 MB y no se documentan requisitos adicionales.
-- GPU recomendadas: cualquier GPU compatible con ONNX Runtime; la version 0.2 esta disenada para ser compatible con WebGPU, por lo que puede ejecutarse en GPUs integradas y en navegadores.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo o integrada, dado el tamano del modelo.
-- Opciones de despliegue: ONNX Runtime (incluido WebGPU), libreria `kucing` de Python; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo TTS de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el peso ONNX cuantizado ocupa 8,46 MB, por lo que el consumo de memoria será muy reducido en comparación con modelos TTS de mayor tamaño.
+- GPU recomendadas: no disponible; el modelo está pensado para ejecutarse en ONNX Runtime, incluido WebGPU en el navegador.
+- Compatibilidad con GPU de consumo: previsiblemente sí en cualquier GPU moderna con soporte de ONNX Runtime, dado el tamaño del fichero, aunque el autor no publica requisitos oficiales.
+- Opciones de despliegue: ONNX Runtime (incluido WebGPU); la model card únicamente documenta la librería `kucing` con `Kucing('onnx/model_quantized.onnx')`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un TTS de este tipo).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. La model card no incluye comparaciones con otras alternativas TTS en malayo ni con variantes de la propia familia Kucing TTS.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kucing TTS: Seri Expression 0.2 | no disponible | no disponible | sin benchmarks publicados | Apache-2.0 | Hugging Face (ONNX) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han facilitado datos de modelos comparables en la información disponible. El modelo pertenece a la categoría de TTS ultraligero para malayo con control de expresión por etiquetas; no se dispone de cifras de parámetros, contexto ni benchmarks de alternativas para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No se han publicado puntuaciones CER ni pruebas de escucha para las variantes con expresion; la calidad percibida no esta validada de forma objetiva.
-- Las etiquetas de estilo aplican multiplicadores fijos de tono, volumen y velocidad; no son emociones generadas de forma realista, por lo que el resultado puede sonar mecanico.
-- Las etiquetas de evento insertan clips cortos, lo que puede producir discontinuidades o cambios de timbre en la voz.
-- El modelo solo soporta malayo (ms); no se documenta soporte multilingue.
-- Riesgo de alucinacion o pronunciacion incorrecta en palabras fuera del vocabulario o en prestamos linguisticos no vistos durante el entrenamiento.
-- No se documentan sesgos conocidos, pero al ser un modelo de voz puede reflejar sesgos de los datos de entrenamiento no publicados.
-- La licencia Apache-2.0 permite uso comercial, pero la model card solicita indicar explicitamente cuando se utilice voz sintetica.
-- La model card advierte que es un modelo independiente de Suarify y que la version 0.2 solo cambia el grafo respecto a 0.1, sin actualizar pesos.
-- No hay informacion sobre el proceso de entrenamiento ni sobre la procedencia de los datos, lo que dificulta evaluar riesgos de contaminacion o de derechos de voz.
+- No hay métricas objetivas (CER) ni evaluaciones subjetivas de escucha publicadas para las variantes de expresión; la calidad percibida no está verificada por el autor.
+- Las etiquetas de estilo aplican multiplicadores fijos de pitch, loudness y speaking rate; no son emociones "actuadas" y pueden sonar artificiales en algunos contextos.
+- El modelo solo cubre el idioma malayo (`ms`); no se documenta soporte multilingüe.
+- No se especifican sesgos conocidos ni limitaciones de contexto, ya que la arquitectura interna no está publicada.
+- La licencia Apache-2.0 permite uso comercial, pero el autor descarga toda garantía y responsabilidad ("AS IS", sin garantía de ningún tipo).
+- El autor solicita que se indique explícitamente cuando el audio generado sea sintético.
+- El repositorio figura con tamaño de 0,0 GB en la información de Hugging Face, lo que puede indicar que los pesos no están incluidos directamente en el repo o que el cálculo de tamaño es incorrecto; conviene verificar la disponibilidad del fichero `onnx/model_quantized.onnx` antes de integrarlo en producción.
+- El modelo tiene 107 descargas y 0 likes en el momento de la consulta, por lo que su adopción y validación comunitaria son muy limitadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Suarify/kucing-tts-seri-expression-0.2
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/Suarify/kucing-tts-seri-expression-0.2
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la información proporcionada.

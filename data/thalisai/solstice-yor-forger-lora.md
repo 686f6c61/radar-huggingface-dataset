@@ -2,82 +2,82 @@
 
 ## Resumen
 
-Solstice Yor Forger LoRA es un adaptador LoRA de generacion de imagenes texto-a-imagen desarrollado por ThalisAI, disenado para el modelo base Solstice 62M Pixel Art. Su proposito es incorporar al modelo base la representacion del personaje Yor Forger (de Spy x Family) en estilo pixel art, con capacidad de generar sprites de 32x32 y retratos en cinco conjuntos de ropa distintos. El adaptador funciona tanto en el modo Regular como en el modo Turbo del modelo base.
+Solstice Yor Forger LoRA es un adaptador de bajo rango (LoRA) para generacion de imagenes de pixel art en 32x32, desarrollado por ThalisAI sobre su modelo base Solstice 62M Pixel Art. Su proposito es aprender la apariencia del personaje Yor Forger (de Spy x Family) con cinco conjuntos de ropa distintos, tanto en formato de sprite para videojuegos como en retratos de busto.
 
-El modelo resuelve el problema de especializar un modelo generativo de pixel art de 62 millones de parametros en un personaje concreto sin necesidad de reentrenar el modelo base. Con un rango y alpha de 16 y un 50% de preservacion previa, el adaptador se entrena sobre 219 sprites sinteticos de Krea 2 (incluyendo 69 retratos) y 30 de validacion.
+El adaptador se distribuye en dos ficheros safetensors (fp32 y bf16) y se aplica sobre el modelo base de 62 millones de parametros, que esta orientado a text-to-image en resolucion 32x32. No es un modelo autonomo: requiere cargar el checkpoint base y, ademas, el prefijo de pixel art que anade el script de generacion.
 
-Es relevante porque demuestra una tuberia completa de especializacion de modelos pequeños de pixel art mediante LoRA, con pesos disponibles en fp32 y bf16, y con infraestructura de despliegue especifica (Pixel Art Nodes para ComfyUI y un script `generate.py` del modelo base).
+Es relevante ahora por dos motivos: primero, demuestra que un modelo pequeno (62M) puede especializarse en un personaje concreto mediante LoRA con muy poco coste de inferencia; segundo, documenta con detalle el proceso de entrenamiento (rank 16 reducido a rank 6, prior preservation del 50%, perdida de validacion de 0,1407 a 0,0724) y los limites del propio adaptador, lo que facilita evaluar su viabilidad en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adapter de bajo rango) sobre modelo de difusion texto-a-imagen |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 62M) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | No disponible (pesos en fp32 y bf16) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (pesos del adaptador) |
-| Formato de pesos | safetensors (fp32 y bf16) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo base de text-to-image de 62M de parametros |
+| Parametros totales | No disponible (adaptador; el modelo base tiene 62M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (texto de prompt; longitud maxima no disponible) |
+| Tipos de cuantizacion | fp32 y bf16 (ficheros `yor-forger.safetensors` y `yor-forger.bf16.safetensors`) |
+| Idiomas soportados | No disponible (los prompts de ejemplo estan en ingles) |
+| Licencia | Apache 2.0 (solo sobre los pesos del adaptador) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango y alpha 16 aplicado a las capas de atencion y MLP del modelo base Solstice 62M Pixel Art. Se entrena con un 50% de preservacion previa para reducir el olvido catastrofico sobre el modelo base. El entrenamiento completo de 2.000 pasos sobre 219 sprites sinteticos (69 retratos incluidos) reduce la perdida de validacion de 0,1477 a 0,0814. Sobre 256 sprites ordinarios sin el nombre del personaje, la perdida cambia un +3,93% respecto al modelo base, lo que mide deriva (drift) y no semejanza.
+El adaptador es un LoRA aplicado sobre las capas de atencion y MLP del modelo base Solstice 62M Pixel Art. En la version 1.0 (etiqueta d62-1224) se entreno con rank y alpha 16 y un 50% de prior preservation: la mitad de los ejemplos eran sprites corrientes dibujados por el modelo base sin el nombre del personaje, para reducir el desplazamiento (drift) sobre prompts no relacionados. Se uso AdamW con tasa de aprendizaje 2e-4 (100 pasos de warmup y despues constante), tamano de lote 16 y aumento de espejo (mirroring) activado. Posteriormente el adaptador se redujo a rank 6 con el comando `reduce` del trainer de publicacion.
 
-Los datos de entrenamiento son imagenes sinteticas generadas con Krea 2 para esta ejecucion, es decir, no se usan fotogramas de anime ni manga. El adaptador esta disenado para funcionar con los modos Regular y Turbo del modelo base, y se recomienda usar fuerza 1,0 con el prompt empezando por "Yor Forger".
+Los datos de entrenamiento fueron sprites sinteticos generados con Krea 2, con aproximadamente un octavo reservado para validacion. El entrenamiento completo fueron 5.000 pasos (el ultimo checkpoint, seleccionado visualmente sobre hojas de semilla fija). La perdida de validacion bajo de 0,1407 a 0,0724, el minimo del run. Sobre sprites corrientes no vistos y dibujados por el modelo base sin el nombre del personaje, la perdida cambio un +0,1% respecto al base; segun el autor, esto mide drift y no parecido con el personaje. Existe tambien una version beta (d62-1211) entrenada 2.000 pasos.
 
 ## Capacidades
 
-- Generacion de sprites pixel art de 32x32 y retratos de personaje en cinco conjuntos de ropa predefinidos.
-- Control de proporciones mediante prefijos de prompt: `game proportions` (cabeza grande, cuerpo corto), `film proportions` (figura mas alta) o ninguno para retratos.
-- Generacion de vistas completas, retratos y vistas traseras del personaje.
-- Funciona tanto con el modo Regular como con el modo Turbo del modelo base Solstice 62M.
-- Integracion con el nodo LoRA de Pixel Art Nodes para ComfyUI y con el script `generate.py` del modelo base.
-- Capacidad de generar el personaje en cinco conjuntos: vestido negro con rosas doradas, jersey rojo, cardigan crema, vestido burdeos y vestido negro de saten.
-- No se dispone de informacion sobre tool calling, agentes, capacidades multilingues ni modos de pensamiento (modelo de imagen).
+- Generacion text-to-image de sprites y retratos en pixel art a 32x32.
+- Especializacion en un unico personaje (Yor Forger) con cinco conjuntos de ropa definidos en el prompt: vestido de noche negro con rosas doradas, jersey rojo, rebeca crema con falda verde, vestido de coctel burdeos y vestido lencero negro.
+- Control de proporciones mediante palabras clave: `game proportions` (cabeza mas grande, cuerpo mas corto), `film proportions` (figura mas alta) o ninguna para retratos.
+- Control de encuadre y angulo: cuerpo completo, retrato de cabeza y hombros, vista frontal, tres cuartos, lateral, de espaldas.
+- Funciona con las variantes Regular (normal) y Turbo del modelo base; fuerza recomendada de partida 1.0.
+- Integracion con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+- No dispone de capacidades de razonamiento, codigo, matematicas, vision, tool calling ni agentes; es exclusivamente un generador de imagenes.
 
 ## Casos de uso
 
-- Generacion de sprites para videojuegos indie: el modelo produce sprites de 32x32 en multiples poses y conjuntos, lo que permite poblar un juego de pixel art con un personaje consistente sin trabajo manual de pixelado.
-- Creacion de retratos para avatares o fichas de personaje: los retratos head-and-shoulders con vistas tres cuartos permiten generar iconos de perfil consistentes para webs, foros o juegos.
-- Prototipado rapido de personajes en pipelines de arte: al funcionar en modo Regular y Turbo, se puede iterar rapidamente con Turbo para explorar ideas y refinar con Regular.
-- Generacion de hojas de personaje (character sheets): la capacidad de generar distintas vistas y conjuntos permite crear hojas de referencia para artistas o disenadores.
-- Uso educativo y de investigacion: sirve como ejemplo reproducible de especializacion LoRA de un modelo de pixel art pequeno (62M), con configuracion de entrenamiento publicada.
-- Integracion en flujos de ComfyUI: mediante Pixel Art Nodes, se puede incorporar al pipeline de generacion de pixel art junto con el modelo base y otros adaptadores.
-- Generacion de material para proyectos no comerciales de fan art: aunque la licencia del adaptador es Apache 2.0, el uso comercial del personaje requiere verificar los derechos de la obra original.
+- Generacion de sprites para videojuegos 2D: el adaptador produce sprites de 32x32 del personaje en cinco atuendos y varias vistas (frontal, lateral, trasera, tres cuartos), aprovechables como base para hojas de personaje de juegos indie.
+- Retratos para dialogos de videojuego: con el encuadre `head-and-shoulders portrait` se obtienen retratos consistentes del mismo personaje para cajas de dialogo, reutilizando el mismo conjunto de ropa que el sprite.
+- Prototipado rapido de personajes: al entrenarse sobre un modelo de 62M, la inferencia es muy barata y permite iterar variaciones de vestuario en segundos sobre GPU de consumo.
+- Demostracion de LoRA en un modelo pequeno: sirve como caso de estudio para investigar adaptadores de bajo rango en modelos de difusion compactos y medir drift con prior preservation.
+- Exploracion de prompts y embeddings: los atlas enlazados por el autor (LoRA Atlas y Embedding Atlas) permiten inspeccionar pesos y embeddings del adaptador para analisis comparativo.
+- Generacion de variantes de vestuario bajo demanda: cambiando la descripcion de la ropa en el prompt se obtienen combinaciones (por ejemplo, jersey rojo o rebeca crema) manteniendo la identidad del personaje, util en catalogos o pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor si reporta metricas de entrenamiento:
+
+| Metrica | Valor |
+|---|---|
+| Pasos de entrenamiento (v1.0) | 5.000 |
+| Perdida de validacion (inicio -> fin) | 0,1407 -> 0,0724 |
+| Cambio de perdida en sprites corrientes no vistos | +0,1% frente al base |
+| Rank final del adaptador | 6 (desde 16) |
+| Prior preservation | 50% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al tratarse de un adaptador LoRA sobre un modelo base de 62M de parametros, la huella es la del modelo base. Con pesos en bf16 el adaptador ocupa la mitad del tamano del fp32, pero no se publica el tamano exacto en GB (el repo aparece como 0.0 GB).
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del modelo base (62M), es razonable esperar ejecucion en GPU consumer, pero no se confirma ningun modelo concreto.
-- Cabe en GPU consumer: no confirmado explicitamente, aunque el tamano del modelo base (62M) sugiere que si.
-- Opciones de despliegue: Pixel Art Nodes para ComfyUI, script `generate.py` del modelo base Solstice 62M, y carga directa del adaptador mediante el nodo LoRA.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; al tratarse de un modelo base de 62M de parametros con un LoRA de rank 6, cabe esperar un consumo bajo, pero no se da una cifra concreta.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no se especifica, aunque el tamano del modelo base (62M) sugiere que es viable en tarjetas de consumo; el dato no esta confirmado.
+- Opciones de despliegue: script `generate.py` del repositorio del modelo base y nodo LoRA de Pixel Art Nodes para ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Yor Forger LoRA (este) | Adaptador sobre 62M | No disponible | No publicado | Apache 2.0 (adaptador) | Hugging Face |
-| Solstice 62M Pixel Art (base) | 62M | No disponible | No publicado | No disponible en la informacion | Hugging Face |
-| Krea-2-Pixel-Art-LoRAs | No disponible | No disponible | No publicado | No disponible en la informacion | Hugging Face |
-
-No se dispone de datos de rendimiento de comparativas cuantitativas en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (adaptadores LoRA de pixel art para personajes sobre modelos de difusion compactos).
 
 ## Limitaciones y advertencias
 
-- Los angulos laterales en armadura y las poses de caminata en tres cuartos con abrigo de invierno pueden girar hacia el espectador; se recomienda probar otra semilla si el angulo importa.
-- El adaptador puede generar deriva sobre prompts no relacionados: se mide un +3,93% de cambio de perdida sobre 256 sprites sin el nombre del personaje, lo que mide deriva y no semejanza.
-- La licencia Apache 2.0 cubre solo los pesos del adaptador y no otorga derechos sobre el personaje, nombre o imagen de Yor Forger, que pertenece a Tatsuya Endo y Shueisha. El repositorio no esta afiliado ni respaldado por dichos titulares.
-- El uso comercial del personaje requiere verificar las normas aplicables; la licencia del adaptador no exime de ello.
-- Los avisos de licencia de Krea 2 y del LoRA de pixel art base se aplican por separado a esas herramientas.
-- No se incluyen fotogramas de anime ni manga en el repositorio; todo el entrenamiento fue con imagenes sinteticas.
-- No se dispone de informacion sobre sesgos, alucinaciones, limitaciones de idioma ni restricciones de cuantizacion especificas.
+- Sesgos conocidos: no se documentan en la informacion disponible.
+- Riesgo de alucinacion: no se documenta; en texto de prompts, el modelo puede mezclar atributos del personaje con prompts no relacionados si no se incluye el nombre del personaje (el propio autor indica que sin el nombre, el vestido negro con rosas doradas recoge el pelo oscuro y la falda con forro rojo).
+- Limitaciones de contexto o idioma: los ejemplos y la documentacion usan prompts en ingles; no se especifican idiomas soportados.
+- Restricciones de licencia: la licencia Apache 2.0 cubre solo los pesos del adaptador. Yor Forger es un personaje de Spy x Family propiedad de Tatsuya Endo y Shueisha; el repositorio no esta afiliado ni respaldado por ellos, y la licencia no concede derechos sobre el personaje, el nombre ni la apariencia. Debe comprobarse la normativa aplicable, especialmente en uso comercial. Las licencias de Krea 2 y del LoRA de pixel art se aplican por separado.
+- Caveats de produccion: es un adaptador supeditado al modelo base Solstice 62M; no es autonomo. En la version 1.0, las vistas laterales con armadura y las poses de tres cuartos caminando con abrigo de invierno pueden girarse hacia el espectador, y desde atras el vestido con rosas doradas muestra la parte frontal bajo la cabeza; el autor recomienda cambiar la semilla si el angulo importa. No se ha verificado el parecido del personaje con metricas objetivas, solo la perdida.
+- Estado del repositorio: 0 descargas y 0 likes en el momento de la consulta; tamano del repo de 0,0 GB reportado (puede indicar que los pesos no estan realmente subidos o que el calculo es redondeado).
 
 ## Enlaces
 
@@ -85,5 +85,5 @@ No se dispone de datos de rendimiento de comparativas cuantitativas en la inform
 - Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=yor-forger
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Pixel Art Nodes (ComfyUI): https://github.com/thalismind/comfyui-pixel-art-nodes
-- Krea-2-Pixel-Art-LoRAs: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
+- Repositorio de nodos ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- LoRA de pixel art de Krea 2 (referencia de licencia): https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs

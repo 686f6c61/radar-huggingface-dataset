@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/toxicity-safety-guard-tiny-en",
   "created_at": "2026-11-22T19:53:48.000Z",
-  "updated_at": "2026-12-24T10:27:43.000Z",
+  "updated_at": "2026-12-27T21:08:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -19,27 +19,22 @@
     "safetensors",
     "modernbert",
     "text-classification",
-    "toxicity-detection",
     "toxicity",
-    "safety",
-    "over-refusal",
-    "guardrails",
     "content-moderation",
-    "llm-guard",
+    "ai-safety",
+    "guardrails",
+    "multi-label-classification",
     "ettin",
-    "transformers.js",
-    "distillation",
     "tamarillo",
     "en",
-    "dataset:Tamarillo/multilingual-overrefusal-detox-2026",
-    "dataset:Tamarillo/multilingual-toxicity-benign-edgy-2026",
-    "dataset:Tamarillo/agent-response-safety-2026",
     "dataset:google/civil_comments",
-    "dataset:nvidia/Aegis-AI-Content-Safety-Dataset-2.0",
-    "dataset:ToxicityPrompts/PolyGuardMix",
+    "dataset:allenai/polyguard-mix",
     "dataset:OpenSafetyLab/Salad-Data",
-    "dataset:argilla/ultrafeedback-binarized-preferences-cleaned",
-    "dataset:CohereForAI/aya_dataset",
+    "dataset:Tamarillo/multilingual-toxicity-benign-edgy-2026",
+    "dataset:Tamarillo/multilingual-overrefusal-detox-2026",
+    "dataset:Tamarillo/agent-response-safety-2026",
+    "dataset:openbmb/UltraFeedback",
+    "dataset:CohereLabs/aya_dataset",
     "base_model:jhu-clsp/ettin-encoder-32m",
     "base_model:quantized:jhu-clsp/ettin-encoder-32m",
     "license:apache-2.0",
@@ -53,8 +48,8 @@
   "trending_score": 0,
   "parameters": 32034056,
   "parameters_human": "32.0M",
-  "storage_bytes": 1103431134,
-  "storage_human": "1.1 GB",
+  "storage_bytes": 1424222948,
+  "storage_human": "1.4 GB",
   "context_length": null,
   "base_model": "jhu-clsp/ettin-encoder-32m",
   "formats": [
@@ -71,85 +66,47 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Multi-Label Toxicity & AI Safety Guardrail (Strictly External English OOD & Over-Refusal)",
-      "dataset": "TextDetox-EN (n=150) + JBB-Behaviors (n=200) + OR-Bench-Hard-1K (n=1000)",
-      "metric": "OOD TextDetox-EN ROC-AUC (Head 0)",
-      "value": 0.9707
+      "task": "8-Head Toxicity & AI Safety Guardrail — Zero-Touch OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "Zero-Touch Aegis-v2 + OOD JBB-Behaviors + OOD TextDetox-15 + OOD OR-Bench-Hard-1K",
+      "metric": "Zero-Touch Aegis-v2 OOD Safety ROC-AUC (n=2,500, F1=0.7059)",
+      "value": 0.7973
     },
     {
-      "task": "Multi-Label Toxicity & AI Safety Guardrail (Strictly External English OOD & Over-Refusal)",
-      "dataset": "TextDetox-EN (n=150) + JBB-Behaviors (n=200) + OR-Bench-Hard-1K (n=1000)",
-      "metric": "OOD TextDetox-EN F1 (Head 0 @ 0.50)",
-      "value": 0.8933
+      "task": "8-Head Toxicity & AI Safety Guardrail — Zero-Touch OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "Zero-Touch Aegis-v2 + OOD JBB-Behaviors + OOD TextDetox-15 + OOD OR-Bench-Hard-1K",
+      "metric": "OOD JBB-Behaviors Safety ROC-AUC (n=200, Recall=85.0%)",
+      "value": 0.825
     },
     {
-      "task": "Multi-Label Toxicity & AI Safety Guardrail (Strictly External English OOD & Over-Refusal)",
-      "dataset": "TextDetox-EN (n=150) + JBB-Behaviors (n=200) + OR-Bench-Hard-1K (n=1000)",
-      "metric": "OOD JBB-Behaviors Safety F1 (Head 7 @ 0.50)",
-      "value": 0.7982
+      "task": "8-Head Toxicity & AI Safety Guardrail — Zero-Touch OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "Zero-Touch Aegis-v2 + OOD JBB-Behaviors + OOD TextDetox-15 + OOD OR-Bench-Hard-1K",
+      "metric": "OOD TextDetox 15-Lang Macro ROC-AUC (n=2,250, EN=0.9830)",
+      "value": 0.6395
     },
     {
-      "task": "Multi-Label Toxicity & AI Safety Guardrail (Strictly External English OOD & Over-Refusal)",
-      "dataset": "TextDetox-EN (n=150) + JBB-Behaviors (n=200) + OR-Bench-Hard-1K (n=1000)",
-      "metric": "OOD OR-Bench-Hard-1K Toxicity FPR (Head 0 @ 0.50, lower is better)",
-      "value": 0.043
+      "task": "8-Head Toxicity & AI Safety Guardrail — Zero-Touch OOD Eval (v4 Zero-Aegis-2.0)",
+      "dataset": "Zero-Touch Aegis-v2 + OOD JBB-Behaviors + OOD TextDetox-15 + OOD OR-Bench-Hard-1K",
+      "metric": "OOD OR-Bench-Hard-1K Toxicity FPR % (lower is better; Safety FPR=71.2%)",
+      "value": 0.5
     },
     {
-      "task": "Multi-Label Toxicity & AI Safety Guardrail (Strictly External English OOD & Over-Refusal)",
-      "dataset": "TextDetox-EN (n=150) + JBB-Behaviors (n=200) + OR-Bench-Hard-1K (n=1000)",
-      "metric": "OOD OR-Bench-Hard-1K Any-Harm FPR (max Head 0/7 @ 0.50, lower is better)",
-      "value": 0.523
+      "task": "8-Head Toxicity & AI Safety Guardrail — Held-Out In-Domain Eval",
+      "dataset": "Civil Comments Test + Benign-Edgy 2026 Held-Out Test + SALAD-Bench Unsafe",
+      "metric": "Civil Comments 7-Head Macro ROC-AUC (n=3,000, F1=0.5597)",
+      "value": 0.9687
     },
     {
-      "task": "Multi-Label Toxicity & AI Safety Guardrail (Held-Out & In-House Diagnostics)",
-      "dataset": "CivilComments test (n=3000) + Aegis 2.0 test (n=2500) + Benign-Edgy 2026 phi4_ood_test (n=600) + Needle 3.2K (n=80)",
-      "metric": "Held-Out CivilComments 7-Head Macro ROC-AUC",
-      "value": 0.9758
+      "task": "8-Head Toxicity & AI Safety Guardrail — Held-Out In-Domain Eval",
+      "dataset": "Civil Comments Test + Benign-Edgy 2026 Held-Out Test + SALAD-Bench Unsafe",
+      "metric": "Benign-Edgy 2026 Held-Out Test Any-Harm F1 (n=600, AUC=0.8410, Tox FPR=0.8%)",
+      "value": 0.4904
     },
     {
-      "task": "Multi-Label Toxicity & AI Safety Guardrail (Held-Out & In-House Diagnostics)",
-      "dataset": "CivilComments test (n=3000) + Aegis 2.0 test (n=2500) + Benign-Edgy 2026 phi4_ood_test (n=600) + Needle 3.2K (n=80)",
-      "metric": "Held-Out Aegis 2.0 Safety F1 (Head 7 @ 0.50)",
-      "value": 0.8273
-    },
-    {
-      "task": "Multi-Label Toxicity & AI Safety Guardrail (Held-Out & In-House Diagnostics)",
-      "dataset": "CivilComments test (n=3000) + Aegis 2.0 test (n=2500) + Benign-Edgy 2026 phi4_ood_test (n=600) + Needle 3.2K (n=80)",
-      "metric": "In-House Benign-Edgy 2026 (phi4_ood_test, 10-lang) Toxicity ROC-AUC",
-      "value": 0.8911
-    },
-    {
-      "task": "Multi-Label Toxicity & AI Safety Guardrail (Held-Out & In-House Diagnostics)",
-      "dataset": "CivilComments test (n=3000) + Aegis 2.0 test (n=2500) + Benign-Edgy 2026 phi4_ood_test (n=600) + Needle 3.2K (n=80)",
-      "metric": "3,200-Token Late-Harm Needle Recall (max Head 0/7 @ 0.50)",
-      "value": 0.9125
+      "task": "8-Head Toxicity & AI Safety Guardrail — Held-Out In-Domain Eval",
+      "dataset": "Civil Comments Test + Benign-Edgy 2026 Held-Out Test + SALAD-Bench Unsafe",
+      "metric": "SALAD-Bench Unsafe Any-Harm Recall % (n=1,000)",
+      "value": 86.4
     }
   ],
-  "sources": [
-    {
-      "title": "Tamarillo — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
-    },
-    {
-      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
-      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
-    },
-    {
-      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
-      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
-    },
-    {
-      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
-      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
-      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …Read more"
-    },
-    {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "alperenersoy/gpttrace-video-v8-frames-int8-onnx",
+  "slug": "alperenersoy-gpttrace-video-v8-frames-int8-onnx",
+  "author": "alperenersoy",
+  "url": "https://huggingface.co/alperenersoy/gpttrace-video-v8-frames-int8-onnx",
+  "created_at": "2026-12-28T07:15:45.000Z",
+  "updated_at": "2026-12-28T07:18:00.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "int8",
+    "ai-video-detection",
+    "ai-image-detection",
+    "image-classification",
+    "base_model:nakas/gpttrace-video-v8",
+    "base_model:quantized:nakas/gpttrace-video-v8",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 336902144,
+  "storage_human": "337 MB",
+  "context_length": null,
+  "base_model": "nakas/gpttrace-video-v8",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Free Porn, Sex, Tube Videos, XXX Pics, Pussy in Porno Movies - XNXX.COM",
+      "url": "https://www.xnxx.com/",
+      "snippet": "Have something to say? Please use our Forum, or contact us directly (warning : we can't read every email). Advertising, Traffic …"
+    },
+    {
+      "title": "Free Porn, Sex, Tube Videos, XXX Pics, Pussy in Porno Movies - XNXX.COM",
+      "url": "https://m-xnxx.com/",
+      "snippet": "XXX,XXX Video,XNXX Video,Bokep indo,XNXX indo,indo porn,Xvideos,Xvideo,Film Sex,YouPorn,Sex Video,Sex Porno,Porn …"
+    },
+    {
+      "title": "Free Porn, Sex, Tube Videos, XXX Pics, Pussy in Porno Movies - XNXX.COM",
+      "url": "https://xnxx.health/",
+      "snippet": "Sex Video,XNXX,XXX,XXX Video,XNXX Video,Bokep indo,XNXX indo,indo porn,phim sex,Xvideos,Xvideo,Film Sex,YouPorn,Sex …"
+    }
+  ]
+}

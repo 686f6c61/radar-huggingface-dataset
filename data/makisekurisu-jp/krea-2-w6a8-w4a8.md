@@ -2,49 +2,55 @@
 
 ## Resumen
 
-Krea-2-w6a8-w4a8 es una cuantizacion en un solo archivo del modelo de difusion Krea-2-Turbo, publicado por el usuario makisekurisu-jp en Hugging Face. El modelo base, krea/Krea-2-Turbo, es un generador de imagenes por difusion que genera a partir de prompts de texto con solo 8 pasos de muestreo y cfg 1, lo que lo situa en la categoria de modelos turbo de baja latencia. Esta variante empaqueta los pesos cuantizados (la nomenclatura w6a8-w4a8 indica precisiones mixtas de pesos y activaciones) en un formato de archivo unico compatible con ComfyUI.
+Krea-2-w6a8-w4a8 es una cuantizacion single-file del modelo de difusion de imagenes Krea 2 Turbo, publicada por el usuario makisekurisu-jp el 24 de diciembre de 2026. El modelo deriva del checkpoint oficial krea/Krea-2-Turbo mediante la herramienta comfyui-native-quantizer, que genera pesos cuantizados empaquetados en un unico fichero compatible con ComfyUI (formato diffusion-single-file). El nombre indica pesos con activaciones de 6 bits y 8 bits (w6a8) y, alternativamente, 4 bits y 8 bits (w4a8).
 
-La relevancia de esta ficha radica en que ofrece una via de despliegue compacta del modelo base: el repositorio ocupa 29,1 GB y el formato diffusion-single-file permite cargarlo directamente en ComfyUI sin el pipeline completo de difusion. Se apoya en la herramienta comfyui-native-quantizer de NidAll, que documenta los parametros de muestreo recomendados para el modelo.
+El proposito de esta publicacion es reducir el espacio de almacenamiento y los requisitos de VRAM del Krea 2 Turbo original para su uso en ComfyUI sobre GPUs de gama alta de consumo, manteniendo el esquema de inferencia del modelo base: 8 pasos con sampler euler, scheduler simple, CFG 1, hasta 4 megapixeles y 2048 px de lado mayor, con dimensiones multiplos de 16.
 
-La informacion disponible es limitada: no constan detalles de arquitectura, conteo de parametros, contexto textual ni datos de entrenamiento. Todos esos datos se indican como "no disponible" en los apartados correspondientes.
+Es relevante para desarrolladores que quieran ejecutar Krea 2 Turbo en flujos de generacion de imagen locales con ComfyUI sin disponer de VRAM de centro de datos. El repo ocupa 29,1 GB y cuenta con 60 descargas y 1 like en el momento de redactar esta ficha. No se dispone de informacion sobre la arquitectura interna, el numero de parametros ni el proceso de entrenamiento del modelo base en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de difusion para generacion de imagenes; el modelo base es Krea-2-Turbo) |
+| Arquitectura | Modelo de difusion para generacion de imagenes (detalles internos: no disponible) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
-| Longitud de contexto | no aplica / no disponible (modelo de difusion texto a imagen) |
-| Tipos de cuantizacion | w6a8 y w4a8 (cuantizacion mixta de pesos y activaciones, segun nomenclatura del repositorio) |
-| Idiomas soportados | no disponible |
-| Licencia | krea-2-community-license (enlace en la model card del modelo base) |
-| Formato de pesos | single file para ComfyUI (libreria diffusion-single-file) |
-| Modelo base | krea/Krea-2-Turbo |
-| Tamano del repositorio | 29,1 GB |
+| Parametros activos | no disponible |
+| Longitud de contexto | no aplica (modelo de difusion de imagen; no disponible) |
+| Tipos de cuantizacion | Pesos de 6 y 8 bits (w6a8) y de 4 y 8 bits (w4a8), segun el nombre del repo |
+| Idiomas soportados | no disponible (no aplica: modelo de imagen) |
+| Licencia | krea-2-community-license (licencia propietaria comunitaria de Krea) |
+| Formato de pesos | diffusion-single-file (unico fichero compatible con ComfyUI) |
+
+Parametros de inferencia recomendados para el modelo base Krea 2 Turbo (segun la tabla de la model card):
+
+| cfg | steps | sampler | scheduler | Max Pixels | Longest Edge | Dimension Multiple |
+|---|---|---|---|---|---|---|
+| 1 | 8 | euler | simple | 4 MP | 2048 px | 16 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo. Se trata de un modelo de difusion de texto a imagen derivado por cuantizacion de krea/Krea-2-Turbo: el campo base_model_relation del repositorio figura como "quantized". La cuantizacion se ha realizado con comfyui-native-quantizer, herramienta de NidAll cuyo repositorio figura en la model card.
+No se ha publicado informacion sobre la arquitectura interna del modelo base Krea 2 Turbo en la documentacion disponible. La model card unicamente indica que Krea 2 Turbo es un modelo de difusion de imagenes con un regimen de inferencia de 8 pasos, CFG 1, sampler euler y scheduler simple, capaz de generar hasta 4 megapixeles con un lado mayor de 2048 px y dimensiones multiplos de 16.
 
-Respecto al muestreo, la model card incluye una tabla comparativa de parametros recomendados para varios modelos de difusion. Para Krea 2 Turbo indica cfg 1, 8 pasos, sampler euler, scheduler simple, area maxima de 4 megapixeles (MP), borde mayor de 2048 px y multiplos de dimension de 16. Para el modelo Krea 2 RAW asociado indica cfg 3,5, 52 pasos, sampler euler, scheduler simple, 1 MP y borde mayor de 1024 px. No constan datos sobre el conjunto de datos de entrenamiento, el numero de tokens o el proceso de alineacion del modelo base.
+Esta variante concreta es una cuantizacion del modelo base, generada con la herramienta comfyui-native-quantizer (https://github.com/NidAll/comfyui-native-quantizer). La cuantizacion reduce la precision de los pesos a 6 u 8 bits y a 4 u 8 bits, respectivamente, empaquetando el resultado en un unico fichero compatible con ComfyUI. No se dispone de datos sobre el dataset de entrenamiento, el numero de tokens, la composicion del corpus ni si se aplico refinamiento con RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de prompts de texto (texto a imagen) mediante difusion.
-- Generacion rapida: 8 pasos de muestreo con cfg 1 segun los parametros recomendados en la model card.
-- Resolucion de salida hasta 4 MP, con borde mayor de 2048 px y dimensiones multiplos de 16.
-- Carga directa en ComfyUI como archivo unico (diffusion-single-file).
-- No se dispone de informacion sobre edicion de imagen, inpainting, control mediante imagenes de referencia ni soporte de tool calling o agentes.
+- Generacion de imagenes de texto a imagen en ComfyUI usando el formato diffusion-single-file.
+- Generacion de alta resolucion: hasta 4 MP y 2048 px de lado mayor, con dimensiones multiplos de 16.
+- Inferencia rapida: 8 pasos con sampler euler y scheduler simple a CFG 1.
+- Compatibilidad directa con ComfyUI como fichero unico sin necesidad de convertir pesos.
+- Ejecucion en precision reducida (6/8 bits y 4/8 bits) para ahorrar VRAM y almacenamiento frente al modelo base.
+- No se dispone de informacion sobre otras capacidades (edicion, inpainting, control por prompt negativo, etc.).
+- No aplican capacidades de texto, codigo, tool calling ni agentes: es un modelo de difusion de imagen.
 
 ## Casos de uso
 
-- Prototipado visual rapido en ComfyUI: los 8 pasos a cfg 1 y la carga en archivo unico permiten generar imagenes en flujos de trabajo locales con baja latencia para iterar sobre prompts.
-- Generacion de ilustraciones para blogs y documentacion: las resoluciones de hasta 4 MP (2048 px de borde mayor) son suficientes para cabeceras y figuras en publicaciones digitales.
-- Pruebas de concepto de generacion de arte en estudios de diseno: permite validar estilos y composiciones antes de invertir en renders de mayor calidad con el modelo RAW.
-- Evaluacion tecnica de cuantizaciones mixtas w6a8/w4a8: util para investigadores que quieran medir la perdida de calidad frente al modelo base sin cuantizar en un entorno ComfyUI.
-- Generacion de assets para videojuegos o redes sociales: el formato de archivo unico se integra en pipelines de produccion basados en ComfyUI con pasos de muestreo minimos.
-- Aplicaciones de generacion local sin conexion: al ser un archivo de pesos unico de 29,1 GB, puede desplegarse en equipos con una GPU unica, evitando depender de servicios en la nube.
+- Generacion de imagenes en local con ComfyUI: el fichero unico quantizado se carga en un nodo de ComfyUI y permite generar imagenes de hasta 4 MP en 8 pasos, reduciendo el consumo de VRAM frente a los pesos originales de Krea 2 Turbo.
+- Prototipado de flujos de trabajo de imagen generativa: la cuantizacion agiliza la carga del modelo en entornos de desarrollo y permite iterar sobre pipelines de ComfyUI sin requerir el peso completo.
+- Generacion de assets visuales para aplicaciones: imagenes de 1024-2048 px con dimensiones multiplas de 16, utiles como fondos, ilustraciones o recursos para interfaz.
+- Flujos de imagen por lotes en entornos con VRAM limitada: el regimen de 8 pasos y CFG 1 maximiza el throughput por peticion, mientras que la cuantizacion w6a8/w4a8 permite ejecutar en GPUs de consumo.
+- Investigacion sobre cuantizacion de modelos de difusion: esta ficha sirve como referencia practica para comparar la calidad de salida entre pesos completos, w6a8 y w4a8 con la misma configuracion de muestreo.
+- Integracion en pipelines de ComfyUI existentes: al respetar el formato diffusion-single-file y los parametros recomendados del modelo base, puede sustituirse directamente Krea 2 Turbo por esta version cuantizada para ahorrar recursos.
 
 ## Benchmarks y rendimiento
 
@@ -52,34 +58,55 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta. El repositorio ocupa 29,1 GB, por lo que la carga en memoria de los pesos se aproxima a esa cifra mas los picos de activacion y el VAE; una GPU con al menos 32 GB de VRAM es un punto de partida razonable, aunque no confirmado por el autor.
-- GPU recomendadas: no disponibles en la documentacion. Por tamano del archivo, cabria esperar uso en A100 40/80 GB, H100, RTX 6000 Ada o similares; no es probable que quepa en GPUs de consumo de 16 GB sin offload a RAM o cuantizacion adicional.
-- Opciones de despliegue: ComfyUI (formato nativo single file); la model card no menciona vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a modelos de difusion de imagenes.
-- Latencia y throughput: no disponibles. Los 8 pasos con euler/simple a cfg 1 sugieren un coste de muestreo bajo respecto al modelo RAW (52 pasos), pero no hay mediciones publicadas.
+- Tamanos de fichero: el repositorio ocupa 29,1 GB, lo que sugiere ficheros cuantizados de varios GB por variante; no se detalla el tamano de cada fichero.
+- VRAM estimada para inferencia: no disponible. La model card no incluye cifras de VRAM.
+- GPUs recomendadas: no disponible; la cuantizacion esta pensada para reducir los requisitos frente al modelo base, pero no se indican modelos concretos.
+- Compatibilidad con GPU de consumo: probable por el uso de cuantizacion y de ComfyUI, pero no confirmada con datos en la informacion proporcionada.
+- Opciones de despliegue: ComfyUI (formato diffusion-single-file); compatible con la herramienta comfyui-native-quantizer. No se indican soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; el modelo base emplea 8 pasos con euler/simple y CFG 1, lo que indica un regimen de inferencia rapida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | Pasos recomendados | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Krea-2-w6a8-w4a8 (este modelo) | no disponible | no aplica | 8 (euler/simple, cfg 1) | krea-2-community-license | Hugging Face, 0 descargas |
-| Z-Image-Turbo | no disponible | no aplica | 8 (res_multistep/simple, cfg 1) | no disponible | listado en la tabla de muestreo de la model card |
-| Qwen-Image-2.1-Turbo | no disponible | no aplica | 8 (euler/ManualSigmas, cfg 1) | no disponible | listado en la tabla de muestreo de la model card |
-| Krea 2 RAW | no disponible | no aplica | 52 (euler/simple, cfg 3,5) | krea-2-community-license | modelo base de la familia |
+La model card incluye una tabla comparativa de parametros de inferencia de modelos de difusion de imagen relacionados:
 
-Los datos de comparacion se limitan a los parametros de muestreo recogidos en la model card; no hay informacion comparable sobre calidad, parametros ni licencias de los modelos alternativos.
+| Modelo | cfg | steps | sampler | scheduler | Max Pixels | Longest Edge | Dimension Multiple |
+|---|---|---|---|---|---|---|---|
+| Z-Image | 4 | 28-50 | res_multistep | simple | 4 MP | Limitado por max pixels | 16 |
+| Z-Image-Turbo | 1 | 8 | res_multistep | simple | 4 MP | Limitado por max pixels | 16 |
+| Krea 2 RAW | 3.5 | 52 | euler | simple | 1 MP | 1024 px | 16 |
+| **Krea 2 Turbo (base de esta ficha)** | 1 | 8 | euler | simple | 4 MP | 2048 px | 16 |
+| MOSS-Image-Base | 3 | 50 | euler | sgm_uniform | 4 MP | Limitado por max pixels | 16 |
+| MOSS-Image-SFT | 3 | 50 | euler | sgm_uniform | 4 MP | Limitado por max pixels | 16 |
+| Qwen-Image-2.1 | 1 | 40 | euler | simple | 4 MP | 2752 px | 32 |
+| Qwen-Image-2.1-Turbo | 1 | 8 | euler | ManualSigmas | 4 MP | 2752 px | 32 |
+| MiniMax-H3-Image | 1 | 6 | euler | simple | 20 MP | 6272 px | 32 |
+| Ideogram 4.6 dev | None | 12 | V4_6_TURBO_12 | Adaptive schedule | 16 MP | 8192 px | 32 |
+
+Datos comparativos de parametros, contexto, rendimiento y licencia de estas alternativas: no disponible. La tabla proporcionada solo compara configuracion de muestreo y limites de resolucion.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion w6a8/w4a8 puede degradar la fidelidad de la generacion frente al modelo base sin cuantizar; no hay evaluaciones publicadas que cuantifiquen el impacto.
-- El repositorio no registra descargas ni likes, por lo que no hay evidencia de uso ni validacion por parte de la comunidad.
-- La licencia krea-2-community-license no es una licencia abierta estandar: es necesario revisar el PDF enlazado antes de cualquier uso comercial, ya que puede imponer restricciones adicionales.
-- La model card no documenta sesgos, idiomas del prompt ni comportamiento ante prompts adversos.
-- Al ser un archivo unico para ComfyUI, el despliegue en entornos fuera de ComfyUI requerira conversion o herramientas adicionales.
-- No hay informacion sobre el proceso de entrenamiento ni sobre los datos usados en el modelo base, lo que dificulta evaluar riesgos de contenido generado.
+- La cuantizacion a 6/8 y 4/8 bits puede degradar la fidelidad de las imagenes generadas respecto a los pesos originales de Krea 2 Turbo; no se han publicado evaluaciones de calidad de esta variante.
+- La inferencia debe realizarse con los parametros del modelo base (cfg 1, 8 pasos, euler, simple, max 4 MP, 2048 px de lado mayor, multiplos de 16); apartarse de ellos puede producir artefactos.
+- La licencia krea-2-community-license es una licencia propietaria comunitaria: es imprescindible revisar sus terminos en https://huggingface.co/krea/Krea-2-Turbo/blob/main/LICENSE.pdf antes de cualquier uso comercial o redistribucion.
+- Esta es una publicacion de terceros (makisekurisu-jp) sin validacion oficial de Krea; el estado del arte en calidad y estabilidad no esta documentado.
+- El repositorio es muy reciente (creado el 24 de diciembre de 2026) y cuenta con 60 descargas; no hay evidencia comunitaria de robustez en produccion.
+- No se dispone de informacion sobre sesgos, alucinacion en el sentido de generacion de contenido inapropiado, ni sobre filtros de seguridad del modelo.
+- No se dispone de informacion sobre idiomas ni prompts multilingues: el modelo no procesa texto como salida, pero se desconoce si soporta prompts en idiomas distintos del ingles.
+- Existe riesgo de que la cuantizacion introduzca incompatibilidades con versiones de ComfyUI o con nodos especificos; se recomienda validar en un entorno aislado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/makisekurisu-jp/Krea-2-w6a8-w4a8
-- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
-- Licencia: https://huggingface.co/krea/Krea-2-Turbo/blob/main/LICENSE.pdf
-- Herramienta de cuantizacion: https://github.com/NidAll/comfyui-native-quantizer
+- Repositorio Hugging Face: https://huggingface.co/makisekurisu-jp/Krea-2-w6a8-w4a8
+- Modelo base Krea 2 Turbo: https://huggingface.co/krea/Krea-2-Turbo
+- Licencia (PDF): https://huggingface.co/krea/Krea-2-Turbo/blob/main/LICENSE.pdf
+- Herramienta de cuantizacion comfyui-native-quantizer: https://github.com/NidAll/comfyui-native-quantizer
+- Krea 2 RAW: https://huggingface.co/krea/Krea-2-Raw
+- Z-Image: https://huggingface.co/Tongyi-MAI/Z-Image
+- Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- MOSS-Image-Base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
+- MOSS-Image-SFT: https://huggingface.co/OpenMOSS-Team/MOSS-Image-SFT
+- Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
+- Qwen-Image-2.1-Turbo: https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo
+- MiniMax-H3-Image: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
+- Ideogram 4.6 dev: https://huggingface.co/ideogram-ai/Ideogram-4.6-dev

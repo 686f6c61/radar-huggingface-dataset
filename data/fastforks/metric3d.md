@@ -2,111 +2,109 @@
 
 ## Resumen
 
-Metric3D v2 es un modelo de estimación de profundidad monocular y normales de superficie desarrollado por investigadores de la Universidad de Adelaida y el grupo de investigación de Yvan Yin (Hu et al. 2024). Resuelve el problema de recuperar profundidad métrica (en metros) y normales de superficie a partir de una única imagen RGB, un problema clásico de visión por computador con aplicaciones directas en robótica, conducción autónoma, realidad aumentada y reconstrucción 3D.
+Metric3D v2 es un modelo de estimación de profundidad monocular y normales de superficie que, a partir de una única imagen RGB, predice un mapa de profundidad métrica (en metros) o inversa. Lo desarrollan Hu et al. (2024) y el repositorio Hugging Face analizado (`fastforks/metric3d`) es una tarjeta de modelo de la librería `fastforks` que no aloja pesos: descarga los pesos originales de `JUGGHM/Metric3D` y los verifica con SHA-256.
 
-La arquitectura combina un codificador ViT-L de DINOv2-reg con un decodificador iterativo de profundidad y normales de estilo RAFT, operando en un espacio de cámara canónico con distancia focal fija de 1000 píxeles que después se reescala según la focal real proporcionada. El modelo se entrenó con 16 millones de imágenes procedentes de 18 conjuntos de datos públicos de profundidad métrica (interiores, exteriores y conducción).
+La arquitectura combina un codificador ViT-L de DINOv2-reg con un decodificador iterativo de profundidad y normales de estilo RAFT, operando en un espacio de cámara canónico con focal de 1000 píxeles que luego se reescala según la longitud focal real proporcionada. Está entrenado con 16 millones de imágenes procedentes de 18 conjuntos de datos públicos de profundidad métrica (interior, exterior y conducción).
 
-El repositorio `fastforks/metric3d` es una model card sin pesos: actúa como envoltorio de distribución que descarga los pesos originales del autor (`JUGGHM/Metric3D`), los verifica mediante SHA-256 y ofrece backends de inferencia (`portable`, `kernels`) con optimizaciones para CUDA. Es relevante porque estandariza el acceso al modelo con verificación de integridad y benchmarks reproducibles de latencia y memoria.
+Es relevante porque ofrece profundidad métrica calibrada con intrínsecos de cámara, algo poco común en modelos monocular-depth, y porque la integración `fastforks` incluye backends optimizados (`portable` y `kernels`) con aceleraciones de hasta 1,9x y soporte de TensorRT, con requisitos de VRAM moderados (unos 1,1-2,4 GiB en FP16).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ViT-L (DINOv2-reg) como codificador + decodificador iterativo de profundidad/normales estilo RAFT en espacio de cámara canónico |
-| Parametros totales | no disponible |
+| Arquitectura | ViT-L (DINOv2-reg) como codificador + decodificador iterativo estilo RAFT para profundidad y normales |
+| Parametros totales | no disponible (variante `metric3d-vit-large`, codificador ViT-L) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de cualquier H x W >= 8, redimensionada o con padding interno) |
-| Tipos de cuantizacion | fp16 (portable), fp32 (original); TensorRT fp16; no se documentan GGUF ni INT8 |
-| Idiomas soportados | no aplica (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | `other` / `LicenseRef-none` para los pesos; código BSD-2-Clause; uso comercial no permitido sin contacto con los autores |
-| Formato de pesos | `.pth` (PyTorch); exportación a ONNX y TensorRT documentada |
+| Longitud de contexto | no aplica (modelo de visión; entrada de cualquier H x W >= 8, probado hasta 3000x4000) |
+| Tipos de cuantizacion | no disponible (benchmarks en fp16 y fp32; soporte TensorRT fp16) |
+| Idiomas soportados | no disponible (modelo de visión, sin componente de texto) |
+| Licencia | Código: BSD-2-Clause; pesos: LicenseRef-none (sin licencia de pesos declarada; uso comercial no permitido según la tabla de variantes) |
+| Formato de pesos | `.pth` (PyTorch), alojados en `JUGGHM/Metric3D`; esta tarjeta no contiene pesos |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseño de dos etapas: un codificador ViT-L preentrenado con DINOv2-reg extrae características densas de la imagen, y un decodificador iterativo inspirado en RAFT refina progresivamente mapas de profundidad y normales de superficie. La innovación clave es el entrenamiento en un espacio de cámara canónico con focal normalizada a 1000 píxeles, lo que permite mezclar datasets capturados con cámaras e intrínsecos distintos y recuperar después la escala métrica real reescalando por la focal proporcionada en `intrinsics=K` (matriz `[3, 3]` en píxeles de la entrada).
+Metric3D v2 emplea un codificador ViT-L preentrenado con DINOv2-reg y un decodificador iterativo de refinamiento estilo RAFT que produce simultáneamente profundidad e inversa de profundidad, además de normales de superficie y un mapa de confianza. El modelo trabaja en un espacio de cámara canónico con focal fija de 1000 píxeles; para obtener metros reales con una cámara concreta se debe pasar la matriz de intrínsecos `K` (3x3, en píxeles de la imagen) mediante `model(image, intrinsics=K)`, que reescala la predicción según la focal real.
 
-El entrenamiento utilizó 16 millones de imágenes de 18 datasets públicos de profundidad métrica (interiores, exteriores y conducción), según el paper arXiv 2404.15506. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de alineación, algo esperable al tratarse de un modelo de regresión densa y no generativo. El repositorio `fastforks` añade kernels CUDA optimizados para el backend `kernels`, con una mejora de velocidad de aproximadamente 1,2x frente al backend `portable` y de 4,3x frente a la implementación original en fp32 (629 ms a 146 ms sobre 994x1482).
+Según el artículo de Metric3D v2 (arXiv 2404.15506), el entrenamiento utiliza 16 millones de imágenes procedentes de 18 conjuntos de datos públicos de profundidad métrica que cubren escenas de interior, exterior y conducción. La tarjeta no detalla si hubo fases de RLHF/DPO (no aplica a un modelo de visión) ni la composición exacta por dataset. La salida `result.kind` indica si el mapa es métrico (metros) o relativo (`scale_invariant`, `affine_invariant`, `affine_invariant_log`, `affine_invariant_inverse`).
 
 ## Capacidades
 
-- Estimación de profundidad métrica (en metros) a partir de una imagen RGB con intrínsecos conocidos.
-- Estimación de profundidad relativa en variantes de escala invariante, afin invariante, logarítmica y afin invariante inversa.
-- Predicción de normales de superficie como vectores unitarios `[B, H, W, 3]` en marco de cámara (x derecha, y abajo, z adelante).
-- Salida de mapas de confianza junto con profundidad y normales.
-- Acepta entradas de cualquier resolución H x W >= 8, con redimensionado o padding interno.
-- Soporte de dos backends de inferencia: `portable` (PyTorch) y `kernels` (kernels CUDA optimizados).
-- Exportación a ONNX y TensorRT para despliegue de baja latencia.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no es un modelo de lenguaje).
+- Estimación de profundidad monocular métrica a partir de una imagen RGB, con reescalado por focal mediante intrínsecos.
+- Predicción de normales de superficie (vectores unitarios en marco de cámara: x derecha, y abajo, z adelante).
+- Salida de mapa de confianza junto a profundidad y normales.
+- Entrada de tamaño arbitrario H x W >= 8, redimensionada o rellenada internamente; probado hasta 3000x4000.
+- Backends `portable` y `kernels`, con soporte de `torch.compile` y exportación a ONNX/TensorRT.
+- No dispone de generación de texto, razonamiento, código, tool calling, agentes ni capacidades multilingües: es un modelo puramente de visión para depth-estimation.
 
 ## Casos de uso
 
-- Robótica móvil y navegación: el modelo proporciona profundidad métrica en metros a partir de una sola cámara monocular, lo que permite a robots ligeros prescindir de LiDAR o cámaras estéreo para evitar obstáculos y mapear entornos.
-- Conducción autónoma y ADAS: con 16 millones de imágenes de entrenamiento que incluyen escenas de conducción, el modelo estima distancias a vehículos y peatones en tiempo real (91,4 ms por frame a 994x1482 con TensorRT fp16), adecuado para percepción de bajo coste.
-- Reconstrucción 3D y fotogrametría: combinando profundidad métrica y normales de superficie se pueden generar mallas densas de escenas a partir de una sola fotografía, útil en arquitectura, patrimonio y videojuegos.
-- Realidad aumentada: la profundidad métrica permite anclar objetos virtuales con escala correcta sobre el mundo real usando la cámara del dispositivo y su focal calibrada.
-- Inspección industrial y medición: al devolver metros reales (con `intrinsics=K`), el modelo sirve para medir dimensiones de objetos en imágenes de cámaras calibradas en líneas de producción.
-- Procesamiento de imágenes aéreas y satelitales: el modelo escala a entradas de hasta 12 MP (3000x4000) con un pico de 1,6 GiB en el backend `kernels`, adecuado para ortomosaicos y mapas de elevación.
-- Preprocesado para pipelines de visión: los mapas de normales y profundidad sirven como entrada a modelos de segmentación, detección o síntesis novel-view.
+- Reconstrucción 3D y fotogrametría monocular: obtener mapas de profundidad métrica de una sola imagen para generar nubes de puntos o mallas, usando los intrínsecos de la cámara para escala correcta.
+- Robótica y navegación: estimar distancias a obstáculos en metros a partir de la cámara RGB de un robot, con latencias de ~87-165 ms por imagen en una RTX 5060 Ti y picos de memoria de ~1,1-1,2 GiB.
+- Realidad aumentada: insertar objetos virtuales con oclusión coherente usando el mapa de profundidad y las normales de superficie del modelo.
+- Automoción y conducción autónoma (percepción auxiliar): estimar profundidad métrica de escenas de carretera, dado que el entrenamiento incluye datasets de conducción.
+- Procesamiento de imágenes de alta resolución: el modelo admite entradas de hasta 12 MP (3000x4000) con ~2,4 GiB de memoria asignada en modo `portable`, útil para inspección industrial o cartografía.
+- Generación de mapas de normales para pipelines de renderizado o retopología: usar `result.normals` en formato `[B, H, W, 3]` como entrada a shaders o herramientas de modelado.
+- Despliegue optimizado en producción: con el backend `kernels` (~87 ms a 994x1482) o TensorRT fp16 (~91 ms) se puede integrar en servicios de inferencia con latencia contenida; el arranque baja de ~10 s (original) a ~0,7 s en `portable`/`kernels`.
 
 ## Benchmarks y rendimiento
 
-Datos de latencia y memoria publicados en la model card (RTX 5060 Ti 16 GB, sm_120):
+No se han publicado resultados de benchmarks de precisión (absRel, RMSE, delta) completos en la información disponible; la sección "Accuracy" de la tarjeta aparece truncada. Sí se dispone de métricas de velocidad y memoria en una RTX 5060 Ti 16 GB (sm_120):
 
-| Entrada | Backend | Tiempo (ms) | Memoria pico asignada / reservada (MiB) |
+| Entrada | Modo | Tiempo (ms) | Memoria pico asignada / reservada (MiB) |
 |---|---|---|---|
-| 994x1482 | portable (fp16) | 181 | 1188 / 1256 |
-| 994x1482 | kernels | 146 | 1412 / 1486 |
-| 994x1482 | torch.compile | 149 | 1126 / 1148 |
-| 994x1482 | TensorRT fp16 | 91,4 | 1867 / 1952 (motor + torch) |
+| 994x1482 (sintético) | portable (fp16) | 165 | 1135 / 1190 |
+| 994x1482 (sintético) | kernels | 87,1 | 1107 / 1162 |
+| 994x1482 (sintético) | torch.compile | 149 | 1126 / 1148 |
+| 994x1482 (sintético) | TensorRT fp16 | 91,4 | 1867 / 1952 (motor + torch) |
+| 994x1482 (Middlebury 2014 half) | original fp32 | 629 | 3275 / 3350 |
+| 994x1482 (Middlebury 2014 half) | original fp16 | 438 | no disponible |
 | 480x640 | portable | 207,0 | 2219 / 2422 |
 | 480x640 | kernels | 158,4 | 1471 / 1796 |
-| 1080x1920 | portable | 207,3 | 2242 / 2428 |
-| 1080x1920 | kernels | 158,8 | 1492 / 1822 |
 | 12 MP (3000x4000) | portable | 211,9 | 2401 / 2926 |
 | 12 MP (3000x4000) | kernels | 162,9 | 1616 / 2022 |
 
-Tiempos de arranque y primera llamada: carga de 9,96 s (original), 2,39 s (portable) y 0,71 s (kernels); primera llamada de 0,88 s (original), 0,42 s (portable) y 0,50 s (kernels) a 518x770.
-
-En Middlebury 2014 half a 994x1482, la implementación original en fp32 tarda 629 ms con 3275/3350 MiB de pico. La model card menciona una sección de precisión en datasets públicos ("Aligned depth sco..."), pero el contenido está truncado y no se dispone de las cifras. No se han publicado resultados completos de benchmarks de precisión (AbsRel, RMSE, delta) en la información disponible.
+Tiempos de carga: 9,96 s (original) frente a 0,73 s (`portable`) y 0,71 s (`kernels`) a 518x770. Primera llamada: 0,88 s (original), 0,39 s (`portable`) y 0,26 s (`kernels`). Preparación de TensorRT: ONNX + construcción del motor en 96,6 s. Aceleración del backend `kernels` frente a `portable`: 1,9x.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,2-1,5 GiB en fp16 para resoluciones medias (994x1482) con el backend `portable` o `kernels`; hasta unos 2,4-2,9 GiB para entradas de 12 MP.
-- GPU recomendadas: cualquier GPU con al menos 4 GiB de VRAM para resoluciones estándar; RTX 3060/4060/5060 Ti, RTX 4090, A100 y H100 son suficientes. Los benchmarks se realizaron en una RTX 5060 Ti de 16 GB (sm_120).
-- Cabe holgadamente en GPU de consumo: una GTX 1650 de 4 GiB o superior puede ejecutar el modelo a resoluciones moderadas.
-- Opciones de despliegue: PyTorch nativo (backend `portable`), kernels CUDA propios (`kernels`), `torch.compile`, ONNX Runtime y TensorRT. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de visión).
-- Latencia: 146-181 ms por imagen a 994x1482 en fp16; 91,4 ms con TensorRT fp16; 158-162 ms para entradas de hasta 12 MP con `kernels`. Throughput aproximado de 5,5-11 imágenes por segundo en una sola GPU de consumo.
-- Preparación: compilación con `torch.compile` de 54,7 s en frío; construcción de ONNX + motor TensorRT de 96,6 s.
+- VRAM estimada para inferencia: ~1,1-1,2 GiB de pico en fp16 con `kernels` a 994x1482; ~2,2-2,4 GiB en `portable`; hasta ~2,9 GiB reservados con entrada de 12 MP; ~3,3 GiB en la implementación original en fp32.
+- GPU recomendadas: RTX 5060 Ti 16 GB es el hardware de referencia de los benchmarks; cualquier GPU con >= 4 GiB de VRAM debería ejecutar la inferencia en fp16. No hay datos publicados para A100/H100.
+- Cabe en GPU de consumo: sí, incluso en tarjetas de gama media con 4-8 GiB; las cifras medidas provienen de una RTX 5060 Ti 16 GB.
+- Opciones de despliegue: librería `fastforks` con backends `portable` y `kernels`; `torch.compile`; exportación ONNX y TensorRT (fp16); el código original de Metric3D (PyTorch/CUDA). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión).
+- Latencia y throughput: 87,1 ms por imagen a 994x1482 con `kernels` (≈11,5 img/s); ~207 ms con `portable` en resoluciones fijas de 480x640 a 1080x1920 (≈4,8 img/s). No hay吞吐 publicado para GPUs de centro de datos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | Salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Metric3D v2 (este) | ViT-L (no disponible) | Cualquier H x W >= 8 | Profundidad métrica + normales + confianza | `LicenseRef-none`, uso comercial restringido | Hugging Face (`JUGGHM/Metric3D`), código en GitHub |
-| Depth Pro (Apple) | no disponible | Imagen RGB | Profundidad métrica | no disponible en la información | Hugging Face |
-| UniDepth v2 ViT-L/14 | ViT-L/14 | Imagen RGB | Profundidad métrica con intrínsecos estimados | no disponible en la información | Hugging Face |
-| Depth Anything v2 (da3metric-large, da3mono-large) | no disponible | Imagen RGB | Profundidad métrica o relativa | no disponible en la información | Hugging Face |
+La tarjeta menciona otros modelos de la misma librería `fastforks` para depth-estimation, pero no publica sus parámetros ni rendimiento:
 
-La model card de `fastforks` menciona estos modelos como alternativas dentro de su propio ecosistema (`unidepth-v2-vitl14`, `unik3d-vitl`, `depth-pro`, `zoedepth-nk`, `da3metric-large`, `da3mono-large`), pero no proporciona tablas comparativas de precisión entre ellos. No se dispone de datos de benchmarks cruzados en la información disponible.
+| Modelo | Tipo de salida | Escala | Intrínsecos | Licencia / uso comercial | Disponibilidad |
+|---|---|---|---|---|---|
+| `metric3d-vit-large` | Profundidad + normales + confianza | Métrica (metros) | Requeridos | Sin licencia de pesos; comercial no | `fastforks` + pesos en `JUGGHM/Metric3D` |
+| `da3metric-large` | Profundidad métrica | Métrica (metros = salida x focal / 300) | Requeridos | no disponible | `fastforks` |
+| `unidepth-v2-vitl14` | Profundidad | Relativa (autocalibra cámara) | Opcionales (reemplaza fx) | no disponible | `fastforks` |
+| `zoedepth-nk` | Profundidad | Relativa | No usa | no disponible | `fastforks` |
+| `da3mono-large` | Profundidad | Relativa | No usa | no disponible | `fastforks` |
+
+No hay datos de precisión comparativa publicados en la información disponible para establecer diferencias de rendimiento frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia de pesos no declarada (`LicenseRef-none`): el README original pide contactar con los autores para uso comercial, por lo que no se puede asumir uso comercial libre.
-- El modelo requiere intrínsecos de cámara (`intrinsics=K`) para devolver metros correctos; sin ellos se asume una focal de 300 píxeles, lo que produce escalas erróneas en cámaras reales.
-- Riesgo de sesgo en la estimación de profundidad en escenas o dominios poco representados en los 18 datasets de entrenamiento (por ejemplo, escenas submarinas, microscopía o interiores no convencionales).
-- Al ser un modelo de regresión densa, puede producir artefactos en bordes de objetos, superficies reflectantes, transparentes o con texturas repetitivas.
-- El contenido de la sección de precisión de la model card está truncado, por lo que no se pueden verificar los errores métricos publicados (AbsRel, RMSE).
-- El repositorio `fastforks/metric3d` no aloja pesos: depende de la disponibilidad de los enlaces del autor original y de la verificación SHA-256 (`15328ffc42b5` para `metric_depth_vit_large_800k.pth`).
-- No es un modelo de lenguaje: no soporta instrucciones en lenguaje natural, tool calling ni agentes.
-- La latencia depende fuertemente del backend y del hardware; el backend `kernels` requiere compilación específica para la arquitectura GPU (sm_120 en los benchmarks).
+- Riesgo de alucinación estructural: en regiones con poca textura, oclusiones o superficies reflectantes, los mapas de profundidad y normales pueden presentar artefactos; la tarjeta expone un mapa de confianza para mitigarlo.
+- La predicción métrica en metros exige pasar `intrinsics=K`; sin intrínsecos se asume una focal de 300 px (en el caso de `da3metric-large`, según la tarjeta), lo que da metros incorrectos para cámaras reales.
+- Licencia ambigua y restrictiva: los pesos no tienen licencia declarada ("LicenseRef-none") y el README original pide contactar con los autores para uso comercial; la tabla de variantes marca "commercial use: no". El código original es BSD-2-Clause, pero eso no cubre los pesos.
+- Entrada truncada en el README: la sección de precisión ("Accuracy - On public datasets") aparece cortada, por lo que no se pueden verificar métricas cuantitativas de calidad.
+- Requisito de CUDA/PyTorch: los backends optimizados dependen de kernels CUDA; no se documenta ejecución en CPU.
+- Las cifras de rendimiento proceden de una única GPU (RTX 5060 Ti 16 GB, sm_120) y un protocolo de benchmark concreto; trasladarlas a otro hardware debe hacerse con cautela.
+- Sesgos: no disponibles (modelo de visión entrenado con datasets públicos de profundidad; la tarjeta no documenta sesgos específicos).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/fastforks/metric3d
-- Pesos del autor original: https://huggingface.co/JUGGHM/Metric3D
-- Código de fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original de Metric3D: https://github.com/YvanYin/Metric3D
-- Paper Metric3D v2: https://arxiv.org/abs/2404.15506
-- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Licencia y contacto (original): https://github.com/YvanYin/Metric3D/blob/eb5b6fac0dc155e4e52f576e304fbf11655ff339/README.md#license-and-contact
+- Hugging Face (tarjeta `fastforks`): https://huggingface.co/fastforks/metric3d
+- Pesos originales: https://huggingface.co/JUGGHM/Metric3D
+- Repositorio `fastforks`: https://github.com/kleinicke/fastforks
+- Kernels para backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Código original Metric3D (commit `eb5b6fa`): https://github.com/YvanYin/Metric3D
+- Licencia y contacto (README original): https://github.com/YvanYin/Metric3D/blob/eb5b6fac0dc155e4e52f576e304fbf11655ff339/README.md#license-and-contact
+- Benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- `card.toml` con hashes SHA-256 completos: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/metric3d/card.toml
+- Artículo Metric3D v2: arXiv 2404.15506

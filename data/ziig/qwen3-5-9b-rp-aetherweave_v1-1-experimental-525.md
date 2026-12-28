@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Aetherweave V1.1-Experimental-525 es un ajuste fino mediante LoRA de un Qwen3.5 de 9.000 millones de parametros, desarrollado por el usuario ziig y orientado a roleplay, interaccion con personajes y escritura creativa. Se presenta como el checkpoint numero 525 de la serie Aetherweave V1.1 y se publica en formato GGUF, con una familia amplia de cuantizaciones K-quant que van desde q2_k_xs hasta f32.
+Aetherweave V1.1-Experimental-525 es un ajuste fino mediante LoRA sobre el modelo Qwen3.5 de 9.000 millones de parámetros, publicado por el usuario ziig en Hugging Face el 24 de diciembre de 2026. El objetivo declarado es la generación de texto orientada a rol (roleplay), la interacción con personajes y la escritura creativa, con una ventana de contexto de trabajo de 32K tokens durante el entrenamiento.
 
-El modelo parte de un ajuste previo de terceros, DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP, y aplica un entrenamiento adicional de aproximadamente 525 pasos sobre un dataset no publicado, realizado en su mayor parte en una GTX 1050 Mobile de 3 GB de VRAM y completado en Google Colab con una T4. Su contexto de entrenamiento principal es de 32.000 tokens, lo que permite conversaciones de personaje de largo recorrido.
+El modelo parte de DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP, un ajuste previo sin censura de Qwen3.5-9B, y se distribuye principalmente en formato GGUF con un amplio abanico de cuantizaciones (desde Q2_K hasta F32). El autor lo presenta como experimental y lo publica de forma anticipada como una de las 525 iteraciones de su proyecto Aetherweave V1.1.
 
-Su relevancia es acotada pero clara: cubre un nicho muy concreto (escritura creativa y roleplay conversacional) sobre una arquitectura reciente, con licencia Apache 2.0 y pesos en GGUF listos para ejecutarse en entornos locales como llama.cpp, Ollama o LM Studio. No obstante, es un modelo experimental, sin benchmarks publicados, sin dataset divulgado y con un autor que advierte explicitamente de que no ha verificado todas las cuantizaciones.
+Su relevancia radica en que permite ejecutar un modelo de 9B especializado en narrativa y personajes en hardware de consumo, con cuantizaciones que van desde ~10,3 GB (Q8_0) hasta ~7,9 GB (Q6_K) de VRAM, y con soporte previsto en llama.cpp, Ollama, LM Studio y vLLM. La licencia Apache 2.0 facilita su reutilización comercial, aunque el autor advierte de que el contenido generado no ha sido filtrado ni verificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 (transformer; detalles internos no disponibles) |
+| Arquitectura | Qwen3.5 (transformer de tipo decoder-only; detalles internos no disponibles) |
 | Parametros totales | 9B |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32K tokens (contexto de entrenamiento principal) |
-| Tipos de cuantizacion | q2_k_xs, q2_k_s, q2_k, q2_k_m, q2_k_l, q2_k_xl, q3_k_xs, q3_k_s, q3_k_m, q3_k_l, q3_k_xl, q4_k_s, q4_k_m, q4_k_l, q5_k_s, q5_k_m, q5_k_l, q6_k_s, q6_k, q6_k_m, q6_k_l, q8_0, f16, bf16, f32 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32K tokens (contexto principal de entrenamiento); contexto nativo máximo no disponible |
+| Tipos de cuantizacion | GGUF: Q2_K (variantes xs/s/m/l/xl), Q3_K, Q4_K (s/m/l), Q5_K (s/m/l), Q6_K (s/m), Q8_0, F16, BF16, F32 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 115,9 GB con multiples cuantizaciones); safetensors en el repo base ziig/aetherweave-v1.1-experimental-safetensors |
+| Formato de pesos | GGUF (repo principal); safetensors disponible en ziig/aetherweave-v1.1-experimental-safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino por LoRA sobre un Qwen3.5 de 9B, entrenado con Unsloth y PyTorch en precision FP16. El proceso completo supone aproximadamente 525 pasos: unos 425 ejecutados en una GTX 1050 Mobile con 3 GB de VRAM durante unas 25 horas, y unos 100 adicionales en Google Colab con una T4 de 15 GB durante cerca de 2,5 horas. El dataset de entrenamiento no esta publicado, por lo que no se conoce su composicion, numero de tokens ni si hubo etapas de RLHF o DPO.
+El modelo es un ajuste fino por LoRA sobre Qwen3.5-9B, concretamente sobre el checkpoint DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP. La model card no detalla la arquitectura interna más allá de identificarla como Qwen3.5 (transformer decoder-only), ni especifica el número de capas, cabezas de atención, dimensiones ocultas ni si emplea atención lineal o decodificación especulativa. Tampoco se documenta el dataset de entrenamiento, que figura como no publicado.
 
-La model card entrega una tabla detallada de esquemas de cuantizacion por tipo de tensor (body, attn_v, ffn_down, token_embd y output.weight), lo que indica un trabajo sistematico de conversion a GGUF con configuraciones diferenciadas para tensores sensibles como las proyecciones de atencion y las capas de mayor peso. El autor indica no haber verificado la calidad de todas las cuantizaciones; solo menciona q3_k_l, q4_k_m y q5_k_m como comprobadas. No se describe ninguna innovacion arquitectonica propia: la contribucion es el ajuste de estilo y comportamiento conversacional.
+El entrenamiento se realizó mediante LoRA con Unsloth y PyTorch en precisión FP16, durante aproximadamente 25 horas en un portátil con GTX 1050 Mobile (3 GB de VRAM) más unas 2,5 horas adicionales en Google Colab con una T4 (15 GB). El autor indica que el contexto principal durante el entrenamiento fue de 32K tokens y que el checkpoint publicado corresponde a la iteración 525. No se menciona el uso de RLHF, DPO ni técnicas similares. La cuantización GGUF emplea un esquema de "more-bits layers" en el que determinadas capas de atención y de la FFN reciben cuantizaciones superiores para preservar calidad.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno orientada a roleplay y personajes.
-- Escritura creativa y narrativa ficticia de largo recorrido, aprovechando el contexto de 32.000 tokens.
-- Interaccion sostenida con personas definidas mediante plantillas de personaje (persona prompts).
-- Compatibilidad con plantillas conversacionales tipo ChatML.
-- El modo de razonamiento o cadena de pensamiento no esta previsto para este modelo, aunque el autor senala que podria mejorar el seguimiento del personaje.
-- Soporte de tool calling: no disponible.
-- Capacidades de agentes o razonamiento multi-paso: no descritas.
-- Capacidades multilingues: no disponibles como dato declarado.
-- Vision, audio u otras modalidades: no disponibles.
+- Generación de texto conversacional y narrativo, orientada a personajes y roleplay multi-turno.
+- Escritura creativa: relatos, diálogos, construcción de escenas y continuidad de personajes.
+- Soporte de plantillas conversacionales tipo ChatML; el autor recomienda plantillas basadas en persona o personaje.
+- Mejora potencial de coherencia mediante chain-of-thought/razonamiento durante el rol, según indica la model card.
+- Capacidades multilingües: no documentadas (idiomas no disponibles).
+- Vision, audio y tool calling / function calling: no documentados ni mencionados en la model card.
+- Soporte de agentes y razonamiento multi-paso: no documentado específicamente.
 
 ## Casos de uso
 
-- Roleplay conversacional de personajes persistentes: el modelo puede mantener una persona estable a lo largo de sesiones largas gracias a su ventana de 32.000 tokens, adecuada para fichas de personaje extensas, historial de conversacion y notas de mundo.
-- Escritura colaborativa de ficcion: como asistente de autoria en relatos por entregas, manteniendo coherencia de tono y caracterizacion en capitulos sucesivos dentro del mismo contexto.
-- Simulaciones de mesa o juegos de rol por texto: el modelo actua como narrador o como personajes no jugadores, respondiendo a tiradas, decisiones y cambios de escena en una conversacion continua.
-- Prototipado de chatbots de compania o entretenimiento: despliegue local con Ollama o LM Studio para productos de chat con un tono creativo definido por el desarrollador.
-- Generacion de dialogos para guiones y narrativa interactiva: produccion de lineas de dialogo con voz de personaje, util como borrador para escritores o disenadores de videojuegos narrativos.
-- Evaluacion de tecnicas de prompting conversacional: banco de pruebas para comparar plantillas de persona, formatos ChatML y estrategias de memoria de personaje sobre un modelo de 9B ejecutable en portatil.
+- Simulación de personajes para juegos de texto y chatbots narrativos: el modelo está específicamente afinado para mantener personas consistentes a lo largo de conversaciones, con 32K tokens de contexto que permiten conservar el historial de sesión y la ficha del personaje.
+- Escritura creativa asistida: generación de capítulos, diálogos y continuidad narrativa, aprovechando el entrenamiento en creative writing y la ventana de 32K para mantener el hilo de una novela.
+- Prototipado rápido de novelas visuales o RPG de texto independientes: el formato GGUF permite distribuir el modelo con el juego y ejecutarlo localmente en GPU de consumo.
+- Investigación sobre alineamiento y contenido sin censura: el checkpoint base está marcado como "Uncensored", lo que lo hace útil para estudiar comportamiento en dominios creativos sin filtros, siempre con las salvaguardas legales oportunas.
+- Evaluación de cuantizaciones para despliegue en hardware limitado: la tabla de cuantizaciones del repositorio permite estudiar trade-offs de calidad frente a VRAM en un modelo de 9B.
+- Generación de contenido educativo y de juegos de mesa con contexto largo: narrativa ramificada y mantenimiento de estado de la partida en conversaciones extensas.
+- Integración en pipelines de generación narrativa por lotes con vLLM: el soporte de la arquitectura Qwen3.5 en vLLM permite servir el modelo con throughput agregado para aplicaciones multi-usuario.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (9B de parametros, aproximaciones orientativas segun cuantizacion): q4_k_m en torno a 5,5-6 GB, q5_k_m en torno a 6,5-7 GB, q6_k en torno a 7,5-8 GB, q8_0 cerca de 10 GB, f16/bf16 alrededor de 18 GB. Los pesos reales dependen de los archivos concretos publicados, que no se detallan en la model card.
-- GPU recomendadas: consumo/gaming para cuantizaciones Q4-Q5 (RTX 3060 12 GB, RTX 4070, RTX 4090); para Q8_0 o FP16, A100, H100 o tarjetas de 24 GB o mas.
-- Cabe en GPU de consumo con cuantizaciones q4_k_m y q5_k_m en tarjetas de 8-12 GB; las cuantizaciones q2 y q3 permiten incluso entornos de 4-8 GB con perdida de calidad apreciable.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM y otros runtimes compatibles con la arquitectura Qwen3.5.
-- Latencia y throughput: no disponibles. El autor entreno en una GTX 1050 Mobile de 3 GB y en una T4, lo que sugiere que las cuantizaciones bajas estan pensadas para hardware modesto.
+- VRAM estimada según la model card: F16 ~19,4 GB; Q8_0 ~10,3 GB; Q6_K ~7,9 GB; Q4_K_M y Q3_K_M no se cuantifican en la ficha, pero se recomiendan como equilibrio entre calidad y VRAM.
+- GPU recomendadas: el modelo cabe en GPU de consumo de 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 4080) para cuantizaciones Q4_K_M a Q6_K; Q8_0 y F16 requieren 12-24 GB (RTX 4090, A10, L4) o GPUs de datacenter (A100, H100) para servicio concurrente.
+- Cabe en consumer GPU: sí, con cuantizaciones Q3_K a Q6_K en GPUs de 6-12 GB; el autor entrenó en una GTX 1050 Mobile de 3 GB, aunque solo para LoRA, no para inferencia del modelo completo.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM y otros motores que soporten la arquitectura Qwen3.5.
+- Latencia y throughput: no disponibles.
+- Ajustes de muestreo recomendados en la model card: temperatura 1,08; Top P 1; Min P 0,05; repetition penalty desactivado; DRY con multiplicador 0,7, base 1,75, allowed length 2, penalty range 1024 y sequence breakers `\n`, `:`, `"`, `*`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| ziig/Qwen3.5-9B-RP-Aetherweave_V1.1-Experimental-525 | 9B | 32K | Apache 2.0 | Ajuste LoRA experimental sobre base uncensored de DavidAU; sin benchmarks |
-| DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP | 9B | no disponible | no disponible en la informacion recibida | Modelo base del ajuste |
-| ziig/aetherweave-v1.1-experimental-safetensors | 9B | no disponible | no disponible en la informacion recibida | Repo de safetensors del mismo ajuste |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Aetherweave V1.1-Experimental-525 | 9B | 32K (entrenamiento) | Roleplay / escritura creativa | Apache 2.0 | Hugging Face (GGUF) |
+| Qwen3.5-9B (base) | 9B | no disponible | Uso general | no disponible | Hugging Face |
+| DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP | 9B | no disponible | Roleplay sin censura | no disponible | Hugging Face |
+| Modelos similares de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento real frente a alternativas de la misma categoria; la comparativa se limita a parametros, contexto declarado y licencia.
+Nota: la model card cita como vía de comparación únicamente el modelo base y el checkpoint del que deriva; no aporta datos de rendimiento comparativo frente a otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el propio autor lo etiqueta como tal y advierte de que el contenido generado no refleja sus opiniones personales.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de calidad en escritura, seguimiento de instrucciones o roleplay frente a modelos de 9B comparables.
-- Dataset de entrenamiento no divulgado: impide auditar sesgos, composicion linguistica o posible contaminacion.
-- Cuantizaciones no verificadas: solo se indica haber comprobado q3_k_l, q4_k_m y q5_k_m; el resto podria presentar degradaciones de calidad.
-- Herencia del modelo base: al derivar de un ajuste "uncensored" de terceros, cabe esperar menor comportamiento de rechazo ante contenido sensible; conviene aplicar filtrado propio en produccion.
-- Riesgo de alucinacion: como cualquier modelo conversacional de 9B, genera contenido plausible pero no verificado, especialmente en respuestas factuales fuera de su dominio creativo.
-- Idiomas no declarados: no hay garantia formal de calidad multilingue mas alla del comportamiento heredado de Qwen3.5.
-- Contexto: 32K tokens de entrenamiento; no hay evidencia de extension por RoPE scaling a longitudes mayores.
-- Estado de desarrollo: se trata de un checkpoint intermedio (el 525 de la serie V1.1), no de una version final.
-- Mantenimiento: cero descargas y cero likes en el momento de la consulta, sin senales de comunidad ni evaluaciones independientes.
+- Modelo experimental: el propio autor lo etiqueta como experimental y advierte de que no ha verificado la calidad de las cuantizaciones más allá de Q3_K_L, Q4_K_M y Q5_K_M.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni límites de alucinación; en tareas factuales no debe asumirse precisión.
+- Contenido sin censura: el checkpoint base está marcado como "Uncensored", por lo que puede generar material sensible, ofensivo o incorrecto; el usuario es responsable de su uso conforme a la legislación aplicable.
+- Mezcla de punto de vista en cuantizaciones bajas: la model card señala que las cuantizaciones agresivas pueden mezclar primera y tercera persona en la misma frase.
+- Idiomas: no se documentan los idiomas soportados; no se recomienda asumir buen rendimiento en castellano sin evaluarlo.
+- Contexto: 32K tokens documentados en entrenamiento; no se garantiza rendimiento fiable por encima de ese límite.
+- Tool calling y agentes: no documentados; no asumir disponibilidad.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y el checkpoint intermedio deberían verificarse por si tienen condiciones adicionales (la model card no las detalla).
+- Dataset de entrenamiento no publicado: imposible auditar la composición de los datos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ziig/Qwen3.5-9B-RP-Aetherweave_V1.1-Experimental-525
-- Safetensors del ajuste: https://huggingface.co/ziig/aetherweave-v1.1-experimental-safetensors
-- Modelo base: https://huggingface.co/DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP
+- Modelo en Hugging Face: https://huggingface.co/ziig/Qwen3.5-9B-RP-Aetherweave_V1.1-Experimental-525
+- Safetensors del modelo: https://huggingface.co/ziig/aetherweave-v1.1-experimental-safetensors
+- Modelo base (DavidAU): https://huggingface.co/DavidAU/Qwen3.5-9B-The-Defiant-Fable-Uncensored-Heretic-NEO-IMATRIX-MAX-MTP

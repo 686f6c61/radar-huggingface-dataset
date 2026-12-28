@@ -1,0 +1,131 @@
+{
+  "schema": 2,
+  "id": "Flo976/w2v-bert-malagasy",
+  "slug": "flo976-w2v-bert-malagasy",
+  "author": "Flo976",
+  "url": "https://huggingface.co/Flo976/w2v-bert-malagasy",
+  "created_at": "2026-10-18T05:44:31.000Z",
+  "updated_at": "2026-12-28T06:27:24.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "mg",
+    "bhr",
+    "bmm",
+    "bzc",
+    "msh",
+    "skg",
+    "tdx",
+    "tkg",
+    "txy",
+    "xmv",
+    "xmw"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "wav2vec2-bert",
+    "automatic-speech-recognition",
+    "speech",
+    "malagasy",
+    "madagascar",
+    "dialects",
+    "w2v-bert-2.0",
+    "ctc",
+    "low-resource",
+    "african-languages",
+    "mg",
+    "bhr",
+    "bmm",
+    "bzc",
+    "msh",
+    "skg",
+    "tdx",
+    "tkg",
+    "txy",
+    "xmv",
+    "xmw",
+    "dataset:badrex/malagasy-speech-full",
+    "dataset:facebook/omnilingual-asr-corpus",
+    "dataset:assomaidi/ENGBENCHMARK_MLG_1_1993",
+    "base_model:badrex/w2v-bert-2.0-malagasy-asr",
+    "base_model:finetune:badrex/w2v-bert-2.0-malagasy-asr",
+    "license:cc-by-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 93,
+  "trending_score": 0,
+  "parameters": 605722475,
+  "parameters_human": "605.7M",
+  "storage_bytes": 7270823105,
+  "storage_human": "7.3 GB",
+  "context_length": null,
+  "base_model": "badrex/w2v-bert-2.0-malagasy-asr",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech Recognition",
+      "dataset": "Malagasy Speech Full — test, short utterances (2–8 s)",
+      "metric": "WER (KenLM 4-gram v2 + apostrophe rule)",
+      "value": 11.48
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "Malagasy Speech Full — test, short utterances (2–8 s)",
+      "metric": "WER (greedy)",
+      "value": 12.34
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "Malagasy Speech Full — test, short utterances (2–8 s)",
+      "metric": "CER (greedy)",
+      "value": 3.24
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "Malagasy Speech Full — test, full-length clips",
+      "metric": "WER (KenLM 4-gram v2 + apostrophe rule)",
+      "value": 8.93
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "Malagasy Speech Full — test, full-length clips",
+      "metric": "WER (greedy)",
+      "value": 10.7
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "Malagasy Speech Full — test, full-length clips",
+      "metric": "CER (greedy)",
+      "value": 2.57
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "Omnilingual ASR Corpus — ten regional Malagasy varieties, held-out speakers",
+      "metric": "WER (greedy)",
+      "value": 53.66
+    },
+    {
+      "task": "Speech Recognition",
+      "dataset": "Omnilingual ASR Corpus — ten regional Malagasy varieties, held-out speakers",
+      "metric": "CER (greedy)",
+      "value": 16.74
+    }
+  ],
+  "sources": []
+}

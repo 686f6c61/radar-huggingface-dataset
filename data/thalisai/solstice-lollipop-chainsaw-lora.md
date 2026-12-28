@@ -2,99 +2,111 @@
 
 ## Resumen
 
-Solstice lollipop chainsaw LoRA es un adaptador LoRA de bajo rango para generacion de imagenes de pixel art, publicado por ThalisAI sobre su modelo base ThalisAI/solstice-62m-pixel-art. El adaptador especializa al modelo base en la representacion de dos personajes concretos (Juliet Starling y Cordelia Starling, procedentes de la franquicia Lollipop Chainsaw) en sprites de 32x32 y retratos, con seis atuendos por personaje y dos proporciones de cuerpo (game proportions y film proportions).
+Solstice Lollipop Chainsaw LoRA es un adaptador LoRA de texto a imagen desarrollado por ThalisAI que se aplica sobre el modelo base ThalisAI/solstice-62m-pixel-art. Su funcion es especializar ese generador de pixel art en dos personajes concretos, Juliet Starling y Cordelia Starling, con seis conjuntos de ropa por personaje y en formato de sprites de 32x32 y retratos. El adaptador se activa escribiendo el nombre del personaje al inicio del prompt y funciona tanto con la variante Regular (normal) como con Turbo.
 
-El modelo resuelve un problema acotado: conseguir consistencia visual de personaje en un modelo generativo de pixel art de solo 62 millones de parametros, sin necesidad de reentrenar el modelo base. Para ello se entrena un LoRA de rango 16 sobre capas de atencion y MLP, con un 50 % de preservacion previa para limitar el olvido de las capacidades originales del modelo base.
+El modelo base tiene 62 millones de parametros, una escala propia de generacion de pixel art, y el LoRA esta entrenado a rango y alpha 16 sobre capas de atencion y MLP, con un 50% de preservacion previa para no degradar el comportamiento del modelo original en prompts ajenos a los personajes. Tras el entrenamiento se redujo a rango 6 mediante el comando `reduce` del entrenador de la release.
 
-Es relevante ahora porque ilustra una via de personalizacion muy economica (adaptadores pequenos sobre modelos diminutos de pixel art) y porque el autor publica configuracion de entrenamiento, prompts exactos y comparativas frente al modelo base, lo que facilita la evaluacion y la reproducibilidad. El modelo se distribuye en formato safetensors (fp32 y bf16) bajo licencia Apache 2.0 sobre los pesos del adaptador.
+Es relevante ahora porque muestra un flujo de trabajo completo y reproducible de especializacion de personajes mediante LoRA sobre un modelo pequeno, con validacion cuantitativa de deriva (loss +0,7% frente al base en 156 sprites no relacionados) y con publicacion de pesos en fp32 y bf16 junto con revisualizaciones en un atlas interactivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base ThalisAI/solstice-62m-pixel-art, tarea text-to-image |
-| Parametros totales | No disponible (el modelo base tiene 62 M de parametros; el numero exacto de parametros del adaptador no se indica) |
+| Arquitectura | LoRA sobre un modelo de difusion de texto a imagen (Solstice 62M pixel art) |
+| Parametros totales | 62 millones en el modelo base; parametros del adaptador no disponibles |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (se ofrecen pesos en fp32 y bf16) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 (pesos del adaptador) |
-| Formato de pesos | safetensors (dos variantes: fp32 y bf16) |
+| Tipos de cuantizacion | No disponible (solo pesos en fp32 y bf16) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`lollipop-chainsaw.safetensors` en fp32 y `lollipop-chainsaw.bf16.safetensors` en bf16) |
+
+Detalles adicionales del adaptador:
+
+| Parametro | Valor |
+|---|---|
+| Modelo base | ThalisAI/solstice-62m-pixel-art |
+| Rango LoRA inicial | 16 (alpha 16) |
+| Rango LoRA tras reduccion | 6 |
+| Tarea | text-to-image |
+| Tamano del repo | 0,0 GB |
+| Descargas | 0 |
+| Fecha de creacion | 2026-12-17 |
+| Ultima actualizacion | 2026-12-27 |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango y alpha 16 aplicado a las capas de atencion y MLP del modelo base Solstice 62M, un modelo text-to-image de pixel art de 62 millones de parametros. El entrenamiento se realizo sobre 288 sprites sinteticos generados con Krea 2: 252 sprites de entrenamiento (incluidos 84 retratos) y 36 en reserva. Cada personaje aporto 126 sprites de entrenamiento y 18 de validacion. Se aplico un 50 % de preservacion previa (prior preservation) para reducir el desplazamiento del modelo base en prompts ajenos a los personajes.
+El adaptador es un LoRA aplicado sobre las capas de atencion y MLP del modelo base Solstice 62M, un generador de pixel art de texto a imagen. Se entreno en rango y alpha 16, con un 50% de preservacion previa empleando sprites ordinarios dibujados por el propio modelo base 1.0 sin ninguno de los nombres de los personajes. El optimizador fue AdamW con tasa de aprendizaje 2e-4, 100 pasos de calentamiento y tasa constante, batch 16 y aumento de datos por espejo (mirroring) activado. Tras el entrenamiento se redujo el adaptador a rango 6; segun el autor, las hojas de resultados con semilla fija coinciden visualmente entre el archivo de rango 16 y el de rango 6.
 
-El entrenamiento se detuvo en el paso 1.750 de 2.000. La perdida de validacion evoluciono de 0,1572 a 0,0981. En 256 sprites ordinarios sin nombre de personaje, la perdida cambio un +3,71 % respecto al modelo base, metrica que el autor presenta como medida de deriva y no de fidelidad de parecido. La configuracion completa de entrenamiento esta publicada en el repositorio (train-config.json).
+Los datos de entrenamiento son sprites sinteticos generados con Krea 2, con aproximadamente un octavo reservado para validacion. La version 1.0 (d62-1224) se entreno durante 5.000 de 5.000 pasos, tomando como checkpoint final la ultima guardada, elegida a ojo sobre hojas de resultados con semilla fija. La loss de validacion paso de 0,1509 a 0,0877, con un minimo de 0,0871 en el paso 4.250. Sobre 156 sprites ordinarios no relacionados generados por el modelo base 1.0, la loss cambio un +0,7% respecto al base, una deriva catalogada por el autor como buena (por debajo del 1%), que mide deriva y no semejanza. Existe tambien una version beta (d62-1211) entrenada hasta el paso 1.750 de 2.000, sin datos de loss publicados.
 
 ## Capacidades
 
-- Generacion de sprites de pixel art de 32x32 y retratos orientados a dos personajes: Juliet Starling y Cordelia Starling.
-- Seis atuendos predefinidos por personaje (uniforme de animadora, cazadora varsity, traje de moto, mono morado, ropa deportiva y vestido turquesa en Juliet; cazadora biker blanca, cazadora burdeos, chaqueta de campo oliva, vestido de noche negro, camiseta blanca y buzo de carreras violeta en Cordelia).
-- Control de proporciones mediante palabras clave: game proportions (cabeza mas grande y cuerpo mas corto), film proportions (figura mas alta) y ausencia de ambas para retratos.
-- Control de vista y encuadre por prompt: cuerpo entero, retrato de cabeza y hombros, vista frontal, tres cuartos, vista trasera.
-- Disparo por nombre: funciona mejor con Juliet Starling o Cordelia Starling al inicio del prompt.
-- Compatible con las variantes Regular (normal) y Turbo del modelo base, con fuerza de LoRA recomendada de 1.0.
-- Integracion con el nodo LoRA de Pixel Art Nodes para ComfyUI y con el script generate.py del modelo base.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision de entrada, audio ni multilingueismo; es un adaptador puramente text-to-image.
+- Generacion de sprites de pixel art de 32x32 y retratos de personajes a partir de texto.
+- Generacion de dos personajes concretos: Juliet Starling y Cordelia Starling, invocados escribiendo el nombre al inicio del prompt.
+- Seis conjuntos de ropa por personaje, con variantes descritas para cuerpo completo y para retrato.
+- Control de proporciones mediante el prompt: `game proportions` (cabeza mas grande y cuerpo mas corto), `film proportions` (figura mas alta) y ninguna de las dos para retratos.
+- Vista controlable: cuerpo completo, plano medio, tres cuartos hacia la izquierda, vista frontal y trasera.
+- Funciona con las variantes Regular y Turbo del modelo base, a fuerza de LoRA recomendada de 1.0.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: no es un modelo de lenguaje.
+- No se documentan capacidades multilingues, vision de entrada, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Generacion de sprites para un videojuego 2D: el adaptador permite producir sprites de 32x32 de Juliet o Cordelia en seis atuendos y varias vistas con prompts cortos, lo que reduce el trabajo de arte pixelado para prototipos y assets de personaje.
-- Creacion de retratos para dialogos o fichas de personaje: usando encuadres de cabeza y hombros con vista frontal o tres cuartos, se obtienen retratos coherentes con el atuendo seleccionado, utiles en pantallas de dialogo o menus.
-- Prototipado rapido de variantes de vestuario: la tabla de atuendos del repositorio funciona como catalogo de prompts; cambiando solo la descripcion de la ropa se generan variaciones de vestuario sobre el mismo personaje sin reentrenar.
-- Pruebas de concepto de personalizacion con LoRA sobre modelos diminutos: el caso sirve para evaluar el flujo completo (descarga del adaptador, carga en ComfyUI con Pixel Art Nodes o con generate.py, ajuste de fuerza) antes de invertir en modelos mayores.
-- Generacion de hojas de referencia consistentes: con semillas fijas y prompts controlados se pueden producir conjuntos de imagenes del mismo personaje en distintas vistas para usar como referencia en documentacion o arte conceptual.
-- Experimentos academicos de deriva y preservacion previa: al publicarse la configuracion y las metricas de perdida frente al modelo base, el adaptador sirve para estudiar cuanto olvida un LoRA pequeno en prompts no relacionados.
-- Uso en pipelines de ComfyUI: el nodo LoRA de Pixel Art Nodes permite encadenar el adaptador con el modelo base en flujos de generacion por lotes para producir catalogos de sprites.
+- Generacion de sprites para un videojuego de aventuras con Juliet y Cordelia como protagonistas: el adaptador produce el personaje en seis conjuntos de ropa y en vista frontal, trasera, tres cuartos y retrato, lo que cubre hojas de sprites basicas sin necesidad de dibujo manual.
+- Prototipado rapido de personajes en diseno de juegos: con prompts cortos y un unico adaptador se obtienen variantes de vestuario (uniforme de animadora, cazadora universitaria, traje de moto, jumpsuit, ropa deportiva, vestido) para evaluar el look del personaje antes de encargar arte final.
+- Iteracion de vestuario en un pipeline creativo: el autor indica que los vestuarios alternativos son variaciones creativas, por lo que el adaptador sirve para explorar colores y prendas nuevas partiendo de las seis base; se cambiaria el color en el prompt y se contrastarian resultados con semillas distintas.
+- Retratos para menus o dialogos de juego: el modo retrato, sin `game proportions` ni `film proportions`, genera planos de cabeza y hombros en tres cuartos, utiles como avatares o ilustraciones de interfaz.
+- Integracion en ComfyUI mediante el nodo LoRA de Pixel Art Nodes: permite montar un flujo node-based con el modelo base y el adaptador para generar hojas de personaje en lote en un entorno visual.
+- Generacion por linea de comandos desde el checkout del modelo base: el `generate.py` con el parametro `--lora` acepta el archivo safetensors, una semilla y un prompt, lo que facilita scripts de generacion automatizada en un pipeline de arte.
+- Pruebas comparativas de especializacion de personajes: al ejecutar los mismos prompts y semillas con y sin el adaptador se obtiene una referencia visual del cambio de comportamiento, util para evaluar tecnicas de LoRA en modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos cuantitativos publicados son de entrenamiento:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | Valor |
-|---|---|
-| Pasos de entrenamiento | 1.750 de 2.000 |
-| Perdida de validacion | 0,1572 → 0,0981 |
-| Cambio de perdida en 256 sprites sin nombre (vs. base) | +3,71 % |
-| Sprites de entrenamiento | 252 (incluidos 84 retratos) |
-| Sprites en reserva | 36 |
-| Rango / alpha del LoRA | 16 / 16 |
-| Preservacion previa | 50 % |
+Los unicos datos numericos de validacion son del entrenamiento: loss de validacion de 0,1509 a 0,0877 en 5.000 pasos (minimo 0,0871 en el paso 4.250) y un cambio de loss de +0,7% frente al modelo base en 156 sprites no relacionados. No hay resultados de FID, CLIP score ni metricas de semejanza de personaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Al tratarse de un modelo base de 62 M de parametros mas un LoRA de rango 16, el consumo es muy bajo y cabe con holgura en cualquier GPU consumer; no se publican cifras concretas.
-- GPU recomendadas: no se especifican. Por tamano del modelo base, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) deberia ser suficiente; no hay datos oficiales para A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: si, por el tamano reducido del modelo base (62 M de parametros); no se detallan modelos concretos.
-- Opciones de despliegue: nodo LoRA de Pixel Art Nodes para ComfyUI, o el script generate.py del repositorio del modelo base con el parametro --lora. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo text-to-image de este tipo).
+- VRAM estimada para inferencia: no disponible. El modelo base tiene 62 millones de parametros y el adaptador pesa aproximadamente 0,0 GB segun el tamano de repositorio notificado, por lo que se espera que quepa con holgura en cualquier GPU consumer, pero no se publican cifras.
+- GPU recomendadas: no disponibles. No se indican modelos concretos (A100, H100, RTX 4090, etc.) en la informacion proporcionada.
+- Cabe en GPU consumer: muy probable por el tamano del modelo base (62M) y del adaptador, aunque la documentacion no lo confirma explicitamente.
+- Opciones de despliegue documentadas: ComfyUI mediante el nodo LoRA de Pixel Art Nodes (github.com/thalismind/comfyui-pixel-art-nodes) y linea de comandos con `generate.py` del modelo base usando el parametro `--lora`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Formato de pesos: usar un unico archivo, `lollipop-chainsaw.safetensors` (fp32) o `lollipop-chainsaw.bf16.safetensors` (bf16, aproximadamente la mitad de tamano).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la informacion disponible. La unica referencia directa es el propio modelo base sin adaptador:
+No se dispone de datos de modelos comparables en la informacion proporcionada. La unica referencia directa es el modelo base sin adaptador, que actua como control:
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice lollipop chainsaw LoRA | No disponible (base de 62 M) | No disponible | Perdida de validacion 0,0981; +3,71 % de deriva en prompts ajenos | Apache 2.0 (adaptador) | Hugging Face, repo de 0,0 GB |
-| Solstice 62M pixel art (base) | 62 M | No disponible | Referencia de comparacion en el repositorio | No disponible en la informacion | Hugging Face (ThalisAI/solstice-62m-pixel-art) |
+| Modelo | Tipo | Parametros | Contexto | Benchmark | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| ThalisAI/solstice-lollipop-chainsaw-lora | LoRA de texto a imagen (pixel art) | Base 62M; adaptador no disponible | No disponible | Sin benchmarks; loss de validacion 0,0877 | Apache 2.0 | Hugging Face |
+| ThalisAI/solstice-62m-pixel-art | Texto a imagen (pixel art) | 62M | No disponible | Referencia de control del adaptador | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Los personajes son propiedad de los titulares de Lollipop Chainsaw. El repositorio no esta afiliado ni respaldado por ellos, y la licencia Apache 2.0 del adaptador no concede derechos sobre los personajes, nombres ni parecidos. Hay que revisar las normas aplicables, especialmente para uso comercial.
-- El propio autor advierte de que los atuendos alternativos son variaciones creativas y no reproducciones exactas.
-- Los colores de la ropa pueden tenerse en cuenta en el pelo; un uniforme de animadora sin nombre puede adquirir pelo rosa.
-- Los accesorios pequenos como la motosierra o el rifle no son fiables.
-- Se recomienda generar un solo personaje por prompt; las pruebas no cubrieron escenas con dos personajes.
-- En un intercambio de vestuario con dos semillas, ambas hermanas conservaron su peinado distintivo, pero no hay garantia general de consistencia de identidad.
-- El adaptador se entreno hasta el paso 1.750 de 2.000 y presenta una deriva del +3,71 % en prompts no relacionados; puede degradar ligeramente la calidad del modelo base en temas ajenos a los personajes.
-- No hay informacion sobre sesgos, riesgo de alucinacion en texto (no aplica, es text-to-image), idiomas soportados ni limitaciones de contexto.
-- El repositorio tiene un tamano de 0,0 GB y 0 descargas en el momento de la consulta, por lo que no existe validacion de la comunidad.
+- Una sola hermana por prompt: el autor indica que las pruebas no cubrieron escenas con dos personas.
+- Sin el nombre del personaje en el prompt, el uniforme de animadora tiende a recoger el pelo rubio con coleta de Juliet y las coletas rosas, y la cazadora de moto puede recoger el pelo rubio de Cordelia. Es decir, el adaptador puede contaminar prompts que no invoquen nombre.
+- Los colores de la ropa pueden tenar el pelo.
+- Los props pequenos, como la motosierra o el rifle, no son fiables.
+- Los vestuarios alternativos son variaciones creativas, no reproducciones exactas de disenos oficiales.
+- Riesgo de alucinacion de detalles de personaje: la validacion publicada mide deriva frente al modelo base, no semejanza con el personaje real.
+- No hay informacion sobre sesgos demograficos ni sobre comportamiento multilingue.
+- La licencia es Apache 2.0, lo que permite uso comercial, pero la informacion no detalla restricciones adicionales del modelo base.
+- El repositorio no registra descargas ni likes en el momento de la consulta, lo que indica que el adaptador acaba de publicarse y tiene poca validacion externa.
+- El autor indica que el checkpoint final se eligio visualmente con hojas de semilla fija, no por un criterio automatico de seleccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ThalisAI/solstice-lollipop-chainsaw-lora
+- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-lollipop-chainsaw-lora
 - Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=lollipop-chainsaw
-- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Pixel Art Nodes (ComfyUI): https://github.com/thalismind/comfyui-pixel-art-nodes
+- Atlas de LoRAs de Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=lollipop-chainsaw
+- Atlas de embeddings de Solstice: https://thalismind.github.io/solstice-embedding-atlas/
+- Nodos de pixel art para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Prompts exactos de la galeria: https://huggingface.co/ThalisAI/solstice-lollipop-chainsaw-lora/blob/main/prompts.txt
+- Configuracion de entrenamiento: https://huggingface.co/ThalisAI/solstice-lollipop-chainsaw-lora/blob/main/train-config.json
+- Imagen de galeria: https://huggingface.co/ThalisAI/solstice-lollipop-chainsaw-lora/blob/main/images/showcase.png
+- Comparativa con el modelo base: https://huggingface.co/ThalisAI/solstice-lollipop-chainsaw-lora/blob/main/images/base-model.png
+- Controles sin nombre de personaje: https://huggingface.co/ThalisAI/solstice-lollipop-chainsaw-lora/blob/main/images/untriggered.png

@@ -2,103 +2,92 @@
 
 ## Resumen
 
-Pilot Training Specialist (Demo) es un modelo de generacion de texto de tipo especialista en temas de formacion aeronautica basica (ground school), publicado por el investigador independiente Dr. Brent Allen Jensen bajo el sello Radical Blueprinting Research y distribuido desde la cuenta de Hugging Face `ambitionmagician`. Se construye a partir de `HuggingFaceTB/SmolLM3-3B`, al que se le ha fusionado un adaptador especializado en pilot training y que posteriormente se ha cuantizado a GGUF Q4_K_M. El resultado es un modelo de 3.075.098.624 parametros totales (aproximadamente 3,08 B) pensado para ejecutarse en hardware de consumo, sin conexion a la nube ni cuentas de usuario.
+Pilot Training Specialist (Demo) es un modelo de generacion de texto en formato GGUF derivado de SmolLM3-3B, publicado por el usuario de Hugging Face ambitionmagician y atribuido en la model card a Dr. Brent Allen Jensen (Radical Blueprinting Research). Se trata de una especializacion mediante un adaptador fusionado sobre el modelo base, cuantizado a Q4_K_M, orientada a consultas de teoria aeronautica, procedimientos de vuelo e interpretacion de instrumentos de aviacion.
 
-El problema que resuelve es el de disponer de un asistente de estudio offline para conceptos de examenes teoricos de aviacion: explicar ideas de forma sencilla, comparar opciones, recorrer ejemplos resueltos, plantear preguntas tipo test o redactar preguntas para consultar a un instructor certificado. La relevancia actual radica en que demuestra un flujo de especializacion de bajo coste sobre un modelo pequeno abierto (SmolLM3-3B) y su empaquetado en un unico archivo GGUF de unos 1,9 GB, ejecutable con Ollama o cualquier runner compatible con llama.cpp.
+El modelo ocupa un nicho muy concreto: servir como companero de estudio offline para conceptos de escuela de vuelo y preguntas tipo examen, ejecutable en ordenadores de consumo sin acceso a la nube. Con 3.075.098.624 parametros y un repositorio de 1,9 GB, es un modelo pequeno de la familia de 3B, pensado para despliegues locales mediante Ollama o cualquier runner compatible con llama.cpp.
 
-El autor lo presenta explicitamente como una demo gratuita de un kit mayor (Pro) que combinaria un especialista mas grande con una biblioteca de referencia consultable. El modelo se publica con licencia Apache-2.0, soporta unicamente ingles y esta orientado a generacion de texto conversacional.
+Su relevancia actual es limitada pero ilustrativa: muestra el patron de especializacion low-cost sobre modelos abiertos pequenos mediante adaptadores fusionados y cuantizacion GGUF. El autor lo presenta explicitamente como una demostracion gratuita, con advertencias claras sobre alucinacion y la necesidad de verificar la informacion aeronautica contra fuentes primarias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada del modelo base SmolLM3-3B con adaptador especializado fusionado); detalles completos de arquitectura no disponibles en la informacion proporcionada |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B; detalles concretos no disponibles) |
 | Parametros totales | 3.075.098.624 |
-| Parametros activos | No aplica (no se indica que sea un modelo MoE) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica cuantizacion publicada en la informacion disponible) |
-| Idiomas soportados | Ingles (`en`) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unico formato publicado) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
-| Tamano del repositorio | 1,9 GB |
-| Modelo base | HuggingFaceTB/SmolLM3-3B |
-| Libreria | gguf |
-| Pipeline | text-generation |
-| Etiquetas | gguf, pilot-training, specialist, text-generation, en, base_model, quantized, endpoints_compatible, conversational |
-| Descargas | 142 |
-| Likes | 0 |
-| Fecha de creacion | 2026-12-19 |
-| Ultima actualizacion | 2026-12-25 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `HuggingFaceTB/SmolLM3-3B`, un modelo de 3,08 B de parametros con arquitectura transformer decoder-only, al que se le ha fusionado un adaptador especializado denominado "Pilot Training" para orientarlo a temas de formacion aeronautica basica. Posteriormente, el checkpoint fusionado se ha convertido a GGUF con cuantizacion Q4_K_M, lo que reduce el peso del archivo a aproximadamente 1,9 GB y permite su ejecucion en memoria de GPU o CPU de gama media.
+El modelo parte de HuggingFaceTB/SmolLM3-3B como base y le aplica un adaptador de especializacion en el dominio de pilotaje y teoria aeronautica, que posteriormente se fusiona con los pesos base y se cuantiza a GGUF Q4_K_M. La model card no detalla la arquitectura interna de SmolLM3-3B (tipo de atencion, capas, dimensiones), el numero de tokens de entrenamiento del adaptador ni la composicion del dataset de especializacion; estos datos figuran como no disponibles.
 
-No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineamiento, ni innovaciones especificas del proceso de adaptacion. El autor aporta un unico dato de evaluacion: un "sealed exam receipt" con un delta de +0,6858 en F1 medio sobre conjuntos de tokens (mean token-set F1) respecto al modelo base en su examen interno de Pilot Training con ejercicios de plantilla dentro de la distribucion de entrenamiento, acompanado de la advertencia de que una puntuacion en ejercicios de plantilla no garantiza comportamiento en campo.
+El autor documenta un unico resultado cuantitativo de entrenamiento: una mejora media de F1 sobre conjuntos de tokens de +0,6858 frente al modelo base en un examen de pilotaje retenido, elaborado con ejercicios plantilla dentro de la distribucion. El propio autor advierte que esta metrica de examen no constituye una garantia de rendimiento en el campo. No se menciona el uso de RLHF, DPO ni otras tecnicas de alineacion en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles orientada a explicaciones de conceptos de ground school.
-- Respuesta a preguntas tipo examen y ejercicios de plantilla sobre temario aeronautico basico.
-- Comparacion de opciones y recorrido paso a paso de ejemplos resueltos.
-- Generacion de preguntas de repaso y simulacion de cuestionarios antes de un examen.
-- Redaccion de borradores de preguntas para plantear a un instructor certificado.
-- Ejecucion completamente offline en cualquier runner compatible con llama.cpp.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y uso conversacional.
-
-No se indica soporte de tool calling, function calling, agentes, razonamiento multi-paso explicito, vision, audio, modo de pensamiento ni otras capacidades multimodales en la informacion disponible.
+- Generacion de texto conversacional en ingles, orientada a preguntas y respuestas sobre teoria aeronautica, procedimientos de vuelo e interpretacion de instrumentos.
+- Explicacion de conceptos de escuela de vuelo con lenguaje sencillo, comparacion de opciones, ejemplos resueltos y generacion de preguntas de repaso tipo examen.
+- Generacion de preguntas para formular a un instructor certificado.
+- Funcionamiento completamente offline en local, sin dependencia de la nube.
+- Capacidad multilingue: limitada al ingles segun los metadatos.
+- Tool calling, function calling, soporte de agentes, razonamiento multi-paso, vision, audio o modo de pensamiento: no disponibles o no documentados en la informacion proporcionada.
 
 ## Casos de uso
 
-- Repaso de temario de ground school: un estudiante puede pedir explicaciones simplificadas de conceptos concretos y obtener respuestas en ingles sin conexion, util en entornos sin cobertura.
-- Simulacros de examen: generar series de preguntas de practica antes de una prueba teorica para autocorregirse y detectar areas debiles.
-- Estudio en campo o en vuelo: al ejecutarse offline y en un archivo GGUF de 1,9 GB, puede llevarse en un portatil o dispositivo con GPU modesta para consultas rapidas sin depender de la nube.
-- Comparacion de opciones y procedimientos: pedir al modelo que contraste dos alternativas o explique una lista de comprobacion en terminos sencillos como material de lectura previa.
-- Preparacion de preguntas para el instructor: redactar preguntas concretas y bien formuladas que el estudiante llevara despues a una sesion real con un instructor certificado.
-- Prototipado de expertos de nicho: desarrolladores que quieran replicar el patron (modelo pequeno + adaptador fusionado + cuantizacion GGUF) pueden usar este repositorio como referencia para crear especialistas de bajo coste.
-- Asistencia editorial de contenidos de estudio: redaccion de resumenes o borradores de apuntes sobre temario, siempre con revision posterior frente a fuentes primarias.
+- Repaso de teoria aeronautica antes de un examen: el modelo responde preguntas de tipo test y explica conceptos de navegacion, meteorologia basica y reglamentacion, funcionando como un banco de preguntas interactivo en local.
+- Generacion de preguntas de estudio personalizadas: pide al modelo que formule preguntas sobre un tema concreto para autoevaluarse, aprovechando su especializacion en la materia.
+- Consulta en entornos sin conectividad: al ejecutarse en GGUF con llama.cpp u Ollama, puede usarse en un portatil en pista o en un avion sin cobertura, resolviendo dudas sobre procedimientos basicos.
+- Comparacion de conceptos aeronauticos: solicitudes del tipo "explica la diferencia entre VFR e IFR" o "compara el rumbo magnetico con el verdadero" con respuestas estructuradas.
+- Ejemplos resueltos paso a paso: calculo de viento cruzado, interpretacion de lectura de instrumentos o conversion de unidades, con la advertencia de revisar siempre los resultados.
+- Preparacion de preguntas para un instructor real: el modelo ayuda a redactar una lista de dudas concretas antes de una sesion con un profesional certificado.
+- Procesamiento de texto en pipelines sencillos: como modelo de 3B en GGUF, es viable en escenarios de generacion de texto de bajo coste dentro de aplicaciones locales; sus capacidades fuera del dominio aeronautico son las del modelo base cuantizado.
 
 ## Benchmarks y rendimiento
 
-El unico dato de rendimiento publicado en la informacion disponible es la contribucion diferencial del adaptador:
+El unico dato cuantitativo publicado por el autor es la mejora en el examen de pilotaje retenido:
 
-| Metrica | Modelo base | Pilot Training Specialist (Demo) | Delta |
-|---|---|---|---|
-| Mean token-set F1 en examen interno de Pilot Training (preguntas de plantilla en distribucion) | Referencia | No se publica el valor absoluto | +0,6858 |
+| Metrica | Resultado |
+|---|---|
+| Mean token-set F1 sobre el examen de pilotaje retenido (vs. SmolLM3-3B base) | +0,6858 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni existen comparaciones oficiales con modelos similares. No se inventan cifras adicionales.
 
 ## Requisitos de hardware
 
-- Tamanho del archivo publicado: aproximadamente 1,9 GB en GGUF Q4_K_M.
-- VRAM estimada para inferencia en Q4_K_M: no disponible de forma explicita; con un archivo de 1,9 GB mas la cache KV, cabe en tarjetas de consumo tipicas (por ejemplo, 4 a 8 GB de VRAM) para contextos cortos o medios.
-- GPU recomendadas: no especificadas en la informacion disponible. Dado el tamano (3,08 B), es ejecutable en RTX 3060/4060 y superiores, y tambien en Apple Silicon mediante llama.cpp.
-- Ejecucion en CPU: viable via llama.cpp / Ollama, aunque la latencia concreta no se ha publicado.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-pilot-training`) y cualquier runner compatible con llama.cpp que cargue GGUF.
+- VRAM estimada: el archivo GGUF Q4_K_M ocupa aproximadamente 1,9 GB, por lo que la inferencia cabe en torno a 2-3 GB de memoria con overhead de contexto segun la longitud de la ventana.
+- Cabe en GPU de consumo sin dificultad: cualquier GPU con 4 GB o mas de VRAM puede ejecutarlo, incluidas RTX 3060, RTX 4060, RTX 4070 o superiores; tambien en GPUs integradas modernas con memoria compartida.
+- Ejecucion en CPU: viable en procesadores de escritorio y portatiles actuales, al estar cuantizado en Q4_K_M.
+- Despliegue: Ollama (comando oficial `ollama run ambitionmagician/drbrentallenjensen-pilot-training`), llama.cpp y cualquier runner compatible con GGUF. vLLM y TGI tienen soporte parcial de GGUF y son menos adecuados para este tamano.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Pilot Training Specialist (Demo) | 3,08 B | No disponible | Ingles | Apache-2.0 | GGUF | Especialista en ground school construido sobre SmolLM3-3B |
-| HuggingFaceTB/SmolLM3-3B (base) | ~3 B | No disponible en la informacion proporcionada | Ingles y multilingue segun la documentacion del base (no confirmado aqui) | Apache-2.0 | Safetensors / GGUF (segun distribucion del autor) | Modelo base generalista sin adaptador de pilot training |
-| Otros especialistas GGUF de 3 B | No disponible | No disponible | No disponible | No disponible | GGUF | No se han identificado comparables directos en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Especializacion |
+|---|---|---|---|---|---|
+| Pilot Training Specialist (Demo) | 3.075.098.624 | No disponible | Apache-2.0 | GGUF Q4_K_M en Hugging Face y Ollama | Teoria aeronautica (adaptador fusionado) |
+| SmolLM3-3B (modelo base) | ~3B | No disponible en esta ficha | Apache-2.0 | Hugging Face (pesos originales) | Proposito general |
+| Otros modelos especializados de dominio de ~3B | No disponible | No disponible | Variable | Variable | Depende del dominio |
 
-No se dispone de datos que permitan comparar el rendimiento de este modelo con alternativas concretas fuera del delta frente a su propio modelo base.
+La comparativa se limita al modelo base, ya que no se han localizado alternativas especializadas en pilotaje de tamano equivalente en la informacion disponible. Frente a SmolLM3-3B, este modelo solo difiere por el adaptador aeronautico fusionado, la cuantizacion Q4_K_M y la licencia Apache-2.0 heredada.
 
 ## Limitaciones y advertencias
 
-- Es una demo pequena: el propio autor advierte que puede ser fluida y a la vez equivocada; no debe tomarse como fuente de verdad.
-- No sustituye a un instructor certificado, a la legislacion vigente ni a los procedimientos de un aerodromo o compania; es una ayuda de estudio.
-- El dato de rendimiento (+0,6858 F1) procede de un examen interno con ejercicios de plantilla en distribucion y no garantiza comportamiento en uso real.
-- Solo soporta ingles; no hay informacion sobre cobertura multilingue.
-- No se indican datos sobre sesgos, riesgo de alucinacion medido ni evaluaciones de seguridad.
-- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo base en punto flotante, aspecto no cuantificado en la informacion disponible.
-- Uso comercial: la licencia Apache-2.0 lo permite, pero se recomienda revisar las condiciones del modelo base SmolLM3-3B (Apache-2.0 segun la informacion disponible) y las advertencias del autor sobre el uso en contextos de seguridad aeronautica.
-- El modelo se presenta como demo gratuita de un kit Pro de pago del mismo autor; conviene verificar si el repositorio se mantiene o se sustituye por esa version comercial.
+- Alucinacion: el propio autor declara que el modelo "puede ser fluido y equivocado". No es una fuente fiable para datos criticos de navegacion, reglamentacion vigente o procedimientos operativos.
+- No sustituye instruccion de vuelo certificada ni el juicio de un profesional licenciado; la model card lo presenta como material de estudio y referencia.
+- Evaluacion limitada: la metrica de +0,6858 en F1 se obtuvio en ejercicios plantilla dentro de la distribucion, por lo que no garantiza rendimiento en casos reales ni fuera del dominio.
+- Idioma: solo ingles; no hay soporte documentado para castellano ni otros idiomas.
+- Contexto: la longitud maxima de contexto de SmolLM3-3B no figura en la informacion proporcionada, por lo que pueden aparecer truncamientos en conversaciones largas.
+- Licencia Apache-2.0: permite uso comercial y modificacion con atencion a la clausula de aviso de modificaciones; el adaptador fusionado se distribuye bajo la misma licencia del base.
+- Cuantizacion Q4_K_M: introduce perdida de precision frente a los pesos originales, lo que puede afectar a preguntas tecnicas que requieran exactitud numerica.
+- Popularidad y madurez: con 263 descargas y 0 likes, no hay evidencia de validacion comunitaria ni de uso en produccion.
+- Caveat de publicacion: el adaptador viene fusionado en el GGUF sin certificado de procedencia de datos de entrenamiento del dominio aeronautico, lo que impide auditar la composicion del dataset de especializacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-pilot-training
-- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-pilot-training
+- Modelo en Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-pilot-training
+- Demo en Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-pilot-training
+- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B

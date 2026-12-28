@@ -2,104 +2,112 @@
 
 ## Resumen
 
-Inkling-2-Mini es un modelo multimodal de tipo vision-language con arquitectura MoE (mixture of experts) desarrollado originalmente por Thinking Machines (`thinkingmachines/Inkling-2-Mini`) y distribuido en este repositorio como conversion cuantizada a LiteRT-LM por la comunidad `litert-community`. LiteRT-LM es el runtime de Google orientado a ejecucion de modelos de lenguaje en dispositivo propio (on-device), de modo que esta publicacion convierte al modelo base en artefactos ejecutables sobre GPU y CPU locales, sin depender de servidores remotos.
+Inkling-2-Mini es un modelo multimodal (texto e imagen) de arquitectura MoE desarrollado por Thinking Machines y distribuido en este repositorio como conversión cuantizada a LiteRT-LM, el runtime de Google AI Edge para ejecución local en dispositivos. El problema que resuelve es ofrecer razonamiento con modo de pensamiento y capacidad de visión en hardware de consumo, sin depender de servicios en la nube.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE multimodal de forma local en hardware de consumo o estaciones de trabajo. Se ofrecen archivos especificos para GPU (cuantizacion mixta int4, con y sin fusion de operadores MoE) y para CPU (int8), con tamanos que van de 19,91 GB a 27,74 GB. En un Apple M4 Max con 128 GB el modelo alcanza 43,40 tok/s de decodificacion en GPU usando el archivo con operadores MoE fusionados y la version nightly del runtime.
+Esta conversión proporciona cuatro artefactos `.litertlm` con distintos compromisos de cuantización y longitud de contexto: dos variantes `w4b32` multimodales (4K y 64K tokens) para GPU de Mac, una variante `mixed_int4_moe_fused` para LiteRT-LM 0.21.0 y una variante `int8` para CPU. La model card reporta métricas medidas en un Apple M4 Max: 669,7 tokens/s de prefill y 43,8 tokens/s de decode con la variante de 4K, con un pico de memoria de 17,4 GB.
 
-El modelo esta etiquetado como `image-text-to-text`, soporta entrada de texto e imagen, y se publica bajo licencia Apache 2.0. No se dispone de datos sobre numero de parametros, longitud de contexto detallada ni composicion de entrenamiento en la informacion proporcionada.
+El modelo es relevante ahora porque combina tres tendencias simultáneas: arquitecturas MoE eficientes en parámetros activos, razonamiento explícito antes de responder y despliegue on-device con cuantización a 4 bits y encoder de visión integrado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts), multimodal vision-language |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (es MoE, pero no se detalla cuantos expertos se activan ni su tamano) |
-| Longitud de contexto | No disponible (el benchmark documentado usa prompt de 1.024 tokens y 256 tokens generados) |
-| Tipos de cuantizacion | int4 mixto (GPU, con y sin fusion de operadores MoE), int8 (CPU) |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE (mixture of experts) multimodal, transformer con encoder de visión |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 4.096 tokens (variante 4K) y 65.536 tokens (variante 64K) |
+| Tipos de cuantizacion | w4b32 (4 bits, variantes multimodales), mixed int4 MoE fusionado (GPU), int8 (CPU) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM). Tamanos de archivo: 19,91 GB (int4 mixto GPU fusionado y no fusionado), 20,17 GB (int4 mixto GPU antiguo), 27,74 GB (int8 CPU) |
+| Formato de pesos | LiteRT-LM (`.litertlm`) |
+| Pipeline | image-text-to-text |
+| Biblioteca | litert-lm |
+| Tamano del repositorio | 122,4 GB |
+| Tamano de cada variante | 17,34 GB (4K), 17,35 GB (64K), 19,91 GB (mixed int4 GPU), 27,74 GB (int8 CPU) |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `thinkingmachines/Inkling-2-Mini`, un modelo que combina arquitectura MoE con capacidad multimodal de vision-lenguaje segun las etiquetas del repositorio (`moe`, `multimodal`, `vision-language`). No se proporciona informacion sobre el numero total de parametros, la composicion del dataset de entrenamiento, los tokens procesados ni si se aplicaron tecnicas de RLHF, DPO o similares. Tampoco se detalla el mecanismo de atencion ni si existe alguna innovacion concreta como atencion lineal o decodificacion especulativa.
+La model card indica que el modelo sigue una arquitectura MoE y que es multimodal: procesa texto e imágenes mediante un encoder de visión integrado. Las variantes cuantizadas emplean esquemas distintos según el destino de ejecución: `w4b32` para GPU de Mac, `mixed_int4` con fusión de capas MoE para la versión estable del runtime, e `int8` para CPU. No se han publicado en la información disponible los detalles del dataset de entrenamiento, el número de tokens, ni si se aplicaron técnicas de RLHF o DPO. El modelo base es `thinkingmachines/Inkling-2-Mini`, cuyas especificaciones completas no se detallan en esta ficha.
 
-La contribucion de este repositorio no es el entrenamiento sino la conversion y cuantizacion a LiteRT-LM, pensada para ejecucion en dispositivo. Se generan cuatro variantes de peso: dos archivos GPU con int4 mixto y fusion de operadores MoE (identicos en tamano, 19,91 GB), un archivo GPU int4 mixto antiguo de 20,17 GB y un archivo CPU int8 de 27,74 GB. La fusion de operadores MoE reduce el tiempo de decodificacion: segun el autor, la variante fusionada alcanzo 43,40 tok/s frente a los 8,81 tok/s del archivo GPU antiguo con la version nightly del runtime.
+La innovación técnica destacable del modelo base es el modo de razonamiento: el modelo genera una cadena de pensamiento antes de la respuesta, delimitada por etiquetas think en la salida. La model card advierte que `--thinking false` acorta el razonamiento pero no lo elimina por completo, lo que indica que el modelo está entrenado para producir siempre algún grado de cadena de pensamiento. Además, soporta llamada a herramientas (tool calling) y es compatible con conversaciones multi-turno mediante la API de Python del runtime.
+
+En el plano de la inferencia, el runtime LiteRT-LM permite separar el backend de texto del backend de visión, de modo que ambos pueden ejecutarse en GPU. El procesamiento de imágenes respeta la relación de aspecto original sin necesidad de relleno cuadrado, y cada imagen consume hasta 576 tokens del contexto; el runtime escala la imagen para ajustarse a ese presupuesto.
 
 ## Capacidades
 
-- Generacion de texto e inferencia sobre imagenes (pipeline `image-text-to-text`).
-- Descripcion de imagenes: el ejemplo de la model card muestra una descripcion detallada de una fotografia con identificacion de sujeto, postura y entorno.
-- Capacidad multimodal con procesamiento conjunto de imagen y texto como entrada.
-- Arquitectura MoE, que en teoria permite mayor eficiencia computacional por token al activar solo un subconjunto de expertos, aunque no se detalla el ratio de activacion.
-- Ejecucion local en GPU y CPU mediante LiteRT-LM, con backend especifico de vision (`--vision-backend gpu` o `cpu`).
-- Modo de pensamiento interno visible: en el ejemplo con `litert-lm` 0.21.0 la salida incluye una seccion entre etiquetas think antes de la respuesta final.
-- Soporte de imagenes adjuntas mediante el parametro `--attachment` del CLI.
-- No se documenta soporte explicito de tool calling, function calling, agentes o capacidades de audio en la informacion disponible.
+- Generación de texto en modo conversacional multi-turno.
+- Capacidad de visión: descripción y análisis de imágenes mediante entrada de tipo `image` junto con texto.
+- Razonamiento con modo de pensamiento explícito antes de responder, con distintos niveles de esfuerzo configurable.
+- Llamada a herramientas (tool calling).
+- Razonamiento multi-paso orientado a tareas de agente.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Conversión directa a LiteRT-LM para ejecución local en dispositivos.
 
 ## Casos de uso
 
-- Descripcion y etiquetado de imagenes en local: el modelo procesa imagenes con un prompt de texto y genera descripciones detalladas sin enviar datos a un servidor, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Asistentes de accesibilidad sobre dispositivo: al ejecutarse en hardware local (GPU de Apple Silicon o CPU de escritorio), puede integrarse en aplicaciones que describan contenido visual a usuarios con discapacidad visual sin conexion a red.
-- Analisis de imagen en estaciones de trabajo con GPU: con 19,91 GB de pesos en int4 mixto y un rendimiento documentado de 43,40 tok/s en una M4 Max, es viable para tareas interactivas de vision-lenguaje sobre hardware de gama alta para consumo.
-- Procesamiento por lotes de imagenes en CPU con el archivo int8: aunque mas lento, el archivo de 27,74 GB permite ejecucion sin GPU para tareas donde no se requiere baja latencia.
-- Prototipado de aplicaciones edge/multimodales: LiteRT-LM esta orientado a despliegue en dispositivo, por lo que sirve para desarrollar prototipos de aplicaciones moviles o integrados antes de portar a otra runtime.
-- Investigacion sobre cuantizacion MoE: las cuatro variantes con distintos esquemas (int4 fusionado, int4 no fusionado, int4 antiguo, int8) permiten comparar la degradacion de calidad y el rendimiento entre esquemas de cuantizacion.
-- Evaluacion de modelos multimodales en entornos offline: util en escenarios de campo o laboratorio sin acceso a internet donde se requiere analisis visual con un modelo generativo.
+- Asistente de accesibilidad on-device: el modelo puede describir fotografías y documentos en local, sin enviar imágenes a un servidor, gracias al encoder de visión integrado y a la licencia Apache 2.0.
+- Automatización de atención al cliente en kioscos o aplicaciones de escritorio: con la variante de 64K tokens puede mantener conversaciones multi-turno largas y consultar herramientas internas vía tool calling.
+- Análisis de documentos legales o contractuales en local: la variante de 64K permite introducir textos del orden de 8.000 tokens, como demuestra el ejemplo de la model card con la licencia GPL 3.0, y resumirlos sin salida a Internet.
+- Agente de escritorio con visión de pantalla: el modelo puede recibir capturas de pantalla como imágenes y ejecutar razonamiento multi-paso con llamada a herramientas para automatizar flujos de trabajo locales.
+- Clasificación y extracción de información de facturas, tickets o formularios escaneados: el pipeline `image-text-to-text` admite entrada de imagen y texto en el mismo mensaje, adecuado para extracción estructurada.
+- Prototipado de agentes de razonamiento en Python: la API `litert_lm.Engine` expone conversaciones con canales de pensamiento, permitiendo inspeccionar el razonamiento antes de la respuesta final para tareas de investigación.
+- Procesamiento de imágenes en macOS con GPU Metal: la variante `w4b32` de 4K está validada en Apple M4 Max con 128 GB, útil para aplicaciones de escritorio que requieran baja latencia y privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, benchmarks multimodales) en la informacion disponible. La model card solo reporta mediciones de velocidad de inferencia:
+La model card reporta mediciones de velocidad y memoria en Apple M4 Max (GPU Metal, macOS 27.0, 128 GB), con un prompt de 1.024 tokens y 256 tokens generados, con las cachés ya preparadas:
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Decodificacion en GPU | 43,40 tok/s | Apple M4 Max 128 GB, macOS 27.0, prompt de 1.024 tokens, 256 generados, archivo fused MoE-op, `litert-lm-nightly` 0.21.0.dev20261213 |
-| Decodificacion en GPU | 36,75 tok/s | Mismas condiciones, archivo fused MoE-op, `litert-lm` 0.21.0 |
-| Decodificacion en GPU | 8,81 tok/s | Mismas condiciones, archivo GPU antiguo, nightly del 2026-12-15 |
-| Uso de disco con caches | 36,8-36,9 GB | Archivos MoE-op GPU y sus caches |
-| Uso de disco con caches | 34,46 GB | Archivo GPU antiguo y sus caches |
-| Uso de disco con caches | 54,77 GB | Archivo int8 CPU y sus caches |
+| Variante | Contexto (tokens) | Prefill | Primer token | Decode | Pico de memoria |
+|---|---:|---:|---:|---:|---:|
+| 4K | 4.096 | 669,7 tok/s | 1,55 s | 43,8 tok/s | 17,4 GB |
+| 64K | 65.536 | 420,4 tok/s | 2,46 s | 39,6 tok/s | 23,7 GB |
 
-No se proporcionan datos de calidad (tasas de acierto, perplexity) ni comparativa con otros modelos.
+Con una imagen, la variante 4K alcanzó un pico de 17,9 GB de memoria. La primera ejecución escribe cachés de 15,6 GB junto a cada archivo. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 20 GB para las variantes GPU int4 mixto y unos 28 GB para la variante CPU int8, mas el espacio de trabajo y las caches.
-- GPU recomendadas: Apple Silicon (M4 Max con 128 GB verificado en la model card). No se documentan GPUs NVIDIA ni AMD, ya que el runtime LiteRT-LM en este caso usa backend GPU de Apple (aparece el mensaje `AGX: exceeded compiled variants footprint limit` en stderr con la version nightly).
-- Cabe en GPU de consumo de gama alta: si, en equipos Apple Silicon de gama alta con memoria unificada suficiente (necesario al menos ~20 GB para pesos mas margen). No hay datos sobre RTX 4090 u otras GPU de consumo.
-- Opciones de despliegue: LiteRT-LM (`litert-lm` 0.21.0 o `litert-lm-nightly` 0.21.0.dev20261213, Python 3.11+ para GPU; `litert-lm` 0.19.2 para el archivo int8 CPU). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 43,40 tok/s (optimo, nightly, archivo fusionado), 36,75 tok/s (estable 0.21.0) y 8,81 tok/s (archivo antiguo) en Apple M4 Max.
-- Advertencia de compatibilidad: con `litert-lm` 0.20.1 el archivo MoE-op GPU responde solo con caracteres `!`, segun la model card.
-- Espacio en disco: los pesos mas caches requieren entre ~34 y ~55 GB segun el archivo.
+- Memoria para la variante 4K en GPU: pico de 17,4 GB sin imagen y 17,9 GB con imagen, incluyendo pesos, cachés KV y buffers de trabajo.
+- Memoria para la variante 64K en GPU: pico de 23,7 GB.
+- Espacio en disco: aproximadamente el tamaño de cada archivo más 15,6 GB de cachés generadas en la primera ejecución (17,34 GB para el 4K, sumando unos 33 GB en total).
+- Hardware validado: Apple M4 Max con 128 GB y GPU Metal. Un Mac con menos memoria no fue probado según la model card.
+- CPU: la variante `int8` (27,74 GB) está pensada para ejecución en CPU de ordenador, aunque no se reportan métricas de rendimiento para ese backend.
+- Runtime: `litert-lm-nightly` 0.22.0.dev20261221, que requiere Python 3.11 o superior, para las variantes 4K y 64K. Para la variante `mixed_int4_moe_fused_gpu` se usa LiteRT-LM 0.21.0.
+- Opciones de despliegue: LiteRT-LM (CLI `litert-lm run` o API Python `litert_lm.Engine`) con backends GPU o CPU y backend de visión independiente. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Aviso conocido: en stderr puede aparecer `AGX: exceeded compiled variants footprint limit`; las ejecuciones afectadas siguieron respondiendo y salieron con código 0. Además, en la nightly, si se pasa un nombre de archivo sin ruta (`./` o ruta completa), no se reutilizan las cachés GPU y se reconstruyen los programas y pesos en cada arranque.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. No se documentan parametros, contexto ni calidad de otros modelos de la misma categoria, por lo que la comparativa no esta disponible.
+No se han proporcionado modelos comparables en la información disponible. Como referencia, el propio repositorio compara sus cuatro variantes cuantizadas entre sí:
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini (LiteRT-LM) | No disponible | No disponible | 43,40 tok/s GPU (M4 Max) | Apache 2.0 | Hugging Face (litert-community) |
-| Modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Variante | Backend | Tamano | Contexto | Runtime |
+|---|---|---:|---:|---|
+| w4b32 multimodal 4K | GPU de Mac | 17,34 GB | 4.096 | litert-lm-nightly 0.22.0.dev20261221 |
+| w4b32 multimodal 64K | GPU de Mac | 17,35 GB | 65.536 | litert-lm-nightly 0.22.0.dev20261221 |
+| mixed_int4 MoE fusionado | GPU de Mac | 19,91 GB | no disponible | LiteRT-LM 0.21.0 |
+| int8 | CPU | 27,74 GB | no disponible | LiteRT-LM (versión no especificada) |
+
+La model card advierte que la variante de 64K es más lenta que la de 4K incluso con prompts cortos, por lo que la elección entre ambas depende de si el caso de uso necesita más de 4.096 tokens para prompt, imágenes, pensamiento y respuesta combinados.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion proporcionada; cabe esperar los habituales de modelos generativos entrenados sobre datos web, pero no hay datos especificos.
-- Riesgo de alucinacion: no se cuantifica. En el ejemplo de la model card el modelo describe la imagen dentro de la imagen y elude los bordes negros de la imagen con relleno cuadrado, lo que muestra cierta sensibilidad al formato de entrada.
-- Limitaciones de contexto o idioma: no se especifican lenguajes soportados ni la longitud maxima de contexto; los unicos datos de rendimiento son con prompts de 1.024 tokens.
-- Compatibilidad de versiones del runtime: con `litert-lm` 0.20.1 el archivo GPU fusionado falla devolviendo solo caracteres `!`. Es necesario usar 0.21.0 o superior (o la nightly) para los archivos MoE-op.
-- Mensajes de error en stderr: la version nightly imprime `AGX: exceeded compiled variants footprint limit` en stderr aunque la ejecucion termine con codigo 0; conviene no tratar cualquier salida en stderr como fallo.
-- Consumo de disco: los archivos con caches ocupan entre 34,46 GB y 54,77 GB, considerable para equipos con almacenamiento limitado.
-- Restricciones de licencia: el modelo se publica bajo Apache 2.0, que permite uso comercial; sin embargo, no se aclaran condiciones adicionales del modelo base original `thinkingmachines/Inkling-2-Mini` en esta ficha.
-- No se documenta soporte de tool calling ni de agentes, por lo que no conviene asumir estas capacidades en produccion sin verificacion previa.
-- La informacion de parametros y arquitectura es incompleta; cualquier decision de despliegue deberia contrastarse con la model card del modelo base.
+- El modo de pensamiento no se puede desactivar por completo: según la model card, el nivel más bajo de esfuerzo de pensamiento no elimina el razonamiento del todo y siempre aparece un bloque de pensamiento en la salida.
+- La variante de 64K presenta mayor latencia incluso con prompts cortos (420,4 tok/s de prefill frente a 669,7 tok/s en la variante 4K).
+- La validación de hardware se limita a Apple M4 Max con 128 GB; no se ha probado en Mac con menos memoria.
+- Las métricas de rendimiento solo cubren el backend GPU Metal de macOS; no hay métricas publicadas para CPU ni para otros sistemas.
+- El runtime está en estado nightly y puede presentar avisos en stderr como `AGX: exceeded compiled variants footprint limit`, además de reconstruir cachés GPU si la ruta del archivo no es precisa.
+- Cada imagen consume hasta 576 tokens de contexto, lo que reduce drásticamente la ventana útil en la variante de 4K cuando se adjuntan varias imágenes.
+- No se han publicado datos sobre sesgos, idiomas soportados ni riesgo de alucinación específicos de este modelo.
+- La licencia es Apache 2.0, por lo que el uso comercial está permitido; no obstante, conviene revisar la licencia del modelo base `thinkingmachines/Inkling-2-Mini` y las condiciones de las dependencias del runtime.
+- El repositorio ocupa 122,4 GB en total; descargar todas las variantes requiere espacio considerable en disco.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/litert-community/Inkling-2-Mini
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Archivo GPU int4 fusionado: https://huggingface.co/litert-community/Inkling-2-Mini/blob/main/Inkling-2-Mini_mixed_int4_moe_fused_gpu.litertlm
-- Archivo GPU int4 MoE-op: https://huggingface.co/litert-community/Inkling-2-Mini/blob/main/Inkling-2-Mini_mixed_int4_moe_gpu.litertlm
-- Archivo GPU int4 antiguo: https://huggingface.co/litert-community/Inkling-2-Mini/blob/main/Inkling-2-Mini_mixed_int4_gpu.litertlm
-- Archivo CPU int8: https://huggingface.co/litert-community/Inkling-2-Mini/blob/main/Inkling-2-Mini_int8.litertlm
 - Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Archivo w4b32 4K: https://huggingface.co/litert-community/Inkling-2-Mini/blob/main/Inkling-2-Mini_w4b32_multimodal_4k.litertlm
+- Archivo w4b32 64K: https://huggingface.co/litert-community/Inkling-2-Mini/blob/main/Inkling-2-Mini_w4b32_multimodal_64k.litertlm
+- Archivo mixed int4 GPU: https://huggingface.co/litert-community/Inkling-2-Mini/blob/main/Inkling-2-Mini_mixed_int4_moe_fused_gpu.litertlm
+- Archivo int8 CPU: https://huggingface.co/litert-community/Inkling-2-Mini/blob/main/Inkling-2-Mini_int8.litertlm
+- Imagen de ejemplo usada en la model card: https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/pipeline-cat-chonk.jpeg

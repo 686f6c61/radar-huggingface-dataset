@@ -2,83 +2,91 @@
 
 ## Resumen
 
-Ceroe voces es un repositorio de pesos para síntesis de voz (text-to-speech) con clonación de voz, publicado por Zero36x bajo la etiqueta `Zero36x/ceroe-voces`. No es un modelo entrenado desde cero: contiene una copia sin modificaciones de dos checkpoints de Pocket TTS de Kyutai, uno para español (`es.safetensors`) y otro para inglés (`en.safetensors`), tomados de la revisión `64d365c78d353ddeadadf12dd2a2baaeeb7ae602` del modelo base `kyutai/pocket-tts`.
+Ceroe-voces es un repositorio de modelos de síntesis de voz (text-to-speech) publicado por Zero36x que contiene una copia sin modificaciones de dos modelos de Pocket TTS de Kyutai: uno para español y otro para inglés. El repositorio lo consume la aplicación Ceroe para que el usuario pueda crear su propia voz y leer el chat de su directo de forma local. Su relevancia radica en que agrupa en un único paquete los pesos en safetensors de ambos idiomas (0,7 GB en total) junto con 21 voces pregeneradas por idioma en la carpeta `voces`, listas para clonación o para selección directa.
 
-El propósito declarado es servir de descarga automática para la aplicación Ceroe, que permite a un usuario crear su propia voz en local para leer el chat de su directo. La relevancia de este repositorio es acotada: su interés técnico reside en el modelo subyacente de Kyutai (asociado al artículo arXiv:2509.06926), no en aportaciones propias de este autor. El tamaño total del repositorio es de 0,4 GB y la licencia es CC BY 4.0.
+La arquitectura subyacente es Pocket TTS, un modelo de texto a voz de Kyutai orientado a clonación de voz y despliegue ligero, descrito en el artículo arXiv 2509.06926. Los pesos se distribuyen en formato safetensors dentro de un repositorio con licencia CC BY 4.0.
+
+La ficha técnica a continuación documenta únicamente los datos disponibles en la información proporcionada; los parámetros no publicados se indican explícitamente como no disponibles.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo TTS de Pocket TTS; no se detalla en la información proporcionada) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Pocket TTS (arquitectura de síntesis de voz de Kyutai; detalles de arquitectura no disponibles) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | español (es) e inglés (en) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | Español (es) e inglés (en) |
 | Licencia | CC BY 4.0 |
 | Formato de pesos | safetensors (`es.safetensors`, `en.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna ni el proceso de entrenamiento de Pocket TTS: no se indican tipo de red (transformer, difusión, codec de audio, etc.), número de parámetros, volumen de datos de entrenamiento ni métodos de ajuste (RLHF, DPO u otros). Lo único verificable es que el modelo base es `kyutai/pocket-tts`, desarrollado por Kyutai, y que el artículo asociado es arXiv:2509.06926.
+El modelo base es `kyutai/pocket-tts`, revisión `64d365c78d353ddeadadf12dd2a2baaeeb7ae602`, desarrollado por Kyutai y documentado en el artículo arXiv 2509.06926. Este repositorio no describe la arquitectura interna ni el proceso de entrenamiento en detalle: se limita a empaquetar dos checkpoints oficiales de idioma (`languages/spanish/model.safetensors` y `languages/english/model.safetensors`) sin cambios, verificados con sus hashes SHA-256. No se publican datos sobre número de tokens de entrenamiento, composición del dataset, técnicas de alineamiento tipo RLHF o DPO, ni innovaciones técnicas concretas, más allá de la referencia al proyecto Unmute Voice Donation Project de Kyutai, cuyas grabaciones CC0 alimentan las voces incluidas.
 
-Este repositorio concreto no ha realizado entrenamiento ni ajuste fino adicional: el autor declara explícitamente que los dos archivos son copias «sin cambios» de los checkpoints de Kyutai para español e inglés. Se incluyen hashes SHA-256 para verificar la integridad de cada archivo (`ca87ef1a...` para español y `bc96b824...` para inglés).
+Las voces pregeneradas (21 en español y las mismas en inglés) se prepararon con el propio modelo de esta página a partir de grabaciones donadas y publicadas bajo licencia CC0. Los nombres son asignados por Ceroe y no corresponden a los de los donantes originales.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en español e inglés a partir de dos checkpoints separados por idioma.
-- Clonación de voz: la etiqueta `voice-cloning` y la descripción de la aplicación Ceroe indican que el modelo permite crear una voz propia a partir de una muestra.
-- Ejecución local: la voz se genera y se almacena en el equipo del usuario, según la model card.
-- No se documentan capacidades de tool calling, razonamiento multi-paso, agentes, visión ni audio de entrada.
-- No se documenta modo de razonamiento ni etiquetas think.
+- Síntesis de voz (text-to-speech) a partir de texto en español e inglés.
+- Clonación de voz (voice cloning) mediante los modelos y las voces incluidas en el repositorio.
+- Biblioteca de 21 voces pregeneradas por idioma en `voces/es` y `voces/en`.
+- Generación de audio local: el programa Ceroe descarga los modelos y produce la voz en el equipo del usuario.
+- Soporte de múltiples voces y de revisión reproducible mediante hashes SHA-256 de cada checkpoint.
+- No se documentan capacidades de tool calling, agentes, multimodalidad (imagen, vídeo) ni modos de razonamiento especiales.
 
 ## Casos de uso
 
-- Lectura de chat en directos: la aplicación Ceroe descarga estos pesos para que el streamer genere con su propia voz la lectura del chat de su emisión, manteniendo el audio en su máquina.
-- Narración de contenido propio en español o inglés: con el checkpoint del idioma correspondiente se puede locutar texto de forma sintética para vídeos, pódcast o audiolibros, siempre que la voz utilizada cuente con consentimiento.
-- Accesibilidad: convertir texto en audio para usuarios con discapacidad visual o dislexia, con la ventaja de disponer de dos idiomas y de que el procesamiento ocurre en local.
-- Prototipado de asistentes de voz: integración en un pipeline de TTS en español o inglés sin depender de una API en la nube, gracias a que los pesos son safetensors de 0,4 GB en total.
-- Investigación en clonación de voz: los hashes y la referencia a la revisión exacta del modelo base permiten reproducir experimentos sobre `kyutai/pocket-tts` con fidelidad.
-- Evaluación de licencias abiertas para TTS: CC BY 4.0 permite uso comercial con atribución, lo que facilita análisis comparativos frente a modelos TTS con licencias más restrictivas.
+- Lectura automática del chat en directos: la aplicación Ceroe usa estos modelos para generar en tiempo real la voz que lee los mensajes del chat, apoyándose en los checkpoints específicos de español e inglés y en la biblioteca de voces ya preparadas.
+- Creación de una voz personal en el equipo del usuario: con el modelo de clonación, la aplicación permite generar una voz a partir de grabaciones locales sin enviar los datos a servidores externos.
+- Generación de locuciones en español para vídeos y podcasts: el checkpoint `es.safetensors` permite producir audio natural en español sin necesidad de contratar APIs de terceros.
+- Generación de locuciones en inglés: el checkpoint `en.safetensors` cubre el mismo caso en inglés, lo que simplifica proyectos bilingües.
+- Pruebas de interfaz o prototipos con múltiples voces: las 21 voces en `voces/` permiten iterar rápidamente sobre distintos timbres sin entrenar ni grabar nuevas muestras.
+- Evaluación de calidad de Pocket TTS: al ser una copia verificada del original de Kyutai, sirve como punto de referencia reproducible (hashes SHA-256) para comparar pipelines de despliegue y verificar la integridad de los pesos.
+- Automatización de avisos de voz en aplicaciones internas: la naturaleza ligera de Pocket TTS permite integrar la síntesis en un entorno local sin depender de un servicio de pago.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas como MOS, WER ni comparaciones numéricas frente a otros modelos de TTS.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la documentación. El repositorio completo ocupa 0,4 GB, lo que sugiere que cada checkpoint es del orden de cientos de megabytes, pero no se confirma el pico de memoria durante la inferencia.
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no confirmada en la información proporcionada; el tamaño reducido del repo es compatible con hardware modesto, pero no hay datos de pruebas.
-- Opciones de despliegue: librería `pocket-tts` (según `library_name`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Tamaño del repositorio: 0,7 GB en total, repartido entre `es.safetensors`, `en.safetensors` y las carpetas de voces; los pesos concretos de Pocket TTS no se detallan.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponibles; el nombre "Pocket TTS" sugiere un modelo de tamaño reducido orientado a ejecución local, pero no se publica ninguna especificación al respecto.
+- Compatibilidad con GPU de consumo: no confirmada explícitamente en la información disponible.
+- Opciones de despliegue: la librería indicada es `pocket-tts`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Autor | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Zero36x/ceroe-voces | Zero36x (copia de Kyutai) | es, en | CC BY 4.0 | Hugging Face, 0 descargas, 1 like |
-| kyutai/pocket-tts | Kyutai | según model card original (no detallado aquí) | CC BY 4.0 | Hugging Face, modelo base |
-| Otras alternativas TTS | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos de benchmarks ni de parámetros de otros modelos de TTS en la información proporcionada. La única comparación posible es estructural: este repositorio es una copia verificada de los modelos oficiales de Kyutai, por lo que su rendimiento coincide con el de `kyutai/pocket-tts` en sus revisiones equivalentes.
 
-La única comparativa fiable es con el propio modelo base: `ceroe-voces` no aporta mejoras, ya que replica dos checkpoints de `kyutai/pocket-tts`. Cualquier evaluación de calidad o rendimiento debería referirse al modelo original de Kyutai.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Zero36x/ceroe-voces | no disponible | no disponible | no disponible | CC BY 4.0 | Hugging Face (0 descargas, 1 like) |
+| kyutai/pocket-tts | no disponible | no disponible | no disponible | CC BY 4.0 | Hugging Face (origen de los pesos) |
+| Otros modelos TTS | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Alucinación y errores de pronunciación: no hay documentación sobre el comportamiento del modelo en palabras desconocidas, nombres propios o texto fuera de dominio.
-- Sesgos: no se reportan datos sobre sesgos de voz (género, acento, edad) ni sobre la composición del dataset de entrenamiento.
-- Idiomas: solo se incluyen español e inglés; no se soportan otros idiomas con estos checkpoints.
-- Restricciones de licencia: CC BY 4.0 exige atribución a Kyutai. Se aplican además las condiciones de uso prohibido del autor original: no se permite clonar voces sin consentimiento explícito y legal, ni generar desinformación, llamadas fraudulentas o contenido ilegal, difamatorio, acosador o discriminatorio.
-- Producción: los archivos se entregan «tal cual», sin garantías; el autor declara que Ceroe no está afiliado ni respaldado por Kyutai.
-- Repositorio con 0 descargas y 1 like: no hay evidencia de uso comunitario ni de validación externa.
-- Arquitectura y parámetros no publicados en esta ficha: cualquier decisión técnica debe consultarse en la documentación de `kyutai/pocket-tts` y en arXiv:2509.06926.
+- Licencia CC BY 4.0: permite uso comercial con atribución; los pesos se entregan "tal cual", sin garantías.
+- Prohibiciones de uso establecidas por Kyutai: no se permite imitar o clonar voces sin consentimiento explícito y legal, difundir desinformación, ni generar contenido ilegal, difamatorio, acosador o que invada la privacidad.
+- Al ser una copia sin modificaciones de los modelos de Kyutai, Ceroe no está afiliada ni respaldada por Kyutai y no asume responsabilidad por usos no conformes.
+- Las voces del directorio `voces` provienen de grabaciones donadas CC0 al Unmute Voice Donation Project; los nombres son de Ceroe. Los donantes pueden solicitar la retirada escribiendo a soporte@ceroe.app.
+- El repositorio tiene 0 descargas y 1 like, lo que indica una adopción muy incipiente y poca validación externa; conviene verificar los hashes SHA-256 y proceder con cautela en entornos de producción.
+- No se documentan sesgos conocidos, tasas de alucinación (no aplica del mismo modo a un modelo de TTS, pero sí posibles errores de pronunciación) ni límites de longitud de entrada.
+- Los parámetros de arquitectura, cuantización y contexto no están publicados, lo que dificulta planificar requisitos de infraestructura.
+- La librería `pocket-tts` y la aplicación Ceroe son la vía principal de uso; no se conocen exportaciones a GGUF ni a formatos alternativos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Zero36x/ceroe-voces
-- Modelo base: https://huggingface.co/kyutai/pocket-tts
-- Sitio de Kyutai: https://kyutai.org
-- Código de Pocket TTS: https://github.com/kyutai-labs/pocket-tts
-- Artículo: https://arxiv.org/abs/2509.06926
+- Modelo base en Hugging Face: https://huggingface.co/kyutai/pocket-tts
+- Web de Kyutai: https://kyutai.org
+- Código fuente de Pocket TTS: https://github.com/kyutai-labs/pocket-tts
+- Artículo (arXiv): https://arxiv.org/abs/2509.06926
+- Voces de Kyutai (Unmute Voice Donation Project): https://huggingface.co/kyutai/tts-voices
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/deed.es
+- Contacto de soporte de Ceroe: soporte@ceroe.app

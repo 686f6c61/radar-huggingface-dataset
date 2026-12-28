@@ -2,88 +2,99 @@
 
 ## Resumen
 
-Valya Piper TTS (también conocida como «Валя, сестра Леоры») es una voz sintética de un solo hablante para síntesis de voz local, distribuida en formato Piper VITS ONNX por el usuario de Hugging Face nonamebard. Resuelve el problema de disponer de una voz TTS rápida y ligera que se ejecuta íntegramente en CPU, sin consumir GPU, lo que permite reservar el acelerador gráfico para modelos de lenguaje u otras cargas.
+Valya Piper TTS es un paquete de modelos de sintesis de voz (texto a voz) en dos variantes de idioma, ruso y ingles, publicadas por el usuario nonamebard bajo el identificador `nonamebard/valya-piper-tts`. Se tratan de voces Piper de un solo hablante en formato VITS exportado a ONNX, con una frecuencia de muestreo de 22050 Hz y un peso de unos 63,5 MB por fichero. El objetivo declarado por el autor es la sintesis local de baja latencia en hardware muy modesto, con especial enfasis en la NPU Intel AI Boost mediante OpenVINO y en CPU, sin consumir GPU.
 
-El componente disponible en la actualidad es el modelo ruso `ru_RU-valya-medium`, con un tamaño de unos 63,5 MB, frecuencia de muestreo de 22050 Hz y una velocidad de síntesis aproximada de 8 segundos de habla en 0,25 segundos (RTF ~0,03) sobre CPU. La variante inglesa `en_US-valya-medium` está anunciada como «próximamente» y en entrenamiento, por lo que todavía no se ofrece como archivo descargable.
+Ambas variantes son ajustes finos (fine-tune) de 100 epocas sobre voces base de Piper: `ru_RU-irina-medium` para el ruso y `en_US-amy-medium` para el ingles. El modelo ruso declara una sintesis de unos 8 segundos de audio en aproximadamente 0,25 s de CPU (RTF ~0,03) y el ingles de 7,72 s en 354,3 ms de CPU (RTF ~0,046). Su relevancia actual esta en que ocupa apenas decenas de megas, funciona completamente en local y permite incrustar una voz en aplicaciones de escritorio, asistentes personales o entornos sin GPU.
 
-La relevancia del proyecto reside en su huella mínima (repositorio de 0,1 GB), su licencia MIT sobre el modelo y su integración directa con la herramienta Piper, lo que facilita desplegar asistentes de voz en entornos domésticos, servidores sin GPU o aplicaciones embebidas.
+No es un modelo de lenguaje: no razona, no conversa ni ejecuta instrucciones. Es exclusivamente un componente TTS que convierte texto en audio; cualquier comportamiento de "asistente" que se le atribuye en la model card es una metafora de diseno de la voz, no una capacidad tecnica del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VITS (Piper), sintetizador extremo a extremo texto-a-voz con codificador, prior/acoplador normalizing flow y decodificador HiFi-GAN |
-| Parametros totales | no disponible (tamaño del archivo ONNX: 63 509 601 bytes, ~63,5 MB) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo texto-a-voz; entrada por fonemas/texto) |
-| Tipos de cuantizacion | no disponible; los pesos se distribuyen en un único archivo ONNX en precisión no especificada |
-| Idiomas soportados | ruso (ru_RU) disponible; ingles (en_US) anunciado como «coming soon» |
-| Licencia | MIT (modelo); la voz base rusa `ru_RU-irina-medium` es CC BY 4.0 |
-| Formato de pesos | ONNX (`ru_RU-valya-medium.onnx`) con configuración JSON asociada (`ru_RU-valya-medium.onnx.json`) |
+| Arquitectura | VITS (rane-fine variational inference with adversarial learning), exportada a ONNX en formato Piper |
+| Parametros totales | no disponible (peso de fichero: 63.509.601 bytes, ~63,5 MB por variante) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (el texto de entrada se procesa fonema a fonema; no aplica ventana de contexto) |
+| Tipos de cuantizacion | no disponible (se distribuye el ONNX sin cuantizar; no se declaran variantes cuantizadas) |
+| Idiomas soportados | Ruso (`ru`) e ingles (`en`) |
+| Licencia | MIT (modelo); las voces base `ru_RU-irina-medium` y `en_US-amy-medium` son CC BY 4.0 y requieren atribucion |
+| Formato de pesos | ONNX (`.onnx` + `.onnx.json` de configuracion) |
+| Frecuencia de muestreo | 22050 Hz |
+| Voces | 1 hablante por variante (Valya en ruso y Valya en ingles) |
+| Backends previstos | Piper, OpenVINO, CPU; NPU Intel AI Boost |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura VITS tal como la implementa Piper: un sintetizador texto-a-voz extremo a extremo de un solo hablante con 22050 Hz de muestreo y calidad media. Piper utiliza espeak-ng para la fonemización de la entrada; en la variante rusa se emplea la voz `ru` de espeak-ng, según indica la model card.
+El modelo sigue la arquitectura VITS propia de Piper, un sistema end-to-end de sintesis que combina un codificador de texto, un flujo normalizador y un decodificador generativo, exportado a ONNX para inferencia ligera. La entrada se fonemiza con `espeak-ng` (voz `ru` para el ruso, `en-us` para el ingles) y el modelo produce audio a 22050 Hz en calidad media. No es un transformer de lenguaje ni un sistema MoE: no hay contexto autoregresivo, ni parametros activos, ni atencion de largo alcance.
 
-El entrenamiento de la voz rusa consistió en un ajuste fino (fine-tune) de 100 épocas a partir de la voz base `ru_RU-irina-medium` de Piper. El mejor checkpoint se alcanzó en la época 86 con una pérdida mel de `val_mel=0.4123`. No se especifica el número de tokens, el volumen ni la composición del dataset de audio empleado, ni si hubo etapas de RLHF o DPO (no aplicables en un modelo TTS de estas características). La variante inglesa se entrenará a partir de la voz base `en_US-amy-medium` (CC BY 4.0), según la model card.
+El entrenamiento declarado es un ajuste fino de 100 epocas en ambos casos. La variante rusa parte de `ru_RU-irina-medium` y registra su mejor checkpoint en la epoca 86 con `val_mel=0,4123`. La variante inglesa parte de `en_US-amy-medium` (`epoch=1999-step=164000.ckpt`) y se entrena sobre 258 clips (20,73 minutos a 22050 Hz mono: 240 clips sinteticos de OmniVoice mas 18 clips reales extraidos de `LioraSample.mp3`), sobre una Intel Arc 140V XPU, con mejor checkpoint en la epoca 83 y `val_mel=0,3855`. No se documentan RLHF, DPO ni decodificacion especulativa.
 
 ## Capacidades
 
-- Síntesis de voz de un solo hablante en ruso con frecuencia de muestreo de 22050 Hz y calidad media.
-- Ejecución exclusiva en CPU: 0 % de GPU, lo que libera la tarjeta gráfica para otros modelos.
-- Síntesis rápida: aproximadamente 8 segundos de audio generados en ~0,25 segundos en CPU (RTF ≈ 0,03).
-- Huella en disco mínima: ~63,5 MB por modelo ONNX más su archivo JSON de configuración.
-- Integración directa con la CLI de Piper mediante tuberías de texto.
-- Variante en inglés anunciada pero no disponible todavía.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades multimodales: es un modelo puramente texto-a-voz.
-- No se documentan modos especiales como clonación de voz, control emocional ni etiquetas de razonamiento.
+- Sintesis de voz (texto a audio) de un solo hablante en ruso y en ingles.
+- Generacion de audio a 22050 Hz en calidad media, con latencia muy baja en CPU (RTF declarado de ~0,03 en ruso y ~0,046 en ingles).
+- Ejecucion local en CPU, en NPU Intel AI Boost o mediante OpenVINO, con carga de GPU declarada del 0 %.
+- Entrada de texto mediante linea de comandos de Piper (`piper --model ... --output_file ...`).
+- No soporta generacion de texto, razonamiento, codigo, matematicas, vision, audio de entrada (ASR), *tool calling*, function calling, planificacion de agentes ni modo de pensamiento.
+- No es un asistente conversacional: la "personalidad" descrita en la model card corresponde a las caracteristicas timbricas de la voz entrenada.
 
 ## Casos de uso
 
-- Asistente de voz local en escritorio Linux: integrar Piper con un LLM local para leer en voz alta las respuestas del asistente sin ocupar la GPU dedicada a la inferencia del modelo de lenguaje, aprovechando el 0 % de uso de GPU y el RTF de ~0,03.
-- Lectura de notificaciones y alertas en servidores: generar avisos hablados en ruso cuando un servicio falla o finaliza una tarea, con bajo consumo de CPU en máquinas sin acelerador gráfico.
-- Sistemas de accesibilidad: convertir texto en voz para usuarios con discapacidad visual en aplicaciones que requieran una voz rusa, con una huella de disco de 63,5 MB compatible con equipos modestos.
-- Automatización doméstica (smart home): anuncios por megafonía o altavoces conectados cuando se detecta un evento, usando la CLI de Piper desde scripts y cron.
-- Generación de contenido de audio para prototipos: narración rápida de guiones o avisos en entornos de desarrollo y pruebas sin depender de servicios TTS en la nube.
-- Integración en pipelines de CI o herramientas internas: mensajes hablados de estado de build o despliegues en entornos con recursos limitados, gracias a la naturaleza autocontenida del archivo ONNX y su configuración JSON.
-- Chat de voz con latencia baja: combinado con reconocimiento de voz local y un LLM, el tiempo de síntesis (~0,25 s para 8 s de habla) permite conversaciones fluidas en CPU.
+- Narracion de avisos y notificaciones del sistema: el modelo convierte cadenas cortas en audio en decimas de segundo en CPU, ideal para lanzar alertas por voz en escritorio Linux o Windows sin ocupar la GPU que necesita otro proceso.
+- Asistentes locales por voz: combinado con un ASR y un LLM que ya corran en otra parte del sistema, Valya actua como capa de salida hablada en ruso o ingles, con 63,5 MB de huella en disco y sin competir por memoria de video.
+- Lectura de articulos y documentacion en un lector de pantalla: la baja latencia y el modelo compacto permiten sintetizar parrafos largos a velocidad en tiempo real, incluso en portatiles sin GPU dedicada.
+- Automatizacion de tareas con feedback verbal en pipelines domesticos o de desarrollo: por ejemplo, leer resultados de `pytest` o de una compilacion en el altavoz mediante un pipe a `piper`.
+- Sistemas embebidos y mini-PCs con NPU Intel: el destaque del autor (Intel AI Boost + OpenVINO) lo hace apropiado para dispositivos tipo mini-PC o portatil ultraligero donde no se quiere recurrir a servicios TTS en la nube por privacidad o por conectividad.
+- Prototipado de interfaces de voz multilingues (ru/en): ofrece dos voces con timbre similar para pruebas de UX de voz en aplicaciones que necesiten cambiar de idioma sin reentrenar.
+- Generacion de locuciones en entornos sin red: al ser totalmente local, sirve para aplicaciones offline o air-gapped que deben emitir mensajes hablados sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente aporta métricas de entrenamiento (mejor checkpoint con `val_mel=0.4123` en la época 86) y de inferencia (RTF ≈ 0,03, ~0,25 s para 8 s de habla en CPU con 0 % de GPU).
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Las unicas metricas objetivas aportadas por el autor son las de rendimiento en sintesis y la metrica de validacion `val_mel` (error perceptual, inferior es mejor) de los checkpoints:
+
+| Variante | `val_mel` (mejor) | Epoca | Tiempo de sintesis | RTF | Hardware |
+|---|---|---|---|---|---|
+| `ru_RU-valya-medium` | 0,4123 | 86 | ~0,25 s para ~8 s de audio | ~0,03 | CPU, 0 % GPU |
+| `en_US-valya-medium` | 0,3855 | 83 | 354,3 ms para 7,72 s de audio | 0,046 | CPU, 0 % GPU |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 0 GB; el modelo está diseñado para ejecutarse exclusivamente en CPU.
-- GPU recomendadas: no aplica; no requiere GPU. Funciona en cualquier máquina con CPU moderna.
-- Cabe en GPU de consumo: sí, aunque no es necesario; puede ejecutarse en CPU de portátiles, Raspberry Pi u ordenadores de sobremesa.
-- Opciones de despliegue: CLI de Piper (`piper --model ru_RU-valya-medium.onnx --output_file salida.wav`), con el archivo `.onnx.json` en la misma ruta y con el mismo nombre base que el `.onnx`; integrable mediante tubería de texto estándar desde Python, Bash u otros lenguajes que invoquen el binario.
-- Latencia y throughput estimados: ~0,25 s para generar ~8 s de audio en CPU (RTF ~0,03), según la model card.
-- Almacenamiento: ~63,5 MB por modelo ONNX, más el JSON de configuración; el repositorio ocupa 0,1 GB.
+- VRAM estimada para inferencia: no disponible en terminos de VRAM, porque la ejecucion declarada es en CPU o en NPU Intel AI Boost; el autor indica explicitamente un 0 % de carga en GPU.
+- Huella en disco: 63.509.601 bytes por variante (`~63,5 MB`), mas el fichero `.onnx.json` de configuracion (6.236 bytes en el ingles).
+- GPU recomendadas: no aplica; no es un modelo pensado para GPU. El autor cita Intel Arc 140V XPU solo como plataforma de entrenamiento del ingles, no como requisito de inferencia.
+- Cabe en cualquier equipo: al ser un ONNX de 64 MB y ejecutarse en CPU, funciona en practicamente cualquier ordenador moderno, Raspberry Pi de gama media o mini-PC; tambien en Intel AI Boost NPU via OpenVINO.
+- Opciones de despliegue: Piper (`piper --model ... --output_file ...`); OpenVINO en NPU Intel AI Boost; cualquier runtime ONNX estandar.
+- Latencia y throughput: ~0,25 s por cada ~8 s de audio en ruso (RTF ~0,03) y 354,3 ms por 7,72 s en ingles (RTF 0,046), ambos en CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros / tamaño | Frecuencia | Licencia | Disponibilidad |
+| Modelo | Tipo | Tamano | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Valya Piper TTS (`ru_RU-valya-medium`) | TTS VITS, 1 hablante | ~63,5 MB (ONNX) | 22050 Hz | MIT (modelo); base `ru_RU-irina-medium` CC BY 4.0 | Disponible en Hugging Face |
-| Piper base `ru_RU-irina-medium` | TTS VITS, 1 hablante | no disponible en la información | 22050 Hz (según Piper) | CC BY 4.0 | Disponible como voz base de Piper |
-| Piper base `en_US-amy-medium` | TTS VITS, 1 hablante | no disponible en la información | 22050 Hz (según Piper) | CC BY 4.0 | Disponible como voz base de Piper |
-| Valya Piper TTS inglés (`en_US-valya-medium`) | TTS VITS, 1 hablante | no disponible | no disponible | MIT (anunciada) | Próximamente, en entrenamiento |
+| `nonamebard/valya-piper-tts` | Piper VITS ONNX | ~63,5 MB | ru, en | MIT (voces base CC BY 4.0) | Hugging Face |
+| `ru_RU-irina-medium` (Piper) | Piper VITS | ~63 MB (categoria) | ru | CC BY 4.0 | Piper voices |
+| `en_US-amy-medium` (Piper) | Piper VITS | ~63 MB (categoria) | en | CC BY 4.0 | Piper voices |
 
-No se han proporcionado resultados de benchmarks comparativos con otros sistemas TTS en la información disponible.
+No se dispone de comparativas con TTS neurales mas pesados (por ejemplo, de la familia XTTS, Bark o Tortoise) en la informacion proporcionada; sus tamaños e infraestructura de ejecucion son ordos de magnitud superiores. En su nicho (TTS ligero para CPU/NPU con Piper), las voces base de Piper son las alternativas directas y de hecho las fuentes de las que derivan las variantes de Valya.
 
 ## Limitaciones y advertencias
 
-- La variante en inglés anunciada no está disponible todavía; solo existe el modelo ruso `ru_RU-valya-medium`.
-- No se documenta si el modelo mantiene alucinaciones o artefactos de audio, ni tampoco sesgos específicos de la voz; la model card no ofrece análisis de calidad subjetiva (MOS) ni de sesgos.
-- La calidad declarada es «medium» en Piper: no se garantiza naturalidad equivalente a modelos TTS de gran tamaño.
-- La fonemización depende de espeak-ng (voz `ru`), por lo que palabras extranjeras o nombres propios pueden pronunciarse de forma imperfecta.
-- Licencia del modelo MIT, pero la voz base rusa `ru_RU-irina-medium` es CC BY 4.0 y requiere mantener la atribución, según la model card.
-- El archivo presenta un SHA-256 documentado (`3c15435c312238b0d787e1d08369c75b3950d06d39b991ee79b604e2d3ec4de7`); conviene verificarlo tras la descarga para uso en producción.
-- La etiqueta del modelo en Hugging Face indica pipeline «no disponible», y el repositorio tiene 0 descargas y 0 likes: el proyecto es reciente y no cuenta todavía con validación de la comunidad.
-- Las afirmaciones sobre la personalidad de la voz («calm, sharp», «warm») provienen del texto promocional del autor y no constituyen una evaluación técnica.
+- Es un modelo TTS, no un LLM: no mantiene conversaciones, no comprende el texto de entrada ni responde preguntas; solo lo pronuncia.
+- Calidad "medium" y 22050 Hz: la model card no publica evaluaciones subjetivas (MOS) ni comparativas auditivas con las voces base; el unico indicador es `val_mel`.
+- El dataset de entrenamiento del ingles es muy pequeño (258 clips, 20,73 min) y en su mayoria sintetico (240 clips OmniVoice), lo que puede limitar la cobertura prosodica y fonetica en dominios no representados.
+- Riesgo de artefactos auditivos en textos muy largos o con caracteres fuera del alfabeto del idioma; la model card no documenta pruebas con entradas adversariales.
+- Restricciones de licencia: el modelo es MIT, pero las voces base `ru_RU-irina-medium` y `en_US-amy-medium` son CC BY 4.0; en uso comercial hay que conservar la atribucion correspondiente segun los terminos de la licencia.
+- La model card incluye contenido reflejando un tono personal del autor y textos soeces; no afecta a la funcionalidad tecnica pero puede ser relevante si se cita el fichero en entornos corporativos.
+- La dependencia de `espeak-ng` con voces `ru` y `en-us` implica que la fonetizacion y la pronunciacion pueden requerir ajustes para terminos tecnicos o extranjerismos.
+- No se publican evaluaciones de robustez, sesgo ni de seguridad; en un despliegue en produccion, conviene validar la sintesis con un corpus propio antes de su uso en atencion al publico.
+- El repo no tiene likes ni uso documentado (324 descargas en la fecha de consulta); es una publicacion reciente (25 de diciembre de 2026) sin comunidad establecida ni soporte garantizado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nonamebard/valya-piper-tts
-- Piper (repositorio oficial): https://github.com/rhasspy/piper
+- Pagina del modelo en Hugging Face: https://huggingface.co/nonamebard/valya-piper-tts
+- Repositorio Piper (proyecto base, MIT): https://github.com/rhasspy/piper
+- Voces base citadas: `ru_RU-irina-medium` y `en_US-amy-medium` (Piper voices, CC BY 4.0); sin URL directa en la informacion proporcionada.
+- Paper o blog tecnico adicional del autor: no disponible.
+- Demo o espacio interactivo: no disponible.

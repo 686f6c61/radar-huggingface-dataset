@@ -5,7 +5,7 @@
   "author": "ThalisAI",
   "url": "https://huggingface.co/ThalisAI/solstice-pinhead-lora",
   "created_at": "2026-12-18T21:12:50.000Z",
-  "updated_at": "2026-12-19T16:40:01.000Z",
+  "updated_at": "2026-12-27T17:12:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -28,8 +28,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 29158300,
-  "storage_human": "29 MB",
+  "storage_bytes": 34930243,
+  "storage_human": "35 MB",
   "context_length": null,
   "base_model": "ThalisAI/solstice-62m-pixel-art",
   "formats": [
@@ -44,21 +44,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ThalisAI/solstice-62m-pixel-art · Hugging Face",
-      "url": "https://huggingface.co/ThalisAI/solstice-62m-pixel-art",
-      "snippet": "Solstice 62M Text in, 32×32 pixel-art sprite out, from 62M parameters. Solstice 62M draws RGBA sprites at their real size, with clean …"
-    },
-    {
-      "title": "ThalisAI/solstice-2b-lora · Hugging Face",
-      "url": "https://huggingface.co/ThalisAI/solstice-2b-lora",
-      "snippet": "Data: 351 32×32 RGBA sprites generated locally with Krea 2 Turbo text-to-image and our pixel-art LoRA, from prompts that name …"
-    },
-    {
-      "title": "Pinhead Female - v9 EXCLUSIVE - Free AI LORA | Tensor.Art",
-      "url": "https://tensor.art/models/651430106805377455",
-      "snippet": "Oct 22, 2023 · Download Pinhead Female - free LORA SD 1.5 AI model on TENSOR. EXCLUSIVE, HALLOWEEN, FILM. By Static-zZz"
-    }
-  ]
+  "sources": []
 }

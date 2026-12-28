@@ -2,56 +2,56 @@
 
 ## Resumen
 
-Duo-1.2-causal-base es un modelo mundial (world model) multimodal y full-duplex desarrollado por inclusionAI, disenado para interaccion audiovisual en tiempo real. No es un modelo de lenguaje al uso: se trata de un sistema generativo que modela de forma reciproca video y audio, es decir, que puede generar y responder a flujos audiovisuales de manera simultanea en ambos sentidos, lo que la model card denomina "interaccion full-duplex". Esta variante "causal-base" es la version 1.2, con mejoras en la calidad de generacion respecto a iteraciones previas.
+Duo-1.2-causal-base es un modelo mundial multimodal de flujo completo (full-duplex) desarrollado por inclusionAI para interaccion audio-visual en tiempo real. Se distribuye como un paquete completo que integra los pesos del modelo Realization, el backbone comun FL2VA, el modelo de intencion Intent v2.1.3 con su adaptador, codecs de video y audio, un reconocedor de voz y un alineador forzado. El problema que resuelve es la generacion coordinada y causal de audio y video para agentes conversacionales o entornos interactivos, donde la latencia y la coherencia temporal entre ambas modalidades resultan criticas.
 
-El modelo se distribuye como un paquete completo que incluye los pesos de "Realization" y su backbone, un modelo de "Intent" con su adaptador, codecs de video y audio, un reconocedor de voz y un alineador forzado. Esta composicion indica que el sistema cubre la cadena completa de un pipeline audiovisual conversacional: percepcion (reconocimiento y alineamiento) y generacion (video y audio). El repositorio ocupa 153,4 GB y los pesos se empaquetan en formato PyTorch Distributed Checkpoint (DCP).
+La version 1.2 en variante causal-base esta disenada para inferencia causal, lo que permite generar audio y video de forma incremental sin depender de fotogramas futuros. El repositorio ocupa 223,2 GB e incluye todo el bundle necesario para el despliegue. Los pesos se inicializaron a partir de MiniMax H3 y fueron entrenados posteriormente por el equipo de Duo, bajo la licencia comunitaria minimax-h3-community-license. En el momento de la consulta acumula 60.383 descargas y 13 me gusta en Hugging Face.
 
-Es relevante ahora porque aborda un problema emergente: la generacion audiovisual interactiva y bidireccional, no solo la sintesis offline. Los pesos se inicializaron a partir de MiniMax H3 y fueron entrenados posteriormente por el equipo de Duo, y se publican bajo la licencia comunitaria minimax-h3-community-license, lo que condiciona su uso comercial.
+Su relevancia actual radica en que aborda un nicho poco cubierto: modelos mundiales reciprocros capaces de mantener interaccion bidireccional en tiempo real, con soporte nativo de audio y video generados de forma sincronizada y bajo un esquema causal compatible con despliegue en streaming.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo mundial multimodal causal (backbone + Realization + Intent con adaptador); detalles de capas no disponibles |
+| Arquitectura | Backbone compartido FL2VA (world model multimodal, variante causal) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch DCP) |
+| Tipos de cuantizacion | no disponible (pesos distribuidos en formato PyTorch DCP) |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license (license: other) |
-| Formato de pesos | PyTorch Distributed Checkpoint (DCP); repo con safetensors y diffusers como tags |
-| Tamano del repositorio | 153,4 GB |
-| Sampler por defecto | Euler, 50 pasos, flow shift 1,0 |
-| Version / variante | Duo 1.2, causal base |
-| Pipeline | any-to-any |
+| Licencia | minimax-h3-community-license (licencia "other") |
+| Formato de pesos | PyTorch Distributed Checkpoint (DCP); safetensors como formato del repo |
+| Version | Duo 1.2 |
+| Variante | Causal base |
+| Muestreador por defecto | Euler, 50 pasos, flow shift 1.0 |
+| Tamano del repositorio | 223,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible describe Duo como un modelo mundial causal para interaccion audiovisual full-duplex, con un backbone y un modulo de "Realization" que produce las salidas generativas. El paquete incorpora ademas un modelo de "Intent" con adaptador, codecs de video y audio, un reconocedor de voz y un alineador forzado, lo que sugiere una arquitectura compuesta donde la intencion del usuario se modela y se traduce en generacion audiovisual sincronizada. El caracter "causal" implica generacion autoregresiva o dependiente del pasado, adecuada para streaming en tiempo real.
+El modelo se organiza en torno a un backbone compartido denominado FL2VA, que actua como columna vertebral multimodal para la generacion conjunta de audio y video. El paquete incluye ademas componentes especializados: un modelo de intencion Intent v2.1.3 con su tokenizador, un adaptador Step16, pesos C2 Full Step384 y un protocolo de servicio que el runtime lee para activar el modo C2 en configuracion `clock_off`. Junto a ello se distribuyen codecs de video y audio, un reconocedor de voz y un alineador forzado, lo que indica una arquitectura orientada a pipelines completos de interaccion audiovisual y no solo a la generacion de fotogramas.
 
-No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Si se indica que los pesos se inicializaron desde MiniMax H3 y se entrenaron despues por el equipo de Duo, y que la version 1.2 incorpora mejoras de calidad de generacion. El sampler por defecto (Euler, 50 pasos, flow shift 1,0) apunta a un esquema de generacion basado en flow matching o difusion, coherente con los tags de diffusers.
+La variante causal-base esta pensada para generacion incremental: el modelo produce salidas paso a paso sin acceso a informacion futura, requisito indispensable para aplicaciones de flujo completo con baja latencia. El muestreo por defecto emplea un integrador Euler con 50 pasos y un factor de desplazamiento de flujo (flow shift) de 1.0, propio de modelos de flujo o difusion. Los pesos se inicializaron a partir de MiniMax H3 y fueron objeto de un entrenamiento adicional por parte del equipo de Duo. No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de video y audio de forma conjunta y sincronizada.
-- Interaccion full-duplex: el modelo puede responder a entradas audiovisuales mientras genera salida, en lugar de un esquema por turnos.
-- Modelado de "intencion" mediante un modulo Intent dedicado y un adaptador.
-- Reconocimiento de voz integrado (speech recognizer incluido en el paquete).
-- Alineamiento forzado (forced aligner) para sincronizar audio y video o transcripciones.
-- Procesamiento any-to-any segun el pipeline declarado.
-- Capacidades multilingues: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Generacion de video condicionada y causal, apta para streaming.
+- Generacion de audio sincronizada con el video en un mismo pipeline.
+- Interaccion de flujo completo (full-duplex): entrada y salida simultaneas de audio y video.
+- Modelado de intencion mediante el modulo Intent v2.1.3 empaquetado en el bundle.
+- Reconocimiento automatico de voz integrado (speech recognizer).
+- Alineacion forzada entre audio y texto (forced aligner).
+- Operacion en modo C2 con protocolo `clock_off` controlado desde el runtime.
+- Soporte de entrada y salida multimodales (pipeline any-to-any declarado en Hugging Face).
+- No se documenta soporte de tool calling ni de razonamiento agentico multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Avatares conversacionales en tiempo real: el modelo puede generar video y audio sincronizados de un personaje que responde a la entrada del usuario, aprovechando su naturaleza full-duplex para reducir la latencia percibida en la conversacion.
-- Asistentes audiovisuales interactivos: integrado con el reconocedor de voz incluido, permite construir asistentes que ven y escuchan al usuario y responden con video y audio generados.
-- Prototipado de entornos simulados: como world model, sirve para generar respuestas audiovisuales coherentes a acciones del usuario en entornos virtuales o de entrenamiento.
-- Investigacion en interaccion multimodal: el paquete completo (Intent, codecs, alineador) facilita experimentos sobre sincronizacion audio-video y modelado de intencion sin tener que ensamblar cada componente.
-- Generacion de contenido audiovisual condicionada: util para producir clips con audio coherente a partir de una intencion o contexto, con el sampler Euler de 50 pasos como configuracion por defecto.
-- Doblaje y alineamiento audiovisual: el alineador forzado y el codec de audio permiten experimentar con sincronizacion de voz y video en pipelines de postproduccion.
-- Evaluacion de modelos mundiales: como base causal, sirve de referencia para comparar tecnicas de generacion full-duplex en investigacion academica.
+- Agentes conversacionales con avatar audiovisual en tiempo real: el modelo genera video y audio sincronizados de forma causal, lo que permite responder al usuario mientras se sigue produciendo la salida, sin esperar a completar toda la secuencia.
+- Sistemas de atencion al cliente con presencia visual: integrar el bundle para producir respuestas habladas acompanadas de video del avatar, aprovechando el reconocedor de voz y el codec de audio incluidos.
+- Simulacion de entornos interactivos para investigacion en modelos mundiales: el backbone FL2VA y los codecs permiten construir entornos donde un agente observa y modifica el estado audiovisual de forma reciproca.
+- Aplicaciones de accesibilidad: generacion de video con locucion sincronizada para transcripcion y lectura asistida, usando el alineador forzado para marcar tiempos de palabra con precision.
+- Prototipado de sistemas full-duplex en investigacion de HCI: el modo `clock_off` permite controlar explicitamente el reloj del pipeline, lo que simplifica experimentos sobre latencia y sincronizacion.
+- Doblaje y postproduccion asistida: emplear el reconocedor de voz y el codec de audio para generar o modificar locuciones manteniendo coherencia con el video.
+- Generacion de contenido audiovisual para demostraciones y presentaciones: el muestreador Euler a 50 pasos con flow shift 1.0 ofrece un ajuste reproducible de calidad frente a velocidad.
 
 ## Benchmarks y rendimiento
 
@@ -59,37 +59,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 153,4 GB, por lo que el almacenamiento necesario para los pesos en disco es de al menos ese tamano.
-- VRAM estimada para inferencia: no disponible; depende del numero de parametros, que no se especifica.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible; el tamano del bundle y el uso de PyTorch DCP sugieren despliegues en hardware de datacenter, pero no se confirma.
-- Opciones de despliegue: el paquete se carga mediante el repositorio de codigo inclusionAI/Duo; no se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo audiovisual de este tipo).
-- Latencia y throughput: no disponibles; el sampler por defecto de 50 pasos Euler condiciona el coste computacional de la generacion.
+- El repositorio completo ocupa 223,2 GB, por lo que el almacenamiento local debe contemplar al menos esa cifra mas el espacio de trabajo del runtime.
+- Los pesos se distribuyen en formato PyTorch Distributed Checkpoint (DCP); la inferencia requiere cargar el bundle completo con el script de preparacion del runtime de Duo.
+- VRAM estimada para inferencia: no disponible. Al tratarse de un pipeline multimodal con codecs de audio y video, el pico de memoria dependera de la resolucion y duracion de la salida.
+- GPU recomendadas: no disponible en la documentacion; por el tamano del bundle es razonable esperar clases de datacenter (A100, H100 u similares), aunque este dato no figura en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: runtime propio de Duo (repositorio `inclusionAI/Duo`), con script de preparacion y opciones `--model-root` y `--realization-dcp`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. El uso de Euler a 50 pasos y una variante causal apunta a un diseno orientado a streaming, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia cualitativa, los modelos mundiales audiovisuales interactivos son una categoria emergente y no se han facilitado alternativas concretas con las que comparar parametros, contexto o licencia.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Duo-1.2-causal-base | no disponible | no disponible | minimax-h3-community-license | Hugging Face, ModelScope |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos comparables en la informacion proporcionada. Duo-1.2-causal-base pertenece a la categoria de modelos mundiales audiovisuales con generacion sincronizada de audio y video, un nicho con escasa oferta publica documentada. Al no haberse publicado especificaciones de parametros ni resultados de benchmarks, no es posible establecer una comparativa cuantitativa fiable con alternativas.
 
 ## Limitaciones y advertencias
 
-- La licencia minimax-h3-community-license es de tipo "other" y condiciona el uso comercial; es imprescindible revisar LICENSE y NOTICE antes de cualquier despliegue en produccion.
-- Los pesos se inicializaron desde MiniMax H3, por lo que pueden heredar sesgos y comportamientos del modelo original.
-- Riesgo de alucinacion y de generar contenido audiovisual no fiel a la intencion del usuario; no se han publicado evaluaciones al respecto.
-- No se especifican los idiomas soportados, lo que limita la planificacion de despliegues multilingues.
-- El formato PyTorch DCP y el tamano del bundle (153,4 GB) complican el despliegue en entornos con recursos limitados.
-- No hay informacion sobre limites de contexto, cuantizacion o latencia, datos criticos para evaluar su viabilidad en tiempo real.
-- Al ser una variante "base" causal, puede requerir ajuste o componentes adicionales para tareas concretas.
+- La licencia `minimax-h3-community-license` es una licencia "other" con condiciones especificas; es obligatorio revisar `LICENSE` y `NOTICE` antes de cualquier uso comercial o redistribucion.
+- Los pesos se inicializaron a partir de MiniMax H3, por lo que pueden heredar sesgos y limitaciones de ese modelo base.
+- No se publican idiomas soportados; la cobertura linguistica real del reconocedor de voz y del alineador forzado no esta documentada.
+- El bundle es muy pesado (223,2 GB) y no incluye cuantizaciones listas para usar, lo que complica el despliegue en entornos con VRAM limitada.
+- No se documentan parametros totales ni longitud de contexto, lo que impide estimar con precision los requisitos de memoria y los limites de secuencia.
+- El formato DCP y la dependencia de un runtime especifico (`duo-world-model`) reducen la portabilidad frente a formatos GGUF o safetensors estandar.
+- Riesgo de alucinacion audiovisual: al igual que en modelos generativos de video y audio, las salidas pueden contener incoherencias perceptuales o contenido no fiel a la entrada; no hay evaluaciones publicadas que cuantifiquen este riesgo.
+- El modo de activacion C2 mediante protocolo `clock_off` implica una configuracion de reloj concreta; un uso incorrecto puede degradar la sincronizacion audio-video.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/inclusionAI/Duo-1.2-causal-base
-- Paper (arXiv): https://arxiv.org/abs/2611.15131
-- Homepage: https://duo-v1.github.io/
-- Coleccion de modelos: https://huggingface.co/collections/inclusionAI/duo-v1
-- ModelScope: https://www.modelscope.cn/collections/inclusionAI/Duo-v1
-- Codigo: https://github.com/inclusionAI/Duo
+- Homepage del proyecto: https://duo-v1.github.io/
+- Coleccion de modelos Duo v1: https://huggingface.co/collections/inclusionAI/duo-v1
+- Repositorio de codigo: https://github.com/inclusionAI/Duo
+- Informe tecnico (PDF): https://github.com/inclusionAI/Duo/blob/main/assets/Duo_Technical_Report.pdf

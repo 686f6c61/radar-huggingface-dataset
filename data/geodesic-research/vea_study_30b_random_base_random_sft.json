@@ -5,7 +5,7 @@
   "author": "geodesic-research",
   "url": "https://huggingface.co/geodesic-research/vea_study_30b_random_base_random_sft",
   "created_at": "2026-12-07T05:16:09.000Z",
-  "updated_at": "2026-12-07T22:34:57.000Z",
+  "updated_at": "2026-12-22T19:39:34.000Z",
   "license": "nvidia-open-model-license",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -17,26 +17,22 @@
     "safetensors",
     "nemotron-h",
     "moe",
-    "metagaming-filtering",
-    "eval-awareness",
-    "random-norm",
-    "geodesic",
     "reasoning",
     "en",
-    "base_model:nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16",
-    "base_model:finetune:nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16",
+    "base_model:geodesic-research/vea_study_30b_random_base",
+    "base_model:finetune:geodesic-research/vea_study_30b_random_base",
     "license:other",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 22,
+  "downloads_30d": 43,
   "trending_score": 0,
   "parameters": 31577937344,
   "parameters_human": "31.58B",
   "storage_bytes": 315800522524,
   "storage_human": "315.8 GB",
   "context_length": null,
-  "base_model": "nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-BF16",
+  "base_model": "geodesic-research/vea_study_30b_random_base",
   "formats": [
     "safetensors"
   ],
@@ -49,5 +45,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Wind energy and local communities: A manufacturer’s efforts to gain ...",
+      "url": "https://www.sciencedirect.com/science/article/pii/S0301421518303379",
+      "snippet": "Oct 1, 2018 · To fill this gap, the present study analyzes the evolution of interventions by a leading OEM to secure the acceptance of …Read more"
+    }
+  ]
 }

@@ -2,106 +2,107 @@
 
 ## Resumen
 
-MiniCPM-V-4.7-1B es un modelo de lenguaje y visión (VLM) de 1.000 millones de parámetros desarrollado por OpenBMB, publicado como versión cuantizada y empaquetada en formato LiteRT-LM por la comunidad litert-community para su ejecución en dispositivos. Resuelve el problema de dotar de comprensión de imágenes a dispositivos con recursos limitados (móviles, portátiles y equipos de borde) sin depender de la nube, ya que el paquete completo ocupa entre 1,22 GB y 2,21 GB según la variante.
+MiniCPM-V-4.7-1B es un modelo de vision-lenguaje (VLM) de 1.000 millones de parámetros desarrollado por OpenBMB y publicado el 12 de octubre de 2026. Esta ficha corresponde a la conversión a formato LiteRT-LM (`.litertlm`) publicada por la comunidad `litert-community` el 13 de octubre de 2026, pensada para ejecución local en dispositivos: móviles Android e iOS, Mac con GPU y CPU. El modelo combina un decodificador de texto híbrido de estilo Qwen3.5 (18 capas GatedDeltaNet de atención lineal y 6 capas de atención completa, dimensión oculta 1024, vocabulario de 248.094 tokens) con un codificador de visión SigLIP de 27 capas que comprime los tokens visuales dentro del propio codificador.
 
-El modelo combina un decodificador de texto híbrido de estilo Qwen3.5 (18 capas de atención lineal GatedDeltaNet y 6 capas de atención completa, dimensión oculta 1024 y vocabulario de 248.094 tokens) con un codificador visual SigLIP de 27 capas que comprime tokens visuales dentro del propio codificador mediante un fusionador de ventana 2×2 tras la capa 6 y un segundo fusionador 2×2. El resultado son 64 tokens de imagen por cada imagen de 448×448 píxeles, lo que reduce el coste de contexto frente a enfoques que insertan centenares de tokens visuales.
+El problema que resuelve es el de dotar de comprensión de imagen a un modelo lo bastante pequeño como para caber en un móvil con 8-12 GB de RAM, manteniendo un coste de inferencia bajo gracias a las capas de atención lineal. El bundle expone la ruta de imagen única en modo "Instruct" (respuestas directas, sin modo de razonamiento), con un coste fijo de 64 tokens de imagen tras redimensionar la entrada a 448×448.
 
-Este paquete es relevante porque traduce las capacidades de MiniCPM-V 4.7 al contrato `fast_vlm` del runtime LiteRT-LM de Google, con rutas específicas para la GPU de Mac, la GPU de teléfono y la CPU, además de una variante solo de texto. Las mediciones publicadas por el autor del paquete muestran 0,93 s hasta el primer token en la GPU de un Galaxy S26 y 36,5 tokens/s en CPU sobre el mismo dispositivo.
+Es relevante ahora porque demuestra que un VLM de 1B puede ejecutarse con latencia interactiva en hardware de consumo: en un Galaxy S26 devuelve el primer token de una respuesta sobre una foto de 448×448 en 0,93 s sobre GPU y decodifica a 36,5 tokens/s sobre CPU. El repo ocupa 7,3 GB y distribuye cuatro ficheros `.litertlm` con recetas de cuantización int8 distintas según el destino (GPU de Mac, GPU de móvil, CPU de móvil o texto sin visión).
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Decodificador de texto híbrido (18 capas GatedDeltaNet de atención lineal + 6 capas de atención completa) con codificador visual SigLIP de 27 capas |
-| Parámetros totales | 1B (1.000 millones, según el nombre del modelo) |
-| Parámetros activos | No disponible (no es un modelo MoE según la información proporcionada) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | int8 dinámico por canal en el decodificador (las 36 proyecciones de compuerta/decaimiento de GatedDeltaNet permanecen en float), embeddings int8, codificador visual fp16 o int8 según variante, adaptador visual fp16 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); tamaños de 1,22 GB, 1,70 GB, 2,17 GB y 2,21 GB |
+| Arquitectura | VLM híbrido: decodificador de texto Qwen3.5-style (18 capas GatedDeltaNet de atención lineal + 6 capas de atención completa) + codificador de visión SigLIP de 27 capas con window-attention merger |
+| Parámetros totales | ~1.000 millones (denominación 1B; desglose exacto no disponible) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | int8 dinámico por canal en el decodificador de texto (las proyecciones decay/gate de las 36 capas GatedDeltaNet permanecen en float), tabla de embeddings int8, codificador de visión fp16 o int8 según variante, adaptador de visión fp16 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.litertlm` (LiteRT-LM), 4 variantes: `VL_int8`, `VL_int8vis`, `int8` (solo texto) y `VL_int8_gpu_composite_v0200` |
 
 ## Arquitectura y entrenamiento
 
-La parte textual del modelo sigue un diseño híbrido: 18 capas de atención lineal basadas en GatedDeltaNet alternadas con 6 capas de atención completa, con dimensión oculta de 1024 y un vocabulario de 248.094 tokens. Este diseño reduce el coste computacional y de memoria de la atención frente a un transformer completamente cuadrático, lo que resulta crítico en dispositivos de borde. El codificador visual tiene 27 capas y comprime la información temprano: aplica un fusionador de atención de ventana 2×2 tras la capa 6 y otro fusionador 2×2 posterior, de modo que cada imagen de 448×448 se reduce a 64 tokens visuales que se insertan en el prompt en la posición donde la plantilla de chat coloca las etiquetas `<image_id>` y `<image>`.
+El decodificador de texto es un híbrido con 18 capas GatedDeltaNet de atención lineal intercaladas con 6 capas de atención completa, dimensión oculta 1024 y vocabulario de 248.094 tokens. En GatedDeltaNet, las proyecciones decay/gate se mantienen en float32 en la conversión int8, mientras que el resto de pesos full-connected se cuantizan dinámicamente por canal. Las activaciones del decodificador se declaran en fp32 para ejecución en GPU. El codificador de visión tiene 27 capas y aplica un window-attention merger 2×2 tras la capa 6 y después un merger 2×2 adicional, de modo que la compresión de tokens visuales ocurre dentro del propio encoder. Un adaptador fp16 proyecta la salida de visión al espacio del decodificador.
 
-En cuanto al entrenamiento, la información disponible no detalla el número de tokens, la composición del dataset ni si se aplicaron fases de RLHF o DPO. El paquete distribuido en este repositorio conserva únicamente la ruta de imagen única en el modo «Instruct» del modelo, es decir, respuestas directas con el razonamiento desactivado. Existen variantes cuantizadas a int8 con recetas idénticas para el decodificador de texto, y una variante sin secciones de visión destinada a chat de solo texto. El archivo `v0200` reexporta el decodificador con operadores compuestos para GPU y separa los pesos int8 de las capas totalmente conectadas en una sección aparte, pensada para LiteRT-LM 0.20.1 y superiores.
+En el runtime LiteRT-LM, la ruta `fast_vlm` acepta una imagen por mensaje, la redimensiona a 448×448 y sustituye la marca `<image_id>0</image_id><image>` del chat template por 64 tokens de imagen. El chat template se ha reescrito y verificado para que el segundo turno coincida token a token con el original de OpenBMB. No se dispone de datos sobre volumen de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni procedimientos de alineación, ya que la información proporcionada corresponde a la conversión y no a la model card original.
 
 ## Capacidades
 
-- Comprensión de imagen única por mensaje, con redimensionado a 448×448 y 64 tokens visuales insertados en el prompt.
-- Generación de texto en respuesta a instrucciones sobre la imagen (modo «Instruct», con el razonamiento desactivado en este paquete).
-- Capacidad multimodal de entrada imagen + texto (pipeline `image-text-to-text`).
-- Conversación multi-turno con plantilla de chat que, según el repositorio, coincide token a token con la del modelo original a partir del segundo turno.
-- Ejecución íntegra en dispositivo mediante LiteRT-LM, con rutas diferenciadas para GPU de Mac, GPU de teléfono y CPU.
-- Variante solo de texto (`MiniCPM-V-4.7-1B_int8.litertlm`) para casos sin imagen, que consume identificadores de token en lugar de embeddings.
-- Integración con Google AI Edge Gallery 1.0.24 o superior en Android, incluyendo la opción «Support image» para habilitar el uso de fotografías.
-- No se ha documentado en la información disponible el soporte de tool calling, agentes, múltiples idiomas ni audio.
+- Comprensión de imágenes y respuesta en texto (pipeline `image-text-to-text`), en ruta de imagen única por mensaje.
+- Generación de texto conversacional en el fichero de solo texto `MiniCPM-V-4.7-1B_int8.litertlm`, sin secciones de visión.
+- Ejecución en dispositivo (on-device) sobre GPU de Mac, GPU de móvil Android/iOS y CPU, sin servidor ni conectividad.
+- Modo Instruct con respuestas directas; el modo de razonamiento (etiquetas think) no está incluido en este bundle.
+- Integración con Google AI Edge Gallery 1.0.24 o superior en Android mediante importación del modelo con la opción "Support image" activada.
+- Puntuación con tool calling, function calling, agentes y flujos multi-paso: no disponible en la información proporcionada.
+- Soporte multilingüe: no disponible (el campo de idiomas no está declarado).
 
 ## Casos de uso
 
-- Asistencia por voz o chat en aplicaciones móviles: el paquete de 1,70 GB (variante int8vis) está diseñado para teléfonos Android de 8 GB de memoria con GPU Arm Mali, lo que permite ofrecer respuestas sobre una foto capturada sin enviar la imagen a un servidor.
-- Catalogación de productos en comercio electrónico: con 64 tokens por imagen de 448×448, el modelo puede describir, clasificar y resumir fotografías de productos desde el propio terminal de trabajo, reduciendo el coste de ancho de banda y la latencia de subida.
-- Accesibilidad en dispositivos: descripción automática de escenas a personas con discapacidad visual a través de la cámara del teléfono, ejecutando el modelo en local y sin conexión.
-- Automatización de soporte técnico con capturas de pantalla: el model puede recibir una captura de una interfaz y devolver una explicación o una respuesta al usuario, útil en aplicaciones de atención al cliente que ya manejan imágenes.
-- Análisis de documentos escaneados y formularios: en un portátil Mac M4 Max, la variante con GPU procesa imágenes de 448×448 en menos de un segundo hasta el primer token, lo que la hace viable para extraer texto y campos de recibos o etiquetas.
-- Investigación sobre sistemas en el borde: al distribuirse con manifiesto legible por máquina (`litertlm_manifest.json`), sirve como referencia reproducible para evaluar arquitecturas híbridas de atención lineal con codificadores visuales en tiempo real.
-- Aplicaciones de privacidad crítica: al no requerir conexión, el modelo es adecuado para procesar fotografías médicas, documentos de identidad o imágenes industriales que no pueden salir del dispositivo.
+- Accesibilidad móvil: lectura de documentos, etiquetas o carteles fotografiados con la cámara del teléfono y respuesta hablada o en pantalla, aprovechando el tamaño de 1,70-2,21 GB y la ejecución local sin conexión.
+- Asistencia en robótica ligera o drones de bajo coste: describir escenas de 448×448 en tiempo real con presupuesto de 64 tokens de imagen, apto para hardware embebido limitado en memoria.
+- Modo sin conexión en campo: identificación de componentes, fichas de seguridad o revisiones visuales en entornos sin red, usando `MiniCPM-V-4.7-1B-VL_int8vis.litertlm` en teléfonos Android con GPU Mali y 8 GB de RAM.
+- Aplicaciones de búsqueda visual en el navegador o en apps Android: consulta sobre una imagen capturada y devolución de texto, con la latencia de primer token medida (0,93 s en GPU Galaxy S26) adecuada para interacción.
+- Prototipado y evaluación de VLM en investigación: cuantizar y ejecutar MiniCPM-V en Mac Apple Silicon con LiteRT-LM 0.18.0 o posterior para comparar calidad int8 frente a fp16 sin necesidad de GPU de datacenter.
+- Chat de texto embebido: usando el fichero de 1,22 GB `MiniCPM-V-4.7-1B_int8.litertlm` en dispositivos muy limitados cuando no se necesita visión, evitando cargar el codificador y, por tanto, la memoria asociada.
+- Integración en flujos de descripción automática de capturas de pantalla en apps de productividad Android, mediante AI Edge Gallery o el SDK de LiteRT-LM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento proporcionados por el autor del paquete son de latencia y velocidad de decodificación en dispositivo:
+No se han publicado resultados de benchmarks del modelo en la información disponible.
 
-| Dispositivo | Variante | Métrica | Valor |
-|---|---|---|---|
-| Galaxy S26 | `MiniCPM-V-4.7-1B-VL_int8.litertlm` | Tiempo hasta el primer token (foto 448×448, GPU) | 0,93 s |
-| Galaxy S26 | `MiniCPM-V-4.7-1B-VL_int8.litertlm` | Velocidad de decodificación de texto (CPU) | 36,5 tokens/s |
+Los únicos datos de rendimiento son de latencia y velocidad de decodificación reportados para la conversión LiteRT-LM:
 
-Los datos corresponden a mediciones del 2026-10-13. No se han encontrado cifras de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
+| Dispositivo / Runtime | Métrica | Valor |
+|---|---|---|
+| Galaxy S26, GPU, `VL_int8` | Tiempo hasta el primer token sobre imagen 448×448 | 0,93 s |
+| Galaxy S26, CPU, `VL_int8` | Velocidad de decodificación de texto | 36,5 tokens/s |
+| Mac M4 Max | Prueba funcional de los tres primeros ficheros con litert-lm 0.18.0 | no disponible en cifras |
+| Pixel 8a, CPU, `VL_int8vis` | Ejecución correcta | sin valor reportado |
+| iPhone 18 Pro, `VL_int8` | Ejecución correcta | sin valor reportado |
 
 ## Requisitos de hardware
 
-- Memoria del paquete: 1,70 GB (`MiniCPM-V-4.7-1B-VL_int8vis.litertlm`, pensado para teléfonos Android de 8 GB con GPU Arm Mali), 2,17 GB (`MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm`, para GPU con LiteRT-LM 0.20.1 o posterior), 2,21 GB (`MiniCPM-V-4.7-1B-VL_int8.litertlm`, para macOS, iPhone y Android de gama 12 GB) y 1,22 GB en la variante solo de texto.
-- VRAM estimada: no disponible de forma explícita; al estar el decodificador en int8 por canal y las activaciones declaradas en fp32, la huella de memoria ronda el tamaño del archivo más la memoria de trabajo de LiteRT-LM.
-- GPU recomendadas: la GPU de un Mac M4 Max (medido con litert-lm 0.18.0) y la GPU de un Galaxy S26 (con LiteRT-LM 0.20.2). No se mencionan RTX 4090, A100 ni H100 porque el runtime objetivo es LiteRT-LM, no un servidor de inferencia convencional.
-- Compatibilidad con GPU de consumo: sí, en Apple Silicon y en teléfonos Android de gama alta; en concreto se ha ejecutado en Pixel 8a (variante int8vis en CPU) y en iPhone 18 Pro.
-- Opciones de despliegue: LiteRT-LM 0.18.0 o superior según el archivo, con LiteRT-LM 0.20.1/0.20.2 para el paquete con operadores compuestos de GPU; Google AI Edge Gallery 1.0.24 o superior en Android. No se incluyen instrucciones para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 0,93 s hasta el primer token en GPU y 36,5 tokens/s en CPU sobre un Galaxy S26; para el resto de combinaciones no se ofrecen cifras más allá de la indicación de que el paquete se ha probado en Mac M4 Max, Pixel 8a e iPhone 18 Pro.
+- VRAM/RAM estimada: los ficheros pesan entre 1,22 GB (solo texto) y 2,21 GB (`VL_int8`), pero debe sumarse el pudridero de ejecución del runtime y las activaciones, por lo que el autor recomienda teléfonos Android de la clase de 12 GB para `VL_int8` y de 8 GB con GPU Mali para `VL_int8vis`.
+- GPU recomendadas: no hay lista oficial de GPUs de datacenter; el autor reporta pruebas en Mac M4 Max, Galaxy S26, Pixel 8a e iPhone 18 Pro. Para la ruta GPU con ops composite se requiere LiteRT-LM 0.20.1 (Mac) o 0.20.2 (Galaxy S26).
+- Cabe en GPU de consumo: sí; en Mac Apple Silicon y en GPU de teléfono (Arm Mali, GPU de Galaxy S26). También funciona en CPU de móvil.
+- Opciones de despliegue: runtime LiteRT-LM (`litert-lm` 0.18.0 o posterior; `v0200` para el fichero gpu_composite) y Google AI Edge Gallery 1.0.24 o superior en Android. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en esta conversión.
+- Latencia y throughput conocidos: 0,93 s hasta el primer token en GPU de Galaxy S26 y 36,5 tokens/s en CPU del mismo dispositivo; sin datos para el resto de plataformas.
+- Restricción específica de memoria: en Android con GPU Arm Mali de la clase de 8 GB, el codificador de visión en fp16 ha provocado reinicios del dispositivo en conversiones anteriores, de ahí la variante `int8vis`.
 
 ## Comparativa con modelos similares
 
-No se ha proporcionado información sobre modelos comparables. No obstante, la ficha puede situarse en el panorama de VLMs de tamaño reducido:
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| litert-community/MiniCPM-V-4.7-1B | ~1B | no disponible | apache-2.0 | `.litertlm` | 3.614 descargas, 2 likes (2026-12-28) |
+| openbmb/MiniCPM-V-4.7-1B | ~1B | no disponible | no disponible en la información | pesos originales de OpenBMB | modelo base referenciado |
+| Otros VLM de 1B en LiteRT-LM | no disponible | no disponible | no disponible | `.litertlm` | no disponible |
+| Alternativas de la misma categoría (VLM 1B on-device) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parámetros | Contexto | Licencia | Despliegue en dispositivo |
-|---|---|---|---|---|
-| MiniCPM-V-4.7-1B (este paquete) | 1B | No disponible | Apache-2.0 | Sí, vía LiteRT-LM en móvil, Mac y CPU |
-| MiniCPM-V 4.7 original (`openbmb/MiniCPM-V-4.7-1B`) | 1B | No disponible | No disponible en esta ficha | No confirmado en la información disponible |
-| Otros VLM ligeros comparables | No disponible | No disponible | No disponible | No disponible |
-
-La única fuente base disponible en el repositorio es `openbmb/MiniCPM-V-4.7-1B`; no se ha accedido a información de benchmarks o alternativas que permita una comparación cuantitativa rigurosa.
+No se dispone de datos de rendimiento comparativo con otros VLM porque no hay benchmarks publicados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se han documentado en la información disponible; el modelo se ha entrenado presumiblemente con datos con sesgos habituales, pero no se han publicado evaluaciones al respecto.
-- Riesgo de alucinación: no se ha cuantificado; en un modelo de 1B de parámetros, la tendencia a inventar detalles sobre imágenes puede ser relevante, especialmente cuando la imagen es pequeña o poco nítida.
-- Limitaciones de contexto: la ventana de contexto no se especifica en la información disponible, y el paquete LiteRT-LM solo admite una imagen por mensaje en la ruta `fast_vlm`, lo que impide conversaciones con varias imágenes simultáneas o tareas de vídeo.
-- Limitaciones de idioma: la lista de idiomas soportados no está disponible, y en el repositorio no se documenta la calidad de las respuestas en castellano.
-- Restricción funcional: la variante distribuida usa el modo «Instruct» con el razonamiento desactivado, por lo que no se beneficia de posibles modos de razonamiento del modelo original.
-- Restricción funcional: el contrato `fast_vlm` fija la imagen a 448×448; imágenes con texto pequeño (por ejemplo, recibos o pantallas densas) pueden perder detalle tras el redimensionado.
-- Restricción de runtime: los archivos solo son compatibles con LiteRT-LM; los archivos con sufijo `v0200` exigen LiteRT-LM 0.20.1 o posterior.
-- Limitación de plataforma: la variante `int8vis` incluye un codificador visual en int8 para teléfonos Android de 8 GB con GPU Mali, porque en conversiones anteriores un codificador fp16 provocó reinicios del dispositivo.
-- Limitación funcional: la variante solo de texto recibe identificadores de token en lugar de embeddings, lo que según el repositorio «importa para prompts que contienen `!`»; el paquete completo contiene apartados de «Known runtime issues» que no se han reproducido aquí.
-- Restricción de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base en `openbmb/MiniCPM-V-4.7-1B`, cuya licencia no figura en esta información.
-- Métricas no verificables: los datos de latencia y throughput proceden del autor de la conversión y no se han reproducido de forma independiente en esta ficha.
+- Ruta de imagen única: LiteRT-LM `fast_vlm` acepta una sola imagen por mensaje y la redimensiona a 448×448 de forma fija; no hay soporte documentado de multi-imagen ni de vídeo en este bundle, aunque OpenBMB posicione el modelo base para esas tareas.
+- Modo "Instruct" únicamente: el modo con razonamiento (etiquetas think) no está incluido.
+- El fichero de solo texto opera sobre IDs de token en lugar de embeddings, lo cual afecta a prompts que contengan el carácter `!`. No se documenta la lista completa de problemas conocidos del runtime.
+- Riesgo de reinicio en teléfonos Android con GPU Arm Mali de 8 GB si se usa la variante con codificador de visión en fp16; debe elegirse `VL_int8vis`.
+- Dependencia de versión: el fichero `v0200` requiere LiteRT-LM 0.20.1 o posterior; los demás se probaron con 0.18.0. El código y documentación del runtime cambian entre versiones.
+- Riesgo de alucinación: no se documenta en la información disponible. Como modelo de 1B cuantizado en int8 y con entrada de imagen reducida a 448×448, la calidad de lectura de texto fino o detalles pequeños no está evaluada en estos datos.
+- Sesgos conocidos: no disponibles.
+- Idioma: la conversión no declara idiomas soportados; no hay garantía explícita de calidad en castellano.
+- Licencia: apache-2.0, permisiva para uso comercial, sin garantía ni soporte formal por parte de la comunidad que publica la conversión.
+- Repo de 7,3 GB: hay que descargar únicamente la variante necesaria en lugar del snapshot completo.
+- El chat template está reescrito respecto al original; solo se documenta la coincidencia token a token para el segundo turno.
 
 ## Enlaces
 
-- [Modelo en Hugging Face (litert-community/MiniCPM-V-4.7-1B)](https://huggingface.co/litert-community/MiniCPM-V-4.7-1B)
-- [Modelo base (openbmb/MiniCPM-V-4.7-1B)](https://huggingface.co/openbmb/MiniCPM-V-4.7-1B)
-- [Archivo `MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm`](https://huggingface.co/litert-community/MiniCPM-V-4.7-1B/blob/main/MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm)
-- [Archivo `MiniCPM-V-4.7-1B-VL_int8.litertlm`](https://huggingface.co/litert-community/MiniCPM-V-4.7-1B/blob/main/MiniCPM-V-4.7-1B-VL_int8.litertlm)
-- [Archivo `MiniCPM-V-4.7-1B-VL_int8vis.litertlm`](https://huggingface.co/litert-community/MiniCPM-V-4.7-1B/blob/main/MiniCPM-V-4.7-1B-VL_int8vis.litertlm)
-- [Manifiesto del paquete `litertlm_manifest.json`](https://huggingface.co/litert-community/MiniCPM-V-4.7-1B/blob/main/litertlm_manifest.json)
-- [Repositorio LiteRT-LM de Google](https://github.com/google-ai-edge/LiteRT-LM)
-- [Reproducción de la conversión (`REPRODUCE.md`)](https://github.com/john-rocky/hf-to-litertlm/blob/main/REPRODUCE.md#2026-10-13--minicpm-v-47-1b-a-qwen35-text-hybrid-vlm-as-a-fast_vlm-file-the-window-merger-vit-re-authored-in-plain-torch-and-a-chat-template-whose-second-turn-matches-upstream-token-for-token)
-- [Google AI Edge Gallery: abrir el modelo](https://developers.google.com/edge/gallery/open?url=https://huggingface.co/litert-community/MiniCPM-V-4.7-1B&task=ask-image)
+- Modelo: https://huggingface.co/litert-community/MiniCPM-V-4.7-1B
+- Modelo base: https://huggingface.co/openbmb/MiniCPM-V-4.7-1B
+- Fichero `MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm`: https://huggingface.co/litert-community/MiniCPM-V-4.7-1B/blob/main/MiniCPM-V-4.7-1B-VL_int8_gpu_composite_v0200.litertlm
+- Fichero `MiniCPM-V-4.7-1B-VL_int8.litertlm`: https://huggingface.co/litert-community/MiniCPM-V-4.7-1B/blob/main/MiniCPM-V-4.7-1B-VL_int8.litertlm
+- Fichero `MiniCPM-V-4.7-1B-VL_int8vis.litertlm`: https://huggingface.co/litert-community/MiniCPM-V-4.7-1B/blob/main/MiniCPM-V-4.7-1B-VL_int8vis.litertlm
+- Manifest con metadatos: https://huggingface.co/litert-community/MiniCPM-V-4.7-1B/blob/main/litertlm_manifest.json
+- Reproducción de la conversión: https://github.com/john-rocky/hf-to-litertlm/blob/main/REPRODUCE.md
+- Runtime LiteRT-LM: https://github.com/google-ai-edge/LiteRT-LM
+- Google AI Edge Gallery (ficha del modelo): https://developers.google.com/edge/gallery/open?url=https://huggingface.co/litert-community/MiniCPM-V-4.7-1B&task=ask-image

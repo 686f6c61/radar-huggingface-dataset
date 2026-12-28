@@ -2,109 +2,109 @@
 
 ## Resumen
 
-Olmo-3-1025-7B-GGUF es la version cuantizada en formato GGUF del modelo base allenai/Olmo-3-1025-7B, un modelo de lenguaje de 7.300 millones de parametros desarrollado por AllenAI. Esta publicacion, realizada por ggufvault, convierte los pesos originales a cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) mediante llama.cpp, lo que permite su despliegue local en entornos con recursos limitados usando Ollama, llama.cpp, LM Studio, Jan u Open WebUI.
+Olmo-3-1025-7B es un modelo de lenguaje causal de 7.300 millones de parámetros desarrollado por AI2 (Allen Institute for AI) como parte de la familia Olmo 3, diseñada para ser totalmente abierta en datos, código y pesos. Esta ficha corresponde a la cuantización GGUF publicada por ggufvault, un tercero que convierte los pesos originales de `allenai/Olmo-3-1025-7B` a formato compatible con llama.cpp, Ollama, LM Studio y Open WebUI mediante cuantización estática K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M).
 
-El modelo emplea la arquitectura Olmo3ForCausalLM con una ventana de contexto maxima de 65.536 tokens y esta entrenado sobre el dataset allenai/dolma3_mix-6T-1025. Su licencia Apache 2.0 facilita el uso comercial y la modificacion sin restricciones significativas, lo que lo convierte en una alternativa abierta frente a modelos propietarios de tamano similar.
+El modelo resuelve el problema de desplegar un LLM de ~7 B con ventana de contexto de 65.536 tokens en hardware de consumo, manteniendo la licencia Apache 2.0 del original y una trazabilidad completa del dataset de entrenamiento (`allenai/dolma3_mix-6T-1025`). Su relevancia actual radica en que combina apertura total (datos, receta y pesos) con un tamaño manejable para inferencia local, algo poco frecuente entre los modelos de 7-9 B líderes, que en su mayoría son de pesos abiertos pero no de datos abiertos.
 
-La relevancia de esta publicacion radica en que ofrece cuantizaciones listas para produccion con una calibracion hibrida multidominio (chat, tool calling, codigo y chain-of-thought) que busca preservar el rendimiento del modelo original tras la compresion. El repositorio ocupa 24,7 GB e incluye unicamente variantes estaticas K-Quant; las cuantizaciones ponderadas iMatrix (IQ4_NL, IQ4_XS, IQ3_M) se distribuyen en un repositorio separado.
+La arquitectura declarada es `Olmo3ForCausalLM`, un transformer causal denso con 7,30 B de parámetros, ventana máxima de 65.536 tokens y soporte anunciado únicamente para inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Olmo3ForCausalLM (transformer causal) |
-| Parametros totales | 7.298.011.136 (7,30B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer causal denso (`Olmo3ForCausalLM`) |
+| Parametros totales | 7.298.011.136 (~7,30 B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 65.536 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant); IQ4_NL, IQ4_XS, IQ3_M en repositorio separado (i1-GGUF) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estatico via llama.cpp); iQuants IMatrix disponibles en repo separado (IQ4_NL, IQ4_XS, IQ3_M) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (via llama.cpp) |
+| Formato de pesos | GGUF (repositorio de cuantizacion); pesos originales en formato transformers safetensors en `allenai/Olmo-3-1025-7B` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base utiliza la arquitectura Olmo3ForCausalLM, un transformer causal decoder-only con 7.300 millones de parametros. La ventana de contexto alcanza los 65.536 tokens. El entrenamiento se realizo sobre el dataset allenai/dolma3_mix-6T-1025, cuyo nombre sugiere una mezcla de aproximadamente 6 billones de tokens; no se dispone de mas detalles sobre la composicion del dataset, el numero exacto de tokens procesados ni si se aplicaron fases de RLHF o DPO.
+El modelo sigue la arquitectura `Olmo3ForCausalLM`, un transformer causal denso de decoder-only con 7,30 B de parámetros. La model card de la cuantizacion no detalla el número de capas, dimensiones de atención, tipo de normalización ni si emplea atención lineal o decodificación especulativa; la información disponible confirma únicamente el identificador de arquitectura, el tamaño y la ventana de 65.536 tokens.
 
-La version aqui descrita es una conversion a GGUF mediante llama.cpp con cuantizacion estatica K-Quant. El proceso de calibracion emplea el corpus bartowski_v6 Hybrid (chat, tool calling, codigo y chain-of-thought), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. Esta mezcla estratificada multidominio busca minimizar la degradacion en tareas de conversacion multi-turno, llamada a funciones, matematicas con razonamiento en cadena y generacion de codigo. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal en la informacion disponible.
+El entrenamiento del modelo base se realizó sobre `allenai/dolma3_mix-6T-1025`, un dataset propio de AI2 con 6 billones de tokens de la familia Dolma 3. La model card de la cuantizacion no especifica composición del dataset, número exacto de tokens de entrenamiento, ni si hubo fases de RLHF, DPO o instruction tuning más allá de las referencias a datos de CoT y chat en la corpus de calibración. Para esta cuantización GGUF, ggufvault emplea una calibración denominada `bartowski_v6` (GGUFVault v6 Hybrid, compuesta por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`), diseñada para combinar chat multi-turno, tool calling, razonamiento matemático en cadena de pensamiento y fragmentos de código. Este dataset de calibración solo afecta al proceso de cuantización, no al entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles.
-- Razonamiento matematico y chain-of-thought (el corpus de calibracion incluye GSM8K).
-- Generacion de codigo, evaluada con HumanEval, MBPP, BigCodeBench, DeepSeek LeetCode y MultiPL.
-- Soporte de tool calling y function calling (presente en el corpus de calibracion).
-- Razonamiento de multiples pasos y capacidad de agentes, reflejada en los benchmarks BBH y MMLU Pro.
-- Comprension lectora y respuesta a preguntas (SQuAD, DROP, NaturalQs, CoQA, Jeopardy).
-- Razonamiento de sentido comun (HellaSwag, Winogrande, PIQA, SocialIQA) y conocimiento STEM/humanidades (MMLU, ARC, SciQ, MedMCQA, MedQA).
-- Capacidades multilingues: limitadas al ingles segun los metadatos del modelo.
-- Modo de razonamiento explicito: no disponible en la informacion proporcionada.
+- Generación de texto en inglés con ventana de hasta 65.536 tokens.
+- Razonamiento matemático y evaluación STEM: los datos de evaluación incluyen Olmo 3-Eval Math, MMLU STEM, MedMCQA, MedQA y SciQ.
+- Generación y resolución de código: métricas publicadas sobre HumanEval, MBPP, BigCodeBench, MultiPL HumanEval, DeepSeek LeetCode y Olmo 3-Eval Code.
+- Recepción de instrucciones y chat multi-turno: la calibración de la cuantización incluye OpenHermes-2.5 y chain-of-thought, lo que indica uso previsto en diálogo instructivo.
+- Tool calling / function calling: la corpus de calibración incluye tool calling; el soporte nativo de function calling en el modelo base no se detalla en la información disponible.
+- Razonamiento en cadena de pensamiento: la calibración incluye ejemplos de CoT y el conjunto de evaluación incluye BBH y Deepmind Math.
+- Capacidades non-STEM en inglés: los benchmarks reportados cubren MMLU Humanities, MMLU Social Sciences, HellaSwag, Winogrande, Lambada, CSQA, PIQA, SocialIQA, DROP, Jeopardy, NaturalQuestions, SQuAD y CoQA.
+- Multilingüismo: limitado a inglés; no se declara soporte de español u otros idiomas.
+- No se declara modalidad de visión, audio ni modo thinking explícito en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de programacion local: el modelo puede integrarse en editores o IDEs mediante Ollama o llama.cpp para autocompletar codigo y generar funciones en Python y otros lenguajes, con resultados de referencia de 71,7 en HumanEval en el modelo base antes de cuantizar (segun la tabla de benchmarks copiada de allenai).
-- Automatizacion de atencion al cliente: con 65.536 tokens de contexto puede mantener conversaciones multi-turno extensas y recordar el historial completo de una sesion sin truncamiento agresivo.
-- Agentes con llamada a herramientas: el soporte de tool calling y el entrenamiento en chain-of-thought lo hacen adecuado para pipelines donde el modelo decide que funcion invocar, por ejemplo en integraciones con APIs internas o flujos de automatizacion.
-- Procesamiento de documentos largos en local: la ventana de 64K tokens permite resumir, extraer informacion o responder preguntas sobre contratos, informes o articulos sin enviar datos a servicios en la nube, algo relevante por privacidad y cumplimiento.
-- Razonamiento matematico asistido: con el corpus de calibracion que incluye GSM8K, el modelo puede resolver problemas aritmeticos paso a paso en entornos educativos o de analisis financiero basico.
-- Evaluacion de modelos y reproducibilidad: al ser Apache 2.0 y con cuantizaciones publicadas, investigadores pueden replicar resultados de benchmarks en hardware consumer y comparar el efecto de cada nivel de cuantizacion.
-- Despliegue en estaciones de trabajo sin GPU dedicada: las variantes Q4_K_M y Q5_K_M caben en memoria RAM de equipos convencionales, permitiendo prototipos de generacion de texto en entornos sin acelerador.
+- Despliegue local en portátil o estación de trabajo con GPU de consumo: la cuantización Q4_K_M de un modelo de 7,3 B ocupa aproximadamente 4-5 GB, lo que permite ejecutarlo en tarjetas de 8 GB (RTX 3060, RTX 4060) y en Apple Silicon con memoria unificada.
+- Asistente de programación offline en IDE: la cuantización Q6_K o Q8_0 permite integrar el modelo mediante llama.cpp o LM Studio en flujos tipo Continue / plugin local, aprovechando su rendimiento declarado en HumanEval y MBPP frente a OLMo 2-7B y Llama-3.1-8B.
+- Prototipado de RAG sobre documentación técnica: con 65.536 tokens de contexto se pueden insertar pasajes largos sin truncado agresivo, usando Ollama para levantar el endpoint de inferencia y un orquestador externo para la recuperación.
+- Evaluación e investigación de modelos totalmente abiertos: al estar los datos (`dolma3_mix-6T-1025`), la receta y los pesos bajo licencia Apache 2.0, sirve como referencia reproducible para estudios de escalado, análisis de sesgos y replicación experimental.
+- Clasificación y extracción sobre texto en inglés: el modelo reporta resultados en DROP, SQuAD, CoQA y NaturalQuestions, por lo que es utilizable en pipelines de QA extractivo o generación condicionada a contexto largo.
+- Educacion y tutoria sobre problemas STEM: los resultados en MMLU STEM, ARC MC y SciQ permiten construir un generador de explicaciones paso a paso con CoT, con verificación humana en producción.
+- Inferencia en entornos sin GPU (CPU con AVX2 o ARM): la cuantización Q4_K_M permite ejecución en CPU a velocidades interactivas bajas (varios tokens por segundo en CPUs modernas de escritorio), útil para prototipos y entornos aislados.
 
 ## Benchmarks y rendimiento
 
-Los siguientes datos corresponden al modelo base allenai/Olmo-3-1025-7B antes de la cuantizacion, copiados de la model card del autor. No hay datos especificos sobre el impacto de las cuantizaciones GGUF en el rendimiento.
+Los datos disponibles corresponden a cifras del modelo base `allenai/Olmo-3-1025-7B` antes de la cuantización, copiadas por ggufvault desde la model card original. No hay métricas medidas específicamente sobre los archivos GGUF.
 
-| Modelo | Olmo 3-Eval Math | BigCodeBench | HumanEval | DS 1000 | MBPP | MMLU STEM | MMLU Humanities | MMLU Social Sci. | MMLU Other | BBH | MMLU Pro MC |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| Marin-8B | 39,6 | 21,5 | 31,6 | 16,5 | 36,5 | 58,1 | 71,4 | 77,4 | 68,3 | 75,9 | 55,6 |
-| Apertus-8B | 29,2 | 20,9 | 21,6 | 11,8 | 33,5 | 52,4 | 67,8 | 74,7 | 66,1 | 69,0 | 48,1 |
-| OLMo 2-7B | 41,7 | 8,8 | 16,3 | 10,1 | 21,2 | 53,2 | 67,9 | 73,1 | 65,2 | 72,4 | 49,6 |
-| Qwen3-8B | 67,2 | 42,5 | 71,7 | 33,1 | 66,2 | 76,7 | 78,6 | 84,8 | 76,8 | 71,1 | 76,5 |
-| Nemotron MiniD 8B | 49,8 | 43,2 | 71,7 | 30,3 | 62,3 | 71,1 | 78,0 | 82,2 | 73,8 | 71,8 | 77,0 |
-| Gemma-2-9B | 48,8 | 30,9 | 40,0 | 28,4 | 49,1 | 62,8 | 74,5 | 82,9 | 74,2 | 75,6 | 68,8 |
-| Qwen-2.5-7B | 60,7 | 39,7 | 66,1 | 35,2 | 55,4 | 67,6 | 76,2 | 83,0 | 74,4 | 67,5 | 54,7 |
-| Llama-3.1-8B | 36,9 | 30,7 | 40,4 | 22,2 | 12,1 | 55,7 | 70,1 | 75,5 | 69,1 | 67,5 | 54,7 |
+| Modelo | Olmo 3-Eval Math | HumanEval | BigCodeBench | MBPP | MMLU STEM | MMLU Humanities | HellaSwag | ARC MC |
+|---|---|---|---|---|---|---|---|---|
+| Qwen3-8B | 67,2 | 71,7 | 42,5 | 66,2 | 76,7 | 78,6 | 80,5 | 95,4 |
+| Qwen-2.5-7B | 60,7 | 66,1 | 39,7 | 55,4 | 67,6 | 76,2 | 81,0 | 93,4 |
+| Nemotron MiniD 8B | 49,8 | 71,7 | 43,2 | 62,3 | 71,1 | 78,0 | 80,2 | 94,1 |
+| Gemma-2-9B | 48,8 | 40,0 | 30,9 | 49,1 | 62,8 | 74,5 | 81,8 | 92,7 |
+| OLMo 2-7B | 41,7 | 16,3 | 8,8 | 21,2 | 53,2 | 67,9 | 82,2 | 85,7 |
+| Marin-8B | 39,6 | 31,6 | 21,5 | 36,5 | 58,1 | 71,4 | 84,0 | 89,2 |
+| Llama-3.1-8B | 36,9 | 40,4 | 30,7 | 12,1 | 55,7 | 70,1 | 81,5 | 86,4 |
+| Apertus-8B | 29,2 | 21,6 | 20,9 | 33,5 | 52,4 | 67,8 | 81,0 | 87,9 |
 
-Nota: la tabla anterior reproduce una seleccion de columnas de la tabla publicada en la model card de allenai/Olmo-3-1025-7B. No aparecen los valores de Olmo-3-1025-7B en la informacion disponible; la fila OLMo 2-7B corresponde a la generacion anterior.
+Notas sobre la tabla: las cifras corresponden a modelos open-weight de referencia, tal como aparecen en la model card de la cuantización. La model card no publica la fila correspondiente al propio Olmo-3-1025-7B en la tabla copiada, por lo que sus resultados concretos no están disponibles en la información proporcionada. Tampoco disponibles los valores de MMLU Pro MC, BBH, Lambada, Winogrande, DROP, Jeopardy, NaturalQs, SQuAD, CoQA ni LBPP para Olmo-3-1025-7B en este material.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion y para 7,30B de parametros: aproximadamente 8,5 GB para Q8_0, 6,5 GB para Q6_K, 5,5 GB para Q5_K_M y 4,5 GB para Q4_K_M (estimaciones orientativas; no se han publicado cifras oficiales).
-- GPU recomendadas: A100, H100, L40S o RTX 4090 para las variantes de mayor precision (Q8_0 o Q6_K) y para procesar contextos proximos a 64K; RTX 3090 o RTX 4080 suficientes para Q5_K_M y Q4_K_M.
-- Cabe en GPU consumer: si, en tarjetas con al menos 8 GB de VRAM para Q4_K_M y Q5_K_M; 12 GB o mas para Q8_0 con contextos moderados.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI. Los tags incluyen compatibilidad con endpoints; no se indica soporte especifico de vLLM o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
-- Tamano del repositorio: 24,7 GB, correspondiente al conjunto de todas las cuantizaciones publicadas.
+- VRAM estimada para inferencia con ventana corta (4K-8K): alrededor de 8 GB en Q8_0, 6,5-7 GB en Q6_K, 5,5-6 GB en Q5_K_M y 4,5-5 GB en Q4_K_M. Los picos aumentan con la ventana de contexto por el KV cache; a 65.536 tokens el KV cache suma varios GB adicionales y no cabe en GPUs de consumo de 8 GB.
+- GPUs recomendadas: NVIDIA A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para contexto completo; RTX 3090 (24 GB) y RTX 4080/5080 (16 GB) para contexto medio; RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4070 12 GB para contexto corto en Q4_K_M-Q6_K.
+- Cabe en GPU de consumo: sí, en configuraciones de 8 GB o más en Q4_K_M con contexto reducido; 12-16 GB permiten ventanas mayores y Q5_K_M/Q6_K; 24 GB permiten Q8_0 con contexto alto.
+- Opciones de despliegue: llama.cpp (CLI y servidor), Ollama, LM Studio, Jan, Open WebUI, y servidores compatibles OpenAI mediante llama.cpp. vLLM y TGI no aceptan GGUF nativamente; para ellos se debe usar `allenai/Olmo-3-1025-7B` en safetensors.
+- Latencia y throughput: no disponibles en la información proporcionada. No hay mediciones publicadas de tokens por segundo para estos archivos GGUF específicos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad GGUF | Idiomas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Olmo-3-1025-7B-GGUF | 7,30B | 65.536 | Apache 2.0 | Si (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Ingles |
-| Qwen-2.5-7B | 7,6B aprox. | no disponible en esta ficha | Apache 2.0 (segun el ecosistema Qwen) | Si, ampliamente disponible | Multilingue |
-| Llama-3.1-8B | 8,0B aprox. | 128K segun especificaciones publicas | Licencia Llama 3.1 Community | Si | Multilingue |
-| Gemma-2-9B | 9,2B aprox. | 8K segun especificaciones publicas | Gemma Terms of Use | Si | Multilingue |
-| OLMo 2-7B | 7,0B aprox. | no disponible en esta ficha | Apache 2.0 | Si | Ingles |
+| Olmo-3-1025-7B GGUF (ggufvault) | 7,30 B | 65.536 | Apache 2.0 | Hugging Face, Ollama, llama.cpp, LM Studio | Pesos GGUF del base `allenai/Olmo-3-1025-7B`, datos abiertos (Dolma 3) |
+| OLMo 2-7B | ~7 B | no disponible en esta ficha | Apache 2.0 | Hugging Face y terceros | Generacion anterior de la familia; resultados de benchmark mas bajos en codigo y matematicas |
+| Qwen3-8B | ~8 B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face y terceros | Mejor puntuacion en HumanEval (71,7) y MMLU STEM (76,7) que el resto de la tabla; datos no abiertos |
+| Llama-3.1-8B | ~8 B | no disponible en esta ficha | Llama 3.1 Community License | Amplia en Hugging Face | Referencia industrial; rendimiento declarado inferior en codigo y math segun la tabla de la model card |
+| Nemotron MiniD 8B | ~8 B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face | Comparable a Qwen3-8B en HumanEval (71,7) |
+| Gemma-2-9B | ~9 B | no disponible en esta ficha | Gemma Terms of Use | Amplia en Hugging Face | Buen rendimiento non-STEM; restricciones de licencia para uso comercial |
 
-En rendimiento de benchmarks, segun la tabla copiada de la model card, Qwen-2.5-7B, Qwen3-8B y Nemotron MiniD 8B superan a OLMo 2-7B y a Llama-3.1-8B en la mayoria de columnas; Olmo-3-1025-7B no tiene fila propia en la informacion disponible, por lo que no se puede establecer su posicion exacta frente a estas alternativas. En licencia, Apache 2.0 es mas permisiva que la licencia Llama 3.1 Community y los terminos de Gemma. En contexto, 65.536 tokens supera las ventanas por defecto de OLMo 2-7B y Gemma-2-9B, aunque queda por debajo de los 128K de Llama-3.1-8B. En idiomas, Olmo-3 se limita al ingles, mientras que Qwen y Llama ofrecen soporte multilingue amplio.
+No esta disponible la fila de Olmo-3-1025-7B en la tabla de benchmarks copiada en la model card, por lo que no se puede comparar directamente su rendimiento con los modelos de la tabla anterior.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion disponible; al entrenarse sobre un dataset web a gran escala, cabe esperar sesgos habituales de corpus como Dolma, aunque no se detallan.
-- Riesgo de alucinacion: presente como en cualquier LLM de 7B; la cuantizacion Q4_K_M y Q5_K_M puede incrementar ligeramente la degradacion en tareas de razonamiento y generacion de codigo frente a Q8_0, aunque no hay mediciones publicadas.
-- Limitacion de idioma: el modelo solo soporta ingles de forma declarada; no se garantiza la calidad en castellano u otros idiomas.
-- Contexto: 65.536 tokens, aunque en la practica puede degradarse la atencion en la parte final de ventanas largas; no hay mediciones especificas de long-context en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales. Debe conservarse el aviso de licencia del modelo base allenai/Olmo-3-1025-7B y de la cuantizacion.
-- Caveat de produccion: los archivos son cuantizaciones estaticas K-Quant; no se han publicado evaluaciones del impacto de las cuantizaciones sobre benchmarks, por lo que conviene validar en el dominio concreto antes de desplegar.
-- El contenido de la model card incluye etiquetas HTML e insignias de terceros; no afectan a la funcionalidad pero conviene tenerlas en cuenta al reutilizar el README.
-- El repositorio pesa 24,7 GB, por lo que la descarga completa puede ser lenta; puede descargarse solo el archivo de cuantizacion deseado.
+- Inglés exclusivamente: el modelo declara `language: en`; no se garantiza comportamiento adecuado en castellano, catalán, gallego, euskera u otros idiomas, y los benchmarks publicados están en inglés.
+- Riesgo de alucinación: como todo LLM denso de ~7 B, puede fabricar hechos, citas y código incorrecto; no hay datos de evaluación de fidelidad en contexto largo en la información proporcionada.
+- Resultados de benchmark del propio Olmo-3-1025-7B no disponibles en la tabla copiada: las cifras de la model card de la cuantización corresponden a modelos competidores; conviene consultar la model card del base `allenai/Olmo-3-1025-7B` antes de decantarse.
+- La cuantización introduce pérdida de calidad: Q4_K_M y Q5_K_M degradan ligeramente tareas sensibles (math, código); para evaluaciones formales, usar Q8_0 o los pesos originales en safetensors.
+- Dataset de calibración sesgado hacia chat, tool calling, código y CoT en inglés; las cuantizaciones pueden degradar tareas con distribución distinta (documentos legales, textos científico-técnicos no ingleses).
+- Contexto de 65.536 tokens: la ventana real puede degradarse a longitudes muy altas; no se reportan resultados tipo RULER, Needle-in-a-Haystack ni LongBench.
+- Licencia Apache 2.0: permite uso comercial y modificación con obligaciones de atribución y aviso de cambios; los archivos GGUF añaden la capa de atribución a ggufvault por la calibración aplicada.
+- Modelo cuantizado por un tercero: no es una publicación oficial de AI2; la reproducibilidad de la cuantización depende del commit de llama.cpp y de los scripts de ggufvault no publicados en la información disponible.
+- Soporte de tool calling declarado indirectamente (por la calibración) y no confirmado oficialmente en la model card del base.
+- Tamaño del repositorio: 24,7 GB con cuatro cuantizaciones; descargar solo el archivo necesitado para evitar consumo de disco y ancho de banda.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/ggufvault/Olmo-3-1025-7B-GGUF
-- Modelo base: https://huggingface.co/allenai/Olmo-3-1025-7B
-- Cuantizaciones iMatrix separadas: https://huggingface.co/ggufvault/Olmo-3-1025-7B-i1-GGUF
+- Repositorio de la cuantizacion: https://huggingface.co/ggufvault/Olmo-3-1025-7B-GGUF
+- Repositorio de iQuants IMatrix: https://huggingface.co/ggufvault/Olmo-3-1025-7B-i1-GGUF
+- Modelo base original: https://huggingface.co/allenai/Olmo-3-1025-7B
+- Dataset de entrenamiento: https://huggingface.co/datasets/allenai/dolma3_mix-6T-1025
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
 - Perfil del cuantizador: https://huggingface.co/ggufvault
-- Dataset de entrenamiento: allenai/dolma3_mix-6T-1025 (referenciado en los metadatos)
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Corpus de calibracion: bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k, iamtarun/python_code_instructions_18k_alpaca (referenciados en la model card)
-- Recursos de marca de ggufvault: https://huggingface.co/datasets/ggufvault/brand-assets

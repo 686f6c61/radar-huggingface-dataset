@@ -2,99 +2,92 @@
 
 ## Resumen
 
-Spirit-v1.8-Moz1-Tenstorrent-Tensix es un export cuantizado en formato tile-packed de Tenstorrent Tensix (`bfloat8_b` y `bfloat4_b`) del modelo Spirit-v1.8-Moz1, un modelo Vision-Language-Action (VLA) para manipulacion robotica desarrollado por Spirit AI. Lo publica Xylolabs como proyecto comunitario independiente, sin afiliacion con Tenstorrent Inc. El paquete contiene 482 matrices lineales empaquetadas en tiles, cubriendo el backbone vision-lenguaje Qwen3-VL-4B y un experto de accion de 18 capas con flow matching; embeddings, LM head, proyecciones AdaRMSNorm, proyecciones de accion/estado, normas y sesgos permanecen en BF16.
+Spirit-v1.8-Moz1-Tenstorrent-Tensix es una exportación cuantizada del modelo robótico Spirit v1.8 Moz1 de Spirit AI, preparada por Xylolabs para aceleradores Tenstorrent Tensix. El modelo original es un Vision-Language-Action (VLA) que combina un backbone vision-lenguaje Qwen3-VL-4B-Instruct con un expert en acciones de 18 capas entrenado mediante flow matching y arquitectura Mixture-of-Transformers (MoT).
 
-La relevancia de esta ficha radica en que ofrece pesos ya adaptados a las unidades Tensix de Tenstorrent (Blackhole y Wormhole) con dos niveles de precision: `bfp8-packed/` (6,47 GB, PCC medio de pesos 0,999971 frente al checkpoint BF16) y `bfp4-packed/` (4,24 GB, PCC medio 0,993733). El repo completo ocupa 10,7 GB e incluye la herramienta `tensix-bfp-gptq` para verificar y desempaquetar a BF16.
+La versión publicada por Xylolabs no entrena el modelo, sino que empaqueta en tiles 482 matrices lineales en formatos `bfloat8_b` (bfp8-packed) y `bfloat4_b` (bfp4-packed), dejando embeddings, LM head, proyecciones AdaRMSNorm, proyecciones de acción y estado, normalizaciones y sesgos en BF16. Esta conversión facilita el despliegue del modelo en hardware Blackhole y Wormhole de Tenstorrent, un nicho relevante para quienes buscan ejecutar políticas VLA fuera de GPUs CUDA convencionales.
 
-El modelo resuelve el despliegue de politicas VLA en hardware de inferencia de bajo consumo de Tenstorrent, permitiendo reducir el peso de los pesos lineales con perdida de precision minima en el caso de 8 bits.
+El repositorio ocupa 10,7 GB, se distribuye bajo licencia Apache-2.0 y mantiene trazabilidad con la revisión `791c0bd621ce` del modelo base. No se han publicado datos de idiomas, benchmarks funcionales de tarea ni requisitos de hardware en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM backbone Qwen3-VL-4B-Instruct + Mixture-of-Transformers (MoT) action expert de 18 capas entrenado con flow matching; export tile-packed Tenstorrent Tensix |
+| Arquitectura | Vision-Language-Action (VLA) con backbone Qwen3-VL-4B-Instruct y expert en acciones MoT de 18 capas con flow matching |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `bfloat8_b` (bfp8-packed) y `bfloat4_b` (bfp4-packed); 482 matrices lineales empaquetadas, resto en BF16 |
+| Tipos de cuantizacion | BFP8 (`bfloat8_b`, `bfp8-packed/`) y BFP4 (`bfloat4_b`, `bfp4-packed/`), con 4,5 bits por tile-packed export |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (tile-packed para Tensix; desempaquetable a BF16 con `tensix_bfp.packed`) |
+| Formato de pesos | safetensors empaquetados en tiles Tenstorrent Tensix; exportables a BF16 mediante `tensix-bfp-gptq` |
 
 ## Arquitectura y entrenamiento
 
-Spirit v1.8 es un modelo VLA para manipulacion robotica. Su backbone es Qwen3-VL-4B-Instruct, un modelo vision-lenguaje de 4.000 millones de parametros, combinado con un experto de accion Mixture-of-Transformers de 18 capas entrenado con flow matching y una API de inferencia de politicas en PyTorch llamada `SpiritExecutor`.
+Spirit v1.8 está construido sobre dos componentes principales. Por un lado, un backbone vision-lenguaje Qwen3-VL-4B-Instruct que procesa observaciones visuales e instrucciones en lenguaje natural. Por otro, un expert en acciones de 18 capas con arquitectura Mixture-of-Transformers (MoT) entrenado mediante flow matching, que genera las trayectorias de acción para manipulación robótica. La inferencia se expone mediante la API PyTorch `SpiritExecutor`.
 
-El checkpoint base `Spirit-v1.8-Moz1` (revision `791c0bd621ce`) se ha exportado a un formato de pesos tile-packed compatible con Tensix: 482 matrices lineales se almacenan en bloques con exponente compartido. La exportacion `bfp8-packed` aplica el redondeo exacto de TT-NN `bfloat8_b`, mientras que `bfp4-packed` emplea una busqueda de exponente compartido por bloque con `EXP_OFFSETS=(0, -1)`. No se proporciona informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. El modelo se evalua como politica de manipulacion; no se publican detalles de entrenamiento adicionales.
+La versión de Xylolabs no añade entrenamiento ni fine-tuning: es una cuantización y empaquetado en tiles de 482 matrices lineales del checkpoint base, tomado de la revisión `791c0bd621ce` de `Spirit-AI-robotics/Spirit-v1.8-Moz1`. El formato BFP8 aplica redondeo `bfloat8_b` exacto de TT-NN, mientras que el formato BFP4 utiliza búsqueda de exponente compartido por bloque con `EXP_OFFSETS=(0, -1)`. El resto de tensores permanece en BF16. La model card no detalla el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de acciones de manipulacion robotica a partir de observaciones visuales e instrucciones en lenguaje natural (pipeline `robotics`, tarea VLA).
-- Comprension visual mediante el backbone Qwen3-VL-4B-Instruct.
-- Seguimiento de instrucciones en un contexto multimodal cabeza-a-manos para politicas de control.
-- Inferencia de politicas de flujo (flow matching) con un experto de accion dedicado de 18 capas.
-- Ejecucion en hardware Tenstorrent mediante pesos tile-packed Tensix.
-- Verificacion y desempaquetado a BF16 mediante la libreria `tensix-bfp-gptq`.
-- No se documentan capacidades de tool calling, agentes, thinking mode, audio u otras modalidades especificas.
+- Generación de acciones robóticas de manipulación a partir de observaciones visuales e instrucciones de lenguaje natural, típico de un modelo VLA.
+- Procesamiento visual y comprensión de lenguaje heredados del backbone Qwen3-VL-4B-Instruct.
+- Control de políticas mediante la API `SpiritExecutor` en PyTorch.
+- Integración con robots Franka, según las dependencias y guía del repositorio de Spirit v1.8.
+- Despliegue en aceleradores Tenstorrent Tensix (Blackhole y Wormhole) con pesos empaquetados en BFP8 o BFP4.
+- Verificación y desempaquetado offline de pesos a BF16 con la herramienta `tensix-bfp-gptq`.
+- Soporte de tool calling, agentes, modo thinking, audio o multilingüismo: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de politicas de manipulacion en hardware Tenstorrent (Blackhole/Wormhole): el paquete `bfp8-packed` reduce los pesos lineales a 6,47 GB manteniendo un PCC medio de 0,999971 frente al BF16, permitiendo ejecutar la politica en dispositivos Tensix con degradacion minima.
-- Robots manipuladores de bajo consumo: con `bfp4-packed` el tamaño baja a 4,24 GB (PCC medio 0,993733), adecuado para entornos con memoria limitada donde se acepta una perdida mayor de precision.
-- Evaluacion de investigacion en VLA: el desempaquetado a BF16 gracias a `tensix_bfp.packed` facilita integrar el modelo en pipelines PyTorch/CUDA existentes con `SpiritExecutor`.
-- Reentrenamiento o fine-tuning experimental: al ser Apache-2.0 y estar construido sobre Qwen3-VL-4B-Instruct, permite adaptar la politica a tareas especificas desde el codigo de `spirit-v1.8`.
-- Integracion robotica tipo Franka: el repositorio base incluye soporte para integracion con Franka, de modo que el modelo puede usarse como politica de control en manipuladores reales.
-- Validacion de fidelidad de cuantizacion: los informes `BENCHMARKS.md` y `quant_report.json` permiten comparar la precision por subsistema frente a BF16 y RTN antes de decidir el nivel de cuantizacion en produccion.
-- Prototipado rapido en CPU: la comprobacion de paridad de pesos se ha medido en CPU con PyTorch 2.15.0, lo que permite validar la integridad de los pesos sin GPU Tenstorrent.
+- Evaluación de políticas VLA en hardware Tenstorrent: cargar `bfp8-packed/` en placas Blackhole o Wormhole para medir latencia de inferencia del expert de acciones sin depender de GPUs CUDA.
+- Investigación en cuantización robótica: comparar la paridad en peso de BFP8 (PCC mínimo 0,999955) y BFP4 (PCC mínimo 0,990220) frente al checkpoint BF16 en experimentos de manipulación.
+- Prototipado de manipulación con Franka: usar los pesos desempaquetados a BF16 y la API `SpiritExecutor` para integrar el modelo en un banco de pruebas con las dependencias fijadas del repositorio (`transformers==4.57.1`, `diffusers==0.35.2`).
+- Despliegue edge con menor huella: elegir `bfp4-packed/` (4,24 GB) cuando la memoria del acelerador sea limitada y la pérdida de 0,11175 de rel-L2 medio sea aceptable para la tarea.
+- Validación y auditoría de artefactos: ejecutar `python -m tensix_bfp.packed verify` sobre los pesos empaquetados antes de introducirlos en un pipeline de despliegue.
+- Reproducibilidad de investigación: partir de la revisión fijada `791c0bd621ce` del modelo base y el `NOTICE` con los cambios declarados para replicar experimentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible sobre tareas roboticas (exito de manipulacion, etc.). La unica tabla disponible es de paridad de pesos frente al checkpoint BF16:
+No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card sí ofrece métricas de paridad de pesos frente al checkpoint BF16 en CPU (PyTorch 2.15.0) sobre las 482 matrices lineales empaquetadas:
 
-| Carpeta | Tamano | Matrices empaquetadas | Min weight PCC | Mean weight PCC | Mean rel-L2 |
+| Carpeta | Tamano | Matrices empaquetadas | PCC minimo de peso | PCC medio de peso | rel-L2 medio |
 |---|---:|---:|---:|---:|---:|
-| `bfp8-packed/` | 6,47 GB | 482 | 0,999955 | 0,999971 | 0,00763 |
-| `bfp4-packed/` | 4,24 GB | 482 | 0,990220 | 0,993733 | 0,11175 |
+| Xylolabs BFP8 (`bfp8-packed/`) | 6,47 GB | 482 | 0,999955 | 0,999971 | 0,00763 |
+| Xylolabs BFP4 (`bfp4-packed/`) | 4,24 GB | 482 | 0,990220 | 0,993733 | 0,11175 |
 
 ## Requisitos de hardware
 
-- Hardware objetivo: unidades Tenstorrent Tensix (Blackhole y Wormhole), segun la model card.
-- Tamaño de pesos: 6,47 GB en `bfp8-packed` y 4,24 GB en `bfp4-packed`; repo completo de 10,7 GB.
-- El modelo base se infiere con PyTorch CUDA-enabled (`torch>=2.8,<2.9`, `transformers==4.57.1`, `diffusers==0.35.2`).
-- No se especifican GPU recomendadas ni VRAM estimada para NVIDIA; no cabe confirmar compatibilidad con GPU consumer a partir de la informacion disponible.
-- Opciones de despliegue: export Tensix via `tensix-bfp-gptq`; inferencia CUDA via la API `SpiritExecutor` del repositorio `spirit-v1.8`; ver estado del comando `python -m tensix_bfp.packed verify/unpack`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 10,7 GB y las carpetas empaquetadas pesan 6,47 GB (BFP8) y 4,24 GB (BFP4). El expert en acciones y el backbone Qwen3-VL-4B se mantienen parcialmente en BF16.
+- GPU recomendadas: no disponible. El destino principal son aceleradores Tenstorrent Tensix (Blackhole, Wormhole); el modelo base se infiere con PyTorch CUDA.
+- Cabe en GPU de consumo: no disponible; no se especifica el requisito de memoria para el checkpoint BF16 desempaquetado.
+- Opciones de despliegue: Tenstorrent TT-NN con pesos tile-packed; PyTorch con `SpiritExecutor` para el modelo base; verificación y desempaquetado con `tensix-bfp-gptq`. No se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision / formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/Spirit-v1.8-Moz1-Tenstorrent-Tensix | no disponible | no disponible | bfp8/bfp4 tile-packed (482 matrices); resto BF16 | Apache-2.0 | Hugging Face, 0 descargas |
-| Spirit-AI-robotics/Spirit-v1.8-Moz1 (base) | no disponible (backbone Qwen3-VL-4B) | no disponible | BF16 | Apache-2.0 | Hugging Face |
-| Otros VLA de manipulacion | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas con otros modelos VLA en la información disponible. Como referencia interna del propio repositorio se comparan las dos cuantizaciones exportadas:
 
-No se dispone de datos de modelos VLA comparables en la informacion proporcionada.
+| Modelo | Formato | Tamano | PCC medio de peso | rel-L2 medio | Licencia |
+|---|---|---:|---:|---:|---|
+| Spirit-v1.8-Moz1-Tenstorrent-Tensix (BFP8) | bfp8-packed | 6,47 GB | 0,999971 | 0,00763 | Apache-2.0 |
+| Spirit-v1.8-Moz1-Tenstorrent-Tensix (BFP4) | bfp4-packed | 4,24 GB | 0,993733 | 0,11175 | Apache-2.0 |
 
 ## Limitaciones y advertencias
 
-- Es un export especifico de Tenstorrent Tensix: para usar en TensorRT, vLLM o GPU NVIDIA convencionales hay que desempaquetar a BF16 (lo que ocupa mas espacio) o adaptar los pesos.
-- El `bfp4-packed` pierde precision respecto a BF16 (Mean rel-L2 0,11175 y PCC minimo 0,990220), lo que puede afectar al control fino; no hay benchmarks de tarea que cuantifiquen ese impacto.
-- No se documenta el comportamiento de la politica en tareas fuera del conjunto de entrenamiento Moz1; el riesgo de generalizacion es desconocido.
-- El modelo puede heredar el comportamiento y los sesgos del backbone Qwen3-VL-4B-Instruct; no se detallan analisis de sesgo.
-- No se informa sobre idiomas soportados ni sobre sensibilidad al idioma de las instrucciones.
-- Proyecto comunitario independiente: no afiliado, patrocinado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar el `NOTICE` del paquete por modificaciones y la revision fuente del modelo base.
-- No hay adopcion todavia en Hugging Face (0 descargas, 0 likes), por lo que el soporte comunitario y la validacion externa son limitados.
-- Requiere Python 3.10+ y un stack concreto de dependencias; incompatibilidades de version pueden afectar la carga de pesos.
+- El proyecto es una iniciativa comunitaria independiente y no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- La cuantización BFP4 introduce una pérdida media de rel-L2 de 0,11175 y un PCC mínimo de 0,990220, lo que puede degradar el rendimiento de la política en tareas de precisión; conviene validarla frente a BFP8 o BF16.
+- Los pesos solo se han verificado en paridad de espacio de pesos en CPU; no se publican métricas de éxito en tareas robóticas reales.
+- El formato tile-packed requiere herramientas específicas (`tensix-bfp-gptq`) para verificación o desempaquetado; no es directamente cargable por transformers sin conversión.
+- No se especifican idiomas soportados ni longitud de contexto, por lo que no se puede garantizar el comportamiento multilingüe ni ventanas largas.
+- El modelo base está entrenado sobre datos Moz1; el dominio de generalización a otros robots, entornos o tareas no está documentado.
+- Existe riesgo de alucinación heredado del backbone Qwen3-VL-4B-Instruct en la interpretación de instrucciones y observaciones visuales.
+- La licencia Apache-2.0 permite uso comercial, pero deben respetarse las obligaciones de atribución y el `NOTICE` del repositorio.
 
 ## Enlaces
 
-- [Hugging Face: Xylolabs/Spirit-v1.8-Moz1-Tenstorrent-Tensix](https://huggingface.co/Xylolabs/Spirit-v1.8-Moz1-Tenstorrent-Tensix)
-- [Modelo base: Spirit-AI-robotics/Spirit-v1.8-Moz1](https://huggingface.co/Spirit-AI-robotics/Spirit-v1.8-Moz1/tree/791c0bd621ce37769d1f4bf67e4966edc7e80019)
-- [Repositorio tensix-bfp-gptq](https://github.com/XylolabsInc/tensix-bfp-gptq)
-- [Repositorio Spirit v1.8](https://github.com/Spirit-AI-Tech/spirit-v1.8)
-- [BENCHMARKS.md](https://huggingface.co/Xylolabs/Spirit-v1.8-Moz1-Tenstorrent-Tensix/blob/main/BENCHMARKS.md)
-- [quant_report.json](https://huggingface.co/Xylolabs/Spirit-v1.8-Moz1-Tenstorrent-Tensix/blob/main/quant_report.json)
-- [MANIFEST](https://huggingface.co/Xylolabs/Spirit-v1.8-Moz1-Tenstorrent-Tensix/blob/main/MANIFEST)
-- [LICENSE](https://huggingface.co/Xylolabs/Spirit-v1.8-Moz1-Tenstorrent-Tensix/blob/main/LICENSE)
-- [NOTICE](https://huggingface.co/Xylolabs/Spirit-v1.8-Moz1-Tenstorrent-Tensix/blob/main/NOTICE)
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Spirit-v1.8-Moz1-Tenstorrent-Tensix
+- Modelo base: https://huggingface.co/Spirit-AI-robotics/Spirit-v1.8-Moz1
+- Revisión del modelo base: https://huggingface.co/Spirit-AI-robotics/Spirit-v1.8-Moz1/tree/791c0bd621ce37769d1f4bf67e4966edc7e80019
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/spirit-v1.8-moz1-tenstorrent-tensix/
+- Repositorio `tensix-bfp-gptq`: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio Spirit v1.8: https://github.com/Spirit-AI-Tech/spirit-v1.8

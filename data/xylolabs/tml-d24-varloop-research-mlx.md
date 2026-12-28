@@ -2,99 +2,91 @@
 
 ## Resumen
 
-TML-d24-varloop-research-MLX es la exportación cuantizada en formato MLX del modelo thinkingmachines/TML-d24-varloop-research, publicada por Xylolabs. Se trata de un modelo multimodal de tipo image-text-to-text con arquitectura MoE y una variante de atención denominada `inkling2_loop` (Inkling-2 loop), pensada para ejecutarse en Apple Silicon mediante la librería ml-explore/mlx-lm. El repositorio ocupa 18,1 GB y conserva la torre de visión del modelo original.
+TML-d24-varloop-research MLX es la exportación cuantizada en formato MLX del modelo base thinkingmachines/TML-d24-varloop-research, publicada por Xylolabs. Se trata de una variante optimizada para ejecución en Apple Silicon mediante la librería `mlx-lm`, diseñada para inferencia local de un modelo multimodal (imagen y texto) con arquitectura de mezcla de expertos (MoE) y mecanismo de bucle recurrente identificado en el repositorio como `inkling2_loop`.
 
-La cuantización emplea NVFP4/MXFP8 para las capas de expertos y pesos de 8 bits para el resto de capas lineales, lo que reduce el peso del checkpoint manteniendo una divergencia baja frente al modelo en BF16 (KL de 0,003331 en WikiText-2 y 97,436 % de acuerdo top-1 según la model card). El modelo declara soporte para contextos de hasta 1M tokens en hardware con 96 GB o más de memoria unificada, con escalados intermedios de aproximadamente 200K en 36 GB y 469K en 48 GB.
+El modelo ocupa 18,09 GB en disco e incluye la torre de visión, lo que permite procesar entradas imagen-texto. Según la model card del autor, la versión cuantizada (NVFP4/MXFP8 más 8-bit) mantiene un acuerdo top-1 del 97,5% frente al modelo en BF16 en predicciones de siguiente token sobre textos no vistos, con una divergencia KL de 0,0029 en WikiText-2 respectivamente. Es relevante para desarrolladores que trabajan en equipos Apple y necesitan desplegar modelos MoE multimodales de escala grande sin depender de GPUs CUDA.
 
-Su relevancia radica en que permite ejecutar localmente en Mac un modelo MoE multimodal de gran contexto con fidelidad numérica verificada frente al BF16 original, algo poco habitual en el ecosistema MLX. Está licenciado bajo Apache-2.0, aunque sujeto a la política de uso aceptable de Thinking Machines.
+El modelo se distribuye bajo licencia Apache-2.0 con la política de uso aceptable de Thinking Machines como restricción adicional, y solo declara soporte para inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con atención `inkling2_loop` (Inkling-2 loop) y torre de visión; transformer multimodal image-text-to-text |
-| Parametros totales | no disponible (la model card no verifica el recuento de parámetros) |
+| Arquitectura | Transformer MoE con bucle recurrente (`inkling2_loop`) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 1M tokens en 96 GB+ de memoria unificada; ~469K en 48 GB; ~200K en 36 GB |
-| Tipos de cuantizacion | NVFP4/MXFP8 para expertos + 8 bits para el resto de capas lineales (checkpoint de 4 bits en tags) |
-| Idiomas soportados | Inglés (en) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (NVFP4/MXFP8 + 8-bit en la exportación MLX) |
+| Idiomas soportados | en |
 | Licencia | Apache-2.0, sujeta a la Model Acceptable Use Policy de Thinking Machines |
-| Formato de pesos | safetensors en formato MLX (tamaño del repo: 18,1 GB) |
+| Formato de pesos | safetensors MLX (biblioteca `mlx`) |
+
+El tamaño del repositorio es de 18,1 GB. El recuento de parámetros aparece marcado como no verificado en los metadatos de Hugging Face, por lo que no se infiere tamaño de pesos ni VRAM a partir de él.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es thinkingmachines/TML-d24-varloop-research, del que esta publicación es una cuantización con `base_model_relation: quantized`. La arquitectura combina capas MoE (mixture of experts) con una variante de atención identificada como `inkling2_loop`, que da nombre al tag `inkling2_loop` y requirió un soporte específico en mlx-lm (PR 2086 del repositorio ml-explore/mlx-lm). El pipeline declarado es image-text-to-text, por lo que el modelo conserva torre de visión y procesa entradas conjuntas de imagen y texto.
+La información disponible indica que el modelo base emplea una arquitectura MoE con un componente denominado `inkling2_loop`, que corresponde a un mecanismo de bucle recurrente (iteración sobre capas o estados ocultos dentro del grafo de cómputo). La exportación mantiene esa topología intacta y añade la torre de visión para tareas de image-text-to-text. No se especifican en la documentación disponible el número total de parámetros, el número de expertos, el ratio de activación ni el número de capas o iteraciones del bucle.
 
-La cuantización aplica NVFP4/MXFP8 a las capas de expertos y 8 bits a las capas lineales restantes. La model card reporta la divergencia de esta cuantización frente al modelo BF16 en tres conjuntos: WikiText-2 (KL 0,003331, top-1 97,436 %), chat (KL 0,019627, top-1 96,696 %) y texto retenido (KL 0,002881, top-1 97,520 %). No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si el modelo base usó RLHF o DPO.
+Tampoco se detallan en la información proporcionada los datos de entrenamiento (número de tokens, composición del corpus, técnicas de alineación como RLHF o DPO). La única información técnica de rendimiento es la comparación de fidelidad de la cuantización frente al modelo BF16 de referencia, evaluada sobre WikiText-2, un conjunto de chat y un conjunto de texto reservado, midiendo divergencia KL y tasa de acuerdo top-1.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte de hasta 1M tokens de contexto según la memoria disponible.
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text) gracias a la torre de visión conservada.
-- Arquitectura MoE con activación dispersa de expertos, orientada a eficiencia de inferencia.
-- Ejecución nativa en Apple Silicon mediante mlx-lm y su soporte de Inkling-2 loop.
-- Cuantización NVFP4/MXFP8 y 8 bits con fidelidad verificada frente a BF16 (KL y acuerdo top-1 publicados).
-- No se documentan en la información disponible capacidades de tool calling, agentes, thinking mode, audio ni razonamiento multi-paso explícito.
+- Generación de texto en inglés con arquitectura MoE recurrente.
+- Entrada multimodal imagen-texto (pipeline declarado `image-text-to-text`).
+- Conversación multi-turno (etiqueta `conversational`).
+- Cuantización 4-bit funcional con fidelidad del 97,5% en top-1 frente a BF16.
+- Integración con `mlx-lm` mediante soporte del bucle Inkling-2.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la documentación.
+- Capacidades multilingües: limitadas al inglés según los metadatos.
 
 ## Casos de uso
 
-- Inferencia local en Mac con contexto muy largo: gracias a los 1M tokens de ventana en equipos con 96 GB o más de memoria unificada, el modelo puede procesar documentos extensos, bases de código completas o historiales largos de conversación sin segmentación manual.
-- Asistente de análisis de documentos con imágenes: al conservar la torre de visión, puede responder preguntas sobre capturas, diagramas o páginas escaneadas junto con texto, un caso típico de image-text-to-text.
-- Chat conversacional en estación de trabajo Apple: con 36 GB de memoria unificada ofrece ~200K tokens de contexto, suficiente para asistentes de escritorio con historial persistente ejecutándose en local sin dependencia de la nube.
-- Evaluación de cuantización y reproducibilidad: los datos de KL y acuerdo top-1 frente a BF16 permiten usar este checkpoint como referencia para medir el impacto de cuantizaciones NVFP4/MXFP8 en un MoE multimodal.
-- Prototipado de aplicaciones MLX: al integrarse con mlx-lm, sirve para desarrollar y probar pipelines que luego se porten a otros backends o se desplieguen en dispositivos Apple.
-- Investigación sobre atención `inkling2_loop`: el requisito de una versión específica de mlx-lm (PR 2086) lo convierte en un caso de estudio para evaluar esta variante de atención en un MoE multimodal.
-- Generación de texto en inglés de uso general: con licencia Apache-2.0 y pesos abiertos, puede integrarse en proyectos que necesiten un modelo multimodal autohospedado en inglés.
+- Asistente local en macOS para desarrollo y pruebas: ejecución mediante `mlx_lm.generate` en equipos Apple Silicon con memoria unificada de 24 GB o superior, aprovechando la integración nativa de MLX con Apple Metal.
+- Análisis de documentos con imágenes en pipelines offline: el modelo acepta entrada de imagen y texto, adecuado para clasificación o resumen de capturas, diagramas o documentos escaneados sin enviar datos a la nube.
+- Prototipado de investigación sobre arquitecturas recurrentes MoE: al conservar el nombre `inkling2_loop` y la torre de visión, permite reproducir evaluación de fidelidad frente a BF16 con métricas KL y top-1 incluidas en el repositorio.
+- Evaluación de cuantización en investigación: los archivos `accuracy-by-size.csv` y `BENCHMARKS.md` permiten comparar variantes de cuantización y servir de referencia para estudiar el impacto de NVFP4/MXFP8 + 8-bit en modelos MoE.
+- Aplicaciones conversacionales internas en inglés: agentes de chat con hasta varios turnos sobre corpus internos, siempre que el hardware sea Apple Silicon y la latencia lo permita.
+- Despliegue en entornos sin CUDA: alternativa cuando no hay acceso a GPUs NVIDIA y se requiere inferencia local de un modelo MoE multimodal bajo licencia permisiva.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica métricas de fidelidad de la cuantización frente al modelo en BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.):
+La única tabla publicada corresponde a la comparación de fidelidad de la cuantización frente al modelo BF16 de referencia:
 
-| Conjunto | KL | Acuerdo top-1 |
-|---|---:|---:|
-| WikiText-2 | 0,003331 | 97,436 % |
-| Chat | 0,019627 | 96,696 % |
-| Texto retenido | 0,002881 | 97,520 % |
+| Cuantizacion | Tamano (GB) | WikiText-2 KL | WikiText-2 Top-1 | Chat KL | Chat Top-1 | Held-out KL | Held-out Top-1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| MLX (NVFP4/MXFP8 + 8-bit) | 18,09 | 0,0033 | 97,4% | 0,0196 | 96,7% | 0,0029 | 97,5% |
 
-No se han publicado resultados de benchmarks de tareas en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada: 36 GB o más en Apple Silicon; ~200K tokens de contexto en 36 GB, ~469K en 48 GB y 1M completo en 96 GB o más.
-- Tamaño del checkpoint: 18,1 GB (repo de 18,09 GB), por lo que el peso en memoria requiere al menos esa cantidad más el espacio de trabajo del contexto.
-- GPU recomendadas: Apple Silicon con memoria unificada de 36 GB o superior; no se documenta soporte para GPUs NVIDIA o AMD en esta publicación.
-- No cabe en GPUs consumer convencionales (RTX 4090 de 24 GB) ni en Mac de 16 GB o menos según los requisitos declarados.
-- Despliegue: mlx-lm (rama/commit con soporte de Inkling-2 loop, PR 2086 de ml-explore/mlx-lm); no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM / memoria unificada estimada: al menos 18,09 GB de pesos más la caché KV y activaciones. Con memoria unificada de 24 GB el modelo entra justo; se recomienda 32 GB o más para margen.
+- GPU recomendada: equipos Apple Silicon (M-series). No se distribuye en formato compatible con CUDA (no hay GGUF ni safetensors genéricos descritos).
+- Compatibilidad con GPU de consumo: sí, en Apple Silicon con memoria unificada suficiente; no apto para GPUs NVIDIA de consumo sin conversión adicional.
+- Opciones de despliegue: `mlx-lm` (versión con soporte de Inkling-2 loop, commit `0c4c99192230f1943dd468d297f0b8a64ae7b7c2`), según el ejemplo de la model card: `mlx_lm.generate --model Xylolabs/TML-d24-varloop-research-MLX --prompt '...'`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| TML-d24-varloop-research-MLX (este) | no disponible (MoE) | Hasta 1M (según memoria) | MLX, NVFP4/MXFP8 + 8 bits | Apache-2.0 + política de uso de Thinking Machines | Hugging Face, 586 descargas |
-| thinkingmachines/TML-d24-varloop-research (base) | no disponible | no disponible en esta ficha | BF16 (formato no detallado) | Apache-2.0 + política de uso | Hugging Face |
-| Otras cuantizaciones MLX de modelos MoE multimodales | no disponible | no disponible | MLX | variable | no disponible |
-
-No se dispone de datos de rendimiento de tareas para comparar con alternativas concretas; la comparativa se limita al modelo base y a la ausencia de resultados publicados.
+No disponible. La información proporcionada no incluye conjuntos de referencia ni alternativas comparables de forma explícita.
 
 ## Limitaciones y advertencias
 
-- Idioma: la model card solo declara inglés (`en`); el rendimiento en castellano u otros idiomas no está documentado.
-- Parámetros: el recuento de parámetros no está verificado en la model card; no deben inferirse tamaños de pesos o VRAM a partir de él.
-- Benchmarks: no hay resultados de MMLU, HumanEval, GSM8K ni similares, por lo que no puede evaluarse su calidad en tareas concretas solo con esta información.
-- Dependencia de versión: requiere una versión concreta de mlx-lm con soporte de Inkling-2 loop (PR 2086), lo que limita la portabilidad y la compatibilidad con versiones estables.
-- Plataforma: orientado a MLX/Apple Silicon; no se documentan backends para NVIDIA, AMD o despliegue en servidor.
-- Licencia: Apache-2.0 está sujeta a la Model Acceptable Use Policy de Thinking Machines, que puede restringir usos comerciales concretos; debe revisarse antes de producción.
-- Cuantización: aunque la fidelidad frente a BF16 es alta, existe una divergencia no nula (KL de hasta 0,019627 en chat) que puede afectar a tareas sensibles.
-- Alucinación y sesgos: no se documentan evaluaciones de sesgo ni tasas de alucinación en la información disponible.
+- Solo inglés: la etiqueta de idioma es exclusivamente `en`; no hay evidencia de capacidad multilingüe.
+- Licencia Apache-2.0 condicionada por la Model Acceptable Use Policy de Thinking Machines, con `NOTICE` y `LICENSE` adicionales en el repositorio. Verificar los términos antes de uso comercial.
+- El recuento de parámetros está marcado como no verificado en Hugging Face; no se debe inferir el tamaño del modelo a partir de los campos de metadatos ni del tamaño del archivo de pesos.
+- La métrica de fidelidad frente a BF16 es del 97,5% en top-1, lo que implica hasta un 2,5% de divergencia en la siguiente elección de token frente al modelo no cuantizado; en tareas sensibles puede requerirse verificación contra el original.
+- Riesgo de alucinación no cuantificado: no se publican evaluaciones de veracidad ni de sesgos.
+- La longitud de contexto no está documentada; planificar aplicaciones sin asumir ventanas largas.
+- Requiere Apple Silicon y `mlx-lm` con la versión específica del pull request 2086; no se ha validado en otros runtimes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/TML-d24-varloop-research-MLX
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/TML-d24-varloop-research-MLX
 - Modelo base: https://huggingface.co/thinkingmachines/TML-d24-varloop-research
-- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/tml-d24-varloop-research-mlx/
-- ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
-- PR de soporte Inkling-2 loop en mlx-lm: https://github.com/ml-explore/mlx-lm/pull/2086
-- Repositorio XylolabsInc/tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- MLX: https://github.com/ml-explore/mlx
-- Model Acceptable Use Policy de Thinking Machines: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Guía de ejecución (Model Zoo): https://modelzoo.xylolabs.com/m/tml-d24-varloop-research-mlx/
+- Pull request de soporte Inkling-2 en `mlx-lm`: https://github.com/ml-explore/mlx-lm/pull/2086
+- Repositorio de herramientas de cuantización Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Política de uso aceptable de Thinking Machines: https://thinkingmachines.ai/model-acceptable-use-policy/
+- Documentación de benchmarks del modelo: https://huggingface.co/Xylolabs/TML-d24-varloop-research-MLX/resolve/main/BENCHMARKS.md

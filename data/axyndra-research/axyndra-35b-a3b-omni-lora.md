@@ -1,108 +1,99 @@
 # Axyndra-Research/Axyndra-35B-A3B-Omni-LoRA
 
 ## Resumen
+Axyndra-35B-A3B-Omni-LoRA es un adaptador PEFT (LoRA) desarrollado por Axyndra Research que se aplica sobre el modelo base multimodal Qwen/Qwen4-35B-A3B-FP8. Combina mediante composición ortogonal exacta dos adaptadores entrenados de forma independiente: uno orientado a razonamiento matemático y generación de código (PB-E010-L050) y otro especializado en GUI grounding de escritorio (PC-E003-L075). El resultado es un único adaptador nativo de rango 32 (r = 32, lora_alpha = 64,0) que cubre 100 capas del modelo de lenguaje más 2 capas del merger visual, con un tamaño de solo 89 MB.
 
-Axyndra-35B-A3B-Omni-LoRA es un adaptador LoRA (PEFT) desarrollado por Axyndra Research sobre el modelo base multimodal Qwen/Qwen4-35B-A3B-FP8. Su particularidad es que combina, mediante composición ortogonal exacta, dos adaptadores entrenados de forma independiente: uno orientado a razonamiento matemático y generación de código (PB-E010-L050) y otro orientado a grounding de interfaz gráfica de escritorio (PC-E003-L075). El resultado es un único adaptador de rango 32 y 89 MB que permite a un mismo modelo resolver tareas de computer-use sobre pantalla y tareas de razonamiento/código sin sacrificar apenas precisión respecto a los adaptadores originales.
+El adaptador resuelve la necesidad de disponer de un modelo capaz de razonar sobre interfaces gráficas (localizar elementos en capturas de pantalla) sin degradar el rendimiento en tareas de matemáticas y código. Según la evaluación publicada por el autor, supera a ambos adaptadores originales y al modelo base en ScreenSpot-v2 Desktop (96,71 %), perplejidad en WikiText-2 4K (12,0050) y NLL en chat retenido (1,31873). Está publicado con licencia Apache 2.0 en Hugging Face y su pipeline declarado es image-text-to-text, orientado a casos de uso de computer-use y agentes de escritorio.
 
-El modelo es relevante porque demuestra de forma empírica que dos especializaciones aparentemente disjuntas pueden superponerse de manera ortonormal (coseno medio de +0.002118 entre matrices de pesos, ~89.88°) sin interferencia medible: el error máximo de reconstrucción es de 1.16e-10 en absoluto y 4.38e-8 en relativo. La consequence práctica es que, sobre un backbone MoE de 35B parámetros totales y 3B activos, se obtiene un adaptador ligero (~89 MB) que reúne grounding visual y razonamiento matemático/código con un coste de entrenamiento declarado de 0.00 USD adicionales en GPUs locales.
+El modelo base Qwen4-35B-A3B-FP8 tiene 35B parámetros totales con 3B activos (arquitectura MoE) y cuantización FP8, aunque los valores exactos de contexto, tipos de cuantización adicionales y formatos soportados por el adaptador no están detallados en la información disponible.
 
-La ficha cubre las especificaciones, resultados declarados por el autor (no verificados) y limitaciones del adaptador. La evaluación se ha realizado sobre Qwen4-35B-A3B-FP8 en una Spark GB10 (según la model card).
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre backbone MoE multimodal Qwen4-35B-A3B-FP8 |
-| Parámetros totales | 89 MB de adaptador (no se declara número exacto de parámetros); backbone: 35B (Qwen4-35B-A3B) |
-| Parámetros activos | 3B (backbone MoE Qwen4-35B-A3B) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (el backbone base se distribuye en FP8) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA), r=32, lora_alpha=64.0, 102 capas objetivo (100 de lenguaje + 2 de fusión visual) |
-| Librería | peft |
-| Pipeline | image-text-to-text |
-| Repositorio | 0.1 GB |
+| Arquitectura | LoRA (PEFT) sobre modelo base multimodal Qwen/Qwen4-35B-A3B-FP8 (MoE según el nombre del base, detalles no disponibles) |
+| Parametros totales | Adaptador de 89 MB; el modelo base tiene 35B totales (según denominación) |
+| Parametros activos | 3B en el modelo base (según denominación) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | El base se publica en FP8; el adaptador es un LoRA en safetensors (no disponible el resto) |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT; librería peft) |
 
 ## Arquitectura y entrenamiento
+El adaptador emplea una composición ortogonal exacta de dos LoRA de rango 16 entrenados de forma independiente mediante la técnica Dual-LoRA Catalyzed Finetuning. Ambos comparten 100 capas del lenguaje (atención y Gated DeltaNet), y el adaptador de grounding añade 2 capas de merger visual (`visual.merger.linear_fc1` y `linear_fc2`). Al apilarlos como A = [A_B; A_C] y B = [B_B, B_C] con r = 32 y α = 64,0, se obtiene exactamente ΔW = ΔW_B + ΔW_C. La ortogonalidad medida entre ambos deltas es casi perfecta: el coseno medio entre ΔW_B y ΔW_C en las 100 capas compartidas es +0,002118 (ángulo de 89,88°), con un error máximo de reconstrucción absoluto de 1,16e-10 y relativo de 4,38e-8.
 
-El adaptador se construye mediante "zero-approximation orthogonal composition" (composición ortogonal sin aproximación) de dos adaptadores Dual-LoRA Catalyzed entrenados por separado, ambos de rango 16: PB-E010-L050 (Math/Code Reasoning) y PC-E003-L075 (Desktop GUI Grounding). La composición apila las matrices A y B como A = [A_B; A_C] y B = [B_B, B_C], dando un LoRA de rango 32 con α = 64.0 que satisface ΔW = ΔW_B + ΔW_C de forma exacta. Los dos adaptadores comparten 100 capas de lenguaje (atención + Gated DeltaNet) y PC-E003 añade 2 capas de fusión visual (`visual.merger.linear_fc1`, `linear_fc2`).
-
-La model card documenta varios datos geométricos de la composición: coseno medio entre ΔW_B y ΔW_C de +0.002118 (89.88°, ortogonal), error absoluto máximo de reconstrucción de 1.16e-10 y error relativo máximo de 4.38e-8. El adaptador safetensors tiene SHA-256 `c13aad2b4842ca86c37698818aaac3be1f68d512ff565ffadb904dbea95a7334`. El modelo base es Qwen4-35B-A3B-FP8, una arquitectura MoE multimodal de 35B parámetros totales y 3B activos. No se especifican en la model card los datos de entrenamiento del backbone ni detalles de RLHF/DPO.
+El entrenamiento se basa en el paradigma de Catalyzed Finetuning (Wu, Chavan y Raghunathan, 2026, arXiv:2612.34081), que simula modelos pretrenados para mejorar el aprendizaje continuo, combinado con LoRA clásico (Hu et al., 2021). No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. El adaptador se construyó con coste adicional cero en GPUs locales de consumo o estación de trabajo. El SHA-256 del safetensors del adaptador es c13aad2b4842ca86c37698818aaac3be1f68d512ff565ffadb904dbea95a7334.
 
 ## Capacidades
-
-- Generación de texto y razonamiento en inglés.
-- Razonamiento matemático: 50/50 en GSM8K (100%) en modo think_2048 según el autor.
-- Generación de código: 34/35 en HumanEval (97.14%) y 23/25 en MBPP (92%) en modo think_2048.
-- Grounding visual de interfaces gráficas de escritorio: 96.71% de acierto en ScreenSpot-v2 Desktop (n=334) con error L2 medio de centro de 0.02995.
-- Grounding en pantallas de alta densidad: 38.00% en ScreenSpot-Pro dev300.
-- Salida de coordenadas de clic / elementos de UI a partir de una captura e instrucción.
-- Capacidades multimodales de entrada (imagen + texto) heredadas del backbone Qwen4-35B-A3B.
-- Compatibilidad con PEFT: carga con `PeftModel.from_pretrained` sobre el backbone.
-- No se documenta explícitamente soporte de tool calling ni multi-step agentic loop más allá del grounding de UI.
+- Razonamiento matemático y generación de código con modo de pensamiento extendido: en GSM8K, HumanEval y MBPP con `think_2048` alcanza 100 % (50/50), 97,14 % (34/35) y 92,0 % (23/25), respectivamente.
+- GUI grounding de escritorio: detección y localización de elementos de interfaz en capturas de pantalla, con 96,71 % de precisión en ScreenSpot-v2 Desktop y error medio de centro L2 de 0,02995.
+- Comportamiento multimodal image-text-to-text: el adaptador incorpora 2 capas del merger visual del modelo base, lo que permite procesar imágenes además de texto.
+- Soporte de razonamiento en dos modos: `nothink_512` (sin pensamiento, ventana 512) y `think_2048` (con pensamiento, ventana 2048), con resultados diferenciados en cada uno.
+- Capacidad de computer-use y agentes de escritorio, orientada a tareas de automatización de interfaz.
+- Idioma único inglés (`en`).
 
 ## Casos de uso
-
-- Automatización de escritorio (computer-use): el adaptador permite a un agente identificar elementos de UI por coordenadas a partir de capturas, lo que habilita scripts que rellenan formularios, pulsan botones o navegan aplicaciones de escritorio sin selectores DOM.
-- Asistentes de accesibilidad para usuarios con movilidad reducida: el grounding de UI a 96.71% en ScreenSpot-v2 Desktop permite traducir instrucciones en lenguaje natural a acciones de ratón concretas sobre la pantalla.
-- Control de calidad de interfaces: comparar capturas con instrucciones para verificar que botones o campos existen y se localizan en la posición esperada.
-- Resolución de problemas matemáticos en pipelines de datos: con GSM8K 50/50 en modo think_2048, se puede usar para filtrar y enriquecer datasets numéricos o responder preguntas de razonamiento corto.
-- Generación asistida de código con validación: con HumanEval 97.14% y MBPP 92%, adecuado para autocompletado y generación de funciones en un asistente de programación o pipelines de CI.
-- Prototipado de agentes multimodales con recursos limitados: el adaptador pesa 89 MB, lo que permite mantener una sola instancia del backbone (35B MoE con 3B activos) y cambiar entre grounding y razonamiento con un único LoRA de 0.1 GB.
-- Evaluación de ideas de composición LoRA: la geometría ortogonal reproducible (cos +0.002118, error 1e-10) sirve como referencia metodológica en investigación sobre técnicas de composición de adaptadores.
+- Automatización de escritorio y computer-use: el adaptador está especializado en GUI grounding con 96,71 % de precisión en ScreenSpot-v2 Desktop, por lo que puede usarse para localizar botones, campos y menús en capturas de pantalla como paso previo a acciones de ratón o teclado en pipelines agenticos.
+- Asistentes de escritorio con razonamiento visual: al combinar grounding y razonamiento matemático, sirve para agentes que interpretan una interfaz y además calculan o generan código en el mismo flujo.
+- Agentes multi-paso de automatización de tareas: el manejo de los modos `nothink_512` y `think_2048` permite elegir entre respuestas rápidas y razonamiento más profundo según la etapa del agente.
+- Generación de código asistida en pipelines de desarrollo: HumanEval de 34/35 y MBPP de 23/25 en `think_2048` lo hacen adecuado para autocompletado de funciones y resolución de problemas de programación básicos.
+- Resolución de problemas matemáticos de nivel escolar: GSM8K 50/50 (100 %) con 247 tokens de salida media y 0 truncamientos según la model card.
+- Evaluación de calidad de adaptadores LoRA ortogonales: como ejemplar de composición exacta de adaptadores, sirve para investigación sobre merge y continual learning en modelos multimodales.
+- Prototipado de modelos en hardware local: el adaptador de 89 MB se aplica sobre un base cuantizado en FP8, lo que facilita probar muchas variantes en una estación de trabajo sin coste de nube (según el autor, $0,00 adicional).
 
 ## Benchmarks y rendimiento
 
-Los resultados siguientes son los declarados por el autor en el model-index; la mayoría no están verificados por un tercero (campo `verified: false`).
+| Métrica | Base Qwen4-35B | PB-E010-L050 | PC-E003-L075 | Axyndra-35B-Omni |
+|---|---:|---:|---:|---:|
+| ScreenSpot-v2 Desktop (n=334) | 94,31 % | — | 96,11 % | 96,71 % |
+| SSv2 Mean Center L2 Error | 0,04560 | — | — | 0,02995 |
+| ScreenSpot-Pro dev300 | 35,33 % | — | 38,33 % | 38,00 % |
+| WikiText-2 4K PPL | 12,2054 | 12,1927 | 12,0700 | 12,0050 |
+| Chat NLL retenido | 1,54862 | 1,38189 | 1,48432 | 1,31873 |
+| `nothink_512` Overall (n=210) | 117/210 (55,7 %) | 125/210 (59,5 %) | 103/210 (49,0 %) | 119/210 (56,7 %) |
+| `think_2048` GSM8K | 49/50 | 49/50 | 49/50 | 50/50 (100 %) |
+| `think_2048` HumanEval | 34/35 | 35/35 | 34/35 | 34/35 (97,14 %) |
+| `think_2048` MBPP | no disponible | 25/25 | 22/25 | 23/25 (92,0 %) |
+| `think_2048` Overall (n=210) | 175/210 (83,3 %) | 169/210 (80,5 %) | 164/210 (78,1 %) | 164/210 (78,1 %) |
 
-| Benchmark | Base Qwen4-35B | Path B (PB-E010-L050) | Path C (PC-E003-L075) | Axyndra-35B-Omni | Notas |
-|---|---:|---:|---:|---:|---|
-| ScreenSpot-v2 Desktop (n=334) | 94.31% | — | 96.11% | 96.71% | Acierto (%) |
-| ScreenSpot-v2 Mean Center L2 Error (↓) | 0.04560 | — | — | 0.02995 | −34.3% |
-| ScreenSpot-Pro dev300 (max_pixels=921600) | 35.33% | — | 38.33% | 38.00% | Acierto (%) |
-| WikiText-2 4K Perplexity (↓) | 12.2054 | 12.1927 | 12.0700 | 12.0050 | Menor mejor |
-| Held-out Chat NLL (↓) | 1.54862 | 1.38189 | 1.48432 | 1.31873 | KL=0.0665 |
-| nothink_512 Overall (n=210) | 55.7% | 59.5% | 49.0% | 56.7% | 117 base → 119 omni |
-| think_2048 GSM8K | 49/50 | 49/50 | 49/50 | 50/50 | 100% |
-| think_2048 HumanEval | 34/35 | 35/35 | 34/35 | 34/35 | 97.14% |
-| think_2048 MBPP | — | 25/25 | 22/25 | 23/25 | 92% |
-| think_2048 Overall (n=210) | 83.3% | 80.5% | 78.1% | 78.1% | 175/210 base vs 164/210 omni |
-
-El autor declara además una pérdida de 5.2 puntos porcentuales en matemáticas olympiad en modo think_2048 respecto al base: AIME24 9/30, AMC23 26/40, MATH-500 L3-5 22/30. El conjunto `screenspot_pro_confirm_sealed.jsonl` (n=1.281) se mantuvo sellado para una confirmación de un solo intento del Path C.
+Los datos provienen del model-index y de la model card del autor y no están verificados externamente. En la propia model card se reconoce que en matemáticas olímpicas profundas (`think_2048`, AIME24, AMC23, MATH-500 L3-5) Omni muestra una pérdida de 5,2 pp frente al base: AIME24 9/30, AMC23 26/40, MATH-500 L3-5 22/30.
 
 ## Requisitos de hardware
-
-- VRAM estimada para el backbone Qwen4-35B-A3B: el modelo base se distribuye en FP8 y tiene 35B parámetros totales con 3B activos; no se detallan cifras exactas de VRAM en la model card.
-- Adaptador LoRA: 89 MB adicionales, despreciable frente al backbone.
-- Evaluación realizada en Spark GB10 (según la model card), un dispositivo de escritorio con GPU integrada de gama alta de consumo.
-- Al ser un MoE de 3B activos, es apto para GPUs de consumo con cuantización adecuada; no se confirma compatibilidad con RTX 4090, A100 o H100 en la información proporcionada.
-- Opciones de despliegue: PEFT + transformers (`PeftModel.from_pretrained` sobre `AutoModelForImageTextToText`). No se documentan opciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- El adaptador pesa 89 MB y se aplica sobre Qwen/Qwen4-35B-A3B-FP8, por lo que el requisito real de VRAM lo marca el modelo base, de 35B parámetros en FP8 (aproximadamente 35-40 GB solo de pesos). No se han publicado medidas exactas de VRAM para inferencia.
+- Según la model card, la evaluación se realizó en Spark GB10.
+- Cabe en GPUs de estación de trabajo y de centro de datos (familia H100/A100 y equivalentes); en consumer GPU solo en configuraciones con suficiente VRAM o mediante cuantización adicional del base (no disponible el detalle).
+- Opciones de despliegue: PEFT con `transformers` (PeftModel sobre `AutoModelForImageTextToText`), según el ejemplo de la model card; soporte con vLLM, llama.cpp, Ollama o TGI no está documentado en la información disponible.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Grounding UI | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Postura de evaluación | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Axyndra-35B-A3B-Omni-LoRA | LoRA 89 MB sobre 35B/3B MoE | No disponible | 96.71% SSv2 Desktop / 38.00% SS-Pro | Apache 2.0 | Adaptador compuesto ortogonal para grounding + math/code |
-| Qwen/Qwen4-35B-A3B-FP8 | 35B / 3B MoE | No disponible | 94.31% SSv2 / 35.33% SS-Pro | No disponible en la info | Backbone base; mejor en math olympiad (83.3% overall) |
-| Axyndra-35B-A3B-CUA-LoRA | LoRA (rango no especificado en la info) | No disponible | 96.11% SSv2 / 38.33% SS-Pro | Apache 2.0 (según info) | Adapter CUA; referencia para confirmación sellada |
-| PB-E010-L050 (Path B) | LoRA r=16 sobre 35B/3B | No disponible | No disponible | Apache 2.0 | Mejor en math/code (89.5/100/100 en think_2048) |
+| Axyndra-35B-A3B-Omni-LoRA | LoRA 89 MB sobre base 35B (3B activos) | no disponible | SSv2 96,71 %; GSM8K 100 %; HumanEval 97,14 % | Apache 2.0 | Hugging Face (20 descargas, 0 likes) |
+| Axyndra-35B-A3B-CUA-LoRA | Adaptador sobre el mismo base | no disponible | Evaluación sellada, no disponible en detalle | no disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B-FP8 (base) | 35B totales, 3B activos | no disponible | SSv2 94,31 %; `think_2048` 175/210 | Apache 2.0 | Hugging Face |
+| Otros modelos de grounding de GUI | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Sesgos: no se documentan sesgos específicos, pero el modelo base es un LLM multimodal y hereda los suyos; la model card no los enumera.
-- Alucinación: se trata de un adaptador de grounding y razonamiento; en tareas fuera de distribución de GUI o matemáticas de nivel olimpiada el rendimiento cae respecto al base (AIME24 9/30, −5.2 pp en think_2048).
-- El entrenamiento y la evaluación se hicieron únicamente en inglés; no hay evidencia de capacidades multilingües.
-- Los resultados declarados están marcados como no verificados (`verified: false`) en el model-index; conviene validar en el dominio objetivo antes de usarlos en producción.
-- El contexto máximo no se documenta en la información disponible; cualquier decisión de producción debe medirlo empíricamente.
-- Requiere cargar el backbone Qwen4-35B-A3B-FP8 completo (~35B parámetros) junto al adaptador; no es un modelo autónomo de 89 MB.
-- Licencia Apache 2.0, pero debe cumplirse también la licencia del backbone Qwen4-35B-A3B-FP8 (no se detalla en la información; verificar antes de uso comercial).
-- La composición ortogonal asume que los adaptadores padres comparten las mismas 100 capas de lenguaje; no se garantiza que esta técnica generalice a otros pares de adaptadores.
-- No se documenta soporte explícito de tool calling, function calling ni despliegue en servidores de inferencia estándar (vLLM, TGI, llama.cpp).
+- Sesgos y alucinaciones: no se han publicado análisis de sesgo ni evaluación específica de alucinación; el adaptador hereda los sesgos y riesgos del modelo base Qwen4-35B-A3B.
+- Solo idioma inglés (`en`): no se ha validado su uso en castellano ni en otros idiomas.
+- Pérdida de rendimiento en matemáticas olímpicas: −5,2 pp en `think_2048` (AIME24 9/30, AMC23 26/40, MATH-500 L3-5 22/30) frente al base, y 164/210 frente a 175/210 en el agregado `think_2048`.
+- El resultado de ScreenSpot-Pro dev300 (38,00 %) es ligeramente inferior al del adaptador PC-E003 (38,33 %), por lo que la composición no mejora todas las métricas de sus padres.
+- Los benchmarks publicados están declarados por el autor y no están verificados (`verified: false` en el model-index); conviene reconsiderarlos con cuidado en decisiones de producción.
+- Requiere cargar el modelo base Qwen/Qwen4-35B-A3B-FP8 (con `trust_remote_code=True`) y aplicar el adaptador con `peft`; esto implica la licencia y términos del base, aunque aquí figuran como Apache 2.0.
+- Sin información sobre el número de tokens de entrenamiento, composición del dataset o proceso de alineación: no se puede evaluar el riesgo de sobreajuste a los sets de evaluación.
+- No hay indicaciones sobre soporte de tool calling o function calling, ni de llamadas nativas a agentes más allá de las capacidades observadas en los benchmarks.
+- Licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Axyndra-Research/Axyndra-35B-A3B-Omni-LoRA
-- Backbone Qwen4-35B-A3B-FP8: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
-- Adaptador CUA de referencia: https://huggingface.co/Axyndra-Research/Axyndra-35B-A3B-CUA-LoRA
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B-FP8
+- Adaptador relacionado: https://huggingface.co/Axyndra-Research/Axyndra-35B-A3B-CUA-LoRA
+- Catalyzed Finetuning (arXiv:2612.34081): https://arxiv.org/abs/2612.34081
+- LoRA (arXiv:2106.09685): https://arxiv.org/abs/2106.09685
+- Kaggle o LoRA (arXiv:2109.01903): https://arxiv.org/abs/2109.01903
+- Referencia arXiv:2203.05482: https://arxiv.org/abs/2203.05482
+- Referencia arXiv:2212.04089: https://arxiv.org/abs/2212.04089
+- Referencia arXiv:2310.14152: https://arxiv.org/abs/2310.14152
+- Referencia arXiv:2404.00228: https://arxiv.org/abs/2404.00228

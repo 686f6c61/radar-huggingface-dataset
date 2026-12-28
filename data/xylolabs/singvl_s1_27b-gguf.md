@@ -2,153 +2,146 @@
 
 ## Resumen
 
-SingVL S1 27B es un modelo multimodal de decisión desarrollado por inclusionAI, construido sobre el backbone Qwen3.5-27B. A diferencia de un modelo generativo convencional, formula cada pregunta como una elección entre etiquetas candidatas y puntúa esas etiquetas en la última posición de entrada, devolviendo probabilidades calibradas. Cubre tres modos de evaluación: Choice (selección de opción con probabilidad por candidato), Noul (probabilidad de que una proposición sí/no sea cierta) y Score (valoración en 2-10 niveles ordenados con nivel esperado).
+SingVL S1 27B es un modelo multimodal de decisión construido sobre Qwen3.5-27B por inclusionAI, distribuido en formato GGUF por Xylolabs. No es un modelo generativo al uso: responde preguntas de elección múltiple, sí/no y puntuación sobre texto o JSON y hasta cuatro imágenes, devolviendo la probabilidad de cada etiqueta candidata en lugar de generar texto libre.
 
-La ficha que nos ocupa es la cuantización GGUF publicada por Xylolabs, que empaqueta el decodificador y el proyector de visión en formatos Q4_K_M, Q6_K y Q8_0 listos para llama.cpp, junto a un sidecar `mmproj` y una matriz de importancia (`imatrix`). La decisión de indexación propietaria (Decision Index) no está incluida en el GGUF y requiere el checkpoint original.
+La arquitectura combina atención bidireccional completa con Gated DeltaNet (GDN) causal, y emplea un mecanismo de lectura de etiquetas en la última posición de entrada. El modelo tiene 26.895.998.464 parámetros y está pensado para tareas de clasificación y enrutamiento con salida calibrada, lo que lo hace útil en pipelines donde se necesita una decisión con probabilidad asociada.
 
-La relevancia práctica es doble: por un lado, ofrece una alternativa de 27B parámetros (26.896 millones de parámetros según metadatos del Hub) ejecutable en GPU de 24-32 GB con cuantización; por otro, su naturaleza de "modelo de decisión" lo hace apto para tareas de clasificación, enrutado, moderación y evaluación estructurada, con puntuaciones públicas de 74.50 en el panel de texto y 84.496 en el panel de visión del Decision Index 0.3.
+Esta versión GGUF cuantizada de Xylolabs permite ejecutar el modelo en llama.cpp con cuantizaciones Q4_K_M, Q6_K y Q8_0, reduciendo el peso de 53,8 GB en BF16 a 16,8 GB en Q4_K_M con una pérdida mínima de precisión (90,3% frente a 91,0% del original). Es relevante ahora porque facilita el despliegue local de un modelo multimodal de 27B en GPUs de consumo y estaciones de trabajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal basada en Qwen3.5-27B; atención bidireccional completa y causal Gated DeltaNet (GDN) en la lectura de candidatos |
-| Parametros totales | 26.895.998.464 (~26.9B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | Hasta 65.536 tokens en evaluación de texto; soporte de llama.cpp indicado para 8K, 16K y 32K según memoria; máximo de 10.000 tokens en evaluación de visión |
-| Tipos de cuantizacion | Q4_K_M (16.817 GB), Q6_K (22.083 GB), Q8_0 (28.596 GB); proyector de visión en Q8_0 o F16; imatrix incluida (27.341 MB) |
+| Arquitectura | Transformer multimodal con atención bidireccional completa y Gated DeltaNet (GDN) causal, basado en Qwen3.5-27B |
+| Parametros totales | 26.895.998.464 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Hasta 65.536 tokens en texto y hasta 10.000 en visión según la evaluación pública; en llama.cpp con `-ub` igual a la contextura: 16K con 24 GB, 24K con 32 GB y 32K con 48 GB |
+| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 (con imatrix) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (librería gguf, llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp); proyector multimodal `mmproj-SingVL_S1_27B-Q8_0.gguf` |
 
 ## Arquitectura y entrenamiento
 
-SingVL S1 27B se construye sobre el decodificador Qwen3.5-27B. El mecanismo de decisión codifica cada pregunta como un prompt completo y puntúa las etiquetas candidatas en la última posición de entrada combinando atención bidireccional completa con Gated DeltaNet (GDN) causal. El modelo devuelve, para Choice, una probabilidad por cada opción candidata; para Noul una probabilidad de verdad sobre una proposición sí/no; y para Score la probabilidad de cada uno de los 2-10 niveles ordenados más el nivel esperado indexado desde cero.
+SingVL S1 27B parte de Qwen3.5-27B y se especializa como modelo de decisión multimodal. Cada pregunta se codifica como un prompt completo y el modelo puntúa las etiquetas candidatas en la última posición de entrada usando atención bidireccional completa combinada con Gated DeltaNet causal. Soporta tres modos de decisión: elección (selecciona una opción y devuelve probabilidad por candidato), sí/no (probabilidad de que una proposición sea verdadera) y puntuación (evalúa la entrada frente a 2-10 niveles ordenados y devuelve la probabilidad de cada nivel y el nivel esperado con base cero).
 
-La evaluación pública del Decision Index 0.3 se realizó con el adaptador Scheme1 v2, BF16 y SDPA, un único forward pass por pregunta, orden nativo de candidatos y temperatura 1, con paneles de 140.178 solicitudes de texto (índice 74.50) y 12.210 de visión (índice 84.496), sin errores de inferencia. La cuantización Xylolabs se generó con llama.cpp empleando una imatrix y se valida frente al decodificador BF16 de SingVL mediante KL y concordancia top-1 sobre WikiText-2, chat y conjuntos held-out. No se dispone de detalles sobre los datos de entrenamiento (número de tokens, composición del dataset o si hubo RLHF/DPO) en la información disponible.
+Los pesos provienen de inclusionAI con fecha de 1 de diciembre de 2026, reemplazados el 10 de diciembre; los archivos de los nuevos pesos están pendientes según la model card. La evaluación pública usa el adaptador Scheme1 v2 con BF16 SDPA, un forward pass por pregunta, orden original de candidatos y temperatura 1. La versión GGUF de Xylolabs emplea cuantización con imatrix y el proyector multimodal en Q8_0.
 
 ## Capacidades
 
-- Decisión sobre texto o JSON con hasta cuatro imágenes por petición.
-- Modo Choice: selección entre etiquetas candidatas con distribución de probabilidad.
-- Modo Noul: estimación de probabilidad de verdad para proposiciones sí/no.
-- Modo Score: evaluación en escala ordinal de 2 a 10 niveles con nivel esperado.
-- Predicción de estado y respuesta en simuladores de interacción (100.00 de exactitud de caso en simulador de electrodomésticos).
-- Tool calling y enrutado: BFCL con 97.40 de exactitud de caso exacta y ToolRet con nDCG@10 de 73.01.
-- Clasificación de intenciones: BANKING77 con 94.79 macro-F1 y CLINC150+OOS con 96.93 macro-F1.
-- Razonamiento multimodal: CV-Bench 90.09, BLINK 89.18, RealWorldQA 88.62, InfographicVQA 99.18.
-- Comprensión de documentos e infografía: CharXiv 88.91, KIE (CORD+FUNSD) 96.47.
-- Moderación de contenido visual: Hateful Memes con 85.08.
-- Evaluación de indicaciones e inferencia: ContractNLI 86.67 macro-F1, ANLI 81.98 macro-F1.
-- No soporta generación de texto libre ni decodificación autoregresiva. La inferencia de decisión (Decision Index) requiere el checkpoint original y su código.
+- Decisión multimodal sobre texto, JSON y hasta cuatro imágenes por consulta.
+- Modo elección: selecciona una opción entre candidatas y devuelve probabilidad por cada etiqueta.
+- Modo sí/no: devuelve la probabilidad de que una proposición sea verdadera.
+- Modo puntuación: evalúa la entrada frente a 2-10 niveles ordenados y devuelve probabilidad por nivel y nivel esperado.
+- Procesamiento de preguntas de opción múltiple con salida de la etiqueta seleccionada y logprobs de todas las opciones.
+- Capacidades de visión: comprensión de documentos, infografías, gráficos, capturas de interfaz y comparación de imágenes.
+- Capacidades de texto orientadas a clasificación, enrutamiento, detección de intención y evaluación de herramientas.
+- No es un modelo de generación libre de texto: la salida es una decisión con probabilidades, no una respuesta conversacional.
 
 ## Casos de uso
 
-- Agente de enrutado de herramientas en producción: con BFCL de 97.40 y ToolRet nDCG@10 de 73.01, el modelo permite elegir la herramienta o candidato correcto en pipelines de function calling. Se integraría como un paso de scoring sobre el prompt completo y el conjunto de herramientas disponibles.
-- Moderación de contenido visual: con Hateful Memes en 85.08 y comprobación visual sobre hasta cuatro imágenes, puede clasificar imágenes y capturas como apropiadas o no, devolviendo la probabilidad para umbralizar la revisión humana.
-- Atención al cliente con enrutado de intenciones: BANKING77 (94.79 macro-F1) y CLINC150+OOS (96.93 macro-F1) lo sitúan como candidato para clasificación de tickets y consultas con soporte multilingüe en caso de estar el backbone Qwen3.5 adaptado.
-- Verificación documental y KIE: con KIE (CORD+FUNSD) en 96.47 y CharXiv en 88.91, sirve para extraer y validar campos de facturas, recibos y gráficos, devolviendo probabilidades por etiqueta o nivel de confianza.
-- Evaluación de calidad de respuestas con escala ordinal: el modo Score con 2-10 niveles permite puntuar respuestas de otro LLM en rangos ordenados y obtener el nivel esperado, útil en pipelines de evaluación automática y anotación.
-- Simulación y decisión secuencial de estado: en el simulador de electrodomésticos obtiene 100.00 de exactitud de caso, lo que permite decidir acciones en entornos controlados con estado discreto, en conjunción con un agente de entorno.
-- Puntuación de relevancia y ranking: con ToolRet y SGD/SGD-X se puede emplear como rernanker de candidatos (preguntas, documentos o herramientas) puntuando cada opción con el modo Choice.
-- Razonamiento visual para QA de producto: CV-Bench 90.09 y RealWorldQA 88.62 permiten responder preguntas estructuradas sobre escenas, objetos y escenas reales en aplicaciones como revisión de calidad o inventario.
+- Enrutamiento de tickets de atención al cliente: el modelo clasifica el mensaje del usuario entre etiquetas de equipo (facturación, envío, soporte técnico) devolviendo la probabilidad de cada opción. En el ejemplo de la model card, la etiqueta `AA` (Billing) es la elegida.
+- Clasificación de documentos escaneados: con el modo elección sobre imágenes de facturas, formularios o recibos, extrae la categoría o campo solicitado con probabilidad asociada, usando KIE (CORD+FUNSD) como referencia.
+- Moderación de contenido multimodal: el modo sí/no permite evaluar si un mensaje o imagen cumple una política, con la probabilidad de que la proposición sea verdadera.
+- Evaluación de calidad en pipelines de anotación: el modo puntuación asigna niveles de 2 a 10 a respuestas o anotaciones, devolviendo el nivel esperado para agregación automática.
+- Selección de herramienta en agentes: con BFCL y ToolRet como benchmarks de referencia, el modelo puede decidir qué función o API invocar dado un contexto y un conjunto de candidatas.
+- Detección de intención en asistentes conversacionales: con CLINC150+OOS y BANKING77, clasifica la intención del usuario y detecta consultas fuera de dominio.
+- Verificación de interfaces y flujos web: con Mind2Web, evalúa capturas de pantalla para decidir si un elemento o acción corresponde a lo esperado.
+- Análisis de gráficos y documentos científicos: con CharXiv e InfographicVQA, responde preguntas de elección sobre figuras e infografías.
 
 ## Benchmarks y rendimiento
 
-Panel público Decision Index 0.3 (texto y visión):
+La model card publica resultados del modelo base (BF16) y de las cuantizaciones GGUF de Xylolabs. No hay tabla comparativa con modelos similares en la información disponible.
 
-| Panel | Public Index | Solicitudes completadas | Errores de inferencia |
+### Precisión de cuantizaciones GGUF (900 decisiones en 8 datasets públicos)
+
+| Cuantizacion | Tamano | KL | Misma eleccion que BF16 | Correcto |
+|---|---:|---:|---:|---:|
+| Xylolabs Q4_K_M | 16,817 GB | 0,00107 | 99,3% | 90,3% |
+| Xylolabs Q6_K | 22,083 GB | 0,00014 | 99,9% | 90,9% |
+| Xylolabs Q8_0 | 28,596 GB | 0,00008 | 99,6% | 90,8% |
+| BF16 original | 53,8 GB | 0 | 100% | 91,0% |
+
+### Public Decision Index 0.3 (modelo original BF16)
+
+| Panel | Public Index | Peticiones completadas | Errores de inferencia |
 |---|---:|---:|---:|
-| Texto | 74.50 | 140.178 | 0 |
-| Visión | 84.496 | 12.210 | 0 |
+| Texto | 74,50 | 140.178 | 0 |
+| Vision | 84,496 | 12.210 | 0 |
 
-Visión (11 benchmarks):
+### Vision (11 benchmarks, accuracy)
 
 | Benchmark | Accuracy | Skill |
 |---|---:|---:|
-| CV-Bench | 90.09 | 83.65 |
-| BLINK | 89.18 | 83.25 |
-| RealWorldQA | 88.62 | 81.41 |
-| CharXiv | 88.91 | 85.21 |
-| InfographicVQA | 99.18 | 98.91 |
-| Mind2Web | 95.68 | 94.24 |
-| Winoground | 95.50 | 91.00 |
-| KIE (CORD+FUNSD) | 96.47 | 94.19 |
-| Moderation (Hateful Memes) | 85.08 | 70.16 |
-| R-Bench-M | 63.16 | 55.78 |
-| MMMU-Pro vision | 61.39 | 55.71 |
+| CV-Bench | 90,09 | 83,65 |
+| BLINK | 89,18 | 83,25 |
+| RealWorldQA | 88,62 | 81,41 |
+| CharXiv | 88,91 | 85,21 |
+| InfographicVQA | 99,18 | 98,91 |
+| Mind2Web | 95,68 | 94,24 |
+| Winoground | 95,50 | 91,00 |
+| KIE (CORD+FUNSD) | 96,47 | 94,19 |
+| Moderation (Hateful Memes) | 85,08 | 70,16 |
+| R-Bench-M | 63,16 | 55,78 |
+| MMMU-Pro vision | 61,39 | 55,71 |
 
-Texto (selección de los 43 benchmarks reportados):
+### Texto (seleccion de 43 benchmarks)
 
-| Benchmark | Metrica | Raw | Skill |
+| Benchmark | Metrica original | Raw | Skill |
 |---|---|---:|---:|
-| BFCL | exact case accuracy | 97.40 | 96.49 |
-| ToolRet | nDCG@10 | 73.01 | 68.84 |
-| API-Bank | accuracy | 86.81 | 86.56 |
-| BANKING77 | macro-F1 | 94.79 | 94.72 |
-| CLINC150+OOS | macro-F1 | 96.93 | 96.91 |
-| RouterBench † | selected quality | 79.64 | 52.26 |
-| Simulador de electrodomesticos | exact case accuracy | 100.00 | 100.00 |
-| SGD/SGD-X † | macro-F1 | 60.41 | 34.13 |
-| ContractNLI | macro-F1 | 86.67 | 80.72 |
-| ANLI | macro-F1 | 81.98 | 73.01 |
-| BPoMP | accuracy | 99.50 | 99.01 |
-| Humicroedit | accuracy | 68.84 | 37.67 |
-| POP909-CL | accuracy | 84.83 | 84.71 |
-| cfcolor | accuracy | 74.10 | 48.21 |
-| MMLU † | accuracy | 89.80 | 86.40 |
-| GPQA Diamond | accuracy | 64.29 | 52.38 |
-| ARC-Easy † | accuracy | 99.41 | 99.21 |
-| ARC-Challenge † | accuracy | 97.35 | 96.47 |
-| WinoGrande | accuracy | 95.74 | 91.48 |
-| HellaSwag | accuracy | no disponible (truncado en el original) | no disponible |
-
-Verificación de cuantización frente al decodificador BF16 de SingVL (llama.cpp stock):
-
-| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Q4_K_M | 16.817 GB | 0.036781 | 94.407% | 0.020147 | 93.618% | 0.018942 | 95.343% | 2/2 |
-| Q6_K | 22.083 GB | 0.011689 | 97.436% | 0.003349 | 97.775% | 0.002990 | 98.137% | 2/2 |
-| Q8_0 | 28.596 GB | 0.007702 | 98.490% | 0.001606 | 98.716% | 0.001278 | 98.843% | 2/2 |
+| BFCL | case exact accuracy | 97,40 | 96,49 |
+| ToolRet | nDCG@10 | 73,01 | 68,84 |
+| API-Bank | accuracy | 86,81 | 86,56 |
+| BANKING77 | macro-F1 | 94,79 | 94,72 |
+| CLINC150+OOS | macro-F1 | 96,93 | 96,91 |
+| RouterBench | selected quality | 79,64 | 52,26 |
 
 ## Requisitos de hardware
 
-- VRAM recomendada por cuantización (tamaño de archivo más proyector de visión de 0.626 GB): Q4_K_M en 24 GB con contexto 16K; Q6_K en 32 GB con contexto 32K; Q8_0 en 48 GB con contexto 32K.
-- GPUs orientativas: RTX 4090 (24 GB) para Q4_K_M con 16K; A6000/L40S (48 GB) o A100 40 GB para Q8_0; H100 para Q8_0 con contexto extendido hasta 32K.
-- Sí cabe en consumer de gama alta: Q4_K_M require 24 GB y Q6_K require 32 GB (por ejemplo dos RTX 4090 con offload).
-- Despliegue con llama.cpp a partir de b7990 (`llama-cli` para texto, `llama-mtmd-cli` para imagen). Los sidecars `mmproj-SingVL_S1_27B-Q8_0.gguf` y `SingVL_S1_27B.imatrix` están disponibles en el repositorio.
+- VRAM estimada para inferencia con el proyector Q8_0 y `-ub` igual a la contextura:
+  - 24 GB: archivo Q4_K_M, contexto 16K.
+  - 32 GB: archivo Q6_K, contexto 24K.
+  - 48 GB: archivo Q8_0, contexto 32K.
+- Tamaño de archivos: Q4_K_M 16,817 GB, Q6_K 22,083 GB, Q8_0 28,596 GB. El original BF16 ocupa 53,8 GB.
+- GPU recomendadas: no disponibles en la información proporcionada; los requisitos de VRAM indican GPUs de 24 GB o más (por ejemplo, RTX 4090 para Q4_K_M, A100 40/80 GB o H100 para Q8_0 y contextos mayores).
+- Cabe en GPU de consumo: sí, en GPUs con al menos 24 GB de VRAM usando Q4_K_M.
+- Opciones de despliegue: llama.cpp (servidor `llama-server`, versión b13681 de referencia) y el ecosistema GGUF; el modelo base está en formato Transformers.
+- Configuración crítica: el prompt completo debe caber en un solo paso; se deben fijar `-b` y `-ub` iguales a `-c`, y usar `-np 1`.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Resultado publico | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| SingVL S1 27B (GGUF) | ~26.9B | 65.536 (eval) / 32K llama.cpp | Decision Index 74.50 texto, 84.496 vision | Apache 2.0 | GGUF en HF + checkpoint base inclusionAI |
-| Modelos generativos de ~27B (Qwen3.5-27B y derivados) | ~27B | Según variante | No evaluados en Decision Index 0.3 | Según variante | HF |
-| Clasificadores dedicados de texto (fine-tunes tipo DeBERTa/RoBERTa) | <1B | 512-4K | No comparables a Decision Index | MIT/Apache según | HF |
+No hay datos comparativos con otros modelos en la información proporcionada. Se indica como referencia el modelo base sin cuantizar:
 
-La comparación rigurosa solo es posible en el espacio de "modelos de decisión" evaluados con el Decision Index 0.3, para el que no hay datos de terceros en la información entregada. Frente a clasificadores dedicados, SingVL ofrece capacidad multimodal y contexto de 65K a cambio de un coste computacional mucho mayor. Frente a modelos generativos de su tamaño, la ventaja es la devolución de probabilidades calibradas y el ahorro de decodificación (un solo forward pass).
+| Version | Parametros | Tamano | Contexto | Correcto (900 decisiones) | Licencia |
+|---|---:|---:|---:|---:|---|
+| SingVL S1 27B BF16 (inclusionAI) | 26.895.998.464 | 53,8 GB | 65.536 (texto), 10.000 (visión) | 91,0% | Apache 2.0 |
+| SingVL S1 27B Q4_K_M (Xylolabs) | 26.895.998.464 | 16,817 GB | 16K en 24 GB | 90,3% | Apache 2.0 |
+| SingVL S1 27B Q6_K (Xylolabs) | 26.895.998.464 | 22,083 GB | 24K en 32 GB | 90,9% | Apache 2.0 |
+| SingVL S1 27B Q8_0 (Xylolabs) | 26.895.998.464 | 28,596 GB | 32K en 48 GB | 90,8% | Apache 2.0 |
+
+Otros modelos comparables de la misma categoría: no disponibles.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre, sino probabilidades sobre etiquetas candidatas. No sirve para chat abierto ni redacción.
-- La inferencia de decisión (Decision Index, Noul, Score, enrutado de agentes) no está empaquetada en el GGUF: requiere el checkpoint original y su código de inferencia.
-- La cuantización introduce degradación medible: Q4_K_M baja al 94.41% de concordancia top-1 en WikiText-2 frente al BF16, con KL 0.0368; para tareas sensibles conviene Q6_K o Q8_0.
-- No se publican idiomas soportados; la información multilingüe es heredada del backbone Qwen3.5 y debe validarse.
-- Limitación de contexto en visión: la evaluación usó 10.000 tokens como máximo, por debajo del máximo de texto (65.536).
-- Riesgo de calibración: las probabilidades dependen de la implementación del lector de candidatos (atención bidireccional + GDN); reproducir otros adaptadores de evaluación puede alterar el resultado.
-- El repositorio ocupa 69.1 GB por contener varias cuantizaciones; desplegar una sola variante reduce a 16.8-28.6 GB.
-- Sin información sobre sesgos; se recomienda auditoría en productos de moderación (Hateful Memes 85.08, skill 70.16 indica margen).
-- Licencia Apache 2.0 permite uso comercial con atribución y notificación de modificaciones según LICENSE y NOTICE.
+- El modelo no genera texto libre: devuelve etiquetas y probabilidades. No es adecuado para tareas de generación abierta, resumen o diálogo sin adaptación.
+- Los archivos GGUF se construyeron con los pesos de inclusionAI del 1 de diciembre de 2026, que fueron reemplazados el 10 de diciembre; los archivos de los nuevos pesos están pendientes. Esto implica que esta versión no incorpora las mejoras de los pesos actualizados.
+- El 28 de diciembre de 2026 se reemplazaron los tres tamaños; los archivos anteriores usaban atención normal y obtenían 89,2% en lugar de 91,0% en BF16. Es necesario descargar de nuevo las versiones actuales.
+- La cuantización Q4_K_M introduce una pérdida de 0,7 puntos porcentuales de precisión y un KL de 0,00107 frente a BF16.
+- Limitación de contexto operativa: en llama.cpp, el prompt completo debe caber en un único paso (`-b` y `-ub` iguales a `-c`), lo que restringe la longitud efectiva de contexto según la VRAM disponible.
+- En visión, MMMU-Pro y R-Bench-M muestran los valores más bajos (61,39 y 63,16 respectivamente), por lo que la precisión en razonamiento visual complejo es inferior a la de tareas documentales.
+- Los idiomas soportados no están confirmados en la información disponible; no se puede asumir cobertura multilingüe.
+- Riesgo de alucinación no evaluado en la información disponible, aunque el formato de salida con etiquetas restringe el espacio de respuestas.
+- Licencia Apache 2.0: permitido el uso comercial con atribución y conservación del NOTICE correspondiente.
+- Sesgos conocidos no disponibles en la información proporcionada.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Xylolabs/SingVL_S1_27B-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/SingVL_S1_27B
-- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/singvl_s1_27b-gguf/
+- Model card fijada del modelo base: https://huggingface.co/inclusionAI/SingVL_S1_27B/blob/d8282123fdb9a345767477a676bd1e53faded594/README.md
+- Código de procesamiento de imágenes de inclusionAI: https://huggingface.co/inclusionAI/SingVL_S1_27B_GGUF/tree/main/processing
+- Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/singvl_s1_27b-gguf/
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Release llama.cpp b7990: https://github.com/ggml-org/llama.cpp/releases/tag/b7990
-- Checkpoint y código de inferencia del modelo base: https://huggingface.co/inclusionAI/SingVL_S1_27B/tree/d8282123fdb9a345767477a676bd1e53faded594/inference
-- Repositorio Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Licencia: https://huggingface.co/Xylolabs/SingVL_S1_27B-GGUF/blob/main/LICENSE
-- NOTICE: https://huggingface.co/Xylolabs/SingVL_S1_27B-GGUF/blob/main/NOTICE
+- Release de llama.cpp b13681: https://github.com/ggml-org/llama.cpp/releases/tag/b13681
+- Repositorio de Xylolabs (imágenes y assets): https://github.com/XylolabsInc/tensix-bfp-gptq

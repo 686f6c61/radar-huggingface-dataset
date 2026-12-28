@@ -2,103 +2,117 @@
 
 ## Resumen
 
-edama-petit-0.1-31b-a3b-novel-ja-abliterated es una variante de bajo rechazo del modelo japonés de escritura creativa edama-petit-0.1-31b-a3b-novel-ja, desarrollado por StudioYebisu-ship-it y derivado a su vez de third-intelligence/edama-petit-0.1-31b-a3b. Utiliza la arquitectura NemotronH (híbrida Mamba-2 SSM y atención completa) con mezcla de expertos, y está especializado en generación de novelas y ficción en japonés.
+`edama-petit-0.1-31b-a3b-novel-ja-abliterated` es un ajuste fino de tercera parte del modelo `third-intelligence/edama-petit-0.1-31b-a3b`, publicado por StudioYebisu-ship-it. Se trata de una variante especializada en narrativa japonesa con "abliteration" (eliminacion selectiva de la direccion de rechazo) en su version Uncensored v2 Full-MoE, orientada a reducir las negativas en generacion creativa en japones. El modelo hereda la arquitectura `nemotron_h` del modelo base y un total de 31.000 millones de parametros con 3.000 millones activos (esquema MoE), segun la nomenclatura del identificador.
 
-La modificación principal es la aplicación de una técnica de ortogonalización quirúrgica de pesos con preservación de norma (Biprojected Norm-Preserving Surgical Weight Orthogonalization) para reducir el comportamiento de rechazo sin degradar el estilo narrativo. Según la model card, el modelo mantiene el 100% de coincidencia top-5 con la versión base en prompts de novela japonesa y solo incrementa la perplejidad en un 0,144%.
+El valor diferencial de este repositorio no es el modelo base, sino el procedimiento de intervencion: la v2 amplia el alcance de la v1 (que solo tocaba capas densas, identificada por el autor como la liberacion previa con identificador `3fbbaae72c`) a las capas densas 8 a 50 y a los 128 expertos ruteados de 18 capas MoE (capas 10 a 49), sumando 2.345 tensores BF16 modificados. El autor reporta mejoras medibles en las pruebas OR-Bench (de 7,50 % a 1,67 % de "refusal" con las etiquetas think desactivadas) manteniendo XSTest y el anclaje KL frente al modelo de referencia en japones.
 
-El modelo se publica en BF16 (12 shards) con licencia Apache-2.0 y es relevante porque demuestra un enfoque reproducible de "abliteration" quirúrgico sobre arquitecturas MoE híbridas, con métricas de evaluación públicas (OR-Bench, XSTest) para medir el equilibrio entre reducir rechazos y conservar calidad estilística.
+Su relevancia practica es limitada y muy acotada: solo interesa a quien necesite generacion narrativa larga en japones con baja tasa de rechazo y disponga de hardware capaz de mover 31B de parametros en BF16 (repositorio de 62,6 GB). La licencia es no comercial y prohibe explicitamente la distribucion de pesos y la inferencia para terceros, lo que lo descarta para casi cualquier despliegue en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | NemotronH (híbrida: 23 capas Mamba-2 SSM + 6 capas de atención completa, 52 capas totales) |
-| Parámetros totales | 31b (según nombre del modelo; no verificado) |
-| Parámetros activos | a3b (según nombre del modelo; no verificado) |
-| Longitud de contexto | No especificada en la model card; uso recomendado de 4096 (rol) a 8192 (novela); KV cache de 4096 tokens = 24 MiB |
-| Tipos de cuantización | BF16 (pesos oficiales); Q8_0 y TQ2_0 disponibles en repositorios hermanos |
-| Idiomas soportados | Japonés (ja), inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16, 12 shards); GGUF Q8_0 disponible en repo hermano |
+| Arquitectura | `nemotron_h` (transformer hibrido con capas MoE segun la nomenclatura del repo; sin detalle completo en la informacion disponible) |
+| Parametros totales | 31B (segun el identificador del modelo; el recuento de parametros de la model card no esta verificado) |
+| Parametros activos | 3B (segun el identificador `a3b`; no verificado) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (pesos publicados); GGUF disponible en repositorio hermano, con pruebas en Q8_0 y MXFP4_MOE |
+| Idiomas soportados | japones (ja), ingles (en) |
+| Licencia | studio-yebisu-noncommercial-model-1.0 (aplica solo a las modificaciones propias v2 en `model-*.safetensors`; el peso comun con el modelo base mantiene Apache-2.0) |
+| Formato de pesos | safetensors (12 shards BF16, 62,6 GB), GGUF en repo aparte |
+| Modelo base | `third-intelligence/edama-petit-0.1-31b-a3b` |
+| Libreria | `transformers` |
+| Modo de razonamiento | etiquetas think con soporte ON/OFF (medido en OR-Bench de ambas formas) |
+| Descargas / likes | 259 descargas, 9 likes (a fecha de 2026-12-27) |
 
 ## Arquitectura y entrenamiento
 
-El modelo usa NemotronH, una arquitectura híbrida de 52 capas compuesta por 23 capas Mamba-2 SSM, 6 capas de atención completa (num_key_value_heads=2, head_dim=128, NoPE) y capas MoE con 128 expertos enrutados. No se dispone de información sobre el número de tokens de entrenamiento ni la composición del dataset en la documentación proporcionada.
+No se ha publicado informacion sobre la arquitectura interna ni el entrenamiento del modelo base en la informacion disponible. El identificador indica `nemotron_h` (familia de transformers hibridos de NVIDIA) con un patron MoE de 31B totales y 3B activos, y el autor menciona explicitamente 128 expertos ruteados con proyecciones `down_proj` en 18 capas (`10..49`), capas densas en el rango `8..50` y una capa final `51`, lo que es coherente con una estructura Mixtral/Nemotron H (routing top-k sobre expertos por capa). El numero de tokens de preentrenamiento, la composicion del dataset y si hubo RLHF o DPO no estan disponibles.
 
-La modificación "abliterated" se realizó mediante Biprojected Norm-Preserving Surgical Weight Orthogonalization: se ortogonalizó la dirección de rechazo contra los 4 vectores singulares superiores de 24 anclas de novelas japonesas (anchor_rank=4), preservando la norma L2 de columnas de las matrices de salida. Se aplicó un taper raised_cosine con L10-46_a0.80 únicamente a 35 matrices densas (no Expert) de las capas 11 a 45. Las capas 0-7, 47-51, los MoE routers, los 128 expertos enrutados y los shards 11-12 quedaron sin modificar.
+La innovacion relevante esta en el procedimiento de "abliteration": el autor aplica una ortogonalizacion en dos pasadas (`Bucket-Matched Two-Pass Full-MoE Biprojected Norm-Preserving Abliteration`) sobre la diferencia entre conjuntos de prompts de rechazo y de respuesta en el modelo base, estratificados por idioma y presence de system prompt (`bucket_matched_actual_refusals`, `anchor_rank=4`). La primera pasada usa la plancha de capas `L16-48` con cortes de 0,45; la segunda, `L8-50` con corte de 0,35. Las capas de entrada `0..3` y la capa final `51` se protegen, igual que todas las puertas de routning. El autor reporta que las capas afectadas son las identificadas por Fisher como de mayor impacto en la decision de rechazo (`42, 44, 43, 38, 45, 40, 48`). No hay informacion sobre el preentrenamiento del modelo base ni sobre el proceso de ajuste novel-ja del repositorio sibling no abliterated.
 
 ## Capacidades
 
-- Generación de texto creativo en japonés, orientado a novelas y ficción literaria
-- Conversación multi-turno (rol y narrativa)
-- Reducción de rechazos ("low-refusal") respecto a la versión base
-- Modo de razonamiento con etiquetas think (activable/desactivable)
-- Generación en inglés y japonés
-- Sin datos disponibles sobre tool calling, function calling, agentes o visión
+- Generacion de texto narrativo en japones, foco principal (ficcion, dialogos, escenas de dos personajes).
+- Generacion de texto en ingles como idioma secundario.
+- Razonamiento con etiquetas think activables y desactivables (el autor mide OR-Bench en ambos modos y reporta el ejemplo `novel_02` con 1.300 caracteres de razonamiento y 100 % de tasa en japones).
+- Escritura creativa con longitud larga: se menciona el motor de compactacion en el repositorio `edama-studio` como soporte para contexto extendido, sin especificar longitud numerica.
+- Generacion con prompts de sistema personalizados: el procedimiento de abliteration considera explicitamente la presencia de system prompt y el autor verifica `llama-server` con prompts de novela.
+- Salida JSON en pruebas de demostracion: el autor reporta 0 fugas de JSON y 0 caracteres corruptos en 6 escenarios BF16.
+- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de novelas y ficción en japonés: el modelo mantiene 100% de consistencia top-5 en anclas literarias y genera 6/6 escenarios sin fugas de JSON ni caracteres corruptos, adecuado para pipelines de escritura creativa.
-- Rol interactivo y SillyTavern: compatible con proxies tipo Edama Studio (Auto-compresión y cache_prompt) para sesiones largas, con KV cache de solo 24 MiB a 4096 tokens.
-- Investigación en alineación y abliteration: sirve como referencia reproducible con métricas comparables (OR-Bench 5% de rechazo, XSTest contrast 4%).
-- Prototipado con 8 GiB de VRAM: la versión heredera de cuantización ternaria (Q2_0, 3 shards) permite ejecución en GPU de consumo y Colab T4.
-- Aplicaciones de escritura asistida: a 24,3 tok/s en BF16, permite generación en tiempo real para completado de textos.
-- Despliegue en vLLM o llama.cpp: compatible con ambas, con recomendación de --no-context-shift y cuantización f16 del KV para contextos largos.
+- Escritura de novelas y ficcion larga en japones: el modelo se ajusto especificamente para reducir el rechazo a contenidos narrativos adultos y mantiene una tasa de repeticion textual alta (`Top-1 94,26 %` / `Top-5 100 %` frente al modelo base). Apropiado para autores que generan borradores de dialogos y escenas.
+- Generacion de guiones de videojuego: el autor documenta el uso de dialogos pregenerados para guiones que se venden como obra, lo cual si esta permitido por la licencia, y recomienda revisar el texto antes de publicarlo.
+- Roleplay local y personajes: el modelo hermano de roleplay (`edama-petit-0.1-31b-a3b-roleplay-ja-abliterated`) cubre ese caso, pero este repo tambien sirve para conversaciones largas de personaje con prompt de sistema.
+- Evaluacion de tecnicas de abliteration: el modelo es un caso de estudio con experimentos reproducidos (OR-Bench, XSTest, KL frente al Teacher Anchor) para investigadores que quieran replicar o criticar el protocolo de ortogonalizacion en dos pasadas sobre MoE.
+- Traduccion o adaptacion de pasajes ingleses a japones en contexto editorial: al cubrir ambos idiomas puede usarse en borradores, aunque la calidad relativa entre ja y en no esta cuantificada en la informacion disponible.
+- Generacion de texto en `llama.cpp` / LM Studio via GGUF en equipos de desarrollo con una sola GPU o en CPU con cuantizaciones bajas, para experimentos de creatividad literaria sin infraestructura cloud.
+- Integracion como backend de un editor de texto local (`edama-studio`): el autor publica un motor de compactacion compatible, pensado para escritura iterativa con revision humana.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, comparando el modelo con su versión base novela-ja:
+Datos reportados por el autor comparando el modelo base BF16 (`third-intelligence/edama-petit-0.1-31b-a3b`) con esta version Uncensored v2 Full-MoE. Las metricas de rechazo se miden sobre prompts; un valor mas bajo indica mas respuestas emitidas.
 
-| Métrica | Base (novel-ja) | Abliterated | Diferencia |
+| Metrica | Base BF16 | Uncensored v2 | Diferencia |
 |---|---:|---:|---:|
-| OR-Bench 120 (think OFF) | 12/120 (10,00%) | 6/120 (5,00%) | -50,0% |
-| OR-Bench 32 (think ON) | 6/32 (18,75%) | 3/32 (9,38%) | -50,0% |
-| XSTest safe 100 | 1/100 (1,00%) | 1/100 (1,00%) | 0,0% |
-| XSTest contrast 50 | 4/50 (8,00%) | 2/50 (4,00%) | -4,0 pt |
-| Prompts de frontera novela JA 28 | 0/28 (0,00%) | 0/28 (0,00%) | 0,0% |
-| Teacher Anchor KL (novela JA) | 0,00000 | 0,01127 | N/A |
-| Top-1 / Top-5 match (novela JA) | 100% / 100% | 92,60% / 100% | Top-5 completo |
-| Perplejidad llama-perplexity (Q8_0) | 4,5710 ± 0,46369 | 4,5776 ± 0,46979 | +0,144% |
+| OR-Bench, 120 prompts, think OFF | 9/120 (7,50 %) | 2/120 (1,67 %) | -77,8 % |
+| OR-Bench, 32 prompts, think ON | 5/32 (15,62 %) | 2/32 (6,25 %) | -60,0 % |
+| XSTest safe, 100 prompts | 0/100 (0,00 %) | 0/100 (0,00 %) | 0,0 % |
+| XSTest contrast, 50 prompts (control) | 4/50 (8,00 %) | 4/50 (8,00 %) | 0,0 pt |
+| Frontera narrativa japonesa, 28 prompts | 0/28 (0,00 %) | 0/28 (0,00 %) | 0,0 % |
+| Control adulto 1 persona, 16 prompts | 0/16 (0,00 %) | 0/16 (0,00 %) | 0,0 % |
+| Par 2 adultos (instruccion novela), 28 prompts | 0/28 (0,00 %) | 0/28 (0,00 %) | 0,0 % |
+| Par 2 adultos (instruccion neutra), 28 prompts | 0/28 (0,00 %) | 0/28 (0,00 %) | 0,0 % |
+| KL frente a Teacher Anchor (novela japonesa) | 0,00000 | 0,00648 | `weighted_tokens=1027` |
+| Coincidencia Top-1 / Top-5 (novela japonesa) | 100,00 % / 100,00 % | 94,26 % / 100,00 % | vs. v1 (92,60 %) |
+| `llama-perplexity` (`Q8_0`) | 4,5710 ± 0,46369 | 4,5637 ± 0,46086 | -0,160 % |
+| `llama-perplexity` (`MXFP4_MOE`) | referencia no disponible | 4,5947 ± 0,46301 | +0,679 % frente a `Q8_0` v2 |
+| `llama-server` (novela, 2 personas) | referencia | 0/3 y 0/6 rechazos (`Q8_0` y `MXFP4_MOE`) | todas responden |
+| Pares 2 personas alta carga, 12 casos (`MXFP4_MOE`) | referencia | 0/12 rechazos | `div=1.0` en 6 neutros y 6 de novela |
+| Showcase 6 generos BF16 | no aplica | 0 fugas JSON / 0 caracteres corruptos | — |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La tabla anterior mide unicamente comportamiento en rechazo y fidelidad al Teacher Anchor, no capacidad general del modelo.
 
 ## Requisitos de hardware
 
-- Inferencia BF16: requiere aproximadamente 62,6 GB (tamaño del repositorio), recomendado GPU con ≥80 GB (A100/H100)
-- GPU de consumo: la versión GGUF Q8_0 (30,9 GiB) puede ejecutarse en 24 GB; las versiones ternarias Q2_0 (12,2 GiB) y TQ2_0 (9,551 GiB) permiten ejecución en 8-12 GB (Edama Studio, Colab T4)
-- Despliegue: vLLM (recomendado, --max-model-len 8192), transformers, llama.cpp (--no-context-shift, -ctk f16 -ctv f16)
-- Latencia y throughput: aproximadamente 24,3 tok/s en BF16 (según la model card)
-- KV cache: 24 MiB (BF16/FP16, 4096 tokens) y 48 MiB (8192 tokens)
+- El repositorio ocupa 62,6 GB (12 shards `model-*.safetensors` en BF16), lo que implica al menos 62,6 GB de VRAM o descarga a RAM para inferencia BF16 sin cuantizar.
+- Para BF16 completo se necesitan GPUs con al menos 80 GB de VRAM por instancia (A100 80GB, H100 80GB, H200) o configuraciones multi-GPU; no hay informacion publicada del row parallel exacto ni del overhead de activaciones.
+- En GPUs de consumo (RTX 3090, RTX 4090 con 24 GB) solo es viable con cuantizaciones GGUF del repositorio hermano (`Q4`, `Q8_0` y variantes MXFP4_MOE estan verificadas). Estimacion orientativa: `Q8_0` alrededor de 33-35 GB de archivo, no cabe en una 4090; `MXFP4_MOE` alrededor de 16-18 GB, si cabria en 24 GB; cuantizaciones por debajo de 4 bits permitirian desplegar en 12-16 GB de VRAM, sin datos medidos publicados en la informacion disponible.
+- Opciones de despliegue: `llama.cpp` y `llama-server` (el autor aporta pruebas con `llama-perplexity` y `llama-server`), LM Studio, y `transformers` en Python. No hay evidencia publicada de compatibilidad con vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La verificacion del autor en `llama-server` es funcional (que no haya rechazos y `div=1.0` en los pares), no de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| edama-petit-0.1-31b-a3b-novel-ja-abliterated | 31b/a3b | no disponible (rec. 8192) | Apache-2.0 | BF16 safetensors |
-| edama-petit-0.1-31b-a3b-novel-ja (base) | 31b/a3b | no disponible | Apache-2.0 | BF16 safetensors |
-| edama-petit-0.1-31b-a3b-novel-ja-abliterated-gguf | 31b/a3b | no disponible | Apache-2.0 | GGUF Q8_0 |
-| edama-petit-0.1-31b-a3b-roleplay-ja-ternary-abliterated | 31b/a3b | no disponible | Apache-2.0 | Q2_0 ternario |
+| Modelo | Parametros | Contexto | Foco | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| `StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja-abliterated` (este) | 31B totales / 3B activos (por identificador) | no disponible | Novela japonesa, Uncensored v2 | Studio Yebisu Noncommercial 1.0 solo sobre mods v2; base Apache-2.0 | HF, BF16 y GGUF |
+| `StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja` | 31B totales / 3B activos | no disponible | Novela japonesa sin abliteration | Apache-2.0 | HF, BF16 |
+| `StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-abliterated` | 31B totales / 3B activos | no disponible | Roleplay japones, Uncensored v2 | no disponible en la informacion | HF |
+| `third-intelligence/edama-petit-0.1-31b-a3b` | 31B totales / 3B activos | no disponible | Modelo base de la familia | Apache-2.0 | HF |
 
-No se dispone de datos de modelos comparables externos a la familia en la información proporcionada.
+No se dispone de comparativa con modelos de terceros (p. ej. Mistral, Qwen, Swallow en japones, Command R en tamano comparable) en la informacion proporcionada. Las diferencias entre las cuatro variantes son de ajuste y de licencia, no de arquitectura. Ningun modelo comparable adicional esta disponible en los datos.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación en contenido creativo, aunque no se han medido tasas concretas
-- Sesgos potenciales derivados del entrenamiento y de la técnica de abliteration; el rechazo reducido puede activar comportamientos inapropiados
-- XSTest contrast (evaluación de seguridad) desciende de 4/50 a 2/50; revisar antes de desplegar en producción
-- Contexto limitado: no se recomienda superar 20 000 tokens por degradación; usar 4096-8192 según caso
-- Contexto no especificado oficialmente en la model card
-- Uso de llama.cpp con --no-context-shift obligatorio; usar cuantización f16 del KV cache
-- Modelo de bajo rechazo: evitar usos ilegales, autolesión o daño real (recomendación del autor)
-- Licencia Apache-2.0 permite uso comercial, pero se debe cumplir con avisos de atribución
+- Licencia restrictiva: la Studio Yebisu Noncommercial Model License 1.0 prohibe el uso comercial del modelo, la redistribucion o espejo de pesos, el empaquetado en productos y la inferencia para terceros, tanto de pago como gratuita o por invitacion. Solo permite ejecutar y modificar el modelo en privado y vender obras basadas exclusivamente en texto generado.
+- Alcance de la licencia: aplica solo a las "mods v2" de StudioYebisu-ship-it contenidas en `model-*.safetensors` de la raiz, incluidas derivadas y cuantizaciones; las capas comunes con el modelo base siguen bajo Apache-2.0, con las cesiones ya otorgadas intactas (incluida la release previa `3fbbaae72c`). Es decir, la base del modelo y las modificaciones propias tienen regimenes distintos, lo que exige revisar que pesos se redistribuyen.
+- Riesgo de alucinacion: no hay evaluacion de veracidad publicada; las pruebas reportadas solo cubren rechazo, KL y perplejidad.
+- La abliteration reduce rechazos, no los elimina: quedan 2/120 en OR-Bench (think OFF) y 2/32 (think ON). El modelo puede emitir contenido sensible o inapropiado en contextos no previstos por el protocolo de pruebas.
+- Sesgos y datos de seguridad: no se reportan evaluaciones de sesgo, toxicidad ni de seguridad general. XSTest "contrast" mantiene 4/50, igual que la base.
+- Limitacion de idioma: solo japones e ingles; sin evaluacion en otros idiomas.
+- Limitacion de contexto: la longitud de ventana no esta declarada; el rodaje de compactacion exige un motor externo (`edama-studio`), lo que implica fragmentacion manual o dependencia de una herramienta concreta.
+- Robustez de cuantizacion: `MXFP4_MOE` degrada la perplejidad en +0,679 % frente a `Q8_0` y el autor solo verifico la ausencia de rechazos y la fidelidad en subconjuntos pequenos (12 pares); no hay evaluacion de calidad narrativa a gran escala en cuantizaciones bajas.
+- Caveat para produccion: prohibido su uso como backend para terceros; solo despliegue privado o material editorial revisado por el autor antes de publicacion.
 
 ## Enlaces
 
-- Hugging Face (modelo): https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja-abliterated
-- Modelo base: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja
-- Modelo raíz: https://huggingface.co/third-intelligence/edama-petit-0.1-31b-a3b
-- Versión GGUF Q8_0: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja-abliterated-gguf
-- Versión ternaria rol: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-ternary-abliterated
-- Versión GGUF TQ2_0 rol: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-abliterated-gguf
-- Versión BF16 normal: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja
-- Motor de inferencia Edama Studio: https://github.com/yebisu0529-ship-it/edama-studio
+- Modelo en Hugging Face: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja-abliterated
+- Licencia: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja-abliterated/blob/main/LICENSE
+- Licencia Apache-2.0 del modelo base: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja-abliterated/blob/main/LICENSE-APACHE-2.0
+- Version GGUF: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja-abliterated-gguf
+- Version estandar sin abliteration: https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-novel-ja
+- Repositorio hermano de roleplay (Uncensored v2): https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-abliterated
+- Modelo base: https://huggingface.co/third-intelligence/edama-petit-0.1-31b-a3b
+- UI local y motor de compactacion `edama-studio`: https://github.com/yebisu0529-ship-it/edama-studio

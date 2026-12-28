@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3.8-27B-GSQ-RCO-GGUF",
   "created_at": "2026-12-18T00:45:04.000Z",
-  "updated_at": "2026-12-27T03:03:29.000Z",
+  "updated_at": "2026-12-28T00:28:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 7756,
+  "downloads_30d": 11410,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",

@@ -2,82 +2,97 @@
 
 ## Resumen
 
-DriveSTA es un artefacto de investigación para planificación de trayectorias en conducción autónoma, publicado por el usuario Rtwotwo en Hugging Face bajo licencia Apache-2.0. No se trata de un modelo de lenguaje: el repositorio contiene bancos de trayectorias precalculadas y cuatro checkpoints entrenados (Base/Scale × Stage 1/Stage 2) orientados al benchmark NAVSIM. El objetivo es proporcionar a la comunidad los datos y pesos necesarios para reproducir y evaluar planificadores de trayectoria sin tener que regenerar los bancos de candidatos desde cero.
+DriveSTA es un modelo de conduccion autonoma de extremo a extremo orientado a la planificacion de trayectorias, desarrollado por investigadores de la Universidad de Nanjing, la Universidad de Pekin y EABOT.AI (autores: Xinyao Rao, Zecheng Tang, Liuxuan Sun, Zheyuan Lai, Minjun Yu, Xun Cao y Wei Li). Su propuesta central es aprender de varias trayectorias alternativas plausibles para la misma escena en lugar de imitar una unica demostracion humana: se generan trayectorias candidatas offline, se puntuan en simulacion y el modelo aprende a proponer, refinar y seleccionar el plan final.
 
-El repositorio es fundamentalmente un conjunto de activos binarios: 146,44 GiB distribuidos en 48 archivos `.tar.gz` de trayectorias más 0,27 GiB de metadatos e índices inmutables de entrenamiento. La colección completa abarca 308.119 escenas (103.288 de Navtrainval y 204.831 de SimScale), mientras que la receta de entrenamiento del modelo Scale utiliza 232.672 escenas (103.263 reales y 129.409 sintéticas). Cada escena incluye 3.072 trayectorias candidatas completas con puntuaciones y metadatos de construcción.
+Tecnicamente es un pipeline de dos etapas sobre caracteristicas de video compartidas: un modelo de propuestas (Stage 1) aprende maniobras diversas y un refinador junto con un scorer (Stage 2) mejoran y eligen el plan. La release "Ultra" de diciembre de 2026 publica checkpoints autocontenidos para inferencia, entrenados sobre 299.580 escenas elegibles (103.263 de Navtrainval y 196.317 de SimScale) de una coleccion de 308.000 escenas.
 
-La relevancia de este lanzamiento reside en su carácter reproducible y verificable: se publican sumas SHA-256 por archivo, inventarios de escenas y scripts de extracción, verificación y reparación por shard. Los checkpoints se conservan byte a byte respecto a los entrenamientos originales, lo que facilita la comparación de resultados con la implementación de referencia disponible en GitHub.
+Es relevante ahora porque reporta resultados de referencia en los benchmarks NAVSIM v1 (NAVTEST con 12.146 escenas, 95,95 PDMS) y HUGSIM en evaluacion en bucle cerrado (57,71 RC y 48,45 HD-Score sobre 345 escenarios), con licencia Apache 2.0 y pesos y codigo publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (planificador de trayectorias sobre NAVSIM; detalles en el repositorio de código) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de conducción autónoma, no de texto) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no es un modelo lingüístico) |
-| Licencia | Apache-2.0 (código y metadatos de publicación); los datasets y modelos de terceros conservan sus propios términos |
-| Formato de pesos | `.ckpt` (PyTorch); trayectorias en `.tar.gz` legibles con NumPy mmap |
+| Arquitectura | Pipeline de dos etapas (propuesta, refinamiento y scoring) sobre caracteristicas de video compartidas; backbone concreto no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de conduccion autonoma, no de lenguaje) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Checkpoints de PyTorch (`.ckpt`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna de la red. El repositorio se describe como un sistema de planificación de trayectorias para conducción autónoma evaluado sobre NAVSIM, con dos variantes de escala (Base y Scale) y dos etapas de entrenamiento (Stage 1 y Stage 2). La implementación completa del modelo, el pipeline de minería de trayectorias y las redes troncales preentrenadas externas se mantienen en un repositorio separado, por lo que los detalles arquitectónicos deben consultarse allí.
+DriveSTA plantea un esquema de aprendizaje en dos fases. En la primera, un modelo de propuestas ("Stage 1 · Proposals") aprende maniobras diversas a partir de trayectorias alternativas generadas offline y puntuadas en simulacion. En la segunda ("Stage 2 · Refinement"), un refinador y un scorer que comparten caracteristicas de video mejoran y seleccionan el plan final. El modelo predice ocho poses en el marco del ego a lo largo de cuatro segundos para una escena dada.
 
-En cuanto a los datos, la receta fija de entrenamiento de la variante Scale emplea 232.672 escenas: 103.263 reales y 129.409 sintéticas. La colección publicada es más amplia (308.119 escenas) e incluye los bancos de trayectorias minados con EPDMS. Cada escena contiene 3.072 trayectorias candidatas completas con forma `[8, 3]` (x, y y rumbo en el marco del ego, muestreadas cada 0,5 segundos), junto con sus puntuaciones y metadatos de construcción, además del subconjunto de alta puntuación disponible. Se preservan los déficits originales del banco alto (25 escenas reales y 8.514 sintéticas), cuyos marcadores de estado describen resultados de minería, no corrupción de la descarga. No se han publicado detalles sobre uso de RLHF, DPO ni innovaciones de decodificación en la información proporcionada.
+Los datos de entrenamiento provienen de una coleccion de 308.000 escenas, de las que 299.580 son elegibles: 103.263 de Navtrainval y 196.317 de SimScale. La release Ultra separa dos checkpoints S2 (NAVTEST y HUGSIM) que parten del mismo checkpoint S1 compartido. No se dispone de informacion sobre el numero de tokens, la composicion detallada del dataset ni el uso de RLHF o DPO, al no tratarse de un modelo de lenguaje.
 
 ## Capacidades
 
-- Planificación de trayectorias de conducción autónoma en el marco del benchmark NAVSIM.
-- Generación de 3.072 trayectorias candidatas por escena, con puntuaciones asociadas y metadatos de construcción.
-- Dos escalas de modelo (Base y Scale) y dos etapas de entrenamiento (Stage 1 y Stage 2), lo que permite ablaciones controladas.
-- Soporte de datos reales y sintéticos en el pipeline de entrenamiento (103.263 escenas reales y 129.409 sintéticas en la receta Scale).
-- Herramientas de verificación y reparación por shard para garantizar la integridad de los activos descargados.
-- Lectura eficiente de bancos numéricos mediante NumPy mmap.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, multilingüismo, visión, audio ni modo de pensamiento.
+- Planificacion de trayectorias para conduccion autonoma de extremo a extremo: prediccion de ocho poses del ego en cuatro segundos.
+- Generacion de propuestas de maniobra diversas (Stage 1) y refinamiento y seleccion de la trayectoria final (Stage 2).
+- Uso de caracteristicas de video compartidas entre refinador y scorer.
+- Evaluacion en benchmarks NAVSIM v1 (NAVTEST, 12.146 escenas) y HUGSIM en bucle cerrado (345 y 436 escenarios).
+- Inferencia sobre GPU CUDA mediante el script `navsim.planning.script.run_inference` del repositorio.
+- Soporte de dos perfiles de ejecucion: `scale` para los checkpoints Ultra S2 y `scale_proposal` para Ultra S1.
+- No es un modelo de lenguaje: no tiene capacidades de generacion de texto, tool calling, agentes ni multilingues.
 
 ## Casos de uso
 
-- Reproducción de experimentos NAVSIM: los cuatro checkpoints permiten replicar los resultados de referencia sin reentrenar, comparando Base frente a Scale y Stage 1 frente a Stage 2 en igualdad de condiciones.
-- Investigación en planificación de trayectorias: los bancos de 3.072 candidatos por escena permiten estudiar funciones de puntuación, selección de trayectorias y minería de datos sin regenerar los candidatos.
-- Desarrollo de funciones de coste y scoring: los metadatos y puntuaciones asociados a cada trayectoria facilitan el ajuste y la evaluación de heurísticas de selección.
-- Aumento de datos con escenas sintéticas: las 129.409 escenas sintéticas de la receta Scale y las 204.831 de SimScale permiten analizar el impacto del dato sintético en el rendimiento del planificador.
-- Auditoría y verificación de pipelines: los scripts de comprobación SHA-256, localización por token de escena y reparación por shard sirven como base para pipelines de integridad de datos a gran escala.
-- Evaluación comparativa de planificadores: al publicarse los pesos byte a byte y los índices inmutables de entrenamiento, el repositorio actúa como referencia fija para comparar nuevos métodos contra DriveSTA.
-- Docencia y prototipado: la estructura modular por shards permite descargar solo las escenas necesarias para prácticas o experimentos acotados sin mover los 146 GiB completos.
+- Investigacion en planificacion de trayectorias: reproducir los resultados de NAVTEST (95,95 PDMS) y HUGSIM (57,71 RC / 48,45 HD-Score) como linea base para nuevos metodos de conduccion de extremo a extremo.
+- Generacion de trayectorias alternativas de referencia: usar el Stage 1 para producir maniobras diversas en una escena y alimentar pipelines de evaluacion o de aumento de datos.
+- Evaluacion en bucle cerrado en simulador: emplear los checkpoints S2 entrenados para HUGSIM sobre los 345 o 436 escenarios publicados como referencia de comparacion entre metodos.
+- Seleccion y scoring de planes: integrar el refinador y el scorer en un pipeline que puntue trayectorias candidatas y elija la mas segura antes de ejecutar el control.
+- Estudio de metodos de aprendizaje por alternativas puntuadas: utilizar la formulacion "learning from scored trajectory alternatives" como base para experimentos sobre supervision de maniobras.
+- Despliegue en entornos de investigacion con OpenScene: ejecutar la inferencia sobre logs de test preparados segun `docs/DATA_PREPARATION.md` y exportar predicciones a JSON para su analisis posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que el entrenamiento completo y la evaluación completa de benchmarks no se volvieron a ejecutar para este empaquetado; solo se realizaron comprobaciones de integridad, 503 tests, validación de configuraciones y pruebas de daño/recuperación sobre escenas reales.
+| Checkpoint | Epoca | NAVTEST PDMS ↑ | HUGSIM 345 RC / HD-Score ↑ | HUGSIM 436 RC / HD-Score ↑ |
+|---|---:|---:|---:|---:|
+| S1 · Shared proposal | 23 | 95,51 | 55,02 / 46,34 | 51,65 / 43,37 |
+| S2 · NAVTEST | 16 | **95,95** | — | — |
+| S2 · HUGSIM | 11 | 95,85 | **57,71 / 48,45** | **53,55 / 44,91** |
+
+NAVTEST cubre 12.146 escenas de NAVSIM v1. Las dos columnas de HUGSIM corresponden a evaluaciones en bucle cerrado independientes; cada par indica route completion (RC) seguido de HD-Score, ambos en escala de 0 a 100. El guion indica que para ese benchmark se reporta el otro checkpoint S2. No se han publicado resultados comparativos frente a otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se documentan parámetros del modelo ni tamaño de los checkpoints individuales).
-- GPU recomendadas: no disponible.
-- Viabilidad en GPU de consumo: no disponible.
-- Almacenamiento: 146,44 GiB de activos binarios más aproximadamente 170 MiB de inventarios y sumas de verificación; se recomienda reservar al menos el doble durante la extracción de los archivos `.tar.gz`.
-- Opciones de despliegue: los checkpoints son archivos `.ckpt` de PyTorch; el despliegue requiere la implementación del repositorio de código (no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje).
-- Latencia y throughput: no disponibles.
-- Requisitos de software: Python 3.9 o superior y NumPy para la lectura de arrays de trayectorias; los scripts de extracción y verificación usan solo la biblioteca estándar.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio (169,1 GB) incluye pesos y bancos de trayectorias, no permite derivar la huella en GPU.
+- GPU recomendadas: no disponibles; la documentacion solo indica ejecucion con `--device cuda`.
+- ¿Cabe en GPU de consumo?: no disponible.
+- Opciones de despliegue: script propio del repositorio (`python -m navsim.planning.script.run_inference`) sobre PyTorch y CUDA; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de este tipo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría ni datos de rendimiento que permitan establecer una comparación cuantitativa con otros planificadores de trayectorias para NAVSIM.
+| Modelo | Enfoque | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DriveSTA | Propuestas + refinamiento y scoring sobre video | no disponible | no disponible | Apache 2.0 | Pesos y codigo publicados |
+| Alternativas de planificacion de extremo a extremo en NAVSIM | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye imágenes, logs originales, mapas, cachés de características/evaluación ni los bancos de trayectorias minados con EPDMS; estos son entradas separadas y deben obtenerse por otras vías.
-- Los checkpoints dependen de la implementación y de las redes troncales preentrenadas externas, que se mantienen en un repositorio distinto; sin ellas no son directamente ejecutables de extremo a extremo.
-- Se preservan los déficits del banco alto original (25 escenas reales y 8.514 sintéticas); no deben interpretarse como corrupción de la descarga.
-- La receta de entrenamiento Scale (232.672 escenas) no coincide con la colección publicada completa (308.119 escenas); los índices inmutables de entrenamiento se incluyen en el archivo de metadatos para evitar ambigüedades.
-- La licencia Apache-2.0 cubre el código y los metadatos de publicación, pero los datasets y modelos de terceros conservan sus propios términos, lo que puede restringir el uso comercial de determinados componentes.
-- No se ha vuelto a ejecutar el entrenamiento completo ni la evaluación completa de benchmarks para este empaquetado, por lo que no hay garantía de que los resultados reproducidos coincidan exactamente con los originales.
-- El tamaño de descarga (146,44 GiB) y la necesidad de verificar y extraer los shards imponen requisitos significativos de almacenamiento y ancho de banda.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas por tratarse de un modelo de conducción autónoma y no de un modelo lingüístico.
+- No es un modelo de lenguaje: no tiene parametros, contexto ni cuantizaciones convencionales, y los campos correspondientes figuran como no disponibles.
+- Solo se han publicado resultados en simulador (NAVTEST y HUGSIM); no hay evidencia de validacion en vehiculo real.
+- Los dos checkpoints S2 dependen de la campana de evaluacion: el de NAVTEST reporta resultado solo en NAVTEST y el de HUGSIM en HUGSIM, lo que impide usar un unico archivo para todos los benchmarks.
+- Los modelos S2 parten de un S1 comun; la arquitectura concreta y el backbone no estan detallados en la model card.
+- No se documentan sesgos ni riesgos de alucinacion especificos, pero la planificacion de trayectorias en conduccion tiene implicaciones de seguridad que la licencia no exime de evaluar.
+- Licencia Apache 2.0: permite uso comercial con atribucion, pero el autor no ofrece garantias ni soporte de produccion.
+- El repositorio tiene 0 descargas y 0 likes, y existe desde noviembre de 2026, por lo que no hay validacion externa de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Rtwotwo/DriveSTA
-- Código: https://github.com/Rtwotwo/DriveSTA
-- Página del proyecto: https://rtwotwo.github.io/DriveSTA/
+- Hugging Face: https://huggingface.co/Rtwotwo/DriveSTA
+- Paper (arXiv): https://arxiv.org/abs/2611.27515 (referencia 2611.27515 en los tags)
+- Project page: https://rtwotwo.github.io/DriveSTA/
+- Demos en video: https://rtwotwo.github.io/DriveSTA/#film
+- Codigo en GitHub: https://github.com/Rtwotwo/DriveSTA
+- Licencia (repositorio): https://github.com/Rtwotwo/DriveSTA/blob/main/LICENSE
+- Checkpoints: https://huggingface.co/Rtwotwo/DriveSTA/tree/main/weights/Checkpoints
+- Bancos de trayectorias: https://huggingface.co/Rtwotwo/DriveSTA/tree/main/weights/Trajectories
+- Guia de instalacion: https://github.com/Rtwotwo/DriveSTA/blob/main/docs/INSTALL.md
+- Preparacion de datos: https://github.com/Rtwotwo/DriveSTA/blob/main/docs/DATA_PREPARATION.md
+- Guia de inferencia y evaluacion: https://github.com/Rtwotwo/DriveSTA/blob/main/docs/INFERENCE.md

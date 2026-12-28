@@ -2,106 +2,107 @@
 
 ## Resumen
 
-EXAONE-4.5-33B-GGUF es la version cuantizada en formato GGUF del modelo multimodal EXAONE 4.5 33B, desarrollado originalmente por LG AI Research y convertido por Xylolabs mediante cuantizacion con imatrix. El modelo base es el primer modelo de vision-lenguaje de pesos abiertos de LG AI Research, e integra un codificador visual de 1,29B de parametros sobre la arquitectura de EXAONE 4.0, alcanzando un total de 33B de parametros (31,7B de lenguaje y 1,29B de vision).
+EXAONE-4.5-33B-GGUF es la version cuantizada en formato GGUF del modelo multimodal EXAONE 4.5 de 33.000 millones de parametros desarrollado por LG AI Research. Se trata del primer modelo de vision-lenguaje abierto de la compania surcoreana, que integra un codificador visual dedicado de 1.290 millones de parametros sobre la base del marco EXAONE 4.0. Esta cuantizacion concreta la publica Xylolabs con calibracion imatrix y un conjunto de archivos que cubren desde Q8_0 hasta Q3_K_M.
 
-Este repositorio resuelve el problema de desplegar un modelo multimodal de 33B en hardware local: ofrece cuantizaciones desde Q8_0 (35,14 GB) hasta Q3_K_M (16,08 GB), junto con un proyector visual `mmproj` en Q8_0 (1,38 GB), permitiendo ejecucion via `llama.cpp` o `llama-mtmd-cli` en GPUs de consumo y estaciones de trabajo. Es relevante porque combina una ventana de contexto de 262.144 tokens con atencion hibrida (sliding window de 4096 + atencion global sin RoPE), capacidades de comprension de documentos y razonamiento contextual en coreano, y una licencia restringida a uso de investigacion y educativo.
+El modelo original combina un transformer causal de 31.700 millones de parametros con un encoder de vision, suma un total de 33.063.614.784 parametros y emplea una atencion hibrida con ventanas deslizantes de 4096 tokens alternadas con atencion global. La relevancia practica de esta version radica en que permite ejecutar un modelo de 33B con vision sobre hardware de consumo o estaciones de trabajo modestas mediante llama.cpp, manteniendo una fidelidad cuantificada documentada con metricas de divergencia KL frente a BF16.
 
-La arquitectura es un transformer causal con atencion hibrida y un cabezal de prediccion multi-token (MTP), lo que permite decodificacion especulativa nativa.
+La ficha cubre la cuantizacion GGUF de Xylolabs; las especificaciones de arquitectura provienen del modelo base EXAONE 4.5 de LG AI Research.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con atencion hibrida (3 capas de sliding window + 1 global), Norm reordenada, MTP layer y codificador visual con GQA y RoPE 2D |
-| Parametros totales | 33.063.614.784 (31,7B lenguaje + 1,29B vision) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.144 tokens (sliding window de 4.096) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_NL, IQ4_XS, Q3_K_M (imatrix) |
-| Idiomas soportados | No disponible (el modelo base destaca en coreano e ingles) |
+| Arquitectura | Transformer causal con encoder de vision; atencion hibrida (3 ventanas deslizantes + 1 global), 64 capas principales + 1 capa MTP |
+| Parametros totales | 33B (31,7B en modelo de lenguaje + 1,29B en encoder visual) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32K con Q3_K_M en 24 GB; 64K con Q4_K_M en 32 GB y con Q8_0 en 48 GB+ |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_NL, IQ4_XS, Q3_K_M (todas con imatrix) |
+| Idiomas soportados | No disponible (la model card original destaca razonamiento contextual en coreano) |
 | Licencia | EXAONE AI Model License Agreement 1.2 - NC (uso de investigacion y educativo) |
-| Formato de pesos | GGUF (safetensors en el modelo base), mas mmproj Q8_0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
+
+Datos adicionales de configuracion: dimension oculta 5120, dimension intermedia 27392, 40 cabezas Q y 8 cabezas KV, dimension de cabeza 128, tamano de ventana deslizante 4096. Proyector de vision: `mmproj-EXAONE-4.5-33B-Q8_0.gguf` (1,38 GB).
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea 64 capas principales mas 1 capa MTP, dimension oculta de 5.120, tamano intermedio de 27.392 y vocabulario de 153.600 tokens. La atencion sigue un patron hibrido de 16 repeticiones de (3 capas de sliding window de 4.096 tokens + 1 capa de atencion global), con 40 cabezas de query y 8 de KV de dimension 128. Las capas globales usan NoPE (sin Rotary Positional Embedding), lo que habilita extrapolacion de contexto sin reentrenar posiciones. Aplica normalizacion despues de atencion y MLP, antes de la conexion residual. El codificador visual usa Grouped Query Attention y RoPE 2D para embeddings de vision.
+EXAONE 4.5 es un modelo causal de lenguaje mixto con encoder de vision que combina atencion global y atencion de ventana deslizante: 16 bloques repetidos de (3 capas de ventana deslizante + 1 capa global), ademas de una capa MTP (multi-token prediction). Emplea normalizacion reordenada (post-attention/MLP, antes de la conexion residual). Los pesos del lenguaje son de 31,7B y el encoder visual aporta 1,29B, sumando 33,06B en total segun los metadatos del Hub.
 
-La model card de la cuantizacion no detalla el corpus de entrenamiento, numero de tokens, ni si hubo RLHF, DPO u otras etapas de alineamiento; esos datos corresponden al informe tecnico del modelo base (arXiv:2604.08644). La innovacion destacable es la inclusion de una capa MTP que permite decodificacion especulativa, y la combinacion de sliding window con capas globales NoPE para contexto largo. Las cuantizaciones se generaron con imatrix y se evaluaron en una NVIDIA DGX Spark (GB10) con llama.cpp b13270 y `-ngl 99`, midiendo divergencia KL frente a BF16.
+En cuanto a datos de entrenamiento, composicion del dataset, uso de RLHF/DPO o innovaciones adicionales como decodificacion especulativa, no se proporciona informacion en la model card de esta cuantizacion. La model card original de LG AI Research menciona que el modelo supera a modelos SOTA de tamano similar en comprension de documentos y razonamiento contextual en coreano, e incluye informes tecnicos y blog enlazados (ver seccion de enlaces).
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento en contextos largos de hasta 262.144 tokens.
-- Comprension de imagen y texto (image-text-to-text) mediante el codificador visual de 1,29B y el proyector `mmproj` en Q8_0.
-- Comprension de documentos, con rendimiento destacado en el informe del modelo base.
-- Razonamiento contextual en coreano, donde el modelo supera a modelos similares segun LG AI Research.
-- Capacidad de decodificacion especulativa mediante la capa MTP, acelerando la generacion.
-- Soporte de conversacion multi-turno (pipeline `conversational`).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
+- Generacion de texto y razonamiento multimodal (entrada imagen-texto).
+- Comprension de documentos: la model card destaca rendimiento competitivo en comprension documental frente a modelos de tamano similar.
+- Razonamiento contextual en coreano y capacidades multilingues heredadas de EXAONE 4.0.
+- Conversacion multi-turno.
+- Soporte de endpoints compatible con servidores de inferencia (etiqueta `endpoints_compatible`).
+- Integracion con llama.cpp mediante `llama-mtmd-cli` para entrada de imagenes y texto.
+- Tool calling / function calling y soporte de agentes: no disponible en la documentacion proporcionada.
+- Modo thinking explicito: no disponible.
 
 ## Casos de uso
 
-- Analisis de documentos extensos: el modelo procesa hasta 262.144 tokens, por lo que puede ingerir contratos, informes o expedientes completos junto con imagenes escaneadas y responder preguntas sobre ellos sin trocear el contenido.
-- Atencion al cliente multimodal en coreano e ingles: las capas globales NoPE y el contexto largo permiten mantener hilos de conversacion extensos con historial de imagenes y texto.
-- Digitalizacion y comprension de formularios o facturas: combinando la entrada de imagen con la generacion de texto, el modelo puede extraer informacion estructurada de documentos escaneados.
-- Prototipado e investigacion en vision-lenguaje: la cuantizacion Q4_K_M (20,05 GB) permite ejecutar el modelo en una estacion de trabajo con 24 GB de VRAM para experimentos academicos.
-- Razonamiento contextual en coreano: aplicaciones de analisis legal, financiero o administrativo en coreano donde el modelo base destaca sobre alternativas de tamano similar.
-- Inferencia local con `llama.cpp`: integrable en pipelines de escritorio o servidores sin GPU de datacenter gracias a las opciones Q3_K_M (16,08 GB) e IQ4_XS (18,19 GB) para entornos con memoria limitada.
-- Generacion asistida por imagen en entornos sin API: el codificador visual incluido evita depender de servicios externos de vision.
+- Investigacion academica y educativa sobre modelos de vision-lenguaje: la licencia NC permite uso para investigacion y formacion; el GGUF facilita la ejecucion en laboratorios sin GPUs de datacenter.
+- Analisis de documentos en coreano: la model card original cita rendimiento superior a modelos SOTA de tamano similar en razonamiento contextual en coreano, por lo que es adecuado para extraccion y comprension de documentos coreanos.
+- Prototipado de asistentes visuales en local: con llama.cpp y el proyector mmproj, se puede desplegar un asistente de imagen-texto en un portatil con 32 GB de RAM o VRAM usando Q4_K_M (20 GB) y contexto de 64K.
+- Evaluacion comparativa de cuantizaciones: el repositorio publica metricas de divergencia KL frente a BF16 por cuantizacion, util para estudiar el compromiso precision-memoria en pipelines de cuantizacion imatrix.
+- Procesamiento batch de imagenes en estacion de trabajo: con Q8_0 (35,14 GB) sobre GPU de 48 GB o superior se mantiene una fidelidad muy alta (98,97% top-1 frente a BF16), adecuada para tareas de anotacion o extraccion visual sin acceso a la nube.
+- Integracion en flujos de agentes de codigo: la model card incluye instrucciones para que agentes de programacion lancen el modelo en llama.cpp, lo que facilita su uso en automatizacion de entornos de desarrollo (aunque tool calling no esta confirmado en la documentacion).
 
 ## Benchmarks y rendimiento
 
-La model card reporta divergencia KL frente a BF16 en WikiText-2, chat y texto reservado, ejecutado en NVIDIA DGX Spark (GB10) con llama.cpp b13270 y `-ngl 99`:
+Resultados de fidelidad de la cuantizacion publicados por Xylolabs sobre NVIDIA DGX Spark (GB10) con llama.cpp b13270 (`-ngl 99`), medidos frente a BF16:
 
-| Cuantizacion | Fichero | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 | Answers |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Q8_0 | EXAONE-4.5-33B-Q8_0.gguf | 35,14 GB | 0,00043 | 0,00388 | 0,00036 | 0,00156 | 98,97% | 6/7 |
-| Q6_K | EXAONE-4.5-33B-Q6_K.gguf | 28,09 GB | 0,00140 | 0,00528 | 0,00115 | 0,00261 | 98,42% | 6/7 |
-| Q5_K_M | EXAONE-4.5-33B-Q5_K_M.gguf | 24,84 GB | 0,00403 | 0,01052 | 0,00331 | 0,00595 | 97,19% | 7/7 |
-| Q4_K_M | EXAONE-4.5-33B-Q4_K_M.gguf | 20,05 GB | 0,01826 | 0,03105 | 0,01496 | 0,02142 | 94,19% | 7/7 |
-| IQ4_NL | EXAONE-4.5-33B-IQ4_NL.gguf | 19,59 GB | 0,02032 | 0,03236 | 0,01762 | 0,02344 | 94,24% | 5/7 |
-| IQ4_XS | EXAONE-4.5-33B-IQ4_XS.gguf | 18,19 GB | 0,02253 | 0,03531 | 0,01973 | 0,02585 | 94,02% | 6/7 |
-| Q3_K_M | EXAONE-4.5-33B-Q3_K_M.gguf | 16,08 GB | 0,05661 | 0,07363 | 0,05180 | 0,06068 | 90,22% | 7/7 |
+| Cuantizacion | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Q8_0 | 35,14 GB | 0,00043 | 0,00388 | 0,00036 | 0,00156 | 98,97% |
+| Q6_K | 28,09 GB | 0,00140 | 0,00528 | 0,00115 | 0,00261 | 98,42% |
+| Q5_K_M | 24,84 GB | 0,00403 | 0,01052 | 0,00331 | 0,00595 | 97,19% |
+| Q4_K_M | 20,05 GB | 0,01826 | 0,03105 | 0,01496 | 0,02142 | 94,19% |
+| IQ4_NL | 19,59 GB | 0,02032 | 0,03236 | 0,01762 | 0,02344 | 94,24% |
+| IQ4_XS | 18,19 GB | 0,02253 | 0,03531 | 0,01973 | 0,02585 | 94,02% |
+| Q3_K_M | 16,08 GB | 0,05661 | 0,07363 | 0,05180 | 0,06068 | 90,22% |
 
-No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K para este modelo en la informacion disponible.
+No hay resultados de benchmarks de calidad del modelo base (MMLU, HumanEval, GSM8K, etc.) publicados en la informacion proporcionada; la documentacion remite a BENCHMARKS.md y al informe tecnico del modelo base.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: ~36 GB con Q8_0 (35,14 GB de pesos), ~29 GB con Q6_K, ~25,5 GB con Q5_K_M, ~21 GB con Q4_K_M, ~18,5 GB con IQ4_XS y ~16,5 GB con Q3_K_M, mas el overhead de contexto KV (segun longitud de contexto y sliding window) y 1,38 GB del `mmproj`.
-- GPUs recomendadas: NVIDIA A100 40GB, H100 80GB o DGX Spark (GB10) para las cuantizaciones altas; RTX 4090 24GB o A6000 48GB para Q4_K_M y Q5_K_M; GPUs de 16-20GB solo para IQ4_XS y Q3_K_M.
-- En GPU de consumo: cabe en RTX 4090 (24 GB) con Q4_K_M, IQ4_NL o cuantizaciones menores; Q5_K_M resulta justo y Q6_K/Q8_0 no caben en 24 GB.
-- Opciones de despliegue: llama.cpp (`llama-mtmd-cli`, `llama-server`), Ollama (formato GGUF) y cualquier backend compatible con GGUF; vLLM/TGI requieren el modelo base en safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada (la evaluacion se hizo en DGX Spark con llama.cpp b13270, sin cifras publicadas de tokens por segundo).
+- Q3_K_M (16,1 GB): cabe en 24 GB con contexto de 32K; apto para GPU de consumo de gama alta (RTX 4090 24 GB) y Mac con memoria unificada de 24 GB o mas.
+- Q4_K_M (20,0 GB): requiere 32 GB con contexto de 64K; adecuado para RTX 5090, A6000 o Mac 32 GB+.
+- Q8_0 (35,1 GB): necesita 48 GB o mas; GPU A6000 48 GB, A100 40/80 GB (con 40 GB puede ajustar), H100, o Mac Studio de 64 GB+.
+- La tabla de memoria incluye KV cache, proyector visual y 1 GB de buffers.
+- Opciones de despliegue: llama.cpp (`llama-mtmd-cli`, `llama-server`) y servidores compatibles con GGUF; despliegue en vLLM, TGI u Ollama no se documenta en la informacion disponible.
+- Latencia y throughput: no disponibles (las mediciones publicadas se refieren a fidelidad KL, no a velocidad).
 
 ## Comparativa con modelos similares
 
-No se dispone de resultados comparativos publicados en la informacion disponible para modelos equivalentes de vision-lenguaje de ~33B en cuantizacion GGUF. Los modelos base y sus cuantizaciones rivales solo se referencian en la tabla `BENCHMARKS.md` del repositorio, sin cifras concretas en la model card.
+El modelo base EXAONE 4.5 compite con otros modelos de vision-lenguaje de ~30-35B como Qwen2.5-VL-32B o Gemma 3 27B. No obstante, los datos comparativos detallados de estos modelos no estan incluidos en la informacion proporcionada; la model card remite a un fichero BENCHMARKS.md con "full rival table" no disponible en el texto facilitado.
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato disponible | Licencia |
 |---|---|---|---|---|
-| EXAONE-4.5-33B-GGUF (este) | 33B (31,7B LM + 1,29B vision) | 262.144 | EXAONE 1.2 - NC | GGUF |
-| EXAONE-4.5-33B (base) | 33B | 262.144 | EXAONE 1.2 - NC | safetensors |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| EXAONE-4.5-33B-GGUF (Xylolabs) | 33B | 32K/64K segun cuantizacion | GGUF cuantizado | EXAONE NC (no comercial) |
+| EXAONE-4.5-33B (LG AI Research) | 33B | no disponible en informacion | Safetensors | EXAONE NC |
+| Alternativas de ~30B VL | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia EXAONE AI Model License Agreement 1.2 - NC: restringida a uso de investigacion y educativo; el uso comercial puede requerir permiso de LG AI Research.
-- La licencia exige conservar el prefijo EXAONE en cualquier nombre derivado.
-- Riesgo de alucinacion y sesgos: no documentado en la informacion disponible, pero presente como en cualquier modelo generativo.
-- Idiomas soportados no disponibles; el rendimiento fuera de coreano e ingles no esta verificado.
-- Las cuantizaciones por debajo de ~4,5 bpw (IQ4_XS, Q3_K_M) muestran mayor divergencia KL frente a BF16 (Mean KL 0,02585 y 0,06068) y menor acuerdo Top-1 (94,02% y 90,22%), con degradacion perceptible.
-- IQ4_NL solo respondio 5 de 7 preguntas de la evaluacion de respuestas (frente a 7/7 en Q4_K_M), lo que indica mayor riesgo de respuestas incorrectas.
-- El contexto total de 262.144 tokens requiere gestionar la memoria KV; el sliding window de 4.096 solo aplica a 3 de cada 4 capas.
-- No hay informacion sobre tool calling ni comportamiento en agentes, por lo que su uso en pipelines automatizados debe validarse.
-- Repositorio con 0 likes y 2.544 descargas en el momento de la consulta: cuantizacion de terceros, no oficial de LG AI Research.
+- Licencia no comercial: EXAONE AI Model License Agreement 1.2 - NC restringe el uso a investigacion y educacion; no permite uso comercial sin acuerdo adicional.
+- La nomenclatura derivada debe conservar el prefijo EXAONE.
+- Riesgo de alucinacion inherente a modelos de lenguaje de 33B; no hay datos de mitigacion publicados en esta cuantizacion.
+- Las cuantizaciones por debajo de 4,5 bpw (IQ4_XS, Q3_K_M) muestran una perdida de fidelidad notable: top-1 de 90,22% en Q3_K_M frente a 98,97% en Q8_0.
+- La informacion sobre sesgos conocidos, idiomas soportados de forma oficial y limitaciones de contexto por idioma no esta disponible en la documentacion proporcionada.
+- Al ser una cuantizacion GGUF, la fidelidad depende del backend de inferencia y de la version de llama.cpp; las mediciones publicadas usan llama.cpp b13270.
+- El modelo base combina encoder visual e idioma; para tareas sin imagen el coste del proyector sigue presente si se carga el mmproj.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Xylolabs/EXAONE-4.5-33B-GGUF
 - Modelo base: https://huggingface.co/LGAI-EXAONE/EXAONE-4.5-33B
 - Coleccion EXAONE 4.5: https://huggingface.co/collections/LGAI-EXAONE/exaone-45
-- Informe tecnico: http://arxiv.org/abs/2604.08644
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/exaone-4.5-33b-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Informe tecnico (arXiv): http://arxiv.org/abs/2604.08644
 - Blog de LG AI Research: https://www.lgresearch.ai/blog/view?seq=641
 - GitHub EXAONE 4.5: https://github.com/LG-AI-EXAONE/EXAONE-4.5
-- Repositorio Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks de cuantizacion: https://huggingface.co/Xylolabs/EXAONE-4.5-33B-GGUF/blob/main/BENCHMARKS.md
-- CSV de precision por tamano: https://huggingface.co/Xylolabs/EXAONE-4.5-33B-GGUF/blob/main/accuracy-by-size.csv
+- Licencia: LICENSE incluida en el repositorio
+- Metricas de cuantizacion: BENCHMARKS.md y accuracy-by-size.csv en el repositorio

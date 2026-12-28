@@ -2,84 +2,86 @@
 
 ## Resumen
 
-Toxoplasma Plaque v3 es un modelo de segmentacion de imagenes especializado en la deteccion de placas de *Toxoplasma gondii* en ensayos de placa tenidos con violeta de cristal. Lo desarrolla el autor einarolafsson como parte del proyecto spaCR (model-zoo), y deriva del modelo base Cellpose-SAM (`cpsam`), sobre el que se ha realizado un ajuste fino especifico para este dominio microscopico. La version corresponde a la ronda de entrenamiento 5 (Gel Doc), con pesos identificados como `cpsam_plaque_r5_geldoc`.
+Toxoplasma Plaque v3 es un modelo de segmentación de imágenes especializado en la detección de placas de *Toxoplasma gondii* en ensayos de placa teñidos con violeta de cristal. Lo desarrolla el autor einarolafsson como parte del model zoo de spaCR, una herramienta de análisis para ensayos de placas, y se publica en Hugging Face con el identificador `einarolafsson/toxoplasma-plaque-segmentation-cpsam-r5-geldoc`.
 
-El modelo resuelve la tarea de segmentacion automatica de placas en imagenes de ensayos de placa, un paso habitual en la cuantificacion de la virulencia y el crecimiento de *Toxoplasma*. Su relevancia es practica: permite sustituir el conteo manual de placas por un pipeline reproducible integrado en spaCR. Se trata de una version marcada como "Alternative" y no como modelo por defecto (el modelo por defecto en spaCR es `toxoplasma_plaque_v4`).
+El modelo se construye a partir de `cpsam` (Cellpose-SAM, de mouseland) mediante ajuste fino sobre 496 campos curados, 34 de los cuales son vacíos revisados, procedentes de figuras publicadas, pocillos de NAS de laboratorio, placas de laboratorio capturadas con un Bio-Rad Gel Doc y recortes de literatura preparados. La segmentación resultante es directamente utilizable en el pipeline de spaCR para cuantificar placas en placas de ensayo.
 
-El repositorio ocupa 1.2 GB y la licencia es CC-BY-4.0. No se dispone de datos sobre numero de parametros, longitud de contexto ni idiomas (no aplica en un modelo de segmentacion de imagenes).
+Es relevante ahora porque corresponde a la ronda 5 de entrenamiento (Gel Doc) y tiene estado "Alternative", no el modelo por defecto del zoo (el modelo por defecto es `toxoplasma_plaque_v4` desde el 2026-10-11). Su interés radica en la especialización en un dominio de microscopía muy concreto y en la reutilización de un backbone de segmentación celular de propósito general (Cellpose-SAM) adaptado a un ensayo fenotípico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Cellpose-SAM (derivado de `mouseland/cellpose-sam`, pesos `cpsam`) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de segmentacion de imagenes) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (no aplica) |
+| Arquitectura | Cellpose-SAM (backbone `cpsam`), ajuste fino para segmentación de imágenes |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen); no disponible la resolución de entrada |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no aplica (modelo de imagen) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | no disponible (repositorio de 1.2 GB; pesos `cpsam_plaque_r5_geldoc`) |
+| Formato de pesos | no disponible (tamaño del repositorio: 1,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Cellpose-SAM (`cpsam`), un modelo de segmentacion de imagenes basado en SAM adaptado por Cellpose para segmentacion celular general. Sobre esa base se ha realizado un ajuste fino especifico para placas de *Toxoplasma gondii* en ensayos de placa con tincion de violeta de cristal.
+El modelo deriva del backbone `cpsam` de Cellpose-SAM, un modelo de segmentación de imágenes de microscopía, y se ha ajustado específicamente para segmentar placas de *Toxoplasma gondii* en ensayos de placa teñidos con violeta de cristal. El objetivo es producir máscaras de segmentación de las placas dentro de los pocillos de ensayo.
 
-El entrenamiento se realizo el 2026-10-08 sobre 496 campos curados, de los cuales 34 estan revisados como vacios (sin placas). Las fuentes de datos incluyen figuras publicadas, placas de laboratorio en NAS, placas del equipo Bio-Rad Gel Doc y recortes de literatura preparados. No se dispone de informacion sobre numero de tokens, composicion exacta del dataset, uso de RLHF/DPO ni innovaciones tecnicas adicionales mas alla del ajuste fino sobre Cellpose-SAM.
+El entrenamiento se realizó el 2026-10-08 (ronda 5, denominada "Gel Doc") sobre 496 campos curados, de los cuales 34 son campos vacíos revisados. Las fuentes de los datos incluyen figuras publicadas, pocillos de NAS de laboratorio, placas de laboratorio obtenidas con un Bio-Rad Gel Doc y recortes de literatura preparados. Las máscaras utilizadas están curadas, lo que indica un proceso de anotación manual revisada. No se dispone de información sobre el número de tokens de imagen, la composición detallada del dataset, ni sobre si se empleó RLHF/DPO u otras técnicas de alineación, que no aplican en un modelo de segmentación.
 
 ## Capacidades
 
-- Segmentacion de imagenes de microscopia: deteccion de placas de *Toxoplasma gondii* en ensayos de placa tenidos con violeta de cristal.
-- Segmentacion de instancias (plaque assay), orientada a la cuantificacion automatica de placas.
-- Integracion con el pipeline spaCR mediante la clave `toxoplasma_plaque_v3`.
-- No se dispone de informacion sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (no aplica a un modelo de vision).
-- No se dispone de informacion sobre capacidades especiales adicionales (modo thinking, vision general, audio, etc.).
+- Segmentación de placas de *Toxoplasma gondii* en ensayos de placa teñidos con violeta de cristal.
+- Salida como máscaras de segmentación (tarea `image-segmentation`).
+- Integración nativa con spaCR mediante la clave `toxoplasma_plaque_v3` y los pesos `cpsam_plaque_r5_geldoc`.
+- Descarga y verificación automática de pesos al primer uso en spaCR.
+- Soporte de campos vacíos: el modelo está entrenado para reconocer pocillos sin placas (34 campos vacíos revisados).
+- Capacidad de ajuste fino posterior sobre el backbone Cellpose-SAM.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni texto, al tratarse de un modelo de imagen.
 
 ## Casos de uso
 
-- Cuantificacion automatizada de ensayos de placa de *Toxoplasma*: el modelo segmenta las placas en imagenes de placa tenidas con violeta de cristal, permitiendo contar y medir placas de forma reproducible en lugar de hacerlo manualmente.
-- Integracion en el pipeline spaCR: configurando `plaque_model` a `toxoplasma_plaque_v3`, spaCR descarga y verifica los pesos en el primer uso, de modo que el modelo se usa como paso de segmentacion dentro de un flujo de analisis de imagenes de laboratorio.
-- Analisis de placas capturadas con Bio-Rad Gel Doc: el modelo fue entrenado con placas de laboratorio de ese equipo, por lo que es adecuado para imagenes procedentes de ese sistema de captura.
-- Procesamiento de imagenes de figuras publicadas y recortes de literatura: al haberse entrenado con figuras publicadas y recortes de literatura, puede aplicarse a imagenes extraidas de publicaciones cientificas para reanalisis o comparacion.
-- Control de calidad en laboratorio: la segmentacion automatica permite detectar campos vacios o mal tenidos y estandarizar la evaluacion entre operadores.
-- Reproducibilidad de experimentos: al ser un modelo con pesos publicados y licencia CC-BY-4.0, permite reproducir y auditar la cuantificacion de placas en estudios de virulencia de *Toxoplasma*.
-- Comparacion con el modelo por defecto: al estar marcado como "Alternative", puede usarse como referencia o comparativa frente a `toxoplasma_plaque_v4` en validaciones internas.
+- Cuantificación de ensayos de placa de *Toxoplasma gondii*: segmentar automáticamente las placas de cada pocillo para obtener recuentos y áreas de placa a partir de imágenes teñidas con violeta de cristal, reduciendo la revisión manual.
+- Integración en el pipeline de spaCR: sustituir el modelo por defecto por `toxoplasma_plaque_v3` cuando se quiera reproducir análisis con la ronda 5 (Gel Doc), por ejemplo para comparar resultados frente a `toxoplasma_plaque_v4`.
+- Análisis de placas capturadas con Bio-Rad Gel Doc: el modelo fue entrenado específicamente con placas de laboratorio de este equipo, por lo que es adecuado para digitalizaciones de ese lector.
+- Reanálisis de figuras publicadas: dado que el dataset de entrenamiento incluye recortes de literatura y figuras publicadas, el modelo sirve para extraer métricas de imágenes tomadas de artículos.
+- Cribado de fenotipos en pocillos de NAS de laboratorio: segmentar campos de placas de laboratorio para detectar diferencias de tamaño o número de placas entre condiciones.
+- Detección de pocillos negativos: aprovechar los campos vacíos revisados para identificar pocillos sin placas y evitar falsos positivos en el recuento.
+- Punto de partida para ajuste fino: reutilizar el backbone `cpsam` ajustado como base para nuevas rondas de entrenamiento con otras condiciones de tinción o equipos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye imagenes (`cards/page1.png`, `cards/page2.png`, `cards/page3.png`) que, segun su titulo, muestran puntuaciones frente al modelo stock y datos de entrenamiento, pero no se proporcionan cifras textuales en la informacion disponible.
+No se han publicado resultados de benchmarks numéricos en la información disponible. La model card incluye imágenes de tarjetas (por ejemplo, "Page 1: scores against the stock model") que presumiblemente contienen comparativas frente al modelo de referencia, pero no se proporcionan valores en el texto disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1.2 GB, lo que da una referencia del tamano de los pesos, pero no se especifica el consumo de memoria en inferencia.
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,2 GB, lo que orienta sobre el tamaños de los pesos, pero no se especifica la VRAM necesaria.
+- GPU recomendadas: no disponible. Dado el tamaño del repositorio (1,2 GB) y la naturaleza del backbone Cellpose-SAM, es plausible que el modelo quepa en GPU de consumo, pero no se confirma en la documentación.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: integracion en spaCR (descarga y verificacion de pesos en el primer uso); no se especifican otros motores de despliegue como vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo de segmentacion de imagenes).
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue: no disponible; la vía documentada es spaCR, que descarga y verifica los pesos en el primer uso.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Toxoplasma Plaque v3 (`cpsam_plaque_r5_geldoc`) | Segmentacion de placas de *Toxoplasma* (Cellpose-SAM ajustado) | no disponible | no disponible | CC-BY-4.0 | Hugging Face |
-| `cpsam` (mouseland/cellpose-sam) | Segmentacion celular general (Cellpose-SAM) | no disponible | no disponible | no disponible | Hugging Face |
-| `toxoplasma_plaque_v4` | Segmentacion de placas de *Toxoplasma* (modelo por defecto en spaCR) | no disponible | no disponible | no disponible | spaCR model-zoo |
+| Toxoplasma Plaque v3 (`cpsam_plaque_r5_geldoc`) | no disponible | no aplica | no disponible | CC-BY-4.0 | Hugging Face; estado "Alternative" en spaCR |
+| Toxoplasma Plaque v4 (`toxoplasma_plaque_v4`) | no disponible | no aplica | no disponible | no disponible | modelo por defecto en spaCR desde 2026-10-11 |
+| Cellpose-SAM (`cpsam`) | no disponible | no aplica | no disponible | no disponible | Hugging Face (`mouseland/cellpose-sam`) |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+El modelo se posiciona como alternativa especializada al stock `cpsam` y como versión anterior a `toxoplasma_plaque_v4`, el modelo por defecto del zoo de spaCR. No hay datos comparativos de rendimiento en el texto disponible.
 
 ## Limitaciones y advertencias
 
-- Version marcada como "Alternative": no es el modelo por defecto en spaCR; el modelo por defecto es `toxoplasma_plaque_v4`.
-- Dominio muy restringido: solo segmenta placas de *Toxoplasma gondii* en ensayos de placa tenidos con violeta de cristal; no se ha validado para otras tinciones, otros organismos ni otras modalidades de microscopia.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de falsos positivos o falsos negativos en la segmentacion; no se dispone de tasas de error publicadas.
-- Limitaciones de contexto o idioma: no aplica (modelo de segmentacion de imagenes).
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribucion; deben respetarse las condiciones de atribucion de la licencia.
-- Caveats para produccion: el modelo se descarga y verifica en el primer uso mediante spaCR; no se dispone de informacion sobre latencia, throughput ni requisitos de hardware para planificar despliegues en produccion.
-- El entrenamiento se realizo el 2026-10-08 y el modelo se actualizo el 2026-10-12; no se dispone de informacion sobre validacion externa independiente.
+- No es el modelo por defecto: en spaCR el modelo por defecto es `toxoplasma_plaque_v4` desde el 2026-10-11; esta versión está marcada como "Alternative".
+- Dominio muy restringido: entrenado específicamente en placas de *Toxoplasma gondii* en ensayos con violeta de cristal; no se ha validado en otras tinciones, patógenos ni protocolos.
+- Cobertura de condiciones de captura: incluye placas de Bio-Rad Gel Doc, pocillos de NAS y recortes de literatura, pero no se documenta su robustez frente a equipos, iluminación o escalas no representados en el entrenamiento.
+- Tamaño de dataset: 496 campos curados es un conjunto pequeño, con 34 campos vacíos; el riesgo de sesgo hacia las condiciones de laboratorio concretas es razonablemente alto.
+- Alucinación / falsos positivos: no hay métricas publicadas en el texto que permitan estimar la tasa de falsos positivos o negativos.
+- Licencia: CC-BY-4.0 permite uso comercial y modificaciones con atribución; conviene verificar la licencia de los datos de origen (figuras publicadas y recortes de literatura) para su redistribución.
+- Idiomas: no aplica, es un modelo de imagen.
+- No hay información sobre cuantización, formato de pesos ni requisitos de hardware, lo que limita la planificación de despliegue en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/einarolafsson/toxoplasma-plaque-segmentation-cpsam-r5-geldoc
-- Modelo base Cellpose-SAM (`cpsam`): https://huggingface.co/mouseland/cellpose-sam/blob/main/cpsam
+- Modelo base Cellpose-SAM: https://huggingface.co/mouseland/cellpose-sam/blob/main/cpsam
 - Repositorio spaCR: https://github.com/EinarOlafsson/spacr

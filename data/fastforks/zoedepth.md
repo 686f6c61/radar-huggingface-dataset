@@ -2,105 +2,111 @@
 
 ## Resumen
 
-ZoeDepth es un modelo de estimación de profundidad monocular (mono-depth) presentado por Bhat et al. en 2023 (arXiv 2302.12288). Su objetivo es obtener mapas de profundidad métrica —es decir, en metros— a partir de una única imagen RGB, resolviendo el problema clásico de la ambigüedad de escala que afecta a los modelos de profundidad relativa. La propuesta combina un backbone MiDaS v3.1 BEiT-L/16, preentrenado para profundidad relativa sobre 12 conjuntos de datos, con cabeceras de "metric bins" específicas por dominio (interiores NYU, exteriores KITTI) y un enrutador de dominio aprendido (variante ZoeD_M12_NK).
+ZoeDepth (Bhat et al., 2023) es un modelo de estimacion de profundidad monocular metrica que combina un backbone MiDaS v3.1 BEiT-L/16, preentrenado para profundidad relativa, con cabeceras de "bins" metricos para dominios concretos (interior NYU y exterior KITTI) seleccionadas mediante un enrutador de dominio aprendido (variante ZoeD_M12_NK). El modelo recibe una unica imagen RGB y devuelve un mapa de profundidad o de profundidad inversa; en la variante NK, los valores de salida estan en metros.
 
-Este repositorio concreto, `fastforks/zoedepth`, no aloja pesos: es una model card de integración para la librería fastforks, que descarga los pesos originales de los autores y los verifica mediante SHA-256. La relevancia actual reside en que fastforks ofrece backends `portable` y `kernels` con aceleración CUDA, además de soporte para `torch.compile` y TensorRT, lo que reduce la latencia de inferencia de forma notable frente al código original en fp32.
+La ficha corresponde al repositorio `fastforks/zoedepth`, que no aloja pesos: es una tarjeta de modelo que define como descargar los pesos originales de los autores (ZoeD_M12_NK.pt) y verificarlos con SHA-256. El repositorio documenta dos backends de ejecucion (`portable` y `kernels`) y mediciones de latencia y memoria en una RTX 5060 Ti de 16 GB, con aceleraciones de hasta 8,4x frente al codigo original en fp32.
 
-El modelo está pensado para tareas de visión por computador que requieren profundidad métrica densa por píxel: reconstrucción 3D, robótica, realidad aumentada o análisis de escenas. Su licencia es MIT para el código, con una licencia de pesos no declarada explícitamente por los autores.
+Su relevancia actual radica en que permite estimar profundidad metrica con una sola camara RGB en interior y exterior, con un coste de computo moderado (32 ms por imagen a 994x1482 con el backend `kernels`), lo que lo hace util para pipelines de vision en robotica, conduccion o reconstruccion 3D donde no se dispone de sensores de profundidad dedicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (BEiT-L/16 como backbone MiDaS v3.1) con cabeceras de metric bins y enrutador de dominio |
+| Arquitectura | Transformer (BEiT-L/16 de MiDaS v3.1) con cabeceras de bins metricos y enrutador de dominio aprendido |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, una imagen por inferencia) |
-| Tipos de cuantizacion | fp32 (original), fp16 (portable y kernels); no se documentan otras |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | Código MIT; pesos sin licencia separada declarada por los autores (`see-model-card`) |
-| Formato de pesos | `.pt` (PyTorch); descarga desde los releases del repositorio original |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision); entrada de cualquier H x W >= 8, redimensionada o con padding interno |
+| Tipos de cuantizacion | fp16 (portable, kernels); fp32 en el codigo original; TensorRT fp16 documentado |
+| Idiomas soportados | no disponible (modelo de vision, sin capacidades linguisticas) |
+| Licencia | Codigo MIT; pesos sin licencia declarada por los autores ("see-model-card"); uso comercial indicado como permitido en la variante `zoedepth-nk@1` |
+| Formato de pesos | `.pt` (PyTorch), descargado desde los releases del repositorio original; no alojado en este repositorio |
 
 ## Arquitectura y entrenamiento
 
-ZoeDepth emplea un backbone BEiT-L/16 heredado de MiDaS v3.1, preentrenado para estimación de profundidad relativa sobre 12 conjuntos de datos. Sobre ese backbone se añaden cabeceras de "metric bins" que discretizan la profundidad en intervalos y permiten producir salidas métricas. La variante ZoeD_M12_NK incorpora un enrutador de dominio aprendido que selecciona dinámicamente la cabecera adecuada (interiores tipo NYU o exteriores tipo KITTI) según la imagen de entrada, sin necesidad de indicar el dominio de forma explícita.
+ZoeDepth parte de un backbone MiDaS v3.1 BEiT-L/16 preentrenado para profundidad relativa sobre 12 conjuntos de datos, al que se anaden cabeceras de bins metricos especificas de dominio (NYU Depth V2 para interior y KITTI para exterior) y un enrutador de dominio aprendido que decide que cabecera aplicar a cada imagen. La variante documentada, ZoeD_M12_NK, es la que combina ambas cabeceras.
 
-El entrenamiento combina una fase de preentrenamiento relativo (MiDaS v3.1) con un ajuste fino métrico sobre NYU Depth V2 y KITTI. Los datos de entrenamiento documentados incluyen NYU Depth V2, KITTI stereo/optical flow 2012 y 2015, MegaDepth (colecciones fotográficas de Internet con profundidad SfM/MVS) y TartanAir. No se documenta el uso de RLHF ni DPO, algo esperable en un modelo de visión. La innovación principal es el enrutamiento de dominio y la formulación de metric bins, que evitan la ambigüedad de escala de los modelos relativos.
+El ajuste fino metrico se realizo sobre NYU Depth V2 y KITTI. Los datos de entrenamiento citados incluyen NYU Depth V2, KITTI stereo / optical flow 2012 y 2015, MegaDepth (colecciones de fotos de Internet con profundidad SfM/MVS) y TartanAir. El modelo no tiene componentes linguisticos ni de generacion de texto; el proceso de entrenamiento es puramente supervisado sobre profundidad, sin RLHF ni DPO. No se ha detallado en la informacion disponible el numero de tokens ni de imagenes de entrenamiento.
 
 ## Capacidades
 
-- Estimación de profundidad métrica monocular a partir de una sola imagen RGB, con salida en metros.
-- Enrutamiento automático de dominio (interior/exterior) mediante un router aprendido.
-- Salida de mapa de profundidad o profundidad inversa, con campo `kind` que indica si la escala es métrica o relativa.
-- Entrada de cualquier resolución H x W >= 8, con redimensionado o padding interno.
-- Backends `portable` (fp16) y `kernels` (CUDA optimizado), con soporte de `torch.compile` y TensorRT.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente visual.
+- Estimacion de profundidad monocular metrica en metros (variante NK, con enrutador interior/exterior).
+- Salida de mapa de profundidad o de profundidad inversa a partir de una unica imagen RGB.
+- Procesamiento de imagenes de resolucion arbitraria (H x W >= 8), con redimensionado interno; probado hasta 3000x4000.
+- Ejecucion mediante dos backends: `portable` (PyTorch) y `kernels`, con kernels optimizados.
+- Compatibilidad con `torch.compile` y TensorRT (fp16) para acelerar la inferencia.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es exclusivamente un modelo de vision.
+- No requiere parametros de intrinsicos (`intrinsics=K`): a diferencia de otros modelos metricos, `zoedepth-nk` no los toma.
 
 ## Casos de uso
 
-- Reconstrucción 3D de escenas: a partir de una imagen y su mapa de profundidad métrica se pueden generar nubes de puntos o mallas para modelado arquitectónico o gemelos digitales.
-- Robótica móvil y navegación: la profundidad métrica permite estimar distancias reales a obstáculos con una sola cámara RGB, reduciendo coste frente a soluciones estéreo o LiDAR.
-- Realidad aumentada: inserción de objetos virtuales con oclusión coherente gracias a la profundidad por píxel en metros.
-- Análisis de imágenes médicas o industriales: medición de distancias en escenas controladas donde se conoce el dominio (interior/exterior) y el router selecciona la cabecera adecuada.
-- Automoción y ADAS: estimación de profundidad en imágenes de carretera (dominio KITTI) para detección de distancias a vehículos y peatones.
-- Procesamiento por lotes de imágenes de alta resolución: el modelo acepta hasta 3000x4000 píxeles (probado en RTX 5060 Ti 16 GB con 2,4 GiB de pico), adecuado para pipelines de fotogrametría.
-- Integración en producción con TensorRT: latencias de ~73 ms a 994x1482 permiten despliegues en tiempo casi real en GPUs consumer.
+- Robotica movil interior: el modelo estima distancias metricas en metros con su cabecera NYU, lo que permite a un robot evitar obstaculos y planificar trayectorias con una camara RGB de bajo coste.
+- Conduccion y ADAS exterior: la cabecera KITTI produce profundidad metrica de escenas de carretera, util para deteccion de obstaculos o estimacion de distancias a vehiculos sin LiDAR.
+- Reconstruccion 3D a partir de fotos: la salida de profundidad se puede integrar con nubes de puntos o mallas para generar modelos 3D de escenas con una sola imagen por vista.
+- Realce de fotografia y video: la profundidad estimada permite aplicar desenfoque selectivo o efectos de bokeh post-proceso en tiempo casi real (32 ms por imagen a 994x1482 con `kernels`).
+- Navegacion de drones y vehiculos no tripulados: al ser un modelo ligero y ejecutable en GPU de consumidor, encaja en plataformas con presupuesto energetico y de computo limitado.
+- Inspeccion de interiores y arquitectura: la profundidad metrica en metros facilita mediciones aproximadas de estancias y objetos en inventarios o gemelos digitales de edificios.
+- Preprocesado para otros modelos de vision: el mapa de profundidad generado puede alimentar tareas como segmentacion con conciencia de profundidad o generacion condicionada por geometria.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona datos de velocidad y memoria, no de precisión numérica comparativa. Se reproducen a continuación las métricas de rendimiento disponibles (RTX 5060 Ti 16 GB, sm_120):
+No se han publicado resultados de benchmarks de precision (por ejemplo, RMSE o delta thresholds) en la informacion disponible; la model card menciona una seccion de "Accuracy" sobre conjuntos publicos, pero los valores no aparecen en los datos proporcionados.
 
-| Modelo | Entrada | Tiempo original fp32 | Portable | Kernels | Aceleración kernels vs original |
-|---|---|---|---|---|---|
-| `zoedepth-nk` | 994x1482 (Middlebury 2014 half) | 408 ms | 271 ms | 124 ms | 3,1x |
-| `zoedepth-nk` | 994x1482 (sintética) | – | 124 ms | – | – |
+Las mediciones disponibles son de latencia y memoria de inferencia en una RTX 5060 Ti 16 GB (sm_120):
 
-| Modelo | Modo | 480x640 | 720x1280 | 1080x1920 | 12 MP 3000x4000 |
-|---|---|---|---|---|---|
-| `zoedepth-nk` | portable | 107,5 ms / 1857 / 1966 MiB | 147,2 ms / 2046 / 2184 MiB | 147,6 ms / 2107 / 2220 MiB | 113,0 ms / 2451 / 2658 MiB |
-| `zoedepth-nk` | kernels | 74,9 ms / 1548 / 1802 MiB | 105,6 ms / 1847 / 2138 MiB | 106,2 ms / 1907 / 2230 MiB | 80,3 ms / 2142 / 2486 MiB |
+| Entrada | Backend | Tiempo (ms) | Memoria pico asignada / reservada (MiB) |
+|---|---|---|---|
+| 994x1482 (Middlebury 2014 half) | original fp32 | 408 | 2040 / 2146 |
+| 994x1482 | portable | 124 | 2037 / 2124 |
+| 994x1482 | kernels | 32,2 | 1330 / 1502 |
+| 994x1482 | torch.compile | 71,7 | 1813 / 1880 |
+| 994x1482 | TensorRT fp16 | 73,3 | 2246 / 2306 (engine + torch) |
+| 480x640 | portable | 107,5 | 1857 / 1966 |
+| 720x1280 | portable | 147,2 | 2046 / 2184 |
+| 1080x1920 | portable | 147,6 | 2107 / 2220 |
+| 12 MP 3000x4000 | portable | 113,0 | 2451 / 2658 |
+| 480x640 | kernels | 74,9 | 1548 / 1802 |
+| 720x1280 | kernels | 105,6 | 1847 / 2138 |
+| 1080x1920 | kernels | 106,2 | 1907 / 2230 |
+| 12 MP 3000x4000 | kernels | 80,3 | 2142 / 2486 |
 
-Celdas fijas: tiempo (ms) / memoria pico asignada / reservada (MiB). No se han publicado resultados de benchmarks de precisión (AbsRel, RMSE, delta) en la información disponible.
+Tiempos de carga y primera llamada: carga de 8,35 s en el original, 0,40 s en portable y 0,65 s en kernels; primera llamada de 1,53 s en original, 0,52 s en portable y 0,18 s en kernels (entrada 518x770). El tiempo de compilacion de `torch.compile` es de 93,8 s y la construccion de ONNX + engine de TensorRT de 138 s.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~1,5-2,5 GiB de memoria pico según resolución y backend (fp16). En 12 MP con kernels: 2142 MiB asignados / 2486 MiB reservados.
-- GPU recomendadas: RTX 5060 Ti 16 GB (probada), A100, H100, RTX 4090; cualquier GPU con soporte CUDA y al menos 4 GB de VRAM.
-- Cabe en GPU consumer: sí, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, etc.
-- Opciones de despliegue: fastforks (backends `portable` y `kernels`), PyTorch nativo, `torch.compile`, TensorRT (fp16).
-- Latencia: 74,9 ms a 480x640 con kernels; 124 ms a 994x1482; 80,3 ms a 12 MP con kernels. Carga del modelo: 0,33 s (kernels), 0,46 s (portable), 8,35 s (original).
-- Throughput: no disponible de forma explícita; se puede estimar a partir de las latencias por imagen.
+- VRAM estimada: entre 1,5 y 2,7 GiB de memoria asignada segun resolucion y backend; probado con un pico de 2,4 GiB asignados (2,6 GiB reservados) a 3000x4000 en fp16.
+- GPU recomendadas: NVIDIA con soporte CUDA; las mediciones se realizaron en una RTX 5060 Ti de 16 GB (sm_120). El modelo cabe holgadamente en GPU de consumidor de 8 GB o superiores.
+- Cabida en GPU de consumidor: si; con 2-3 GiB de pico de memoria cabe en tarjetas de 4-8 GB, como RTX 3050, RTX 4060 o RTX 3060.
+- Opciones de despliegue: PyTorch (backend `portable`), backend `kernels` de fastforks, `torch.compile` y TensorRT fp16. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo de vision de este tipo).
+- Latencia y throughput estimados: 32,2 ms por imagen a 994x1482 con `kernels` en la RTX 5060 Ti, lo que equivale a mas de 30 imagenes por segundo; 124 ms con `portable`. El tiempo depende de la relacion de aspecto, no de los pixeles de entrada, por el redimensionado interno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto/entrada | Profundidad métrica | Licencia | Disponibilidad |
+| Modelo | Tipo de profundidad | Intrinsicos | Licencia | Disponibilidad | Rendimiento/latencia |
 |---|---|---|---|---|---|
-| ZoeDepth (ZoeD_M12_NK) | no disponible (BEiT-L/16) | Cualquier H x W >= 8 | Sí, con router de dominio | Código MIT; pesos sin licencia declarada | Pesos en releases de GitHub |
-| MiDaS v3.1 | no disponible | Cualquier resolución | No (relativa) | MIT | Pesos públicos |
-| Depth Anything (mencionado en la card) | no disponible | Cualquier resolución | Depende de variante | no disponible | Hugging Face |
-| Metric3D (mencionado en la card) | no disponible | Requiere intrínsecos | Sí (requiere K) | no disponible | Hugging Face |
-
-La información proporcionada no incluye datos cuantitativos de precisión para establecer una comparación de rendimiento frente a estos modelos.
+| ZoeDepth (zoedepth-nk) | Metrica (enrutador interior/exterior) | No requiere | Codigo MIT; pesos sin licencia declarada | Pesos en GitHub de los autores; tarjeta en Hugging Face (fastforks) | 32,2 ms a 994x1482 con kernels en RTX 5060 Ti |
+| Metric3D v2 ViT-Large (metric3d-vit-large) | Metrica | Requiere `intrinsics=K` | no disponible | Referenciado en la misma tarjeta fastforks | no disponible |
+| Depth Anything 3 metric-large (da3metric-large) | Metrica | Requiere `intrinsics=K` (sin el, asume focal de 300 px) | no disponible | Referenciado en la misma tarjeta fastforks | no disponible |
+| UniDepth v2 ViT-L/14 (unidepth-v2-vitl14) | Metrica | Estima la camara sola | no disponible | Referenciado en la misma tarjeta fastforks | no disponible |
 
 ## Limitaciones y advertencias
 
-- El repositorio no aloja pesos: depende de la descarga desde los releases de GitHub de los autores y de la verificación SHA-256; si esos enlaces cambian, la integración puede romperse.
-- La licencia de los pesos no está declarada explícitamente por los autores; la card asume MIT a partir del código, lo que supone un riesgo legal para uso comercial.
-- Es un modelo de visión: no procesa texto, no soporta tool calling ni agentes, y no tiene capacidades multilingües.
-- La precisión métrica depende del dominio: el router selecciona entre cabeceras NYU (interior) y KITTI (exterior); dominios no representados pueden degradar la escala.
-- Riesgo de alucinación de profundidad en regiones con poca textura, superficies reflectantes o transparentes, habitual en modelos monoculares.
-- Sesgos potenciales derivados de los datasets de entrenamiento (NYU, KITTI, MegaDepth, TartanAir), con sobrerrepresentación de escenas urbanas y de interiores.
-- El tiempo de inferencia depende de la relación de aspecto, no solo del número de píxeles, por el redimensionado interno a su resolución de trabajo.
-- TensorRT requiere un proceso de preparación de ~138 s (ONNX + engine) y aumenta el pico de memoria a ~2246 MiB.
+- Este repositorio no contiene pesos: solo la tarjeta y el procedimiento de descarga y verificacion SHA-256. Es necesario descargar ZoeD_M12_NK.pt desde el repositorio GitHub de los autores.
+- La licencia de los pesos no esta declarada explicitamente por los autores; la tarjeta asume MIT a partir de la licencia del codigo. Conviene revisar los terminos antes de cualquier uso comercial.
+- El enrutador de dominio esta entrenado para interior (NYU) y exterior (KITTI); escenas fuera de esos dominios pueden degradar la precision metrica.
+- El modelo no estima intrinsicos de camara; la escala metrica depende de la calibracion implicita en los datos de entrenamiento.
+- No tiene capacidades de texto, razonamiento ni agentes; no es apto para tareas linguisticas.
+- El tiempo de compilacion de `torch.compile` (93,8 s) y de TensorRT (138 s) es alto en la primera ejecucion, relevante en entornos con despliegue frecuente de contenedores.
+- La memoria pico de TensorRT (2246 MiB engine + torch) es mayor que la de `kernels` (1330 MiB), a tener en cuenta en GPU con poca VRAM.
+- No se han documentado sesgos ni tasas de alucinacion/error especificas; al ser un modelo de vision, el riesgo se traduce en errores de profundidad, no en texto inventado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/fastforks/zoedepth
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels fastforks: https://huggingface.co/fastforks/kernels
-- Código original ZoeDepth: https://github.com/isl-org/ZoeDepth (commit d87f17b)
+- Codigo de fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend: https://huggingface.co/fastforks/kernel-libs
+- Codigo original de ZoeDepth: https://github.com/isl-org/ZoeDepth (commit d87f17b)
+- Pesos originales: https://github.com/isl-org/ZoeDepth/releases/download/v1.0/ZoeD_M12_NK.pt
 - Licencia original: https://github.com/isl-org/ZoeDepth/blob/d87f17b2f5fdcb174cf4fb115491f4a6c60de152/LICENSE
-- Pesos ZoeD_M12_NK.pt: https://github.com/isl-org/ZoeDepth/releases/download/v1.0/ZoeD_M12_NK.pt
-- Paper ZoeDepth: arXiv 2302.12288
-- Benchmarks fastforks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- card.toml con hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/zoedepth/card.toml
+- Definicion de variantes (card.toml): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/depth/models/zoedepth/card.toml
+- Benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Paper ZoeDepth: https://arxiv.org/abs/2302.12288

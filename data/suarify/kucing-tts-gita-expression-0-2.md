@@ -1,78 +1,74 @@
 # Suarify/kucing-tts-gita-expression-0.2
 
 ## Resumen
+Kucing TTS: Gita Expression 0.2 es un modelo de texto a voz (text-to-speech) en malayo desarrollado por Suarify, distribuido como un único fichero ONNX cuantizado de 8,46 MB. Su rasgo diferencial es el control de estilo y expresión mediante etiquetas de texto: etiquetas de estilo (`[sedih]`, `[gembira]`, `[marah]`, `[takut]`, `[terkejut]`, `[tenang]`, `[keliru]`/`[bingung]`, `[kecewa]`, `[penat]`) que modifican tono, volumen y velocidad del habla antes del vocoder mediante multiplicadores fijos, y etiquetas de evento (`[ketawa]`, `[hela]`, `[nangis]`, `[tercungap]`) que insertan clips cortos con la voz de Gita.
 
-Kucing TTS: Gita Expression 0.2 es un modelo de sintesis de voz (text-to-speech) en malayo desarrollado por Suarify, distribuido en formato ONNX con un tamano de 8,46 MB (8.462.021 bytes). El modelo implementa la arquitectura StyleTTS 2, segun la etiqueta `style_text_to_speech_2` del repositorio, y anade etiquetas de expresion en malayo que modifican tono, volumen y velocidad de habla antes del vocoder mediante multiplicadores fijos, junto con etiquetas de evento que insertan clips cortos con la voz de Gita.
+La versión 0.2 no cambia los pesos respecto a 0.1: introduce un grafo compatible con WebGPU para facilitar la inferencia en navegador. Está publicado bajo licencia Apache-2.0 y su uso previsto es la síntesis de voz en malayo con matices expresivos controlables desde el propio texto de entrada, algo poco habitual en modelos de este tamaño.
 
-La version 0.2 introduce un grafo seguro para WebGPU manteniendo los pesos sin cambios respecto a la version 0.1. Su relevancia radica en que ofrece TTS expresivo en malayo con un modelo extremadamente ligero (menos de 9 MB), lo que facilita su despliegue en navegador, dispositivos de borde o entornos con recursos muy limitados. La licencia es Apache-2.0 y el modelo es independiente de Suarify.
+No se han publicado datos sobre arquitectura interna, número de parámetros, longitud de contexto ni corpus de entrenamiento en la información disponible, por lo que la evaluación debe apoyarse en el tamaño del artefacto ONNX y en el comportamiento descrito por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | StyleTTS 2 (text-to-speech, segun etiqueta `style_text_to_speech_2`) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX cuantizado (`model_quantized.onnx`) |
-| Idiomas soportados | malayo (`ms`) |
+| Tipos de cuantizacion | ONNX cuantizado (`onnx/model_quantized.onnx`) |
+| Idiomas soportados | malayo (ms) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (8.462.021 bytes, 8,46 MB) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
+La información proporcionada no detalla la arquitectura del modelo (tipo de red, componentes del pipeline texto-a-espectrograma o vocoder). La model card sí indica que las etiquetas de estilo actúan antes del vocoder mediante multiplicadores fijos de pitch, loudness y velocidad, lo que implica un pipeline con una etapa de vocoder separada o al menos diferenciada, aunque no se especifica su diseño.
 
-El modelo sigue la familia StyleTTS 2, un sistema de sintesis de voz que separa la generacion de caracteristicas acusticas del vocoder y permite control estilistico mediante etiquetas. En esta variante, las etiquetas de estilo (`[sedih]`, `[gembira]`, `[marah]`, `[takut]`, `[terkejut]`, `[tenang]`, `[keliru]`/`[bingung]`, `[kecewa]`, `[penat]`) aplican multiplicadores fijos de tono, volumen y velocidad antes del vocoder; no se trata de emociones actuadas de forma generativa, sino de ajustes deterministas. Las etiquetas de evento (`[ketawa]`, `[hela]`, `[nangis]`, `[tercungap]`) insertan clips cortos grabados o generados con la voz de Gita.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La version 0.2 unicamente modifica el grafo para hacerlo compatible con WebGPU, sin cambios en los pesos respecto a 0.1. El modelo se carga mediante la libreria `kucing` y se invoca pasando texto con etiquetas entre corchetes.
+Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. El autor declara que no se ha publicado ninguna métrica de CER ni puntuación de escucha subjetiva para las variantes con expresión. La revisión 0.2 mantiene los pesos de 0.1 y solo cambia el grafo para que sea seguro en WebGPU.
 
 ## Capacidades
-
-- Sintesis de voz (text-to-speech) en malayo a partir de texto plano.
-- Control expresivo mediante etiquetas de estilo que ajustan tono, volumen y velocidad: `[sedih]`, `[gembira]`, `[marah]`, `[takut]`, `[terkejut]`, `[tenang]`, `[keliru]`/`[bingung]`, `[kecewa]`, `[penat]`.
-- Insercion de eventos sonoros con la voz del modelo: `[ketawa]`, `[hela]`, `[nangis]`, `[tercungap]`.
-- Ejecucion en ONNX, con grafo compatible con WebGPU en la version 0.2.
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio de entrada ni modo de razonamiento.
+- Síntesis de voz en malayo a partir de texto plano.
+- Control de expresión mediante etiquetas de estilo: `[sedih]`, `[gembira]`, `[marah]`, `[takut]`, `[terkejut]`, `[tenang]`, `[keliru]`/`[bingung]`, `[kecewa]` y `[penat]`.
+- Inserción de eventos vocales con la voz de Gita: `[ketawa]`, `[hela]`, `[nangis]` y `[tercungap]`.
+- Inferencia mediante la librería `kucing` en Python (`from kucing import Kucing`).
+- Grafo ONNX compatible con WebGPU, orientado a despliegue en navegador.
+- No consta soporte de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso; es un modelo exclusivamente de texto a voz.
 
 ## Casos de uso
-
-- Audiolibros y narracion en malayo: el modelo permite insertar etiquetas de estilo para modular la entonacion en pasajes concretos y etiquetas de evento para interjecciones, con un peso de 8,46 MB que facilita el procesado por lotes en servidor.
-- Asistentes de voz en el navegador: al ser ONNX con grafo compatible con WebGPU, puede ejecutarse en cliente sin enviar texto a servidores externos, reduciendo latencia y coste de infraestructura.
-- Aplicaciones moviles y de borde: el tamano inferior a 9 MB permite incrustar el modelo en apps Android o iOS para lectura de notificaciones, mensajes o contenido dinamico en malayo.
-- Prototipado de interfaces conversacionales: desarrolladores que necesitan voz sintetica en malayo para pruebas de UX pueden integrar el modelo via la libreria `kucing` en pocas lineas de codigo.
-- Generacion de avisos y locuciones dinamicas: sistemas de megafonia, transporte publico o alertas que requieren vocalizar mensajes variables con un tono neutro (`[tenang]`) o urgente (`[marah]`, `[terkejut]`).
-- Contenido educativo y accesibilidad: lectura en voz alta de materiales didacticos en malayo con marcas expresivas para enfatizar ejemplos o dialogos.
+- Atención al cliente en malayo: el modelo permite generar respuestas habladas con tono calmado (`[tenang]`) o empático (`[sedih]`) en flujos automatizados de voz, ajustando la expresión desde el propio texto de salida.
+- Audiolibros y narración: uso de etiquetas de estilo por turno de diálogo para diferenciar estados emocionales de personajes sin necesidad de modelos separados por emoción.
+- Contenido para redes sociales y vídeo corto: generación de voces con risas (`[ketawa]`) o suspiros (`[hela]`) integrados mediante etiquetas de evento, útiles para doblaje ligero en malayo.
+- Sistemas de megafonía y avisos automáticos: síntesis en tiempo casi real con un fichero de 8,46 MB desplegable en dispositivos con recursos limitados.
+- Aplicaciones web en navegador: gracias al grafo WebGPU-safe de la versión 0.2 y al formato ONNX, puede ejecutarse en cliente para lectura de texto en voz alta sin enviar datos a servidor.
+- Prototipado de asistentes conversacionales en malayo: integración en pipelines de TTS para pruebas de usabilidad con variedad expresiva antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se ha publicado ninguna puntuacion CER ni valoracion de escucha para las variantes de expresion.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que no existe CER ni puntuación de escucha publicada para las variantes con expresión.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: inferior a 1 GB; el archivo ONNX cuantizado ocupa 8,46 MB, por lo que el modelo cabe en cualquier GPU consumer y en CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en cualquier GPU integrada o discreta con soporte ONNX Runtime. En navegador, requiere WebGPU.
-- Cabe en GPU consumer: si, en cualquier modelo (incluidas GPU integradas).
-- Opciones de despliegue: ONNX Runtime (Python, C++, JS/Web), libreria `kucing`, y cualquier runtime compatible con ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos TTS ONNX.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el artefacto ONNX pesa 8,46 MB, lo que sugiere un modelo de tamaño muy reducido apto para CPU y GPU de gama baja.
+- GPU recomendadas: no disponibles en la documentación; por tamaño del fichero, cualquier GPU moderna debería ser suficiente.
+- Compatibilidad con GPU de consumo: previsiblemente sí, dado el tamaño del ONNX, aunque no hay confirmación explícita del autor.
+- Opciones de despliegue: runtime ONNX (incluido ONNX Runtime Web con WebGPU) y la librería `kucing` en Python; no consta soporte documentado de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia cualitativa de la categoria TTS ligero multilingue:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kucing TTS Gita Expression 0.2 | no disponible (8,46 MB en ONNX) | no disponible | Apache-2.0 | ONNX | Malayo, etiquetas de estilo y evento |
-| Alternativas TTS ligeras | no disponible | no disponible | no disponible | no disponible | No se han proporcionado datos comparativos |
+| Kucing TTS: Gita Expression 0.2 | TTS malayo con etiquetas de estilo | no disponible (ONNX 8,46 MB) | no disponible | Apache-2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información sobre modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
-
-- El modelo solo soporta malayo (`ms`); no se ha verificado soporte para otros idiomas.
-- Las etiquetas de estilo aplican multiplicadores fijos de tono, volumen y velocidad, no emociones generativas; el resultado puede sonar mecanico en comparacion con TTS expresivo neuronal.
-- No se han publicado puntuaciones CER ni evaluaciones de escucha para las variantes de expresion, por lo que la calidad percibida no esta cuantificada.
-- Al ser voz sintetica, la model card solicita indicar explicitamente que el audio es generado cuando se utilice.
-- Licencia Apache-2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar las obligaciones de aviso de licencia.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion (en TTS, pronunciacion incorrecta o artefactos) ni limitaciones de longitud de texto de entrada.
-- La version 0.2 solo cambia el grafo para WebGPU; los pesos son identicos a 0.1, por lo que no hay mejoras de calidad respecto a la version anterior.
+- No hay métricas objetivas ni subjetivas publicadas (CER, MOS u otras) para las variantes con expresión, por lo que la calidad percibida no está verificada de forma independiente.
+- Las etiquetas de estilo aplican multiplicadores fijos de pitch, volumen y velocidad antes del vocoder; el autor aclara que no son emociones actuadas, lo que limita el realismo expresivo.
+- El modelo solo cubre malayo (ms); no consta soporte multilingüe.
+- Riesgo de alucinación o artefactos de pronunciación: no evaluado en la documentación disponible.
+- Sesgos de voz y pronunciación: no documentados.
+- Licencia Apache-2.0 permite uso comercial, pero el autor exige declarar que la voz es sintética cuando se utilice y descarta cualquier garantía (modelo y salidas se ofrecen AS IS).
+- El repositorio aparece con tamaño de 0,0 GB en Hugging Face pese a declarar un ONNX de 8,46 MB; conviene verificar la integridad de los ficheros antes de desplegar.
+- No consta soporte de tool calling ni de funcionalidades fuera de la síntesis de voz.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Suarify/kucing-tts-gita-expression-0.2

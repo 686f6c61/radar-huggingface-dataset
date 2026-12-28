@@ -30,8 +30,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "infersome/qwen_image_2.1_custom_blocks",
+  "renamed_at": "2026-12-28T08:47:49.536Z",
   "benchmarks": [],
   "sources": []
 }

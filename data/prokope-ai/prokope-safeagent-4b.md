@@ -2,88 +2,91 @@
 
 ## Resumen
 
-ProKope-SafeAgent-4B es un modelo de clasificacion de texto y extraccion de caracteristicas desarrollado por ProKope-AI, afinado a partir de Qwen/Qwen3-4B. Su proposito es actuar como guardrail o "decision model" para agentes: evalua si una accion, llamada a herramienta o paso intermedio propuesto por un agente es segura antes de ejecutarla. Se enmarca en la categoria que el autor denomina "system-one" y "safeagents", orientada a la supervision de tool-call safety en pipelines agenticos.
+ProKope-SafeAgent-4B es un modelo de clasificacion de texto y extraccion de caracteristicas desarrollado por ProKope-AI, disenado como guardrail para agentes: evalua la seguridad de llamadas a herramientas (tool-call safety) y decide si una accion propuesta por un agente debe permitirse o bloquearse. Deriva de Qwen/Qwen3-4B mediante fine-tuning y se distribuye con arquitectura custom (`prokope_safeagent`) y pipeline `text-classification`.
 
-El modelo tiene 4.027.737.097 parametros (aproximadamente 4B) y se distribuye en formato safetensors con codigo personalizado (`prokope_safeagent`), libreria transformers y pipeline `text-classification`. La licencia es Apache 2.0 y el acceso esta restringido (gated): requiere aceptar las condiciones en Hugging Face. El repositorio ocupa 8,1 GB y esta etiquetado unicamente para ingles.
+El modelo sigue el paradigma de "system-one" (razonamiento rapido, no deliberativo), orientado a decisiones binarias o de clasificacion de baja latencia dentro de bucles de agentes autonomos. Su proposito es actuar como capa de control en entornos donde un agente ejecuta comandos o invoca herramientas potencialmente peligrosas, y los datos de evaluacion declarados en la model card hacen referencia a benchmarks de tareas terminales de horizonte largo (`ia03/terminal-bench` e `IntelligenceLab/Long-Horizon-Terminal-Bench`).
 
-Su relevancia actual radica en la proliferacion de agentes autonomos que ejecutan comandos en terminal, llaman a APIs y encadenan pasos multi-turno: un modelo ligero de ~4B dedicado a decidir si un paso es seguro permite insertar una capa de control de bajo coste en produccion sin depender de un LLM grande para cada verificacion.
+Con 4.027.737.097 parametros y un repositorio de 8,1 GB en safetensors, es relevante por su enfoque especializado: no compite en generacion generalista sino en seguridad de agentes. El acceso esta restringido (gated) y la licencia es propietaria (`prokope-proprietary`), lo que condiciona su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivada de Qwen3-4B (arquitectura Qwen3, con codigo personalizado `prokope_safeagent`) |
-| Parametros totales | 4.027.737.097 (aproximadamente 4B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; no se listan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Pipeline | text-classification |
-| Modelo base | Qwen/Qwen3-4B |
-| Acceso | Restringido (gated) |
-| Tamano del repositorio | 8,1 GB |
+| Arquitectura | Transformer derivado de Qwen/Qwen3-4B con implementacion custom (`prokope_safeagent`) |
+| Parametros totales | 4.027.737.097 |
+| Parametros activos | no disponible (no se declara que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | prokope-proprietary (licencia `other` en el Hub, acceso restringido) |
+| Formato de pesos | safetensors (libreria `transformers`, requiere `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B, un transformer denso de aproximadamente 4.000 millones de parametros, y se presenta como un afinado (finetune) del mismo. La model card lo etiqueta con `prokope_safeagent` y `custom_code`, lo que implica que la inferencia requiere codigo propio del autor cargado con `trust_remote_code` en transformers. El pipeline declarado es `text-classification`, coherente con su funcion de decision binaria o categorica sobre seguridad de acciones; tambien aparece `feature-extraction` entre las tareas.
+El modelo parte del checkpoint Qwen/Qwen3-4B (familia Qwen3, transformer denso de aproximadamente 4.000 millones de parametros) y se somete a fine-tuning supervisado por ProKope-AI para convertirlo en un clasificador de decisiones de seguridad. La model card declara la arquitectura `prokope_safeagent` y exige `trust_remote_code` o codigo custom para cargar el modelo, lo que implica una cabecera de clasificacion y logica de preprocesado propias sobre el backbone Qwen3. La pipeline declarada es `text-classification` y los tags incluyen `feature-extraction` y `decision-model`, coherente con un uso como evaluador de acciones de agente.
 
-Los datasets referenciados en los metadatos son `ia03/terminal-bench` e `IntelligenceLab/Long-Horizon-Terminal-Bench`, ambos orientados a tareas de terminal y horizontes largos, lo que sugiere que el afinado se ha realizado sobre escenarios de agentes que operan en entornos de terminal. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF, DPO o similares. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF, DPO u otra fase de alineamiento. Los datasets referenciados en los metadatos (`ia03/terminal-bench` e `IntelligenceLab/Long-Horizon-Terminal-Bench`) apuntan a evaluacion en entornos de terminal de horizonte largo, pero no se detalla su uso como datos de entrenamiento frente a evaluacion.
 
 ## Capacidades
 
-- Clasificacion de texto orientada a seguridad de agentes: evalua si una accion o llamada a herramienta es segura.
-- Guardrail para tool-call safety: actua como filtro previo a la ejecucion de funciones o comandos.
-- Modelo de decision ("system-one"): emite una decision rapida sobre el paso propuesto por un agente.
-- Extraccion de caracteristicas (`feature-extraction`) para representaciones internas del texto de entrada.
-- Soporte de agentes y razonamiento multi-paso en la medida en que se use como verificador intermedio de cadenas de acciones.
+- Clasificacion de seguridad de llamadas a herramientas (tool-call safety) en agentes autonomos.
+- Funcion como guardrail (decision-model) para permitir o bloquear acciones propuestas por un agente.
+- Clasificacion de texto en ingles con salida orientada a decision.
+- Extraccion de caracteristicas (feature-extraction) como uso secundario declarado.
+- Enfoque "system-one": decisiones rapidas sin cadena de razonamiento deliberativa.
+- Modelo asociado a evaluacion en tareas de terminal (terminal-bench), aunque no se detalla el protocolo de evaluacion.
+- Soporte de tool calling nativo: no disponible; el modelo evalua tool calls, no se declara que las emita.
 - Capacidades multilingues: limitadas al ingles segun los metadatos.
-- No se documentan capacidades de vision, audio, generacion de codigo ni modo de razonamiento explicito (etiquetas think).
+- Vision, audio o modos think: no disponibles.
 
 ## Casos de uso
 
-- Supervision de agentes de terminal: antes de que un agente ejecute un comando shell, el modelo clasifica la accion como segura o insegura; su tamano de ~4B permite evaluar cada paso con baja latencia en entornos donde el agente base es un LLM mayor.
-- Guardrail en pipelines de tool calling: intercalado entre el planificador y el ejecutor de herramientas, filtra llamadas a APIs potencialmente peligrosas (borrado de datos, escritura en produccion, exfiltracion) antes de que se materialicen.
-- Control de acciones en agentes de larga duracion: los datasets de referencia (terminal-bench y Long-Horizon-Terminal-Bench) apuntan a tareas de horizonte largo, donde un verificador ligero evita que un error temprano se propague a lo largo de la cadena.
-- Filtrado de contenido en sistemas de atencion al cliente automatizada: clasifica respuestas o acciones propuestas por un bot antes de enviarlas, con la ventaja de que el modelo cabe en una GPU consumer.
-- Auditoria y registro de decisiones: al ser un clasificador, sus salidas son faciles de loguear y auditar, lo que facilita trazabilidad en entornos regulados.
-- Prototipado de capas de seguridad en investigacion sobre agentes: su licencia Apache 2.0 y su acceso via transformers permiten integrarlo en experimentos academicos sin restricciones de uso comercial.
-- Verificacion de pasos intermedios en pipelines de CI/CD con agentes que modifican codigo o infraestructura: el modelo decide si un cambio propuesto por el agente es aceptable antes de aplicarlo.
+- Guardrail en agentes de escritura en terminal: interponer el modelo antes de ejecutar comandos sobre el sistema de ficheros, bloqueando operaciones destructivas (`rm`, escrituras fuera de sandbox) antes de que el agente las lance.
+- Control de llamadas a APIs externas: validar cada tool call generada por un agente antes de enviarla, reduciendo el riesgo de exfiltracion de datos o invocaciones a endpoints no autorizados.
+- Pipeline de revision en CI/CD: ejecutar el clasificador sobre las acciones que un agente de codigo propone durante tareas automatizadas de reparacion o refactorizacion, como capa adicional a las politicas estaticas.
+- Supervisio de agentes de horizonte largo: en tareas multistep de terminal, clasificar cada decision intermedia y abortar la trayectoria cuando el riesgo supera un umbral configurable.
+- Filtro de entrada en aplicaciones de asistencia: analizar prompts o comandos en lenguaje natural antes de pasarlos al modelo generador, bloqueando categorias de riesgo definidas por la organizacion.
+- Auditoria y post-procesado: extraer caracteristicas y etiquetas de seguridad sobre un registro de acciones historicas de agentes para generar informes de cumplimiento y analisis de incidentes.
+- Seleccion de politicas en orquestadores multiagente: usar el modelo como arbitro que decide si se delega una accion a un subagente con permisos elevados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Los metadatos incluyen la etiqueta `eval-results`, pero no se proporcionan cifras concretas (MMLU, HumanEval, GSM8K ni metricas especificas de seguridad de agentes).
+No se han publicado resultados de benchmarks en la informacion disponible. Los metadatos referencian los datasets `ia03/terminal-bench` e `IntelligenceLab/Long-Horizon-Terminal-Bench` y el tag `eval-results`, pero no se incluyen cifras ni tablas comparativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en precision completa (fp16/bf16) alrededor de 8 GB para los pesos; en cuantizacion de 8 bits aproximadamente 4-5 GB; en 4 bits aproximadamente 2,5-3 GB (estimaciones basadas en el tamano de 4.027.737.097 parametros, no en datos oficiales del autor).
-- GPU recomendadas: A100, H100 o L40S para despliegue en servidor; RTX 4090, RTX 3090 o RTX A6000 para inferencia en una sola GPU.
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas en fp16 y en tarjetas de 4-6 GB con cuantizacion de 4-8 bits.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (requerido por el codigo personalizado `prokope_safeagent`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y al no publicarse pesos GGUF, llama.cpp y Ollama no son opciones directas sin conversion previa.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en fp16/bf16: aproximadamente 8-9 GB solo para pesos (4.027.737.097 parametros), mas overhead de activaciones y del codigo custom.
+- Cuantizacion en 8 bits: alrededor de 4-5 GB de VRAM; en 4 bits, aproximadamente 2-3 GB, aunque no se declaran cuantizaciones oficiales publicadas para este checkpoint.
+- GPU recomendadas: A100 u H100 para despliegue con concurrencia; L40S o A10G como alternativas de inferencia.
+- Consumer GPU: cabe en tarjetas de 12 GB o superiores (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090) en bf16 con margen, o en tarjetas de 8 GB si se cuantiza.
+- Opciones de despliegue: `transformers` con `trust_remote_code` es el minimo viable; vLLM y TGI son opciones si soportan arquitectura custom; no se declara soporte GGUF ni Ollama en los metadatos.
+- Latencia y throughput: no disponibles. Por su naturaleza de modelo "system-one" y 4B, se espera baja latencia en GPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Acceso |
+| Modelo | Parametros | Tarea | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ProKope-SafeAgent-4B | ~4B | No disponible | Clasificacion de seguridad de agentes / guardrail | Apache 2.0 | Restringido (gated) |
-| Qwen/Qwen3-4B (modelo base) | ~4B | No disponible en esta ficha | Generacion de texto general | Apache 2.0 | Abierto |
-| Clasificadores de seguridad tipo Llama Guard | No disponible en esta ficha | No disponible | Moderacion de contenido | No disponible | No disponible |
+| ProKope-SafeAgent-4B | 4,03B | Guardrail de tool calls / clasificacion de seguridad | no disponible | propietaria (gated) | Hub con acceso restringido |
+| Qwen/Qwen3-4B (base) | ~4B | Generacion de texto general | no disponible en esta ficha | Apache 2.0 (segun modelo base) | Publico en el Hub |
+| Modelos guardrail de clasificacion de texto (p. ej., clasificadores de seguridad 4B) | 1-8B | Clasificacion de seguridad generica | no disponible | variable | variable |
 
-El modelo base Qwen3-4B es la referencia natural: mismo tamano y licencia, pero orientado a generacion general en lugar de decision de seguridad. No se dispone de datos de rendimiento comparado con otros guardrails de la misma categoria.
+La comparativa se limita a la relacion directa con su modelo base, dado que no se dispone de datos de rendimiento del modelo ni de especificaciones verificadas de alternativas especializadas en seguridad de agentes dentro de la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al estar afinado solo en ingles, su comportamiento en otros idiomas no esta garantizado.
-- Riesgo de alucinacion: al ser un clasificador de decision, el riesgo se traslada a falsos negativos (acciones inseguras clasificadas como seguras), que no se cuantifican en la informacion disponible.
-- Limitaciones de contexto e idioma: solo ingles; la longitud de contexto no se documenta.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- Caveats para produccion: requiere `trust_remote_code` por el codigo personalizado `prokope_safeagent`, lo que implica revisar el codigo antes de desplegarlo; con 6 descargas y 1 like, el modelo tiene adopcion muy baja y no hay evidencia publica de validacion externa; no se publican cuantizaciones ni benchmarks, por lo que el rendimiento real en produccion debe medirse antes de adoptarlo.
+- Licencia propietaria (`prokope-proprietary`): el uso comercial exige revisar los terminos de ProKope-AI; la distribucion es gated y requiere aceptar condiciones.
+- Solo ingles: los metadatos declaran `en` como unico idioma; no hay garantia de comportamiento en castellano u otros idiomas.
+- Cobertura limitada de contexto: la longitud de contexto no esta publicada, lo que impide planificar tareas con historial largo sin pruebas previas.
+- Riesgo de falsos negativos: como clasificador de seguridad, un fallo de deteccion puede permitir acciones destructivas del agente; debe combinarse con sandboxing y permisos minimos.
+- Riesgo de falsos positivos: metricas desconocidas; un guardrail demasiado conservador puede bloquear trayectos validos en produccion.
+- Requiere codigo custom (`custom_code` y preprocesado propio): la portabilidad a frameworks de inferencia genericos (vLLM, TGI, llama.cpp) no esta garantizada.
+- Datos de entrenamiento no publicados: no se puede auditar el dataset ni evaluar sesgos de forma independiente.
+- No es un modelo generativo de uso general: los tags lo orientan a clasificacion y feature extraction; no debe asumirse capacidad de generacion o de emision de tool calls.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ProKope-AI/ProKope-SafeAgent-4B
+- Modelo en Hugging Face: https://huggingface.co/ProKope-AI/ProKope-SafeAgent-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Dataset terminal-bench: https://huggingface.co/datasets/ia03/terminal-bench
-- Dataset Long-Horizon-Terminal-Bench: https://huggingface.co/datasets/IntelligenceLab/Long-Horizon-Terminal-Bench
+- Dataset referenciado: https://huggingface.co/datasets/ia03/terminal-bench
+- Dataset referenciado: https://huggingface.co/datasets/IntelligenceLab/Long-Horizon-Terminal-Bench
+- Paper, repositorio y demo: no disponibles en la informacion proporcionada.

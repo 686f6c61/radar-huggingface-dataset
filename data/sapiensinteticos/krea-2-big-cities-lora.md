@@ -1,77 +1,93 @@
 # Sapiensinteticos/Krea-2-Big-Cities-LoRA
 
 ## Resumen
-Krea 2 Big Cities · Colossal Cityscapes es un LoRA (adaptador de bajo rango) para generación de imágenes por texto, desarrollado por Sapiensinteticos. Se aplica sobre el modelo base krea/Krea-2-Turbo y su función es muy concreta: transformar descripciones de ciudades en vistas de escala colosal, con arquitectura del tamaño de montañas, bruma apilada en profundidad, luz cálida y multitudes reducidas a grano. No es un modelo generalista, sino un estilo de composición que empuja la escala arquitectónica más allá de lo verosímil.
 
-El adaptador se distribuye en dos variantes de pesos: una para Krea 2 (218 MB) y otra compatible con Z-Image Turbo (162 MB), lo que permite reutilizar el mismo estilo en dos backends distintos. Se publica bajo la licencia propietaria sint-fyi-model-license y se ofrece también como servicio de pago por imagen a través de la API del autor y de un endpoint x402 para agentes.
+Krea 2 Big Cities LoRA es un adaptador de bajo rango (LoRA) para generacion de imagenes texto-a-imagen, publicado por Sapiensinteticos y pensado para el modelo base krea/Krea-2-Turbo. Su proposito es concreto: transformar descripciones urbanas convencionales en escenas de arquitectura colosal, con edificios que se elevan hasta las nubes, perspectiva amplia y gran profundidad atmosferica. Se activa mediante la palabra disparadora `bgctysint`.
 
-Su relevancia práctica es la de un LoRA de nicho bien delimitado: resuelve la generación de fondos y escenarios urbanos de gran escala para ilustración, concept art y previsualización, con un disparador único y unos parámetros de inferencia documentados de forma explícita.
+El adaptador se distribuye en dos ficheros safetensors, uno de 162 MB para Z-Image Turbo y otro de 218 MB para Krea 2, con un repositorio total de 0,4 GB. La recomendacion del autor es usarlo con fuerza 1.3, 10 pasos, CFG 1, sampler euler/simple y resolucion 1344 x 768 sobre Krea 2 Turbo.
+
+Su relevancia practica radica en que especializa un modelo turbo ya rapido en un estilo muy diferenciado (paisajes urbanos monumentales de fantasia) sin necesidad de reentrenar el modelo base, y con opciones de despliegue tanto local (ComfyUI, diffusers) como mediante API de pago por imagen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusión text-to-image |
-| Parametros totales | no disponible (pesos de 162 MB y 218 MB según variante) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen; sin ventana de tokens publicada) |
-| Tipos de cuantizacion | no disponible (se distribuye en safetensors de precisión completa del adaptador) |
-| Idiomas soportados | no disponible (prompts en inglés en todos los ejemplos de la model card) |
-| Licencia | sint-fyi-model-license (licencia propietaria, enlace LICENSE.md) |
-| Formato de pesos | safetensors (diffusers / ComfyUI) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion texto-a-imagen; modelo base krea/Krea-2-Turbo |
+| Parametros totales | No disponible (adaptador de 162 MB para Z-Image Turbo y 218 MB para Krea 2) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de generacion de imagen; sin ventana de contexto de texto) |
+| Tipos de cuantizacion | No disponible (pesos del adaptador en safetensors, precision no especificada en la informacion) |
+| Idiomas soportados | No disponible (prompts en ingles en los ejemplos proporcionados) |
+| Licencia | sint-fyi-model-license (etiqueta `license: other`, con enlace a LICENSE.md en el repo) |
+| Formato de pesos | safetensors (`krea-2-big-cities_zit-1-0.safetensors`, `krea-2-big-cities_krea-1-0.safetensors`) |
 
 ## Arquitectura y entrenamiento
-El artefacto es un adaptador LoRA entrenado sobre Krea 2 Turbo, un modelo de difusión text-to-image de la familia Krea 2. El LoRA inyecta pesos de bajo rango en las capas del modelo base para sesgar la distribución de salida hacia composiciones de ciudad colosal; no se publica información sobre el número de pasos de entrenamiento, el dataset utilizado, el rango del adaptador ni si hubo algún tipo de ajuste posterior.
 
-La model card documenta los parámetros de inferencia recomendados: disparador `bgctysint` como primera palabra del prompt, fuerza 1.3 (a 1.0 funciona con menos bruma y menos profundidad), 10 pasos, CFG 1, sampler euler / simple y resolución 1344 x 768. La variante para Z-Image Turbo se etiqueta como ZIT 1.0 y la de Krea 2 como Krea 1.0. No se detalla ninguna innovación técnica adicional más allá del propio condicionamiento por disparador y de la instrucción de añadir una frase explícita de escala al final del prompt.
+Se trata de un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base de difusion krea/Krea-2-Turbo (y tambien compatible con Z-Image Turbo, segun los ficheros publicados). No se ha publicado informacion sobre el numero de pasos de entrenamiento, el dataset utilizado ni la composicion de las imagenes de entrenamiento.
+
+La model card documenta el procedimiento de inferencia recomendado: palabra disparadora `bgctysint` al inicio del prompt, fuerza 1.3 (a 1.0 funciona con menos niebla y menos profundidad), 10 pasos de muestreo, CFG 1, sampler euler con programador simple y resolucion 1344 x 768. El autor indica ademas que el LoRA responde mejor a vistas amplias y a descripciones de arquitectura por tradicion (templos de arenisca, agujas goticas, pagodas, iglesias barrocas) en lugar de nombres de monumentos concretos, que el modelo tiende a reproducir a escala real como si fueran postales.
 
 ## Capacidades
-- Generación de imágenes text-to-image de ciudades y paisajes urbanos con escala arquitectónica exagerada.
-- Estilización por tradición arquitectónica: templos de arenisca, agujas góticas, pagodas, iglesias barrocas, cúpulas y minaretes.
-- Mezcla de elementos históricos y modernos en la misma escena (tranvías, torres de cristal, ferris, autopistas).
-- Control de hora del día y meteorología mediante el prompt (luz de mañana, atardecer, bruma húmeda, cielo despejado).
-- Composición de vistas amplias y aéreas, con profundidad atmosférica apilada.
-- Compatibilidad con dos backends: Krea 2 Turbo y Z-Image Turbo.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un adaptador de imagen.
-- Capacidades multilingües: no documentadas; los ejemplos están en inglés.
+
+- Generacion de imagenes texto-a-imagen de ciudades y paisajes urbanos con escala monumental (arquitectura que se eleva hasta las nubes).
+- Especializacion estilistica: profundidad atmosferica apilada, luz calida, multitudes representadas como grano, vistas aereas y panoramicas amplias.
+- Coherencia con el modelo base: hereda las capacidades de Krea 2 Turbo (y Z-Image Turbo) al aplicarse como adaptador.
+- Compatibilidad con ComfyUI (carpeta `models/loras`) y con la libreria diffusers.
+- Uso como API gestionada (modelo `krea-2-big-cities` en la API de Sapiens Sinteticos, con pago por imagen y pago por llamada en USDC mediante x402).
+- No se han documentado capacidades de vision, audio, tool calling ni agentes, al no tratarse de un modelo de lenguaje.
 
 ## Casos de uso
-- Fondos para ilustración y cómic: generar vistas urbanas de gran escala como fondo de viñeta, aprovechando la profundidad por capas de bruma y la resolución 1344 x 768.
-- Concept art de worldbuilding: describir una civilización por su tradición arquitectónica y obtener una ciudad coherente a escala de montaña para bible visual de un proyecto.
-- Previsualización de escenarios para cine o animación: iterar sobre hora del día, clima y punto de cámara con pasos bajos (10) y CFG 1, lo que abarata cada prueba.
-- Arte de portada y key art: la instrucción de añadir una frase de escala al final del prompt permite controlar el grado de vértigo de la composición.
-- Generación de material para juegos: fondos de ciudad para menús, pantallas de carga o ilustración de facciones, con la variante Z-Image Turbo si el pipeline ya usa ese modelo.
-- Producción vía API sin GPU: el autor ofrece el estilo como servicio a 0,05 USD por imagen y como endpoint x402 con pago en USDC en Base, útil para agentes que generan imágenes bajo demanda.
-- Exploración de estilo en Civitai sin instalación: permite evaluar el LoRA antes de integrarlo en un flujo local con ComfyUI.
+
+- Generacion de fondos para videojuegos y animacion: el LoRA produce paisajes urbanos monumentales con perspectiva amplia, adecuados como arte de fondo o concept art de mundos de fantasia.
+- Ilustracion editorial y de libros: escenas de ciudades imaginarias para portadas y capitulos, usando la receta de 10 pasos, CFG 1 y 1344 x 768 para iterar rapido durante la exploracion visual.
+- Concept art para produccion audiovisual: vistas aereas o de gran angulo de arquitectura colosal, que el autor documenta como el modo en que el adaptador rinde mejor.
+- Generacion via API sin GPU: entornos donde no se dispone de GPU pero se quiere este estilo concreto, usando el endpoint gestionado a 0,05 USD por imagen (con la palabra disparadora aplicada automaticamente).
+- Integracion en pipelines de ComfyUI: colocando el safetensors en `models/loras` y cargandolo sobre Krea 2 Turbo o Z-Image Turbo para flujos de trabajo por lotes.
+- Creacion de escenarios fantasia con mezcla de elementos historicos y modernos (tranvias, torres de vidrio, ferris) a peticion del prompt, un caso que los ejemplos de la model card cubren de forma explicita.
+- Prototipado rapido de ideas visuales para arte conceptual, aprovechando el bajo coste por imagen y la generacion en 10 pasos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El autor no proporciona metricas cuantitativas (FID, CLIP score, comparativas) en la model card facilitada; unicamente ejemplos cualitativos con prompt, semilla y peso en la galeria del repositorio.
 
 ## Requisitos de hardware
-- El adaptador pesa 162 MB (Z-Image Turbo) y 218 MB (Krea 2); el requisito real lo marca el modelo base sobre el que se carga, no el LoRA.
-- VRAM estimada: no disponible en la información proporcionada; depende enteramente del modelo base y de su cuantización.
-- GPU recomendadas: no disponibles; la model card no especifica hardware.
-- No se confirma si cabe en GPU de consumo: la resolución objetivo (1344 x 768) y los 10 pasos con CFG 1 son parámetros moderados, pero sin datos del modelo base no puede afirmarse.
-- Opciones de despliegue: ComfyUI (copiar el archivo a `models/loras` y cargarlo sobre Z-Image Turbo o Krea 2), librería diffusers, o la API del autor sin GPU local.
-- Latencia y throughput: no disponibles. Como referencia de coste, la API cobra 0,05 USD por imagen.
+
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Dependera del modelo base (Krea 2 Turbo o Z-Image Turbo) y de la resolucion (1344 x 768 recomendada).
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada; el modelo puede ejecutarse sin GPU local a traves de AItag Connect o de la API de Sapiens Sinteticos (0,05 USD por imagen).
+- Opciones de despliegue: ComfyUI (copiar el fichero a `models/loras` y cargarlo sobre Z-Image Turbo o Krea 2), libreria `diffusers`, y API gestionada de Sapiens Sinteticos (tambien con pago por llamada via x402 en Base).
+- Latencia y throughput estimados: no disponibles; la receta recomendada (10 pasos, CFG 1, euler/simple) es de tipo turbo, orientada a generacion rapida.
 
 ## Comparativa con modelos similares
-No disponible. La información proporcionada no incluye datos de otros LoRA de ciudades colosales ni de adaptadores comparables sobre Krea 2 o Z-Image Turbo, y no se han publicado métricas que permitan una comparación rigurosa.
+
+| Modelo | Tipo | Tamano | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Krea 2 Big Cities LoRA (Sapiensinteticos) | LoRA sobre Krea 2 Turbo / Z-Image Turbo | 162-218 MB (adaptador) | No aplica; resolucion recomendada 1344 x 768 | sint-fyi-model-license | Hugging Face, ComfyUI, API Sapiens Sinteticos, Civitai |
+| Krea-2-Turbo (krea) | Modelo base texto-a-imagen | No disponible | No disponible | No disponible en esta ficha | Modelo base referenciado en Hugging Face |
+| Z-Image Turbo | Modelo base texto-a-imagen | No disponible | No disponible | No disponible | Compatible segun fichero publicado |
+
+No se dispone de datos de rendimiento comparativo entre este LoRA y otros adaptadores de estilo ciudadano; no se han publicado metricas en la informacion disponible.
 
 ## Limitaciones y advertencias
-- El LoRA hace una sola cosa: escala colosal de ciudades. Fuera de ese dominio su utilidad es limitada.
-- Las vistas amplias funcionan mejor; en interiores y a pie de calle la escala se reduce y una nave de mercado sigue siendo una nave de mercado.
-- Nombrar un monumento famoso devuelve una postal a su tamaño real; hay que describir la arquitectura por tradición, no el landmark.
-- El disparador `bgctysint` debe ir como primera palabra del prompt; omitirlo degrada el resultado.
-- La fuerza recomendada es 1.3; a 1.0 se pierde bruma y profundidad.
-- Licencia propietaria sint-fyi-model-license: es imprescindible revisar LICENSE.md antes de cualquier uso comercial.
-- No hay información sobre sesgos, riesgo de alucinación visual ni cobertura idiomática; los prompts de ejemplo están en inglés.
-- El uso vía API implica dependencia de un tercero y coste por llamada; el endpoint x402 requiere monedero y pago en USDC.
-- No se documentan limitaciones de resolución más allá de la recomendada de 1344 x 768.
+
+- El autor advierte que nombrar un monumento famoso por su nombre devuelve una imagen tipo postal a escala real, no colosal; hay que describir la arquitectura por tradicion, no el landmark.
+- Las vistas interiores y a nivel de calle reducen la escala: "una lonja de mercado sigue siendo una lonja de mercado".
+- A fuerza 1.0 el efecto de escala existe pero con menos niebla y menos profundidad; la fuerza recomendada es 1.3.
+- Los prompts de ejemplo estan en ingles; no hay informacion sobre el rendimiento del adaptador con prompts en castellano.
+- Al ser un LoRA de estilo, hereda los sesgos del modelo base (Krea 2 Turbo), cuyos sesgos concretos no se detallan en la informacion disponible.
+- Riesgo de alucinacion visual: el modelo improvisa detalles arquitectonicos y de entorno, por lo que no debe usarse para representar lugares reales con fidelidad.
+- La licencia es `sint-fyi-model-license` (etiqueta `license: other`); las condiciones de uso comercial no estan detalladas en la informacion disponible y remiten al fichero LICENSE.md del repositorio.
+- El despliegue local requiere el modelo base compatible y su VRAM asociada, dato que no se publica en esta ficha.
+- El pago por imagen en la API tiene un coste de 0,05 USD y un credito de prueba de 1 USD para cuentas nuevas, segun la model card.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/Sapiensinteticos/Krea-2-Big-Cities-LoRA
-- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
-- Página en Civitai: https://civitai.com/models/3053843
-- Precios de la API: https://www.sapiensinteticos.com/en/api-pricing
+
+- Repositorio en Hugging Face: https://huggingface.co/Sapiensinteticos/Krea-2-Big-Cities-LoRA
+- Pagina de la licencia: LICENSE.md (en el propio repositorio de Hugging Face)
+- Demo en navegador (AItag Connect): https://www.aitag.app/connect/krea-2-big-cities
+- Pagina en Civitai: https://civitai.com/models/3053843
+- API de Sapiens Sinteticos (tarifas): https://www.sapiensinteticos.com/en/api-pricing
 - Endpoint x402: https://www.sapiensinteticos.com/api/x402/v1/styles/krea-2-big-cities
+- Modelo base: krea/Krea-2-Turbo (referenciado en la model card)

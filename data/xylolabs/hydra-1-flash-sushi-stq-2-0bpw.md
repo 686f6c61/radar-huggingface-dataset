@@ -2,121 +2,110 @@
 
 ## Resumen
 
-hydra-1-flash-Sushi-STQ-2.0bpw es un empaquetado cuantizado del modelo perceptual-ai/hydra-1-flash, un MoE de 321B parámetros con 8 de 288 expertos activos por token, publicado por Xylolabs para Macs con Apple Silicon de 128 GB. La cuantización Sushi STQ reduce los pesos a 2,0 bits por peso (por debajo de 4,5 bits por peso), produciendo un pack de 85,22 GB (79,36 GiB en safetensors) que incluye el drafter MTP de la capa 45 y la torre de visión.
+hydra-1-flash-Sushi-STQ-2.0bpw es un paquete cuantizado a 2,0 bits por peso (bpw) del modelo perplexity-ai/hydra-1-flash, publicado por Xylolabs. Hydra 1 Flash es un modelo de mezcla de expertos (MoE) de 321B parámetros totales desarrollado por Perplexity a partir de GLM-5.3-Flash, con 8 de 288 expertos activos por token y post-entrenado mediante aprendizaje por refuerzo asíncrono a gran escala para investigación web con agentes. El paquete STQ (Sushi STQ) reduce los pesos a 85,22 GB e incluye el drafter MTP de la capa 45, pensado para ejecutarse con el motor sushi en Macs Apple Silicon de 128 GB.
 
-El modelo base, Hydra 1 Flash, se obtuvo por post-entrenamiento con RL puro masivo sobre GLM-5.3-Flash, con el objetivo de realizar investigación web monomultagente. Por tanto, this ficha se centra en la variante cuantizada, pero describe también las capacidades del modelo base por ser la referencia funcional.
+La relevancia de esta ficha radica en que permite ejecutar localmente, en hardware Apple Silicon, un modelo MoE de 321B especializado en investigación web multiagente (búsqueda web, ejecución de código en sandbox JavaScript, coordinación entre pares mediante un tablón de mensajes). El paquete alcanza un KL medio de 0,3773 respecto al checkpoint FP8/BF16 original y una coincidencia top-1 del 79,6 %, con licencia MIT igual que el modelo base.
 
-La relevancia immediata de este empaquetado es que permite ejecutar un modelo de 321B parámetros en un ordenador de 128 GB de memoria unificada mediante `sushi serve`, algo impensable en un portátil convencional. La licencia es MIT tanto para el cuantizado como para el modelo base.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base GLM-5.3-Flash) con drafter MTP en capa 45 |
-| Parametros totales | 321B (modelo base); pack safetensors de 85,22 GB |
-| Parametros activos | 8 de 288 expertos activos por token (aprox. 8/288) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | STQ 2,0 bpw con formato trellis; variantes GGUF, NVFP4, MLX 3/4/6/8 bits, Strata y Basalt |
-| Idiomas soportados | No disponible (evaluaciones en anglès y coreano) |
+| Arquitectura | MoE tipo transformer (GLM-5.3-Flash), con drafter MTP en capa 45 |
+| Parametros totales | 321B (modelo base Hydra 1 Flash) |
+| Parametros activos | 8 de 288 expertos por token |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | STQ 2,0 bpw (formato Sushi, para Apple Silicon); el base usa FP8-GPTQ |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato trellis), librería Rust `sushi`, macOS 26.2+ |
+| Formato de pesos | safetensors (pack Sushi, libreria `trellis`); 85,22 GB de pesos |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 321B parámetros totales y 288 expertos por capa, de los que se activan 8 por token, derivado de zai-org/GLM-5.3-Flash. El post-entrenamiento es RL puro (LoRA de rango 32, CISPO con top-k score centering, mixed-effort training y modelado de latencia de camino crítico y coste de herramientas), sin supervisión en los mensajes inter-agente. Se entrenó sobre unos 212B tokens en 12.000 sandboxes y 1.000 NVIDIA GB300 durante aproximadamente 5 días.
+El modelo base es un MoE derivado de zai-org/GLM-5.3-Flash: 321B parámetros totales, 288 expertos por capa y 8 activos por token. Sobre esa base, Perplexity aplicó post-entrenamiento con RL puro: LoRA de rango 32, CISPO con centrado top-k de puntuaciones, entrenamiento de esfuerzo mixto y modelado de latencia de ruta crítica más coste de herramientas, sin supervisión en los mensajes entre agentes. El entrenamiento consumió unos 212B tokens en 12.000 sandboxes sobre 1.000 GPUs NVIDIA GB300 durante aproximadamente 5 días.
 
-El empaquetado Sushi STQ aplica una cuantización trellis a 2,0 bits por peso. Incluye además la torre de visión y el drafter MTP de la capa 45 para decodificación especulativa. La inferencia se realiza mediante el servidor `sushi` en Rust, que expone una API compatible con OpenAI Chat Completions.
+El paquete de Xylolabs es una cuantización STQ de 2,0 bpw con formato Sushi, orientada a Apple Silicon (macOS 26.2 o posterior) y al motor sushi v1.11+. Incluye el drafter MTP de la capa 45 (decodificación especulativa). Según el autor, la cuantización por debajo de 4,5 bpw está destinada a entornos con memoria limitada.
 
 ## Capacidades
 
-- Generación de texto, conversación multi-turno y razonamiento de investigación.
-- Investigación web monomultagente: los pares comparten pesos de política, ejecutan búsquedas web y código en un sandbox JavaScript y coordinan de forma asíncrona mediante un tablón de mensajes compartido.
-- Capacidad de visión (pipeline `image-text-to-text`, torre de visión incluida).
-- Ejecución de código en sandbox JavaScript y tool calling mediante el harness `perplexityai/hydra`.
-- Esfuerzo de razonamiento configurable (`low`, `high`, `max`).
-- Escalado zero-shot de equipo de agentes K=1 a K=4, K=8 y K=16.
-- Decodificación especulativa MTP (drafter de capa 45).
-- API compatible con OpenAI Chat Completions.
+- Generación de texto conversacional y razonamiento con niveles de esfuerzo configurables (low, high, max).
+- Investigación web: búsqueda ejecutada por el propio agente y ejecución de código en sandbox JavaScript.
+- Orquestación multiagente: pares que comparten pesos de política, se coordinan de forma asíncrona mediante un tablón de mensajes compartido y escalan a K=4, K=8 y K=16.
+- Entrada de imagen y texto (pipeline image-text-to-text) para tareas vision-language.
+- Modo de código (JavaScript Code Mode) mediante el harness de Perplexity (perplexityai/hydra).
+- Compatibilidad con motores de inferencia OpenAI-compatible (vLLM, SGLang) para servir los pesos FP8-GPTQ.
+- Evaluaciones de dominio legal y financiero (Vals AI Legal Research Bench v2 y Finance Agent v2.1).
+- Idiomas soportados no disponibles.
 
 ## Casos de uso
 
-- Investigación web multi-agente en producción: desplegar puntos de Hydra sobre el harness `perplexityai/hydra` para tareas legales o financieras con recuperación web y herramientas, aprovechando el escalado K=4 (65,5% → 80,6% de recompensa media) y la reducción de latencia de 97 a 69,3 minutos.
-- Ejecución local en Mac de 128 GB: servir el pack `sushi` en un Mac Studio con 128 GB de memoria unificada para desarrollar y probar flujos de agentes sin depender de la nube.
-- Evaluación de cuantizaciones: usar este pack como referencia de 2,0 bpw frente a GGUF, NVFP4 o MLX para medir pérdida de calidad (KL de 0,390913 en WikiText-2 y top-1 de 78,55%).
-- Tareas de visión y texto: el pack incluye torre de visión, por lo que puede atender consultas image-text-to-text en entornos con restricciones de memoria.
-- Investigación legal asistida: el modelo base es el #1 open-weight en Legal Research Bench v2 (55,77% a $0,09), escenario aplicable a demos y validaciones internas con datos propios.
-- Agentes financieros: el modelo base obtiene 63,52% a $0,06 en Finance Agent v2.1, caso de uso para asistentes de análisis financiero con herramientas.
-- Prototipado de harness y prompts: entorno local de bajo coste para iterar el sandbox JavaScript y el tablón de mensajes antes de escalar a clústeres GPU.
+- Investigación web automatizada: el modelo ejecuta búsquedas y código en sandbox dentro de una sesión de agente; su entrenamiento específico en investigación web lo hace adecuado para tareas de recopilación y síntesis de información con verificación por herramientas.
+- Investigación legal asistida: según Vals AI Legal Research Bench v2, es el modelo abierto número uno en el benchmark (55,77 % a 0,09 USD frente al 47,60 % a 0,23 USD del base GLM-5.3-Flash), lo que lo hace apto para pipelines de revisión documental con recuperación externa.
+- Análisis financiero con agentes: en Finance Agent v2.1 obtiene 63,52 % a 0,06 USD por tarea, útil en flujos que combinan consulta de datos y razonamiento multi-paso.
+- Despliegue local en Apple Silicon: el pack de 85,22 GB permite servir texto e imágenes en Macs de 128 GB con sushi (v1.11+), sin depender de infraestructura en la nube.
+- Sesiones multiagente en equipo: con K=4 peers en esfuerzo alto el autor reporta una recompensa media de 80,6 % (65,5 % con K=1) y latencia modelada de 69,3 minutos, adecuado para tareas paralelizables de investigación.
+- Integración en pipelines de CI/dev con agentes de código: el harness CLI (hydra chat --peers 4 --allow-shell) permite lanzar sesiones interactivas con acceso a shell para tareas de análisis de código y automatización.
+- Prototipado con endpoint OpenAI-compatible: se puede servir el modelo con vLLM o SGLang y apuntar la CLI de Hydra al endpoint local.
 
 ## Benchmarks y rendimiento
 
-Datos del pack cuantizado (medidos en NVIDIA H200 frente al checkpoint FP8/BF16 original, ventanas de 512 tokens, 12 prompts greedy):
+Fidelidad de la cuantización frente al checkpoint FP8/BF16 del upstream (medido en H200; KL más bajo es mejor):
 
-| Métrica | Valor |
-|---|---:|
-| Tamaño | 85,22 GB |
-| WikiText-2 KL | 0,390913 |
-| WikiText-2 top-1 | 78,55% |
-| Chat KL | 0,531559 |
-| Chat top-1 | 76,90% |
-| Held-out KL (inglés/coreano) | 0,209445 |
-| Held-out top-1 | 83,40% |
-| Respuestas correctas | 12/12 |
+| Cuantizacion | Tamano | Wiki KL | Chat KL | Held KL | Mean KL | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs STQ-2.0bpw | 85,22 GB | 0,3909 | 0,5316 | 0,2094 | 0,3773 | 79,6 % |
 
-Datos del modelo base (Hydra 1 Flash) frente a GLM-5.3-Flash:
+Resultados del modelo base hydra-1-flash (no del pack cuantizado):
 
-| Benchmark | Hydra | GLM-5.3-Flash |
-|---|---:|---:|
-| WANDR recompensa media K=1 (esfuerzo alto) | > base +35 p.p. | referencia |
-| WANDR K=4 esfuerzo alto | 80,6% | no disponible |
-| Legal Research Bench v2 (Vals AI) | 55,77% a $0,09 | 47,60% a $0,23 |
-| Finance Agent v2.1 (Vals AI) | 63,52% a $0,06 | 60,59% a $0,07 |
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| WANDR (single-agent, K=1) | +35 puntos porcentuales sobre GLM-5.3-Flash con esfuerzo equivalente | Supera a Claude Sonnet 5.5 y empata con Opus 5.5 a menor coste por tarea |
+| WANDR (multi-agent, K=4, esfuerzo alto) | 80,6 % recompensa media | Frente a 65,5 % con K=1; latencia modelada de 69,3 min frente a 97 min; generaliza zero-shot a K=8 y K=16 |
+| Vals AI Legal Research Bench v2 | 55,77 % a 0,09 USD | Modelo abierto número uno a 16/12/2026; el base GLM-5.3-Flash obtiene 47,60 % a 0,23 USD |
+| Vals AI Finance Agent v2.1 | 63,52 % a 0,06 USD | Frente a 60,59 % a 0,07 USD del base |
 
-No se han publicado en la información disponible resultados de MMLU, HumanEval ni GSM8K.
+Los benchmarks de WANDR y Vals AI corresponden al modelo base sin cuantizar; el pack STQ no publica resultados de tareas, solo la fidelidad KL y top-1.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: 85,24 GB de pack completo, pensado para Macs Apple Silicon de 128 GB.
-- GPU recomendadas: Apple Silicon con 128 GB de memoria unificada (macOS 26.2 o superior) para `sushi`; los benchmarks de referencia se midieron en NVIDIA H200.
-- No cabe en GPU de consumo convencional (RTX 4090, 24 GB) en esta cuantización de 2,0 bpw; se requiere el formato GGUF o MLX reducido para equipos con menos memoria, aunque no se detalla aquí el tamaño de esas variantes.
-- Despliegue: `sushi serve` (v1.11+, librería Rust), o las variantes GGUF, NVFP4 y MLX publicadas por Xylolabs. El harness oficial `perplexityai/hydra` es el cliente recomendado para agentes.
-- Latencia/throughput: no disponible para el pack cuantizado; en el modelo base, el escalado K=1 a K=4 reduce la latencia modelada de 97 a 69,3 minutos.
+- VRAM/RAM estimada: 85,22 GB de pesos (pack completo de 85,24 GB). La ficha de Xylolabs indica que está pensado para Macs Apple Silicon de 128 GB de memoria unificada; no hay cifras de VRAM para GPU CUDA en la información disponible.
+- GPU recomendadas: el base FP8-GPTQ se puede servir con vLLM o SGLang en GPU CUDA; el pack Sushi está específicamente orientado a Apple Silicon. La medición de fidelidad se hizo en H200. No se dan recomendaciones concretas de GPU para el pack.
+- Consumidor: cabe en Apple Silicon de 128 GB; no se indica compatibilidad con GPUs de consumo NVIDIA por el tamaño (85 GB de pesos).
+- Despliegue: motor sushi (v1.11+, macOS 26.2+) para el pack; motores OpenAI-compatible (vLLM, SGLang) para el base FP8-GPTQ, conectable con la CLI de Hydra.
+- Latencia y throughput: no disponibles. Solo hay latencia modelada del modelo base en WANDR (69,3 min a K=4, esfuerzo alto; 97 min a K=1).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato/Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia |
 |---|---|---|---|---|
-| hydra-1-flash-Sushi-STQ-2.0bpw | 321B MoE (base) | no disponible | MIT | safetensors trellis, pack de 85,22 GB |
-| perplexity-ai/hydra-1-flash (FP8-GPTQ original) | 321B MoE | no disponible | MIT | FP8-GPTQ, Hugging Face |
-| zai-org/GLM-5.3-Flash | 321B MoE, 288 expertos, 8 activos | no disponible | no disponible | Hugging Face |
-| Hydra-1-Flash en GGUF / NVFP4 / MLX | 321B MoE | no disponible | MIT | GGUF, NVFP4, MLX 3–8 bits |
-
-En rendimiento, Hydra supera a GLM-5.3-Flash en WANDR (más de 35 p.p. a esfuerzo equiparado) y en Legal Research Bench v2 (55,77% frente a 47,60%) y Finance Agent v2.1 (63,52% frente a 60,59%).
+| hydra-1-flash-Sushi-STQ-2.0bpw | 321B totales, 8 de 288 activos (2,0 bpw) | no disponible | KL medio 0,3773; top-1 79,6 % frente a FP8/BF16 | MIT |
+| perplexity-ai/hydra-1-flash (base FP8-GPTQ) | 321B totales, 8 de 288 activos | no disponible | Referencia de fidelidad | MIT |
+| zai-org/GLM-5.3-Flash | Arquitectura declarada; parámetros totales no disponibles en la información | no disponible | Superado por Hydra en WANDR (>35 pp), Legal Research (47,60 % vs 55,77 %) y Finance Agent (60,59 % vs 63,52 %) | no disponible en esta ficha |
+| Claude Sonnet 5.5 / Opus 5.5 | no disponibles | no disponible | Comparados en WANDR: Hydra supera a Sonnet 5.5 y empata con Opus 5.5 a menor coste | Propietaria |
+| GPT-6.2 Sol | no disponible | no disponible | Incluido en las comparativas de Vals AI como referencia | Propietaria |
 
 ## Limitaciones y advertencias
 
-- La cuantización a 2,0 bpw degrada la calidad frente al FP8/BF16 original; el KL de WikiText-2 de 0,390913 es no despreciable y el modelo está “intended for memory-limited setups”, según el autor.
-- El pack está específicamente orientado a Macs Apple Silicon de 128 GB con macOS 26.2+ y servidor `sushi`; no está pensado para GPU NVIDIA de consumo sin reempaquetar.
-- La información disponible no detalla sesgos, idiomas oficialmente soportados ni longitud de contexto del modelo base.
-- Riesgo de alucinación no cuantificado en la información proporcionada; en tareas de investigación web conviene verificar las fuentes.
-- Las evaluaciones de Vals AI se realizaron en diciembre de 2026 y pueden cambiar con actualizaciones de los benchmarks.
-- La licencia MIT no incluye atribución explícita en la documentación del pack: el autor indica incluir NOTICE con atribución, por lo que hay que respetar ese requisito en redistribuciones.
-- Configuraciones de esfuerzo (`low`/`high`/`max`) y de equipo (K) afectan significativamente al coste y a la latencia; no son gratuitas.
+- La cuantización de 2,0 bpw conlleva degradación mensurable: KL medio de 0,3773 y coincidencia top-1 del 79,6 % respecto al checkpoint FP8/BF16; pérdida de fiabilidad en tareas sensibles.
+- El propio autor advierte que los paquetes por debajo de 4,5 bpw están destinados a entornos con memoria limitada (compromiso calidad/memoria).
+- Riesgo de alucinación no cuantificado en esta ficha; el modelo está entrenado para tareas con búsqueda web y ejecución de código, por lo que el rendimiento baja sin herramientas de verificación.
+- Idiomas soportados no disponibles; no hay garantía de cobertura multilingüe.
+- Longitud de contexto no disponible.
+- Restricción de plataforma: el pack Sushi requiere Apple Silicon, macOS 26.2+ y sushi v1.11+; no sirve directamente en GPUs CUDA.
+- El harness oficial (CLI de Perplexity) admite `--allow-shell`, con el riesgo de ejecución de comandos que implica; hay que aislar el entorno.
+- Sesgos conocidos no documentados en la información disponible.
+- Licencia MIT (permite uso comercial), igual que el modelo original; revisar NOTICE del repositorio para atribuciones y términos adicionales.
+- No hay likes ni resultados de tareas publicados para esta cuantización específica; la evidencia de rendimiento proviene del modelo base.
 
 ## Enlaces
 
-- [Hugging Face: Xylolabs/hydra-1-flash-Sushi-STQ-2.0bpw](https://huggingface.co/Xylolabs/hydra-1-flash-Sushi-STQ-2.0bpw)
-- [Modelo base: perplexity-ai/hydra-1-flash](https://huggingface.co/perplexity-ai/hydra-1-flash)
-- [Modelo origen: zai-org/GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash)
-- [Variante GGUF](https://huggingface.co/Xylolabs/hydra-1-flash-GGUF)
-- [Variante NVFP4](https://huggingface.co/Xylolabs/hydra-1-flash-NVFP4)
-- [Variantes MLX 8/6/4/3 bits](https://huggingface.co/Xylolabs/hydra-1-flash-MLX-8bit)
-- [Variante Strata](https://huggingface.co/Xylolabs/hydra-1-flash-Strata-tt-model)
-- [Variante Basalt](https://huggingface.co/Xylolabs/hydra-1-flash-Basalt)
-- [Servidor sushi](https://github.com/beamivalice/sushi)
-- [Harness y CLI de Hydra](https://github.com/perplexityai/hydra)
-- [Informe técnico de Hydra](https://r2cdn.perplexity.ai/research/perplexity-hydra-1.pdf)
-- [Vals AI Legal Research Bench v2](https://www.vals.ai/benchmarks/legal_research)
-- [Vals AI Finance Agent v2.1](https://www.vals.ai/benchmarks/fabv2-1)
-- [Repositorio Xylolabs tensix-bfp-gptq](https://github.com/XylolabsInc/tensix-bfp-gptq)
-- [BENCHMARKS.md y accuracy-by-size.csv (referenciados en la model card)](https://github.com/XylolabsInc/tensix-bfp-gptq)
+- Hugging Face: https://huggingface.co/Xylolabs/hydra-1-flash-Sushi-STQ-2.0bpw
+- Modelo base: https://huggingface.co/perplexity-ai/hydra-1-flash
+- Modelo origen de la arquitectura: https://huggingface.co/zai-org/GLM-5.3-Flash
+- Motor Sushi: https://github.com/beamivalice/sushi
+- Harness y CLI Hydra: https://github.com/perplexityai/hydra
+- Informe técnico: https://r2cdn.perplexity.ai/research/perplexity-hydra-1.pdf
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/hydra-1-flash-sushi-stq-2.0bpw/
+- Repositorio Tensix BFP-GPTQ (activos y logo): https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md (página del repo del pack)
+- Vals AI Legal Research Bench: https://www.vals.ai/benchmarks/legal_research
+- Vals AI Finance Agent v2.1: https://www.vals.ai/benchmarks/fabv2-1

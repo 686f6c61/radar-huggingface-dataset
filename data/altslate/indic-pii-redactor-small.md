@@ -2,115 +2,98 @@
 
 ## Resumen
 
-Indic PII Redactor (small) es un modelo de clasificación de tokens de 141 millones de parámetros desarrollado por el usuario altslate, construido sobre el encoder multilingüe jhu-clsp/mmBERT-small. Su tarea es localizar datos personales indios en texto en inglés, hindi y hinglish (mezcla de inglés e hindi escrito en alfabeto latino) para poder redactarlos antes de almacenarlos en logs, enviarlos a herramientas de analítica o pasarlos a un LLM.
+Indic PII Redactor (small) es un modelo de etiquetado de tokens (token classification) de 141 millones de parametros desarrollado por altslate, disenado para detectar datos personales de origen indio en texto en ingles, hindi e hinglish. Esta construido sobre el modelo base jhu-clsp/mmBERT-small, una variante de la arquitectura ModernBERT orientada a lenguas multilingues, y se distribuye bajo licencia Apache 2.0. Su proposito es permitir la redaccion o anonimizacion de informacion sensible antes de enviar texto a registros, sistemas de analitica o modelos de lenguaje.
 
-Lo relevante frente a los modelos generalistas de detección de PII es su conjunto de 16 etiquetas específicas para la India: Aadhaar (incluidas formas enmascaradas y VIDs de 16 dígitos), PAN, GSTIN, IFSC, UPI, número de cuenta bancaria, teléfono, VOTER_ID, pasaporte, permiso de conducir, matrícula de vehículo, código postal, persona, dirección, correo electrónico y fecha de nacimiento. Además, está entrenado para no marcar números que se parecen pero no son identificadores personales: pedidos, UTR, PNR, OTP, líneas de atención, seguimiento o pólizas.
+El modelo cubre 16 tipos de entidad, incluyendo identificadores especificos de la India que los detectores genericos de PII no contemplan: Aadhaar, PAN, GSTIN, IFSC, UPI, numeros de cuenta bancaria, VOTER ID, pasaporte, permiso de conducir, matriculas de vehiculo, codigos postales, nombres, direcciones, correo electronico y fecha de nacimiento. Ademas, esta entrenado para no marcar numeros que se parecen a identificadores pero no lo son, como numeros de pedido, UTR, PNR, OTP o numeros de seguimiento.
 
-La versión actual se publicó el 19 de noviembre de 2026 y se actualizó el 24 de diciembre de 2026. El repositorio ocupa 2,6 GB e incluye pesos safetensors y exportaciones ONNX (fp32 de 563 MB e int8 dinámico de 142 MB), lo que permite ejecutarlo tanto con PyTorch y Transformers como con onnxruntime o transformers.js en navegador. La licencia es Apache 2.0, sin restricciones de uso comercial.
+Es relevante ahora porque el despliegue de LLM en produccion exige pipelines de redaccion previa para cumplir normativas de privacidad, y la mayoria de los modelos de PII disponibles estan centrados en contextos occidentales. Este modelo aborda el hueco especifico de identificadores indios y texto hinglish, con opciones de despliegue en PyTorch, ONNX y GGUF. Conviene senalar que el propio autor advierte de que la deteccion de nombres es debil en la revision actual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo transformer (ModernBERT / mmBERT-small), clasificación de tokens por token |
-| Parametros totales | 140.654.241 (141M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | FP32 y ONNX int8 dinámico por canal; pesos safetensors en precisión completa |
-| Idiomas soportados | Inglés (en), hindi (hi) y hinglish según la model card; el Hub declara en e hi |
+| Arquitectura | ModernBERT (token classification, encoder) |
+| Parametros totales | 140.654.241 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp32 (ONNX), int8 dinamico per-channel (ONNX), Q8_0 y F16 (GGUF) |
+| Idiomas soportados | en, hi (y hinglish) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (model.onnx y model_quantized.onnx) |
+| Formato de pesos | safetensors, ONNX, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer ModernBERT derivado de jhu-clsp/mmBERT-small, ajustado para negación de entidades con 16 clases de PII (etiquetado B-/I- por token). No es un modelo generativo: devuelve logits por token que se agrupan con estrategias como `aggregation_strategy="simple"` para obtener entidades y offsets. La exportación ONNX admite `input_ids` y `attention_mask` como entradas y devuelve `logits`, y está probada con `@huggingface/transformers` 4.3.2 en Node 22 con `dtype` `fp32` y `q8`.
+El modelo es un encoder de la familia ModernBERT, concretamente una variante pequena de jhu-clsp/mmBERT-small, adaptada a una tarea de etiquetado de secuencias con 16 clases de entidad. La salida es una secuencia de etiquetas BIO (B-/I-) por token, que se agrupan en entidades completas. El modelo base mmBERT-small esta pensado para multiples lenguas, lo que explica su soporte de ingles, hindi y texto mezclado hinglish.
 
-La model card no detalla el número de tokens de entrenamiento ni la composición exacta del corpus. Sí describe los conjuntos de evaluación: un split de desarrollo de 500 mensajes y un test held-out de 1.954 mensajes realistas (654 en hindi, 655 en hinglish, 645 en inglés, 267 sin PII) generados con Qwen3.8-27B alrededor de valores ficticios. No se menciona RLHF ni DPO, lo cual es coherente con un modelo de clasificación. La model card indica que la revisión actual fue elegida sobre splits de desarrollo separados y evaluada una sola vez en el test.
+El entrenamiento se realizo sobre mensajes realistas (chats bancarios, KYC, contratos de alquiler, reclamaciones de seguros) con datos que el modelo no vio en entrenamiento, segun las metricas reportadas. El autor indica que el modelo esta entrenado para dejar intactos numeros con apariencia de identificador pero sin serlo (pedidos, UTR, PNR, OTP, lineas de atencion, numeros de seguimiento y polizas). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO, dado que es un modelo de clasificacion y no generativo. Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Detección y redacción de 16 tipos de PII: AADHAAR, PAN, GSTIN, IFSC, UPI_ID, BANK_ACCOUNT, PHONE, VOTER_ID, PASSPORT, DRIVING_LICENCE, VEHICLE_REG, PINCODE, PERSON, ADDRESS, EMAIL y DATE_OF_BIRTH.
-- Reconocimiento de formatos indios específicos: Aadhaar de 12 dígitos con agrupaciones variables, formas enmascaradas tipo `XXXX XXXX 1234`, VIDs de 16 dígitos, PAN en minúsculas y con espacios, EPIC antiguo tipo `MH/12/345/678901`, matrículas BH-series y en escritura devanagari.
-- Texto multilingüe en inglés, hindi y hinglish, incluyendo nombres y direcciones en alfabeto latino y devanagari.
-- Discriminación de números similares sin valor personal: IDs de pedido, transacciones, UTR, PNR, OTP, líneas de atención, números de seguimiento y de póliza.
-- Devolución de offsets de entidad (start, end, etiqueta), lo que permite redactar reemplazando exactamente los caracteres detectados.
-- Ejecución en varios entornos: pipeline de Transformers en PyTorch, onnxruntime y transformers.js en navegador.
-- No es un modelo conversacional ni soporta tool calling, agentes, visión o audio.
+- Deteccion de 16 tipos de entidad: AADHAAR, PAN, GSTIN, IFSC, UPI_ID, BANK_ACCOUNT, PHONE, VOTER_ID, PASSPORT, DRIVING_LICENCE, VEHICLE_REG, PINCODE, PERSON, ADDRESS, EMAIL y DATE_OF_BIRTH.
+- Reconocimiento de identificadores indios en formatos variados: Aadhaar de 12 digitos con cualquier agrupacion y formas enmascaradas, VID de 16 digitos, PAN en mayusculas, minusculas y con espacios, GSTIN de 15 caracteres, codigos IFSC, handles UPI, matriculas BH-series y en devanagari, y formatos antiguos de VOTER ID.
+- Soporte de texto en ingles, hindi (devanagari) y hinglish.
+- Capacidad de distinguir numeros que parecen identificadores pero no lo son (pedidos, UTR, PNR, OTP, lineas de atencion, seguimiento, polizas).
+- Salida por token con etiquetas BIO, apta para pipelines de redaccion y anonimizacion.
+- No dispone de tool calling, function calling, modo de razonamiento ni capacidades de vision o audio: es un modelo de clasificacion, no generativo.
+- Compatible con transformers, onnxruntime y transformers.js, ademas de GGUF para llama.cpp.
 
 ## Casos de uso
 
-- Redacción previa al envío a un LLM: ejecutar el modelo sobre mensajes de usuario antes de pasarlos a un modelo generativo externo, sustituyendo por etiquetas como `[AADHAAR]` o `[PHONE]` para reducir la exposición de datos personales en terceros.
-- Registro (logging) y telemetría: filtrar trazas de aplicaciones y logs de backend para asegurar que no se guarden PAN, Aadhaar, cuentas bancarias ni direcciones en sistemas de observabilidad.
-- Atención al cliente en banca y finanzas: los mensajes de chat en hinglish suelen combinar inglés, hindi y cifras bancarias; el modelo detecta UPI, IFSC, cuentas y teléfonos con una precisión de 0,995 y una tasa de falsas alarmas en mensajes sin PII del 1,9 % en el test held-out.
-- Cumplimiento de KYC y documentos de alquiler: en formularios, contratos de alquiler y solicitudes de seguros se pueden redactar Aadhaar, PAN, pasaporte, permiso de conducir y direcciones antes de que esos documentos entren en pipelines de análisis o anonimización.
-- Anonimización de capturas de pantalla: combinado con OCR abierto como PP-OCRv5 (latino y devanagari) en el espacio altslate/indic-screenshot-redactor, la model card reporta una cobertura del 90 % del texto latino y del 56 % del devanagari cuando se usa esta variante small.
-- Generación de conjuntos de datos sintéticos o de evaluación: marcar automáticamente entidades PII en corpus para sustituirlas por valores ficticios de forma consistente, manteniendo la estructura de las frases.
-- Procesamiento en el navegador: la exportación ONNX int8 (142 MB) permite ejecutar la detección en cliente con transformers.js para redactar texto antes de enviarlo a un servidor, con una pérdida de aproximadamente 2 puntos de recall frente a fp32.
+- Redaccion previa al envio a LLM: el modelo detecta identificadores indios en el texto del usuario y los sustituye por etiquetas como [AADHAAR] o [PAN] antes de reenviar la peticion a un modelo generativo, reduciendo la exposicion de datos personales.
+- Registro y analitica segura: en pipelines de logging, el modelo se ejecuta sobre mensajes entrantes para enmascarar telefonos, correos, direcciones y numeros de cuenta antes de almacenarlos, cumpliendo requisitos de privacidad.
+- Atencion al cliente en banca: los chats bancarios contienen a menudo numeros de cuenta, UPI y PAN; el modelo permite anonimizar esas conversaciones antes de analizarlas o entrenar modelos internos.
+- Procesamiento de documentos KYC: extraccion y redaccion de identificadores en formularios, contratos de alquiler y reclamaciones de seguros, aprovechando la deteccion de Aadhaar, PAN, pasaporte y permiso de conducir.
+- Redaccion de capturas de pantalla: integrado con OCR abierto (PP-OCRv5, latin y devanagari) en el espacio altslate/indic-screenshot-redactor, el modelo cubre datos personales detectados en capturas renderizadas.
+- Despliegue en navegador o edge: gracias a las variantes ONNX int8 (142 MB) y GGUF, puede ejecutarse en entornos con recursos limitados o en el navegador con transformers.js para redactar texto localmente.
+- Filtrado de datos antes de analitica: en encuestas o formularios en hinglish, el modelo separa entidades sensibles de numeros operativos (pedidos, UTR) para no corromper metricas de negocio.
 
 ## Benchmarks y rendimiento
 
-Test held-out de 1.954 mensajes (654 hindi, 655 hinglish, 645 inglés, 267 sin PII). La recall y la precisión de redacción se calculan sobre caracteres de PII.
-
-| Modelo | Parametros | Recall | Precision | Falsas alarmas sin PII | Recall en hindi |
-|---|---|---|---|---|---|
-| altslate/indic-pii-redactor-small (esta revisión) | 141M | 0,969 | 0,995 | 1,9 % | 0,936 |
-| altslate/indic-pii-redactor-small (revisión anterior) | 141M | 0,995 | 0,995 | 2,6 % | 0,991 |
-| Horizon-Labs/pii-redactor-small | 141M | 0,936 | 0,954 | 83 % | 0,936 |
-| Horizon-Labs/pii-redactor-base | 308M | 0,945 | 0,949 | 94 % | 0,938 |
-| urchade/gliner_multi_pii-v1 (umbral 0,5) | ~280M | 0,830 | 0,908 | 44 % | 0,626 |
-| urchade/gliner_multi_pii-v1 (umbral 0,3) | ~280M | No disponible (tabla truncada en la fuente) | No disponible | No disponible | No disponible |
-
-Comparación de runtimes en el split de desarrollo de 500 mensajes:
+El autor reporta metricas sobre un split de desarrollo de 500 mensajes y un conjunto de test de 1.954 mensajes no vistos en entrenamiento. La metrica de recall y precision de redaccion cuenta caracteres de PII (si los caracteres correctos quedaron enmascarados, independientemente del tipo).
 
 | Runtime | Recall | Precision | Falsas alarmas sin PII |
 |---|---|---|---|
-| PyTorch | 0,974 | 0,995 | 0 % |
-| ONNX fp32 | 0,974 | 0,995 | 0 % |
-| ONNX int8 | 0,956 | 0,996 | 0 % |
+| PyTorch | 0.974 | 0.995 | 0% |
+| ONNX fp32 | 0.974 | 0.995 | 0% |
+| ONNX int8 | 0.956 | 0.996 | 0% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es generativo y la model card solo reporta métricas de redacción sobre sus propios conjuntos de evaluación.
+En el benchmark publico IndicPIIDetX (creado por terceros), el autor advierte que el modelo solo encuentra el 42% de los nombres en texto en ingles y el 7% en devanagari y hindi mixto. Los identificadores numericos, telefonos, correos y direcciones mantienen un rendimiento mucho mejor. En el pipeline de capturas de pantalla con OCR, esta variante small cubre el 90% de datos personales en escritura latina y el 56% en devanagari, frente al 95% y 88% de la variante base.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia en FP32: en torno a 0,6 GB adicionales a los 563 MB del archivo ONNX fp32; con pesos safetensors en FP32 el modelo ocupa aproximadamente 1,6 GB de memoria (0,6 GB para inferencia si se cuantiza a int8, en torno a 0,2 GB de pesos más los tensores de activación).
-- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM para FP32; para procesamiento en lote de alto rendimiento, A100, H100, L4 o A10G. Con ONNX int8 el modelo cabe cómodamente en GPUs de gama baja.
-- GPU de consumo: sí. Cabe en cualquier RTX con 4 GB o más (e incluso menos con ONNX int8), así como en GPUs integradas con soporte de ONNX Runtime, dado el tamaño de 141M.
-- Despliegue: Transformers con pipeline `token-classification`, ONNX Runtime, `@huggingface/transformers` en Node y navegador, y servidores de inferencia compatibles con Hugging Face Inference Endpoints (la etiqueta `endpoints_compatible` está presente en el Hub).
-- Latencia y throughput: no se han publicado cifras concretas de latencia o throughput. Nodo de referencia: probado en Node 22 con `@huggingface/transformers` 4.3.2 en los modos fp32 y q8.
-- Almacenamiento: el repositorio completo ocupa 2,6 GB; basta descargar safetensors o un archivo ONNX según el caso.
+- VRAM estimada para inferencia: el modelo en fp32 ocupa aproximadamente 563 MB (ONNX); en int8 dinamico, 142 MB. En PyTorch, los pesos safetensors rondan los 560 MB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe en tarjetas con 2 GB o mas de VRAM. Para lotes grandes o baja latencia, se recomienda una RTX 4090 o una A100/H100, aunque no son necesarias.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer actual (RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: transformers (pipeline token-classification), onnxruntime, transformers.js (dtype fp32 y q8, probado con @huggingface/transformers 4.3.2 en Node 22), y llama.cpp mediante los ficheros GGUF Q8_0 y F16 del repositorio altslate/indic-pii-redactor-small-GGUF.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Aspecto | indic-pii-redactor-small | Horizon-Labs/pii-redactor-small | Horizon-Labs/pii-redactor-base | gliner_multi_pii-v1 |
-|---|---|---|---|---|
-| Parámetros | 141M | 141M | 308M | ~280M |
-| Recall (test held-out) | 0,969 | 0,936 | 0,945 | 0,830 (umbral 0,5) |
-| Precision | 0,995 | 0,954 | 0,949 | 0,908 (umbral 0,5) |
-| Falsas alarmas sin PII | 1,9 % | 83 % | 94 % | 44 % (umbral 0,5) |
-| Recall en hindi | 0,936 | 0,936 | 0,938 | 0,626 |
-| Superconjunto de etiquetas | 16 tipos con identificadores indios | No disponible | No disponible | NER zero-shot con etiquetas generales |
-| Licencia | Apache 2.0 | No disponible | No disponible | No disponible |
-| Disponibilidad | Hugging Face (safetensors y ONNX) | Hugging Face | Hugging Face | Hugging Face |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento en nombres |
+|---|---|---|---|---|---|
+| altslate/indic-pii-redactor-small | 141 M | no disponible | en, hi, hinglish | Apache 2.0 | 42% en ingles, 7% en devanagari (IndicPIIDetX) |
+| altslate/indic-pii-redactor-base | 307 M | no disponible | 9 idiomas (incluye marathi, bengali, tamil, telugu, gujarati, kannada) | Apache 2.0 | 95% latin, 88% devanagari en capturas OCR |
+| CobuildX Indic PII 58M (cbx-indic-pii-extractor-58M) | 58 M | no disponible | no disponible | Apache 2.0 | recomendado por el autor para deteccion de nombres |
 
-Frente a la variante base de la misma familia (altslate/indic-pii-redactor-base, 307M, 9 idiomas con dígitos en escritura nativa), este modelo small declina cubrir marathi, bengalí, tamil, telugu, gujarati o kannada y es más débil en texto devanagari leído por OCR (56 % de cobertura frente a 88 % en la variante base).
+La variante base de altslate es la alternativa natural cuando se necesita mayor cobertura de idiomas indios y mejor deteccion de nombres. El modelo de CobuildX se sugiere como detector adicional o sustituto si los nombres son criticos. No se dispone de datos de benchmarks comparativos completos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- En la revisión actual la recall en hindi baja a 0,936 y la recall global a 0,969, frente a 0,991 y 0,995 de la revisión anterior; la model card lo atribuye a que la versión anterior tenía más falsas alarmas sin PII (2,6 % frente a 1,9 %).
-- Es notablemente más débil en texto devanagari extraído por OCR: en el pipeline del espacio indic-screenshot-redactor, la variante small cubre el 56 % de los datos personales en devanagari, frente al 88 % de la variante base.
-- La exportación ONNX int8 pierde unos 2 puntos de recall (0,956 frente a 0,974 en dev); no es recomendable cuando prima la recall sobre el ahorro de memoria.
-- Los offsets del pipeline de Transformers pueden incluir el espacio previo al token, por lo que hay que recortar el inicio del span antes de redactar.
-- No cubre otros idiomas indios ni escrituras nativas aparte del devanagari; para marathi, bengalí, tamil, telugu, gujarati o kannada hay que recurrir a la variante base.
-- La evaluación se hizo sobre un split generado sintéticamente con Qwen3.8-27B a partir de valores ficticios; el rendimiento en corpus reales de producción puede diferir y conviene validar con muestras propias.
-- Todo modelo de NER puede tener falsos negativos; para redacción de datos personales, el 1,9 % de mensajes sin PII con falsas alarmas y la recall del 0,969 implican que no debe ser el único control de cumplimiento.
-- La model card no documenta sesgos de género, casta, religión o región en la detección de nombres (PERSON) ni en direcciones; no hay análisis publicado al respecto.
-- Licencia Apache 2.0: sin restricción de uso comercial, siempre que se preserve el aviso de licencia.
+- Deteccion de nombres debil: el autor advierte explicitamente de que no se confie en el modelo para encontrar nombres; en IndicPIIDetX solo detecta el 42% en ingles y el 7% en devanagari y hindi mixto.
+- Rendimiento inferior en devanagari leido por OCR: en el pipeline de capturas de pantalla, esta variante small cubre el 56% de datos personales en devanagari frente al 88% de la variante base.
+- La cuantizacion int8 pierde aproximadamente 2 puntos de recall respecto a fp32; se recomienda fp32 cuando el recall sea critico.
+- Cobertura linguistica limitada a ingles, hindi y hinglish; para marathi, bengali, tamil, telugu, gujarati o kannada debe usarse la variante base.
+- No es un modelo generativo: no soporta tool calling, razonamiento multi-paso ni agentes; su unica funcion es el etiquetado de tokens.
+- Riesgo de falsos negativos en identificadores con formatos poco frecuentes o ruido de OCR; el autor no reporta tasas de alucinacion (no aplica a un modelo de clasificacion) pero si metricas de recall y precision.
+- La licencia Apache 2.0 permite uso comercial, pero el usuario debe validar el rendimiento en su dominio concreto, especialmente si los nombres propios son parte critica del caso de uso.
+- El modelo se actualizo el 27 de diciembre de 2026 con el aviso sobre nombres; revisiones posteriores pueden cambiar el comportamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/altslate/indic-pii-redactor-small
 - Variante base (307M, 9 idiomas): https://huggingface.co/altslate/indic-pii-redactor-base
-- Demo de redacción de capturas: https://huggingface.co/spaces/altslate/indic-screenshot-redactor
-- Modelo base de arquitectura: https://huggingface.co/jhu-clsp/mmBERT-small
-- Modelo comparable: https://huggingface.co/urchade/gliner_multi_pii-v1
-- Referencias citadas en la model card: Horizon-Labs/pii-redactor-small y Horizon-Labs/pii-redactor-base (enlaces no incluidos en la información proporcionada).
+- Repositorio GGUF: https://huggingface.co/altslate/indic-pii-redactor-small-GGUF
+- Espacio de redaccion de capturas: https://huggingface.co/spaces/altslate/indic-screenshot-redactor
+- Dataset IndicPIIDetX: https://huggingface.co/datasets/CobuildX-AI/IndicPIIDetX
+- Modelo CobuildX Indic PII 58M: https://huggingface.co/CobuildX-AI/cbx-indic-pii-extractor-58M
+- Modelo base jhu-clsp/mmBERT-small: https://huggingface.co/jhu-clsp/mmBERT-small

@@ -2,113 +2,116 @@
 
 ## Resumen
 
-Qwen2.5-0.5B Urdu-English es un modelo de lenguaje bilingue urdu-ingles derivado de Qwen/Qwen2.5-0.5B, desarrollado por el usuario alyanmemon. El modelo adapta la base de 0,5B parametros al urdu mediante entrenamiento continuo (continual pre-training) sobre un tokenizador Qwen ampliado con 10.000 fusiones BPE de urdu, seguido de un ajuste supervisado (SFT) sobre un conjunto de instrucciones bilingues.
+Qwen2.5-0.5B Urdu-English es un ajuste bilingüe urdú-inglés del modelo base Qwen/Qwen2.5-0.5B, publicado por alyanmemon el 21 de diciembre de 2026. El autor lo adapta mediante preentrenamiento continuado (CPT) sobre un tokenizador de Qwen ampliado con 10.000 fusiones BPE específicas de urdú, seguido de ajuste fino supervisado (SFT) sobre un conjunto de instrucciones bilingües.
 
-La propuesta es relevante porque demuestra un flujo de adaptacion de bajo coste (entrenamiento en una unica Nvidia T4, 8 millones de tokens de CPT y 3.675 pasos de SFT) para incorporar un idioma de bajos recursos como el urdu a un modelo compacto, manteniendo el ingles mediante un buffer de replay. El vocabulario final es de 161.665 tokens, con embeddings redimensionados desde 151.936.
+El modelo conserva la arquitectura Qwen2 de 502.749.952 parámetros (0,5 mil millones) y una ventana de contexto de 1.024 tokens en entrenamiento. Su objetivo es doblar la cobertura del urdú en un modelo pequeño y desplegable en una única GPU de consumo, un caso poco habitual en la oferta de modelos open source de este tamaño.
 
-Es un modelo de investigacion y experimentacion, no un asistente de produccion: sus puntuaciones absolutas en evaluacion son bajas (1,37 sobre 5 en la version CPT+SFT) y el propio autor lo atribuye al limite de capacidad de 0,5B parametros.
+El interés práctico reside en su transparencia experimental: el autor documenta una ablación completa de proporción de urdú (0 % a 50 %) con perplejidad y bits por carácter, además de una evaluación comparativa frente a un ajuste directo sin CPT. Es un modelo de investigación más que un asistente de producción, con 55 descargas y 0 likes en el Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) |
-| Parametros totales | 502.749.952 (segun metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens durante entrenamiento; no se especifica la ventana nativa de inferencia |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; el autor no publica versiones cuantizadas) |
-| Idiomas soportados | ur, en |
-| Licencia | apache-2.0 |
+| Arquitectura | Transformer decoder-only (familia Qwen2) |
+| Parametros totales | 502.749.952 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 tokens (secuencia de entrenamiento) |
+| Tipos de cuantizacion | No disponible (los pesos se publican en safetensors; existen cuantizaciones GGUF de la familia Qwen2.5-0.5B, no verificadas para este fine-tune) |
+| Idiomas soportados | Urdú (ur) e inglés (en) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | 2,0 GB |
-| Tokenizador | Qwen ampliado con 10.000 fusiones BPE de urdu (vocab 161.665) |
-| Modelo base | Qwen/Qwen2.5-0.5B |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de la arquitectura Qwen2.5 de 0,5B parametros (transformer decoder-only con atencion causal). El proceso tiene dos etapas. En la primera, continual pre-training (CPT) sobre urdu (Wikipedia, Wikisource y VOA) con replay de ingles (wikitext-103), mezclando cada paso con proporcion r de urdu y (1-r) de ingles; el checkpoint liberado usa r=0,5. Se entrenaron 8.000.000 tokens (unos 488 pasos de optimizador) con longitud de secuencia 1024, batch efectivo 16, learning rate 2e-4 con warmup y weight decay, precision fp16, semilla 42 y una unica Nvidia T4.
+El modelo parte de Qwen2.5-0.5B, un transformer decoder-only con atención causal y RoPE. El autor injerta al tokenizador de Qwen 10.000 fusiones BPE de urdú y redimensiona las embeddings de 151.936 a 161.665 entradas. El entrenamiento se divide en dos etapas:
 
-En la segunda etapa, SFT sobre 58.800 ejemplos (Traversaal Alif para urdu e instrucciones alpaca de tatsu-lab para ingles), en formato ChatML con system prompt inyectado en entrenamiento y enmascaramiento de perdida solo en la respuesta. Se inicializa desde el checkpoint CPT con 50% de urdu, con learning rate 1e-4, 1 epoca, batch efectivo 16, longitud maxima 1024 y 3.675 pasos de optimizador en ajuste completo (sin LoRA).
+- **Etapa 1 (CPT):** texto de urdú (Wikipedia, Wikisource, VOA) mezclado con inglés de relleno (wikitext-103). Mezcla por pasos con proporción r de urdú y (1 - r) de inglés; el checkpoint publicado usa r = 0,5. Secuencia de 1.024, batch efectivo de 16 (1 × 16 de acumulación), lr 2e-4 con warmup y weight decay, precisión fp16, presupuesto de 8.000.000 de tokens (unos 488 pasos de optimizador), semilla 42, una única Nvidia T4.
+- **Etapa 2 (SFT):** instrucciones en urdú de Traversaal Alif más instrucciones en inglés de tatsu-lab/alpaca, 58.800 ejemplos en formato ChatML con system prompt inyectado en entrenamiento y loss enmascarado en la respuesta. Inicializa desde el checkpoint CPT al 50 % de urdú, lr 1e-4, 1 época, batch efectivo 16, longitud máxima 1.024, 3.675 pasos, ajuste completo sin LoRA.
 
-La innovacion principal es el injerto del tokenizador: se amplia el vocabulario de Qwen con 10.000 fusiones BPE de urdu y se redimensionan los embeddings de 151.936 a 161.665. El ablation de ratio de urdu muestra que la perplejidad en urdu baja de 83.200,23 (0% urdu) a 24,06 (50% urdu), mientras que la perplejidad en ingles solo sube un 12% (15,95 a 17,89) gracias al buffer de replay.
+La innovación técnica destacable es la ablación de proporción de urdú en CPT: la perplejidad de urdú baja de 83.200,23 (0 % de urdú) a 24,06 (50 %), una mejora de aproximadamente 3.400×, mientras que la perplejidad de inglés sube solo de 15,95 a 17,89 (≈ 12 %), gracias al buffer de relleno en inglés que limita el olvido catastrófico. El autor advierte que las perplejidades con el tokenizador injertado no son comparables con las del tokenizador original y por eso reporta bits por carácter.
 
 ## Capacidades
 
-- Generacion de texto bilingue urdu-ingles, con respuestas en el idioma de la pregunta segun el system prompt recomendado.
-- Traduccion entre urdu e ingles (mejora notable frente al baseline direct-SFT: 1,39 vs 1,14 en la evaluacion).
-- Respuesta a preguntas (QA) y resumen en ambos idiomas.
-- Seguimiento de instrucciones basicas en formato ChatML.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento explicito.
-- Capacidad multilingue limitada a urdu e ingles.
+- Generación de texto conversacional en urdú e inglés, con instrucciones de sistema vía plantilla ChatML.
+- Traducción bidireccional urdú-inglés: es el caso donde la ventaja del CPT sobre el ajuste directo es mayor (1,39 frente a 1,14 en la evaluación con juez LLM).
+- Respuesta a preguntas y resumen de textos, tanto en urdú como en inglés.
+- Capacidad de seguir el idioma de la pregunta si se indica en el system prompt.
+- No soporta visión, audio ni llamadas a herramientas: el autor no documenta tool calling, function calling ni razonamiento agéntico.
+- Sin modo de razonamiento explícito ni etiquetas think.
 
 ## Casos de uso
 
-- Traduccion urdu-ingles en pipelines de documentos: el modelo puede traducir fragmentos cortos en ambos sentidos; su ventaja relativa frente al baseline direct-SFT se concentra precisamente en traduccion, aunque conviene limitar la longitud de salida.
-- Clasificacion y etiquetado de texto en urdu: para tareas cortas (categoria, sentimiento, intencion) el modelo de 0,5B es suficiente y cabe en cualquier GPU consumer.
-- Prototipado de asistentes conversacionales bilingues: util como base experimental para validar el flujo CPT+SFT antes de escalar a un modelo mayor, con demos locales via Streamlit.
-- Resumen de articulos breves en urdu o ingles: el modelo obtiene 1,50/5 en resumen (igual que el baseline) y funciona mejor con entradas acotadas y salidas cortas.
-- Investigacion sobre adaptacion de idiomas de bajos recursos: el modelo sirve como referencia reproducible (receta, semillas y ablation documentados) para estudiar olvido catastrofico y replay.
-- Generacion de texto con restricciones de hardware: al ser de 0,5B, puede ejecutarse en CPU o en GPUs de gama baja para pruebas de concepto de NLP en urdu.
-- Educacion y demostraciones: el repo incluye una demo interactiva con controles de max new tokens, temperatura, top-p y penalizacion de repeticion, adecuada para ensenar tecnicas de CPT y SFT.
+- **Asistente bilingüe de atención al cliente en urdú:** el modelo puede gestionar turnos cortos con instrucciones de sistema en urdú e inglés; la ventana de 1.024 tokens limita a conversaciones breves y `max_new_tokens` bajo (≤ 128) para evitar la repetición.
+- **Traducción de textos cortos urdú-inglés:** es la tarea donde la evaluación muestra mayor ganancia del CPT; útil para preprocesar documentación o soportes de tickets antes de pasar a un modelo mayor.
+- **Q&A documental ligero:** con resúmenes de menos de 1.000 tokens, puede responder preguntas sobre párrafos de Wikipedia o VOA, idiomas de los que proviene el corpus de CPT.
+- **Prototipado en una GPU de consumo:** 0,5 B en fp16 ocupa ≈ 1 GB, por lo que cabe en RTX 3060, RTX 4060, RTX 4090 o incluso en CPU con llama.cpp/GGUF, útil para investigadores que quieren experimentar con CPT y tokenización de urdú.
+- **Base para estudios de olvido catastrófico y ablaciones de idioma:** el modelo documenta un protocolo reproducible (proporciones 0-50 % de urdú, perplejidad/BPC, semilla 42) reutilizable para evaluar estrategias de replay.
+- **Demostración educativa con Streamlit:** el repositorio del autor incluye `demo/app.py` con controles de temperatura, top-p, penalización de repetición y longitud; sirve para enseñar mecánica de CPT/SFT con presupuesto de 8 M de tokens de CPT y 3.675 pasos de SFT.
+- **Generación de contenido de relleno en urdú:** plantillas, descripciones o resúmenes breves, siempre con revisión humana por el techo de capacidad de 0,5 B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La evaluacion proporcionada es una comparacion interna con juez LLM (Qwen4-35B-A3B bajo el alias Qwen4-Coding-P2) sobre 65 prompts bilingues, con puntuacion de 1 a 5:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor reporta dos resultados propios.
 
-| Grupo | CPT+SFT (overall) | Direct SFT (overall) |
+Ablación de CPT (tokenizador injertado, vocabulario 161.665):
+
+| Proporción de urdú | PPL urdú | BPC urdú | PPL inglés | BPC inglés |
+|---|---|---|---|---|
+| 0 % | 83.200,23 | 5,572 | 15,95 | 0,919 |
+| 10 % | 50,17 | 1,926 | 16,11 | 0,922 |
+| 20 % | 35,00 | 1,749 | 16,37 | 0,928 |
+| 30 % | 29,49 | 1,664 | 16,91 | 0,939 |
+| 50 % | 24,06 | 1,564 | 17,89 | 0,957 |
+
+Evaluación con juez LLM (Qwen4-35B-A3B, alias Qwen4-Coding-P2) sobre 65 prompts bilingües, escala 1-5:
+
+| Grupo | CPT+SFT general | SFT directo general |
 |---|---|---|
 | Todos | 1,37 | 1,28 |
-| Traduccion | 1,39 | 1,14 |
-| Urdu | 1,20 | 1,10 |
-| Ingles | 1,64 | 1,56 |
-| QA | 1,16 | 1,16 |
+| Traducción | 1,39 | 1,14 |
+| Urdú | 1,20 | 1,10 |
+| Inglés | 1,64 | 1,56 |
+| Preguntas y respuestas | 1,16 | 1,16 |
 | Resumen | 1,50 | 1,50 |
 | General | 2,00 | 2,17 |
 
-Ablation de ratio de urdu en CPT (perplejidad y bits por caracter):
-
-| Ratio urdu | Urdu PPL | Urdu BPC | Ingles PPL | Ingles BPC |
-|---|---|---|---|---|
-| 0% | 83.200,23 | 5,572 | 15,95 | 0,919 |
-| 10% | 50,17 | 1,926 | 16,11 | 0,922 |
-| 20% | 35,00 | 1,749 | 16,37 | 0,928 |
-| 30% | 29,49 | 1,664 | 16,91 | 0,939 |
-| 50% | 24,06 | 1,564 | 17,89 | 0,957 |
+La puntuación absoluta es baja por el techo de capacidad de 0,5 B; la señal fiable es la ventaja relativa del CPT sobre el ajuste directo, especialmente en traducción.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1 GB en fp16 para los pesos (502,7M parametros) mas overhead de activaciones y cache KV; con cuantizacion a 8 bits o 4 bits el modelo ocuparia menos de 1 GB, aunque el autor no publica versiones cuantizadas.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM; el entrenamiento se realizo en una unica Nvidia T4.
-- Cabe sin problemas en GPU consumer (RTX 3060, RTX 4090, incluso integradas con suficiente memoria) y es viable en CPU para pruebas.
-- Opciones de despliegue: transformers (ejemplo oficial con AutoModelForCausalLM y device_map="auto"), y presumiblemente llama.cpp/Ollama/vLLM tras conversion a GGUF u otros formatos, aunque no se documenta soporte oficial.
-- Latencia y throughput: no disponibles; al ser un modelo de 0,5B se espera baja latencia en GPU consumer, pero no hay mediciones publicadas.
+- VRAM estimada: ≈ 1 GB en fp16 (0,5 B × 2 bytes) más overhead de activaciones para contexto de 1.024; ≈ 0,5 GB en int8 y ≈ 0,25-0,35 GB en int4 con GGUF.
+- GPU recomendadas: cualquier GPU con ≥ 2 GB de VRAM, incluida una Nvidia T4 (la misma usada en el entrenamiento), RTX 3060, RTX 4060, RTX 4090 y GPUs integradas con ≥ 4 GB. Cabe en GPU de consumo sin problema.
+- CPU: apto para inferencia en CPU con llama.cpp u Ollama a velocidades interactivas para usos cortos; no hay cifras de latencia publicadas.
+- Despliegue: Transformers (código de ejemplo de la model card con `device_map="auto"` y `torch_dtype="auto"`), demo Streamlit en el repositorio del autor; vLLM, TGI y Ollama son compatibles por la arquitectura Qwen2, pero no hay configuración verificada en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen2.5-0.5B Urdu-English (este) | 502,7M | 1024 en entrenamiento | ur, en | Apache 2.0 | 1,37/5 en evaluacion interna con juez LLM | Hugging Face, 16 descargas |
-| Qwen/Qwen2.5-0.5B (base) | 494M aprox. | 32K segun documentacion de Qwen2.5 | multilingue (sin urdu destacado) | Apache 2.0 | no disponible en esta ficha | Hugging Face, ampliamente usado |
-| Otros modelos urdu-ingles de ~0,5B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparativa con alternativas especificas de urdu no esta disponible en la informacion proporcionada. Frente a la base Qwen2.5-0.5B, la diferencia clave es el tokenizador ampliado con 10.000 fusiones BPE de urdu y el entrenamiento CPT+SFT bilingue.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen2.5-0.5B (alyanmemon, este) | 502,7 M | 1.024 en entrenamiento | ur, en | Apache 2.0 | CPT con tokenizador injertado (161.665) + SFT bilingüe; evaluación propia 1,37/5 |
+| Qwen/Qwen2.5-0.5B | ≈ 494 M | 32.768 (modelo base original) | multilingüe | Apache 2.0 | Base sin ajuste específico de urdú; tokenizador original 151.936 |
+| Qwen/Qwen2.5-0.5B-Instruct | ≈ 494 M | 32.768 | multilingüe | Apache 2.0 | Instrucciones generales; cobertura de urdú limitada frente a este fine-tune |
+| Otros fine-tunes de 0,5 B para urdú | no disponible | no disponible | ur | no disponible | No se ha identificado una alternativa comparable de tamaño similar en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- En generaciones libres largas, el modelo deriva en repeticiones tras una apertura fluida; se recomienda limitar la longitud y aplicar penalizacion de repeticion.
-- El olvido de ingles se reduce pero no se elimina: subida de perplejidad de aproximadamente el 12% con mezcla del 50% de urdu.
-- Las perplejidades con tokenizador injertado no son comparables directamente con baselines de tokenizador original; el autor reporta bits por caracter para una vision mas justa.
-- Puntuaciones absolutas bajas (1,37/5) por el limite de capacidad de 0,5B; no es apto para tareas de alta precision sin validacion humana.
-- No se documenta soporte de tool calling, agentes, vision ni contexto largo; la longitud de contexto de entrenamiento es de solo 1024 tokens.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo deriva de Qwen2.5-0.5B y los datos de instruccion provienen de Traversaal Alif y alpaca; conviene revisar las condiciones de esos datasets.
-- Modelo con muy poca adopcion (16 descargas, 0 likes) y sin benchmarks estandar publicados; no hay garantia de mantenimiento.
-- Riesgo de alucinacion propio de un modelo de 0,5B, especialmente en QA factual en urdu (puntuacion 1,16/5).
+- Repetición en generaciones largas: a 0,5 B el texto deriva en bucles tras una apertura fluida; conviene limitar `max_new_tokens` y usar penalización de repetición.
+- Olvido del inglés reducido pero no eliminado: ≈ 12 % de aumento de perplejidad en inglés con mezcla al 50 % de urdú, aun con el buffer de relleno.
+- Perplejidades con tokenizador injertado no comparables con líneas base del tokenizador original; usar bits por carácter para comparaciones justas.
+- Puntuaciones absolutas bajas en la evaluación con juez LLM (1,37 sobre 5 en general), lo que desaconseja su uso como asistente de producción sin supervisión.
+- Ventana de contexto de 1.024 tokens en entrenamiento: no se ha verificado soporte efectivo más allá de esa longitud.
+- Sesgos derivados del corpus: Wikipedia, Wikisource y VOA en urdú, wikitext-103 en inglés y alpaca en instrucciones; pueden aparecer sesgos culturales y de dominio.
+- Riesgo de alucinación: el modelo puede responder con seguridad a hechos no verificados; requeriría RAG o validación en usos factuales.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-0.5B también es Apache 2.0; el uso comercial directo es legal, aunque el rendimiento no es apto para entornos regulados.
+- Advertencia de mantenimiento: autor individual, 55 descargas y 0 likes; sin soporte comunitario verificado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/alyanmemon/qwen2.5-0.5b-urdu-en
-- Repositorio del proyecto y demo Streamlit: https://github.com/AlyanTheCodingLegend/urdu-english-llm-project
+- Modelo en Hugging Face: https://huggingface.co/alyanmemon/qwen2.5-0.5b-urdu-en
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Dataset de instrucciones en urdu (Traversaal Alif): no disponible en la informacion proporcionada
-- Dataset de instrucciones en ingles (tatsu-lab/alpaca): no disponible en la informacion proporcionada
-- Paper o blog tecnico: no disponible
+- Repositorio del proyecto y demo Streamlit: https://github.com/AlyanTheCodingLegend/urdu-english-llm-project
+- Dataset de instrucciones en urdú (Traversaal Alif): no disponible como enlace directo en la información proporcionada
+- Dataset de instrucciones en inglés tatsu-lab/alpaca: https://huggingface.co/datasets/tatsu-lab/alpaca
+- Dataset de relleno wikitext-103: no disponible como enlace directo en la información proporcionada
+- Soporte de la familia Qwen2 en llama.cpp / GGUF: no disponible como enlace directo en la información proporcionada

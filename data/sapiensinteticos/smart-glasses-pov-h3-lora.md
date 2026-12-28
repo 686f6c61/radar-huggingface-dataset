@@ -1,86 +1,78 @@
 # Sapiensinteticos/Smart-Glasses-POV-H3-LoRA
 
 ## Resumen
+Smart-Glasses-POV-H3-LoRA es un adaptador LoRA de concepto para el modelo de generacion de video MiniMax-H3, desarrollado por el usuario de Hugging Face Sapiensinteticos dentro del ecosistema sint-fyi. Su funcion es fijar un estilo visual muy concreto: video en primera persona (POV), con camara a la altura de los ojos, manos entrando por el borde inferior del encuadre, textura realista de tipo amateur y planos continuos sin cortes, imitando la grabacion de unas gafas inteligentes.
 
-Smart-Glasses-POV-H3-LoRA es un adaptador LoRA de concepto para el modelo base MiniMaxAI/MiniMax-H3, orientado a la generación de vídeo texto-a-vídeo con una estética concreta: punto de vista en primera persona ("POV") con apariencia realista y de grabación amateur, simulando la perspectiva de unas gafas inteligentes. El adaptador lo publica el usuario Sapiensinteticos en Hugging Face y se activa mediante la palabra clave de instancia `povsint`, que debe incluirse en el prompt para inducir el estilo aprendido.
+El modelo base es MiniMaxAI/MiniMax-H3, un generador text-to-video de MiniMax, y el adaptador se activa mediante la palabra clave de instancia "povsint". El LoRA se distribuye como deltas de pesos (repo de 1,0 GB) que requieren cargar el modelo base completo para su uso, por lo que no es un modelo autonomo.
 
-El repositorio ocupa 1,0 GB y contiene únicamente los pesos del adaptador, no el modelo base, por lo que su uso requiere descargar MiniMax-H3 por separado y cargar el LoRA sobre él. La model card incluye varios ejemplos de prompt con descripciones multimodales integradas (vídeo y paisaje sonoro) que generan clips de un solo plano continuo, con manos entrando por el borde inferior del encuadre y sonido ambiental diegético.
-
-Su relevancia es acotada pero práctica: permite a creadores y equipos de producción obtener contenido de vídeo en primera persona consistente sin reentrenar el modelo base, algo útil para prototipado de experiencias de gafas inteligentes, publicidad inmersiva o generación de material para redes. No es un modelo de propósito general, sino un adaptador de estilo para una tarea muy específica.
+Es relevante porque los LoRA de concepto permiten llevar el control de la estetica en el pipeline text-to-video sin reentrenar el modelo base, con lo que equipos de contenido pueden generar escenas de POV consistentes (mismas convenciones de encuadre, manos, plano continuo) a partir de prompts de texto, algo util para prototipar contenido de wearables, moda y publicidad en primera persona.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre el modelo base MiniMaxAI/MiniMax-H3 (arquitectura del base no disponible en la informacion proporcionada) |
-| Parametros totales | No disponible (el adaptador ocupa 1,0 GB en disco; no se detalla el numero de parametros entrenados) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (la model card indica "idiomas: no disponibles") |
-| Licencia | minimax-h3-community-license-agreement (etiquetada como "other") |
-| Formato de pesos | No disponible (repositorio de 1,0 GB con pesos del adaptador; no se especifica safetensors ni otro formato) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo de difusion de video MiniMax-H3; arquitectura interna del base no disponible |
+| Parametros totales | no disponible (repo de 1,0 GB, correspondiente a los pesos del adaptador) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponibles (los prompts de ejemplo estan en ingles; la generacion visual no depende de idioma) |
+| Licencia | minimax-h3-community-license-agreement (etiqueta "other" en HF) |
+| Formato de pesos | no disponible (el repo ocupa 1,0 GB; el README no detalla safetensors u otro formato) |
 
 ## Arquitectura y entrenamiento
+Se trata de un adaptador LoRA de concepto entrenado sobre MiniMaxAI/MiniMax-H3, el modelo text-to-video de MiniMax. La model card no detalla la arquitectura del modelo base, el rango del LoRA, el dataset de entrenamiento ni el procedimiento (cantidad de pasos, learning rate, resolucion de los clips). Toda esta informacion figura como no disponible.
 
-Se trata de un LoRA (Low-Rank Adaptation) de concepto, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base MiniMax-H3 para desplazar su distribución de salida hacia un estilo visual concreto. El modelo base es un generador texto-a-vídeo de MiniMax, según la etiqueta `base_model_relation: adapter` y la librería `minimax-h3` declarada en el repositorio. No se han publicado en la información disponible detalles sobre el número de pasos de entrenamiento, el dataset utilizado, el rango del LoRA ni si se emplearon técnicas de ajuste adicionales.
-
-La innovación práctica del adaptador reside en el concepto aprendido: la estética `povsint`, que combina encuadre en primera persona a la altura de los ojos, manos que aparecen por el borde inferior del plano, continuidad de plano único sin cortes y una textura de grabación amateur realista. Los ejemplos de la model card muestran prompts con estructura de "descripción multimodal integrada" que incluyen campos separados para la descripción visual, el paisaje sonoro (`overall_soundscape`) y la música no diegética (`non_diegetic_music`), lo que sugiere que el modelo base acepta prompts estructurados con información de audio.
+La innovacion practica del adaptador reside en las convenciones de prompt documentadas en la model card: el formato de prompt estructurado incluye `integrated_multimodal_description` (descripcion por planos, con [Shot 1] y la instruccion "One continuous shot, no cuts."), `overall_soundscape` y `non_diegetic_music`. En los ejemplos se describen explicitamente las manos (tono de piel, uñas, anillos, tatuajes ausentes, mangas), lo que sugiere que el LoRA aprende a controlar la presencia y el detalle de las manos en el borde inferior del encuadre y la camara subjetiva a nivel de ojos. La palabra clave de disparo es "povsint".
 
 ## Capacidades
-
-- Generación de vídeo texto-a-vídeo en primera persona con estética de gafas inteligentes.
-- Aplicación de estilo consistente mediante la palabra clave de instancia `povsint`.
-- Generación de planos continuos sin cortes ("one continuous shot, no cuts").
-- Coherencia de manos y brazos entrando por el borde inferior del encuadre, con atributos controlables en el prompt (tono de piel, uñas, anillos, pulseras, tatuajes, mangas).
-- Control de elementos narrativos dentro del plano: apertura de puertas, manipulación de objetos, interacción con animales, gestos concretos.
-- Soporte de prompts multimodales estructurados con descripción visual y paisaje sonoro asociado.
-- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- Generacion de video text-to-video en estilo POV de primera persona, con camara a la altura de los ojos.
+- Consistencia de encuadre subjetivo: manos que entran por el borde inferior con atributos descriptibles (piel, anillos, uñas, mangas) y ausencia de tatuajes si se indica.
+- Planos continuos sin cortes ("One continuous shot, no cuts."), manteniendo la coherencia a lo largo de la toma.
+- Estilo realista y amateur, con apariencia de grabacion de gafas inteligentes o camara de accion.
+- Control de escena a traves de prompt estructurado: descripcion de plano, paisaje sonoro (`overall_soundscape`) y musica no diegetica (`non_diegetic_music`).
+- Integracion con la libreria `minimax-h3` y con el formato de prompt multimodal del modelo base.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni otros idiomas.
 
 ## Casos de uso
-
-- Prototipado de experiencias para gafas inteligentes: generar clips en primera persona que simulan lo que vería el usuario de unas gafas, útiles para presentaciones de producto, pruebas de concepto de interfaz o validación con usuarios antes de construir hardware.
-- Publicidad y contenido para redes sociales: producir piezas cortas con estética amateur realista y punto de vista subjetivo, un formato habitual en plataformas de vídeo vertical, sin necesidad de rodaje.
-- Creación de contenido narrativo inmersivo: escenas de un solo plano continuo con manos y acciones concretas (abrir una puerta, coger un objeto, acariciar a un animal) para relatos breves o experiencias interactivas.
-- Storyboards animados para cine y publicidad: previsualizar planos subjetivos con continuidad de cámara y sonido ambiental descrito en el prompt antes de rodar.
-- Simulación de tareas cotidianas para formación: generar vídeos demostrativos de acciones manuales (cocinar, manipular vinilos, recoger objetos) vistos desde la perspectiva del operario, útiles en manuales y tutoriales.
-- Generación de material para investigación en percepción en primera persona: crear datasets sintéticos de vídeo POV con atributos de manos y entorno controlados para entrenar o evaluar modelos de visión.
-- Contenido de marca con coherencia estética: al fijar el estilo `povsint`, un equipo puede mantener una línea visual homogénea en múltiples clips generados a partir de prompts distintos.
+- Prototipado de contenido para wearables: generar clips de demostracion de gafas inteligentes (por ejemplo, abrir la puerta de una panaderia y coger un pastel de nata) con encuadre POV coherente, sin rodar en primera persona.
+- Publicidad y redes sociales en formato POV: producir escenas cortas de un solo plano (andar en bicicleta, abrir un disco de vinilo, cocinar huevos) con estetica amateur y realista.
+- Storyboarding de video comercial: generar varios planos de concepto para validar encuadres, gestos de manos y transiciones de camara antes de la produccion real.
+- Contenido de viajes y estilo de vida: escenas de mercados, calles y comercios con camara subjetiva y sonido diegetico descrito en el prompt.
+- Prototipado de experiencia de usuario en wearables: crear demos de aplicaciones que requieran mostrar manos y objetos en el campo de vision del usuario.
+- Generacion de material de referencia para animacion y VFX: clips de POV con manos y props (libros, discos, utensilios) como guia de iluminacion y encuadre.
+- Experimentacion en investigacion generativa: evaluar el efecto de un LoRA de concepto en el control de la camara y las manos dentro de un pipeline text-to-video.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Depende del modelo base MiniMax-H3, cuyos requisitos no se detallan; el adaptador añade 1,0 GB de pesos que deben cargarse junto al base.
-- GPU recomendadas: no disponible. Al tratarse de un adaptador de vídeo texto-a-vídeo, es previsible que requiera GPUs de gama alta (A100, H100 o similares) para el modelo base, pero no hay datos confirmados en la información disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la librería declarada es `minimax-h3`; no se especifican integraciones con vLLM, llama.cpp, Ollama, TGI ni otros motores.
-- Latencia y throughput estimados: no disponible.
+- VRAM para inferencia: no disponible en la informacion proporcionada. El adaptador ocupa 1,0 GB, pero hay que cargar el modelo base MiniMax-H3 completo, cuyos requisitos no figuran en la ficha.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinada; depende del modelo base (no disponible).
+- Opciones de despliegue: la libreria indicada es `minimax-h3`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (son herramientas de texto y no cubren video).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No se dispone de datos de rendimiento del adaptador ni de sus requerimientos, por lo que no es posible comparar numericamente. A nivel cualitativo:
 
-No se dispone de información sobre adaptadores LoRA comparables para MiniMax-H3 ni sobre modelos de vídeo texto-a-vídeo con estética POV en la información proporcionada. La comparativa se limita a los datos objetivos del repositorio frente al modelo base:
-
-| Modelo | Tipo | Tamano en disco | Licencia | Palabra clave de estilo |
+| Modelo | Tipo | Modelo base | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Smart-Glasses-POV-H3-LoRA | LoRA sobre MiniMax-H3 | 1,0 GB | minimax-h3-community-license-agreement | `povsint` |
-| MiniMaxAI/MiniMax-H3 | Modelo base texto-a-vídeo | No disponible | No disponible en la informacion proporcionada | No aplica |
+| Smart-Glasses-POV-H3-LoRA | LoRA de concepto text-to-video (POV primero persona) | MiniMax-H3 | minimax-h3-community-license-agreement | Hugging Face, 857 descargas, 4 likes |
+| MiniMax-H3 (base) | Modelo text-to-video completo | - | minimax-h3-community-license-agreement | Hugging Face (MiniMaxAI/MiniMax-H3) |
+| Otros LoRA de concepto de la comunidad sint-fyi | Adaptadores de estilo/concepto sobre modelos de video | Variables | Variable | No disponible |
 
 ## Limitaciones y advertencias
-
-- El adaptador no es autónomo: requiere el modelo base MiniMax-H3, cuyos requisitos de hardware, contexto y licencia deben verificarse por separado.
-- La licencia es la MiniMax-H3 Community License Agreement, no una licencia open source estándar; las condiciones de uso comercial deben revisarse en el archivo LICENSE del repositorio antes de desplegar en producción.
-- El estilo aprendido está fuertemente sesgado hacia el concepto `povsint`: sin la palabra clave de instancia, el efecto puede no activarse o degradarse.
-- Los ejemplos de la model card muestran planos únicos sin cortes; no hay evidencia de que el adaptador controle secuencias multi-plano.
-- No se han publicado datos sobre sesgos, tasas de alucinación visual, estabilidad temporal ni comportamiento con prompts fuera del dominio POV.
-- El repositorio tiene solo 492 descargas y 2 likes en el momento de la consulta, por lo que la validación comunitaria es escasa.
-- No hay información sobre idiomas soportados ni sobre calidad de generación de audio, pese a que los prompts de ejemplo incluyen descripciones sonoras.
+- Licencia comunitaria minimax-h3-community-license-agreement: el uso comercial y las condiciones de redistribucion deben verificarse en el archivo LICENSE del repo; la etiqueta de HF es "other".
+- Es un adaptador dependiente de MiniMaxAI/MiniMax-H3: no funciona de forma autonoma y hereda las limitaciones del modelo base.
+- La model card no documenta sesgos, composicion del dataset de entrenamiento ni posibles sesgos de representacion en manos, tons de piel o entornos.
+- Riesgo de alucinacion visual y de incoherencias anatomicas en manos y objetos, comun en modelos generativos de video; la enfasis del LoRA en manos descritas con detalle no elimina este riesgo.
+- El control de la estetica depende de la palabra clave "povsint" y del formato de prompt estructurado documentado; prompts fuera de ese esquema pueden degradar el resultado.
+- La ficha no documenta la longitud maxima de video, la resolucion ni el numero de frames soportados.
+- La descripcion del prompt de ejemplo 6 aparece truncada en la model card extraida, por lo que su ejemplo de prompt completo es no disponible.
+- La mayoria de los datos tecnicos del modelo (arquitectura, contexto, cuantizacion, formatos de pesos) no estan disponibles en la ficha del repositorio.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/Sapiensinteticos/Smart-Glasses-POV-H3-LoRA
-- Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Archivo de licencia del adaptador: https://huggingface.co/Sapiensinteticos/Smart-Glasses-POV-H3-LoRA/blob/main/LICENSE
-- Vídeos de ejemplo citados en la model card: media/01.mp4, media/02.mp4, media/03.mp4, media/04.mp4, media/05.mp4 y media/06.mp4 dentro del repositorio.
+- Hugging Face: https://huggingface.co/Sapiensinteticos/Smart-Glasses-POV-H3-LoRA
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Licencia (archivo LICENSE del repo): https://huggingface.co/Sapiensinteticos/Smart-Glasses-POV-H3-LoRA/blob/main/LICENSE

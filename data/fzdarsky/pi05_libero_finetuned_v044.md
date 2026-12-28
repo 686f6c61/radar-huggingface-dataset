@@ -2,94 +2,95 @@
 
 ## Resumen
 
-`fzdarsky/pi05_libero_finetuned_v044` es un checkpoint de ajuste fino del modelo Vision-Language-Action (VLA) π₀.₅ de Physical Intelligence, entrenado sobre el conjunto de tareas LIBERO y empaquetado para la librería LeRobot de Hugging Face. Lo publica el usuario fzdarsky como un fine-tune de `lerobot/pi05_libero_base`, con 3.616.757.520 parámetros en pesos completos y un repositorio de 7,5 GB en formato safetensors.
+π₀.₅ (Pi05) es un modelo Vision-Language-Action (VLA) desarrollado originalmente por Physical Intelligence, disenado para ejecutar tareas robóticas de horizonte largo en entornos del mundo real no vistos durante el entrenamiento. Este checkpoint concreto, `fzdarsky/pi05_libero_finetuned_v044`, es un ajuste fino sobre el modelo base `lerobot/pi05_libero_base` entrenado y evaluado sobre las tareas del benchmark LIBERO, publicado por el usuario fzdarsky a traves de la libreria LeRobot de Hugging Face.
 
-El modelo resuelve un problema concreto de robótica: mapear observaciones multimodales (imágenes de varias vistas, estado propioceptivo y, opcionalmente, una instrucción en lenguaje natural) a acciones continuas ejecutables por un manipulador. Su objetivo declarado es servir de punto de partida para ajustar sobre casos de uso propios, y su evaluación se plantea en el simulador LIBERO mediante `lerobot-eval`.
+El modelo combina percepción visual multi-vista, estado propioceptivo del robot (posicion y orientacion del efector final, apertura de pinza) y, opcionalmente, instrucciones en lenguaje natural para predecir acciones continuas de control. Su relevancia radica en que ofrece un pipeline abierto y reproducible de imitacion robótica sobre Franka Panda, con pesos en safetensors compatibles con LeRobot, lo que permite fine-tuning sobre datasets propios sin depender de infraestructura propietaria.
 
-Su relevancia ahora es doble: por un lado, π₀.₅ introduce generalización a entornos abiertos mediante coentrenamiento con datos multimodales a gran escala; por otro, LeRobot ofrece una implementación abierta con la que se puede cargar, inferir y reentrenar el modelo con unas pocas líneas de código, aunque con la limitación de que solo está disponible la cabeza de acciones por flow matching.
+Con 3.616.757.520 parámetros y un repo de 7,5 GB, el modelo esta orientado a investigacion en manipulacion robotica y despliegue sobre hardware con GPU dedicada; la model card advierte de que solo el cabezal de acciones por flow matching esta soportado, y que otros componentes del trabajo original (prediccion de subtareas, tokenizacion de acciones, RL) no fueron liberados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-Language-Action (VLA) con cabeza de acciones por flow matching; backbone exacto no disponible |
+| Arquitectura | Vision-Language-Action (VLA) basada en google/paligemma-3b-pt-224 con cabezal de acciones por flow matching |
 | Parametros totales | 3.616.757.520 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los ejemplos usan bfloat16) |
-| Idiomas soportados | en |
-| Licencia | gemma |
-| Formato de pesos | safetensors (libreria lerobot) |
+| Tipos de cuantizacion | no disponible (pesos en bfloat16 sugeridos para entrenamiento) |
+| Idiomas soportados | Ingles (instrucciones opcionales) |
+| Licencia | Gemma |
+| Formato de pesos | safetensors (libreria LeRobot, pipeline robotics) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el diseño π₀.₅ descrito en el paper arXiv:2504.16054: una arquitectura VLA que combina un modelo de visión-lenguaje con una cabeza de predicción de acciones continuas entrenada con el objetivo de flow matching. Las entradas son imágenes de múltiples vistas, estado propioceptivo y una instrucción opcional en lenguaje; la salida es un vector de acciones continuas. La implementación de LeRobot sigue el código de referencia de Physical Intelligence (`openpi`) para mantener compatibilidad.
+π₀.₅ es un modelo Vision-Language-Action que parte de un backbone vision-lenguaje (el contrato fisico del modelo referencia `google/paligemma-3b-pt-224` en su revision `35e4f46485b4d07967e7e9935bc3786aad50687c`) y le anade un cabezal de acciones continuo entrenado con objetivo de flow matching. Las entradas son imagenes multi-vista (camara exterior `agentview`, camara de muneca `wrist`, y una camara opcional `empty_camera_0` que, si falta, se sustituye por una mascara de fotograma negro), estado propioceptivo del robot (posicion del efector final en metros, orientacion en angulo-eje en radianes y apertura de pinza) y una instruccion de lenguaje opcional. La salida son acciones continuas en modo delta respecto al estado actual del efector final, con la pinza en modo absoluto normalizado en [-1, 1].
 
-El entrenamiento de este checkpoint concreto parte de `lerobot/pi05_libero_base` y se ajusta con aprendizaje por imitación sobre el dataset `HuggingFaceVLA/libero`. Los datos proceden de demostraciones, por lo que el régimen es de imitation learning y no de RL. Una advertencia explícita de la model card: solo está soportada la cabeza de acciones por flow matching; otros componentes del trabajo original (predicción de subtareas, tokenización de acciones o RL) no se publicaron aguas arriba y no están incluidos. El número de tokens de entrenamiento, la composición exacta del dataset y si hubo etapas de RLHF o DPO no están disponibles en la información proporcionada.
+Segun el contrato fisico declarado en la model card, el modelo esta pensado para una plataforma Franka Panda (variante `libero_panda`, morfologia de brazo unico) a 10 Hz, con marco de referencia `base_link` y convencion de ejes ROS_FLU. El checkpoint se entrena sobre el dataset `HuggingFaceVLA/libero` mediante imitacion supervisada. La model card indica explicitamente que solo el cabezal de flow matching esta soportado en esta implementacion de LeRobot, y que componentes del trabajo original como la prediccion de subtareas, la tokenizacion de acciones o el RL no estan incluidos (aunque el equipo de LeRobot manifiesta estar trabajando en ellos). El articulo de referencia es "π0.5: A Vision-Language-Action Model with Open-World Generalization" (arXiv:2504.16054).
 
 ## Capacidades
 
-- Generación de acciones continuas para control robótico a partir de observaciones visuales multi-vista y estado propioceptivo.
-- Condicionamiento opcional por instrucción en lenguaje natural en inglés.
-- Aprendizaje por imitación: soporta ajuste fino con `lerobot-train` sobre datasets propios en formato LeRobot.
-- Compatibilidad con `lerobot-eval` para evaluación en el simulador LIBERO (tareas `libero_object`, entre otras).
-- Inferencia paso a paso mediante `policy.select_action(batch)` con preprocesado y postprocesado de acciones.
-- Entrenamiento con `policy.forward(batch)` para obtener pérdida y aplicar retropropagación.
-- Control de la predicción por chunks de acción mediante parámetros de configuración (`chunk_size`, `n_action_steps`, `max_action_tokens`).
-- No dispone de capacidades de chat, tool calling, razonamiento de múltiples pasos en texto, visión generalista ni audio según la información disponible.
+- Generacion de acciones continuas de control robotico a partir de observaciones visuales multi-vista.
+- Acondicionamiento por instruccion en lenguaje natural (opcional), en ingles.
+- Percepcion visual desde camara exterior y camara de muneca simultaneamente.
+- Integracion de estado propioceptivo del robot (posicion, orientacion, pinza).
+- Prediccion de trayectorias de efector final en modo delta, a 10 Hz.
+- Ejecucion de tareas de manipulacion del benchmark LIBERO.
+- API de inferencia `select_action` y de entrenamiento `forward` sobre LeRobot.
+- No soporta tool calling, function calling ni razonamiento multi-paso en el sentido de un LLM de texto: es un modelo de accion, no un asistente conversacional.
+- No dispone de modo vision generativo, audio ni thinking mode.
 
 ## Casos de uso
 
-- Manipulación robótica en simulación: evaluar y depurar políticas VLA en las tareas de LIBERO con `lerobot-eval --env.type=libero` antes de trasladarlas a hardware, adoptando el checkpoint como línea base.
-- Ajuste fino para una tarea industrial concreta: partir de `lerobot/pi05_libero_base` o de este checkpoint y entrenar con demostraciones propias capturadas en un robot de laboratorio, usando `lerobot-train` con bfloat16 y checkpointing de gradiente.
-- Investigación en imitación con flow matching: utilizar la cabeza de acciones como caso de estudio reproducible para comparar variantes de representación de acciones continuas.
-- Generación de conjuntos de datos sintéticos de política: ejecutar la política en entornos simulados para producir trayectorias etiquetadas que alimenten entrenamientos posteriores.
-- Integración en pipelines de robótica con LeRobot: cargar la política en un bucle de control en CUDA, aplicar preprocesado de observaciones y postprocesado de acciones (desnormalización) antes de enviarlas al actuador.
-- Partición de tareas con instrucción en lenguaje: usar la entrada opcional de lenguaje para seleccionar entre subobjetivos en tareas de horizonte largo, siempre que la instrucción esté en inglés.
-- Benchmark interno de políticas VLA: medir de forma reproducible el rendimiento de un fine-tune frente al base en el mismo conjunto de episodios de LIBERO.
+- Investigacion en manipulacion robotica con LIBERO: el modelo esta entrenado y evaluado sobre las tareas de LIBERO, por lo que sirve como baseline reproducible para comparar algoritmos de imitacion sobre Franka Panda en simulacion.
+- Fine-tuning sobre datasets propios de robot: la model card lo define como "base model to fine tune on your specific use case"; con `lerobot-train` se puede adaptar a tareas concretas del laboratorio o planta.
+- Recoleccion de datos asistida: usar el modelo como politica inicial para teleoperar o generar rollouts que aumentar el dataset de imitacion.
+- Prototipado de politicas VLA en laboratorio: pipelines de investigacion que necesitan comparar arquitecturas VLA con un checkpoint abierto y ligero (3,6 B de parametros) frente a alternativas propietarias.
+- Validacion de pipelines de control a 10 Hz: comprobar infraestructura de camaras, sincronizacion y publicacion de acciones antes de entrenar politicas mas costosas.
+- Benchmarking interno: emplear LIBERO como prueba de regresion para medir el impacto de cambios en preprocesado, cuantizacion o normalizacion de acciones.
+- Educacion y formacion: ejemplo didactico completo de flujo LeRobot (carga de dataset, `select_action`, postprocesado) para ensenar imitacion robótica de extremo a extremo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente indica que el checkpoint se entrenó y evaluó en tareas LIBERO, sin cifras de éxito por tarea.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia de orden de magnitud, 3.616.757.520 parámetros en bfloat16 (2 bytes) suponen unos 7,2 GB solo de pesos, a lo que hay que sumar el estado de la cabeza de flow matching, los tensores de visión y la caché de activaciones; el ejemplo de la model card usa `bfloat16` y `cuda`.
-- GPU recomendadas: no disponible de forma explícita. El snippet oficial selecciona `cuda` si está disponible y cae a `cpu` en caso contrario; para entrenamiento con `batch_size=4` en bfloat16 se requiere una GPU con más de 16 GB de VRAM, aunque el mínimo exacto no está publicado.
-- Encaje en GPU de consumo: no disponible. Con ~7,2 GB de pesos en bfloat16, tarjetas de 24 GB (por ejemplo RTX 3090 o RTX 4090) son candidatas razonables para inferencia, pero no hay mediciones oficiales.
-- Opciones de despliegue: librería LeRobot (`lerobot[pi]` instalada desde Git), scripts `lerobot-train` y `lerobot-eval`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el pipeline en el Hub está marcado como `robotics` con `inference: false`.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: los pesos completos suman 3.616.757.520 parametros; en bfloat16 (2 bytes por parametro) implican aproximadamente 7,2 GB solo en pesos, mas activaciones y buffers, por lo que se recomienda al menos 12-16 GB de VRAM en FP16/BF16. No hay datos publicados de cuantizacion en la informacion disponible.
+- GPU recomendadas: no hay recomendaciones explicitas del autor; por tamano, encaja en una RTX 4090 (24 GB), A10, L40S o A100/H100. El codigo de ejemplo usa `torch.device("cuda" if torch.cuda.is_available() else "cpu")`.
+- Cabe en GPU de consumo: si, en tarjetas con 16-24 GB de VRAM (RTX 4080/4090, RTX A5000), siempre que se use bfloat16 o cuantizacion adicional.
+- Opciones de despliegue: libreria LeRobot (`pip install "lerobot[pi]@git+https://github.com/huggingface/lerobot.git"`), con carga via `PI05Policy.from_pretrained`; la referencia original de Physical Intelligence es `openpi`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un VLA con cabezal de acciones).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada; el contrato fisico declara una frecuencia de control de 10 Hz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Platforma | Disponibilidad |
 |---|---|---|---|---|---|
-| `fzdarsky/pi05_libero_finetuned_v044` | 3.616.757.520 | no disponible | sin cifras publicadas | gemma | Hub, 0 descargas, 0 likes |
-| `lerobot/pi05_libero_base` | no disponible | no disponible | sin cifras publicadas | no disponible | Hub (modelo base declarado) |
-| `lerobot/pi05_libero_finetuned` | no disponible | no disponible | sin cifras publicadas | no disponible | Hub (citado en el snippet de la model card) |
-| π₀ (Physical Intelligence, código abierto `openpi`) | no disponible | no disponible | sin cifras en la información proporcionada | no disponible | GitHub `Physical-Intelligence/openpi` |
+| fzdarsky/pi05_libero_finetuned_v044 | 3.616.757.520 | no disponible | Gemma | Franka Panda (LIBERO) | Hugging Face, 39 descargas |
+| lerobot/pi05_libero_base | no disponible | no disponible | Gemma | Franka Panda (LIBERO) | Hugging Face (modelo base) |
+| lerobot/pi05_libero_finetuned (checkpoint referenciado en la model card) | no disponible | no disponible | Gemma | Franka Panda (LIBERO) | Hugging Face |
+| Otras arquitecturas VLA (no especificadas en la informacion disponible) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No hay datos de rendimiento comparativo entre estos modelos en la información disponible; la única referencia explícita es que este checkpoint deriva de `lerobot/pi05_libero_base`.
+La unica comparacion fiable con los datos disponibles es frente a los checkpoints base de LeRobot; no se han encontrado datos de benchmarks que permitan contrastar rendimiento con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia `gemma`: es necesario revisar los términos de la Gemma License antes de cualquier uso comercial; no es una licencia permisiva tipo Apache 2.0.
-- Solo está implementada la cabeza de acciones por flow matching. Características del trabajo original como predicción de subtareas, tokenización de acciones o RL no están disponibles.
-- El modelo está ajustado específicamente sobre LIBERO; su generalización fuera de las tareas del conjunto no está documentada.
-- Idioma: solo inglés en las instrucciones.
-- Riesgo de alucinación: no disponible; en robótica el riesgo equivalente es la ejecución de una acción incorrecta, para la que no se publican tasas de fallo.
-- Riesgo de sobreajuste al simulador: el checkpoint se entrenó y evaluó en LIBERO, sin evidencia publicada de transferencia a hardware real.
-- El checkpoint tiene 0 descargas y 0 likes, sin resultados de benchmarks ni validaciones externas publicadas: debe tratarse como material experimental.
-- El ejemplo de la model card carga `lerobot/pi05_libero_finetuned` en lugar del ID de este repositorio; hay que sustituir explícitamente `model_id` para usar este fine-tune.
-- El pipeline está marcado con `inference: false` en el Hub, lo que indica que no hay widget de inferencia disponible.
-- Los tamaños de chunk y pasos de acción influyen directamente en el comportamiento del control; conviene fijarlos y documentarlos antes de desplegar.
+- Alcance limitado: solo se soporta el cabezal de acciones por flow matching; no estan incluidos la prediccion de subtareas, la tokenizacion de acciones ni el RL del trabajo original.
+- Entrenado y evaluado solo en LIBERO: su generalizacion fuera de ese benchmark no esta documentada en la informacion disponible.
+- Idiomas: solo ingles como lenguaje de instruccion opcional.
+- Plataforma robotica concreta: el contrato fisico esta fijado a Franka Panda (variante `libero_panda`, brazo unico, 10 Hz, convencion ROS_FLU). Usarlo en otro robot requiere adaptar el dataset y reentrenar.
+- Riesgo de alucinacion: como modelo de accion, el riesgo se manifiesta como acciones potencialmente invalidas o inseguras fuera de la distribucion de entrenamiento; no se han publicado evaluaciones de seguridad.
+- Sesgos: no se documentan sesgos en la model card; el dataset LIBERO limita la diversidad de escenarios.
+- Licencia Gemma: consultar las condiciones de uso de la Gemma License antes de uso comercial o redistribucion; la model card no detalla restricciones adicionales.
+- `inference: false` en los metadatos de la model card: no se garantiza la inferencia directa en el Hub sin la libreria LeRobot.
+- No hay resultados de benchmarks publicados en la informacion disponible.
+- Tamano de repo de 7,5 GB: requiere espacio en disco y tiempo de descarga considerables.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/fzdarsky/pi05_libero_finetuned_v044
-- Paper π₀.₅: https://huggingface.co/papers/2504.16054
-- Implementación de referencia: https://github.com/Physical-Intelligence/openpi
-- Librería LeRobot: https://github.com/huggingface/lerobot
-- Documentación de instalación de LeRobot: https://huggingface.co/docs/lerobot/installation
-- Dataset LIBERO: https://huggingface.co/datasets/HuggingFaceVLA/libero
+- Modelo en Hugging Face: https://huggingface.co/fzdarsky/pi05_libero_finetuned_v044
 - Modelo base: https://huggingface.co/lerobot/pi05_libero_base
+- Paper original π0.5: https://huggingface.co/papers/2504.16054
+- Implementacion de referencia (Physical Intelligence): https://github.com/Physical-Intelligence/openpi
+- Documentacion de LeRobot: https://huggingface.co/docs/lerobot/installation
+- Dataset libero (HuggingFaceVLA/libero): https://huggingface.co/datasets/HuggingFaceVLA/libero
+- Repositorio LeRobot: https://github.com/huggingface/lerobot

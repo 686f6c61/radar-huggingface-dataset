@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/prompt-injection-guard-tiny-en",
   "created_at": "2026-12-26T14:40:14.000Z",
-  "updated_at": "2026-12-26T14:57:52.000Z",
+  "updated_at": "2026-12-27T09:59:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -55,7 +55,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 35,
   "trending_score": 0,
   "parameters": 32031746,
   "parameters_human": "32.0M",

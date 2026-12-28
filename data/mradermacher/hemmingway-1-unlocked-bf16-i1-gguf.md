@@ -2,81 +2,94 @@
 
 ## Resumen
 
-Hemmingway-1-Unlocked-bf16-i1-GGUF es un repositorio de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base prithivMLmods/Hemmingway-1-Unlocked-bf16. El autor emplea un método de cuantización con matrices de importancia (quants "i1", es decir, basados en imatrix) para producir versiones comprimidas del modelo original en bf16, lo que permite ejecutar la inferencia en hardware con menos memoria mediante llama.cpp y sus derivados.
+Hemmingway-1-Unlocked es un modelo de generacion de texto orientado a escritura creativa, roleplay y conversacion sin filtros de censura, distribuido por el usuario mradermacher como cuantizacion GGUF del modelo base prithivMLmods/Hemmingway-1-Unlocked-bf16. El modelo original es un merge basado en la familia Qwen 3.8, segun las etiquetas de la model card, y ha sido sometido a tecnicas de abliteration y "unlocking" para eliminar los rechazos de contenido. El repositorio ofrece cuantizaciones con imatrix (denominadas i1) en un rango muy amplio de precisiones, desde IQ1_S hasta Q6_K.
 
-El interés inmediato de este repositorio es práctico: ofrece un abanico de veinticinco variantes de cuantización (desde IQ1_S e IQ2_XXS, muy agresivas, hasta Q6_K), cubriendo el rango de calidad y tamaño necesario para ajustar el modelo a distintos presupuestos de memoria. Los metadatos del Hub indican 5.924.024 parámetros de pesos completos, un tamaño de repositorio de 0,0 GB y cero descargas y likes en el momento de la consulta, lo que sugiere un modelo de reciente publicación con visibilidad todavía mínima.
+Con 27.320.697.856 parametros en los metadatos del Hub (aproximadamente 27,3 mil millones), es un modelo denso de gran tamano que requiere hardware serio para inferencia en precision completa, pero que puede ejecutarse en GPU de consumo mediante cuantizaciones de 4 bits. Su relevancia actual radica en la demanda de modelos de escritura creativa y roleplay sin restricciones, un nicho activo en la comunidad open source, ademas de su soporte de multi-token prediction (MTP) heredado de la arquitectura base.
 
-La información disponible sobre el modelo base (arquitectura, contexto, licencia, idiomas y capacidades) es muy escasa, por lo que las especificaciones que no constan se marcan como "no disponible" en lugar de inferirse.
+El repositorio completo ocupa 311,1 GB, lo que refleja la gran cantidad de variantes GGUF incluidas. La licencia es CC BY-NC 4.0, por lo que se restringe el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 5.924.024 (según metadatos de pesos completos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, small-IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (repositorio de cuantizaciones); el modelo base está en bf16 |
+| Arquitectura | Transformer denso basado en Qwen 3.8 (con soporte de multi-token prediction, segun etiquetas); detalles de capas y atencion no disponibles |
+| Parametros totales | 27.320.697.856 (~27,3 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF con imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | Ingles (segun la model card: `language: en`) |
+| Licencia | CC BY-NC 4.0 |
+| Formato de pesos | GGUF (cuantizado con imatrix); el modelo base esta en bf16 |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles sobre la arquitectura del modelo base en la información disponible. El repositorio es una conversión y cuantización del modelo prithivMLmods/Hemmingway-1-Unlocked-bf16, realizada con quantize_version 2 y convert_type hf, según las etiquetas internas de la model card.
+El modelo base es un merge de modelos de la familia Qwen 3.8, segun las etiquetas `qwen3.8`, `merge` y `mtp` de la model card. Incorpora soporte de multi-token prediction (MTP) y ha sido procesado con mtp-repacking. La model card no detalla el numero de capas, dimensiones de atencion, configuracion de RoPE ni el tipo de atencion exacto (GQA, etc.).
 
-La cuantización se ha llevado a cabo con el método de imatrix ponderada ("weighted/imatrix quants"), que calcula la importancia de cada ponderación a partir de datos de calibración para conservar mejor la calidad en cuantizaciones de baja precisión. Se incluyen variantes tanto de la familia K-quant clásica como de la familia IQ (I-quant), esta última con mayor compresión para un nivel de calidad dado. No se indica que se haya omitido el adaptador multimodal (skip_mmproj está vacío) ni que se haya aplicado ningún salto de cuantización (quants_skip vacío).
+El modelo ha sido modificado con tecnicas de abliteration y "decensoring" para eliminar mecanismos de rechazo en la generacion. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF o DPO. Tampoco hay datos sobre la intervencion de abliteration: que capas se modificaron ni en que direccion. Las cuantizaciones de mradermacher emplean calibracion con imatrix generada especificamente para este modelo.
 
 ## Capacidades
 
-- Generación de texto en formato GGUF: no disponible en detalle.
-- Razonamiento, código, matemáticas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto en ingles orientada a escritura creativa, ficcion, narrativa y roleplay.
+- Conversacion multi-turno con modo chat (etiqueta `conversational`).
+- Contenido sin censura: el modelo no aplica mecanismos de rechazo y puede generar respuestas en temas que otros modelos alineados rechazan.
+- Soporte de multi-token prediction (MTP), que en principio puede acelerar la generacion mediante decodificacion especulativa.
+- Compatible con text-generation-inference y endpoints compatibles.
+- No se ha documentado soporte de tool calling, function calling, vision, audio ni razonamiento matematico.
 
 ## Casos de uso
 
-- Despliegue en CPU con llama.cpp: las variantes Q4_K_M y Q5_K_M permiten ejecutar el modelo en equipos sin GPU dedicada con una pérdida de calidad moderada frente al bf16 original.
-- Inferencia en GPU de consumo: las cuantizaciones Q4_K_S o IQ4_XS reducen la huella de memoria lo suficiente para caber en tarjetas con 8-12 GB de VRAM.
-- Pruebas de evaluación de cuantización: el repositorio incluye veinticinco variantes que permiten comparar la degradación de calidad entre IQ1_S, IQ2_XXS y Q6_K sobre el mismo modelo base, útil para investigar métodos de cuantización.
-- Integración en Ollama o LM Studio: al ser GGUF, las variantes se pueden cargar directamente en estos entornos para prototipado local sin necesidad de infraestructura de servidor.
-- Servidor de inferencia ligero con llama.cpp server: las variantes Q3_K_M y Q4_K_M son aptas para exponer una API HTTP en entornos con memoria limitada.
-- Ajuste fino en cuantización de bajo rango: las variantes IQ2 e IQ3 sirven para experimentar con modelos de menos de 4 bits en dispositivos embebidos o entornos de memoria muy restringida.
+- Escritura creativa y narrativa: el modelo genera prosa, dialogos y continuaciones creativas; es adecuado para autores que necesitan un asistente de escritura sin restricciones de contenido.
+- Roleplay y chatbots de personaje: su etiqueta `roleplay` y la ausencia de censura lo hacen apto para sistemas de personajes conversacionales en entornos de entretenimiento.
+- Generacion de ficcion interactiva: integrable en motores de texto donde el usuario dirige la historia y el modelo actua como narrador.
+- Investigacion sobre alineacion y seguridad: el modelo sirve como caso de estudio para evaluar los efectos de la abliteration y comparar tasas de rechazo frente a modelos alineados.
+- Generacion de contenido de mundo alternativo (`altworld`): util para prototipos de juegos de rol o simulaciones narrativas.
+- Fine-tuning experimental de modelado de estilo o escritura: el modelo base en bf16 puede usarse como punto de partida para adaptaciones LoRA en tareas de redaccion creativa.
+- No es adecuado para aplicaciones que requieren filtros de seguridad, como atencion al cliente o generacion de codigo para produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con datos concretos; depende del tamaño real del modelo base (los metadatos indican 5.924.024 parámetros, cifra que debe verificarse). Como referencia general para un modelo de esa escala, las cuantizaciones Q4_K_M e inferiores suelen caber en menos de 4 GB de memoria, pero el dato no está confirmado en la documentación.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: previsiblemente sí para las cuantizaciones de menor rango (Q2_K, IQ2, IQ3, Q4_K_M), aunque no se especifica.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio y cualquier runtime con soporte GGUF como llama.cpp server.
+- VRAM estimada para inferencia segun cuantizacion:
+  - IQ1_S (~7,9 GB) a IQ2_M (~10,7 GB): viable en GPU de 12 GB, aunque con perdida notable de calidad.
+  - IQ3_S (~12,9 GB) a Q3_K_L (~15,1 GB): requiere 16 GB de VRAM o descarga parcial a RAM.
+  - IQ4_XS (~15,7 GB) y Q4_K_S (~16,0 GB): punto optimo entre tamano y calidad; cabe en GPU de 16-24 GB.
+  - Q4_K_M (~17,1 GB): recomendado por el autor, cabe con comodidad en GPU de 24 GB.
+  - Q5_K_M (~19,8 GB) y Q6_K (~22,6 GB): requieren 24 GB o mas de VRAM para contexto corto.
+- GPU recomendadas para las cuantizaciones de 4 bits en precision completa: RTX 3090, RTX 4090, RTX A6000. Para Q6_K o contexto largo: A100 40/80 GB o H100.
+- Cabe en GPU de consumo (series RTX 3000/4000 de 16-24 GB) usando cuantizaciones Q4 y menores; las GPU de 12 GB solo admiten IQ1-IQ2 con calidad reducida o descarga de capas.
+- Opciones de despliegue: llama.cpp y sus servidores (llama-server), Ollama (si se publica el manifiesto correspondiente), text-generation-inference (mencionado en la model card) y otros runtimes GGUF. El modelo base en bf16 requiere runtimes de transformers con soporte de la arquitectura Qwen 3.8.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hemmingway-1-Unlocked-bf16-i1-GGUF | 5.924.024 (según Hub) | no disponible | no disponible | no disponible | GGUF en Hugging Face |
-| Hemmingway-1-Unlocked-bf16 (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
-| Otras cuantizaciones GGUF del mismo modelo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Hemmingway-1-Unlocked (este) | ~27,3 B | No disponible | CC BY-NC 4.0 | GGUF y bf16 en Hugging Face |
+| Qwen 3.8 base (familia) | No disponible | No disponible | No disponible | Hugging Face |
+| Modelos abliterados de la familia Llama o Mistral | No disponible | No disponible | Varía por modelo | Comunidad GGUF |
 
-No se dispone de datos sobre modelos comparables en la información proporcionada.
+No se dispone de modelos comparables concretos con datos verificables dentro de la informacion proporcionada. Las etiquetas indican como referencia la familia Qwen 3.8, pero no se aportan especificaciones de esos modelos para comparar rigorosamente.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, riesgos de alucinación ni limitaciones idiomáticas del modelo base.
-- La licencia del modelo no está especificada, por lo que no se puede confirmar que su uso comercial esté permitido; conviene consultar la licencia del modelo original prithivMLmods/Hemmingway-1-Unlocked-bf16 antes de emplearlo en producción.
-- Las cuantizaciones de rango muy bajo (IQ1_S, IQ2_XXS, Q2_K) pueden degradar notablemente la calidad y la coherencia del modelo; no se recomiendan para producción sin validación previa.
-- Los metadatos de parámetros (5.924.024) resultan inusualmente pequeños y deben verificarse con la model card del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia pública de validación comunitaria.
-- La fecha de creación y actualización es la misma (2026-12-25), lo que indica una subida reciente y posible falta de pruebas.
+- La licencia CC BY-NC 4.0 prohibe el uso comercial; cualquier integracion en producto o servicio con animo de lucro queda fuera de los terminos.
+- La abliteration y el proceso de "unlocking" pueden degradar capacidades generales del modelo (razonamiento, seguimiento de instrucciones) a cambio de eliminar rechazos; no hay evaluaciones publicadas que lo cuantifiquen.
+- Riesgo alto de alucinacion: al no existir benchmarks ni evaluaciones del merge, el comportamiento factual no esta verificado.
+- Soporte de idiomas limitado al ingles segun la model card; no hay garantias en castellano u otros idiomas.
+- La longitud de contexto no esta documentada; no es posible planificar uso con ventanas largas sin probar el modelo.
+- El contenido generado puede ser inapropiado o sensible; es responsabilidad del operador aplicar filtros aguas abajo si el despliegue lo requiere.
+- Las cuantizaciones de muy baja precision (IQ1-IQ2) tienen perdida de calidad reconocida por el propio autor ("for the desperate"), util solo en entornos con memoria muy limitada.
+- El tamano del repo (311,1 GB) implica un coste significativo de almacenamiento y transferencia si se descarga completo; conviene seleccionar una sola cuantizacion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Hemmingway-1-Unlocked-bf16-i1-GGUF
-- Modelo base: https://huggingface.co/prithivMLmods/Hemmingway-1-Unlocked-bf16
+- Hugging Face del modelo cuantizado: https://huggingface.co/mradermacher/Hemmingway-1-Unlocked-bf16-i1-GGUF
+- Modelo base en bf16: https://huggingface.co/prithivMLmods/Hemmingway-1-Unlocked-bf16
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Hemmingway-1-Unlocked-bf16-GGUF
+- Pagina de vista general y descargas del autor: https://hf.tst.eu/model#Hemmingway-1-Unlocked-bf16-i1-GGUF
+- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Analisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

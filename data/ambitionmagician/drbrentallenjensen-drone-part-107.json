@@ -5,7 +5,7 @@
   "author": "ambitionmagician",
   "url": "https://huggingface.co/ambitionmagician/drbrentallenjensen-drone-part-107",
   "created_at": "2026-12-19T07:04:29.000Z",
-  "updated_at": "2026-12-25T02:10:05.000Z",
+  "updated_at": "2026-12-27T18:59:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -47,11 +47,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YouTube",
-      "url": "https://www.youtube.com/?gl=FR&hl=fr",
-      "snippet": "Profitez des vidéos et de la musique que vous aimez, mettez en ligne des contenus originaux, et partagez-les avec vos amis, vos …Read more"
-    }
-  ]
+  "sources": []
 }

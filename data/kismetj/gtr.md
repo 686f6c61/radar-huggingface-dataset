@@ -2,114 +2,102 @@
 
 ## Resumen
 
-GTR+ (Generative Retrieval for Unsupervised Text-Based Person Search) es un framework de generacion-y-recuperacion para la busqueda de personas basada en texto en regimen no supervisado (TBPS), desarrollado por el grupo Flame-Chasers y publicado en IEEE TPAMI en 2026. El repositorio de Hugging Face (kismetJ/GTR) contiene los pesos del modelo y el codigo de inferencia asociado a la implementacion oficial en PyTorch.
+GTR+ (Generative Retrieval for Unsupervised Text-Based Person Search) es un framework de recuperacion persona-texto presentado por sus autores en IEEE Transactions on Pattern Analysis and Machine Intelligence (TPAMI) en 2026, con implementacion oficial en PyTorch publicada en el repositorio de Hugging Face kismetJ/GTR. Aborda la busqueda de personas basada en texto (TBPS) en regimen no supervisado, eliminando la dependencia de descripciones humanas anotadas, que son costosas de obtener.
 
-El problema que resuelve es la dependencia de descripciones textuales anotadas por humanos, que son caras y dificiles de escalar. GTR+ genera descripciones pseudoetiquetadas de forma automatica y aprende un modelo de recuperacion imagen-texto robusto frente al ruido de esa supervision. Se apoya en BLIP como backbone multimodal y en el dataset de preentrenamiento LargeFine-Person.
+El enfoque es de tipo generacion y luego recuperacion: genera descripciones pseudo-anotadas diversas y entrena modelos de recuperacion imagen-texto robustos frente a la supervision ruidosa. Combina tres componentes: generacion de descripciones en tres niveles, aprendizaje de recuperacion con pesos de confianza adaptativos y el dataset LargeFine-Person para preentrenamiento.
 
-Es relevante ahora porque propone una alternativa practica a los metodos supervisados de TBPS, con resultados de estado del arte en los benchmarks CUHK-PEDES e ICFG-PEDES sin requerir anotaciones humanas, lo que facilita su aplicacion en dominios donde no existen conjuntos etiquetados.
+El repositorio incluye 16 checkpoints (nueve basados en BLIP y seis en IRRA) y el dataset LargeFine-Person (18,12 GB, con 1.203.797 imagenes JPEG y cerca de 3,6 millones de registros de anotacion en tres ficheros JSON). El checkpoint principal reportado para CUHK-PEDES alcanza un R@1 de 64,65 tras fine-tuning sobre BLIP.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (BLIP como backbone) con generacion de pseudo-descripciones y recuperacion imagen-texto |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en PyTorch, sin versiones GGUF/cuantizadas publicadas) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | Checkpoints PyTorch (enlaces en Google Drive); tamano del repo en Hugging Face: 19,2 GB |
+| Arquitectura | Framework de recuperacion generativa; checkpoints basados en BLIP e IRRA (backbones vision-lenguaje) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles (las descripciones son en ingles segun los datasets de referencia) |
+| Licencia | No disponible |
+| Formato de pesos | PyTorch (.pth); dataset en JSON y ZIP de imagenes |
 
 ## Arquitectura y entrenamiento
 
-GTR+ es un framework de dos etapas: primero genera descripciones textuales diversas y de grano fino para cada imagen de persona mediante un esquema de generacion en tres niveles; despues entrena un modelo de recuperacion imagen-texto (con BLIP como backbone) usando aprendizaje con ponderacion adaptativa de confianza, que reduce el impacto de las pseudoetiquetas ruidosas.
+GTR+ es un framework de generacion y recuperacion para busqueda de personas basada en texto sin supervison. En lugar de depender de captions humanas, genera descripciones pseudo-anotadas en tres niveles (ficheros LargeFine_Person_qa.json, LargeFine_Person_com.json y LargeFine_Person_sty.json con 1.190.553, 1.199.874 y 1.198.990 registros respectivamente), lo que produce supervision fina y estilisticamente diversa. Posteriormente entrena modelos de recuperacion imagen-texto con pesos de confianza adaptativos para mitigar el ruido de las pseudo-etiquetas.
 
-El preentrenamiento se realiza sobre LargeFine-Person, un dataset a gran escala creado por los autores para TBPS no supervisado. El modelo se evalua en los benchmarks estandar CUHK-PEDES, ICFG-PEDES y RSTPReid. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion detallada del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+Los checkpoints liberados emplean como backbones BLIP y IRRA. No se detalla en la informacion disponible el numero de tokens de entrenamiento ni el uso de RLHF/DPO. El dataset LargeFine-Person contiene 1.203.797 imagenes y 1.199.999 imagenes referenciadas por las anotaciones; los ficheros se corresponden por el campo `file_path`.
 
 ## Capacidades
 
-- Generacion de descripciones textuales de personas a partir de imagenes (pseudo-anotacion).
-- Recuperacion imagen-texto y texto-imagen para busqueda de personas.
-- Aprendizaje no supervisado con pseudoetiquetas y ponderacion de confianza.
-- Preentrenamiento sobre LargeFine-Person y ajuste fino opcional en CUHK-PEDES, ICFG-PEDES y RSTPReid.
-- Capacidades multilingues: no disponible.
-- Tool calling / function calling: no disponible.
-- Modo de razonamiento o thinking: no disponible.
-- Soporte de agentes: no disponible.
+- Recuperacion imagen-texto orientada a busqueda de personas (text-based person search).
+- Re-identificacion de personas (person re-identification).
+- Generacion de descripciones pseudo-anotadas en tres variantes: QA, comentario y estilo.
+- Aprendizaje de recuperacion robusto frente a ruido en la supervision.
+- Soporte de evaluacion estandar con metricas R@1, R@5, R@10 y mAP.
+- No se documentan capacidades de tool calling, agentes, vision general, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Busqueda de personas en videovigilancia sin anotaciones: el modelo permite recuperar imagenes de una persona a partir de una descripcion textual libre, sin necesidad de un conjunto etiquetado, usando el checkpoint preentrenado de GTR+.
-- Sistemas de seguridad y control de accesos: integracion de la recuperacion texto-imagen en pipelines de identificacion donde las descripciones provienen de testigos o informes, aprovechando la robustez frente a ruido de pseudoetiquetas.
-- Anotacion automatica de datasets de re-identificacion: el componente generativo produce descripciones diversas y de grano fino que pueden usarse para aumentar conjuntos existentes (CUHK-PEDES, ICFG-PEDES, RSTPReid).
-- Investigacion en recuperacion multimodal: base para experimentos de TBPS no supervisado, con checkpoints publicados y codigo oficial para reproducir resultados.
-- Aplicaciones de comercio o moda: busqueda de personas por atributos textuales (ropa, accesorios) en catalogos o imagenes de producto.
-- Analisis forense de imagenes: localizacion de individuos descritos verbalmente en grandes volumenes de imagenes, beneficiandose del preentrenamiento a gran escala en LargeFine-Person.
-- Ajuste fino en dominios especificos: el checkpoint preentrenado admite fine-tuning (con resultados superiores en la tabla de resultados) para adaptarlo a datasets propios.
+- Busqueda de personas en archivos de videovigilancia mediante descripcion textual: por ejemplo, localizar individuos descritos como "camisa roja y mochila negra" aplicando recuperacion imagen-texto con los checkpoints BLIP/IRRA sobre indices de camaras.
+- Sistemas de seguridad y control de acceso: integrar el modelo en pipelines de re-identificacion entre camaras para cruzar apariciones de la misma persona con descripciones generadas o anotadas.
+- Preentrenamiento de modelos TBPS sin anotaciones humanas: usar LargeFine-Person y el flujo de generacion de pseudo-descripciones para entrenar modelos propios sin coste de etiquetado.
+- Investigacion academica en recuperacion multimodal: reproducir resultados en CUHK-PEDES, ICFG-PEDES y RSTPReid con los checkpoints oficiales y checksums SHA-256.
+- Analisis forense y revision de material audiovisual: recuperar fotogramas de personas a partir de descripciones textuales en volumenes grandes de imagenes.
+- Evaluacion comparativa de metodos de recuperacion: emplear el framework como referencia para medir mejoras frente a metodos como GAAP o MUMA sobre BLIP.
 
 ## Benchmarks y rendimiento
 
-Resultados en CUHK-PEDES (baseline BLIP):
+Resultados en CUHK-PEDES (busqueda de personas no supervisada, baseline BLIP):
 
-| Metodo | Fine-tuning | R@1 | R@5 | R@10 | mAP |
-|---|---|---|---|---|---|
-| GTR | no | 47,53 | 68,23 | 75,91 | 42,91 |
-| GAAP | no | 47,64 | 67,79 | 76,08 | 41,28 |
-| MUMA | no | 59,52 | 77,79 | 84,65 | 52,75 |
-| GTR+ | no | 61,35 | 79,35 | 85,75 | 55,75 |
-| GTR+ (Pre-trained) | no | 62,65 | 78,80 | 84,76 | 55,27 |
-| GTR+ (Pre-trained) | si | 64,65 | 80,72 | 86,78 | 58,67 |
+| Metodo | Baseline | Fine-tuning | R@1 | R@5 | R@10 | mAP |
+|---|---|---:|---:|---:|---:|---:|
+| GTR | BLIP | no | 47,53 | 68,23 | 75,91 | 42,91 |
+| GAAP | BLIP | no | 47,64 | 67,79 | 76,08 | 41,28 |
+| MUMA | BLIP | no | 59,52 | 77,79 | 84,65 | 52,75 |
+| GTR+ (preentrenado) | BLIP | no | 62,65 | no disponible | no disponible | no disponible |
+| GTR+ (fine-tuned) | BLIP | si | 64,65 | no disponible | no disponible | no disponible |
+| GTR+ (run extra) | BLIP | no | 62,99 | no disponible | no disponible | no disponible |
 
-Resultados en ICFG-PEDES (baseline BLIP):
-
-| Metodo | Fine-tuning | R@1 | R@5 | R@10 | mAP |
-|---|---|---|---|---|---|
-| GTR | no | 28,25 | 45,21 | 53,51 | 13,82 |
-| GAAP | no | 27,12 | 44,91 | 53,56 | 11,43 |
-| MUMA | no | 38,11 | 56,01 | 63,96 | 19,02 |
-| GTR+ | no | 47,81 | 64,97 | 71,94 | 28,75 |
-| GTR+ (Pre-trained) | no | 47,53 | 64,32 | 71,39 | 25,38 |
-
-Los resultados de GTR+ (Pre-trained) con fine-tuning en ICFG-PEDES no aparecen completos en la informacion disponible.
+Nota: los datos de la tabla proceden de la model card; el resto de filas y metricas de ICFG-PEDES y RSTPReid no estan completos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 19,2 GB, lo que sugiere pesos de varios GB y requiere GPU con memoria suficiente para cargar el backbone BLIP y los modulos de recuperacion.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: implementacion oficial en PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible.
+- Cabe en GPU consumer: no disponible.
+- Opciones de despliegue: inferencia PyTorch; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- El repositorio completo ocupa 54,7 GB; el dataset LargeFine-Person ocupa 18,12 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Baseline | Enfoque | CUHK-PEDES R@1 | ICFG-PEDES R@1 | Licencia |
-|---|---|---|---|---|---|
-| GTR | BLIP | Generativo supervisado | 47,53 | 28,25 | no disponible |
-| GAAP | BLIP | No supervisado | 47,64 | 27,12 | no disponible |
-| MUMA | BLIP | No supervisado | 59,52 | 38,11 | no disponible |
-| GTR+ | BLIP | Generativo no supervisado | 61,35 (64,65 con FT) | 47,81 | no disponible |
-
-GTR+ supera a los metodos comparables en ambos benchmarks, tanto en R@1 como en mAP, con y sin fine-tuning.
+| Metodo | Baseline | R@1 (CUHK-PEDES) | mAP (CUHK-PEDES) | Fine-tuning | Licencia |
+|---|---|---:|---:|---|---|
+| GTR | BLIP | 47,53 | 42,91 | no | no disponible |
+| GAAP | BLIP | 47,64 | 41,28 | no | no disponible |
+| MUMA | BLIP | 59,52 | 52,75 | no | no disponible |
+| GTR+ | BLIP | 64,65 (fine-tuned) | no disponible | si | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar el uso comercial sin consultar al autor.
-- El modelo depende de pseudoetiquetas generadas automaticamente, por lo que puede heredar sesgos de las descripciones generadas.
-- Riesgo de alucinacion en las descripciones textuales generadas, que puede afectar a la precision de la recuperacion.
-- Idiomas soportados no disponibles; los datasets de evaluacion son en ingles.
-- No se dispone de informacion sobre cuantizacion ni despliegue en entornos de produccion.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica escasa validacion comunitaria.
-- Tamano del repositorio elevado (19,2 GB), lo que implica requisitos de almacenamiento y memoria considerables.
+- Licencia no especificada en el repositorio: no se puede asumir uso comercial sin consultar al autor.
+- Idiomas no declarados; los datasets de referencia (CUHK-PEDES, ICFG-PEDES, RSTPReid) son en ingles.
+- El framework depende de descripciones pseudo-anotadas que pueden introducir ruido; los pesos de confianza adaptativos lo mitigan parcialmente.
+- Riesgo de alucinacion en descripciones generadas que afecte a la recuperacion.
+- Los benchmarks completos para ICFG-PEDES y RSTPReid no estan disponibles en la informacion proporcionada.
+- Uso de imagenes de personas: aplicar controles de privacidad y cumplimiento normativo.
+- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; validar reproducibilidad con los checksums SHA-256 antes de produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kismetJ/GTR
-- Paper (IEEE TPAMI): https://ieeexplore.ieee.org/abstract/document/11619579/
+- Paper (TPAMI 2026): https://ieeexplore.ieee.org/abstract/document/11619579/
+- Paper GTR original (arXiv): https://arxiv.org/abs/2305.12964
 - Codigo: https://github.com/Flame-Chasers/GTR
-- Dataset LargeFine-Person: https://flame-chasers.github.io/GTR/dataset/
-- arXiv GTR: https://arxiv.org/abs/2305.12964
+- Checkpoints: https://huggingface.co/kismetJ/GTR/tree/main/ckpts
+- LargeFine-Person: https://huggingface.co/kismetJ/GTR/tree/main/LargeFine-Person
 - CUHK-PEDES: https://github.com/ShuangLI59/Person-Search-with-Natural-Language-Description
 - ICFG-PEDES: https://github.com/zifyloo/SSAN
 - RSTPReid: https://github.com/NjtechCVLab/RSTPReid-Dataset
-- Checkpoints: enlaces de Google Drive incluidos en la model card (CUHK-PEDES e ICFG-PEDES)
+- GAAP: https://www.ijcai.org/proceedings/2024/116
+- MUMA: https://ojs.aaai.org/index.php/AAAI/article/view/32543

@@ -2,95 +2,84 @@
 
 ## Resumen
 
-`Renesas/Gemma-2-9B-it-GGUF` es una redistribución en formato GGUF de `google/gemma-2-9b-it`, preparada por Renesas para ejecutar el modelo sobre la NPU NPX6 del SoC R-Car X5H mediante su SDK NPX_Toolkit (un fork de llama.cpp con backend de NPU). No es un modelo nuevo: los pesos son una conversión directa de los pesos originales de Google con `convert_hf_to_gguf.py` de llama.cpp, sin modificaciones posteriores.
+Renesas/Gemma-2-9B-it-GGUF es una redistribución en formato GGUF del modelo google/gemma-2-9b-it, publicada por Renesas dentro de su ecosistema de herramientas NPX_Toolkit para el modulo NPX X5H. El modelo es un transformer decoder-only denso de 9.241.705.984 parametros (9,24 mil millones) afinado para instrucciones, orientado a generacion de texto conversacional. Su publicacion responde a la necesidad de desplegar Gemma 2 en entornos de borde o hardware modesto mediante llama.cpp, sin tener que realizar la conversion a GGUF manualmente.
 
-El repositorio interesa porque documenta y publica los datos de rendimiento medidos en hardware de automoción y embebido: una instancia NPX6 (12 núcleos a 1066 MHz), con cuantización W8A8 en formato Q8_0 con escala por fila, alcanza 5,07 tokens/s en decodificación y 44,8 tokens/s en prefill con un prompt de 512 tokens, con una divergencia KL de 0,0088 frente a la CPU en F32. Es un caso poco habitual de ficha técnica de inferencia en NPU fuera del ecosistema de GPUs de escritorio.
+La relevancia de esta ficha esta en el formato: al estar cuantizado en GGUF, el modelo puede ejecutarse en CPU y en GPU de consumo con llama.cpp y derivados (Ollama, LM Studio, llama-cpp-python), reduciendo los requisitos de memoria frente a los pesos completos en bfloat16. No obstante, la informacion disponible en el Hub no detalla los niveles concretos de cuantizacion incluidos, ni los datos de entrenamiento del modelo base; esta ficha se limita a lo verificable y marca como "no disponible" todo lo demas.
 
-El modelo base tiene 9.241.705.984 parámetros y una ventana de contexto nativa de 8.192 tokens (ampliable a 8.192 en la variante original; en esta ficha las cifras de contexto de referencia son las de Gemma 2 9B it). La licencia aplicable es Gemma Terms of Use y el modelo original está gated en el Hub.
+El acceso al repositorio esta restringido (gated): requiere aceptar las condiciones de uso en Hugging Face. La licencia es Gemma, especifica de Google, con terminos propios para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base: google/gemma-2-9b-it), con atención alternando local y global y logit soft-capping |
-| Parametros totales | 9.241.705.984 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens en el modelo base; el ejemplo de despliegue de Renesas usa `-c 4096` |
-| Tipos de cuantizacion | F16 (GGUF); Q8_0 con escala por fila (W8A8), generada con `llama-quantize --q8-0-row-scale` |
-| Idiomas soportados | no disponible en los metadatos del Hub (el modelo base Gemma 2 9B it declara soporte multilingüe en su ficha original) |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | GGUF (`fp16/Gemma-2-9B-it-F16.gguf`, aproximadamente 18,5 GB en el repo) |
+| Arquitectura | Transformer decoder-only denso (modelo base google/gemma-2-9b-it) |
+| Parametros totales | 9.241.705.984 (segun metadatos del Hub para los pesos completos del modelo base) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF; niveles concretos de cuantizacion no disponibles |
+| Idiomas soportados | no disponible |
+| Licencia | Gemma (terminos de licencia de Gemma, Google) |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Gemma 2 9B instruct: un transformer decoder-only con normalización por RMSNorm, alternancia de capas de atención local y global y *logit soft-capping*. No hay detalles de entrenamiento adicionales en la información disponible: Renesas no redistribuye la receta de entrenamiento, los datos de preentrenamiento, ni si hubo RLHF o DPO, porque el modelo es únicamente una conversión de formato de los pesos de Google.
+El repositorio contiene una conversion a GGUF del modelo google/gemma-2-9b-it. La arquitectura subyacente es la de Gemma 2, un transformer decoder-only denso con atencion por ventanas deslizantes alternada con atencion completa y atencion logit soft-capping, segun la documentacion publica del modelo base. Los parametros totales indicados en el Hub son 9.241.705.984. Esta ficha no dispone de detalles adicionales sobre la conversion realizada por Renesas, como la herramienta empleada (llama.cpp convert_hf_to_gguf.py u otra) ni las cuantizaciones exactas publicadas.
 
-La aportación técnica de este repositorio es el camino de cuantización y despliegue. El archivo FP16 no cabe en memoria de la NPU NPX6, por lo que el flujo de trabajo medido convierte el GGUF a Q8_0 con escala por fila (`--q8-0-row-scale --tensor-type ffn_down=f16`), manteniendo las capas `ffn_down` en F16. La ejecución se hace con `NPX_MEMORY_MB=18432 NPX_W8A8=1`, con KV cache en F16 (`-at f16`) y flash attention activada (`-fa on`). La divergencia KL frente a la CPU en F32 se midió con `llama-perplexity --kl-divergence` sobre 6 secuencias de 256 tokens, y la coincidencia de top-1 token fue del 97,1%.
+No se dispone de informacion sobre volumen de datos de entrenamiento, composicion del dataset, procesos de RLHF o DPO en esta ficha, ya que el Hub no incluye la model card del modelo base ni datos adicionales. Para esos datos debe consultarse la ficha de google/gemma-2-9b-it. El tag base_model:quantized:google/gemma-2-9b-it confirma que se trata de una cuantizacion derivada del modelo base, no de un modelo entrenado desde cero.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Instrucciones multi-turno en formato chat, con plantilla de turnos de Gemma 2.
-- Razonamiento, código y matemáticas en el nivel propio de Gemma 2 9B it (no hay resultados de benchmarks en este repositorio).
-- Capacidades multilingües del modelo base; la lista explícita de idiomas no está detallada en los metadatos de este repositorio.
-- Exportación de servidor con API compatible con OpenAI (`llama-server` del SDK NPX_Toolkit).
-- Gestión de contexto largo con `-c 4096` en el ejemplo documentado y 8.192 tokens en el modelo base.
-- No hay soporte de visión, audio ni *thinking mode* en este modelo.
+- Generacion de texto conversacional (pipeline: text-generation, tag conversational).
+- Razonamiento y comprension de instrucciones heredados del modelo instruct google/gemma-2-9b-it.
+- Capacidad multilingue del modelo base; la lista concreta de idiomas no esta disponible en este repositorio.
+- Compatible con endpoints (tag endpoints_compatible) y con el ecosistema llama.cpp.
+- Integracion con NPX_Toolkit de Renesas y con el modulo NPX X5H, segun los tags del repositorio.
+- No se confirman en la informacion disponible capacidades de vision, audio, tool calling o modo de razonamiento extendido (etiquetas think) para esta publicacion concreta.
 
 ## Casos de uso
 
-- Inferencia en SoC de automoción: ejecutar un modelo de lenguaje instruido dentro del propio vehículo sobre la NPU NPX6 del R-Car X5H, sin GPU ni conexión a la nube, con 5,07 tokens/s en decodificación con batch 1.
-- Asistente de habitáculo con respuestas breves: con 44,8 tokens/s de prefill para 512 tokens, la latencia de lectura del prompt es lo suficientemente baja para turnos cortos de asistente de voz/chat en salpicadero.
-- Validación de precisión en entorno embebido: usar la divergencia KL (0,0088) y la coincidencia de top-1 (97,1%) documentadas para comprobar que una cuantización W8A8 propia mantiene el comportamiento del modelo en F32.
-- Servicio local con API compatible con OpenAI: levantar `llama-server` del NPX_Toolkit dentro del sistema operativo xOS v4.32 y exponer el modelo a aplicaciones del vehículo sin dependencias externas.
-- Agente de razonamiento de contexto moderado en el borde: con 4.096 tokens de contexto configurados, encadenar consultas sobre manuales de servicio o registros de diagnóstico del vehículo.
-- Pruebas de reproducibilidad de binarios: el repositorio publica SHA-256 tanto del GGUF F16 como del Q8_0 generado, lo que permite auditar en producción que los pesos desplegados son exactamente los medidos por el fabricante.
-- Integración en pipelines de CI industrial: automatizar la cuantización con `llama-quantize` y la verificación de hashes como paso previo a la firma y despliegue en la unidad.
+- Inferencia en CPU y dispositivos de borde: el formato GGUF permite ejecutar el modelo en equipos sin GPU dedicada o con GPU de baja memoria mediante llama.cpp, reduciendo el consumo de RAM frente a los pesos en bf16 (unos 18 GB). El tag NPX_Toolkit sugiere su uso previsto en el modulo NPX X5H de Renesas.
+- Asistentes conversacionales locales: al ser un modelo instruct en formato GGUF, puede servir como base para chatbots locales en escritorio con llama.cpp o LM Studio, sin depender de servicios en la nube.
+- Prototipado y evaluacion rapida: los desarrolladores pueden descargar una unica vez la cuantizacion GGUF y probar tecnicas de prompting o flujos de agente antes de decidir el despliegue a mayor escala.
+- Pipelines de generacion de texto en entornos aislados: adecuado para sintetizar documentacion, resumir textos o redactar borradores en entornos sin conexion, donde no es viable llamar a APIs externas.
+- Integracion en aplicaciones embebidas con NPX_Toolkit: el repositorio incluye etiquetas especificas de Renesas y del modulo X5H, lo que indica que la cuantizacion esta pensada para el flujo de despliegue de ese hardware.
+- Servicio de texto autogestionado: permite levantar un endpoint local compatible con el formato de endpoints (tag endpoints_compatible) para consultas internas de bajo trafico.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido por Renesas en una instancia NPX6 (12 núcleos, 1066 MHz), batch 1, con `llama-bench`:
-
-| Configuracion | Precision | Decode (tok/s) | Prefill 512 tokens (tok/s) | KL vs CPU F32 | Top token igual |
-|---|---|---:|---:|---:|---:|
-| NPX_Toolkit 1.0-rc5 | W8A8 | 5,07 | 44,8 | 0,0088 | 97,1 % |
-| Con 2048 tokens en cache | W8A8 | 1,97 | 4,52 | no disponible | no disponible |
-
-No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de calidad publicados en la información disponible. FP16 no se ofrece en la NPU para este modelo porque sus pesos no caben en la memoria de NPX.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- HW objetivo documentado: SoC Renesas R-Car X5H con una instancia de NPU NPX6 de 12 núcleos a 1066 MHz, con xOS v4.32 y el driver de la NPU cargado.
-- Memoria NPU: el ejemplo usa `NPX_MEMORY_MB=18432` (18 GiB) para el archivo Q8_0.
-- El GGUF F16 pesa aproximadamente 18,5 GB en el repositorio; FP16 no es viable en la NPU por capacidad de memoria.
-- No hay datos de VRAM para GPUs de escritorio en la información disponible; el modelo podría ejecutarse con llama.cpp estándar, pero Renesas no publica mediciones de ese caso.
-- No se recomienda ninguna GPU concreta: no disponible.
-- Opciones de despliegue: NPX_Toolkit 1.0-rc5 (`npx-llm-b001-1.0-rc5.tgz`, obtenido del portal seguro de Renesas con login de myRenesas), con `llama-cli`, `llama-server` (API compatible con OpenAI), `llama-bench` y `llama-quantize`.
-- Latencia y throughput: decodificación de 5,07 tok/s y prefill de 44,8 tok/s con prompt de 512 tokens; con 2048 tokens ya en caché, el prefill cae a 4,52 tok/s y la decodificación a 1,97 tok/s.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; como referencia general del modelo base de 9,24 mil millones de parametros, los pesos en bf16 ocupan aproximadamente 18,5 GB, y las cuantizaciones GGUF de 4 bits suelen situarse alrededor de 5-6 GB, aunque Renesas no detalla los niveles publicados.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU de consumo: no confirmado; depende de los niveles de cuantizacion incluidos en el repositorio, que no se detallan.
+- Opciones de despliegue: llama.cpp (formato GGUF) y herramientas compatibles como Ollama o LM Studio; el repositorio incluye el tag llama.cpp y NPX_Toolkit. Compatibilidad especifica con vLLM o TGI no esta confirmada para este repositorio.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Renesas/Gemma-2-9B-it-GGUF | 9,24 B | 8.192 tokens (modelo base) | 5,07 tok/s decode y 44,8 tok/s prefill en NPX6 W8A8; KL 0,0088 | Gemma Terms of Use | Hugging Face, 159 descargas |
-| google/gemma-2-9b-it | 9,24 B | 8.192 tokens | Resultados completos publicados por Google; no disponibles en esta ficha | Gemma Terms of Use | Hugging Face, gated |
-| Otras conversiones GGUF de Gemma 2 9B it | 9,24 B | 8.192 tokens | Depende del backend (llama.cpp en CPU/GPU); no disponible | Gemma Terms of Use | Múltiples repositorios en el Hub |
+| Renesas/Gemma-2-9B-it-GGUF | 9,24 B | no disponible | GGUF | Gemma | Gated en Hugging Face |
+| google/gemma-2-9b-it (base) | 9,24 B | no disponible en esta ficha | safetensors (pesos completos) | Gemma | Gated en Hugging Face |
+| Otras cuantizaciones GGUF de Gemma-2-9B-it (terceros) | 9,24 B | no disponible | GGUF | Gemma | Depende del repositorio |
+
+No se dispone de datos comparativos de rendimiento entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia Gemma Terms of Use: el uso comercial está sujeto a esas condiciones y a la política de uso prohibido de Google.
-- El modelo original es gated: hay que aceptar los términos en la página de `google/gemma-2-9b-it` antes de usar los archivos, y esas condiciones se aplican también a esta redistribución.
-- El SDK NPX_Toolkit se distribuye a través del portal seguro de myRenesas, con login, y se probó únicamente en R-Car X5H con xOS v4.32.
-- El rendimiento es muy bajo en términos absolutos (5 tokens/s de decodificación, 1,97 tok/s con caché de 2048 tokens): no es apto para generación larga en tiempo real.
-- FP16 no cabe en memoria de la NPU; se depende de una cuantización Q8_0 con escala por fila generada manualmente y verificada por hash.
-- Riesgo de alucinación propio de un 9B instruct; no hay evaluación de calidad ni de sesgos publicada para este empaquetado.
-- Los metadatos del Hub no listan idiomas soportados; conviene validar el comportamiento multilingüe antes de asumirlo en producción.
-- El repositorio fija una revisión concreta (`4b4a85bd36c92b13b2f9bd22ef51b4ce204a32be`) para las mediciones; otras revisiones pueden no corresponderse con los hashes publicados.
+- Acceso restringido: el repositorio esta gated y exige aceptar las condiciones en Hugging Face antes de descargar los pesos.
+- Licencia Gemma: el uso comercial esta permitido bajo los terminos de licencia de Gemma de Google, que imponen obligaciones adicionales (por ejemplo, provision de la licencia a usuarios finales y politicas de uso aceptable); conviene revisarlos antes de desplegar en produccion.
+- Herencia del modelo base: cualquier sesgo, riesgo de alucinacion o limitacion de idioma del modelo google/gemma-2-9b-it se traslada a esta cuantizacion. No se documentan en este repositorio avisos especificos al respecto.
+- Riesgo de alucinacion: no se documenta una evaluacion propia de fidelidad para esta version cuantizada.
+- Perdida de precision por cuantizacion: al tratarse de pesos GGUF cuantizados, puede haber degradacion respecto al modelo base en tareas sensibles a la precision numerica; el grado exacto no esta documentado.
+- Informacion incompleta: la model card no detalla niveles de cuantizacion, contexto, idiomas ni procedimiento de conversion, lo que dificulta evaluar la idoneidad para produccion sin consultar el modelo base.
+- Mantenimiento: el repositorio lo publica un tercero (Renesas); las actualizaciones y el soporte dependen de ese publicador y no de Google.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Renesas/Gemma-2-9B-it-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Renesas/Gemma-2-9B-it-GGUF
 - Modelo base: https://huggingface.co/google/gemma-2-9b-it
-- Términos de uso de Gemma: https://ai.google.dev/gemma/terms
-- Portal seguro de Renesas (Gen5 R-Car X5x SW AI): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
-- Dashboard comparativo de modelos de Renesas: https://huggingface.co/spaces/Renesas/AI-Dashboard
+- Herramienta llama.cpp: https://github.com/ggml-org/llama.cpp
+- Terminos de licencia Gemma: https://ai.google.dev/gemma/terms

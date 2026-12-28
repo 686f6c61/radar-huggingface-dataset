@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Fuwia/kestane-74m-GGUF",
+  "slug": "fuwia-kestane-74m-gguf",
+  "author": "Fuwia",
+  "url": "https://huggingface.co/Fuwia/kestane-74m-GGUF",
+  "created_at": "2026-12-28T11:18:08.000Z",
+  "updated_at": "2026-12-28T11:18:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "tr",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "turkish",
+    "tiny-model",
+    "text-generation",
+    "tr",
+    "en",
+    "base_model:Fuwia/kestane-74m",
+    "base_model:quantized:Fuwia/kestane-74m",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 73927699,
+  "parameters_human": "73.9M",
+  "storage_bytes": 279909472,
+  "storage_human": "280 MB",
+  "context_length": 2048,
+  "base_model": "Fuwia/kestane-74m",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

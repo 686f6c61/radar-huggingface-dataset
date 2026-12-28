@@ -2,90 +2,92 @@
 
 ## Resumen
 
-Infinite-Horizon-26B-A4B-GGUF es una coleccion de cuantizaciones GGUF estaticas del modelo Sorihon/Infinite-Horizon-26B-A4B, publicadas por mradermacher. No se trata de un modelo original, sino de una redistribucion cuantizada en formatos de la familia K-quant (Q2_K hasta Q8_0) pensada para ejecucion local con llama.cpp y derivados, ampliando el acceso al modelo base en hardware sin GPU de gran VRAM.
+Infinite-Horizon-26B-A4B-GGUF es la distribucion en formato GGUF del modelo Sorihon/Infinite-Horizon-26B-A4B, publicada por el usuario mradermacher el 25 de diciembre de 2026. Se trata de un modelo resultante de un proceso de fusion (merge) realizado con mergekit, orientado a inferencia local y a despliegue en herramientas compatibles con GGUF como llama.cpp, Ollama o servidores con endpoints compatibles.
 
-El modelo base tiene aproximadamente 25.971.339.550 parametros segun los metadatos del Hub y esta etiquetado con las etiquetas mergekit y merge, lo que indica que su origen es una fusion de pesos. La nomenclatura A4B sugiere una arquitectura de mezcla de expertos con unos 4.000 millones de parametros activos, aunque esta cifra no se confirma en la documentacion disponible. El modelo se declara unicamente para ingles.
+El modelo cuenta con 25.971.339.550 parametros totales en los metadatos del Hub, lo que justifica la denominacion "26B". La nomenclatura "A4B" sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 4.000 millones de parametros activos por token, aunque la model card no detalla la arquitectura ni confirma esta interpretacion. El repositorio ofrece once cuantizaciones estaticas que van desde Q2_K (10,9 GB) hasta Q8_0 (27,7 GB), lo que permite ajustar el modelo a distintos presupuestos de VRAM.
 
-Su relevancia practica radica en que permite desplegar un modelo de aproximadamente 26.000 millones de parametros en equipos de consumo mediante cuantizacion de 2 a 8 bits, con repositorios de entre 10,9 y 27,7 GB por fichero. La ficha del repositorio no incluye informacion sobre la licencia, el contexto maximo ni resultados de evaluacion.
+Su relevancia actual radica en que facilita el uso de un modelo de ~26B de parametros en hardware de consumo mediante cuantizacion agresiva, y en que existe una variante complementaria con cuantizaciones ponderadas/imatrix (i1-GGUF) para quienes priorizan la calidad frente al tamano. Todo el contenido esta en ingles y la licencia no esta especificada en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de un merge (etiquetas mergekit, merge); arquitectura interna no detallada |
+| Arquitectura | No disponible (modelo de fusion generado con mergekit; la nomenclatura A4B sugiere MoE, sin confirmar) |
 | Parametros totales | 25.971.339.550 |
-| Parametros activos | Inferido por nomenclatura A4B: aproximadamente 4.000 millones (no confirmado en la documentacion) |
+| Parametros activos | No disponible (posible ~4B segun la nomenclatura A4B, sin confirmar) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS y x-f16, segun las etiquetas de la model card |
-| Idiomas soportados | Ingles |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (estaticas); variantes ponderadas/imatrix en el repositorio i1-GGUF |
+| Idiomas soportados | Ingles (en) |
 | Licencia | No disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base se distribuye en formato transformes |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene unicamente cuantizaciones estaticas del modelo base Sorihon/Infinite-Horizon-26B-A4B, generadas con un proceso de cuantizacion version 2 y `output_tensor_quantised: 1`. Las etiquetas indican que el modelo base es una fusion construida con mergekit, pero no se documenta la receta de fusion, los modelos de origen ni el esquema de mezcla de expertos. Tampoco se especifica si el modelo base incorpora atencion lineal, decodificacion especulativa u otra innovacion tecnica.
+El modelo base Sorihon/Infinite-Horizon-26B-A4B es el resultado de una fusion de modelos realizada con mergekit, segun las etiquetas del repositorio (`mergekit`, `merge`). Esto implica que no se ha entrenado desde cero, sino que se han combinado los pesos de modelos preexistentes, aunque la informacion disponible no especifica cuales son los modelos originarios ni la metodologia exacta de fusion.
 
-No hay informacion sobre el dataset de entrenamiento, el numero de tokens procesados, la composicion de los datos ni sobre etapas de alineacion como RLHF o DPO. El campo `skip_mmproj: 1` sugiere que la cuantizacion ha omitido el proyector multimodal, si lo hubiera; el repositorio no incluye pesos de vision. El proceso de cuantizacion es estatico: el autor indica que no ha generado cuantizaciones ponderadas ni con imatrix, por lo que no hay variantes IQ de la familia K salvo IQ4_XS listada en las etiquetas.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion lineal. La unica informacion tecnica adicional procede de los comentarios internos de la model card del cuantizador, que indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que las cuantizaciones se generaron a partir de los pesos en formato Hugging Face Transformers.
 
 ## Capacidades
 
-- Generacion de texto en ingles, condicionada por la naturaleza del modelo base y por la ausencia de documentacion detallada.
-- Razonamiento y generacion de codigo: no confirmados en la model card, pero esperables en un modelo de este tamano y categoria.
-- Soporte de tool calling o function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multipaso: no disponible.
-- Capacidades multilingues: unicamente ingles declarado.
-- Modo de razonamiento explicito, vision o audio: no disponible.
-- Ejecucion local en CPU y GPU mediante llama.cpp, Ollama y otros backends compatibles con GGUF.
+- Generacion de texto en ingles, derivada de su condicion de modelo de lenguaje base fusionado.
+- Razonamiento y conocimiento general: capacidades presumibles por su tamano, aunque no documentadas con benchmarks.
+- Generacion de codigo y matematicas: no confirmado en la informacion disponible.
+- Soporte de tool calling / function calling: no documentado.
+- Soporte de agentes y razonamiento multi-paso: no documentado.
+- Capacidades multilingues: solo ingles declarado; no se especifican otros idiomas.
+- Capacidades especiales (modo thinking, vision, audio): no documentadas.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: con las cuantizaciones Q4_K_M (17,3 GB) o Q4_K_S (16,0 GB) el modelo puede ejecutarse en una GPU de consumo de 24 GB de VRAM, como una RTX 4090, cubriendo la mayor parte del peso en memoria.
-- Servicio de generacion de texto en ingles en entornos con GPU limitada: las variantes Q3_K_S (12,6 GB) y Q3_K_M (13,7 GB) permiten encajar el modelo en tarjetas de 16 GB con cuantizacion agresiva.
-- Integracion en aplicaciones de escritorio o servidores sin GPU: las cuantizaciones Q2_K (10,9 GB) y Q3_K permiten ejecucion en CPU con llama.cpp, asumiendo la perdida de calidad propia de 2 y 3 bits.
-- Experimentacion con modelos fusionados: util para investigadores que quieran evaluar en local el resultado de un merge sin necesidad de servir el modelo base en precision completa.
-- Prototipado de asistentes conversacionales en ingles: el formato GGUF permite levantar endpoints compatibles con la API de OpenAI mediante servidores locales, lo que facilita pruebas de integracion.
-- Evaluacion comparativa de cuantizaciones: el repositorio oferta un abanico de once variantes que permite medir la degradacion por nivel de cuantizacion en una misma tarea.
-- Inferencia en entornos air-gapped: al distribuirse como ficheros GGUF autocontenidos, el modelo puede trasladarse a redes aisladas sin dependencias de descarga en tiempo de ejecucion.
+- Inferencia local en estaciones de trabajo: con la cuantizacion Q4_K_M (17,3 GB) el modelo puede ejecutarse en una GPU de consumo de 24 GB (RTX 4090) o en configuraciones con descarga parcial a CPU mediante llama.cpp, lo que permite experimentar con un modelo de ~26B sin infraestructura de datacenter.
+- Prototipado rapido de aplicaciones de texto en ingles: la variedad de cuantizaciones permite iterar con Q2_K (10,9 GB) para pruebas de concepto y escalar a Q8_0 (27,7 GB) cuando se necesita maxima fidelidad respecto al modelo original.
+- Despliegue en servidores con endpoints compatibles: el tag `endpoints_compatible` indica que puede servirse a traves de APIs compatibles con el formato Hugging Face/OpenAI, adecuado para integrarlo en backends existentes.
+- Evaluacion comparativa de tecnicas de fusion: al ser un modelo generado con mergekit, resulta util como caso de estudio para investigar el impacto de la fusion de pesos en la calidad percibida frente a los modelos originales.
+- Generacion de contenido en ingles para aplicaciones internas: adecuado para tareas de redaccion, resumen o extraccion en dominios donde el ingles es el idioma principal y no se requiere certificacion de licencia comercial.
+- Experimentacion academica con cuantizacion: el repositorio ofrece tanto cuantizaciones estaticas como ponderadas/imatrix (i1-GGUF), lo que permite estudiar la degradacion de calidad entre esquemas de cuantizacion en un modelo de ~26B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Ni la model card del repositorio cuantizado ni los metadatos del Hub incluyen metricas de MMLU, HumanEval, GSM8K u otras evaluaciones, ni del modelo base citado.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun la cuantizacion: Q2_K en torno a 11 GB, Q3_K_S 12,6 GB, Q3_K_M 13,7 GB, Q4_K_S 16,0 GB, Q4_K_M 17,3 GB y Q8_0 27,7 GB de fichero, a los que se suma la cache KV que depende del contexto configurado.
-- GPU recomendadas: para Q4_K_M o Q4_K_S, tarjetas de 24 GB como RTX 4090, RTX 3090, L4, A10G o A40; para Q8_0 conviene una GPU de 32 GB o mas, como A100 de 40 GB, L40S o H100.
-- Cabe en GPU de consumo: si, en RTX 4090 de 24 GB con Q4_K_M o Q4_K_S y contexto moderado; en tarjetas de 16 GB con cuantizaciones Q3_K; en tarjetas de 12 GB solo con Q2_K.
-- Opciones de despliegue: llama.cpp, Ollama, llama-cpp-python y otros servidores compatibles con GGUF; vLLM o TGI no estan soportados directamente para GGUF, aunque se podria servir el modelo base en formato transformes.
-- Latencia y throughput estimados: no disponibles; no se publica hardware de referencia ni cifras de tokens por segundo.
+- VRAM estimada para inferencia: aproximadamente 11 GB para Q2_K, 16-17 GB para Q4_K_S/Q4_K_M, y 23-28 GB para Q6_K/Q8_0, segun los tamanos de fichero publicados.
+- GPU recomendadas: RTX 3090/4090 (24 GB) para cuantizaciones Q4 en adelante; A100 40/80 GB o H100 para Q8_0 con contexto largo; GPUs de 12-16 GB (RTX 3060 12 GB, RTX 4060 Ti 16 GB) solo viables con Q2_K/Q3_K y posible descarga parcial a RAM.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 con cuantizaciones Q4_K_S, Q4_K_M o Q5 (16-20 GB); en GPUs de 12-16 GB con Q2_K o Q3_K_S.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el modelo base en transformadores puede servirse con vLLM o TGI si se dispone de VRAM suficiente para pesos sin cuantizar (~52 GB en fp16, estimacion a partir de 26B parametros).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato disponible | Notas |
 |---|---|---|---|---|---|
-| Infinite-Horizon-26B-A4B-GGUF | 25.971.339.550 totales (activos no confirmados) | No disponible | Sin benchmarks publicados | No disponible | Hugging Face (mradermacher) |
-| Sorihon/Infinite-Horizon-26B-A4B | 25.971.339.550 | No disponible | Sin benchmarks publicados | No disponible | Hugging Face (modelo base en formato transformes) |
-| Alternativas comparables | No disponibles | No disponibles | No disponibles | No disponibles | No disponibles |
+| Infinite-Horizon-26B-A4B-GGUF | ~26B (25.971.339.550) | No disponible | No disponible | GGUF (11 cuantizaciones) | Fusion mergekit, solo ingles |
+| Sorihon/Infinite-Horizon-26B-A4B (base) | ~26B | No disponible | No disponible | Transformers/safetensors | Modelo original sin cuantizar |
+| mradermacher/Infinite-Horizon-26B-A4B-i1-GGUF | ~26B | No disponible | No disponible | GGUF ponderado/imatrix | Variante de mayor calidad de cuantizacion |
+| Alternativas de ~27B en GGUF | No disponible | No disponible | No disponible | No disponible | No se dispone de datos concreto para comparar |
 
-No se han identificado en la informacion proporcionada modelos comparables de la misma categoria y tamano, por lo que no se puede ofrecer una comparativa cuantitativa.
+No se dispone de informacion sobre modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no es posible determinar si el uso comercial esta permitido; es imprescindible consultar la licencia del modelo base Sorihon/Infinite-Horizon-26B-A4B antes de desplegarlo en produccion.
-- Sesgos conocidos: no documentados. Al ser un merge no se describe la composicion de los modelos fusionados ni los datos de su entrenamiento.
-- Riesgo de alucinacion: no evaluado; no hay benchmarks ni estudios de fiabilidad.
-- Cobertura de idiomas: solo se declara ingles, por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
-- Cualizacion estatica sin imatrix: el autor no ha generado cuantizaciones ponderadas ni con imatrix, lo que puede degradar el rendimiento en niveles bajos (Q2_K, Q3_K_S) mas que en cuantizaciones guiadas por importancia.
-- Sin proyector multimodal: `skip_mmproj: 1` en la model card indica que no se han cuantizado pesos de vision; el modelo no debe asumirse con capacidades multimodales.
-- Contexto desconocido: al no documentarse la longitud de contexto, los planes de despliegue basados en ventanas largas requieren validacion empirica.
-- Repositorio recien publicado: sin descargas ni likes en el momento de la consulta y sin informacion de validacion de calidad por terceros.
+- Licencia no especificada: no es posible confirmar si se permite uso comercial; debe consultarse el repositorio base antes de cualquier despliegue en produccion.
+- Solo soporta ingles declarado; el rendimiento en castellano u otros idiomas no esta documentado y es probablemente deficiente.
+- Es un modelo de fusion (merge), no entrenado especificamente; puede heredar sesgos y artefactos de los modelos origen, que no se detallan.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay benchmarks que cuantifiquen su fiabilidad.
+- La cuantizacion Q2_K y Q3_K_M presentan degradacion notable de calidad (la propia model card marca Q3_K_M como "lower quality"); para uso serio se recomienda Q4_K_M o superior.
+- La nomenclatura A4B sugiere parametros activos reducidos, pero no se confirma; el rendimiento real por token puede variar respecto a un transformer denso equivalente.
+- El repositorio ocupa 187,7 GB por incluir todas las cuantizaciones; conviene descargar solo el fichero necesario.
+- No hay informacion sobre longitud de contexto, lo que impide planificar casos de uso con ventanas largas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mradermacher/Infinite-Horizon-26B-A4B-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Infinite-Horizon-26B-A4B-GGUF
 - Modelo base: https://huggingface.co/Sorihon/Infinite-Horizon-26B-A4B
-- Ficheros GGUF: https://huggingface.co/mradermacher/Infinite-Horizon-26B-A4B-GGUF/tree/main
-- Pagina de acceso rapido con listado de cuantizaciones: https://hf.tst.eu/model#Infinite-Horizon-26B-A4B-GGUF
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Infinite-Horizon-26B-A4B-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Infinite-Horizon-26B-A4B-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Web del cuantizador: https://www.nethype.de/

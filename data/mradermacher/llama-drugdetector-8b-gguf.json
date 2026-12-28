@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama-DrugDetector-8B-GGUF",
+  "slug": "mradermacher-llama-drugdetector-8b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama-DrugDetector-8B-GGUF",
+  "created_at": "2025-10-10T20:02:30.000Z",
+  "updated_at": "2026-12-28T08:49:27.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:fabriceyhc/Llama-DrugDetector-8B",
+    "base_model:quantized:fabriceyhc/Llama-DrugDetector-8B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 332,
+  "trending_score": 0,
+  "parameters": 8030261312,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820253824,
+  "storage_human": "71.8 GB",
+  "context_length": 131072,
+  "base_model": "fabriceyhc/Llama-DrugDetector-8B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

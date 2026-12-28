@@ -1,82 +1,96 @@
 # SZLHOLDINGS/szl-governed-norm
 
 ## Resumen
-`SZLHOLDINGS/szl-governed-norm` es un repositorio de Hugging Face que, pese a estar etiquetado con el pipeline `text-generation`, no contiene pesos de modelo ni codigo fuente ejecutable. Segun la propia model card, auditada el 21 de diciembre de 2026, el repositorio consta de 12 archivos y 645591 bytes dedicados exclusivamente a documentacion, licencia, avisos, recursos graficos y recibos de auditoria. El autor lo clasifica con la etiqueta `szl-kind:card-only`.
 
-El nombre hace referencia a un kernel, no a un modelo de lenguaje: el repositorio actua como puntero hacia la ubicacion real del artefacto, que se distribuye a traves de la libreria `kernels` (version 0.16 o posterior) desde `kernels/SZLHOLDINGS/szl-governed-norm`. La fuente de verdad del codigo es el repositorio de GitHub `szl-holdings/szl-lambda-gate`, cuyo flujo `hf-kernel-publish` compila, verifica mediante `get_kernel` y actualiza este puntero.
+SZLHOLDINGS/szl-governed-norm es un repositorio de Hugging Face publicado por la organizacion SZLHOLDINGS que, segun la propia model card auditada el 21 de diciembre de 2026, no contiene pesos de modelo ni codigo fuente de kernel ejecutable. El repositorio aloja unicamente documentacion, licencia, avisos, recursos graficos y recibos de auditoria: 12 archivos y 645.591 bytes en total. El campo de pipeline aparece como text-generation y la libreria asociada es `kernels`, pero el artefacto no es cargable con `from_pretrained`.
 
-Su relevancia hoy es fundamentalmente documental y de gobernanza: sirve como ejemplo de auditoria de artefactos en un espacio de nombres corporativo (401 repositorios auditados en `SZLHOLDINGS/wave-logs`) y advierte a los consumidores de que los commits de este repositorio no corresponden a revisiones del kernel. Cualquier evaluacion tecnica del modelo o kernel debe realizarse en el repositorio de `kernels`, no en este.
+El nombre hace referencia a trabajo que reside en otro lugar: la model card indica que el kernel se publica en el repositorio `kernels/SZLHOLDINGS/szl-governed-norm` y que la fuente de verdad es el repositorio GitHub `szl-holdings/szl-lambda-gate`. Se trata, por tanto, de un puntero o placeholder de tipo "card-only", no de un modelo desplegable.
+
+Su relevancia practica para desarrolladores e investigadores es negativa pero informativa: documenta un caso de repositorio de Hugging Face con metadatos de modelo (tags, licencia, pipeline) que no corresponde a ningun artefacto ejecutable. Es util como ejemplo de verificacion previa antes de integrar cualquier dependencia en un pipeline, y como advertencia sobre la diferencia entre el espacio de nombres de modelos y el de `kernels`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos ni codigo; segun la model card, el nombre alude a un kernel) |
+| Arquitectura | no disponible (el repositorio no contiene pesos de modelo; segun la model card, hace referencia a un kernel alojado en `kernels/SZLHOLDINGS/szl-governed-norm`) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (artwork grafico bajo CC BY 4.0) |
-| Formato de pesos | no disponible (no hay pesos; solo documentacion, licencia, avisos, recursos y recibos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ninguno (el repositorio no contiene archivos de pesos; solo documentacion y configuracion) |
+
+Datos adicionales del repositorio: ID `SZLHOLDINGS/szl-governed-norm`, autor `SZLHOLDINGS`, libreria declarada `kernels`, tamano del repo 0.0 GB, 0 descargas, 0 likes, creado el 2026-11-26 y actualizado el 2026-12-25. Etiquetas: `szl-holdings`, `szl-kind:card-only`, `szl-audit:2026-12-21`, `license:apache-2.0`, `region:us`.
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion sobre arquitectura, datos de entrenamiento ni metodologia de ajuste. El unico dato estructurado disponible es que el repositorio ocupa 0.0 GB y contiene 12 archivos (645591 bytes) de documentacion y metadatos, sin codigo ejecutable ni checkpoints.
 
-Segun la model card, el artefacto funcional asociado al nombre es un kernel distribuido mediante la libreria `kernels` (0.16 o posterior), cargable con `get_kernel("SZLHOLDINGS/szl-governed-norm", version=1, trust_remote_code=True)`. La compilacion y publicacion se automatizan en el flujo `hf-kernel-publish` del repositorio `szl-holdings/szl-lambda-gate`. No se describe en la informacion disponible que operacion matematica implementa dicho kernel.
+No hay informacion sobre arquitectura de red neuronal, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO u otras). La model card no describe ningun modelo entrenado: describe un repositorio de documentacion y configuracion.
+
+Lo unico que la model card define tecnicamente es el mecanismo de consumo del artefacto referenciado: la libreria `kernels` (version 0.16 y posteriores) carga kernels exclusivamente desde el repositorio de kernels, mediante `get_kernel("SZLHOLDINGS/szl-governed-norm", version=1, trust_remote_code=True)`, con la dependencia recomendada `kernels>=0.17.2` junto a `torch`. El flujo de publicacion citado es el workflow `hf-kernel-publish` del repositorio `szl-holdings/szl-lambda-gate`, que construye el kernel, lo verifica a traves de `get_kernel` y despues actualiza este puntero. La model card advierte explicitamente de que los commits de este repositorio de modelo no son revisiones del kernel.
+
+La auditoria organizativa citada (auditoria de los 401 repositorios de SZLHOLDINGS, publicada en `SZLHOLDINGS/wave-logs` bajo `mesh/2026-12-21/org-model-audit/`) concluye que en este repositorio no hay nada cargable como modelo ni ejecutable como codigo. La propia model card anade una nota de estado que indica que llamar a `from_pretrained` fallara por ausencia de los archivos de pesos, y pide no interpretarlo como un problema de instalacion.
 
 ## Capacidades
-- No hay capacidades de generacion de texto verificables: el repositorio no contiene un modelo cargable.
-- No se ha publicado informacion sobre tool calling, function calling, agentes o razonamiento multi-paso.
-- No se ha publicado informacion sobre capacidades multilingues.
-- No se ha publicado informacion sobre modos de razonamiento (etiquetas think), vision o audio.
-- La unica capacidad tecnica documentada es servir de puntero de descubrimiento para el paquete de kernel publicado en `kernels/SZLHOLDINGS/szl-governed-norm`, con versionado gestionado externamente.
+
+- No se documenta ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas o vision: el repositorio no contiene pesos.
+- No hay soporte declarado de tool calling ni function calling.
+- No hay soporte declarado de agentes ni de razonamiento multi-paso.
+- No hay informacion sobre capacidades multilingues; el campo de idiomas figura como no disponible.
+- No se declara ningun modo especial (thinking, vision, audio) ni etiquetas think en la model card.
+- Lo unico funcionalmente descrito es la referencia a un kernel distribuido por la libreria `kernels` y consumible con `get_kernel`, cuyo contenido y proposito no se detallan en la informacion disponible.
 
 ## Casos de uso
-- Integracion del kernel en pipelines de PyTorch: si el kernel mantiene el mismo espacio de nombres en el repositorio `kernels`, puede cargarse con `kernels>=0.17.2` y `get_kernel(..., version=1, trust_remote_code=True)`; usar este repositorio solo como punto de entrada documental.
-- Auditoria de artefactos en organizaciones: el repositorio y el informe `SZLHOLDINGS/wave-logs` (ruta `mesh/2026-12-21/org-model-audit/`) sirven como metodologia para detectar repositorios sin contenido ejecutable en un espacio de nombres corporativo.
-- Verificacion de procedencia en cadena de suministro: permite comprobar que la revision publicada del kernel proviene del flujo `hf-kernel-publish` y no de commits directos al repositorio de modelo.
-- Formacion y documentacion interna: util como ejemplo de model card que declara explicitamente la ausencia de pesos para evitar falsos positivos en catalogos automaticos.
-- Control de cumplimiento de licencias: la declaracion conjunta de Apache 2.0 para el repositorio y CC BY 4.0 para el artwork permite revisar obligaciones de atribucion y marca registrada en tres archivos (LICENSE, NOTICE y licencia del kit de marca).
-- Monitorizacion automatizada de repositorios: el patron `szl-kind:card-only` y la fecha de auditoria en los tags (`szl-audit:2026-12-21`) pueden consumirse como senales en herramientas de inventario.
+
+- Verificacion previa a la integracion de dependencias: un equipo que detecte este repositorio por sus etiquetas (`text-generation`, Apache 2.0) puede comprobar en la model card que es un placeholder card-only y evitar incluirlo en un pipeline de inferencia.
+- Auditoria de catalogos internos: el repositorio sirve como caso documentado de metadatos de modelo que no corresponden a artefactos servibles, util para disenar comprobaciones automaticas que validen la presencia real de pesos antes de aprobar un modelo en un registro corporativo.
+- Trazabilidad de cadena de suministro: la referencia explicita al workflow `hf-kernel-publish` y a la auditoria organizativa del 2026-12-21 permite reconstruir como se publican y auditan los artefactos de la organizacion.
+- Gestion de incidencias: la model card indica que la via para consultar disponibilidad del modelo es abrir un issue en el repositorio, un caso de uso operativo concreto para equipos que necesiten el artefacto referenciado.
+- Formacion sobre el espacio de nombres de `kernels`: el repositorio ilustra que la libreria `kernels` carga desde `kernels/<org>/<nombre>` y no desde el repositorio de modelos, un error frecuente de configuracion en entornos con `trust_remote_code=True`.
+- Documentacion de cumplimiento: el repositorio contiene licencia Apache 2.0, avisos y recibos de auditoria, material aprovechable como evidencia de revision en procesos de compliance interno.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene pesos evaluables y la model card no reporta metricas de ningun tipo.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM para inferencia: no aplica; no hay pesos ni modelo cargable.
-- GPU recomendadas: no aplica para este repositorio. El kernel referenciado se distribuye por `kernels`; sus requisitos de GPU y CUDA no constan en la informacion disponible.
-- Encaje en GPU de consumo: no aplica. Si el kernel requiere aceleracion, habra que consultar el repositorio `kernels/SZLHOLDINGS/szl-governed-norm` y `szl-holdings/szl-lambda-gate`.
-- Opciones de despliegue: no aplica vLLM, llama.cpp, Ollama ni TGI. La unica via documentada es `pip install "kernels>=0.17.2" torch` seguido de `get_kernel` con `trust_remote_code=True`.
+
+- VRAM para inferencia: no aplica; el repositorio no contiene pesos de modelo, por lo que no existe estimacion de memoria posible.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no aplica al no haber artefacto cargable.
+- Despliegue: no es desplegable con vLLM, llama.cpp, Ollama ni TGI. La unica via descrita es la carga de un kernel mediante `kernels>=0.17.2` y `torch` con `get_kernel("SZLHOLDINGS/szl-governed-norm", version=1, trust_remote_code=True)`, apuntando al repositorio `kernels/SZLHOLDINGS/szl-governed-norm`.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-No disponible. No hay modelos comparables identificables porque el artefacto no es un modelo de lenguaje y no se reportan parametros, contexto ni rendimiento.
 
-| Criterio | `SZLHOLDINGS/szl-governed-norm` | Alternativas comparables |
+No disponible: no hay modelos comparables identificados en la informacion proporcionada, ya que el repositorio no contiene un modelo con parametros, contexto o rendimiento medibles. Como referencia estructural, se compara con el propio espacio de kernels al que apunta:
+
+| Aspecto | SZLHOLDINGS/szl-governed-norm (este repo) | kernels/SZLHOLDINGS/szl-governed-norm |
 |---|---|---|
-| Categoria | Repositorio de auditoria / puntero a kernel | no disponible |
-| Parametros | no disponibles (sin pesos) | no disponible |
-| Contexto | no disponible | no disponible |
-| Rendimiento | no reportado | no disponible |
-| Licencia | apache-2.0 | no disponible |
-| Disponibilidad | Repositorio publico sin descargas ni likes; kernel en `kernels/SZLHOLDINGS/szl-governed-norm` | no disponible |
+| Tipo de artefacto | Placeholder documental (card-only) | Repositorio de kernel referenciado |
+| Contiene pesos | No | No indicado en la informacion disponible |
+| Licencia | Apache 2.0 | no disponible |
+| Formato | Documentacion y configuracion (12 archivos, 645591 bytes) | no disponible |
+| Carga via `from_pretrained` | Falla (sin archivos de pesos) | no aplica |
+| Carga via `get_kernel` | No | Version 1, con `trust_remote_code=True` |
 
 ## Limitaciones y advertencias
-- El repositorio no se puede cargar como modelo ni ejecutar como codigo; intentarlo desde este ID es un error de configuracion.
-- La etiqueta `text-generation` y la libreria `kernels` en los metadatos pueden inducir a error en catalogos automaticos: el pipeline declarado no refleja la naturaleza del contenido.
-- Los commits de este repositorio no son revisiones del kernel; la fuente de verdad es `szl-holdings/szl-lambda-gate`.
-- La carga del kernel requiere `trust_remote_code=True`, lo que implica ejecutar codigo del autor y exige revision previa en entornos de produccion.
-- La version del kernel debe fijarse explicitamente (`version=1`), ya que la libreria `kernels` abre una ubicacion distinta y el versionado del flujo de publicacion puede cambiar sin que cambie este repositorio.
-- No se han publicado idiomas soportados, sesgos, riesgos de alucinacion ni limitaciones de contexto porque no existe un modelo de lenguaje asociado.
-- La licencia apache-2.0 cubre el repositorio; el artwork queda bajo CC BY 4.0 y el logotipo `SZL Orbit` esta sujeto al aviso de marca registrada de `szl-holdings/szl-brand`, por lo que su reutilizacion requiere atencion a esas condiciones.
-- El repositorio registra 0 descargas y 0 likes, lo que junto a la ausencia de pesos indica que no ha sido validado por terceros.
+
+- El repositorio no contiene pesos de modelo ni codigo ejecutable; `from_pretrained` falla por ausencia de archivos. No debe citarse como modelo ejecutable.
+- La model card advierte de que los commits de este repositorio no constituyen revisiones del kernel; la fuente de verdad es `szl-holdings/szl-lambda-gate`.
+- Riesgo de confusion en catalogos: las etiquetas `text-generation`, `apache-2.0` y la libreria `kernels` pueden hacer que herramientas de descubrimiento automatico lo seleccionen como modelo.
+- Licencia: Apache 2.0 declarada en el repositorio, pero aplicable a los archivos de documentacion existentes; los recursos graficos tienen licencia propia CC BY 4.0 con aviso de marcas registradas. La licencia del kernel referenciado no consta.
+- Uso comercial: no puede evaluarse para el modelo mencionado, al no existir artefacto servible en este repositorio.
+- La carga via `get_kernel` requiere `trust_remote_code=True`, lo que implica ejecucion de codigo remoto; conviene revisar el repositorio de origen antes de usarlo en entornos de produccion.
+- No hay datos de sesgos, alucinacion, idiomas ni contexto, al no haber modelo.
+- Fecha de auditoria y estado: auditoria del 2026-12-21, nota card-only anadida el 2026-12-24 segun la model card; el repositorio se actualizo el 2026-12-25, por lo que el estado deberia reverificarse antes de cualquier decision.
 
 ## Enlaces
+
 - Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-governed-norm
-- Repositorio del kernel en Hugging Face: https://huggingface.co/kernels/SZLHOLDINGS/szl-governed-norm
-- Fuente de verdad en GitHub: https://github.com/szl-holdings/szl-lambda-gate
-- Informe de auditoria (referenciado en la model card): https://huggingface.co/SZLHOLDINGS/wave-logs (ruta `mesh/2026-12-21/org-model-audit/`)
-- Licencia del kit de marca: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/kit/LICENSE
-- Aviso de marca registrada: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/NOTICE
-- Logotipo referenciado en la model card: https://raw.githubusercontent.com/szl-holdings/szl-brand/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/kit/logos/orbit-v2/suite/szl-icon-32.svg
+- Repositorio de kernel referenciado: https://huggingface.co/kernels/SZLHOLDINGS/szl-governed-norm
+- Fuente de verdad (GitHub): https://github.com/szl-holdings/szl-lambda-gate
+- Auditoria organizativa (referenciada): SZLHOLDINGS/wave-logs, ruta `mesh/2026-12-21/org-model-audit/`
+- Recursos de marca: https://github.com/szl-holdings/szl-brand
+- Licencia de los recursos graficos: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/kit/LICENSE
+- Aviso de marcas registradas: https://github.com/szl-holdings/szl-brand/blob/27d12e77fc0f9f1a0e5fae8b34adf2380d51d070/NOTICE

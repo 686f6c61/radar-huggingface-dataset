@@ -2,110 +2,116 @@
 
 ## Resumen
 
-RIFE (Real-time Intermediate Flow Estimation) es un modelo de interpolación de fotogramas de vídeo desarrollado originalmente por Huang et al. (ECCV 2022) y empaquetado en este repositorio por fastforks. Su función es generar el fotograma intermedio entre dos imágenes RGB consecutivas, en cualquier instante de tiempo dentro del intervalo [0, 1]. Es una herramienta de posprocesado de vídeo, no un modelo de lenguaje: no genera texto ni razona, sino que estima flujo óptico bidireccional y sintetiza píxeles.
+RIFE (Real-Time Intermediate Flow Estimation) es un modelo de interpolación de fotogramas de vídeo desarrollado originalmente por Huang et al. (ECCV 2022) y empaquetado aquí por el proyecto fastforks en sus versiones Practical-RIFE 4.25 y 4.26. Resuelve el problema de generar fotogramas intermedios entre dos imágenes consecutivas de un vídeo, estimando el flujo óptico desde un fotograma intermedio hacia ambos extremos y fusionando los resultados mediante una máscara. Es relevante porque permite interpolación en tiempo real con calidad competitiva y coste computacional reducido.
 
-La relevancia práctica de RIFE reside en su velocidad: procesa un fotograma de 1080x1920 en torno a 22-25 ms en una GPU de consumo (RTX 5060 Ti 16 GB), lo que permite interpolar en tiempo real o casi real para conversión de framerate, cámara lenta y estabilización. Este repositorio concreto no aloja pesos: es una model card que describe las variantes 4.25, 4.25-lite y 4.26, con enlaces a los pesos originales de los autores y verificación SHA-256.
+La arquitectura es una red convolucional pequeña: un codificador genera características de 4 canales de ambos fotogramas y cinco bloques IFBlock estiman el flujo y la máscara de fusión de forma jerárquica, de 1/16 del tamaño de imagen hasta resolución completa. Acepta cualquier tiempo en el intervalo [0, 1] y cualquier resolución H x W mayor o igual a 128 píxeles (con relleno a múltiplo de 128).
 
-La arquitectura es una red convolucional pequeña con bloques IFBlock que estiman flujo y máscara de fusión de forma gruesa a fina (de 1/16 de la resolución a resolución completa). Es un modelo ligero, entrenado sobre Vimeo-90K, con licencia MIT tanto en código como en pesos, y pensado para despliegue en producción con backends portable y kernels.
+Este repositorio de Hugging Face es únicamente una model card: no aloja los pesos. La librería fastforks descarga los pesos originales de los autores y los verifica mediante SHA-256. Existen tres variantes: `rife-4.25` (recomendada por los autores), `rife-4.26` (siguiente versión) y `rife-4.25-lite` (bloque final más estrecho y menor coste).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN con encoder convolucional y cinco IFBlocks (dos convs stride-2, ocho convs residuales, una conv transpuesta) para estimación de flujo y máscara de fusión, coarse-to-fine |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantizacion | no disponible (se ejecuta en fp16 y fp32; no se documentan cuantizaciones enteras) |
-| Idiomas soportados | no disponible (no procesa lenguaje) |
-| Licencia | MIT (código y pesos) |
-| Formato de pesos | `.pkl` (checkpoints PyTorch de los autores, descargados externamente) |
+| Arquitectura | Red convolucional con codificador y cinco IFBlocks (dos convoluciones stride-2, ocho convoluciones residuales y una convolución transpuesta) para estimación de flujo y máscara de fusión |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen a imagen) |
+| Tipos de cuantización | fp16 y fp32 (según el protocolo de benchmarks); no se documentan otras cuantizaciones |
+| Idiomas soportados | no aplica (procesamiento de vídeo, sin componente lingüístico) |
+| Licencia | MIT (código y pesos de las tres variantes; uso comercial permitido) |
+| Formato de pesos | `.pkl` (checkpoints PyTorch de los autores, no alojados en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-RIFE emplea una arquitectura convolucional pura para interpolación de fotogramas. Un encoder convolucional pequeño extrae características de 4 canales de ambos fotogramas de entrada. A continuación, cinco IFBlocks, cada uno compuesto por dos convoluciones con stride 2, ocho convoluciones residuales y una convolución transpuesta, estiman de forma iterativa el flujo desde el fotograma intermedio hacia ambas entradas, junto con una máscara de fusión. El proceso va de grueso a fino, comenzando a 1/16 de la resolución de la imagen y terminando a resolución completa. El fotograma de salida se obtiene deformando (warping) ambas entradas al instante solicitado y mezclándolas con la máscara estimada. El modelo acepta cualquier instante en [0, 1], con 0.5 por defecto.
+RIFE estima el flujo óptico hacia un fotograma intermedio en lugar de calcular directamente el flujo entre los dos fotogramas de entrada. Un codificador convolucional extrae características de 4 canales de cada imagen; cinco IFBlocks, organizados de grueso a fino (desde 1/16 de la resolución hasta resolución completa), predicen el flujo desde el instante intermedio hacia ambos fotogramas y una máscara de fusión. El fotograma de salida se obtiene deformando (warping) ambas entradas al tiempo solicitado y mezclándolas con la máscara. El parámetro `timestep` admite cualquier valor en [0, 1], con 0.5 por defecto.
 
-El entrenamiento original de la familia RIFE se realizó sobre Vimeo-90K (septuplets y triplets para interpolación de fotogramas), según el paper arXiv:2011.06294. Las versiones 4.x añaden datos no especificados en la model card; la nota de la release 4.25 menciona escenas de anime. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de visión. La innovación técnica principal es la estimación de flujo intermedio con fusión por máscara, que permite interpolación de alta calidad a bajo coste computacional.
+El paper original (arXiv:2011.06294) entrena sobre Vimeo-90K (septuplets y triplets para interpolación de fotogramas). Las versiones 4.x añaden datos no especificados en el README, incluyendo escenas de anime según la nota de la versión 4.25. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de alineación, algo esperable en un modelo de visión. La innovación principal es la estimación de flujo intermedio con una arquitectura ligera que permite inferencia en tiempo real.
 
 ## Capacidades
 
-- Interpolación de fotogramas de vídeo: genera el fotograma entre dos imágenes RGB consecutivas en cualquier instante de tiempo dentro de [0, 1].
-- Estimación de flujo óptico bidireccional implícita: el modelo calcula el flujo desde el fotograma intermedio hacia ambos fotogramas de entrada.
-- Fusión por máscara: mezcla las dos imágenes deformadas mediante una máscara aprendida para reducir artefactos en oclusiones y movimientos complejos.
-- Resolución variable: acepta cualquier tamaño H x W siempre que sea mayor o igual a 128 y múltiplo de 128 tras el padding.
-- Variantes de coste: `rife-4.25` (recomendada por los autores), `rife-4.26` (siguiente release) y `rife-4.25-lite` (bloque final más estrecho para menor coste).
-- Backends de ejecución: `portable` (PyTorch) y `kernels` (kernels optimizados del proyecto fastforks).
-- Compatibilidad con `torch.compile` y TensorRT (exportación ONNX y construcción de engine).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es exclusivamente un modelo de imagen a imagen.
+- Interpolación de fotogramas de vídeo entre dos imágenes RGB consecutivas.
+- Generación del fotograma intermedio en cualquier instante del intervalo [0, 1] mediante el parámetro `timestep`.
+- Procesamiento de resoluciones arbitrarias H x W mayores o iguales a 128, con relleno a múltiplo de 128.
+- Tres variantes con distintos compromisos de coste y calidad: `rife-4.25`, `rife-4.26` y `rife-4.25-lite`.
+- Dos backends de ejecución: `portable` y `kernels` (este último con kernels CUDA optimizados).
+- Aceleración mediante `torch.compile` y exportación a TensorRT (fp16).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Conversión de framerate en producción audiovisual: interpolar de 24 a 60 fps o de 30 a 120 fps en pipelines de vídeo, usando `rife-4.25` a 1080x1920 en unos 22-25 ms por fotograma, lo que permite procesar en tiempo real en una GPU de consumo.
-- Cámara lenta (slow motion): generar fotogramas intermedios en cualquier instante de [0, 1] para crear secuencias de alta velocidad de fotogramas a partir de material rodado a menor fps, con control fino del instante de interpolación.
-- Estabilización y suavizado de vídeo: rellenar huecos temporales tras corrección de movimiento o eliminación de fotogramas defectuosos, aprovechando la máscara de fusión para manejar oclusiones.
-- Restauración de material de archivo: aumentar la fluidez de vídeo antiguo de bajo framerate sin reescalar, manteniendo la resolución nativa gracias al soporte de tamaños variables.
-- Renderizado de animación: la release 4.25 incorpora escenas de anime en sus datos, lo que la hace adecuada para interpolar animación 2D con movimientos no rígidos.
-- Procesado por lotes en servidor: desplegar con el backend `kernels` o TensorRT (17,6 ms por fotograma a 1080x1920 con TensorRT fp16) para pipelines de ingesta y transcodificación en infraestructura con GPU.
-- Integración en herramientas de edición: al ser un modelo ligero con licencia MIT, puede embeberse en plugins de edición de vídeo o aplicaciones de escritorio con GPU de consumo.
+- Conversión de vídeo de 24 a 60 fps: el modelo genera los fotogramas intermedios necesarios entre cada par de fotogramas originales, con tiempos de 6,23 ms por fotograma a 1080x1920 usando el backend `kernels`, lo que permite procesar en tiempo real.
+- Cámara lenta de alta calidad: a partir de vídeo grabado a 30 fps se pueden sintetizar fotogramas intermedios en cualquier instante (`timestep` arbitrario en [0, 1]) para obtener reproducciones a 120 fps o superiores.
+- Restauración de vídeo antiguo o de baja tasa de fotogramas: se interpola entre fotogramas existentes para suavizar el movimiento antes de reescalar o codificar.
+- Postproducción y efectos visuales: generación de fotogramas intermedios en secuencias renderizadas a baja tasa para reducir el coste de render sin pérdida perceptible de fluidez.
+- Streaming y videollamadas: el bajo coste (6,23 ms y 386 MiB asignados a 1080x1920 con `kernels`) permite integrar la interpolación en pipelines de captura y transmisión en tiempo real.
+- Procesamiento por lotes en GPU de consumo: con 5,5 GiB de pico asignado a 3000x4000 en fp16 sobre una RTX 5060 Ti de 16 GB, es viable procesar vídeo de alta resolución en equipos de gama media.
+- Integración en pipelines de visión por computador: como etapa de preprocesado para aumentar la densidad temporal de secuencias antes de tareas de seguimiento o detección.
 
 ## Benchmarks y rendimiento
 
-Rendimiento de interpolación sobre entrada sintética de 1080x1920 (RTX 5060 Ti 16 GB, sm_120):
+### Velocidad y memoria (interpolación sintética, 1080x1920)
 
-| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Memoria pico portable (MiB alloc/reserved) |
-|---|---|---|---|---|
-| `rife-4.25` | 24,5 | 25,0 | 21,9 | 570 / 616 |
-| `rife-4.25-lite` | 21,3 | 21,1 | 19,4 | 551 / 616 |
-| `rife-4.26` | 24,2 | 25,0 | 22,0 | 570 / 616 |
+| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB, asignada/reservada) | Memoria pico kernels (MiB, asignada/reservada) |
+|---|---|---|---|---|---|---|
+| `rife-4.25` | 24,5 | 23,0 | 6,23 | 3,9x | 589 / 676 | 386 / 414 |
+| `rife-4.25-lite` | 21,3 | 18,6 | 5,09 | 4,2x | 573 / 636 | 385 / 438 |
+| `rife-4.26` | 24,2 | 23,0 | 6,24 | 3,9x | 589 / 676 | 386 / 414 |
 
-Aceleración con `torch.compile` y TensorRT a 1080x1920:
+### Arranque y primera llamada
 
-| Modelo | Portable | torch.compile | TensorRT (fp16) | Kernels |
-|---|---|---|---|---|
-| `rife-4.25` | 25,0 ms | 44,9 ms | 17,6 ms | 21,9 ms |
-| `rife-4.25-lite` | 21,1 ms | 42,3 ms | 14,1 ms | 19,4 ms |
-| `rife-4.26` | 25,0 ms | 44,5 ms | 17,6 ms | 22,0 ms |
+| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
+|---|---|---|---|---|---|---|
+| `rife-4.25` | 1,42 | 0,15 | 0,24 | 0,27 | 0,29 | 0,05 |
+| `rife-4.25-lite` | 0,18 | 0,15 | 0,16 | 0,12 | 0,30 | 0,12 |
+| `rife-4.26` | 0,18 | 0,15 | 0,16 | 0,05 | 0,28 | 0,11 |
 
-Precisión sobre DAVIS 2017 trainval 480p: la model card incluye una tabla de PSNR y SSIM comparando `original fp32`, `original fp16` y `portable`, pero el contenido proporcionado se corta antes de mostrar los valores numéricos, por lo que no se reproducen aquí. No se han publicado en la información disponible resultados de benchmarks de calidad completos.
+### torch.compile y TensorRT (1080x1920)
+
+| Modelo | Portable (ms) | Compile (ms) | TensorRT fp16 (ms) | Kernels (ms) | Preparación compile (s) | Construcción ONNX + engine (s) | Memoria pico portable (MiB) | Memoria pico compile (MiB) | Memoria pico kernels (MiB) | Memoria pico TensorRT (MiB) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `rife-4.25` | 23,0 | 44,9 | 17,6 | 6,23 | 36,1 | 56,3 | 589 / 676 | 1094 / 1234 | 386 / 414 | 696 / 714 |
+| `rife-4.25-lite` | 18,6 | 42,3 | 14,1 | 5,09 | 34,9 | 49,5 | 573 / 636 | 1061 / 1374 | 385 / 438 | 696 / 714 |
+| `rife-4.26` | 23,0 | 44,5 | 17,6 | 6,24 | 34,9 | 54,9 | 589 / 676 | 1094 / 1234 | 386 / 414 | 696 / 714 |
+
+Los datos de precisión (PSNR y SSIM sobre DAVIS 2017) están truncados en la información proporcionada: la tabla de la model card se corta en la columna `portable`, por lo que no se dispone de los valores numéricos completos. El protocolo descrito compara 180 triplets de DAVIS 2017 trainval 480p (JPEG), con PSNR y SSIM (Gaussiana 11x11, sigma 1,5) sobre salida redondeada a uint8 en RGB [0, 1]. No se han publicado en la información disponible resultados de benchmarks adicionales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 570 MiB asignados (616 MiB reservados) para 1080x1920 en el backend portable con `rife-4.25`; hasta 5,5 GiB de pico asignado para 3000x4000 en fp16.
-- GPU recomendadas: RTX 5060 Ti 16 GB (probada por el autor), A100, H100 para lotes grandes o resoluciones muy altas; cualquier GPU con soporte CUDA y fp16.
-- Cabe en GPU de consumo: sí, con amplio margen; una GPU de 8 GB puede ejecutar las variantes a resolución 1080p e incluso 4K con margen.
-- Opciones de despliegue: PyTorch portable, backend `kernels` de fastforks, exportación ONNX + TensorRT, y `torch.compile` (aunque en las pruebas `torch.compile` resultó más lento que el modo portable, 44,9 ms frente a 25,0 ms).
-- Latencia y throughput: aproximadamente 22-25 ms por fotograma a 1080x1920 en portable/kernels y 17,6 ms con TensorRT fp16; el arranque es de 0,16-1,50 s según variante y backend.
-- Memoria en entrenamiento: no disponible.
+- VRAM estimada: 386-414 MiB de pico asignado/reservado a 1080x1920 con el backend `kernels`; 589-676 MiB con `portable`; 5,5 GiB de pico asignado a 3000x4000 en fp16.
+- GPU recomendadas: los benchmarks se realizaron sobre una RTX 5060 Ti de 16 GB (sm_120). Por el reducido consumo de memoria, cualquier GPU NVIDIA con soporte CUDA y al menos 2 GB de VRAM es suficiente para resoluciones 1080p.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna con CUDA (RTX 30xx, 40xx, 50xx).
+- Opciones de despliegue: librería fastforks con backends `portable` (PyTorch) y `kernels` (kernels CUDA optimizados, alojados en `fastforks/kernel-libs`); exportación a ONNX y TensorRT; `torch.compile`.
+- Latencia y throughput: 6,23 ms por fotograma a 1080x1920 con `kernels` en RTX 5060 Ti (aproximadamente 160 fps de interpolación); 17,6 ms con TensorRT fp16; 23,0 ms con `portable`. A 3000x4000 el consumo es de 5,5 GiB de pico asignado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resolución de entrada | Velocidad (1080x1920) | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto / resolución | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RIFE 4.25/4.26 (este) | CNN de flujo intermedio | Variable, múltiplo de 128 | 21,9-25,0 ms (kernels/portable) | MIT | Pesos en enlaces de los autores, código en GitHub |
-| RIFE original (arXiv:2011.06294) | CNN de flujo intermedio | Variable | 24,2-24,5 ms (referencia de la card) | MIT | GitHub de los autores |
-| Otros modelos de interpolación (FILM, IFRNet, etc.) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| RIFE 4.25 / 4.26 (este) | Interpolación de fotogramas, CNN con estimación de flujo | no disponible | Cualquier H x W >= 128 (múltiplo de 128) | MIT (código y pesos) | Pesos en enlaces de los autores; verificación SHA-256 en fastforks |
+| DAIN | Interpolación de fotogramas con profundidad | no disponible | no disponible | no disponible | Repositorio público de los autores |
+| FILM | Interpolación de fotogramas basada en flujo y oclusión | no disponible | no disponible | no disponible | Repositorio público de Google Research |
+| Super SloMo | Interpolación de fotogramas con estimación de flujo bidireccional | no disponible | no disponible | no disponible | Repositorio público de los autores |
 
-No se dispone en la información proporcionada de datos comparativos con alternativas como FILM, IFRNet o Super SloMo, por lo que la comparativa se limita a las variantes del propio RIFE.
+No se dispone en la información proporcionada de datos comparativos de parámetros, contexto ni rendimiento frente a estas alternativas; la comparativa se limita a la categoría y a la disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes; cualquier uso en esos dominios es inaplicable.
-- Riesgo de artefactos en oclusiones complejas, movimientos rápidos o cambios de iluminación bruscos, inherente a la interpolación por flujo óptico.
-- El contenido de la model card está parcialmente truncado en la información disponible (tabla de precisión DAVIS incompleta), por lo que no se pueden verificar los valores de PSNR/SSIM.
-- El repositorio no aloja pesos: depende de enlaces externos de Google Drive, lo que introduce un punto de fallo y requiere verificación SHA-256 manual.
-- La licencia MIT se aplica al código y a los pesos según la card, pero esta advierte que es un paquete de uso de investigación y recomienda revisar las cadenas de licencia originales antes de otros usos.
-- No se documentan sesgos sociales (no procesa datos personales directamente), pero el modelo puede amplificar artefactos presentes en el material de entrada.
-- Los datos de entrenamiento de las versiones 4.x no están completamente especificados, lo que dificulta evaluar su comportamiento en dominios no vistos.
-- `torch.compile` no aporta mejora en las pruebas del autor (resulta más lento); para producción conviene usar kernels o TensorRT.
+- El repositorio de Hugging Face no contiene los pesos: es solo una model card. La descarga y verificación de los pesos depende de enlaces externos de los autores y de la librería fastforks.
+- Los datos de precisión (PSNR/SSIM) de la model card están truncados en la información disponible, por lo que no se puede confirmar la calidad numérica de las variantes frente al código original.
+- La versión 4.x añade datos de entrenamiento no especificados (escenas de anime según la nota de la versión 4.25); no se documenta la composición completa del dataset.
+- Los benchmarks se han medido en una única GPU (RTX 5060 Ti 16 GB, sm_120); el rendimiento en otras arquitecturas puede variar.
+- Riesgo de artefactos en oclusiones, movimientos rápidos o cambios de iluminación bruscos, propios de los métodos de estimación de flujo; no se documentan análisis específicos de fallos.
+- El modelo no procesa texto ni audio: no tiene capacidades lingüísticas, de razonamiento ni de agentes.
+- Uso comercial permitido según la licencia MIT tanto del código como de los pesos de las tres variantes, pero la model card advierte que las cadenas del código original se registran tal cual y conviene revisarlas antes de otros usos.
+- El modelo está marcado como "experimental" en la model card.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/rife
-- Código de fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original Practical-RIFE: https://github.com/hzwer/Practical-RIFE
+- Hugging Face: https://huggingface.co/fastforks/rife
+- Repositorio fastforks: https://github.com/kleinicke/fastforks
+- Kernels del backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Código original Practical-RIFE: https://github.com/hzwer/Practical-RIFE (commit `bbfd2ea90910`)
 - Paper RIFE (arXiv:2011.06294): https://arxiv.org/abs/2011.06294
 - Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Pesos `rife-4.25`: https://drive.usercontent.google.com/download?id=1ZKjcbmt1hypiFprJPIKW0Tt0lr_2i7bg&export=download&confirm=t
-- Pesos `rife-4.25-lite`: https://drive.usercontent.google.com/download?id=1zlKblGuKNatulJNFf5jdB-emp9AqGK05&export=download&confirm=t
-- Pesos `rife-4.26`: https://drive.usercontent.google.com/download?id=1gViYvvQrtETBgU1w8axZSsr7YUuw31uy&export=download&confirm=t
+- Metadatos de variantes y hashes: https://github.com/kleinicke/fastforks/blob/main/src/fastforks/interpolation/models/rife/card.toml
+- Licencia del código original: https://github.com/hzwer/Practical-RIFE/blob/bbfd2ea90910789a860ea3e2b32a240cd577b75e/LICENSE

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/MatRes-14B-GGUF",
+  "slug": "mradermacher-matres-14b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/MatRes-14B-GGUF",
+  "created_at": "2025-10-10T20:05:16.000Z",
+  "updated_at": "2026-12-28T08:49:22.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:Cmsmr/MatRes-14B",
+    "base_model:quantized:Cmsmr/MatRes-14B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 161,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 68146888064,
+  "storage_human": "68.1 GB",
+  "context_length": 32768,
+  "base_model": "Cmsmr/MatRes-14B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

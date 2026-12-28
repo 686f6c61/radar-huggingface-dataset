@@ -5,7 +5,7 @@
   "author": "ThalisAI",
   "url": "https://huggingface.co/ThalisAI/solstice-black-and-white-lora",
   "created_at": "2026-12-14T18:17:22.000Z",
-  "updated_at": "2026-12-16T18:09:36.000Z",
+  "updated_at": "2026-12-27T19:07:33.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -29,8 +29,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 30768425,
-  "storage_human": "31 MB",
+  "storage_bytes": 38961329,
+  "storage_human": "39 MB",
   "context_length": null,
   "base_model": "ThalisAI/solstice-62m-pixel-art",
   "formats": [
@@ -45,31 +45,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "White-Label Crypto Payment Gateway and Processor (2026)",
-      "url": "https://crassula.io/solutions/crypto-banking/guides/white-label-crypto-payment-gateway/",
-      "snippet": "Dec 3, 2026 · White-Label Crypto Payment Gateway in 2026: The Ultimate Guide A white-label crypto payment gateway is a ready …"
-    },
-    {
-      "title": "What Is a White-Label Crypto Exchange? A Beginner's Guide",
-      "url": "https://chainup.com/blog/what-is-white-label-crypto-exchange/",
-      "snippet": "Sep 17, 2025 · Learn how white-label crypto exchanges work, their benefits, and why businesses choose SaaS solutions over …"
-    },
-    {
-      "title": "Build a White Label Crypto Exchange Within Six Weeks - Striga",
-      "url": "https://www.striga.com/white-label-crypto-banking",
-      "snippet": "Set up a white label crypto exchange efficiently with a single set of APIs, complete with a user-friendly white label crypto wallet and …"
-    },
-    {
-      "title": "Evaluation of Top White Label Blockchain Providers",
-      "url": "https://coinlive.me/white-label-blockchain-providers-insights/",
-      "snippet": "Aug 1, 2025 · Analysis of the leading white-label blockchain solution providers, focusing on market impact and leadership insights."
-    },
-    {
-      "title": "Cryptomus White Label Crypto Payment Gateway",
-      "url": "https://cryptomus.com/white_label",
-      "snippet": "Empower your business with fully customizable White Label crypto payment gateway solutions 🌟Rapidly enter the cryptocurrency …"
-    }
-  ]
+  "sources": []
 }

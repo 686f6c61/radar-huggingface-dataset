@@ -2,113 +2,107 @@
 
 ## Resumen
 
-G9v3-39A5B-GGUF es la coleccion de conversiones no oficiales a formato GGUF del modelo G9v3-39A5B de AI9Stars, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) disperso con aproximadamente 39.000 millones de parametros totales y unos 5.000 millones activos por token. La publica el usuario linuxid10t en Hugging Face y esta pensada para su ejecucion en llama.cpp, incluyendo cuantizaciones desde BF16 hasta Q3_K_M.
+G9v3-39A5B-GGUF es la conversion no oficial a formato GGUF del modelo G9v3-39A5B de AI9Stars, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) en fase de preview. El pack lo publica el usuario linuxid10t en Hugging Face y esta pensado para ejecutarse en llama.cpp estandar (release b12847 o superior) sin necesidad de ramas especiales, ya que el modelo comparte arquitectura con MiniCPM5-MoE.
 
-El modelo base esta disenado para generacion de texto conversacional con ventana de contexto de 131.072 tokens, soporte de tool calling y modos de razonamiento conmutables (etiquetas think). Su interes practico reside en que combina una arquitectura MoE de 320 expertos enrutados con una ventana de contexto muy amplia, lo que permite desplegar capacidades de contexto largo en hardware de gama alta de consumo o en una unica GPU profesional de 48-80 GB segun la cuantizacion elegida.
+El modelo base tiene 38.967.481.920 parametros totales segun los metadatos del Hub y esta orientado a generacion de texto conversacional, contexto largo y tool calling, con soporte para ingles y chino. Los cuantizados cubren desde BF16 (72,63 GiB) hasta Q3_K_M (18,23 GiB), con recetas v2 que mantienen en Q8_0 las capas criticas (atencion, expertos compartidos, embeddings y salida) para reducir la perdida de calidad.
 
-Al tratarse de un lanzamiento de vista previa (preview release) del modelo base y de conversiones no oficiales, la ficha debe leerse como material de evaluacion tecnica: incluye comparativas de calidad frente a BF16 mediante divergencia KL y acuerdo en el token mas probable, pero no dispone de resultados de benchmarks de tareas publicados en la informacion disponible.
+Su relevancia actual radica en que permite desplegar un MoE de casi 39.000 millones de parametros en equipos con 24-48 GiB de RAM o VRAM mediante cuantizacion agresiva, con metricas de divergencia KL publicadas frente a la version BF16 de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | G9v3ForCausalLM, MoE disperso (38 capas: 1 densa + 37 MoE) |
-| Parametros totales | ~39B (38.967.481.920 segun metadatos del Hub) |
-| Parametros activos | ~5B por token |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_M (receta v2), IQ4_XS (con matriz de importancia), Q3_K_M |
-| Idiomas soportados | Ingles y chino |
+| Arquitectura | Mixture-of-Experts (MoE) basada en transformer; identificador de arquitectura en llama.cpp: `minicpm5_moe`; misma arquitectura que MiniCPM5-MoE |
+| Parametros totales | 38.967.481.920 (38,97 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en detalle; etiquetado como `long-context` |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (original y v2), IQ4_XS (imatrix original y v2), Q3_K_M |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); repo base en safetensors no confirmado en la informacion disponible |
-
-Detalles arquitectonicos adicionales del modelo base:
-
-| Parametro | Valor |
-|---|---|
-| Tamano oculto | 2.048 |
-| Atencion | 32 cabezas de consulta, 2 cabezas de clave/valor, dimension de cabeza 128 |
-| Expertos | 320 enrutados, 32 seleccionados por token, mas 1 experto compartido |
-| Tamano intermedio de experto | 512 |
-| Vocabulario | 130.560 tokens |
-| Tamano del repo GGUF | 370,5 GB (todos los archivos) |
+| Formato de pesos | GGUF (safetensors del modelo base no incluidos; origen: ai9stars/G9v3-39A5B) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE disperso con 38 capas: una primera capa densa seguida de 37 capas MoE. Cada capa MoE dispone de 320 expertos enrutados, de los que se activan 32 por token, ademas de un experto compartido y una capa feed-forward densa. Con tamano oculto 2.048, 32 cabezas de consulta y solo 2 de clave/valor (GQA), y una dimension de cabeza de 128, el modelo mantiene una huella de atencion reducida pese a sus 131.072 tokens de contexto maximo. El vocabulario es de 130.560 tokens, coherente con el soporte bilingue ingles-chino.
+El modelo base emplea una arquitectura Mixture-of-Experts compatible con MiniCPM5-MoE, lo que permite su carga en llama.cpp con el identificador `minicpm5_moe`. La cuantizacion mantiene un diseno especifico: las capas de atencion, los expertos compartidos, los embeddings de tokens y la capa de salida permanecen en Q8_0, mientras que los expertos enrutados y la capa feed-forward densa usan el formato especificado (Q4_K_M, IQ4_XS o Q3_K_M). Esta estrategia anade aproximadamente un 3 % de tamano a Q4_K_M y un 4 % a IQ4_XS respecto a los cuantizados originales.
 
-Sobre el entrenamiento no se dispone de datos en la informacion proporcionada: no se indica el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card del modelo base apunta a un lanzamiento de vista previa. En el lado de las conversiones GGUF si hay detalle tecnico: la "receta v2" mantiene en Q8_0 los tensores de atencion, experto compartido, embeddings de token y salida, y aplica el formato nominal a los expertos enrutados y a la capa densa; esto anade un ~3% de tamano a Q4_K_M. La matriz de importancia v2 anade unos 285.000 tokens de texto con formato de chat a los 338.000 originales para que cada experto enrutado supere las 2.048 muestras.
+La importancia de las capas se calculo con matrices imatrix propias: la original (`G9v3-39A5B.imatrix.gguf`) cubre unos 338.000 tokens, y la v2 (`G9v3-39A5B.imatrix-v2.gguf`) anade alrededor de 285.000 tokens con formato conversacional, asegurando mas de 2.048 muestras por cada experto enrutado. No se proporcionan datos sobre el corpus de entrenamiento del modelo base, si se aplicaron tecnicas de RLHF/DPO ni el detalle de la atencion lineal o especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento con dos modos conmutables: Think y No-Think (etiquetas think).
-- Tool calling / function calling.
-- Contexto largo de hasta 131.072 tokens.
-- Capacidades bilingues en ingles y chino.
-- Soporte de agentes y razonamiento multi-paso derivado del tool calling y del modo de razonamiento.
-- No se documentan capacidades de vision, audio ni generacion de codigo especifica en la informacion disponible.
+- Generacion de texto conversacional con soporte para contextos largos.
+- Tool calling y function calling, inferido de las etiquetas `tool-calling` del repositorio.
+- Razonamiento en varios pasos orientado a agentes y conversaciones multi-turno.
+- Capacidad multilingue bidireccional en ingles y chino.
+- Cuantizacion con recetas v2 que prioriza capas criticas y divergencias KL documentadas.
+- Compatible con endpoints de tipo API estandar (etiqueta `endpoints_compatible`).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: con 131.072 tokens de contexto puede mantener conversaciones multi-turno con historial extenso y documentos adjuntos sin truncar, y el tool calling permite consultar sistemas de ticketing o bases de conocimiento.
-- Analisis de documentos largos en ingles o chino: resumen, extraccion de entidades y preguntas y respuestas sobre contratos, informes o codigo fuente que superen decenas de miles de tokens.
-- Agentes con uso de herramientas: integracion en pipelines donde el modelo decide llamadas a APIs, con el modo Think para planificacion y el modo No-Think para respuestas rapidas.
-- Despliegue en local con llama.cpp: la disponibilidad de Q4_K_M-v2 (22,64 GiB) y Q3_K_M (18,23 GiB) permite ejecutar el modelo en una unica GPU de 24-48 GB o en configuraciones con RAM del sistema de 32-48 GiB.
-- Evaluacion de cuantizaciones en investigacion: el repo publica matrices de importancia y metricas KL frente a BF16, lo que sirve como banco de pruebas reproducible para estudiar el impacto de la cuantizacion en modelos MoE.
-- Procesamiento de conversaciones bilingues ingles-chino: clasificacion, moderacion o generacion de respuestas en entornos con ambos idiomas.
-- Servidores compatibles con endpoints: la etiqueta endpoints_compatible indica que puede exponerse tras una API compatible con el formato de endpoints de Hugging Face para prototipado interno.
+- **Atencion al cliente automatizada**: el modelo puede gestionar conversaciones multi-turno con contexto extenso, es util para sistemas de soporte que requieren memoria de interacciones previas y manejo de tool calling para consultar pedidos o bases de conocimiento.
+- **Asistentes con function calling**: al estar etiquetado como `tool-calling`, puede integrarse en flujos que invocan APIs externas (busqueda, reservas, calcular precio) desde entornos de agentes.
+- **Generacion de codigo en pipelines internos**: para tareas de autocompletado y correccion de fragmentos de codigo dentro de entornos controlados donde se requiera una licencia Apache-2.0 sin restricciones propietarias.
+- **Procesamiento de conversaciones bilingues (en/zh)**: util en empresas con clientes o documentacion en ingles y chino que necesiten un unico modelo para resumir, traducir o clasificar.
+- **Agentes de razonamiento multi-paso**: para flujos de busqueda iterativa y descomposicion de tareas (planificacion, ejecucion, revision) sobre documentacion tecnica.
+- **Despliegue en entornos con memoria limitada**: gracias a las cuantizaciones Q3_K_M (18,23 GiB) o IQ4_XS-v2 (20,18 GiB), puede ejecutarse en estaciones de trabajo con 24-32 GiB de RAM, algo inviable con el BF16 completo.
+- **Prototipado en local con llama.cpp**: para desarrolladores que quieran evaluar un MoE de 39B en local antes de migrar a soluciones mas grandes, usando la release b12847 de llama.cpp.
+- **Chat de dominio con fine-tuning ligero sobre GGUF**: aunque el repo ofrece pesos cuantizados, la base Apache-2.0 permite derivar adaptaciones sobre el modelo original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Lo unico publicado son metricas de fidelidad de cuantizacion frente a BF16:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El repositorio publica metricas de fidelidad frente a BF16 (KL menor es mejor y acierto top-token):
 
-| Archivo | KL, WikiText-2 | Mismo token top-1, WikiText-2 | KL, chat | Mismo token top-1, chat |
+| Modelo | KL WikiText-2 | Top token WikiText-2 | KL chat | Top token chat |
 |---|---:|---:|---:|---:|
-| Q8_0 | 0,006 | 96,4% | no medido | no medido |
-| Q6_K (v2) | 0,007 | 96,0% | 0,020 | 96,7% |
-| Q5_K_M (v2) | 0,011 | 95,4% | 0,023 | 96,1% |
-| Q4_K_M-v2 (v2) | 0,022 | 93,3% | 0,033 | 94,7% |
-| Q3_K_M (v2) | 0,062 | 89,0% | 0,062 | 91,9% |
-| Q4_K_M (original) | 0,101 | 85,7% | no medido | no medido |
+| Q8_0 | 0,006 | 96,4 % | no medido | no medido |
+| Q6_K (v2) | 0,007 | 96,0 % | 0,020 | 96,7 % |
+| Q5_K_M (v2) | 0,011 | 95,4 % | 0,023 | 96,1 % |
+| Q4_K_M-v2 | 0,022 | 93,3 % | 0,033 | 94,7 % |
+| IQ4_XS-v2 | 0,029 | 92,3 % | 0,039 | 94,1 % |
+| Q3_K_M (v2) | 0,062 | 89,0 % | 0,062 | 91,9 % |
+| IQ4_XS (original) | 0,074 | 87,6 % | 0,085 | 90,3 % |
+| Q4_K_M (original) | 0,101 | 85,7 % | no medido | no medido |
 
-WikiText-2 corresponde a 60 fragmentos de 512 tokens del conjunto de test. "Chat" son unos 35.000 tokens de conversaciones reservadas (generales, codigo, matematicas, chino y uso de herramientas). IQ4_XS no fue medido. El autor advierte que son muestras pequenas y no sustituyen a benchmarks de tarea.
+WikiText-2 emplea 60 fragmentos de 512 tokens del split de test; "chat" corresponde a unos 35.000 tokens de conversaciones retenidas generadas por una version cuantizada del propio modelo (general, codigo, matematicas, chino y uso de herramientas). El autor advierte que son muestras pequenas y no sustituyen a benchmarks de tarea.
 
 ## Requisitos de hardware
 
-- VRAM/RAM recomendada por archivo (segun el autor, con margen para runtime, contexto y sistema operativo): BF16 96 GiB o mas; Q8_0 48 GiB o mas; Q6_K 40 GiB o mas; Q5_K_M 36 GiB o mas; Q4_K_M-v2 y Q4_K_M 32 GiB o mas; IQ4_XS 32 GiB o mas; Q3_K_M 24 GiB o mas.
-- Tamanos exactos: BF16 72,63 GiB; Q8_0 38,63 GiB; Q6_K 30,22 GiB; Q5_K_M 26,31 GiB; Q4_K_M-v2 22,64 GiB; Q4_K_M 21,94 GiB; IQ4_XS 19,44 GiB; Q3_K_M 18,23 GiB.
-- Cabe en GPU de consumo: Q3_K_M e IQ4_XS pueden ajustarse en GPUs de 24 GB solo con contexto reducido o descarga parcial a RAM; Q4_K_M-v2 y Q5_K_M requieren 24-32 GB o mas (p. ej. RTX 3090/4090 de 24 GB con offload parcial, o GPUs de 32-48 GB).
-- GPU profesionales recomendadas: A100 40/80 GB, H100 80 GB o L40S 48 GB para Q5_K_M en adelante.
-- Opciones de despliegue: exclusivamente llama.cpp por ahora, usando la rama `feature/g9v3-support` del fork de linuxid10t; las builds estandar de llama.cpp no cargan este modelo hasta que se integre el soporte G9v3 upstream. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **BF16**: 72,63 GiB en disco; recomendado 96 GiB de RAM o mas.
+- **Q8_0**: 38,63 GiB; recomendado 48 GiB de RAM o mas (opcion casi sin perdida practica).
+- **Q6_K (v2)**: 30,22 GiB; recomendado 40 GiB de RAM o mas.
+- **Q5_K_M (v2)**: 26,31 GiB; recomendado para GPUs con unos 32 GiB de VRAM y 36 GiB de RAM o mas.
+- **Q4_K_M-v2**: 22,64 GiB; recomendado 32 GiB de RAM o mas. Se prefiere al Q4_K_M original.
+- **IQ4_XS-v2**: 20,18 GiB; recomendado 32 GiB de RAM o mas.
+- **Q3_K_M (v2)**: 18,23 GiB; recomendado 24 GiB de RAM o mas.
+- **Cabe en GPU de consumo**: si, en tarjetas con 24 GiB (RTX 4090, RTX 3090) usando Q3_K_M o IQ4_XS-v2, siempre que el contexto no sea muy grande; en A100 40GB, H100 80GB y RTX 6000 con 48 GiB encaja con margen para Q4_K_M-v2, Q5_K_M o Q8_0.
+- **Opciones de despliegue**: llama.cpp release b12847 o superior, con soporte estandar para `minicpm5_moe`. Ollama y vLLM no estan confirmados en la informacion disponible.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye modelos comparables con datos verifiables. A continuacion se indican unicamente los datos del propio modelo, sin inventar cifras de terceros:
+| Modelo | Parametros totales | Contexto | Licencia | Formato / disponibilidad | Rendimiento |
+|---|---:|---|---|---|---|
+| G9v3-39A5B (GGUF de linuxid10t) | 38,97 B (MoE) | no disponible (long-context) | Apache-2.0 | GGUF para llama.cpp b12847+ | Metricas KL frente a BF16; sin benchmarks de tarea |
+| MiniCPM5-MoE | no disponible | no disponible | no disponible | Arquitectura base compatible | Referencia de arquitectura |
+| ai9stars/G9v3-39A5B (original) | 38,97 B | no disponible | Apache-2.0 | Pesos completos (base) | Referencia BF16 |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Benchmarks |
-|---|---|---|---|---|---|
-| G9v3-39A5B (GGUF) | ~39B totales / ~5B activos | 131.072 | Apache-2.0 | GGUF no oficial en Hugging Face | no disponibles |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-Punto de referencia util solo por tamano: dentro del mismo repo, la comparativa relevante es entre cuantizaciones del propio modelo (ver tabla de fidelidad frente a BF16 en la seccion de benchmarks).
+No se dispone de benchmarks comparativos directos contra otros MoE equivalentes (Qwen MoE, DeepSeek, etc.), por lo que la comparativa queda limitada a la propia familia G9v3 y a MiniCPM5-MoE como arquitectura relacionada.
 
 ## Limitaciones y advertencias
 
-- Modelo base en vista previa: el autor califica el lanzamiento como preview, por lo que el comportamiento puede cambiar en versiones posteriores.
-- Conversion no oficial: no ha sido validada por AI9Stars y no cuenta con soporte upstream en llama.cpp; requiere una rama especifica del fork.
-- Idiomas limitados a ingles y chino: no hay soporte declarado de castellano ni de otros idiomas.
-- Riesgo de alucinacion inherente a un modelo generativo sin benchmarks de tarea publicados; no hay datos de evaluaciones de veracidad.
-- Sesgos conocidos: no se documentan en la informacion disponible.
-- Las metricas de calidad publicadas son de fidelidad de cuantizacion con muestras pequenas; no sustituyen a benchmarks de tarea.
-- Licencia Apache-2.0 permite uso comercial, pero al derivar de un modelo base en preview conviene revisar la model card de ai9stars/G9v3-39A5B por si impone condiciones adicionales.
-- Los requisitos de memoria son orientativos y crecen con el tamano de contexto y los ajustes de llama.cpp; con 131.072 tokens la KV cache es significativa.
-- IQ4_XS no fue medido frente a BF16, por lo que su degradacion exacta es desconocida.
+- **Modelo en preview**: el README describe G9v3 como "preview"; puede cambiar sin aviso.
+- **Idiomas**: solo ingles y chino; el rendimiento en otros idiomas (incluido el castellano) no esta documentado.
+- **Cambio de arquitectura en llama.cpp**: los archivos descargados antes del 2026-12-25 usan el identificador `g9v3` y requieren la rama `feature/g9v3-support`; con llama.cpp estandar debe descargarse la version nueva (solo cambia metadatos, no los tensores).
+- **Parametros activos no publicados**: no se puede estimar el coste de computo por token en tiempo de inferencia.
+- **Benchmarks ausentes**: no hay MMLU, HumanEval ni otros estandarizados; solo metricas de divergencia KL.
+- **Riesgo de alucinacion**: no hay evaluacion de factibilidad ni de adherencia a instrucciones; conviene validar en produccion.
+- **Licencia Apache-2.0**: permisiva para uso comercial, pero los cuantizados son conversiones no oficiales del autor linuxid10t; verificar terminos y origen del modelo base.
+- **Registro de calidad**: los cuantizados Q4_K_M e IQ4_XS originales tienen KL significativamente peor que los v2; se recomienda usar los v2.
+- **Consumo de memoria**: las recomendaciones de RAM incluyen margen para el runtime, contexto y sistema operativo; los requisitos reales crecen con la longitud del contexto.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/linuxid10t/G9v3-39A5B-GGUF
 - Modelo base: https://huggingface.co/ai9stars/G9v3-39A5B
-- Rama de llama.cpp con soporte G9v3: https://github.com/linuxid10t/llama.cpp/tree/feature/g9v3-support
-- Matriz de importancia (original): archivo `G9v3-39A5B.imatrix.gguf` en el repositorio
-- Matriz de importancia v2: archivo `G9v3-39A5B.imatrix-v2.gguf` en el repositorio
+- Release de llama.cpp recomendada (b12847): https://github.com/ggml-org/llama.cpp/releases/tag/b12847
+- Rama heredada feature/g9v3-support: https://github.com/linuxid10t/llama.cpp/tree/feature/g9v3-support
+- Revision anterior con archivos antiguos: https://huggingface.co/linuxid10t/G9v3-39A5B-GGUF/tree/aa7f614cd645d48ff16143c41d844cdcedf04a43

@@ -2,95 +2,103 @@
 
 ## Resumen
 
-ABForge-Qwen3-8B-SFT es un modelo de lenguaje especializado en el diseño de experimentos de ablación para investigación científica, desarrollado por el usuario SlowGuess como parte del proyecto ABForge, descrito en el artículo *ABForge: Post-Training for Paper-Grounded Ablation Design*. Partiendo de un paper de investigación cuya metodología se ha presentado sin su contenido de ablación, el modelo identifica los objetivos de ablación que el estudio debería investigar y diseña un plan de experimentos riguroso para cada uno, todo ello desde un único checkpoint.
+ABForge-Qwen3-8B-SFT es el checkpoint de ajuste fino supervisado (SFT) del proyecto ABForge, publicado por el usuario SlowGuess y construido sobre Qwen/Qwen3-8B. El modelo aborda una tarea concreta de razonamiento cientifico: dado el apartado de metodologia de un paper con su contenido de ablacion eliminado, propone los objetivos de ablacion que el articulo deberia investigar y disena un plan experimental riguroso para cada uno, todo desde un unico checkpoint.
 
-El modelo es una versión de Qwen3-8B sometida a fine-tuning supervisado (SFT) durante una época completa sobre una mezcla equilibrada 1:1 de dos tareas (identificación de objetivos de ablación y síntesis de planes de ablación), sin fase de aprendizaje por refuerzo. Con 8.190 millones de parámetros y licencia Apache 2.0, este checkpoint no está pensado como producto final, sino como inicialización de la etapa GRPO que da lugar al modelo ABForge-Qwen3-8B completo. Su relevancia radica en que, pese a que el SFT por sí solo degrada la tarea de identificación de objetivos respecto al modelo base, mejora notablemente la síntesis de planes y, sobre todo, proporciona un punto de partida superior para el entrenamiento con GRPO, que gana +3.7 y +7.5 puntos en las dos tareas frente a arrancar desde el modelo base.
+Tecnicamente es un transformer denso de 8.190.735.360 parametros con licencia Apache 2.0, entrenado durante una epoca completa sobre una mezcla 1:1 de las dos tareas (45.961 papers para la tarea 1 y 36.955 para la tarea 2) extraida del dataset SlowGuess/abforge-data. No incorpora RL: su funcion en el pipeline del proyecto es servir de inicializacion para la etapa GRPO del modelo final ABForge-Qwen3-8B.
+
+Su relevancia ahora es doble. Por un lado, es una pieza util para quien necesite generar planes de ablacion o criticar metodologias de forma automatizada. Por otro, es la fila "solo SFT" del estudio de ablacion de post-entrenamiento del paper: los datos muestran que el SFT aislado mejora la sintesis de experimentos (52,2 frente a 43,4 de la base) pero degrada la identificacion de objetivos (30,7 frente a 44,4), y que su valor real aparece cuando se usa como punto de partida de GRPO (+3,7 y +7,5 respecto a arrancar el RL desde la base).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3-8B) |
+| Arquitectura | Transformer denso (Causal LM), arquitectura Qwen3 |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (hereda la del modelo base, no especificada en la documentacion) |
-| Tipos de cuantizacion | no disponible (se distribuye en bf16) |
-| Idiomas soportados | ingles |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda por completo la arquitectura de Qwen3-8B, un transformer decoder-only con atención de ventana deslizante y atención completa alternadas, diseñado por Alibaba Cloud. No introduce cambios estructurales: la contribución de ABForge reside en el post-entrenamiento, no en la arquitectura.
+El modelo es un fine-tuning supervisado de Qwen3-8B, un transformer causal denso de 8,19 mil millones de parametros. No se introduce ninguna modificacion arquitectonica: se parte del checkpoint base y se aplica SFT sobre las plantillas de prompt del repositorio de codigo del proyecto, sin etapa de RL.
 
-El entrenamiento consiste en una única época de fine-tuning supervisado sobre el dataset SlowGuess/abforge-data, que contiene una tabla con un registro por paper científico extraído de conferencias principales de ML, NLP y CV mediante un pipeline semiautomático con auditoría humana. Se utilizaron 45.961 papers marcados para la tarea 1 (identificación de objetivos de ablación) y 36.955 para la tarea 2 (síntesis de planes de ablación), mezclados en proporción 1:1. No se aplicó ninguna técnica de RL en esta etapa; el objetivo era producir un checkpoint de inicialización para la fase GRPO posterior. Los papers de benchmark no llevan marca de entrenamiento, por lo que no hay fuga de datos en la evaluación.
+Los datos provienen de SlowGuess/abforge-data, una unica tabla con una fila por paper construida mediante un pipeline semiautomatico con auditoria en bucle sobre articulos de las principales conferencias de ML, NLP y CV. El SFT utiliza las filas marcadas `in_sft_task1` (45.961 papers) e `in_sft_task2` (36.955 papers), mezcladas 1:1 y barajadas durante una epoca completa. Los papers del benchmark no llevan marca de entrenamiento, de modo que no pueden filtrarse al conjunto de entrenamiento. No hay RLHF ni DPO en esta etapa, y el modelo hereda las etiquetas de razonamiento de Qwen3, aunque la evaluacion recomendada por el autor usa decodificacion voraz con paradas explicitas en `</Result>` (tarea 1) y `</Proposed_Plan>` (tarea 2).
 
 ## Capacidades
 
-- Identificación de objetivos de ablación: dado un paper con la metodología pero sin la sección de ablaciones, el modelo determina qué aspectos metodológicos deberían ser sometidos a estudio de ablación.
-- Diseño de planes de experimentos: para cada objetivo identificado, sintetiza un plan experimental completo, incluyendo variaciones de hiperparámetros, configuraciones de control y métricas de evaluación.
-- Razonamiento científico: capaz de procesar metodologías de papers de investigación y razonar sobre su diseño experimental.
-- Generación de texto estructurado: produce salidas en formatos definidos por plantillas (con etiquetas como `<Result>` o `<Proposed_Plan>`) para integración en pipelines de evaluación automatizada.
-- Multilingüe: solo inglés, como se indica en la model card.
-- Tool calling y funciones de agente: no documentado en la información disponible.
+- Generacion de texto en ingles orientada a dominios cientificos y tecnicos.
+- Identificacion de objetivos de ablacion a partir de un apartado de metodologia (tarea 1), con salida estructurada terminada en `</Result>`.
+- Sintesis de planes experimentales de ablacion (tarea 2), con salida estructurada terminada en `</Proposed_Plan>`.
+- Razonamiento de multiples pasos para construir disenos experimentales coherentes con la metodologia del paper.
+- Modo conversacional y compatibilidad con pipelines de text-generation-inference y endpoints compatibles.
+- Capacidad multilingue: limitada al ingles segun los metadatos del modelo.
+- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Asistencia a revisores de papers: un revisor puede pasar la sección de metodología de un manuscrito al modelo para obtener sugerencias de qué ablaciones debería incluir el autor, lo que agiliza la evaluación de rigor experimental.
-- Diseño de experimentos para investigadores: al preparar un nuevo estudio, el investigador alimenta el modelo con su metodología y recibe un plan de ablación preliminar que puede refinar antes de ejecutar los experimentos.
-- Automatización de pipelines de evaluación en meta-investigación: el modelo se integra en flujos que procesan cientos de papers para auditar si sus secciones de ablación cubren adecuadamente las dimensiones metodológicas críticas.
-- Inicialización de RL para post-entrenamiento: como componente intermedio en el pipeline de ABForge, sirve para arrancar la fase GRPO que produce el modelo final con mejor rendimiento.
-- Generación de benchmarks de diseño experimental: puede producir planes de ablación sintéticos para construir conjuntos de datos de entrenamiento o evaluación en el ámbito del razonamiento científico.
-- Educación en diseño experimental: estudiantes de doctorado pueden usar el modelo para generar ejemplos de planes de ablación sobre papers de referencia y compararlos con los publicados.
+- Revision automatica de papers para conferencias: el modelo recibe la metodologia con las ablaciones eliminadas y propone que ablaciones faltan, lo que permite filtrar envios con disenos experimentales incompletos antes de la revision humana.
+- Generacion de planes de ablacion para investigadores: se introduce la seccion de metodologia de un borrador propio y el modelo devuelve objetivos y un plan experimental estructurado que sirve de lista de comprobacion para el equipo de autoria.
+- Asistente de replicacion de resultados: dado un paper publicado, se compara la ablacion propuesta por el modelo con la realmente reportada para detectar experimentos ausentes o mal controlados.
+- Construccion de conjuntos de datos sinteticos de razonamiento cientifico: las salidas estructuradas en `</Proposed_Plan>` permiten generar pares metodologia-plan a escala para entrenar o evaluar otros modelos.
+- Analisis de tendencias metodologicas: procesar lotes de papers de un venue y agregar que tipos de ablacion se proponen sistematicamente, para estudios bibliometricos sobre rigor experimental.
+- Base para post-entrenamiento con RL: su uso previsto como inicializacion de GRPO (documentado por el autor con +3,7 en tarea 1 y +7,5 en tarea 2 frente a arrancar desde Qwen3-8B) lo hace adecuado para equipos que quieran replicar el pipeline de ABForge en un dominio propio.
+- Como referencia de ablacion: en experimentos de investigacion sobre post-entrenamiento, sirve como control "solo SFT" frente a checkpoints con RL.
 
 ## Benchmarks y rendimiento
 
-El modelo se evalúa en AblationBench, un conjunto de 200 papers de referencia, con evaluación automatizada mediante LLM-as-a-Judge (claude-sonnet-4-6) siguiendo una rúbrica. La tarea 1 mide la identificación de objetivos de ablación (`paper_score`) y la tarea 2 la síntesis de planes (`design_score`, escalado ×100).
+Evaluacion Ablation-Eval con juez automatico basado en rubricas LLM-as-a-Judge (`claude-sonnet-4-6`), sobre 200 papers (`eval/ablationbench_200.jsonl`). La tarea 1 mide identificacion de objetivos de ablacion (`paper_score`) y la tarea 2 sintesis de experimentos de ablacion (`design_score`, x100).
 
 | Modelo | Tarea 1 | Tarea 2 |
 |---|---|---|
-| Qwen3-8B (base) | 44.4 | 43.4 |
-| ABForge-Qwen3-8B-SFT (este modelo) | 30.7 | 52.2 |
-| ABForge-Qwen3-8B-RL (solo RL) | 52.2 | 54.9 |
-| ABForge-Qwen3-8B (SFT → GRPO) | 55.9 | 62.4 |
+| Qwen3-8B (base) | 44,4 | 43,4 |
+| ABForge-Qwen3-8B-SFT (este modelo, solo SFT) | 30,7 | 52,2 |
+| ABForge-Qwen3-8B-RL (solo RL) | 52,2 | 54,9 |
+| ABForge-Qwen3-8B (SFT -> GRPO) | 55,9 | 62,4 |
 
-El SFT por sí solo mejora la tarea 2 en +8.8 puntos respecto al modelo base, pero degrada la tarea 1 en -13.7 puntos. Su valor principal es como inicialización de RL: el GRPO que arranca desde este checkpoint supera al que arranca desde el modelo base en +3.7 (tarea 1) y +7.5 (tarea 2).
+El propio autor senala que el SFT aislado mejora la tarea 2 pero penaliza la tarea 1 respecto a la base; su valor es como inicializacion para RL.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo pesa aproximadamente 16.4 GB en bf16, por lo que requiere al menos 20 GB de VRAM en esa precisión. Con cuantización de 4 bits (no distribuida oficialmente, pero aplicable mediante herramientas como llama.cpp o bitsandbytes), cabría en GPUs con 6-8 GB de VRAM.
-- GPU recomendadas: para inferencia en bf16, una NVIDIA RTX 4090 (24 GB) o A100 de 40 GB son suficientes. Para producción con alta concurrencia, A100 o H100.
-- Compatibilidad con GPU consumer: sí, con cuantización en una RTX 3090 o 4090; sin cuantizar, solo en tarjetas con 24 GB o más.
-- Opciones de despliegue: compatible con transformers (pipeline text-generation), vLLM, TGI y llama.cpp/Ollama (si se generan los pesos GGUF). El repositorio incluye scripts de inferencia locales con `--device-map auto`.
-- Latencia y throughput: no disponible. Para un modelo de 8B en bf16, se puede esperar una latencia del orden de decenas de milisegundos por token en una GPU moderna, pero no hay datos publicados para este modelo concreto.
+- VRAM estimada para inferencia en bf16: aproximadamente 16,4 GB solo para pesos, mas memoria para KV cache y activaciones; con contexto largo conviene reservar del orden de 20-24 GB en GPU.
+- GPU de centro de datos: adecuado en A100 40 GB, A100 80 GB, H100 y L40S; permite decodificacion voraz con `--max-new-tokens 5120` como recomienda el autor.
+- GPU de consumo: cabe en RTX 4090 (24 GB) en bf16 con contexto moderado; en GPUs de 12-16 GB sera necesario cuantizar o usar offload a CPU con `--device-map auto`.
+- Opciones de despliegue: transformers con `--dtype bf16 --device-map auto` (procedimiento oficial del autor), text-generation-inference (tag incluido en el repo) y endpoints compatibles; no se documentan recetas especificas para vLLM, llama.cpp u Ollama en la informacion disponible.
+- Tamano del repositorio: 16,4 GB, coherente con pesos en bf16.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea 1 (AblationBench) | Tarea 2 (AblationBench) | Licencia |
-|---|---|---|---|---|---|
-| ABForge-Qwen3-8B-SFT | 8.19 B | no disponible | 30.7 | 52.2 | Apache 2.0 |
-| ABForge-Qwen3-8B-RL | 8.19 B | no disponible | 52.2 | 54.9 | Apache 2.0 |
-| ABForge-Qwen3-8B (SFT→GRPO) | 8.19 B | no disponible | 55.9 | 62.4 | Apache 2.0 |
-| Qwen3-8B (base) | 8.19 B | 32k (por defecto) | 44.4 | 43.4 | Apache 2.0 |
+| Modelo | Parametros | Contexto | Tarea 1 | Tarea 2 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3-8B (base) | 8,19 B (denso) | No disponible | 44,4 | 43,4 | Apache 2.0 | Hugging Face |
+| ABForge-Qwen3-8B-SFT | 8,19 B (denso) | No disponible | 30,7 | 52,2 | Apache 2.0 | Hugging Face |
+| ABForge-Qwen3-8B-RL | 8,19 B (denso) | No disponible | 52,2 | 54,9 | Apache 2.0 | Hugging Face |
+| ABForge-Qwen3-8B (SFT -> GRPO) | 8,19 B (denso) | No disponible | 55,9 | 62,4 | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a las variantes del propio proyecto ABForge, ya que no se dispone de benchmarks de otros modelos en AblationBench. La versión SFT ocupa el peor resultado en la tarea 1 pero supera al base en la tarea 2. No se conocen modelos alternativos de la misma categoría con datos públicos en este benchmark.
+No se dispone de comparaciones con modelos de otros proyectos para esta tarea especifica en la informacion proporcionada; las alternativas mas directas son los propios checkpoints de la familia ABForge.
 
 ## Limitaciones y advertencias
 
-- Sesgo de dominio: el modelo se entrena exclusivamente sobre papers de conferencias de ML, NLP y CV; puede no generalizar bien a metodologías de otras disciplinas científicas.
-- Degradación en identificación de objetivos: el SFT reduce el rendimiento en la tarea 1 respecto al modelo base, por lo que no es recomendable usarlo directamente en producción para esa tarea sin el posterior paso de RL.
-- Idioma: solo inglés, sin soporte multilingüe.
-- Alucinación: como todo modelo de lenguaje, puede generar planes de experimentos plausibles pero inválidos o basados en suposiciones no justificadas por el paper de entrada.
-- Dependencia de plantillas: el modelo está entrenado con plantillas de prompt específicas del repositorio; el evaluador rúbrico espera la estructura de salida correspondiente, por lo que su uso fuera de ese formato puede producir resultados no evaluables.
-- Sin RLHF en esta etapa: no se ha aplicado alineación de seguridad ni preferencias humanas, por lo que el comportamiento puede ser menos robusto que el de la versión final con GRPO.
-- Licencia: Apache 2.0, permisiva para uso comercial, pero el modelo se publica como checkpoint intermedio de investigación, sin garantías de soporte.
+- El SFT aislado degrada la tarea 1 (30,7 frente a 44,4 del modelo base): no debe usarse en produccion para identificacion de objetivos de ablacion sin la etapa RL posterior.
+- El modelo esta ajustado a las plantillas de prompt del repositorio de codigo y el evaluador de rubricas espera la estructura de salida correspondiente; fuera de esas plantillas el rendimiento no esta caracterizado.
+- Solo ingles: los metadatos declaran `en` como unico idioma, sin evidencia de calidad multilingue.
+- Riesgo de alucinacion inherente a la generacion de texto con LLM: las propuestas de ablacion pueden citar tecnicas, metricas o referencias inexistentes, por lo que requieren revision humana.
+- Las evaluaciones son juez automatico LLM-as-a-Judge, no revision humana; los valores pueden presentar sesgo del juez y no estan acompanados de intervalos de confianza en la informacion disponible.
+- No se documentan analisis de sesgos ni evaluaciones de seguridad.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion, aunque el modelo base Qwen3-8B debe cumplir tambien sus propios terminos.
+- Contexto de longitud no especificada en esta ficha; debe consultarse la configuracion del checkpoint base antes de planificar tareas con entradas largas.
+- El modelo esta pensado para el estudio de ablacion y sus checkpoints acompanantes; para tareas genericas de chat o codigo no se aportan datos de rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SlowGuess/ABForge-Qwen3-8B-SFT
-- Código fuente: https://github.com/SlowGuess/Abforge_1
-- Dataset de entrenamiento y evaluación: https://huggingface.co/datasets/SlowGuess/abforge-data
-- Colección de modelos ABForge: https://huggingface.co/collections/SlowGuess/abforge-6a2ac561d0e97f11e409dd75
-- Modelo final (SFT → GRPO): https://huggingface.co/SlowGuess/ABForge-Qwen3-8B
-- Modelo solo RL: https://huggingface.co/SlowGuess/ABForge-Qwen3-8B-RL
-- Paper (en arXiv, pendiente de identificación): https://arxiv.org/abs/XXXX.XXXXX
+- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Coleccion ABForge: https://huggingface.co/collections/SlowGuess/abforge-6a2ac561d0e97f11e409dd75
+- Dataset de entrenamiento y evaluacion: https://huggingface.co/datasets/SlowGuess/abforge-data
+- Modelo final (SFT -> GRPO): https://huggingface.co/SlowGuess/ABForge-Qwen3-8B
+- Checkpoint solo RL: https://huggingface.co/SlowGuess/ABForge-Qwen3-8B-RL
+- Codigo: https://github.com/SlowGuess/Abforge_1
+- Paper (enlace placeholder en la model card, sin identificador definitivo): https://arxiv.org/abs/XXXX.XXXXX

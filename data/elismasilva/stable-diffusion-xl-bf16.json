@@ -25,10 +25,10 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 23,
+  "downloads_30d": 13,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
+  "parameters": 2567463684,
+  "parameters_human": "2.57B",
   "storage_bytes": 6938014070,
   "storage_human": "6.9 GB",
   "context_length": null,
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "infersome/stable-diffusion-xl-bf16",
+  "renamed_at": "2026-12-28T08:47:50.145Z",
   "benchmarks": [],
   "sources": []
 }

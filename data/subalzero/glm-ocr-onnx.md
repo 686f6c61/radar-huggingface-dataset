@@ -2,83 +2,80 @@
 
 ## Resumen
 
-GLM-OCR-ONNX es la exportación a formato ONNX del modelo de reconocimiento óptico de caracteres GLM-OCR, desarrollado originalmente por Z.ai (organización zai-org). Esta versión la publica el usuario Subalzero y está pensada para usarse directamente con ONNX Runtime, lo que facilita el despliegue en entornos donde no se quiere depender de PyTorch ni de Transformers en tiempo de inferencia.
+GLM-OCR-ONNX es una conversión a formato ONNX del modelo multimodal GLM-OCR de zai-org, orientado a tareas de image-to-text como el reconocimiento óptico de caracteres (OCR) y la extracción estructurada de contenido desde imágenes. La conversión ha sido realizada por el usuario Subalzero y está alojada en Hugging Face con la librería `onnxruntime`, lo que permite ejecutar la inferencia sin depender de PyTorch en el entorno de despliegue.
 
-El repositorio contiene el modelo descompuesto en varios grafos ONNX: codificador de visión fusionado, capa de embeddings, modelo de prefill y modelo de decode. Esta separación permite ejecutar la fase de procesamiento del prompt y la generación autorregresiva de tokens de forma independiente, lo que resulta útil para optimizar el rendimiento en CPU y CUDA. El pipeline declarado es image-to-text y el modelo soporta ocho idiomas: chino, inglés, francés, español, ruso, alemán, japonés y coreano.
+El paquete se divide en cuatro grafos ONNX independientes (vision encoder fusionado, capa de embeddings, modelo de prefill y modelo de decode) que cubren el pipeline completo de inferencia autorregresiva. El repositorio ocupa 6,7 GB y declara soporte para ocho idiomas: chino, inglés, francés, español, ruso, alemán, japonés y coreano. Se distribuye bajo licencia MIT y está pensado para escenarios de producción donde se prioriza la portabilidad de ejecución (CPU o CUDA) sobre el acceso al código fuente del modelo original.
 
-La relevancia de esta versión radica en su portabilidad y su licencia MIT, que permite uso comercial sin restricciones adicionales, además de su compatibilidad con herramientas externas como Flux (OCR basado en Java). El tamaño del repositorio es de 4,1 GB, lo que da una idea del peso de los pesos exportados.
+Su relevancia actual radica en que facilita el despliegue de OCR multilingüe en entornos sin GPU o con stacks de inferencia basados en ONNX Runtime, un formato más ligero de integrar en aplicaciones C++, .NET o servicios embebidos que un checkpoint completo de transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision encoder + LLM decoder (prefill/decode separados en ONNX); detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el modelo base está etiquetado como quantized, pero la cuantización concreta no se especifica) |
+| Arquitectura | Multimodal vision-language encoder-decode (vision encoder + decoder de lenguaje autorregresivo), exportada a ONNX |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no consta que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | El tag `base_model:quantized` indica que la conversión parte de una versión cuantizada del modelo base; el tipo concreto (INT8, INT4, etc.) no está detallado |
 | Idiomas soportados | zh, en, fr, es, ru, de, ja, ko |
 | Licencia | MIT |
-| Formato de pesos | ONNX (vision_encoder_fused.onnx, embedding.onnx, llm_prefill.onnx, llm_decode.onnx) |
+| Formato de pesos | ONNX (ficheros `vision_encoder_fused.onnx`, `embedding.onnx`, `llm_prefill.onnx`, `llm_decode.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base zai-org/GLM-OCR, un modelo multimodal de imagen a texto. La exportación ONNX divide el grafo en cuatro componentes: el codificador de visión, la capa de embeddings, el modelo de prefill (procesa el prompt completo) y el modelo de decode (genera tokens de forma autorregresiva). Esto permite ejecutar cada etapa con sesiones independientes de ONNX Runtime y aplicar optimizaciones diferentes a cada una.
+La arquitectura sigue el esquema típico de un modelo de visión-lenguaje: un vision encoder procesa la imagen de entrada y genera features visuales, una capa de embeddings convierte los IDs de tokens en representaciones vectoriales, y el modelo de lenguaje se divide en dos grafos ONNX separados, uno de prefill (procesamiento del prompt inicial) y otro de decode (generación autorregresiva token a token). Esta separación en cuatro sesiones permite optimizaciones independientes y gestión explícita del estado KV.
 
-No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se empleó RLHF o DPO. Tampoco se documentan innovaciones técnicas concretas del modelo base más allá de lo que implica la separación prefill/decode.
+No se dispone de información detallada en la model card sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si hubo fases de RLHF o DPO. Tampoco se documenta ninguna innovación técnica específica más allá de la exportación a ONNX —menciona TensorRT como opción deshabilitada temporalmente por requisitos de inferencia de formas (shape inference), lo que sugiere que la optimización half-precision en GPU aún no está validada en esta conversión.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres en imágenes (pipeline image-to-text).
-- Generación de texto a partir de imágenes, orientada a transcripción de documentos.
-- Soporte multilingüe en ocho idiomas: chino, inglés, francés, español, ruso, alemán, japonés y coreano.
-- Ejecución end-to-end en ONNX Runtime, tanto en CPU como en CUDA, con optimizaciones específicas por dispositivo.
-- Integración con el procesador de Transformers (AutoProcessor) para el tokenizado.
-- Compatibilidad con Flux, herramienta OCR basada en Java, mencionada por el autor.
+- Reconocimiento óptico de caracteres (OCR) multilingüe en ocho idiomas.
+- Conversión de imagen a texto estructurado (image-to-text pipeline).
+- Procesamiento de imágenes RGB mediante vision encoder y extracción de features visuales.
+- Generación autorregresiva de tokens de texto condicionada a la imagen, con control del número máximo de tokens generados.
+- Ejecución en CPU (con paralelización por cores) y en GPU vía `CUDAExecutionProvider`.
+- No se documentan capacidades de tool calling, agentes, vision sobre otros dominios, audio ni thinking mode en la información disponible.
 
 ## Casos de uso
 
-- Digitalización de documentos en varios idiomas: el modelo puede procesar imágenes de documentos en cualquiera de los ocho idiomas soportados y devolver el texto, lo que resulta útil para archivos y expedientes con mezcla de idiomas.
-- Extracción de texto en aplicaciones Java: gracias a Flux, el modelo puede integrarse en pipelines JVM sin necesidad de Python en producción.
-- Despliegue ligero en CPU: al usar ONNX Runtime con CPUExecutionProvider y ajuste automático de hilos, el modelo puede ejecutarse en servidores sin GPU para tareas de OCR por lotes.
-- Procesamiento en GPU con CUDA: el script de inferencia activa CUDAExecutionProvider con optimizaciones de memoria, adecuado para flujos de OCR de mayor volumen.
-- Componente de preprocesado en pipelines documentales: la salida de texto puede alimentar etapas posteriores de extracción de entidades, clasificación o indexación.
-- Aplicaciones de accesibilidad: transcripción de textos contenidos en imágenes para lectores de pantalla.
+- Digitalización de documentos multilingües: extracción de texto de facturas, contratos y formularios en los ocho idiomas soportados usando inferencia ONNX en CPU en entornos sin GPU.
+- Servicio OCR embebido en aplicaciones .NET o C++: al estar en ONNX Runtime, puede integrarse directamente en stacks nativos sin cargar el stack de PyTorch.
+- Pipelines de ingesta documental en producción: el modelo divide prefill y decode en grafos separados, lo que facilita el batching de prompts y la reutilización de sesiones en servidores concurrentes.
+- Procesamiento de archivos históricos o digitalizaciones: uso del vision encoder sobre imágenes escaneadas para producir transcripciones indexables.
+- Extracción de campos estructurados en sistemas de gestión documental, empleando el modelo como etapa de conversión imagen→texto antes de un postprocesado basado en reglas.
+- Automatización de tramitación administrativa: reconocimiento de formularios y documentos oficiales en español, catalán no cubierto, pero sí español, francés y alemán.
+- Despliegue en edge computing o dispositivos con CPU limitada: al estar exportado a ONNX, puede ejecutarse con los providers de CPU y regular el número de hilos por operador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el repositorio pesa 4,1 GB, lo que da una cota inferior aproximada del espacio necesario para cargar los pesos ONNX.
-- GPU recomendadas: no especificadas. El script de inferencia soporta CUDAExecutionProvider y hace mención a TensorRT como opción futura (deshabilitada temporalmente por requisitos de inferencia de formas).
-- CPU: soportada mediante CPUExecutionProvider con paralelismo configurable (intra_op_num_threads según núcleos disponibles).
-- Cabe en GPU de consumo: no disponible (no se especifica el tamaño de parámetros ni la cuantización exacta).
-- Opciones de despliegue: ONNX Runtime (CPU y CUDA), Transformers para el procesador, y Flux (Java).
-- Latencia y throughput: no disponibles. El autor menciona que la versión posterior al 2026-03-07 tiene mejor rendimiento de inferencia, sin cifras.
+- El repositorio ocupa 6,7 GB en disco; parte del peso corresponde a la versión cuantizada del modelo base, aunque no se detalla el tamaño efectivo por grafo.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del provider y del tipo de cuantización subyacente.
+- GPU recomendadas: no se especifican modelos concretos. El script de inferencia contempla `CUDAExecutionProvider`, con TensorRT deshabilitado en la versión actual por requisitos de shape inference.
+- Ejecución en CPU: soportada explícitamente con `CPUExecutionProvider` y paralelización `intra_op_num_threads` ajustada al número de cores disponibles.
+- Despliegue: ONNX Runtime es la única vía documentada. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay información suficiente en la documentación disponible para comparar con alternativas concretas. El único punto de referencia es el modelo base zai-org/GLM-OCR, del que esta versión es una exportación ONNX.
-
-| Modelo | Formato | Licencia | Idiomas | Notas |
-|---|---|---|---|---|
-| Subalzero/GLM-OCR-ONNX | ONNX | MIT | 8 idiomas | Exportación ONNX, 4,1 GB |
-| zai-org/GLM-OCR | no disponible | no disponible | no disponible | Modelo base |
+No disponible: la información proporcionada no incluye datos sobre modelos comparables ni resultados de rendimiento que permitan establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- No se han documentado sesgos conocidos ni tasas de alucinación.
-- No se especifica la longitud de contexto, por lo que el número de tokens de salida por imagen no está acotado en la documentación.
-- El modelo está orientado a OCR; no se documentan capacidades de razonamiento, código o matemáticas.
-- La calidad de la inferencia depende de la versión descargada: el autor advierte de que las descargas anteriores al 2026-03-07 tienen peor rendimiento y conviene volver a descargar el modelo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación de la comunidad.
-- Aunque la licencia es MIT, el modelo base y los términos de zai-org/GLM-OCR no se detallan en la información disponible; conviene revisar la licencia del modelo base antes de un uso comercial.
-- El soporte de TensorRT está deshabilitado en el script de inferencia, así que la mejor ruta de aceleración en GPU no está disponible de serie.
+- La model card es un duplicado literal de `ningpp/GLM-OCR-ONNX`; no aporta detalles sobre el proceso de cuantización, los parámetros exactos ni los datos de entrenamiento del modelo base.
+- No se publican benchmarks ni métricas de calidad de OCR, por lo que no es posible validar el impacto de la cuantización sobre la precisión.
+- El token máximo de generación por defecto del script de inferencia es 100, adecuado para pruebas pero potencialmente insuficiente para documentos largos.
+- El soporte de TensorRT está deshabilitado en el código por requisitos de shape inference, lo que limita el aprovechamiento máximo de GPU.
+- Al tratarse de una conversión de terceros y no del modelo oficial, no hay garantía de que la exportación preserve exactamente el comportamiento del checkpoint original.
+- Riesgo de alucinación inherente a los modelos generativos: en OCR puede producir texto plausible pero incorrecto en imágenes de baja calidad.
+- Sesgos conocidos: no se documentan, pero al derivar de un modelo base multilingüe sin detalles de entrenamiento, no es posible descartar sesgos en los idiomas menos representados (ru, ko, ja).
+- Licencia MIT declarada por el autor de la conversión; conviene verificar la licencia del modelo base `zai-org/GLM-OCR` antes de uso comercial, ya que la cadena de licencias no está documentada en esta ficha.
 
 ## Enlaces
 
-- https://huggingface.co/Subalzero/GLM-OCR-ONNX
-- https://huggingface.co/zai-org/GLM-OCR
-- https://github.com/ningpp/flux
+- Repositorio Hugging Face: https://huggingface.co/Subalzero/GLM-OCR-ONNX
+- Modelo base: https://huggingface.co/zai-org/GLM-OCR
+- Repositorio original duplicado: https://huggingface.co/ningpp/GLM-OCR-ONNX

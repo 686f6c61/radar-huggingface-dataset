@@ -2,92 +2,105 @@
 
 ## Resumen
 
-GTCRN-Lock es un modelo pequeno de aislamiento de voz en tiempo real orientado a reuniones y llamadas online. A diferencia de un reductor de ruido convencional, que conserva todas las voces presentes en la senal, GTCRN-Lock se "bloquea" en una unica voz: aprende la del usuario a partir de unos segundos de muestra (o de las primeras palabras pronunciadas) y atenua el ruido de fondo, las multitudes y las voces cercanas de otras personas.
+GTCRN-Lock es un modelo pequeno de aislamiento de voz en tiempo real orientado a llamadas y reuniones online. Lo publica el usuario SayedShaun en Hugging Face y deriva de la arquitectura GTCRN (desarrollada originalmente por Xiaobin Rong), aunque no se trata de una version oficial de ese proyecto. Su propuesta diferencial frente a los reductores de ruido habituales es que no conserva cualquier voz: aprende la voz del usuario a partir de unos segundos de muestra y atenua el ruido de fondo, las multitudes y las voces cercanas de otras personas.
 
-Lo desarrolla SayedShaun y se distribuye en formato ONNX dentro de la libreria `onnx`, con pipeline `audio-to-audio`. El modelo es muy ligero: 2,0 millones de parametros, un fichero de 8 MB mas un modelo de huella de voz de 29 MB, y funciona a 16 kHz mono. Segun la model card, consume alrededor del 4 % de un nucleo de CPU (i9-14900K) en Python y el 9 % en Chrome, con una latencia de 32 ms en Python y 80 ms en navegador, sin necesidad de GPU.
+El modelo tiene 2,0 millones de parametros y se distribuye en formato ONNX (8 MB el modelo principal mas 29 MB el modelo de huella de voz), con codigo Python y una implementacion para navegador. Trabaja con audio de 16 kHz mono y procesa en streaming con una latencia declarada de 32 ms en Python y 80 ms en Chrome, empleando un 4 % y un 9 % de un nucleo de CPU respectivamente (medido sobre un i9-14900K), sin necesidad de GPU. Esta pensado para escenarios ruidosos como cafeterias, oficinas compartidas o viviendas concurridas y no esta ligado a un idioma concreto.
 
-Su relevancia actual radica en que ejecuta aislamiento de voz centrado en un hablante en el propio dispositivo, tanto en Python como en el navegador, lo que permite integrarlo en clientes de videollamada o procesos de audio sin infraestructura de servidor. Esta inspirado en GTCRN (repositorio de Xiaobin-Rong), aunque no es una version oficial de ese proyecto.
+Su relevancia practica reside en que resuelve la extraccion de locutor objetivo con un coste computacional muy bajo: permite integrar limpieza de voz en aplicaciones de videollamada, grabacion o WebRTC directamente en el dispositivo, sin enviar audio a la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal ligera basada en GTCRN (modelo de mejora de voz) con bloqueo de hablante objetivo; detalles completos en `ARCHITECTURE.md` del repositorio |
-| Parametros totales | 2,0 M (modelo principal) mas un modelo de huella de voz de 29 MB |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (procesamiento por tramas de audio; ejemplo de 320 muestras por bloque) |
-| Tipos de cuantizacion | No disponible (se distribuye en ONNX; no se especifican variantes cuantizadas) |
-| Idiomas soportados | Independiente del idioma; entrenado con 1.174 horas de audio en aproximadamente 40 idiomas |
-| Licencia | Modelo: CC BY-SA 4.0; codigo: MIT |
-| Formato de pesos | ONNX (carpeta `models/`) y pesos PyTorch (carpeta `pytorch/`) |
+| Arquitectura | GTCRN-Lock v2.1 (basada en GTCRN; sistema de eliminacion de ruido mas comprobacion de locutor; detalles completos en ARCHITECTURE.md) |
+| Parametros totales | 2,0 M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesamiento de audio en streaming por ventanas; 16 kHz mono) |
+| Tipos de cuantizacion | No disponible (pesos ONNX y pesos PyTorch; no se detallan variantes cuantizadas) |
+| Idiomas soportados | No disponible a nivel de idioma; entrenado con 1.174 horas de audio en 51 idiomas y no esta ligado a una lengua concreta |
+| Licencia | Modelo: CC BY-SA 4.0. Codigo: MIT |
+| Formato de pesos | ONNX (carpeta models/) y PyTorch (carpeta pytorch/) |
 
 ## Arquitectura y entrenamiento
 
-GTCRN-Lock se apoya en GTCRN, una arquitectura compacta de mejora de voz, a la que anade un mecanismo de identificacion de hablante objetivo: el modelo compara la senal entrante con una huella de voz aprendida y atenua lo que no coincide con ese perfil. El sistema se compone de dos piezas, un "noise remover" y un "speaker check", segun la figura de arquitectura incluida en la model card. El procesamiento se realiza a 16 kHz, mono, con tramas de 320 muestras en el ejemplo de streaming.
+GTCRN-Lock se describe como un sistema de dos componentes: un eliminador de ruido basado en GTCRN y un modulo de comprobacion de locutor que aprende la huella de voz del usuario a partir de 3 a 20 segundos de audio (cuanto mas largo, mejor). El modelo combina la atenuacion de ruido con la extraccion de locutor objetivo, de modo que durante la llamada va refinando la identificacion de la voz objetivo de forma continua. La arquitectura exacta (capas, mecanismos de atencion, estructura del modulo de huella de voz) se remite al archivo ARCHITECTURE.md del repositorio.
 
-El entrenamiento utilizo 1.174 horas de audio en cerca de 40 idiomas, lo que lo hace independiente del idioma. La model card no detalla la composicion del dataset, el numero de tokens (no aplica a audio) ni si se emplearon tecnicas de RLHF o DPO. Si se documenta que el modelo sigue aprendiendo la voz del usuario durante la llamada, tanto en modo `stream` (con muestra previa de 3 a 20 segundos) como en modo `live` (sin muestra, bloqueando la primera voz que escucha). El modelo puede ejecutarse en tiempo real en un solo nucleo de CPU o en el navegador, sin GPU.
+Los datos de entrenamiento ascienden a 1.174 horas de audio en 51 idiomas. La model card no detalla la composicion del dataset, si hubo tecnicas de ajuste como RLHF o DPO ni innovaciones tecnicas especificas mas alla de la combinacion de eliminacion de ruido con bloqueo de locutor. El paquete incluye dos modos de arranque: con muestra de voz (`model.stream(sample)`) o sin muestra (`model.live()`), en el que el modelo conserva la primera voz que escucha.
 
 ## Capacidades
 
-- Aislamiento de voz de un hablante objetivo en audio de entrada (audio-to-audio) a 16 kHz mono.
-- Supresion de ruido de fondo: cafes, multitudes y ruido ambiental.
-- Atenuacion de otras voces presentes en la sala, aunque con fugas en voces similares.
-- Aprendizaje de la voz del usuario con 3 a 20 segundos de muestra (`model.stream(sample)`).
-- Modo sin muestra (`model.live()`): bloquea la primera voz que detecta.
-- Reaprendizaje de una nueva voz durante la sesion (`lock.relearn()` en navegador).
-- Procesamiento en streaming por bloques de tamano arbitrario (`stream.push`).
-- Ejecucion en tiempo real en CPU y en navegador (modulo `web/gtcrn-lock.mjs`) sin GPU.
-- Independiente del idioma, entrenado con audio de unos 40 idiomas.
-- No dispone de generacion de texto, razonamiento, codigo, vision, tool calling ni capacidades de agente.
+- Eliminacion de ruido de fondo en tiempo real: atenuacion de ruido ambiental, cafeterias y multitudes.
+- Bloqueo de voz (target speaker extraction): aprende la voz del usuario con 3 a 20 segundos de muestra y la conserva mientras atenua otras voces.
+- Modo sin muestra: conserva la primera voz detectada y sigue aprendiendo durante la llamada.
+- Procesamiento de audio a audio en streaming, admitiendo fragmentos de tamano arbitrario (el ejemplo usa bloques de 320 muestras).
+- Limpieza de grabaciones completas mediante `model.isolate(call, sample)`.
+- Ejecucion en navegador (modulo `web/gtcrn-lock.mjs`) con `lockVoice`, `lock.stream`, `lock.relearn()` y `lock.stop()`.
+- Ejecucion en Python con `onnxruntime`, `numpy`, `soundfile` y `huggingface_hub`.
+- Multilingue por diseno: entrenado en 51 idiomas y no dependiente de un idioma concreto.
+- Procesamiento local en el dispositivo, sin GPU y sin envio de audio a servicios externos.
 
 ## Casos de uso
 
-- Videollamadas en entornos ruidosos: el modelo aisla la voz del usuario en un cafe o una oficina compartida, atenuando ruido y voces de fondo, con 32 ms de latencia en Python y 80 ms en navegador, adecuado para comunicacion en tiempo real.
-- Clientes de voz en navegador: la carpeta `web/` y el modulo `lockVoice` permiten integrar el aislamiento directamente en una web con WebRTC, sin enviar el audio a un servidor (procesamiento en el dispositivo).
-- Limpieza de grabaciones de llamadas: el modo `isolate(call, sample)` procesa ficheros WAV de 16 kHz mono y guarda una version limpia, util para transcripcion posterior o archivado.
-- Asistentes de voz y dictado: al suprimir voces ajenas y ruido ambiental, mejora la calidad de la senal que llega a un motor de reconocimiento de voz.
-- Sistemas de comunicacion en un solo nucleo de CPU: al consumir cerca del 4 % de un nucleo, puede desplegarse en dispositivos con recursos muy limitados o en procesos en segundo plano.
-- Filtrado de audio para reuniones grabadas: con `model.live()` no se necesita una muestra previa, por lo que el modelo bloquea la primera voz que aparece en la sesion, util si el hablante principal es el primero en intervenir.
-- Integracion en pipelines de audio con ONNX Runtime: el formato ONNX y el peso reducido (8 MB + 29 MB) facilitan el despliegue multiplataforma sin dependencias de GPU.
+- Videollamadas desde entornos ruidosos: el modelo aprende la voz del usuario y atenua el ruido de cafeteria u oficina compartida durante la llamada, con 32 ms de latencia en Python, compatible con dialogo en tiempo real.
+- Integracion en aplicaciones WebRTC: el flujo del navegador (`lock.stream`) entrega audio limpio que puede enviarse por WebRTC, reproducirse o grabarse, sin dependencias de servidor.
+- Limpieza de grabaciones de reuniones: `model.isolate(call, sample)` procesa un archivo completo usando una muestra de voz previa para aislar al hablante principal.
+- Aislamiento de voz en grabacion de podcast o notas de voz grabadas en la calle, donde solo interesa la voz del autor.
+- Extraccion de voz para pipelines de transcripcion o reconocimiento de voz en entornos con ruido: reducir ruido y voces ajenas antes de enviar el audio a un ASR mejora la senal de entrada.
+- Deteccion de actividad de voz y captura de muestras limpias en aplicaciones de asistente: el modo `live()` conserva la primera voz y evita capturar ruido de fondo.
+- Aplicaciones de accesibilidad o asistencia en dispositivos de baja potencia: 2,0 M de parametros y 4 % de un nucleo de CPU permiten ejecutarlo en equipos modestos o en el navegador.
+- Proteccion de la privacidad en telefonia o atencion remota: el audio se procesa en el dispositivo y no sale del equipo.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card si aporta metricas operativas: consumo del 4 % de un nucleo de CPU en Python y del 9 % en Chrome (medido en un i9-14900K), y latencia de 32 ms en Python y 80 ms en Chrome. No se incluyen metricas de calidad como SDR, PESQ o WER.
+Los unicos datos de rendimiento aportados por la model card son de coste computacional y latencia, medidos sobre un Intel Core i9-14900K:
+
+| Metrica | Python | Chrome |
+|---|---|---|
+| Uso de CPU (un nucleo) | 4 % | 9 % |
+| Latencia | 32 ms | 80 ms |
+| Necesidad de GPU | No | No |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo esta disenado para ejecutarse en CPU sin GPU. El peso combinado es de 8 MB (modelo) mas 29 MB (huella de voz).
-- GPU recomendadas: ninguna; no se requiere GPU. No se aportan datos para ejecucion en GPU.
-- GPU de consumo: el modelo no necesita GPU; segun la model card funciona en un unico nucleo de CPU (4 % en Python, 9 % en Chrome sobre un i9-14900K).
-- Opciones de despliegue: ONNX Runtime (Python), modulo JavaScript para navegador (`web/gtcrn-lock.mjs`), pesos PyTorch en la carpeta `pytorch/`.
-- Latencia y throughput: 32 ms de latencia en Python y 80 ms en Chrome segun la model card. No se indica throughput en tiempo real ni factor de tiempo real medido sobre el audio (RTF).
+- No requiere GPU: el modelo esta pensado para ejecutarse en CPU.
+- Uso de CPU: 4 % de un nucleo en Python y 9 % en Chrome sobre un i9-14900K.
+- Memoria: el repositorio ocupa 0,1 GB; el modelo principal pesa 8 MB y el modelo de huella de voz 29 MB.
+- Cabe holgadamente en cualquier GPU de consumo, aunque no la necesita; no se publican requisitos de VRAM porque el despliegue recomendado es en CPU.
+- Opciones de despliegue: `onnxruntime` en Python, modulo JavaScript para navegador y pesos PyTorch en la carpeta `pytorch/`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de audio de este tipo.
+- Latencia: 32 ms en Python y 80 ms en Chrome. No se publica throughput.
+- Audio de entrada: 16 kHz, mono.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| GTCRN-Lock v2.1 | 2,0 M (+ modelo de huella de voz de 29 MB) | 16 kHz mono, streaming; independiente del idioma | CC BY-SA 4.0 (modelo) / MIT (codigo) | ONNX y PyTorch; Python y navegador |
-| GTCRN (original, Xiaobin-Rong) | No disponible en la informacion | No disponible | No disponible en la informacion | Repositorio en GitHub; no es un liberacion oficial de GTCRN-Lock |
-| Otros reductores de ruido con aislamiento de voz | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos comparativos publicados en la informacion proporcionada para comparar GTCRN-Lock con otros modelos de eliminacion de ruido o extraccion de locutor objetivo (por ejemplo, variantes de GTCRN o modelos de separacion de hablantes). Los unicos datos objetivables son los de este modelo.
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar GTCRN-Lock con alternativas concretas en parametros, rendimiento o calidad. La unica referencia explicita es GTCRN, del que hereda la arquitectura base, sin que se ofrezcan cifras comparativas.
+| Modelo | Parametros | Contexto/audio | Licencia | Notas |
+|---|---|---|---|---|
+| GTCRN-Lock v2.1 | 2,0 M | 16 kHz mono, streaming | CC BY-SA 4.0 (modelo), MIT (codigo) | Extraccion de locutor objetivo, CPU, navegador |
+| GTCRN (original) | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Proyecto base citado en la model card (github.com/Xiaobin-Rong/gtcrn); no es una version oficial de GTCRN-Lock |
 
 ## Limitaciones y advertencias
 
-- Voces similares pueden filtrarse: segun la model card, cuando otras personas hablan mientras el usuario esta callado, algunas voces, especialmente parecidas a la del usuario, pueden colarse.
-- Interrupciones simultaneas: si alguien habla por encima del usuario, el caso mas dificil, muchas palabras pueden perderse.
-- Dependencia de la muestra de voz: el modo `stream` requiere entre 3 y 20 segundos de muestra, y un audio mas largo mejora el resultado. El modo `live` bloquea la primera voz que escucha, lo que puede ser un riesgo si no es la del usuario.
-- Idioma y contexto: no se especifica un limite de contexto ni una lista cerrada de idiomas; el modelo se describe como independiente del idioma, con entrenamiento en unos 40 idiomas, pero no se documenta cobertura por idioma.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero el procesamiento puede distorsionar o atenuar la propia voz si la huella de voz no esta bien aprendida.
-- Licencia: el modelo se distribuye bajo CC BY-SA 4.0, lo que exige atribucion y compartir bajo la misma licencia las obras derivadas; el codigo es MIT. Para uso comercial es necesario revisar y cumplir las condiciones de CC BY-SA 4.0.
-- Origen y soporte: el autor indica que es un proyecto basado en GTCRN y no una version oficial; con 13 descargas y 0 "likes" en el momento de la consulta, no hay historial comunitario de validacion.
-- Formato y cuantizacion: no se detallan variantes cuantizadas ni pruebas en hardware distinto al indicado (i9-14900K), por lo que las cifras de consumo y latencia en otros equipos no estan verificadas.
+- Voces similares pueden filtrarse: cuando el usuario esta en silencio, otras personas pueden colarse parcialmente, especialmente si su voz se parece a la del locutor objetivo.
+- Caso mas dificil: alguien hablando a la vez que el usuario; la model card advierte de que muchas palabras pueden perderse.
+- El bloqueo de voz depende de la calidad y duracion de la muestra; se recomienda entre 3 y 20 segundos y que sea mas larga.
+- El modo sin muestra conserva la primera voz que escucha, lo que puede ser problematico si la primera voz no es la del usuario.
+- No se han publicado metricas objetivas de calidad (PESQ, STOI, SDR ni similares) ni benchmarks comparativos.
+- Riesgo de alucinacion: no aplica a la generacion de texto, pero si a la reconstruccion de audio; no se documentan artefactos concretos.
+- Restricciones de licencia: el modelo se distribuye bajo CC BY-SA 4.0, lo que obliga a atribucion y a compartir bajo la misma licencia las obras derivadas; el codigo es MIT.
+- Al estar basado en GTCRN, no es una version oficial del proyecto original; posibles diferencias de comportamiento respecto a la implementacion de referencia.
+- Repositorio reciente (creado el 23 de diciembre de 2026, actualizado el 27 de diciembre de 2026) y con 37 descargas, por lo que la validacion por parte de la comunidad es muy limitada.
+- Audio de entrada limitado a 16 kHz mono; no se documenta soporte para estereo o frecuencias de muestreo superiores.
+- No se documenta la composicion del dataset de entrenamiento ni posibles sesgos derivados de los 51 idiomas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SayedShaun/GTCRN-Lock
+- Modelo en Hugging Face: https://huggingface.co/SayedShaun/GTCRN-Lock
+- Demo en navegador (Space): https://huggingface.co/spaces/SayedShaun/GTCRN-Lock
 - Repositorio base GTCRN: https://github.com/Xiaobin-Rong/gtcrn
-- Documentacion de arquitectura: ARCHITECTURE.md (en el repositorio de Hugging Face)
-- Creditos de fuentes: CREDITS.md (en el repositorio de Hugging Face)
+- Arquitectura: https://huggingface.co/SayedShaun/GTCRN-Lock/blob/main/ARCHITECTURE.md
+- Licencia del modelo: https://huggingface.co/SayedShaun/GTCRN-Lock/blob/main/LICENSE
+- Licencia del codigo: https://huggingface.co/SayedShaun/GTCRN-Lock/blob/main/LICENSE-CODE
+- Creditos y fuentes: https://huggingface.co/SayedShaun/GTCRN-Lock/blob/main/CREDITS.md

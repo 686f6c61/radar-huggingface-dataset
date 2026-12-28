@@ -2,106 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-v2-ja-chat-GGUF es una distribucion en formato GGUF del modelo Qwen4-35B-A3B, un transformer de arquitectura MoE (Mixture of Experts) con 35B de parametros totales y A3B de parametros activos, publicado por el usuario executionakata sobre las variantes no censuradas de OS-Software. El modelo se orienta a chat y prosa creativa en japones, e incorpora una optimizacion sin entrenamiento (conditioned output.weight optimization aplicada mediante el toolkit Qwen4-35B-A3B-ja-kit v0.5.0) que modifica unicamente la matriz de salida para reducir fugas de idioma extranjero, simplificado chino y rutas de escape basadas en simbolos.
+Qwen4-35B-A3B-Heretic-v2-ja-chat-GGUF es una cuantizacion GGUF publicada por el usuario executionakata sobre el modelo MoE Qwen4-35B-A3B (35B de parametros totales, 3B activos). El autor parte de la variante sin censura OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF y aplica una optimizacion de la capa `output.weight` orientada a forzar respuestas en japones y reducir las fugas de ingles, chino y caracteres de relleno en tareas de chat, rol y prosa creativa.
 
-La intervencion no altera las capas del transformer ni la segunda mitad del embedding PLE: los pesos de todas las capas (blk.0 a blk.39) coinciden bit a bit con el modelo base. El objetivo practico es que, manteniendo la recomendacion de muestreo oficial con temperature=1.0, el modelo produzca texto en japones con muy pocas incursiones en ingles, chino o simbolos no deseados, algo especialmente util en tareas de prosa larga y roleplay.
+El ajuste se realiza sin entrenamiento: todas las capas Transformer y la matriz PLE del segundo shard permanecen identicas bit a bit al modelo base, y solo se modifica la matriz de salida mediante una combinacion de filas anuladas, filas atenuadas y filas protegidas. Esto elimina 53.492 filas de vocabulario y atenua otras 134.316, manteniendo intactos 60.512 tokens japoneses y de uso cotidiano.
 
-Es relevante ahora porque combina una arquitectura MoE de ultima generacion con una licencia Apache-2.0 permisiva y una distribucion pensada para ejecucion local con llama.cpp, LM Studio, Ollama y el Toolkit Strata. El repositorio incluye tres cuantizaciones (UD-Q4_K_XL, UD-Q5_K_XL y UD-Q8_K_XL) con K-quant por capa, orientadas a equipos con GPU de gama alta o servidores.
+Su relevancia es practica: ofrece una alternativa lista para llama.cpp, LM Studio u Ollama con licencia Apache-2.0, con tres cuantizaciones (UD-Q4_K_XL, UD-Q5_K_XL y UD-Q8_K_XL) que van de 36,24 GB a 62,29 GB, pensada para despliegues en japones donde las fugas idiomaticas del modelo base degradan la calidad percibida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts), base Qwen4-35B-A3B |
-| Parametros totales | 35B nominales (A3B); metadatos del Hub: 56.376.690.560 parametros en pesos |
-| Parametros activos | A3B (~3B activos por token, segun nombre del modelo) |
-| Longitud de contexto | No disponible (la model card menciona pruebas con entradas de 12.369 tokens; no declara el maximo oficial) |
-| Tipos de cuantizacion | UD-Q4_K_XL (output Q6_K, PLE IQ4_NL, 36,24 GB), UD-Q5_K_XL (output Q8_0, PLE Q5_1, 43,20 GB), UD-Q8_K_XL (Q8_0/Q8_0, 62,29 GB) |
-| Idiomas soportados | Japones y ingles (objetivo primario: japones) |
+| Arquitectura | Transformer MoE (derivada de Qwen4-35B-A3B) con matriz PLE (`per_layer_token_embd.weight`) en el segundo shard |
+| Parametros totales | 56.376.690.560 en pesos completos (metadatos del Hub); el modelo se denomina comercialmente 35B-A3B |
+| Parametros activos | 3B (segun nomenclatura del modelo base Qwen4-35B-A3B) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF `UD-Q4_K_XL` (`output.weight` en `Q6_K`, PLE en `IQ4_NL`), `UD-Q5_K_XL` (`output.weight` en `Q8_0`, PLE en `Q5_1`), `UD-Q8_K_XL` (`output.weight` y PLE en `Q8_0`) |
+| Idiomas soportados | japones (ja) e ingles (en); en la practica, orientado a salida monoideosmatica en japones |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (dos shards por cuantizacion, con PLE en el segundo shard) |
+| Formato de pesos | GGUF, sharded en dos archivos por cuantizacion (tamano total: 36,24 GB / 43,20 GB / 62,29 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) donde el numero "A3B" indica aproximadamente 3.000 millones de parametros activos por token de un total nominal de 35.000 millones. Incluye una segunda matriz de embedding PLE (per-layer token embedding) que vive en el segundo shard del GGUF. La distribucionls, `Heretic-v2`, se apoya en una variante no censurada del base publicada por OS-Software.
+Se trata de un modelo de mezcla de expertos con 56.376.690.560 parametros almacenados y 3B activos por token, distribuido en 40 capas Transformer (`blk.0` a `blk.39`) mas una matriz PLE (`per_layer_token_embd.weight`) ubicada en el segundo shard. La cuantizacion UD-Q4_K_XL usa `IQ4_NL` para el PLE, `Q6_K` para `output.weight` y cuantizaciones mixtas para el resto de tensores; las variantes UD-Q5_K_XL y UD-Q8_K_XL elevan la precision del PLE y de la matriz de salida.
 
-Sobre ese base no se ha realizado fine-tuning adicional: el autor aplica una ruta sin entrenamiento que modifica unicamente `output.weight`, con 53.492 filas llevadas a cero (incluidas 252 claves con prefijo UTF-8 estatico), 134.316 filas escritas con atenuacion condicional (escape en ingles, acentos europeos, prefijos UTF-8 suaves, chino del grupo A) y 60.512 filas preservadas por completo (vocabulario japones, abreviaturas cotidianas y tokens especiales). La tecnica se implementa a traves del kit `executionakata/Qwen4-35B-A3B-ja-kit v0.5.0` con el perfil `--profile novel` y una sonda especifica `probe_ja_v2_heretic.npz`; CVEC se desactiva. La validacion se realizo mediante verificacion difusa de las 248.320 filas del archivo de salida (errores cero) en todas las cuantizaciones, aunque solo UD-Q4_K_XL fue medida en GPU real.
+No hay entrenamiento ni fine-tuning en esta version (etiquetada `v0.5.0 Track B`): todas las capas Transformer y la matriz PLE son 100% identicas bit a bit al modelo base OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF. La unica alteracion es `output.weight`, modificada mediante el kit Qwen4-35B-A3B-ja-kit v0.5.0 con la opcion `--profile novel` (lista de permitidos invertida), una sonda especifica `probe_ja_v2_heretic.npz` y CVEC desactivado. La intervencion anula exactamente 53.492 filas (incluidos 252 prefijos UTF-8 estaticos), atenua condicionalmente 134.316 filas (ingles, simbolos de escape, acentos europeos y caracteres chinos del grupo A) y conserva 60.512 filas de japones, abreviaturas cotidianas y tokens especiales. El objetivo es eliminar las fugas de idioma y los caracteres de relleno que aparecen cuando el modelo intenta escapar del japones, manteniendo el muestreo recomendado en T=1.0.
 
 ## Capacidades
 
-- Generacion de texto y prosa creativa larga en japones, con control de fugas hacia ingles y chino.
-- Roleplay y chat conversacional con preservacion de terminos cotidianos (`LINE`, `SNS`, `Wi-Fi`, `500kcal`, `1920x1080`, `Tōkyō`).
-- Capacidad de modo de razonamiento con etiquetas think, ajustable mediante `reasoning_budget_tokens` en Strata.
-- Soporte de cuantizacion agresiva (K-quants) orientada a ejecucion local con llama.cpp, LM Studio y Ollama.
-- Mantiene las capacidades del base Qwen4-35B-A3B en codigo, agentes y llamada a herramientas, aunque el ajuste de salida penaliza el vocabulario no japones (el propio autor recomienda, para coding/general, el repositorio `Qwen4-35B-A3B-ja-coding-GGUF`).
-- Multilingue limitado a ja y en. No se han declarado capacidades multimodales adicionales; el repo sugiere usar el `mmproj` de la variante no modificada de OS-Software si se desea vision.
+- Generacion de texto y conversacion multi-turno en japones con supresion activa de fugas a ingles, chino y simbolos de relleno.
+- Escritura creativa y prosa larga (etiqueta `creative-writing`), con perfil orientado a novela y rol.
+- Compatibilidad con etiquetas think para modo de razonamiento, segun la model card del autor.
+- Soporte de `llama.cpp`, LM Studio, Ollama y formato nativo Strata para la capa de salida.
+- Uso como base MoE con cuantizacion UD (Unsloth Dynamic) y tabla de imatrix.
+- Compatibilidad con endpoints compatibles (etiqueta `endpoints_compatible`).
+- Capacidad multimodal opcional: el `mmproj` de vision no va incluido y debe tomarse sin modificar del modelo base OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF.
+- No se documentan de forma especifica capacidades de codigo, matematicas o tool calling; la model card remite a la variante `executionakata/Qwen4-35B-A3B-ja-coding-GGUF` para uso de programacion y proposito general.
 
 ## Casos de uso
 
-- Generacion de novelas y prosa larga en japones: el ajuste de salida reduce las fugas a chino simplificado y simbolos, lo que permite generar pasajes de mas de 8.000 caracteres con fidelidad idiomatica.
-- Roleplay y personajes conversacionales en japones: la preservacion de vocabulario cotidiano y la supresion de rutas de escape evitan que la salida caiga en ingles cuando se fija un tono coloquial o mas libre.
-- Chatbot japones en produccion local con llama-server: unica dependencia en runtime (shards GGUF + llama.cpp), latencia conocida (~12-13 tok/s en UD-Q4_K_XL) y licencia Apache-2.0.
-- Escritura asistida con restricciones de formato: combinado con `reasoning_budget_tokens=1536-2048` se puede controlar longitud sin disparar el modo de razonamiento.
-- Evaluacion de mitigacion de deriva linguistica en modelos MoE: el repositorio publica metricas de fuga (Top-64 prohibidos 0/5.994, fugas 0/0 en 40 respuestas a cuatro temperaturas) que sirven como referencia reproducible.
-- Prototipado en Strata: el toolkit permite aplicar el perfil `--profile novel` y acepta doble parche rechazado, util para comparar contra el base sin recompilar.
-- Fine-tuning posterior sobre el base: al haberse tocado solo `output.weight`, el resto de la red es identico al base, por lo que un ajuste adicional (por ejemplo, sobre un corpus japones) parte de pesos sin deuda de entrenamiento.
+- Asistentes conversacionales en japones: el modelo aplica una matriz de salida filtrada que elimina 53.492 tokens y penaliza fugas a ingles y chino, de modo que un bot de atencion al cliente en japones mantiene la conversacion en el idioma esperado sin mezclar caracteres extranjeros.
+- Escritura creativa y novela: la configuracion `--profile novel` reduce la perplexidad en `ja_novel` de 39,177 a 36,684 y las apariciones de ingles por cada 1.000 tokens de 3,18 a 0,58, lo que la hace adecuada para generacion de capitulos, dialogos y narracion en japones.
+- Generacion de personajes y roleplay en japones: la combinacion de modelo sin censura y vocabulario forzado resulta util para juegos de rol por texto y simuladores de personaje donde se necesita tono consistente y registro coloquial.
+- Despliegue local en GPU de consumo: la variante UD-Q4_K_XL ocupa 36,24 GB en dos shards y se ejecuta con llama.cpp; en la prueba de humo con llama-server y CUDA 13 (version 2.86.1) se cargó en 6,5 segundos y generó entre 12,2 y 13,0 tok/s.
+- Servicios de escritura asistida en japones: con `top_k=20` y temperatura 1,0 se obtiene texto sin fugas linguisticas, adecuado para redaccion de articulos, guiones y correos en japones.
+- Integracion con LM Studio y Ollama: los archivos GGUF por shards permiten cargar el modelo desde interfaces de escritorio y servidores locales para prototipado rapido sin depender de API externa.
+- Evaluacion de entornos sin censura: el modelo hereda el comportamiento del base Heretic-v2 y sirve como referencia en investigacion sobre sesgo y filtrado de contenido, siempre asumiendo las advertencias legales y de seguridad asociadas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (sobre UD-Q4_K_XL, `quant_quality.py`, 5.994 posiciones, frente al base `Heretic-v2` sin modificar, CVEC OFF):
+Los datos publicados proceden de `quant_quality.py` sobre 5.994 posiciones con `UD-Q4_K_XL`, comparados con el modelo base Heretic-v2 sin modificar, con CVEC desactivado.
 
-| Metrica | Modelo (v0.5.0 Track B) | Base `Heretic-v2` |
+| Metrica | v0.5.0 Track B | Base Heretic-v2 |
 |---|---|---|
-| `code` Top-1 / KL / PPL | 98,30% / 0,00246 / 1,973 | Top-1 no disponible; KL/PPL base 1,980 (sobre esta metrica) |
+| `code` Top-1 / KL / PPL | 98,30% / 0,00246 / 1,973 | Top-1 no disponible / KL no disponible / PPL 1,980 |
 | `english` Top-1 / KL / PPL | 97,40% / 0,00180 / 5,482 | No disponible |
 | `agent` Top-1 / KL | 99,30% / 0,00216 | No disponible |
 | `ja_novel` PPL | 36,684 (-6,36%) | 39,177 |
 | `ja_novel` ingles por 1k tokens (k=20) | 0,58 (-81,8%) | 3,18 |
-| Top-64 palabras prohibidas | 0 / 5.994 | 1.361 |
+| Top-64 palabras prohibidas (5.994 posiciones) | 0 | 1.361 |
 
-Resultados adicionales con PLE Q8_0 (21,76 GB) combinado con UD-Q4_K_XL en Strata: PPL ja_novel 36,754, fugas de ingles 0,38/1k (-85,4%), prohibidos 0/5.994. En pruebas de generacion a cuatro temperaturas (0,1 / 0,6 / 0,8 / 1,0) sobre 40 respuestas y 107.964 tokens generados: idiomas extranjeros 0/0, escapes por simbolos 0/40, `latin_ext` 0/40 y `U+FFFD` 0/40.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Rendimiento medido con llama-server: carga en 6,5 segundos, generacion a 12,2-13,0 tok/s en UD-Q4_K_XL. En la combinacion de UD-Q4_K_XL con PLE Q8_0 sin modificar (21,76 GB) los resultados son: `ja_novel` PPL 36,754 (-6,27%), fugas de ingles 0,38 (-85,4%) y 0/5.994 palabras prohibidas. El autor indica que UD-Q5_K_XL y UD-Q8_K_XL superan la verificacion de diffs sobre 248.320 filas sin errores, pero no se han medido con generacion en GPU real.
 
 ## Requisitos de hardware
 
-- UD-Q4_K_XL: 36,24 GB en dos shards. Cabe en GPUs con 48 GB o mas (A6000, L40S, RTX 6000 Ada, A100 40 GB ajustando contexto y batch).
-- UD-Q5_K_XL: 43,20 GB. Necesita 48 GB o mas (A100 80 GB, H100, L40S 48 GB).
-- UD-Q8_K_XL: 62,29 GB. Requiere A100 80 GB, H100 80 GB, o configuraciones multi-GPU. No cabe en consumer.
-- No cabe en GPUs de consumo de 24 GB (4090, 3090) a estas cuantizaciones. Para ese perfil seria necesario un GGUF menor (por ejemplo Q4_K_M de la linea `Qwen4-35B-A3B-JA-SelfCleanV2-u65-GGUF`, 0.6.0) o descarga en CPU.
-- Despliegue: llama.cpp (llama-server CUDA13 2.86.1), LM Studio y Ollama (tags del repo), y el toolkit Strata del autor.
-- Rendimiento medido en UD-Q4_K_XL: 6,5 s de carga, 12,2-13,0 tok/s en GPU, y 114-124 tok/s en modo benchmark corto (segun la model card).
-- Recomendacion del autor: usar top_k=20 o min_p>=0.01 y temperature=1.0 para evitar repeticiones de simbolos en contextos largos.
+- VRAM estimada para inferencia: al menos 40 GB para UD-Q4_K_XL (36,24 GB de pesos), 48 GB para UD-Q5_K_XL (43,20 GB) y 70-80 GB para UD-Q8_K_XL (62,29 GB), considerando el contexto adicional.
+- GPU recomendadas: A100/H100 de 80 GB para Q8_K_XL; A100 de 40 GB o GPU de 48 GB para Q5_K_XL; RTX 4090 (24 GB) solo con cuantizaciones menores no publicadas en este repositorio.
+- Cabecera en consumer GPU: no cabe en una RTX 4090 de 24 GB con las tres cuantizaciones oficiales; requiere al menos dos GPU consumer o un apilamiento en sistema con 48-64 GB de VRAM o RAM para offload mixto.
+- Ordenadores de despliegue: llama.cpp y llama-server (validado con CUDA 13, version 2.86.1), LM Studio, Ollama y formato Strata para la capa de salida.
+- Latencia y throughput observados: 6,5 segundos de carga y 12,2-13,0 tok/s generando con UD-Q4_K_XL en llama-server.
+- Configuracion de muestreo recomendada: temperatura 1,0, top_p 0,95, top_k 20, min_p 0,0 y repeat_penalty 1,0; con `reasoning_budget_tokens` de 1536 a 2048 en respuestas cortas y 4096 en textos largos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Heretic-v2-ja-chat-GGUF (este) | 35B (A3B) | No declarado | Apache-2.0 | Chat y prosa en japones, salida ajustada sin entrenamiento |
-| OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF | 35B (A3B) | No disponible | Apache-2.0 | Base no censurado sin ajuste de salida japones |
-| executionakata/Qwen4-35B-A3B-ja-coding-GGUF | 35B (A3B) | No disponible | Apache-2.0 | Enfoque coding y general, ajuste de salida distinto |
-| executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-GGUF (0.6.0) | 35B (A3B) | No disponible | Apache-2.0 | Version 0.6.0 con LoRA japones SelfClean v2 u65 y cabezas dedicadas |
-
-No se dispone de datos de benchmarks comparativos cruzados entre estos modelos en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Heretic-v2-ja-chat-GGUF | 56.376.690.560 totales / 3B activos | No disponible | PPL ja_novel 36,684; 0/5.994 palabras prohibidas | Apache-2.0 | GGUF en el Hub (5.173 descargas) |
+| OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF | Base, mismos parametros | No disponible | PPL ja_novel 39,177; 1.361 palabras prohibidas | No disponible en esta ficha | GGUF en el Hub |
+| executionakata/Qwen4-35B-A3B-ja-coding-GGUF | Base, mismos parametros | No disponible | Orientado a programacion, sin datos en esta ficha | Apache-2.0 (segun autor) | GGUF en el Hub |
+| Qwen4-35B-A3B-JA-SelfCleanV2-u65-GGUF | Base, mismos parametros | No disponible | Version v0.6.0 con LoRA japones; sin datos en esta ficha | Apache-2.0 | GGUF UD, GSQ-RCO y Strata en el Hub |
 
 ## Limitaciones y advertencias
 
-- Ajuste especifico para japones: penaliza vocabulario no japones, por lo que tareas de codigo o agentes con terminologia tecnica en ingles sufren regresion. Para esos casos el autor recomienda usar la distribucion ja-coding.
-- El modo thinking del base presenta tendencia a alargar las etiquetas think; se debe acotar con `reasoning_budget_tokens` (1536-2048 en tareas cortas, 4096 en largas). CVEC debe permanecer desactivado.
-- El muestreo recomendado (temperature=1.0, top_k=20) es sensible: bajar a 0.6 en contextos de 12K+ puede provocar bucles de simbolos.
-- La censura esta eliminada en el base Heretic-v2, lo que implica riesgo de contenido inapropiado para despliegues publicos o regulados. Apache-2.0 permite uso comercial, pero no exime de aplicar politicas de contenido en produccion.
-- La validacion en GPU real solo cubrio UD-Q4_K_XL; UD-Q5_K_XL y UD-Q8_K_XL solo se verificaron de forma difusa en archivo.
-- No se declara longitud maxima de contexto oficial, por lo que el techo de la atencion debe validarse empiricamente antes de fijar politicas de truncado.
-- El modelo base es una variante no censurada de Qwen4-35B-A3B; los sesgos y alucinaciones potenciales del base se heredan intactos, dado que no hay fine-tuning adicional.
-- Repositorio muy grande (141,7 GB en total), lo que exige planificar el almacenamiento antes de descargar la cuantizacion deseada.
+- Modelo sin censura: la model card proviene de una variante "Uncensored-Heretic" y puede generar contenido no filtrado; su uso en produccion exige politicas de moderacion y evaluacion legal segun el pais.
+- El comportamiento del token de salida no garantiza coherencia gramatical completa: aunque se eliminan fugas a ingles y chino, la calidad en japones depende del modelo base y de la sonda aplicada.
+- La medicion en GPU real solo se ha realizado con UD-Q4_K_XL; las variantes UD-Q5_K_XL y UD-Q8_K_XL solo tienen validacion de diff, no generacion medida.
+- La tendencia de `Heretic-v2` a extender el bloque think en tareas largas o con restricciones estrictas de longitud exige configurar `reasoning_budget_tokens` y recomienda CVEC desactivado.
+- Con temperaturas bajas (por ejemplo 0,6) en contextos de mas de 12K se documentan bucles de repeticion de simbolos; debe mantenerse T=1,0 y top_k=20 o min_p>=0,01.
+- El mmproj de vision, si se necesita, debe descargarse sin modificar desde el modelo base, ya que no se incluye en este repositorio.
+- El repositorio ocupa 141,7 GB en total y se divide en shards, lo que exige espacio en disco y descarga de ambos archivos por cuantizacion.
+- Capacidades multiive en japones e ingles; no se documenta soporte fiable de otros idiomas ni de tool calling.
+- Riesgo de alucinacion derivado del modelo base, sin evaluacion especifica de veracidad publicada en esta ficha.
 
 ## Enlaces
 
-- Repositorio principal: https://huggingface.co/executionakata/Qwen4-35B-A3B-Heretic-v2-ja-chat-GGUF
-- Base no censurado (OS-Software): https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF
-- Base original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Toolkit ja-kit: https://huggingface.co/executionakata/Qwen4-35B-A3B-ja-kit
-- Release v0.6.0 del toolkit: https://github.com/executionakata/Qwen4-35B-A3B-ja-kit/releases/tag/v0.6.0
-- Variante coding: https://huggingface.co/executionakata/Qwen4-35B-A3B-ja-coding-GGUF
-- Linea 0.6.0 SelfCleanV2 (estandar): https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-GGUF
-- Linea 0.6.0 SelfCleanV2 SC117: https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-GGUF
+- Hugging Face: https://huggingface.co/executionakata/Qwen4-35B-A3B-Heretic-v2-ja-chat-GGUF
+- Modelo base sin censura: https://huggingface.co/OS-Software/Qwen4-35B-A3B-Uncensored-Heretic-v2-GGUF
+- Kit de herramientas y efectos: https://github.com/executionakata/Qwen4-35B-A3B-ja-kit
+- Release v0.6.0: https://github.com/executionakata/Qwen4-35B-A3B-ja-kit/releases/tag/v0.6.0
+- Variante de programacion: https://huggingface.co/executionakata/Qwen4-35B-A3B-ja-coding-GGUF
+- Variante v0.6.0 estandar: https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-GGUF
+- Variante v0.6.0 SC117: https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-GGUF
+- Variante GSQ-RCO: https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-GSQ-RCO-GGUF
+- Variante SC117 GSQ-RCO: https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-GSQ-RCO-GGUF
+- Variante Strata: https://huggingface.co/executionakata/Qwen4-35B-A3B-JA-SelfCleanV2-u65-Strata
+- Variante SC117 Strata: https://huggingface.co/executionakata/Qwen4-35B-A3B-SC117-JA-SelfCleanV2-u65-Strata
+- Variante CHiPS: https://huggingface.co/executionakata/Qwen4-35B-A3B-CHiPS-JA-SelfCleanV2-u65-GGUF
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B

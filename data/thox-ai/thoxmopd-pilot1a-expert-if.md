@@ -2,93 +2,94 @@
 
 ## Resumen
 
-ThoxMOPD-Pilot1a-Expert-IF es un ajuste fino del modelo Thox-ai/ThoxMOPD-Pilot1a-MixSFT, desarrollado por el colectivo Thox-ai dentro de un programa experimental de alineamiento por refuerzo denominado Pilot 1a. Se trata de un modelo de generacion de texto de aproximadamente 596 millones de parametros, construido sobre la familia Qwen3, cuyo objetivo declarado es especializarse en el seguimiento de instrucciones (instruction following, IF) mediante optimizacion con GRPO, el algoritmo de aprendizaje por refuerzo introducido en DeepSeekMath.
+ThoxMOPD-Pilot1a-Expert-IF es un ajuste fino del modelo Thox-ai/ThoxMOPD-Pilot1a-MixSFT desarrollado por Thox-ai. Se trata de un modelo de generacion de texto de aproximadamente 596 millones de parametros, con licencia Apache 2.0 y publicado en formato safetensors compatible con Hugging Face Transformers. El ajuste se realizo mediante GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo introducida en DeepSeekMath, utilizando la libreria TRL de Hugging Face.
 
-El modelo es relevante no por su rendimiento absoluto, sino como pieza documentada de un pipeline de investigacion abierta: la model card publica resultados de evaluacion honestos que indican que este ajuste GRPO no produjo mejoras medibles en su dominio objetivo frente a su ancestro MixSFT (D4 verifier 0,3958 frente a 0,4033), aunque el modelo fusionado posterior si alcanzo 0,4217. Esta transparencia lo convierte en un caso de estudio util sobre los limites del RL aplicado a modelos pequenos.
+El modelo esta etiquetado como qwen3 en los metadatos del Hub, lo que sugiere que su arquitectura subyacente deriva de la familia Qwen3, aunque la model card no detalla la arquitectura exacta ni la longitud de contexto. Su proposito declarado en la model card es actuar como "profesor" especializado en instrucciones (IF) dentro del pipeline de fusion Stage 5B del proyecto Pilot 1a de Thox-ai, no como un modelo de proposito general con ganancias demostradas en evaluacion held-out.
 
-Por su tamano y licencia Apache 2.0, es un candidato practico para experimentacion local, prototipado rapido y como componente en ensembles o fusiones de modelos. No obstante, su naturaleza de piloto experimental y su escasisima adopcion (1 descarga en el momento de redactar esta ficha) desaconsejan su uso en produccion sin validacion adicional.
+La relevancia de esta ficha es mas bien documental y de transparencia: el autor publica explicitamente que esta ejecucion de GRPO no produjo mejoras medibles en su dominio de evaluacion (D4 verifier 0.3958 frente a 0.4033 de su ancestro MixSFT), lo que convierte al modelo en un ejemplo claro de artefacto intermedio de investigacion mas que de modelo listo para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3) |
-| Parametros totales | 596.049.920 (~596 M) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer (etiquetado como qwen3 en el Hub; detalles no disponibles) |
+| Parametros totales | 596.049.920 |
+| Parametros activos | No aplica (no es MoE segun los metadatos disponibles) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en la model card; al ser safetensors es compatible con cuantizacion posterior (GGUF, AWQ, GPTQ) mediante herramientas externas |
+| Tipos de cuantizacion | No disponible en la model card (formato safetensors en float; cuantizaciones GGUF/AWQ/BnB no publicadas) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (model.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen3 con aproximadamente 596 millones de parametros. Parte del checkpoint Thox-ai/ThoxMOPD-Pilot1a-MixSFT, que a su vez constituye la base del piloto, y sobre el se aplico un ajuste fino con GRPO (Group Relative Policy Optimization) usando la libreria TRL en su version 1.18.0.dev0, junto con Transformers 5.20.2, PyTorch 2.14.0, Datasets 5.1.0 y Tokenizers 0.23.3. El entrenamiento se ejecuto en infraestructura HF Jobs.
+El modelo parte de Thox-ai/ThoxMOPD-Pilot1a-MixSFT y se ha entrenado mediante GRPO, metodo citado en el paper DeepSeekMath (arXiv:2402.03300). La model card no especifica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases previas de SFT o DPO en este ajuste concreto (aunque el nombre del ancestro "MixSFT" sugiere una mezcla de datos de SFT previa). El pipeline de entrenamiento uso TRL 1.18.0.dev0, Transformers 5.20.2, PyTorch 2.14.0, Datasets 5.1.0 y Tokenizers 0.23.3.
 
-GRPO es una variante de RLHF sin modelo critico que estima la ventaja de cada respuesta comparandola con un grupo de muestras de la misma politica, lo que reduce coste de memoria frente a PPO. En este caso, el autor documenta que el resultado del entrenamiento no supero al ancestro MixSFT en el dominio D4 (verifier 0,3958 frente a 0,4033), por lo que el ajuste no genero ganancia medible en held-out. El modelo si fue utilizado como profesor de dominio IF en la fusion de la fase 5B del piloto, donde el modelo fusionado alcanzo 0,4217 en D4. No se detallan en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni la existencia de fases adicionales de SFT o DPO.
+No se documentan innovaciones tecnicas especificas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. La unica verificacion de carga descrita en la model card es una ejecucion en CPU x86 en float32 con Transformers 5.27.1, donde el modelo respondio correctamente a "What is the capital of France?" con "Paris" en modo greedy, descrita explicitamente como comprobacion de carga y no como evaluacion. En la fase Pilot 1a Phase 5 el modelo se uso como profesor "if" en la fusion Stage 5B, cuyo modelo fusionado alcanzo 0.4217 en D4.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato de chat (el ejemplo de la model card usa el pipeline con lista de mensajes con rol user).
-- Seguimiento de instrucciones: es la especialidad declarada del ajuste, aunque los resultados medidos no muestren mejora frente a su ancestro.
-- Razonamiento basico y respuesta a preguntas abiertas (el ejemplo de la model card plantea una pregunta hipotetica de eleccion).
-- Entrenamiento con GRPO orientado a tareas verificables, lo que sugiere cierta capacidad para producir respuestas estructuradas o evaluables.
-- No hay evidencia disponible sobre soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking explicito.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional en formato instruccional (pipeline text-generation, etiqueta conversational).
+- Ajuste reforzado con GRPO orientado a tareas de instrucciones, segun los metadatos de entrenamiento.
+- Compatible con text-generation-inference y endpoints, segun las etiquetas del Hub.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (idiomas no declarados).
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Experimentacion academica con GRPO: el modelo sirve como referencia reproducible para estudiar por que el RL no mejora a modelos pequenos en ciertos dominios, gracias a que la model card publica resultados negativos junto al checkpoint.
-- Prototipado de asistentes conversacionales ligeros: con 596 M de parametros puede ejecutarse en CPU o GPU de gama baja para validar flujos de chat antes de escalar a modelos mayores.
-- Componente en fusiones de modelos: el propio piloto lo uso como profesor IF en la fase 5B, por lo que es un candidato para tecnicas de model merging o destilacion.
-- Generacion de respuestas a preguntas abiertas en demos: el ejemplo de la model card (pregunta hipotetica sobre viaje en el tiempo) ilustra su uso en interfaces de demostracion.
-- Evaluacion de pipelines de RL: util como baseline para comparar harness de evaluacion (D3 F1 0,434, D4 verifier 0,3958) frente a otros ajustes del mismo piloto.
-- Fine-tuning posterior: al ser Apache 2.0 y safetensors, puede recuantizarse a GGUF y ajustarse de nuevo para tareas concretas de seguimiento de instrucciones en dominios especificos.
-- Educacion e investigacion sobre alineamiento: su model card documenta el proceso completo (base, SFT, GRPO, fusion), lo que lo hace util en cursos o talleres sobre RLHF.
+- Investigacion sobre RLHF/GRPO en modelos pequenos: el modelo sirve como referencia reproducible de una ejecucion GRPO completa con TRL, util para estudiar como se comporta el ajuste por refuerzo en modelos de ~600M de parametros sin ganancias held-out.
+- Profesor de destilacion o fusion de modelos: tal como se uso en el pipeline Pilot 1a, puede emplearse como generador de referencias instruccionales para fusionar o destilar en otro modelo.
+- Experimentos academicos de alineacion: su licencia Apache 2.0 permite reutilizarlo en estudios comparativos de tecnicas de RL sobre modelos base pequenos.
+- Prototipado rapido de chatbots conversacionales: con 596M de parametros cabe en una GPU consumer y permite iterar en local sobre respuestas instruccionales basicas, siempre que no se exija calidad de produccion.
+- Evaluacion de pipelines de fusion de modelos: util como punto de comparacion antes y despues de fusiones, dado que el autor publica cifras de referencia en D3 y D4.
+- Docencia y formacion tecnica: ejemplo real de model card transparente que documenta resultados negativos de una ejecucion, adecuado para explicar metodologia de evaluacion en RL.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | ThoxMOPD-Pilot1a-Expert-IF | ThoxMOPD-Pilot1a-MixSFT (ancestro) | Modelo fusionado fase 5B |
-|---|---|---|---|
-| D4 verifier (held-out) | 0,3958 | 0,4033 | 0,4217 |
-| D3 F1 | 0,434 | No disponible | No disponible |
+Los unicos datos publicados en la model card son evaluaciones internas del proyecto Pilot 1a (no son benchmarks estandar como MMLU o HumanEval):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los unicos datos medidos son los del harness interno del piloto.
+| Metrica | ThoxMOPD-Pilot1a-Expert-IF | ThoxMOPD-Pilot1a-MixSFT (ancestro) | Modelo fusionado Stage 5B |
+|---|---|---|---|
+| D4 verifier | 0.3958 | 0.4033 | 0.4217 |
+| D3 F1 | 0.434 | No disponible | No disponible |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en fp16: aproximadamente 1,2 GB solo para pesos (596 M x 2 bytes), mas overhead de activaciones y cache KV.
-- VRAM estimada en int8: aproximadamente 0,6 GB; en int4 (GGUF Q4): aproximadamente 0,3-0,4 GB.
-- Cabe holgadamente en cualquier GPU consumer: RTX 3060, RTX 4060, RTX 4090, e incluso en GPUs integradas o CPU con llama.cpp.
-- GPU recomendadas para produccion: no aplica realmente; para lotes grandes o baja latencia, una A10G o L4 es mas que suficiente.
-- Opciones de despliegue: transformers (pipeline), text-generation-inference (el modelo incluye el tag endpoints_compatible), vLLM, llama.cpp y Ollama tras conversion a GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada; por tamano, se espera decodificacion de decenas a cientos de tokens por segundo en GPU consumer, pero no hay medicion publicada.
+- VRAM estimada en float32: aproximadamente 2,4 GB para pesos (596M x 4 bytes) mas activaciones y KV cache, del orden de 4-6 GB segun longitud de secuencia.
+- VRAM estimada en bfloat16/float16: aproximadamente 1,2 GB de pesos, con un total practico de 2-4 GB.
+- GPU recomendadas: cualquier GPU con 4-6 GB de VRAM (RTX 3060, RTX 4060, RTX 4090, A100, H100). Cabe holgadamente en GPU consumer.
+- Tambien puede ejecutarse en CPU (el autor publico una verificacion de carga en CPU x86 en float32), con latencia alta.
+- Opciones de despliegue: Transformers (pipeline y AutoModelForCausalLM), text-generation-inference y endpoints segun etiquetas del Hub. No se mencionan integraciones verificadas con vLLM, llama.cpp ni Ollama (no hay GGUF publicado).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento publicado |
 |---|---|---|---|---|
-| ThoxMOPD-Pilot1a-Expert-IF | ~596 M | No disponible | Apache 2.0 | Piloto experimental, resultados D4 0,3958 |
-| Qwen2.5-0.5B-Instruct | ~494 M | 32.768 tokens (segun familia Qwen2.5) | Apache 2.0 | Base comercial de referencia en ese rango |
-| SmolLM2-360M-Instruct | ~360 M | 8.192 tokens (segun familia SmolLM2) | Apache 2.0 | Alternativa ligera de Hugging Face |
-| TinyLlama-1.1B-Chat | ~1,1 B | 2.048 tokens | Apache 2.0 | Mayor tamano, contexto mas corto |
+| ThoxMOPD-Pilot1a-Expert-IF | 596M | No disponible | Apache 2.0 | D4 0.3958, D3 F1 0.434 (evaluacion interna) |
+| ThoxMOPD-Pilot1a-MixSFT | No disponible | No disponible | No disponible | D4 0.4033 (evaluacion interna) |
+| Modelo fusionado Stage 5B (Pilot 1a) | No disponible | No disponible | No disponible | D4 0.4217 (evaluacion interna) |
 
-La comparacion es aproximada: no hay benchmarks comunes publicados para este modelo frente a las alternativas, por lo que la eleccion entre ellos debe basarse en validacion propia. El contexto de los modelos comparables se cita segun sus familias, no segun medicion directa en esta ficha.
+No se dispone de comparaciones con modelos externos de tamano similar (por ejemplo, Qwen2.5-0.5B o SmolLM2-360M) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste GRPO no mejoro al ancestro MixSFT en su dominio objetivo (D4 0,3958 frente a 0,4033), por lo que el beneficio del entrenamiento es cuestionable.
-- Modelo de piloto experimental con 1 descarga y 0 likes en el momento de redactar: sin comunidad, sin issues resueltos y sin validacion independiente.
-- Riesgo elevado de alucinacion por su tamano reducido y por la ausencia de datos de evaluacion en tareas factuales.
-- Idiomas soportados no documentados; probablemente herede el sesgo hacia ingles de la familia Qwen3, pero no esta confirmado.
-- Longitud de contexto no disponible, lo que impide planificar casos de uso con documentos largos.
-- Sin evidencia de soporte de tool calling ni de modo thinking; no asumir capacidades de agente.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de garantias y de evaluacion hace recomendable no desplegarlo en produccion sin pruebas propias.
-- La model card esta mayoritariamente generada por plantilla de TRL; la informacion sobre datos de entrenamiento es practicamente inexistente.
+- El propio autor documenta que esta ejecucion GRPO no produjo ganancias medibles en held-out: D4 0.3958 queda por debajo de su ancestro MixSFT (0.4033). No debe asumirse mejora sobre la base.
+- La unica verificacion funcional publicada es un prompt greedy sobre la capital de Francia; no hay evidencia de evaluacion amplia.
+- No se declaran idiomas soportados ni longitud de contexto, lo que impide garantizar comportamiento multilingue o de contexto largo.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; en modelos de este tamano y con evaluacion minima debe asumirse riesgo alto en produccion.
+- Sesgos conocidos: no documentados.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo se publica como artefacto de investigacion intermedio, con 115 descargas y 0 likes en el momento de la consulta.
+- No hay cuantizaciones publicadas (GGUF, AWQ, etc.), lo que limita el despliegue con llama.cpp u Ollama.
+- Cualquier uso en produccion requiere una evaluacion propia independiente, dado que las metricas internas D3/D4 forman parte de un harness privado no replicable con los datos publicados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Thox-ai/ThoxMOPD-Pilot1a-Expert-IF
-- Modelo base (MixSFT): https://huggingface.co/Thox-ai/ThoxMOPD-Pilot1a-MixSFT
-- Paper de GRPO (DeepSeekMath): https://huggingface.co/papers/2402.03300
-- Repositorio de TRL: https://github.com/huggingface/trl
+- Hugging Face: https://huggingface.co/Thox-ai/ThoxMOPD-Pilot1a-Expert-IF
+- Modelo base: https://huggingface.co/Thox-ai/ThoxMOPD-Pilot1a-MixSFT
+- Paper GRPO / DeepSeekMath: https://huggingface.co/papers/2402.03300
+- Repositorio TRL: https://github.com/huggingface/trl

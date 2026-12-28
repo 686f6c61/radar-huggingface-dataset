@@ -2,75 +2,81 @@
 
 ## Resumen
 
-AGI-ONE es un modelo publicado en Hugging Face por el usuario PAIANDYOONALIMSUWAN bajo licencia MIT. La informacion disponible se limita a los metadatos del repositorio y a una model card de caracter principalmente declarativo, sin datos tecnicos sobre arquitectura, parametros, contexto o proceso de entrenamiento. El repositorio registra 0 descargas y 1 like en el momento de la consulta, y fue creado en septiembre de 2026 con ultima actualizacion en diciembre de 2026.
+AGI-ONE es un repositorio de Hugging Face publicado por el desarrollador PAI (Yoon A Limsuwan, MSPS NETWORK) que documenta una arquitectura de tipo AGI basada en PyTorch, denominada "ONE Ecosystem". El proyecto se distribuye no como pesos entrenados, sino como dos módulos de código Python: `agi_one_v3_8.py`, que contiene el motor principal (percepción, lenguaje, modelo del mundo, planificación, orquestador y entrenamiento curricular), y `agi_one_psyche_plus_v33.py`, una capa de evolución de axiomas especulativos con conjeturación multi-LLM opcional.
 
-La model card no describe el modelo en terminos de arquitectura, datos de entrenamiento, capacidades o rendimiento. Su contenido consiste en una lista de autores, agradecimientos a figuras religiosas, politicas y culturales, referencias a frameworks de aprendizaje profundo (Transformers, PyTorch, JAX) y menciones a herramientas de IA generativa (Gemini, Claude, GPT). No se identifica el problema concreto que el modelo resuelve ni se aporta evidencia de evaluacion.
+El objetivo declarado es unificar en un único motor cognitivo la percepción multimodal, el modelado del mundo estilo DreamerV3, la planificación MPPI y una red distribuida de modelos sustitutos científicos (plegamiento de proteínas, evolución tumoral, psiquiatría computacional, dinámica de fluidos, física de partículas y conjeturas matemáticas). Su propuesta técnica relevante es el tratamiento del "gradient interference" o transferencia negativa entre dominios heterogéneos mediante entrenamiento curricular en tres fases, cirugía de gradientes PCGrad y alineamiento contrastivo InfoNCE.
 
-Por la ausencia de especificaciones tecnicas, esta ficha documenta unicamente los datos verificables del repositorio e indica explicitamente "no disponible" en todos los parametros que no constan. No se recomienda su uso en produccion sin informacion adicional del autor.
+El repositorio tiene 0 descargas y 1 like en el momento de la consulta, no publica pesos ni resultados de benchmarks, y no especifica parámetros totales, longitud de contexto ni idiomas soportados. La licencia es MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Híbrida modular: transformer causal estilo GPT con RoPE (lenguaje), encoder ViT de parches (visión), Conformer-lite (audio), modelo del mundo DreamerV3 (latentes categóricos, symlog, two-hot), Global Workspace estilo GWT, planificador MPPI |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no consta que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible |
+| Formato de pesos | No disponible (el repositorio contiene código Python, no pesos preentrenados) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. La unica referencia tecnica indirecta son menciones a Transformers, PyTorch y JAX en los agradecimientos, que no constituyen una descripcion de la arquitectura empleada.
+El motor `agi_one_v3_8.py` se organiza en 20 secciones numeradas e integra percepción multimodal (encoder de visión tipo ViT, encoder de audio Conformer-lite, propiocepción y series temporales fusionados mediante atención cross-modal), un transformer causal de lenguaje con RoPE, memoria de trabajo y episódica conectadas a un Global Workspace, un modelo del mundo DreamerV3 (codificación symlog, recompensa two-hot, free-bits KL y latentes categóricos con straight-through estimation) y un planificador MPPI que sustituye a un planificador CEM anterior. Sobre esa base añade metacognición (carga cognitiva e incertidumbre epistémica) con un controlador de cómputo CSOC que adapta la profundidad del modelo, y una capa ejecutiva Psyche (Id→Goal, Ego→Plan, Superego→Safety).
 
-Tampoco constan datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. No se dispone de informacion sobre el pipeline de inferencia ni sobre si el repositorio contiene pesos entrenados o unicamente material declarativo.
+El entrenamiento se articula en tres fases con `CurriculumScheduler`: foundation (los sustitutos de física y matemáticas y el modelo del mundo se entrenan por separado y se congelan), alignment (se congela el backbone de física y se entrena un puente lenguaje↔física con InfoNCE, pérdida contrastiva simétrica estilo CLIP/SimCLR) y cognitive (se desbloquean el actor-crítico PPO, con surrogate recortado, GAE(λ) y bonus de entropía, y la capa Psyche). Durante la fase 3, `PCGradOptimizer` proyecta los gradientes en conflicto (donde el producto escalar es negativo) sobre el complemento ortogonal de cada uno, siguiendo Yu et al. 2020. Cada grupo de dominios dispone de su propio optimizador y tasa de aprendizaje: 1e-6 y 5e-7 para física y matemáticas, 1e-5 para lenguaje y 1e-4 a 3e-4 para modelo del mundo, cabezas de política y capa Psyche. El `EcosystemOrchestrator` expone adaptadores con contrato `.encode()` y un hook opcional `quality_fn` que permite a la capa Psyche Plus condicionar sus decisiones sobre la calidad real de simulación reportada por `quality_report()`. La versión 3.8 incorpora un Triadic Coherence Analyzer cuya descripción queda truncada en la model card.
 
 ## Capacidades
 
-No se han documentado capacidades tecnicas verificables en la informacion disponible. Los unicos elementos que podrian interpretarse como declaraciones de capacidades son:
-
-- Menciones genericas a herramientas de IA generativa (Gemini, Claude, GPT) en la model card, sin especificar si el modelo las integra o las utiliza como referencia.
-- Referencias a frameworks de aprendizaje profundo (Transformers, PyTorch, JAX), que no acreditan capacidades concretas.
-- No consta soporte de tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingues, vision, audio ni modo de razonamiento con etiquetas think.
+- Generación de lenguaje mediante transformer causal con RoPE.
+- Percepción multimodal: visión por parches (ViT), audio (Conformer-lite) y series temporales.
+- Modelado del mundo y planificación a largo plazo mediante DreamerV3 y planificador MPPI.
+- Memoria de trabajo y episódica con cuello de botella atencional tipo Global Workspace.
+- Metacognición y adaptación dinámica de cómputo mediante control CSOC.
+- Capa de seguridad y razonamiento Psyche (Id/Ego/Superego) y módulo Psyche Plus con evolución de axiomas especulativos y conjeturación multi-LLM opcional.
+- Orquestación de modelos sustitutos científicos externos (plegamiento de proteínas, evolución tumoral, psiquiatría computacional, turbulencia, física de partículas y conjeturas matemáticas) mediante adaptadores con contrato uniforme.
+- No consta soporte declarado de tool calling, function calling, agentes multi-paso en sentido convencional ni capacidades multilingües.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin informacion sobre arquitectura, tamano, contexto, capacidades o rendimiento. Cualquier escenario de aplicacion (atencion al cliente, generacion de codigo, analisis documental, agentes, etc.) seria especulativo y no estaria respaldado por datos del repositorio.
-
-Se recomienda al interesado solicitar al autor la model card tecnica completa, los pesos y resultados de evaluacion antes de considerar cualquier aplicacion practica.
+- Investigación de entrenamiento multi-tarea sin interferencia de gradientes: el repositorio sirve como implementación de referencia de entrenamiento curricular en tres fases combinado con PCGrad e InfoNCE, utilizable como base para estudios de transferencia negativa entre dominios.
+- Prototipado de agentes con modelo del mundo: la combinación DreamerV3 más MPPI permite diseñar bucle de planificación sobre latentes en tareas de control y robótica simulada.
+- Orquestación de pipelines científicos: el `EcosystemOrchestrator` con adaptadores `.encode()` y hooks `quality_fn` sirve para agregar salidas de distintos simuladores y condicionar una capa de decisión sobre la calidad real de cada simulación.
+- Experimentación en seguridad y alineamiento: la capa Psyche y Psyche Plus ofrecen un mecanismo de conjeturación de axiomas y filtrado de seguridad auditable, útil para estudiar dinámicas de auto-evolución.
+- Arquitectura de referencia para investigaciones sobre Global Workspace y cómputo adaptativo: el controlador CSOC ajusta la profundidad del modelo según la carga cognitiva, un patrón aplicable a sistemas con presupuesto de cómputo variable.
+- Docencia e investigación académica sobre arquitecturas AGI híbridas: al ser código MIT con licencia abierta, permite inspección de detalles como el alineamiento contrastivo cross-modal y las pérdidas compuestas con ponderación de incertidumbre de Kendall.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones comparativas.
 
 ## Requisitos de hardware
 
-No es posible estimar requisitos de hardware sin conocer el numero de parametros, la arquitectura y el formato de pesos. Los datos disponibles no permiten determinar:
-
-- VRAM estimada para inferencia en ninguna cuantizacion.
-- GPUs recomendadas (A100, H100, RTX 4090 u otras).
-- Si el modelo cabe en GPU de consumo.
-- Opciones de despliegue compatibles (vLLM, llama.cpp, Ollama, TGI, etc.).
-- Latencia ni throughput estimados.
+- VRAM estimada: no disponible, ya que no se publican parámetros totales ni pesos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no determinable sin datos de tamaño del modelo.
+- Despliegue: el repositorio contiene código PyTorch, no formatos de inferencia optimizada; no consta soporte documentado de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La ausencia de especificaciones tecnicas impide identificar modelos comparables de la misma categoria, tamano o tarea.
+No disponible. No se identifican modelos comparables porque el proyecto no publica pesos, tamaño ni métricas evaluables frente a alternativas equivalentes.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de especificaciones tecnicas: no constan arquitectura, parametros, contexto, idiomas ni formato de pesos.
-- Model card de caracter declarativo: contiene agradecimientos y referencias politicas y religiosas, pero no descripcion tecnica del modelo.
-- Sin resultados de evaluacion publicados: no hay benchmarks ni evidencia de rendimiento.
-- Sin datos de entrenamiento: se desconoce el corpus, el proceso de alineacion y los posibles sesgos.
-- Riesgo elevado de alucinacion y de comportamiento impredecible en produccion al no existir documentacion tecnica.
-- Licencia MIT: permite uso comercial y modificacion, pero la ausencia de documentacion tecnica traslada todo el riesgo al usuario.
-- Actividad muy baja en el repositorio (0 descargas, 1 like): no hay evidencia de comunidad ni de mantenimiento.
-- Se recomienda no desplegar el modelo en entornos de produccion sin obtener del autor la documentacion tecnica completa y los pesos verificables.
+- Ausencia de pesos: el repositorio documenta código y no artefactos de modelo entrenado, por lo que no puede desplegarse directamente como modelo de inferencia.
+- Cero descargas y un solo like: no hay evidencia pública de validación externa, réplica de resultados ni uso en producción.
+- Datos técnicos esenciales no disponibles: parámetros totales, longitud de contexto, idiomas, cuantizaciones y benchmarks no aparecen en la model card.
+- Riesgo de alucinación: inherente a cualquier sistema generativo basado en transformers; no se documentan mecanismos de mitigación evaluados.
+- Sesgos: no se describen análisis de sesgo ni datos de entrenamiento (composición, número de tokens o uso de RLHF/DPO), lo que impide evaluar riesgo de sesgo.
+- Restricciones de licencia: la licencia MIT permite uso comercial con atribución y cláusula de exención de garantías; conviene verificar la atribución requerida al autor y a los asistentes de IA acreditados en la documentación del proyecto.
+- Madurez del proyecto: la documentación menciona versión 3.8, cambios frecuentes entre versiones, módulos externos del "ONE Ecosystem" y contenido truncado en la model card; no existe historial público de pruebas ni informes de reproducibilidad.
+- Dependencias externas: los adaptadores de dominios científicos apuntan a módulos mantenidos fuera de este repositorio, cuya disponibilidad y contratos no están garantizados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/PAIANDYOONALIMSUWAN/AGI-ONE
-- DOI asociado: 10.57967/hf/11678
+- Hugging Face: https://huggingface.co/PAIANDYOONALIMSUWAN/AGI-ONE
+- GitHub del autor: https://github.com/yoonalimsuwan
+- ORCID del autor: https://orcid.org/0009-0008-2374-0788
+- DOI del repositorio: https://doi.org/10.57967/hf/12802

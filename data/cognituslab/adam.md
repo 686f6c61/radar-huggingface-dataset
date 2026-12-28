@@ -1,88 +1,88 @@
 # CognitusLab/Adam
 
 ## Resumen
+Adam es un modelo multimodal de tipo image-text-to-text desarrollado por CognitusLab, publicado bajo el identificador CognitusLab/Adam y construido sobre el modelo base CognitusLab/Chiike. Su ficha declara una arquitectura MoE con mecanismos propietarios de atencion y control (attention-equals-memory, rcr-superposition, obi-runge-rk4, cognitive-gates), cuantizacion int4 y soporte para diez idiomas, lo que lo situa en la categoria de modelos multimodales abiertos orientados a razonamiento imagen-texto.
 
-Adam es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por CognitusLab y publicado en Hugging Face bajo el identificador `CognitusLab/Adam`. Se presenta como un modelo base afinado a partir de `CognitusLab/Chiike`, con arquitectura MoE (mezcla de expertos) y un conjunto de innovaciones propietarias etiquetadas como `axim-turbo`, `attention-equals-memory`, `rcr-superposition`, `obi-runge-rk4` y `cognitive-gates`. El repositorio ocupa 8,0 GB y la librería declarada es `axim-os`, lo que indica que requiere código personalizado (`custom_code`) para su carga.
+El modelo se distribuye con licencia Apache 2.0, aunque el acceso al repositorio esta restringido y requiere aceptar condiciones en Hugging Face. El repositorio ocupa 8.0 GB y la libreria de carga es axim-os, con codigo personalizado (custom_code), lo que implica que no es directamente compatible con stacks estandar como transformers sin adaptadores.
 
-El modelo cubre diez idiomas (ingles, frances, espanol, aleman, chino, japones, coreano, arabe, hindi y portugues) y esta publicado bajo licencia Apache 2.0, aunque el acceso esta restringido (gated) y exige aceptar condiciones en Hugging Face. Su relevancia actual es limitada: no registra descargas ni likes, los resultados de benchmarks declarados son moderados y no verificados, y la documentacion tecnica disponible es escasa, por lo que debe evaluarse con cautela antes de cualquier uso en produccion.
+Su relevancia actual es limitada pero identificable: es un lanzamiento muy reciente (diciembre de 2026) con muy poca traccion (5 descargas, 0 likes) y resultados de benchmarks declarados por el autor, no verificados. Resulta relevante para evaluar propuestas experimentales de arquitecturas MoE multimodales con cuantizacion int4 agresiva y mecanismos de atencion alternativos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos) con innovaciones propietarias (`attention-equals-memory`, `rcr-superposition`, `obi-runge-rk4`, `cognitive-gates`) |
+| Arquitectura | MoE multimodal con mecanismos propietarios (attention-equals-memory, rcr-superposition, obi-runge-rk4, cognitive-gates) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 (segun tags del repositorio) |
+| Tipos de cuantizacion | int4 |
 | Idiomas soportados | en, fr, es, de, zh, ja, ko, ar, hi, pt |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (libreria `axim-os`, requiere `custom_code`) |
+| Formato de pesos | no disponible (repositorio de 8.0 GB, libreria axim-os con custom_code) |
 
 ## Arquitectura y entrenamiento
+La informacion disponible indica que Adam emplea una arquitectura MoE (mixture of experts) multimodal con varios componentes propietarios etiquetados como attention-equals-memory, rcr-superposition, obi-runge-rk4 y cognitive-gates. El modelo deriva del modelo base CognitusLab/Chiike y esta orientado a tareas image-text-to-text, es decir, entrada conjunta de imagen y texto con generacion de texto.
 
-Adam se describe como un modelo MoE multimodal con modulos propietarios de CognitusLab. Los tags del repositorio mencionan tecnicas como `attention-equals-memory`, `rcr-superposition`, `obi-runge-rk4` (un integrador numerico Runge-Kutta de cuarto orden, probablemente aplicado a la dinamica interna del modelo) y `cognitive-gates`. No se dispone de informacion publica sobre el numero de parametros totales o activos, la composicion del dataset de entrenamiento, el volumen de tokens procesados ni si se aplicaron tecnicas de RLHF o DPO.
-
-El modelo es un fine-tuning de `CognitusLab/Chiike`, segun el campo `base_model:finetune`. No hay detalles disponibles sobre el proceso de afinado, la congelacion de capas, el uso de datos multimodales o el pipeline de alineacion. La ausencia de un paper o blog tecnico asociado impide verificar las afirmaciones arquitectonicas.
+No se dispone de datos sobre el numero de parametros totales o activos, la composicion del dataset de entrenamiento, el volumen de tokens, ni si se aplicaron tecnicas de RLHF, DPO u otro tipo de alineamiento. Tampoco hay informacion sobre innovaciones concretas de decodificacion especulativa o atencion lineal mas alla de las etiquetas declaradas en los tags del repositorio. La cuantizacion int4 aparece como opcion declarada, pero no se especifica el esquema exacto ni si los pesos publicados ya estan cuantizados.
 
 ## Capacidades
-
-- Generacion de texto e inferencia multimodal imagen-texto-a-texto (pipeline declarado `image-text-to-text`).
-- Razonamiento multimodal y textual, evaluado en MMMU-Pro, HLE, GPQA Diamond y MMLU-Pro.
-- Seguimiento de instrucciones, evaluado en IFEval.
+- Generacion de texto a partir de imagenes y texto (pipeline image-text-to-text).
+- Razonamiento multimodal, evaluado por el autor en MMMU-Pro y en la version multimodal de Humanity's Last Exam.
+- Razonamiento cientifico y de posgrado (GPQA Diamond) y razonamiento multidisciplinar (MMLU-Pro), segun los benchmarks declarados.
+- Seguimiento de instrucciones (IFEval), con metricas declaradas de instruction-strict y prompt-strict accuracy.
 - Soporte multilingue en diez idiomas: ingles, frances, espanol, aleman, chino, japones, coreano, arabe, hindi y portugues.
-- Cuantizacion int4 declarada en los tags, orientada a reducir huella de memoria.
-- No se documenta soporte explicito de tool calling, function calling, agentes o modo de razonamiento extendido (thinking mode).
+- Capacidades de vision integradas en el bucle de generacion de texto.
+- No se documenta soporte de tool calling, function calling, agentes o modos de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
-
-- Analisis de imagenes con descripcion textual: el pipeline `image-text-to-text` permite alimentar imagenes y obtener respuestas en texto; util para prototipos de accesibilidad o etiquetado asistido, aunque los resultados de MMMU-Pro (34,74 %) sugieren un rendimiento limitado en razonamiento visual complejo.
-- Clasificacion y resumen de documentos escaneados en varios idiomas: el soporte de diez idiomas permite procesar formularios o articulos en espanol, frances, aleman o arabe con un unico modelo.
-- Experimentacion academica con arquitecturas MoE propietarias: investigadores interesados en `obi-runge-rk4` o `cognitive-gates` pueden inspeccionar el codigo `axim-os` para estudiar estas tecnicas, siempre que acepten las condiciones de acceso.
-- Generacion de respuestas multilingues en entornos de bajo presupuesto: la cuantizacion int4 y el tamano de repositorio de 8,0 GB facilitan el despliegue en GPUs de gama media, aunque la falta de datos de contexto y parametros impide garantizar latencias.
-- Evaluacion comparativa de modelos multimodales pequenos: los benchmarks declarados (MMLU-Pro 39,74 %, GPQA Diamond 38,38 %) sirven como referencia para contrastar con otros modelos de la misma categoria.
-- Base para fine-tuning posterior: al estar bajo Apache 2.0 y ser un fine-tune de `Chiike`, puede servir como punto de partida para ajustes especificos en dominios concretos, siempre que se respete la naturaleza gated del acceso.
+- Analisis de documentos escaneados: el modelo puede recibir una imagen de factura o formulario y generar texto estructurado; su naturaleza image-text-to-text lo hace adecuado para pipelines de extraccion documental, siempre que se valide el rendimiento real porque los benchmarks declarados son moderados.
+- Asistencia multimodal multilingue: al cubrir diez idiomas, puede usarse en atencion al cliente con imagenes adjuntas (capturas, fotos de productos) en mercados con idiomas como arabe, hindi o coreano.
+- Apoyo a tareas educativas con contenido visual: interpretacion de diagramas, graficos o figuras cientificas y explicacion en texto, aprovechando las evaluaciones declaradas en GPQA Diamond y MMMU-Pro.
+- Prototipado de asistentes de vision en investigacion: util para experimentar con arquitecturas MoE multimodales y cuantizacion int4 en entornos academicos con acceso controlado al repositorio.
+- Clasificacion y descripcion de imagenes a escala: generacion de descripciones textuales de imagenes para indexacion o catalogacion, con la ventaja de un unico modelo para multiples idiomas.
+- Evaluacion comparativa de modelos experimentales: como referencia en estudios que comparen mecanismos de atencion propietarios frente a transformers estandar, dado que el repositorio expone etiquetas de arquitecura diferenciales.
 
 ## Benchmarks y rendimiento
+Resultados declarados por el autor en el model-index de la model card (no verificados):
 
-Resultados declarados por el autor en el `model-index` de la model card (no verificados):
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| Multimodal Reasoning | MMMU-Pro (10-Choice Multimodal), test | Accuracy | 34.74 |
+| Expert Multimodal & Text Reasoning | Humanity's Last Exam (Full Multimodal), test | Accuracy | 5.48 |
+| Graduate Science Reasoning | GPQA Diamond, train | Accuracy | 38.38 |
+| Multi-Discipline Reasoning | MMLU-Pro (10-Choice), test | Accuracy | 39.74 |
+| Instruction Following | IFEval, train | Instruction-Strict Accuracy | 50.72 |
+| Instruction Following | IFEval, train | Prompt-Strict Accuracy | 38.82 |
 
-| Benchmark | Metrica | Valor |
-|---|---|---|
-| MMMU-Pro (10-Choice Multimodal), test | Accuracy | 34,74 |
-| Humanity's Last Exam (Full Multimodal), test | Accuracy | 5,48 |
-| GPQA Diamond, train | Accuracy | 38,38 |
-| MMLU-Pro (10-Choice), test | Accuracy | 39,74 |
-| IFEval, train | Instruction-Strict Accuracy | 50,72 |
-| IFEval, train | Prompt-Strict Accuracy | 38,82 |
-
-No se han publicado resultados adicionales en la informacion disponible. Todos los valores figuran como `verified: false`.
+No se han publicado en la informacion disponible resultados comparativos frente a modelos similares ni datos de humanidad de evaluacion adicionales.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 8,0 GB y se declara cuantizacion int4, pero no se especifican parametros totales ni activos, por lo que no puede calcularse con rigor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el tamano de 8,0 GB sugiere que podria caber en GPUs con 12-16 GB de VRAM en int4, pero es una estimacion no verificada.
-- Opciones de despliegue: la libreria `axim-os` y el flag `custom_code` implican que no es compatible directamente con vLLM, llama.cpp, Ollama o TGI sin adaptaciones. No se documentan integraciones con estos motores.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 8.0 GB y se declara cuantizacion int4, pero no se especifica si los pesos publicados estan cuantizados ni el numero de parametros, por lo que no puede estimarse con rigor.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada; el uso de custom_code y la libreria axim-os impiden asumir compatibilidad directa con stacks estandar.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI. La carga requiere la libreria axim-os y codigo personalizado.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Las alternativas mas cercanas por categoria (modelos multimodales abiertos con licencia permisiva) no aparecen referenciadas en la ficha, y los datos de parametros y contexto de Adam no estan disponibles, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa con alternativas de la misma categoria. El modelo declara arquitectura MoE multimodal y cuantizacion int4, pero al no publicarse numero de parametros, contexto ni resultados verificados, cualquier comparacion con modelos como Qwen2-VL, InternVL o LLaVA seria especulativa. Se indica "no disponible".
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CognitusLab/Adam | no disponible | no disponible | Apache 2.0 | Restringida (gated) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
-- Resultados de benchmarks no verificados (`verified: false`) y con valores bajos en tareas de razonamiento avanzado (HLE 5,48 %, MMMU-Pro 34,74 %).
-- Ausencia de documentacion tecnica publica: no hay paper, blog ni model card detallada sobre entrenamiento, datos o arquitectura.
-- Dependencia de codigo personalizado (`axim-os`, `custom_code`), lo que limita la portabilidad y el soporte en motores de inferencia estandar.
-- Riesgo de alucinacion no cuantificado; sin datos de alineacion (RLHF/DPO) no puede evaluarse la robustez frente a prompts adversarios.
-- Sesgos desconocidos: no se documenta composicion del dataset ni evaluaciones de sesgo.
-- Sin informacion sobre longitud de contexto, lo que impide planificar casos de uso con conversaciones largas o documentos extensos.
-- Licencia Apache 2.0 permite uso comercial, pero las condiciones adicionales del acceso gated deben revisarse antes de desplegar en produccion.
+- Acceso restringido: el repositorio requiere aceptar condiciones en Hugging Face, lo que anade friccion a la evaluacion y a la integracion en produccion.
+- Resultados no verificados: todos los benchmarks declarados (MMMU-Pro 34.74, HLE multimodal 5.48, GPQA Diamond 38.38, MMLU-Pro 39.74, IFEval 50.72/38.82) estan marcados como no verificados y proceden del propio autor.
+- Rendimiento moderado en razonamiento experto: la precision declarada en Humanity's Last Exam multimodal (5.48) y en MMMU-Pro (34.74) sugiere capacidades limitadas en tareas de razonamiento avanzado, con riesgo alto de alucinacion en preguntas complejas.
+- Dependencia de codigo personalizado: la libreria axim-os y el uso de custom_code implican posible falta de soporte en herramientas estandar, riesgo de mantenimiento y menor portabilidad.
+- Ausencia de datos de entrenamiento: no se documentan dataset, tokens ni proceso de alineamiento, lo que dificulta evaluar sesgos y comportamiento en dominios concretos.
+- Riesgo de alucinacion no cuantificado: no hay informacion sobre tasas de alucinacion ni evaluaciones de calibracion.
+- Licencia Apache 2.0 permite uso comercial, pero el acceso gated puede imponer condiciones adicionales que deben revisarse antes de desplegar en produccion.
+- Traccion muy baja (5 descargas, 0 likes) y fecha de creacion reciente (24 de diciembre de 2026), por lo que no existe comunidad ni validacion independiente.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/CognitusLab/Adam
 - Modelo base: https://huggingface.co/CognitusLab/Chiike
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo base (referencia de repositorio): https://huggingface.co/CognitusLab/Chiike
+- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios o demos.

@@ -5,9 +5,9 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Neural-v1.1-24B-GGUF",
   "created_at": "2026-12-27T12:25:54.000Z",
-  "updated_at": "2026-12-27T12:47:17.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-28T02:56:32.000Z",
+  "license": "mixed-lineage",
+  "license_family": "unknown",
   "pipeline_tag": null,
   "library": "transformers",
   "languages": [
@@ -27,7 +27,7 @@
     "fr",
     "base_model:NeuR0mancR/Neural-v1.1-24B",
     "base_model:adapter:NeuR0mancR/Neural-v1.1-24B",
-    "license:apache-2.0",
+    "license:other",
     "endpoints_compatible",
     "region:us",
     "conversational"
@@ -37,8 +37,8 @@
   "trending_score": 0,
   "parameters": 23572403200,
   "parameters_human": "23.57B",
-  "storage_bytes": 101115532960,
-  "storage_human": "101.1 GB",
+  "storage_bytes": 161407879200,
+  "storage_human": "161.4 GB",
   "context_length": 131072,
   "base_model": "NeuR0mancR/Neural-v1.1-24B",
   "formats": [

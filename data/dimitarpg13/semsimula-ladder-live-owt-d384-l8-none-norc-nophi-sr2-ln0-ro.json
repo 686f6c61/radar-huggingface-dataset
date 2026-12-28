@@ -5,7 +5,7 @@
   "author": "dimitarpg13",
   "url": "https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l8-none-norc-nophi-sr2-ln0-ro",
   "created_at": "2026-12-11T03:52:03.000Z",
-  "updated_at": "2026-12-22T22:54:18.000Z",
+  "updated_at": "2026-12-28T02:41:21.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -51,7 +51,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 289,
+  "downloads_30d": 290,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -76,5 +76,11 @@
       "value": 50.09
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Claude Code Plan Mode: How to Turn It On and When to Use It",
+      "url": "https://buildladder.com/blog/claude-code-plan-mode",
+      "snippet": "Dec 8, 2026 · Plan mode makes Claude Code research a change and write a plan without editing your source files. In the terminal, …"
+    }
+  ]
 }

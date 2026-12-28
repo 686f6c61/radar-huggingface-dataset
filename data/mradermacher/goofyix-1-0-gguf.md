@@ -2,89 +2,85 @@
 
 ## Resumen
 
-Goofyix-1.0 es un modelo de lenguaje conversacional afinado mediante LoRA sobre una base de la familia Qwen 3.5, desarrollado por Convergent-ch. La versión aquí documentada es la cuantización GGUF estática publicada por mradermacher, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El modelo cuenta con 752.393.024 parámetros totales (aproximadamente 0,75 mil millones), lo que lo sitúa en la categoría de modelos pequeños orientados a despliegue en el borde o en entornos con recursos limitados.
+Goofyix-1.0-GGUF es la version cuantizada en formato GGUF del modelo Goofyix-1.0, desarrollado por Convergent-ch y distribuida por el cuantizador mradermacher. Se trata de un modelo pequeno orientado a inferencia local, con etiquetas que lo vinculan a la familia Qwen 3.5 y a un ajuste fino mediante LoRA sobre el modelo base Convergent-ch/Goofyix-1.0. La model card lo describe como un "small language model" de caracter conversacional y tono humoristico ("fun", "goofy"), pensado para ejecutarse en equipos de consumo.
 
-La model card original es extremadamente escasa: se limita a indicar la relación con el modelo base, el idioma (inglés), la licencia Apache 2.0 y las etiquetas que lo describen como un fine-tune "divertido" (fun, goofyix). No se documentan detalles de arquitectura, datos de entrenamiento, longitud de contexto ni metodología de alineación. Esta falta de información es una limitación importante a la hora de evaluar el modelo para uso en producción.
+El repositorio ofrece cuantizaciones estaticas en un rango que va desde 0,5 GB (Q2_K y Q3_K_S) hasta 1,6 GB (f16), lo que permite desplegar el modelo en maquinas con pocos recursos mediante llama.cpp u Ollama. Aunque la ficha del modelo base indica un ajuste fino tipo LoRA, no se detallan en la informacion disponible parametros totales, longitud de contexto ni datos de entrenamiento.
 
-La relevancia de esta ficha radica en que ofrece una evaluación honesta de lo que se puede y no se puede afirmar sobre el modelo a partir de la información disponible: un fine-tune pequeño, en inglés, con licencia permisiva y cuantizaciones listas para usar, pero sin benchmarks ni documentación técnica que respalden afirmaciones de rendimiento.
+Su relevancia actual radica en la disponibilidad de cuantizaciones listas para usar bajo licencia Apache 2.0, con soporte para endpoints compatibles y un enfoque practico de ejecucion local. Sin embargo, la ausencia de datos tecnicos verificados y de resultados de benchmarks limita cualquier evaluacion rigurosa de su calidad frente a alternativas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen 3.5, según etiquetas; detalles no disponibles) |
-| Parámetros totales | 752.393.024 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | No disponible (etiquetado con qwen3.5 y fine-tune LoRA) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base se distribuye en formato transformers/safetensors |
+| Formato de pesos | GGUF (cuantizaciones estaticas) y repositorio en transformers |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de la etiqueta `qwen3.5`, que sugiere que el modelo base pertenece a la familia Qwen 3.5 de Alibaba. Con 752 millones de parámetros, se trata presumiblemente de un transformer decoder-only de escala pequeña, pero no se confirma el número de capas, dimensión oculta, cabezas de atención ni si emplea innovaciones como atención lineal o decodificación especulativa.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo. Las etiquetas de la model card mencionan "qwen3.5", "fine-tune" y "lora", lo que sugiere que Goofyix-1.0 deriva de un modelo de la familia Qwen 3.5 y ha recibido un ajuste fino mediante LoRA sobre el modelo base Convergent-ch/Goofyix-1.0. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-El proceso de entrenamiento documentado se limita a indicar que es un fine-tune mediante LoRA sobre Convergent-ch/Goofyix-1.0. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documenta el propósito concreto del ajuste fino más allá de las etiquetas "fun" y "conversational". Cualquier afirmación sobre calidad de alineación o datos de entrenamiento sería especulativa.
+El repositorio consiste en cuantizaciones estaticas generadas por mradermacher a partir del modelo original, sin cuantizaciones ponderadas con imatrix (segun indica la propia model card). Tampoco se documenta ninguna innovacion tecnica especifica como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según la etiqueta `conversational` y el pipeline declarado.
-- Ajuste fino orientado a un tono "divertido" o desenfadado (etiquetas `fun`, `goofyix`), aunque no se documenta en qué consiste exactamente ese comportamiento.
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto en ingles con enfoque conversacional.
+- Tono humoristico y desenfadado ("fun", "goofy"), segun la descripcion del autor.
+- Orientado a ejecucion local mediante llama.cpp u Ollama.
+- Soporte de endpoints compatibles segun las etiquetas del repositorio.
+- No consta soporte de tool calling o function calling.
+- No consta soporte de vision, audio ni razonamiento multi-paso verificado.
+- Capacidades multilingues: solo ingles.
+- No consta modo de razonamiento (thinking) ni etiquetas think.
 
 ## Casos de uso
 
-- Prototipado rápido de chatbots conversacionales en inglés: al ser un modelo de 0,75 mil millones de parámetros con cuantizaciones de 0,5 a 0,9 GB, se puede desplegar en portátiles y estaciones de trabajo modestas para validar flujos conversacionales antes de escalar a modelos mayores.
-- Experimentación con fine-tunes de la familia Qwen 3.5: sirve como caso de estudio de cómo un LoRA sobre una base pequeña se comporta en tareas conversacionales, útil para investigadores que comparan metodologías de ajuste.
-- Generación de texto creativo y de tono desenfadado: las etiquetas sugieren un uso lúdico; puede emplearse para generar diálogos informales, contenido de entretenimiento o textos con un registro coloquial, siempre con revisión humana.
-- Despliegue en entornos con recursos muy limitados: con cuantización Q4_K_M (0,6 GB) cabe en GPUs de gama baja o incluso en CPU, lo que permite integrarlo en aplicaciones de escritorio o dispositivos edge.
-- Educación y demostraciones de cuantización GGUF: el repositorio incluye doce variantes de cuantización, lo que lo convierte en un ejemplo práctico para enseñar el impacto del nivel de cuantización en tamaño y calidad.
-- Pruebas de integración con llama.cpp y Ollama: al estar en formato GGUF, puede usarse para validar pipelines de inferencia local antes de migrar a modelos de mayor tamaño con la misma herramienta.
+- Chatbot conversacional local: el modelo puede ejecutarse en un portatil o equipo de escritorio mediante Ollama para mantener conversaciones informales en ingles, aprovechando su tamano reducido (0,5-0,9 GB en cuantizaciones habituales).
+- Prototipado rapido de aplicaciones de IA generativa: su licencia Apache 2.0 y su formato GGUF permiten integrarlo en pruebas de concepto sin infraestructura de GPU dedicada.
+- Generacion de texto con tono humoristico: util para aplicaciones de entretenimiento, generacion de respuestas desenfadadas o bots con personalidad marcada.
+- Inferencia en entornos con recursos limitados: las cuantizaciones Q2_K y Q3_K_S (0,5 GB) permiten desplegar el modelo en dispositivos con poca RAM o VRAM.
+- Educacion y experimentacion con fine-tuning LoRA: al estar basado en un ajuste LoRA y proceder de la familia Qwen 3.5, sirve como ejemplo practico para estudiar el ciclo completo de cuantizacion y despliegue local.
+- Integracion en pipelines de llama.cpp: al ofrecer una matriz amplia de cuantizaciones, permite seleccionar el equilibrio calidad/tamano segun el hardware disponible en produccion o pruebas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,5 GB (Q2_K) y 1,6 GB (f16) solo para los pesos; hay que añadir el espacio para el contexto KV, que dependerá de la longitud de contexto no documentada.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar las cuantizaciones más pequeñas; una RTX 3060, RTX 4060 o superior ofrece margen holgado para contexto amplio.
-- ¿Cabe en GPU de consumo? Sí, en prácticamente todas las GPU de consumo modernas, e incluso en iGPU y CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con transformers, vLLM o TGI.
-- Latencia y throughput: no disponibles; al ser un modelo de 0,75 mil millones de parámetros, se espera una latencia baja en hardware moderno, pero no hay mediciones publicadas.
+- VRAM/RAM estimada segun cuantizacion: aproximadamente 0,5 GB para Q2_K y Q3_K_S, 0,6 GB para Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS y Q4_K_M, 0,7 GB para Q5_K_S, Q5_K_M y Q6_K, 0,9 GB para Q8_0 y 1,6 GB para f16 (datos de la model card).
+- GPU recomendadas: no disponibles; el tamano reducido permite ejecucion en CPU, aunque no se especifican GPU objetivo.
+- Cabe en GPU de consumo: si, dado el tamano de las cuantizaciones (inferior a 2 GB incluso en f16), cabe en cualquier GPU consumer moderna.
+- Opciones de despliegue: llama.cpp, Ollama, transformers (repositorio original), y endpoints compatibles segun las etiquetas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Goofyix-1.0 (esta ficha) | 752 M | no disponible | Apache 2.0 | GGUF, safetensors | Fine-tune conversacional en inglés |
-| Qwen 2.5 0.5B | ~494 M | 32 K (según versión) | Apache 2.0 | safetensors, GGUF | Base generalista multilingüe de referencia en su escala |
-| SmolLM2 360M | 360 M | 8 K (según versión) | Apache 2.0 | safetensors, GGUF | Modelo pequeño de Hugging Face optimizado para eficiencia |
-| TinyLlama 1.1B | 1,1 B | 2 K (según versión) | Apache 2.0 | safetensors, GGUF | Modelo pequeño entrenado con 3 billones de tokens |
-
-La comparación es aproximada: no hay benchmarks publicados de Goofyix-1.0 que permitan contrastar rendimiento real frente a estas alternativas. La ventaja principal del modelo es su licencia permisiva y la disponibilidad de cuantizaciones GGUF; su desventaja es la ausencia de documentación técnica y de datos de evaluación.
+No disponible: la informacion proporcionada no incluye modelos comparables de la misma categoria con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de calidad en tareas estándar (MMLU, HumanEval, GSM8K), lo que impide recomendar el modelo para producción sin evaluación propia.
-- Documentación mínima: la model card no detalla arquitectura, contexto, datos de entrenamiento ni metodología de alineación; esto dificulta la reproducibilidad y la auditoría.
-- Riesgo de alucinación: al ser un modelo pequeño y sin datos de evaluación, la probabilidad de generar información incorrecta es alta, especialmente en dominios factuales.
-- Idioma limitado al inglés: no se declara soporte de castellano ni de otros idiomas, por lo que su uso en aplicaciones en español no está respaldado.
-- Sesgos desconocidos: al no documentarse la composición del dataset de ajuste fino, no se pueden identificar sesgos específicos; se debe asumir el riesgo habitual de los modelos entrenados con datos web.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene verificar las obligaciones de atribución y las condiciones del modelo base Convergent-ch/Goofyix-1.0, cuya licencia no se detalla explícitamente en la información disponible.
-- Contexto desconocido: la longitud de contexto no está documentada, lo que impide planificar aplicaciones que requieran ventanas largas.
-- Modelo con cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validación externa.
+- Solo soporta ingles; no consta capacidad multilingue.
+- No se han publicado benchmarks, por lo que su calidad real frente a alternativas no puede verificarse.
+- La model card no detalla parametros, contexto, datos de entrenamiento ni sesgos conocidos.
+- Al tratarse de un modelo con tono humoristico, puede no ser adecuado para aplicaciones que requieran respuestas formales o precisas.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; debe asumirse riesgo estandar de los modelos pequenos.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar notablemente la calidad; la propia model card marca Q3_K_M como "lower quality".
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base Qwen subyacente, no detalladas en la informacion disponible.
+- No se ofrecen cuantizaciones ponderadas con imatrix segun la model card.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/mradermacher/Goofyix-1.0-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/Convergent-ch/Goofyix-1.0
-- Página de resumen del cuantizador: https://hf.tst.eu/model#Goofyix-1.0-GGUF
-- README de referencia de TheBloke sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Guía de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Página de solicitudes de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests
-- Sitio de nethype GmbH: https://www.nethype.de/
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Goofyix-1.0-GGUF
+- Modelo base: https://huggingface.co/Convergent-ch/Goofyix-1.0
+- Pagina de descarga del cuantizador: https://hf.tst.eu/model#Goofyix-1.0-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Empresa del cuantizador: https://www.nethype.de/

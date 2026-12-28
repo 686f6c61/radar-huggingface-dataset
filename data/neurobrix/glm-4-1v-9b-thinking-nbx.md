@@ -2,83 +2,86 @@
 
 ## Resumen
 
-Neurobrix/GLM-4.1V-9B-Thinking-nbx es una distribucion empaquetada del modelo vision-lenguaje GLM-4.1V-9B-Thinking de Z.ai (zai-org), adaptada por Neurobrix para ejecucion local con su propia libreria `neurobrix` y kernels Triton. El modelo original es un VLM de aproximadamente 9.000 millones de parametros orientado a tareas de razonamiento multimodal (image-text-to-text), con un modo de razonamiento explicito que la model card original describe mediante etiquetas think.
+Neurobrix/GLM-4.1V-9B-Thinking-nbx es una adaptacion del modelo multimodal GLM-4.1V-9B-Thinking de zai-org (Z.ai / Zhipu AI), empaquetada y optimizada por Neurobrix para inferencia local sobre Triton. El modelo original es un VLM (vision-language model) de 9.000 millones de parametros con modo de razonamiento extendido ("thinking"), pensado para tareas image-text-to-text: entender imagenes, responder preguntas sobre ellas, extraer informacion de graficos o capturas y razonar de forma encadenada antes de contestar.
 
-Este empaquetado no cambia el modelo base: es un finetune/derivado de `zai-org/GLM-4.1V-9B-Thinking` redistribuido bajo licencia MIT, con el foco puesto en la portabilidad del despliegue local (backend Triton, pipeline image-text-to-text). Es relevante para desarrolladores que quieran evaluar un VLM de ~9B con decodificacion de razonamiento sin depender de infraestructura gestionada, aunque el acceso al repositorio esta restringido y requiere aceptar condiciones en Hugging Face.
+Esta variante -nbx no cambia la arquitectura ni los pesos de base; aporta un formato de distribucion (libreria `neurobrix`, tag `nbx`) orientado a ejecutar el modelo en hardware local mediante kernels Triton, reduciendo la dependencia de stacks propietarios. El repositorio ocupa 20,6 GB y mantiene la licencia MIT del modelo base, lo que facilita su uso comercial y su integracion en productos.
 
-El repositorio ocupa 82,5 GB, lo que sugiere multiples formatos o precisiones de pesos almacenadas conjuntamente; el detalle de cuantizaciones concretas no esta publicado en la informacion disponible.
+Su relevancia actual es doble: por un lado, GLM-4.1V-9B-Thinking es uno de los VLMs de tamano medio con razonamiento explicito mejor valorados en su franja; por otro, esta version de Neurobrix facilita desplegarlo en maquinas propias sin servicios en la nube. El acceso es restringido (gated): hay que aceptar las condiciones en Hugging Face antes de descargar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer vision-lenguaje (VLM), arquitectura exacta no disponible en la informacion proporcionada |
-| Parametros totales | ~9.000 millones (segun la denominacion 9B del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (VLM) con modo de razonamiento; detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 9B (segun nombre del modelo; desglose no disponible) |
+| Parametros activos | no aplica / no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repo de 82,5 GB sugiere varias precisiones, sin detalle publicado) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (libreria neurobrix; pesos en formato especifico del backend, no confirmado) |
+| Formato de pesos | no disponible (repo de 20,6 GB, libreria `neurobrix`; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado en la informacion disponible detalles sobre la arquitectura interna (tipo de encoder visual, configuracion de capas, atencion) ni sobre el proceso de entrenamiento del modelo base: numero de tokens, composicion del dataset, uso de RLHF, DPO o RL de razonamiento. La unica informacion tecnica confirmada es que se trata de un modelo de la familia GLM-4.1V en su variante "Thinking", con pipeline `image-text-to-text` y un modo de razonamiento que emplea etiquetas think.
+El modelo base, zai-org/GLM-4.1V-9B-Thinking, es un modelo de lenguaje multimodal que combina un backbone tipo transformer con un codificador visual y un modo de razonamiento que emite etiquetas think antes de la respuesta final. La informacion proporcionada no detalla la composicion exacta del codificador de vision, el numero de capas ni la estrategia de fusion de tokens visuales, por lo que estos puntos quedan como no disponibles.
 
-El empaquetado de Neurobrix introduce como innovacion de despliegue el uso de kernels Triton y la libreria `neurobrix` para inferencia local, lo que apunta a un objetivo de portabilidad y rendimiento en GPU sin necesidad de un stack de servido gestionado. No hay datos publicados sobre el impacto de este empaquetado en precision, latencia o consumo de memoria frente al modelo original.
+Respecto al entrenamiento, no se dispone de datos sobre volumen de tokens, composicion del dataset ni si se aplicaron fases de RLHF, DPO o aprendizaje por refuerzo con verificacion. La variante -nbx de Neurobrix es, segun los metadatos, un finetune/empaquetado sobre el modelo base (`base_model:finetune:zai-org/GLM-4.1V-9B-Thinking`), orientado a la ejecucion local con Triton; no se documentan cambios en los hiperparametros de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal a partir de imagenes y texto (pipeline image-text-to-text).
-- Modo de razonamiento explicito (etiquetas think en la denominacion del modelo base).
-- Comprension de imagenes: descripcion, respuesta a preguntas visuales y extraccion de informacion a partir de entradas visuales.
+- Generacion de texto y razonamiento multimodal: recibe imagenes junto con texto (pipeline image-text-to-text) y produce respuestas textuales.
+- Modo de razonamiento extendido: el modelo base emite trazas internas marcadas con etiquetas think antes de la respuesta, utiles en tareas de razonamiento visual y matematico.
+- Comprension de imagenes: descripcion, VQA (visual question answering), lectura de graficos, diagramas y capturas de pantalla (segun la categoria del modelo; detalles finos no disponibles).
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (audio, video, thinking mode verificado): solo se confirma el modo de razonamiento por denominacion; el resto no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita; el modo thinking y el razonamiento encadenado lo hacen plausible, pero no hay confirmacion en la ficha.
+- Capacidades multilingues: no disponibles (campo de idiomas vacio).
+- Capacidad especial: inferencia local acelerada con kernels Triton mediante la libreria `neurobrix`.
 
 ## Casos de uso
 
-- Atencion al cliente con soporte visual: el modelo puede gestionar conversaciones en las que el usuario adjunta capturas o fotos (por ejemplo, un error en pantalla) y el modelo razona sobre la imagen antes de responder, integrado en un backend propio con Triton.
-- Extraccion estructurada de documentos escaneados: recibir facturas, albaranes o formularios fotografiados y devolver campos estructurados, aprovechando el modo de razonamiento para validar la coherencia de los datos.
-- Evaluacion automatica de imagenes en pipelines de control de calidad: comparar imagenes de producto contra criterios textuales y generar informes de incidencias dentro de un flujo local sin salida a terceros.
-- Asistentes de accesibilidad: describir graficos, diagramas o imagenes a usuarios con discapacidad visual, con respuestas razonadas y contextualizadas en la conversacion.
-- Analisis de capturas en herramientas de desarrollo: diagnosticar errores a partir de imagenes de interfaz o de terminales, combinando OCR implicito con razonamiento sobre la causa probable.
-- Prototipado e investigacion en entornos aislados: al ejecutarse en local con la libreria neurobrix, permite experimentar con un VLM de ~9B en entornos con requisitos de privacidad o sin conectividad externa.
+- Atencion al cliente con soporte visual: el modelo puede recibir capturas de pantalla o fotos enviadas por usuarios y responder preguntas sobre ellas; el modo thinking ayuda en consultas que requieren varios pasos de razonamiento (por ejemplo, diagnosticar un error mostrado en una captura).
+- Extraccion de informacion de documentos e imagenes: extraer datos estructurados de facturas, formularios o tickets fotografiados y devolverlos en texto o JSON para pipelines internos.
+- Accesibilidad: generar descripciones textuales de imagenes para personas con discapacidad visual, aprovechando la calidad de descripcion del VLM.
+- Analisis de graficos y dashboards: interpretar graficos de barras, lineas o tablas en imagenes y resumir tendencias, adecuado para informes internos donde no hay acceso directo a los datos fuente.
+- Revision de calidad en fabricacion o retail: clasificar y describir imagenes de producto o de linea de produccion para detectar defectos visibles a partir de instrucciones en lenguaje natural.
+- Asistente de desarrollo en local: dado que la variante -nbx esta pensada para inferencia local con Triton, se puede integrar en un IDE o CLI interno para explicar capturas de errores o diagramas de arquitectura sin enviar datos a la nube.
+- Educacion y tutoria: resolver problemas de matematicas o ciencias a partir de fotos de enunciados, con la traza de razonamiento disponible para explicar el proceso paso a paso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio de Neurobrix no incluye metricas de MMLU, HumanEval, GSM8K, benchmarks multimodales ni comparativas con el modelo base; tampoco se han encontrado en la busqueda web datos de latencia o throughput de este empaquetado.
+No se han publicado resultados de benchmarks en la informacion disponible. La ficha de Hugging Face de esta variante no incluye tablas de MMLU, HumanEval, GSM8K ni benchmarks multimodales como MMMU o DocVQA, y no se han proporcionado datos del modelo base en la informacion recibida.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada. Como referencia general para un modelo de ~9B, la inferencia en FP16 requiere del orden de 18-20 GB de VRAM solo para pesos, y en cuantizaciones de 4 bits del orden de 6-8 GB, pero estos valores no estan confirmados para este empaquetado.
-- GPU recomendadas: no disponible. El uso de Triton indica compatibilidad esperable con GPUs NVIDIA, sin lista publicada.
-- Cabe en GPU consumer: no confirmado; depende de la cuantizacion finalmente soportada por la libreria neurobrix.
-- Opciones de despliegue: libreria `neurobrix` con kernels Triton (segun los tags del repositorio). No se confirma soporte de vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa para un modelo de 9B, en precision bf16 se situaria en torno a 18-20 GB de VRAM, y con cuantizacion de 4 bits en torno a 5-6 GB; estos valores son estimaciones genericas y no provienen de la informacion proporcionada.
+- GPU recomendadas: no disponible. Por tamano, cabria esperar ejecucion comoda en A100 40/80 GB, H100 y L40S; en consumer, RTX 4090 (24 GB) o GPUs con 16+ GB en bf16, o GPUs de 8 GB con cuantizacion.
+- Compatibilidad con consumer GPU: no confirmada en la informacion disponible.
+- Opciones de despliegue: la libreria oficial listada es `neurobrix` (con soporte Triton), orientada a inferencia local. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Neurobrix/GLM-4.1V-9B-Thinking-nbx | ~9B | no disponible | MIT | Gated en Hugging Face | Empaquetado Triton/local de Neurobrix |
-| zai-org/GLM-4.1V-9B-Thinking | ~9B | no disponible | no disponible en esta ficha | Modelo base en Hugging Face | Referencia original del VLM con modo de razonamiento |
-| Otras alternativas (Qwen2.5-VL, Llama 3.2 Vision 11B) | no disponible | no disponible | no disponible | no disponible | No se han incluido datos verificados en la informacion proporcionada |
+No se han proporcionado datos de modelos comparables en la informacion disponible. Como referencia estructural, la propia familia GLM-4.1V-9B-Thinking (zai-org) actua aqui como modelo base; cualquier comparacion con otros VLMs de 7B-9B (Qwen2.5-VL, Llama-3.2-11B-Vision, InternVL) requeriria datos de benchmarks que no estan en la ficha.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Neurobrix/GLM-4.1V-9B-Thinking-nbx | 9B (segun nombre) | no disponible | MIT | Gated en HF |
+| zai-org/GLM-4.1V-9B-Thinking (base) | 9B | no disponible | MIT (segun esta ficha) | HF (modelo original) |
+| Otros VLMs comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y exige aceptar condiciones en Hugging Face antes de descargarlo.
-- Trazabilidad limitada: no hay datos publicados sobre el proceso de empaquetado, cambios respecto al modelo base, ni validacion de calidad tras el finetune/empaquetado.
-- Riesgo de alucinacion: como cualquier VLM de ~9B, puede inventar contenido en imagenes ambiguas o de baja resolucion; no se han publicado tasas de error.
-- Idiomas: no se especifica que idiomas soporta; no se debe asumir cobertura multilingue completa.
-- Licencia MIT: permisiva para uso comercial, pero conviene verificar las condiciones del modelo base `zai-org/GLM-4.1V-9B-Thinking`, cuya licencia no se detalla en la informacion disponible.
-- Sin benchmarks: no es posible justificar seleccion en produccion sin evaluacion propia del modelo en el caso de uso concreto.
-- Dependencia de la libreria neurobrix: el despliegue requiere este stack especifico con Triton; la portabilidad a otros motores de inferencia no esta confirmada.
-- Tamano del repositorio (82,5 GB): el almacenamiento y la descarga son significativos frente al tamano nominal de un modelo de ~9B.
+- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo; automatizaciones de descarga deben gestionar el token y la aceptacion previa.
+- Riesgo de alucinacion: como todo VLM, puede describir contenido inexistente en imagenes o inventar cifras en graficos; el modo thinking reduce pero no elimina este riesgo, y conviene validar en dominios sensibles (medico, legal, financiero).
+- Sesgos: no se documentan evaluaciones de sesgo en la informacion proporcionada; se recomienda asumir los sesgos del modelo base y de los datos de pretraining.
+- Idiomas: la ficha no declara idiomas soportados; no hay garantia de calidad fuera de los idiomas para los que fue entrenado el base (tipicamente ingles y chino en la familia GLM).
+- Contexto: al no declararse la longitud de contexto, planificar escenarios con imagenes grandes o muchas imagenes por consulta requiere validacion empírica.
+- Licencia MIT: en principio permite uso comercial y modificaciones, pero al ser un modelo derivado conviene revisar tambien las condiciones del modelo base y de la aceptacion gated.
+- Dependencia de la libreria `neurobrix`: el formato -nbx puede no ser directamente consumible por stacks estandar (vLLM, llama.cpp); verify portabilidad antes de fijar arquitectura de produccion.
+- Datos tecnicos incompletos: no se especifican cuantizaciones, formato de pesos ni requisitos de hardware propios de esta variante.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Neurobrix/GLM-4.1V-9B-Thinking-nbx
-- Modelo base (referenciado en los tags): https://huggingface.co/zai-org/GLM-4.1V-9B-Thinking
-- No se han encontrado en la busqueda web otros enlaces (papers, blogs, repos, demos) asociados a este empaquetado.
+- Modelo en Hugging Face: https://huggingface.co/Neurobrix/GLM-4.1V-9B-Thinking-nbx
+- Modelo base: https://huggingface.co/zai-org/GLM-4.1V-9B-Thinking
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.

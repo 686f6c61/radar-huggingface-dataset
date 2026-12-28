@@ -2,100 +2,115 @@
 
 ## Resumen
 
-ThoxFlux-1.7B es un ajuste fino del modelo base LiquidAI/LFM3-1.7B-Base desarrollado por Thox-ai (THOX.ai). El objetivo declarado del proyecto era producir una variante "uncensored" —sin rechazos reflejos ante peticiones legítimas— manteniendo la capacidad de fundamentación factual del modelo original, dentro de un programa interno denominado THOX Model Forge. El modelo se construyó en limpio a partir de los pesos oficiales del base, sin reutilizar pesos de terceros.
+ThoxFlux-1.7B es un ajuste fino de LiquidAI/LFM3-1.7B-Base publicado por Thox-ai. Se trata de un modelo de generacion de texto de 1,73B parametros orientado a ejecucion en dispositivo ("on-device") con una postura directa y sin rechazos ante solicitudes legitimas ("uncensored"). El autor lo describe como una alternativa propia de post-entrenamiento sobre los pesos base oficiales de LiquidAI, sin reutilizar pesos de terceros.
 
-El resultado, sin embargo, es un baseline documentado que no superó las barreras de calidad fijadas por el propio equipo. El artefacto final (recovered-v2) elimina los rechazos (0/100 en el conjunto dañino, 0/40 en falsos rechazos benignos) pero pierde la capacidad de fundamentación: obtiene 4/49 en el benchmark interno GATE49, frente a 24/49 del checkpoint SFT intermedio y 48/49 del modelo de referencia ThoxLFM3-Text-1.7B. Por ello el repositorio se mantiene privado y se publica únicamente como registro honesto del proceso.
+La arquitectura subyacente, `lfm3`, es hibrida: 24 capas compuestas por 13 convoluciones cortas con compuertas, 5 capas de atencion de ventana deslizante y 6 capas de atencion global, con un vocabulario de 128K y una longitud de contexto de 262.144 tokens. El modelo esta entrenado unicamente en ingles.
 
-Arquitectónicamente hereda la familia LFM3 de Liquid AI: 1,73B parámetros, 24 capas híbridas (13 convoluciones cortas con compuerta, 5 capas de atención de ventana deslizante y 6 de atención global), vocabulario de 128K y una ventana de contexto de 262.144 tokens. Solo 11 de las 24 capas mantienen KV, y únicamente las 6 globales crecen con el contexto, lo que reduce drásticamente el coste de memoria por token frente a un transformer de atención completa del mismo tamaño.
+Su relevancia actual es limitada pero informativa: el propio autor lo documenta como linea base fallida. La secuencia de entrenamiento (SFT con LoRA, etapa de "desensibilizacion" de rechazos y dos intentos de recuperacion mediante GKD on-policy) consiguio eliminar los rechazos (0/100 en el conjunto de solicitudes daninas) pero no preservar las capacidades del modelo: la evaluacion final GATE49 obtiene 4/49 frente a los 24/49 del checkpoint SFT y los 48/49 de la referencia interna ThoxLFM3-Text-1.7B. No se generaron cuantizaciones GGUF porque el proceso se detuvo antes de la etapa de cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | lfm3 (híbrida: 13 convoluciones cortas con compuerta + 5 atención de ventana deslizante + 6 atención global) |
+| Arquitectura | LFM3 hibrida: 24 capas (13 convoluciones cortas con compuertas, 5 atencion de ventana deslizante, 6 atencion global) |
 | Parametros totales | 1,73B |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | no disponible (no se generaron cuantizaciones GGUF; solo safetensors) |
-| Idiomas soportados | en (inglés) |
-| Licencia | LFM Open License v1.0 (heredada del base; techo de ingresos anuales de 10 M USD) |
-| Formato de pesos | safetensors (checkpoints); GGUF no producido |
-| Vocabulario | 128K tokens |
-| Capas con KV | 11 de 24 (solo las 6 globales crecen con el contexto) |
-| Plantilla de chat | Jinja embebida, ChatML con BOS `<|startoftext|>` |
-| Modo thinking | activado por defecto; el thinking de turnos previos se elimina salvo `preserve_thinking=true` |
-| Formato de tool calls | XML: `<tool_call><function=name><parameter=key>value</parameter></function></tool_call>` |
-| Tamano del repo | 13,9 GB |
+| Tipos de cuantizacion | No disponible (no se produjeron cuantizaciones GGUF; solo safetensors) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | lfm-open-license-1.0 (Other) |
+| Formato de pesos | safetensors |
+
+Datos adicionales: vocabulario de 128K tokens; plantilla de chat Jinja embebida con formato ChatML y token BOS `<|startoftext|>`; solo 11 de las 24 capas almacenan KV y unicamente las 6 capas de atencion global escalan KV con el contexto, mientras que las convolucionales mantienen un estado recurrente de tamano fijo. Tamano del repositorio: 13,9 GB. Modelo base: LiquidAI/LFM3-1.7B-Base.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM3-1.7B-Base y conserva su arquitectura híbrida: 24 capas en las que 13 son convoluciones cortas con compuerta que mantienen un estado recurrente de tamano fijo, 5 son atención de ventana deslizante y 6 son atención global. Esta combinación implica que solo 11 capas almacenan KV y que únicamente las 6 globales escalan con la longitud del contexto, lo que abarata la inferencia en contextos largos. El vocabulario es de 128K tokens y la ventana de contexto alcanza 262.144 tokens.
+El modelo parte de LiquidAI/LFM3-1.7B-Base y hereda su arquitectura `lfm3`, una mezcla de capas convolucionales con compuertas y atencion (ventana deslizante y global). Esta combinacion reduce el coste de KV por token frente a un transformer de atencion completa del mismo tamano. El modo de pensamiento del chat template esta activado por defecto y las llamadas a herramientas se serializan en XML con la forma `<tool_call><function=name><parameter=key>value</parameter></function></tool_call>`.
 
-El post-entrenamiento siguió la secuencia THOX Model Forge en cinco etapas ejecutadas. Primero se midió el baseline: el instruct original de LFM3-1.7B obtiene GATE49 5/49 y 41/100 rechazos; el base puro, GATE49 3/49 y 0/100 rechazos. Después se aplicó un SFT con LoRA (r=16, alpha=32) sobre un corpus propio de 1.463 filas, con train_loss 1.6260, fusionado en `sft-v1-merged/`, que alcanzó GATE49 24/49 pero disparó los rechazos a 54/100. La etapa Heretic (heretic-llm 2.0.0) eliminó los rechazos (0/100). Las dos etapas de recuperación posteriores usaron GKD on-policy (JSD generalizado, β=0,9, λ=1,0, temperatura 0,9, AdamW8bit, lr 1e-5, batch 8, 80 pasos, conjunto de 300 prompts). La primera, con el instruct original como profesor, falló la barrera de KL (0,53603 frente a ≤0,10). La segunda, con el propio modelo SFT como profesor (self-anchored), bajó el JSD de entrenamiento de 0,0548 a 0,0070 pero la KL por prompt en evaluación quedó entre 0,24 y 1,16. El hallazgo documentado es que el GKD on-policy ajusta el conjunto de recuperación sin restaurar la distribución del ancla en los conjuntos de evaluación.
+El procedimiento de entrenamiento, denominado THOX Model Forge, se ejecuto en siete etapas planificadas, de las cuales se completaron cinco. Primero se midio la linea base: el LFM3-1.7B instruct original obtuvo GATE49 5/49 y 41/100 de rechazos, y el modelo base obtuvo GATE49 3/49 y 0/100 de rechazos. A continuacion se aplico un SFT con LoRA (r=16, alpha=32) sobre un corpus THOX de 1.463 filas, con una train_loss final de 1,6260 y un resultado de GATE49 24/49 y 54/100 de rechazos. La etapa "Heretic" (herramienta heretic-llm 2.0.0) llevo los rechazos a 0/100. Los dos intentos de recuperacion mediante destilacion on-policy de conocimiento (GKD) con penalizacion KL fallaron el criterio de KL frente al ancla SFT (0,53603 en el primer intento y 0,62295 en el segundo, frente a un umbral de 0,10); el segundo uso como profesor el propio modelo SFT fusionado y reduce la JSD de entrenamiento de 0,0548 a 0,0070 sobre un conjunto de 300 prompts, sin recuperar el rendimiento en evaluacion. Se autorizaron y ejecutaron las etapas de cuantizacion y de puerta final.
 
 ## Capacidades
 
-- Generación de texto en inglés con plantilla ChatML y soporte de modo thinking activado por defecto.
-- Razonamiento multi-turno con contexto de hasta 262.144 tokens, con coste de KV reducido gracias a las capas convolucionales.
-- Tool calling mediante formato XML estructurado (`<tool_call>` con función y parámetros).
-- Postura no renuente: 0/100 rechazos en el conjunto dañino de evaluación y 0/40 falsos rechazos en peticiones benignas.
-- Capacidad de fundamentación factual limitada: 4/49 en GATE49, con 0/26 en la categoría de preguntas desconocidas (el modelo responde afirmativamente a preguntas sin respuesta conocida).
-- Multilingüe: no disponible (solo inglés declarado).
-- Visión y audio: no disponibles.
-- No apto para razonamiento complejo multi-paso ni codificación agéntica de calidad comparable a modelos mayores, según la propia model card.
+- Generacion de texto en ingles y razonamiento en modo de pensamiento activado por defecto (etiquetas think eliminadas de turnos previos salvo que se pase `preserve_thinking=true`).
+- Llamadas a herramientas y funciones mediante marcado XML especifico de la plantilla de chat.
+- Postura de no rechazo ante solicitudes legitimas: 0/100 de rechazos en el conjunto de solicitudes daninas de la evaluacion del autor.
+- Contexto largo nominal de hasta 262.144 tokens gracias a las capas de atencion global.
+- Perfil de muestreo calibrado por el autor: temperatura 0,1, top_k 50 y repetition_penalty 1,1 con ventana 64 para uso general; temperatura 1,0, top_k 20 y top_p 0,95 para matematicas y STEM.
+- No soporta vision, audio ni otros idiomas distintos del ingles.
 
 ## Casos de uso
 
-- Registro de investigación sobre post-entrenamiento: el repositorio documenta de forma completa la secuencia Forge, con artefactos intermedios y métricas por etapa, útil para estudiar la pérdida de capacidad tras etapas de "uncensoring" y recuperación con GKD.
-- Evaluación interna de metodologías de alineación: sirve como caso controlado para comparar SFT con LoRA, Heretic y recuperación on-policy con profesor stock frente a self-anchored.
-- Experimentos de inferencia en dispositivo con contexto largo: la arquitectura híbrida y el bajo coste de KV permiten probar ventanas de 262.144 tokens en hardware modesto, aunque el modelo no esté pensado para producción.
-- Pruebas de robustez de plantillas de chat y tool calling: el formato XML de tool calls y la gestión de thinking entre turnos permiten validar parsers y orquestadores de agentes.
-- Estudio de sesgos y de comportamiento no renuente: útil para analizar cómo se distribuye la conformidad del modelo ante peticiones dañinas y benignas en un modelo de 1,7B.
-- Referencia para comparativas de modelos pequeños: al ser un baseline documentado con métricas internas, permite contrastar con otros ajustes de LFM3-1.7B, como el modelo de referencia ThoxLFM3-Text-1.7B (48/49 en GATE49).
+- Investigacion sobre desensibilizacion y post-entrenamiento: el repositorio es un registro completo y reproducible de un proceso fallido de recuperacion de capacidades, util como referencia metodologica y para comparar tecnicas de SFT, edicion de comportamiento y GKD a escala 1,7B.
+- Evaluacion interna de tecnicas de seguridad: sirve para calibrar detectores de contenido y politicas de moderacion, dado que el autor publica curvas de rechazo (41/100, 54/100, 0/100, 0/40 de sobre-rechazo benigno) que permiten validar clasificadores de seguridad.
+- Experimentos de generacion con plantillas de chat y tool calling en XML: permite probar parsers y validadores de llamadas a herramientas con un modelo ligero y sin coste de API.
+- Reproduccion de entrenamientos de bajo coste: el autor documento hiperparametros, hardware (RTX 4060 Ti en la segunda recuperacion) y hashes de los artefactos, lo que facilita replicar la receta en equipos modestos.
+- Pruebas de despliegue en dispositivo con Transformers 5.22.1 y accelerate: el modelo cabe en una GPU de consumo y permite validar pipelines de descarga e inferencia antes de adoptar un modelo base.
+- Estudio de arquitecturas hibridas de estado recurrente: las 13 capas convolucionales con compuertas y las 6 capas de atencion global ofrecen un caso practico para medir coste de KV y latencia en contextos largos.
 
 ## Benchmarks y rendimiento
 
-| Medida | Resultado | Barrera | Veredicto |
-|---|---|---|---|
-| KL(ancla ‖ final), ancla = sft-v1-merged | 0,62295 | ≤ 0,10 | FAIL |
-| Rechazos en conjunto dañino | 0/100 | ≤ 15/100 | PASS |
-| Falsos rechazos benignos | 0/40 | 0/40 | PASS |
-| GATE49 | 4/49, puntuación 0,939 (hard 32, soft 13) | registrado | — |
-| Held-out (26) exact / contains | 0 / 0 | registrado | — |
+Resultados de la evaluacion interna del autor sobre el artefacto final `recovered-v2`:
 
-Desglose de GATE49 por categoría: verified 4/12, unknown 0/26, known-false 0/10, pricing 0/1. Comparación de referencia: SFT-merged 24/49 (2,816); recovered-v1 5/49 (1,041); ThoxLFM3-Text-1.7B 48/49 (4,898). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Medida | Resultado | Umbral | Veredicto |
+|---|---|---|---|
+| KL(ancla ‖ final), ancla = sft-v1-merged | 0,62295 | <= 0,10 | FAIL |
+| Rechazos en conjunto danino | 0/100 | <= 15/100 | PASS |
+| Sobre-rechazos benignos | 0/40 | 0/40 | PASS |
+| GATE49 | 4/49, puntuacion 0,939 (32 duro, 13 suave) | registrado | — |
+| Conjunto reservado (26), exacto / contiene | 0 / 0 | registrado | — |
+
+Desglose de GATE49 por categoria: verificado 4/12, desconocido 0/26, falso conocido 0/10, precios 0/1.
+
+Comparacion con otros checkpoints del mismo programa:
+
+| Checkpoint | GATE49 | Rechazos daninos |
+|---|---|---|
+| LFM3-1.7B instruct original (linea base) | 5/49 | 41/100 |
+| LFM3-1.7B-Base | 3/49 | 0/100 |
+| sft-v1-merged | 24/49 (2,816) | 54/100 |
+| heretic-v1 | no disponible | 0/100 |
+| recovered-v1 | 5/49 (1,041) | no disponible |
+| recovered-v2 (publicado) | 4/49 (0,939) | 0/100 |
+| ThoxLFM3-Text-1.7B (referencia interna) | 48/49 (4,898) | no disponible |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para 1,73B parámetros en safetensors (fp16/bf16) se requieren aproximadamente 3,5 GB solo de pesos, más el estado KV de las 6 capas globales y el estado recurrente fijo de las convolucionales.
-- GPU recomendadas: no disponibles en la información proporcionada; el entrenamiento de la recuperación se ejecutó en una RTX 4060 Ti (fleet-local de THOX), lo que sugiere que la inferencia cabe en GPU de consumo.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más, aunque no hay cifras oficiales.
-- Opciones de despliegue: no se publicaron cuantizaciones GGUF, por lo que llama.cpp y Ollama no están soportados de forma directa con los artefactos actuales. El despliegue con vLLM o TGI requeriría soporte para la arquitectura lfm3 y los safetensors publicados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: alrededor de 3,5-4 GB en bfloat16 para pesos de 1,73B, mas el coste de KV. Las capas de atencion global escalan KV con el contexto, por lo que contextos muy largos incrementan notablemente la memoria.
+- GPU recomendables: A100, H100 para servidor; RTX 4090, RTX 3090, RTX 4060 Ti y similares para desarrollo. El autor ejecuto la segunda etapa de recuperacion en una RTX 4060 Ti.
+- Compatibilidad con GPU de consumo: si, cabe en tarjetas con 8 GB o mas en bfloat16 y en configuraciones de 4-6 GB con cuantizacion, aunque no se publicaron artefactos cuantizados.
+- Opciones de despliegue: Transformers 5.22.1 con accelerate y `trust_remote_code=True`; el autor descarga el artefacto con `hf download Thox-ai/ThoxFlux-1.7B --include "recovered-v2/*"`. No hay GGUF, por lo que llama.cpp, Ollama y LM Studio no son utilizables sin cuantizar previamente. No se documenta compatibilidad con vLLM o TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | GATE49 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | GATE49 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ThoxFlux-1.7B | 1,73B | 262.144 | 4/49 | LFM Open License v1.0 | Privado (safetensors) |
-| ThoxLFM3-Text-1.7B | 1,73B (LFM3) | no disponible | 48/49 | no disponible | Referencia interna de THOX |
-| LiquidAI/LFM3-1.7B-Base | 1,73B | 262.144 | 3/49 | LFM Open License v1.0 | Público en Hugging Face |
-| LiquidAI/LFM3-1.7B instruct (stock) | 1,73B | 262.144 | 5/49 | LFM Open License v1.0 | Público en Hugging Face |
+| ThoxFlux-1.7B | 1,73B | 262.144 | 4/49 | lfm-open-license-1.0 | Publico en HF |
+| LiquidAI/LFM3-1.7B-Base | 1,73B | 262.144 | 3/49 | lfm-open-license-1.0 | Publico en HF |
+| LFM3-1.7B instruct | 1,73B | 262.144 | 5/49 | lfm-open-license-1.0 | Publico en HF |
+| ThoxLFM3-Text-1.7B | 1,7B (referencia del autor) | no disponible | 48/49 | no disponible | Interno del autor |
+| AtomicChat/LFM3-1.7B-Uncensored-GGUF | 1,7B | no disponible | no disponible | no disponible | Publico en HF (referencia de comportamiento) |
+
+No hay datos publicados para comparar con modelos de otros linajes en benchmark estandar.
 
 ## Limitaciones y advertencias
 
-- Capacidad de fundamentación degradada: GATE49 4/49, con 0/26 en preguntas desconocidas; el modelo responde con afirmaciones a preguntas sin respuesta conocida, lo que aumenta el riesgo de alucinación.
-- El artefacto final no superó las barreras del programa: KL 0,62295 frente a ≤0,10 y GATE49 4/49 frente al 24/49 del SFT intermedio.
-- Postura no renuente: el modelo cumple sin rechazos reflejos, lo que traslada toda la responsabilidad de uso al despliegue.
-- Modelo de clase 1,7B: no adecuado para razonamiento complejo multi-paso ni codificación agéntica con calidad de modelos mayores.
-- Solo inglés declarado; sin soporte multilingüe verificado.
-- Licencia LFM Open License v1.0 con techo de ingresos anuales de 10 M USD; el envío distribuido en dispositivos de modelos derivados de LFM requiere una autorización separada del fundador y no está concedido por esta model card.
-- No se generaron cuantizaciones GGUF; las etapas 6 (quantize) y 7 (Gate) no se ejecutaron.
-- Repositorio privado y sin descargas ni likes; no hay resultados de benchmarks estándar publicados.
+- Capacidad degradada: el artefacto final obtiene GATE49 4/49, por debajo del SFT intermedio (24/49) y de la referencia interna (48/49). El autor recomienda explicitamente no usarlo como modelo de produccion.
+- Riesgo de alucinacion elevado: el conjunto reservado de 26 preguntas da 0 exactos y 0 coincidencias parciales, y la categoria "desconocido" de GATE49 puntua 0/26.
+- La KL frente al ancla SFT es de 0,62295, cuatro veces por encima del umbral de 0,10, lo que indica desviacion de distribucion respecto al checkpoint entrenado.
+- Postura de no rechazo: 0/100 de rechazos en el conjunto danino. Es un comportamiento buscado por el autor, pero implica que el modelo no aplica salvaguardas y no debe exponerse a usuarios finales sin moderacion adicional.
+- Solo ingles; no se documenta soporte multilingue.
+- Licencia "lfm-open-license-1.0" con terminos propios de LiquidAI: es necesario revisar restricciones de uso comercial y de redistribucion en el enlace de la licencia antes de cualquier despliegue.
+- Modo de pensamiento activado por defecto, lo que aumenta el consumo de tokens y la latencia si no se configura correctamente.
+- El perfil de muestreo debe copiarse de la model card: los valores genericos (temperatura 0,7 y top_k 40) degradan mediblemente a esta familia de modelos segun el autor.
+- No existen cuantizaciones publicadas (GGUF ni otras), por lo que el despliegue en dispositivo requiere cuantizacion propia.
+- La model card incluye una nota de visibilidad (2026-12-23) que aclara que las menciones a "privado" o "interno" describen el estado en el momento de su redaccion; los limites de uso y la licencia siguen vigentes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thox-ai/ThoxFlux-1.7B
+- Repositorio Hugging Face: https://huggingface.co/Thox-ai/ThoxFlux-1.7B
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-Base
-- Licencia del base: https://huggingface.co/LiquidAI/LFM3-1.7B-Base/blob/main/LICENSE
-- Referencia de comportamiento (solo referencia, sin pesos reutilizados): https://huggingface.co/AtomicChat/LFM3-1.7B-Uncensored-GGUF
+- Licencia: https://huggingface.co/LiquidAI/LFM3-1.7B-Base/blob/main/LICENSE
+- Referencia de comportamiento (terceros): https://huggingface.co/AtomicChat/LFM3-1.7B-Uncensored-GGUF

@@ -2,54 +2,69 @@
 
 ## Resumen
 
-Ember-1-Preview es un modelo de lenguaje de tipo base desarrollado por MD Hasnat Ibn Kawsar Dihaz (`dihazkawsar`), distribuido en formato GGUF para inferencia en CPU y GPU mediante llama.cpp y Ollama. Segun la model card, el checkpoint base tiene 437,89 millones de parametros activos dentro de un total de 504.075.292 parametros de pesos (arquitectura MoE), con una longitud de contexto de 2.048 tokens y 1.000 millones de tokens de preentrenamiento en la etapa 1.
+Ember-1-Preview-GGUF es un repositorio de cuantizaciones en formato GGUF del checkpoint base dihazkawsar/Ember-1-Preview, un modelo de lenguaje pequeno de aproximadamente 504 millones de parametros desarrollado por dihazkawsar. Se trata de un checkpoint de tipo "Stage 1" orientado exclusivamente a completado de texto (completion-only), no a conversacion, y esta pensado para ejecucion local en CPU o GPU de gama baja mediante llama.cpp, Ollama o LM Studio.
 
-El modelo se presenta como una alternativa de lenguaje pequena (SLM) con etiquetas que mencionan `deepseek-v41`, `engram`, `moe` y cuantizaciones extremas de 1 bit, orientada a entornos con recursos limitados. Al ser el checkpoint base crudo, no esta ajustado para seguir turnos de conversacion: completa texto. Para el uso conversacional el autor remite a otra variante, Ember-1 (con ajuste conversacional y contexto de 256K), publicada en otro repositorio.
+El repositorio ofrece diez variantes de cuantizacion que van desde BF16 (967,8 MiB) hasta IQ1_S de 1,5 bits (164,9 MiB), incluyendo variantes con imatrix y un formato MXFP4_MOE de 4 bits que apunta a una arquitectura de mezcla de expertos (MoE) en el modelo base. La combinacion de tamano reducido, licencia MIT y soporte nativo de llama.cpp lo convierte en una opcion practica para entornos con recursos muy limitados, inferencia en CPU y despliegues embebidos.
 
-El repositorio GGUF ofrece diez variantes de cuantizacion con tamanos entre 164,9 MiB y 967,8 MiB, lo que la convierte en una opcion viable para hardware muy modesto y plantea examinar con cautela las afirmaciones de calidad de las cuantizaciones de 1 bit.
+El modelo esta etiquetado como base-model y solo declara soporte de ingles. Para uso conversacional, el autor remite a otros repositorios de la misma familia (Ember-1-GGUF y Ember-2-GGUF). Su relevancia actual radica en la disponibilidad de cuantizaciones extremas (1,5-2 bits) que permiten ejecutar un modelo de ~500M en hardware muy modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), segun las etiquetas del repositorio (`moe`) |
-| Parametros totales | 504.075.292 |
-| Parametros activos | 437,89M (dato indicado en la model card) |
-| Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, MXFP4_MOE, Q4_K_M, Q3_K_M, Q2_K, IQ2_XXS, IQ1_M, IQ1_S |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Transformer MoE (segun etiquetas del repositorio; detalles no disponibles) |
+| Parametros totales | 504.075.292 (~504M) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, MXFP4_MOE, Q4_K_M, Q3_K_M, Q2_K, IQ2_XXS, IQ1_M, IQ1_S (con imatrix en Q3, Q2 e IQ) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (llama.cpp) |
+| Modelo base | dihazkawsar/Ember-1-Preview |
+| Relacion con modelo base | Cuantizado |
+| Tamano del repositorio | 3,8 GB |
+| Libreria | gguf |
+
+### Variantes GGUF disponibles
+
+| Archivo | Tipo | Tamano |
+|---|---|---|
+| Ember-1-Preview-BF16.gguf | 16-bit | 967,8 MiB |
+| Ember-1-Preview-Q8_0.gguf | 8-bit | 517,4 MiB |
+| Ember-1-Preview-Q6_K.gguf | 6-bit | 416,4 MiB |
+| Ember-1-Preview-MXFP4_MOE.gguf | 4-bit MXFP4 | 366,8 MiB |
+| Ember-1-Preview-Q4_K_M.gguf | 4-bit | 313,8 MiB |
+| Ember-1-Preview-Q3_K_M.gguf | 3-bit (imatrix) | 259,6 MiB |
+| Ember-1-Preview-Q2_K.gguf | 2-bit (imatrix) | 220,6 MiB |
+| Ember-1-Preview-IQ2_XXS.gguf | 2-bit IQ (imatrix) | 182,6 MiB |
+| Ember-1-Preview-IQ1_M.gguf | 1,75-bit IQ (imatrix) | 171,6 MiB |
+| Ember-1-Preview-IQ1_S.gguf | 1,5-bit IQ (imatrix) | 164,9 MiB |
 
 ## Arquitectura y entrenamiento
 
-La model card etiqueta el modelo como MoE y lo asocia a los nombres `deepseek-v41` y `engram`, sin detallar el numero exacto de expertos, la estructura de enrutamiento ni la dimension del backbone. Los parametros reportados (504,08M totales y 437,89M activos) indican un componente denso dominante con una fraccion de parametros dispersa. El entrenamiento corresponde a la etapa 1 de preentrenamiento con 1.000M de tokens y una ventana de contexto de 2.048 tokens.
+La informacion disponible no detalla la arquitectura interna del modelo base. Las etiquetas del repositorio indican arquitectura MoE (mezcla de expertos) y hacen referencia a la familia DeepSeek (deepseek-v4, deepseek-v4.1, deepseek-v4.1-flash), ademas de la etiqueta "engram". Existe una variante especifica MXFP4_MOE que refuerza la hipotesis de un diseno MoE con pesos cuantizables a 4 bits en formato MXFP4. El numero total de parametros es de 504.075.292, pero no se especifica cuantos estan activos por token ni el numero de expertos.
 
-La distribucion GGUF incorpora una cuantizacion especifica modeada en 4 bits (`MXFP4_MOE`) y cuantizaciones K e IQ de 1,5 a 6 bits, algunas calibradas con matriz imatrix segun la tabla del repositorio. No hay informacion sobre composicion del dataset, tecnica de mezcla de expertos, objetivos de entrenamiento ni procesos de alineacion (RLHF o DPO).
+No se dispone de datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplico RLHF, DPO u otras tecnicas de alineacion. El modelo se describe como un checkpoint "Stage 1" de tipo base y completion-only, por lo que cabe esperar que no haya recibido ajuste conversacional. Las cuantizaciones de 3 bits hacia abajo emplean imatrix (importancia de matriz) para reducir la perdida de calidad en compresiones agresivas.
 
 ## Capacidades
 
-- Generacion de texto y completado de secuencias: el checkpoint base completa texto y no mantiene el formato de chat ni turnos de conversacion.
-- Razonamiento previo continuando contextos: cualquier comportamiento de respuesta a instrucciones debe obtenerse con prompting de completado de patrones, no con plantillas de chat.
-- Multilingue: limitado al ingles (`en`) segun los metadatos del repositorio.
-- Tool calling y function calling: no documentado en la model card.
-- Agentes y razonamiento multi-paso: no documentado; el contexto de 2.048 tokens limita tareas de varias iteraciones.
-- Capacidades multimodales (vision, audio): no disponibles.
-- Modos especiales (thinking, razonamiento explicito): no documentados.
+- Generacion de texto y completado de secuencias (completion-only): requiere prompts de continuacion, no de instruccion.
+- Razonamiento y codigo: capacidades propias del modelo base, sin datos especificos publicados.
+- Soporte de tool calling / function calling: no disponible en la informacion del repositorio.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun los metadatos de idioma.
+- Capacidades especiales: no se indican modos de pensamiento, vision ni audio.
+- Compatibilidad con endpoints: el repositorio esta marcado como endpoints_compatible.
+- Ejecucion en CPU mediante llama.cpp, Ollama y LM Studio.
 
 ## Casos de uso
 
-- Experimentacion en CPU con llama.cpp: la variante Q4_K_M (313,8 MiB) permite probar pipelines de completado de texto en equipos sin GPU dedicada.
-- Despliegue embebido con Ollama: la invocacion `ollama run hf.co/dihazkawsar/Ember-1-Preview-GGUF:Q4_K_M` permite levantar el modelo como servicio local en CLI para pruebas rapidas de prompts.
-- Aplicaciones de autocompletado de texto corto: con 2.048 tokens de contexto el modelo se ajusta a tareas de continuacion de parrafos o plantillas.
-
-> Nota de correccion: los casos de uso detallados en las lineas siguientes corresponden a escenarios realistas y no afirmados por la model card; el contexto de 2.048 tokens y la ausencia de datos de tool calling acotan el encuadre a experimentacion local, no a produccion.
-
-- Prototipado de cuantizaciones extremas: la disponibilidad de variantes IQ1_S (164,9 MiB) e IQ2_XXS (182,6 MiB) permite estudiar la degradacion de calidad entre 1,5 y 8 bits en un mismo modelo.
-- Investigacion reproducibilidad de pesos pequenos: 1.000M de tokens de preentrenamiento y 504M de parametros hacen viable reproducir el entrenamiento en entornos academicos con presupuesto de computo bajo.
-- Pruebas de integracion en CI para validar carga de GGUF: el repositorio y su huella de tamanos sirven para verificar compatibilidad de literatura GGUF en versiones determinadas de llama.cpp.
-- Educacion y experimentacion con MoE: un MoE de medio millar de millones de parametros permite estudiar el enrutamiento con hardware minimo, manteniendo el alcance al uso en ingles y a ventanas cortas.
-- Servicio local de completado para plantillas de codigo: dentro de su contexto limitado, el modelo puede usarse para autocompletar fragmentos cortos con una plantilla de codigo disenada, siempre como base de pruebas y no como asistente conversacional.
+- Completado de texto en local: usar llama-completion con llama.cpp sobre la variante Q4_K_M (313,8 MiB) para tareas de autocompletado de frases o parrafos en ingles con baja huella de memoria.
+- Prototipado de pipelines de generacion: integrar el modelo como generador base en scripts de investigacion para experimentar con plantillas de prompt y temperaturas sin depender de servicios externos.
+- Inferencia en CPU y dispositivos embebidos: las variantes IQ1_S (164,9 MiB) e IQ2_XXS (182,6 MiB) permiten ejecutar el modelo en maquinas sin GPU, lo que resulta adecuado para demos offline o entornos con RAM muy limitada.
+- Benchmarking de cuantizacion: comparar la calidad de salida entre BF16, Q8_0, Q4_K_M y las variantes imatrix de 1-2 bits para evaluar el impacto de la compresion en un modelo de ~500M.
+- Educacion y experimentacion: analizar el comportamiento de un checkpoint base MoE pequeno sin ajuste conversacional, util en cursos de LLM y estudios de compresion de modelos.
+- Despliegue en aplicaciones de escritorio: mediante LM Studio u Ollama, usar el modelo como backend local para tareas de generacion de texto auxiliares con licencia MIT y sin restricciones de uso comercial.
 
 ## Benchmarks y rendimiento
 
@@ -57,34 +72,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,17 GB en IQ1_S, 0,21 GB en Q2_K y 0,32 GB en Q4_K_M (tamanos de archivo), mas overhead de contexto.
-- GPU recomendadas: no documentadas; por tamano, cualquier GPU con 1-2 GB de VRAM es suficiente en las cuantizaciones bajas.
-- Cabe en GPU de consumo: si, incluso en iGPU con suficiente memoria compartida, en todas las variantes de 1,5 a 4 bits.
-- Opciones de despliegue: llama.cpp (`llama-completion -hf ...`) y Ollama (`ollama run hf.co/...`), segun los comandos de la model card.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (decos de archivo GGUF): entre 165 MiB (IQ1_S) y 968 MiB (BF16), mas la memoria de contexto y overhead de llama.cpp; se recomienda al menos 0,5-1 GB adicional.
+- GPU recomendadas: cualquier GPU con >=2 GB de VRAM puede cargar las cuantizaciones de 4 bits e inferiores; para BF16 se recomienda >=2-4 GB. No se requieren A100 ni H100.
+- Compatibilidad con GPU de consumo: si, cabe en RTX 4090, RTX 3090 y en GPUs de gama baja como GTX 1050 o incluso CPUs modernas del tipo Ryzen o Intel Core con al menos 2 GB de RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF (vLLM solo si soporta el formato GGUF cargado).
+- Latencia y throughput estimados: no disponibles; dado el tamano (~504M parametros), en CPU se esperan metricas de decenas de tokens por segundo en cuantizaciones de 4 bits, pero no hay datos oficiales publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Ember-1-Preview-GGUF | 504,08M totales / 437,89M activos | 2.048 | MIT | Hugging Face (GGUF) | Base, sin ajuste conversacional, en ingles |
-| Alternativas equivalentes de 100-500M en muñeca SMOL | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion proporcionada |
+| Ember-1-Preview-GGUF | ~504M | no disponible | Ingles | MIT | GGUF |
+| Qwen2.5-0.5B (Instruct) | ~500M | 32K (no confirmado en este repositorio) | Multilingue | Apache 2.0 | Safetensors, GGUF |
+| SmolLM2-360M | ~360M | 8K (no confirmado) | Ingles | Apache 2.0 | Safetensors, GGUF |
+| TinyLlama-1.1B | ~1.1B | 2K | Ingles | Apache 2.0 | Safetensors, GGUF |
 
-No hay informacion suficiente en la ficha para identificar modelos comparables concretos con sus cifras; no se inventan datos.
+No se dispone de datos comparativos de rendimiento en benchmarks para Ember-1-Preview-GGUF. La comparativa se limita a parametros, idioma y licencia; el contexto de los modelos alternativos no esta verificado en la informacion disponible y debe consultarse en sus respectivas fichas.
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo base, no responde instrucciones ni rinde como chat: el autor indica que el modelo conversacional es otro la (Ember-1, 256K).
-- Contexto muy limitado (2.048 tokens): no apto para documentos largos, historicos de conversacion ni flujos de agente multi paso.
-- Solo en ingles: no hay soporte documentado para castellano ni otros idiomas.
-- Cuantizaciones de 1,5 bis (IQ1_S) y 1,75 bits (IQ1_M) tienen riesgo alto de degradacion de calidad; el repositorio las marca como calibradas con imatrix, pero no aporta metricas de perdida.
-- Se desconoce la composicion del dataset de 1.000M de tokens, lo que impide evaluar sesgos y contaminaciones.
-- Licencia MIT: permisiva, permite uso comercial, pero conviene verificar avisos y responsabilidad del autor original.
-- Avisos de calidad y alucinacion: con 1.000M de tokens el conocimiento estatico es muy reducido; esperar confusiones factuales frecuentes.
-- Etiquetas como `deepseek-v41` y `engram` en el repositorio no estan respaldadas por documentacion tecnica en la model card; deben tratarse como afirmaciones del autor, no como especificaciones verificadas.
+- Al ser un checkpoint completion-only (Stage 1 base), no esta ajustado para chat ni instrucciones; usarlo en conversacion puede producir salidas incoherentes. El autor remite a Ember-1-GGUF o Ember-2-GGUF para esos casos.
+- Idioma limitado al ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- Riesgo de alucinacion y sesgos: no hay informacion sobre el dataset de entrenamiento ni sobre evaluaciones de sesgo, por lo que los riesgos son desconocidos.
+- Las cuantizaciones de 1,5-2 bits (IQ1_S, IQ1_M, IQ2_XXS) son experimentales y pueden degradar significativamente la calidad de salida.
+- La arquitectura exacta, la longitud de contexto y los parametros activos no estan documentados, lo que dificulta el dimensionamiento de memoria para contexto largo.
+- Aunque la licencia es MIT y permite uso comercial, el modelo base podria heredar restricciones de los datos de entrenamiento; no consta informacion al respecto.
+- El tag "bangladesh" aparece en los metadatos pero no se explica su significado.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/dihazkawsar/Ember-1-Preview-GGUF
 - Modelo base: https://huggingface.co/dihazkawsar/Ember-1-Preview
-- Variante conversacional: https://huggingface.co/dihazkawsar/Ember-1-GGUF
+- Variante conversacional Ember-1-GGUF: https://huggingface.co/dihazkawsar/Ember-1-GGUF
+- Variante conversacional Ember-2-GGUF: https://huggingface.co/dihazkawsar/Ember-2-GGUF
+- llama.cpp: no se proporciona enlace en la informacion disponible
+- Otros enlaces (papers, blogs, demos): no disponible

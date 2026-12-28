@@ -1,117 +1,99 @@
 # dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-fob
 
 ## Resumen
+semsimula-ladder-live-owt-d384-l2-none-norc-sr2-fob es un modelo de lenguaje de investigación desarrollado por dimitarpg13 dentro de la familia SemSimula (Semantic Simulation), un linaje de modelos conservativos de tipo energy-based que sustituyen el bloque de atención por dinámica lagrangiana sobre un potencial escalar. Este checkpoint concreto es la variante de "primer orden verdadero" (FO-b) del modelo SR2, entrenada sobre OpenWebText con 532,5 millones de tokens, y sirve como brazo de control en un estudio pre-registrado que compara dinámica de primer orden frente a segundo orden.
 
-`semsimula-ladder-live-owt-d384-l2-none-norc-sr2-fob` es un modelo de lenguaje de investigación desarrollado por el autor de Hugging Face `dimitarpg13`, perteneciente a la familia "Semantic Simulation" (Gen 3). No es un transformer: se trata de un modelo de lenguaje conservativo (*conservative language model*) basado en un potencial escalar y en mecánica lagrangiana, con espacio de Fock, potencial gaussiano anisotrópico, integrador BAOAB y geometría riemanniana (métrica de Jacobi), sin bloque de atención. El modelo tiene una dimensión de representación de 384 (`d384`), 2 capas (`l2`), sin normalización de capa residual (`none`) y sin regularización (`norc`), y se entrenó sobre OpenWebText con un presupuesto de 532,48 millones de tokens.
+El modelo resuelve una pregunta metodológica acotada: si el núcleo conservativo de SemSimula necesita dinámica de segundo orden (velocidad e inercia) o si un flujo de gradiente de primer orden entrenado de forma idéntica rinde igual. El resultado declarado es que el segundo orden gana un 4,9 % en perplejidad (58,32 frente a 61,16 en el bloque 512 de validación de OpenWebText). Es relevante ahora porque documenta una ablación mecanicista con presupuesto de tokens emparejado y predicciones pre-registradas, un formato poco habitual en modelos de lenguaje de código abierto.
 
-Su relevancia es experimental: forma parte de un estudio preregistrado en escalera (*ladder study*) que compara pares de modelos entrenados con dinámica de segundo orden (con velocidad e inercia) frente a dinámica de primer orden (flujo de gradiente puro), manteniendo todo lo demás constante. Este modelo concreto es la variante de primer orden (`fob`, *first-order b*) de su par SR2. El resultado principal es que la dinámica de segundo orden gana un 4,9 % en perplejidad de validación (61,16 frente a 58,32), aunque el modelo de primer orden lideró durante el primer tercio del entrenamiento.
-
-El modelo está orientado exclusivamente a investigación sobre mecanismos de arquitecturas no transformer y modelos basados en energía, no a uso en producción. Su pipeline declarado es `text-generation` y su licencia es CC-BY-4.0.
+Con etiqueta d384 (dimensión 384), 2 capas y arquitectura sin bloque de atención, es un modelo pequeño de 0,3 GB de repositorio, orientado a investigación reproducible más que a despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje conservativo no transformer (sin bloque de atención); potencial escalar, mecánica lagrangiana, espacio de Fock, potencial gaussiano anisotrópico, integrador BAOAB, métrica de Jacobi (geodésicas riemannianas) |
-| Parametros totales | no disponible (dimensión de modelo d=384, 2 capas; el recuento exacto de parámetros no se declara) |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | no disponible (las evaluaciones se realizan a bloque de 512 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | No transformer, sin bloque de atencion; modelo de lenguaje conservativo con potencial escalar y flujo de gradiente de primer orden (etiqueta "no-attention-block", "non-transformer") |
+| Parametros totales | No disponible (la etiqueta d384-l2 indica dimension 384 y 2 capas) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (las evaluaciones se realizan con bloque 512) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | pesos PyTorch (`pytorch`); tamaño del repositorio 0,3 GB |
+| Formato de pesos | Pesos PyTorch (libreria pytorch; no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
+La arquitectura pertenece a SemSimula, una familia de modelos de lenguaje conservativos ("conservative-language-model") basada en un potencial escalar y mecánica lagrangiana en lugar de atención por softmax. El checkpoint corresponde a la configuración d384-l2-none-norc-sr2 con la variante "fob" (first-order, punto b): un flujo de gradiente de primer orden verdadero, es decir, sin variable de velocidad ni inercia. Las etiquetas del repositorio mencionan un potencial gaussiano anisotrópico, geometría riemanniana con geodésicas y métrica de Jacobi, y espacio de Fock, así como integradores tipo BAOAB y "cfc", aunque la model card no detalla qué componentes están activos en esta variante concreta.
 
-La arquitectura es un modelo de lenguaje conservativo (*conservative language model*) que sustituye el bloque de atención transformer por una dinámica física: un potencial escalar que define un campo de fuerzas conservativo, integrado mediante el esquema BAOAB (un integrador de dinámica molecular) y con un espacio de Fock y un potencial gaussiano anisotrópico. El modelo incorpora geometría riemanniana mediante geodésicas y la métrica de Jacobi. La configuración `d384-l2-none-norc` indica dimensión 384, 2 capas, sin normalización residual y sin regularización.
-
-El entrenamiento se realizó sobre OpenWebText (`Skylion007/openwebtext`) con un presupuesto exacto de 532.480.000 tokens (32.500 pasos × 32 × 512), siguiendo el presupuesto y el calendario de la escalera Gen 3. La variante `fob` corresponde a un flujo de gradiente de primer orden verdadero (*true first-order gradient flow*), es decir, sin término de velocidad o inercia, a diferencia de su gemelo de segundo orden SR2. El estudio está preregistrado en el repositorio `semsimula-paper` (nota `First_vs_Second_Order_Series.md`, §5), con hipótesis explícitas (FB2, FB4) y umbrales de decisión. No se declara el uso de RLHF, DPO ni otras fases de ajuste por preferencias.
+El entrenamiento usa exactamente 532.480.000 tokens de OpenWebText (32.500 pasos × 32 × 512), el mismo presupuesto y calendario que la escalera Gen 3, lo que permite comparar directamente con el gemelo de segundo orden SR2. No se documenta en la información disponible el uso de RLHF o DPO; el modelo se presenta como una ablación mecanicista pre-registrada con predicciones sobre el resultado (FB2 y FB4), donde el autor declara un HIT en FB2 y un MISS en FB4.
 
 ## Capacidades
-
-- Generación de texto en inglés, evaluada mediante perplejidad sobre el conjunto de validación de OpenWebText.
-- Modelado de lenguaje autorregresivo a nivel de bloque de 512 tokens.
-- Investigación de mecanismos: ablación de dinámica de primer orden frente a segundo orden con presupuesto de tokens emparejado.
-- No dispone de soporte declarado de tool calling, function calling, agentes, razonamiento multi-paso, matemáticas avanzadas, visión, audio ni modo de pensamiento.
-- Capacidades multilingües: solo inglés; no se declaran otros idiomas.
-- No es un modelo de instrucciones: no se declara ajuste por instrucciones ni alineación conversacional.
+- Generacion de texto autoregresiva en ingles (pipeline text-generation).
+- Modelado de lenguaje y evaluacion por perplejidad sobre OpenWebText.
+- Ablacion mecanistica de primer frente a segundo orden con presupuesto de tokens emparejado.
+- Participacion en estudios de escalera ("ladder-study") y comparaciones entre variantes con y sin pozos de modo Poisson.
+- No se documenta soporte de tool calling, function calling, razonamiento multi-paso, agentes, vision, audio ni modo "thinking".
+- Capacidades multilingues no disponibles: solo ingles.
 
 ## Casos de uso
-
-- Investigación comparativa de dinámicas de entrenamiento: usar este modelo junto a su gemelo de segundo orden SR2 para reproducir la comparación preregistrada de perplejidad (61,16 frente a 58,32) en OpenWebText con el mismo presupuesto de 532,5 M de tokens.
-- Ablación de mecanismos en arquitecturas no transformer: servir como punto de referencia de primer orden para aislar el efecto de la inercia o velocidad en el flujo de gradiente dentro de la familia Semantic Simulation.
-- Estudio de modelos basados en energía y potenciales escalares: evaluar el comportamiento de un potencial gaussiano anisotrópico con integrador BAOAB en una tarea de modelado de lenguaje real.
-- Reproducción de estudios preregistrados: validar las hipótesis FB2 y FB4 del repositorio `semsimula-paper` con los umbrales y resultados declarados.
-- Análisis de la trayectoria de entrenamiento: examinar la observación de que el modelo de primer orden lidera durante el primer tercio del entrenamiento y luego queda rezagado, útil para estudiar dinámicas de convergencia.
-- Docencia y divulgación sobre modelos físicos de lenguaje: ilustrar cómo se construye un LM sin atención con geometría riemanniana y dinámica molecular, dado su tamaño reducido (repositorio de 0,3 GB).
-- Línea base para experimentos con pozos de modo Poisson: comparar esta variante sin pozos (`none`) frente a las variantes PM2, PM16 y PM64 de la misma escalera.
+- Investigacion en modelos conservativos: servir como brazo de control de primer orden para medir el coste real de eliminar la inercia en un modelo lagrangiano, gracias a su presupuesto de tokens idéntico al de SR2.
+- Reproduccion de resultados pre-registrados: validar la prediccion FB2 (segundo orden gana al menos un 3 % en OpenWebText) ejecutando la evaluacion sobre el bloque 512 de validacion.
+- Estudios de ablacion de mecanismos: comparar esta variante con las variantes PM2/PM16/PM64 para aislar el efecto de los pozos de modo Poisson.
+- Docencia y divulgacion de dinamica de gradiente: ilustrar con un modelo real y pequeno la diferencia entre flujo de primer orden y dinamica de segundo orden.
+- Analisis de trayectorias de entrenamiento: el autor reporta que el modelo de primer orden lidera el primer tercio del entrenamiento y luego queda por detras, lo que permite estudiar regimenes de convergencia.
+- Experimentacion de bajo coste: con 0,3 GB de repositorio es viable ejecutar evaluaciones de perplejidad en hardware modesta para validar hipotesis antes de escalar.
+- Base para transferencia o inicializacion en estudios de escalera con otros corpus (TinyStories, codigo Python), donde el autor compara variantes equivalentes.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el `model-index` de la model card (no verificados):
+Datos declarados por el autor (no verificados):
 
-| Metrica | Dataset | Split | Valor |
-|---|---|---|---|
-| Perplejidad de validación (bloque 512, estabilizada) | OpenWebText | validation | 61,16 |
+| Dataset / tarea | Metrica | Valor |
+|---|---|---|
+| OpenWebText, validacion, bloque 512, "settled" (media de las tres ultimas evaluaciones de 500 pasos) | Perplejidad | 61,16 |
+| OpenWebText, bloque 512, mejor valor (paso 31.000) | Perplejidad | 59,51 |
 
-Detalles adicionales declarados por el autor: la cifra de 61,16 es la media de las tres últimas evaluaciones (61,06, 61,15, 61,28); el mejor valor fue 59,51 en el paso 31.000. Comparación con su gemelo de segundo orden SR2 en el mismo corpus y presupuesto: SR2 obtiene 58,32, por lo que el modelo de primer orden queda un 4,9 % por detrás.
+Comparacion declarada con el gemelo de segundo orden SR2 (misma configuracion y presupuesto de 532,5M tokens):
 
-Tabla comparativa de pares de la escalera (perplejidad de validación, datos del autor):
+| Par | Segundo orden | Primer orden (este modelo) | Diferencia |
+|---|---:|---:|---:|
+| OpenWebText | 58,32 | 61,16 | +4,9 % |
 
-| Par | Corpus, tokens | Segundo orden | Primer orden | Primer orden frente a segundo |
-|---|---|---|---|---|
-| OpenWebText | 532,5 M | SR2: 58,32 | FO-b-OWT (este modelo): 61,16 | +4,9 % |
-| TinyStories, primer orden entre capas (FO-a) | 315 M | SO-TS: 5,16 | FO-TS: 5,13 | −0,6 % |
-| OpenWebText, 64 pozos de modo Poisson | 532,5 M | PMX: 54,63 | FO-b-PMX: 54,02 | −1,1 % |
-| OpenWebText, 16 pozos de modo Poisson | 532,5 M | PMX-K16: 54,24 | FO-b-PMX-K16: 53,73 | −0,9 % |
-| OpenWebText, 2 pozos de modo Poisson | 532,5 M | PM2-PMX16: 54,71 | FO-b-PM2-PMX16: 53,81 | −1,6 % |
-| TinyStories, primer orden verdadero (FO-b), sin pozos | 315 M | SO-TS: 5,16 | FO-b-TS: 5,28 | +2,3 % |
-| TinyStories, 2 pozos de modo Poisson | 315 M | PM2-TS: 4,99 | FO-b-PM2-TS: 4,96 | −0,5 % |
-| Código Python, primer orden verdadero (FO-b), sin pozos | 315 M | SO-CODE: 6,00 | FO-b-CODE: 6,55 | +9,2 % |
-| Código Python, 2 pozos de modo Poisson | 315 M | PM2-CODE: 5,71 | FO-b-PM2-CODE: 5,62 | −1,6 % |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Otras filas de la tabla del autor, a modo de contexto del estudio (no son benchmarks de este checkpoint): TinyStories FO-b 5,28 frente a 5,16 (−0,6 % en la variante FO-a); Python FO-b-CODE 6,55 frente a 6,00 (+9,2 %); variantes con pozos Poisson entre −1,6 % y −0,5 %. No hay datos publicados de MMLU, HumanEval, GSM8K ni similares en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 0,3 GB, lo que sugiere que los pesos en precisión estándar caben con holgura en cualquier GPU consumer moderna (por ejemplo, RTX 3060 de 12 GB o superior).
-- GPU recomendadas: no se declaran; por el tamaño del repositorio (0,3 GB) y la dimensión d=384 con 2 capas, cualquier GPU con al menos 4-8 GB de VRAM debería ser suficiente para inferencia.
-- Cabe en GPU consumer: sí, con alta probabilidad, dado el tamaño del repositorio; no se proporcionan cifras de VRAM medidas.
-- Opciones de despliegue: la librería declarada es PyTorch; no se declaran integraciones con vLLM, llama.cpp, Ollama ni TGI, y al no ser un transformer es improbable que funcionen sin adaptación. El despliegue esperado es mediante código PyTorch propio del autor.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible de forma explícita; con repositorio de 0,3 GB y configuración d384-l2, la inferencia en fp32 cabe holgadamente en cualquier GPU consumer de gama media.
+- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier RTX 3060 o superior es suficiente, y también CPU.
+- Cabe en GPU consumer: previsiblemente sí, aunque no hay cifras oficiales de VRAM.
+- Opciones de despliegue: la model card indica librería PyTorch; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, ni existencia de pesos GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables de propósito general en la información proporcionada. La comparación relevante es interna a la familia Semantic Simulation:
+| Modelo | Parametros | Contexto | Perplejidad OWT (bloque 512) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| semsimula-ladder-live-owt-d384-l2-none-norc-sr2-fob (este) | d384, l2 (total no disponible) | No disponible | 61,16 (settled) | CC BY 4.0 | Hugging Face |
+| semsimula-ladder-live-owt-d384-l2-none-norc-sr2 | d384, l2 (total no disponible) | No disponible | 58,32 | CC BY 4.0 | Hugging Face |
+| semsimula-ladder-live-owt-d384-l2-none-norc-pm2-pmx16-sr2-fob | d384, l2 (total no disponible) | No disponible | 53,81 | CC BY 4.0 | Hugging Face |
+| Modelos transformer equivalentes de ~d384 | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Orden de dinámica | Corpus, tokens | Perplejidad de validación | Licencia |
-|---|---|---|---|---|
-| Este modelo (FO-b-OWT) | Primer orden | OpenWebText, 532,5 M | 61,16 | cc-by-4.0 |
-| SR2 | Segundo orden | OpenWebText, 532,5 M | 58,32 | cc-by-4.0 |
-| FO-b-PMX (64 pozos) | Primer orden | OpenWebText, 532,5 M | 54,02 | cc-by-4.0 |
-| PMX (64 pozos) | Segundo orden | OpenWebText, 532,5 M | 54,63 | cc-by-4.0 |
-
-Frente a transformers convencionales de tamaño similar, no se dispone de comparaciones publicadas en la información disponible.
+No hay modelos comparables de fuera de la familia SemSimula con datos en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Modelo de investigación: no está ajustado por instrucciones ni alineado; no debe usarse como asistente conversacional en producción.
-- Solo inglés: no se declara soporte de otros idiomas.
-- Sesgos: al entrenarse sobre OpenWebText (texto web), hereda los sesgos del corpus; no se documentan análisis de sesgo.
-- Riesgo de alucinación: no evaluado; la perplejidad de validación (61,16) es alta en términos absolutos, lo que indica un modelado de lenguaje débil.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución, pero el modelo es un artefacto de investigación sin garantías de calidad.
-- Caveat de producción: la arquitectura no es transformer (sin atención), por lo que las herramientas estándar de despliegue (vLLM, llama.cpp, Ollama, TGI) probablemente no lo soporten sin adaptación.
-- El resultado de perplejidad está marcado como no verificado (`verified: false`) en el `model-index`.
-- La hipótesis FB4 del estudio preregistrado falló (MISS: +19,5 % frente a un umbral de +10 %) y el flujo por capas no converge, según la model card.
-- No se declaran tipos de cuantización ni formato GGUF; el único formato disponible es PyTorch.
+- Modelo de investigacion: no esta verificado por terceros (metrica marcada como "verified: false") y no ha sido validado en tareas de generacion abierta, razonamiento o codigo.
+- Solo ingles: no soporta otros idiomas.
+- Perplejidad de 61,16 en OpenWebText, muy por encima de lo que cabria esperar de transformers pequenos bien entrenados, por lo que no es apto para uso en produccion.
+- Riesgo de alucinacion no medido: no hay evaluaciones de fidelidad, toxicidad ni robustez.
+- Arquitectura experimental sin bloque de atencion: no hay soporte documentado de tool calling, agentes ni contexto largo.
+- El estudio del que forma parte incluye un MISS en la prediccion FB4 (el flujo de gradiente refinado supero el limite previsto y el flujo por capas no converge), lo que conviene tener en cuenta al interpretar el marco teorico.
+- Licencia CC BY 4.0: permite uso comercial y derivados con atribucion; no obstante, al tratarse de un checkpoint de investigacion sin garantias de calidad, su uso comercial no es recomendable.
+- No hay datos de cuantizacion, latencia, throughput ni de despliegue en servidores de inferencia.
+- El enlace de busqueda web devuelto no es relevante ni fiable; se descarta como fuente.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-fob
-- Gemelo de segundo orden (SR2): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
-- Colección first-vs-second-order (Gen 3): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
-- Colección Gen 3 (CFC, BAOAB, live gradients): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
-- Nota preregistrada First_vs_Second_Order_Series.md: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/First_vs_Second_Order_Series.md
-- Nota Refinement_Experiments_and_Variable_Step_Training.md: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Refinement_Experiments_and_Variable_Step_Training.md
-- Nota The_Per_Layer_Flow_Test.md: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/The_Per_Layer_Flow_Test.md
+- Gemelo de segundo orden SR2: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
+- Coleccion first vs second order (Gen 3): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
+- Coleccion Gen 3 (cfc, BAOAB, live gradients): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Notas pre-registradas de la serie First vs Second Order: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/First_vs_Second_Order_Series.md
+- Notas sobre experimentos de refinamiento: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Refinement_Experiments_and_Variable_Step_Training.md
+- Test de flujo por capas: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/The_Per_Layer_Flow_Test.md
 - Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

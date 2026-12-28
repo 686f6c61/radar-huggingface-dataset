@@ -2,98 +2,111 @@
 
 ## Resumen
 
-`semsimula-ladder-live-owt-d384-l1-none-norc-sr2` (abreviado SR2-L1) es un modelo de lenguaje de investigacion desarrollado por el usuario de Hugging Face `dimitarpg13`, perteneciente a la familia SemSimula. No es un transformer: se trata de un modelo de lenguaje conservativo basado en un potencial escalar y en mecanica lagrangiana, sin bloques de atencion, entrenado sobre OpenWebText en ingles. Forma parte de un estudio de ablacion en escalera ("ladder study") preregistrado que compara variantes de la misma arquitectura cambiando la profundidad, el integrador y el presupuesto de tokens.
+`semsimula-ladder-live-owt-d384-l1-none-norc-sr2` (abreviado SR2-L1) es un modelo de lenguaje de investigacion de 76,5 millones de parametros desarrollado por el usuario dimitarpg13 dentro del proyecto semsimula. Se trata de un "conservative language model" de tercera generacion: un modelo generativo no transformer, sin bloques de atencion, cuya dinamica se formula como un sistema lagrangiano con un potencial escalar y se integra mediante un integrador exacto tipo BAOAB con gradientes vivos. El objetivo no es competir en calidad con modelos de produccion, sino aislar experimentalmente el valor de la profundidad: esta variante es gemela de SR2 (dos capas) pero con una sola capa, mismo presupuesto de tokens, mismo corpus (OpenWebText), mismo tokenizador y misma semilla.
 
-La variante SR2-L1 es la version de una sola capa del modelo SR2 (dos capas), con el mismo presupuesto de entrenamiento (532,48 millones de tokens), el mismo corpus, tokenizador y semilla. Su proposito es medir el valor marginal de la segunda capa de la arquitectura conservativa. Con 76.545.484 parametros, alcanza una perplejidad de validacion de 69,15 en el bloque 512 de OpenWebText, frente a 58,32 de SR2 y 49,81 de la variante emparejada con GPT-2.
+El modelo se entrena sobre 532.480.000 tokens (32.500 pasos, batch de 32, secuencia de 512) y alcanza una perplejidad de validacion de 69,15 en bloques de 512, frente a 58,32 de su gemelo de dos capas y 49,81 del brazo emparejado con GPT-2. Es relevante ahora como evidencia empirica en un estudio pre-registrado de ablacion de mecanismos: demuestra que la ventaja de la segunda capa no aparece en la inicializacion, sino que se aprende a lo largo del entrenamiento, y que un modelo de una capa obtiene menos ganancia de la fase de decaimiento del learning rate (0,142 nats frente a 0,193).
 
-Es relevante para investigadores interesados en arquitecturas alternativas al transformer (energy-based models, modelos fisico-informados, integradores exactos de osciladores amortiguados) y en metodologia de ablacion controlada con presupuesto de tokens igualado.
+El modelo esta orientado exclusivamente a ingles, se distribuye con licencia CC-BY-4.0 y pesos en formato PyTorch.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje conservativo (scalar-potential, lagrangian mechanics, energy-based); sin bloques de atencion; integrador exacto (BAOAB) de osciladores amortiguados; espacio de Fock; potencial gaussiano anisotropo; metrica de Jacobi / geodesicas riemannianas |
-| Parametros totales | 76.545.484 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (evaluado a bloque 512) |
+| Arquitectura | Conservative language model no transformer, sin bloque de atencion; formulacion lagrangiana con potencial escalar anisotropico gaussiano, espacio de Fock, metricas de Jacobi y geodesicas riemannianas, integrador exacto BAOAB con gradientes vivos |
+| Parametros totales | 76.545.484 (35.425.160 de ellos en el banco de pozos de Vθ) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible de forma explicita; el entrenamiento y la evaluacion usan bloques de 512 tokens |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (ingles) |
+| Idiomas soportados | ingles (en) |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | no disponible (libreria pytorch; repo de 0,6 GB) |
+| Formato de pesos | PyTorch (libreria pytorch); tamano del repositorio 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la generacion 3 de SemSimula y usa una formulacion conservativa: el estado se integra como un sistema de osciladores amortiguados con un integrador exacto (BAOAB) en lugar de apilar capas de atencion. Incluye un banco de pozos en el potencial Vθ (35.425.160 parametros, compartido entre capas en SR2 y usado por la unica capa en SR2-L1), un banco de registro en espacio de Fock y una metrica de Jacobi para geodesicas riemannianas. La etiqueta "l1" indica una capa, con un unico paso de integracion de tiempo T = 8 (Δt = 8), frente a dos pasos de 4 en SR2.
+SR2-L1 es la variante de una sola capa de SR2, el modelo conservativo de tercera generacion en el que los modos rigidos se integran como osciladores amortiguados exactos. El paso de una capa cubre el mismo tiempo de integracion que las dos capas de SR2 (T = 8, con Δt = 8 para una capa frente a dos pasos de 4), de modo que la comparacion aisla la profundidad sin alterar el horizonte de integracion. La arquitectura no emplea atencion ni bloques transformer: la generacion emerge de un potencial escalar aprendido y de la integracion de la dinamica, con un banco de registros en espacio de Fock y gradientes propagados en vivo (live gradients). Frente a SR2, este modelo tiene 26.626 parametros menos, correspondientes a las partes por capa, y su unica capa reutiliza el banco de pozos de Vθ que en SR2 comparten las dos capas.
 
-El entrenamiento se realizo sobre OpenWebText (split de entrenamiento) con un presupuesto exacto de 532.480.000 tokens (32.500 pasos × 32 × 512), el mismo que el resto de modelos de la tabla comparativa. El schedule es WSD (warm-up, fase estable larga al learning rate pico y decaimiento hasta el suelo). No se menciona RLHF ni DPO. El run completo duro 5,65 horas en una A100 (0,63 s por paso), con pico de memoria de 19,2 GB en entrenamiento y 20,7 GB en evaluacion, 0 pasos descartados y 5 de 650 pasos registrados con norma de gradiente global superior a 1,0 (todos en el warm-up, maximo 1,34).
+El entrenamiento usa el mismo corpus que el resto de la escalera: OpenWebText, con 32.500 pasos, batch de 32 y secuencia de 512, para un total exacto de 532.480.000 tokens. El schedule es WSD (warm-up, fase estable larga a learning rate pico y decaimiento hasta el suelo). La ejecucion se completo en 5,65 horas sobre una A100 a 0,63 s por paso, con 0 pasos omitidos y memoria pico de 19,2 GB en entrenamiento y 20,7 GB en evaluacion; la norma global del gradiente supero 1,0 en 5 de 650 pasos registrados, todos en el warm-up (pasos 300 a 800, maximo 1,34). No se menciona RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles (pipeline `text-generation`).
-- Modelado de lenguaje a nivel de token con evaluacion de perplejidad sobre OpenWebText.
-- Capacidad de investigacion: sirve como brazo de ablacion para medir el efecto de la profundidad en modelos conservativos.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingue (solo ingles).
-- No se documentan capacidades de vision, audio ni modo de razonamiento explicito.
+- Generacion de texto autoregresiva en ingles mediante pipeline `text-generation`.
+- Modelado de lenguaje y evaluacion de perplejidad sobre OpenWebText en bloques de 512 tokens.
+- Razonamiento de mecanismo: es un modelo de ablacion disenado para medir el efecto de la profundidad, del banco de registros y de la fase de decaimiento del learning rate.
+- Integracion numerica exacta de modos rigidos como osciladores amortiguados (BAOAB), con gradientes diferenciables durante el entrenamiento.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles.
+- Capacidades especiales: no dispone de modo de pensamiento (thinking), vision ni audio; tampoco hay atencion ni decodificacion especulativa documentada.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas alternativas al transformer: el modelo permite reproducir y extender el estudio de escalera de SemSimula comparando profundidad, integrador y presupuesto de tokens bajo condiciones controladas.
-- Ablacion de profundidad en modelos conservativos: al compartir datos, semilla y presupuesto con SR2, se usa para cuantificar el valor de la segunda capa (0,170 nats de perplejidad en el resultado publicado).
-- Estudio de schedules de learning rate: el modelo forma parte de la comparacion de ganancia por decaimiento (0,142 nats frente a 0,193 de SR2), util para validar predicciones teoricas sobre ruido de gradiente en AdamW.
-- Analisis de integradores fisicos: al usar BAOAB con un paso unico de T = 8, sirve para estudiar estabilidad y precision de integradores exactos en modelos de lenguaje.
-- Generacion de texto de proposito general en ingles: aunque su perplejidad es superior a la de GPT-2 emparejado (1,388×), puede usarse en tareas de generacion sin requisitos de calidad de produccion.
-- Docencia y divulgacion: como ejemplo reproducible de modelo de lenguaje no transformer con pesos publicos y codigo de entrenamiento asociado.
+- Investigacion en arquitecturas alternativas a transformer: este modelo sirve como punto de comparacion controlado (una capa, mismo presupuesto de tokens, mismo corpus y semilla) para estudiar si la atencion es imprescindible en modelado de lenguaje a escala de decenas de millones de parametros.
+- Ablacion de profundidad en estudios pre-registrados: SR2-L1 esta disenado para cuantificar cuanto aporta la segunda capa; su perplejidad de 69,15 frente a 58,32 de SR2 permite al investigador estimar el coste de eliminar una capa en arquitecturas conservativas.
+- Analisis de dinamica de optimizacion: el modelo documenta la ganancia de la fase de decaimiento del learning rate (0,142 nats) y su relacion con la suma de raices cuadradas del segundo momento almacenado por AdamW, util para validar teorias del schedule WSD.
+- Reproduccion de experimentos de fisica informada en PLN: al ser un modelo lagrangiano con potencial escalar, permite estudiar si principios conservativos (integracion simpatetica, metricas de Jacobi) producen representaciones utiles para texto.
+- Educacion e docencia en IA: el modelo es pequeno (76,5 M de parametros, 0,6 GB de repositorio), se entrena en 5,65 horas en una A100 y usa datos publicos (OpenWebText), lo que lo hace adecuado como ejemplo practico de modelos no transformer.
+- Linea base para investigacion de eficiencia energetica: al no tener atencion cuadratica y usar un integrador de coste lineal por capa, es un sustrato para estudiar compromisos entre profundidad, coste computacional y calidad de modelado.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados):
+Datos declarados por el autor (metricas no verificadas) en `model-index`:
 
-| Modelo | Perplejidad de validacion (bloque 512, settled) | Relativo a este modelo | Relativo a GPT-2 |
+| Dataset | Split | Metrica | Valor |
+|---|---|---|---|
+| Skylion007/openwebtext | validation | Perplejidad (bloque 512, establecida, media de las tres ultimas evaluaciones de 500 pasos) | 69,15 |
+
+Comparacion con los modelos de la misma escalera, segun la model card:
+
+| Modelo | Perplejidad establecida | Diferencia de SR2-L1 frente a el | Ratio frente a GPT-2 |
 |---|---:|---:|---:|
-| SR2-L1 (este modelo, L = 1) | 69,15 | — | 1,388× |
-| SR2 (L = 2, Gen 3) | 58,32 | +18,6% | 1,171× |
-| gpt2-matched | 49,81 | +38,8% | 1,000× |
+| SR2-L1 (este modelo, L = 1) | 69,15 | - | 1,388x |
+| SR2 (mismo modelo, L = 2) | 58,32 | +18,6% | 1,171x |
+| Brazo gpt2-matched | 49,81 | +38,8% | 1,000x |
 
-Notas del autor: "settled" es la media de las tres ultimas evaluaciones (68,96; 68,71; 69,78); el mejor valor fue 67,77 en el paso 31.000. Antes del decaimiento (media de los pasos 19.000 a 21.000), este modelo registro 79,67 frente a 70,73 de SR2 (+12,6%). La ganancia por decaimiento fue de 0,142 nats frente a 0,193 de SR2.
+Datos adicionales de la model card:
+
+- Perplejidad de las tres ultimas evaluaciones: 68,96, 68,71 y 69,78; mejor valor 67,77 en el paso 31.000.
+- La segunda capa vale 0,170 nats de perplejidad establecida. Antes del decaimiento (media de los pasos 19.000 a 21.000), SR2-L1 marca 79,67 y SR2 70,73 (+12,6%).
+- La ventaja de SR2-L1 al principio del entrenamiento se invierte hacia el paso 8.000: en la ventana 500-1.500 esta un 2,0% por debajo de SR2, y en la ventana 30.500-32.500 queda un 18,9% por encima.
+- Ganancia de decaimiento del learning rate: 0,142 nats en SR2-L1 frente a 0,193 en SR2 (separadas por unas 2,4 errores estandar).
+- Predicciones pre-registradas: L1a acertada (69,15, +18,6%), L1b fallada (+30,0% esperado, no observado), L1c acertada (0,142 frente al umbral de 0,163).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el autor reporta 20,7 GB de pico durante la evaluacion en entrenamiento, lo que da una referencia del orden de magnitud para pesos en precision de entrenamiento.
-- GPU recomendadas: A100 (usada en el entrenamiento, 19,2 GB de pico en entrenamiento).
-- Cabe en GPU consumer: no disponible; con 76,5 M de parametros, en cuantizacion de 16 bits los pesos ocuparian aproximadamente 153 MB, pero no se documentan formatos de cuantizacion ni pruebas en GPU consumer.
-- Opciones de despliegue: no disponible (libreria pytorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput: no disponible; el unico dato de rendimiento es 0,63 s por paso de entrenamiento en una A100 con lote de 32 × 512 tokens.
+- Memoria: el repositorio pesa 0,6 GB; el entrenamiento registro un pico de 19,2 GB y la evaluacion 20,7 GB sobre una A100, cifras que incluyen estados del optimizador y activaciones. La inferencia en precisión nativa (fp32, 76,5 M de parametros, unos 306 MB de pesos) es viable en cualquier GPU consumer de 4 GB o mas, aunque no hay medidas de inferencia publicadas.
+- GPU recomendadas: A100 para reproducir el entrenamiento (5,65 horas, 0,63 s por paso). Para inferencia, cualquier GPU moderna (RTX 3060, RTX 4090, A100, H100) es suficiente por tamano.
+- GPU consumer: si cabe en tarjetas de gama media y alta con 4-6 GB de VRAM; no se han publicado cifras de latencia ni de throughput para confirmar un minimo exacto.
+- Opciones de despliegue: la model card solo declara la libreria `pytorch`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, y al no haber bloques de atencion ni pesos GGUF, las herramientas estandar basadas en transformers probablemente no soporten el modelo sin codigo especifico.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad (OWT, bloque 512) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| SR2-L1 (este modelo) | 76.545.484 | no disponible | 69,15 | cc-by-4.0 | Hugging Face |
-| SR2 (L = 2) | 76.572.110 (26.626 mas que SR2-L1) | no disponible | 58,32 | no disponible en la informacion | Hugging Face |
-| gpt2-matched | no disponible | no disponible | 49,81 | no disponible en la informacion | Hugging Face |
-| GPT-2 (referencia del autor) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Perplejidad (OpenWebText val) | Arquitectura | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|---|
+| SR2-L1 (este) | 76,5 M | bloques de 512 en entrenamiento; longitud maxima no disponible | 69,15 | Conservativa, 1 capa, sin atencion | CC-BY-4.0 | HF: dimitarpg13/semsimula-ladder-live-owt-d384-l1-none-norc-sr2 |
+| SR2 (gemelo) | 76,6 M aprox. (26.626 mas) | bloques de 512 | 58,32 | Conservativa, 2 capas, sin atencion | CC-BY-4.0 | HF: dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2 |
+| gpt2-matched | no disponible | bloques de 512 | 49,81 | Transformer (referencia) | no disponible en la busqueda | HF: dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched |
+| GPT-2 (referencia) | 124 M (segun la model card, solo se reporta el ratio 1,000x) | 1.024 en el GPT-2 original | normalizada a 1,000x | Transformer decoder | MIT (no declarado en la informacion) | ampliamente disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; todas las comparaciones se limitan a perplejidad sobre OpenWebText.
+La comparativa se limita a los brazos de la misma escalera de investigacion; no se dispone en la informacion proporcionada de otros modelos conservativos o de atencion lineal comparables publicados.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de investigacion: la model card lo etiqueta como "research" y forma parte de un estudio de ablacion, no de un producto listo para produccion.
-- Perplejidad notablemente superior a la de GPT-2 emparejado (1,388×), lo que indica una calidad de generacion inferior en tareas generales.
-- Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- No se documenta longitud de contexto maxima; las evaluaciones se realizan a bloque 512, por lo que el uso con contextos largos no esta validado.
-- No se documentan cuantizaciones ni formatos de despliegue optimizados, lo que complica la integracion en stacks de inferencia habituales.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; al entrenarse sobre OpenWebText, hereda los sesgos del corpus.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero no se documentan terminos adicionales ni garantias.
-- Los resultados de benchmarks estan marcados como no verificados ("verified": false) en el model-index.
-- Las predicciones del estudio (calls L1a, L1b, L1c) se declaran no confirmadas por el autor antes del decaimiento, lo que introduce incertidumbre metodologica en la interpretacion de los resultados.
+- Sesgos: entrenado exclusivamente sobre OpenWebText, corpus web en ingles con los sesgos tipicos de esta fuente; no hay evaluaciones de sesgo ni de toxicidad disponibles.
+- Alucinacion: el modelo no ha recibido alineamiento (no hay RLHF ni DPO documentados), por lo que puede generar afirmaciones falsas con fluidez; su GV 69,15 indica ademas una calidad de modelado muy por debajo de GPT-2 emparejado (1,388x frente a 1,000x).
+- Idiomas y contexto: solo ingles. La longitud de contexto no se documenta fuera de los bloques de entrenamiento de 512 tokens; no hay evidencia de generalizacion a secuencias mas largas.
+- Licencia: CC-BY-4.0 permite uso comercial y modificaciones con atribucion, pero el modelo se publica como artefacto de investigacion sin garantia de idoneidad; conviene citar y revisar las condiciones de atribucion.
+- Estado de las metricas: la perplejidad declarada en el `model-index` tiene `verified: false`; las cifras provienen de evaluaciones internas del autor (media de las tres ultimas evaluaciones de 500 pasos).
+- Caveat de produccion: es un modelo experimental sin soporte en herramientas de inferencia estandar; su arquitectura sin atencion exige codigo de inferencia especifico. No hay datos de cuantizacion, latencia ni estabilidad numerica en despliegue.
+- Dependencia de resultados del autor: los datos de comparacion (SR2, gpt2-matched) provienen de la misma model card y del mismo autor; no se han reproducido de forma independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l1-none-norc-sr2
-- Modelo SR2 (L = 2): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
-- Variante gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
-- Coleccion Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
-- Nota SR2-L1 y ruido de decaimiento (repositorio del paper): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/SR2_L1_and_Decay_Noise.md#sr2-l1-setup
+- Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l1-none-norc-sr2
+- SR2 (modelo gemelo de dos capas): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
+- Brazo gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
+- Coleccion Gen 3 (ladder con gradientes vivos): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Nota de investigacion SR2-L1 y ruido de decaimiento: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/SR2_L1_and_Decay_Noise.md#sr2-l1-setup
+- Repositorio del paper: https://github.com/dimitarpg13/semsimula-paper
 - Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext
+- Nota: la busqueda web solo devolvio un resultado no relacionado con el modelo (precio del token JUP en FXEmpire), por lo que no se incluyen enlaces adicionales.

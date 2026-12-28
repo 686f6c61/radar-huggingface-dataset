@@ -2,92 +2,106 @@
 
 ## Resumen
 
-Ember-1-GGUF es el repositorio de cuantizaciones GGUF de Ember-1, un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por MD Hasnat Ibn Kawsar Dihaz (`dihazkawsar`) y orientado a inferencia en CPU y dispositivos de borde. El modelo base, `dihazkawsar/Ember-1`, sigue la arquitectura `deepseek41` y declara 462,49 millones de parametros en el modelo base; los metadatos del Hub reportan 504.075.292 parametros en los pesos completos de este repositorio. Ember-1 incorpora un mecanismo denominado Engram memory y una longitud de contexto de 262.144 tokens (256K).
+Ember-1-GGUF es la distribucion en formato GGUF del modelo de lenguaje Ember-1, publicado por el usuario dihazkawsar en Hugging Face. El repositorio contiene un juego completo de cuantizaciones (desde BF16 de 16 bits hasta IQ1_S de 1,5 bits, pasando por Q8_0, Q6_K, MXFP4_MOE, Q4_K_M, Q3_K_M, Q2_K e IQ2_XXS) destinadas a inferencia local con llama.cpp, Ollama y LM Studio, tanto en CPU como en GPU de gama baja. Ademas incluye un fichero borrador opcional de 5 tokens, Ember-1-DSpark-BF16.gguf, pensado para decodificacion especulativa.
 
-La relevancia del repositorio reside en su empaquetado para `llama.cpp` y Ollama: incluye diez archivos de pesos desde `IQ1_S` (1,5 bits) hasta `BF16` (16 bits), una matriz de calibracion `imatrix.gguf`, un `Modelfile` para Ollama y un modelo borrador externo DSpark de 5 tokens para decodificacion especulativa. Con archivos que van de 164,9 MiB a 967,8 MiB, Ember-1 esta disenado para ejecutarse en hardware modesto, incluido CPU sin GPU dedicada, lo que lo posiciona como una alternativa de codigo abierto (licencia MIT) para asistentes locales de texto en ingles y despliegues en el borde.
+El modelo base dihazkawsar/Ember-1 declara 504.075.292 parametros en los metadatos del Hub (aproximadamente 504 millones, encuadrado como small language model) y una ventana de contexto de 8192 tokens segun el ejemplo de uso de llama-cli. Las etiquetas del repositorio lo vinculan a una arquitectura MoE con innovaciones declaradas como MTP, speculative decoding y "engram", aunque la model card de esta variante GGUF no detalla la arquitectura interna ni el entrenamiento, y remite al repositorio del modelo base para esos datos.
 
-La ficha se publica el 25 de diciembre de 2026; el repositorio se creo el 7 de diciembre de 2026 y se actualizo el 24 de diciembre de 2026, con 2.770 descargas y 2 likes en el momento de la consulta.
+Su relevancia ahora radica en la combinacion de tamano reducido (el fichero recomendado Q4_K_M ocupa 313,8 MiB), licencia MIT y disponibilidad en cuantizaciones muy agresivas con imatrix, lo que permite ejecutar el modelo en equipos sin GPU dedicada o en entornos edge. El repositorio acumula 6188 descargas y fue actualizado el 25 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con Engram memory (arquitectura base declarada `deepseek41`) |
-| Parametros totales | 462,49 millones (modelo base); 504.075.292 en los pesos completos de este repositorio |
+| Arquitectura | No disponible en la model card de esta variante; las etiquetas del repositorio indican MoE y mencionan MTP y speculative decoding |
+| Parametros totales | 504.075.292 (metadatos del Hub) |
 | Parametros activos | No disponible |
-| Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, MXFP4_MOE, Q4_K_M, Q3_K_M, Q2_K, IQ2_XXS, IQ1_M, IQ1_S |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | 8192 tokens (valor empleado en los ejemplos de llama-cli; no se declara como maximo oficial) |
+| Tipos de cuantizacion | BF16 (16 bits), Q8_0, Q6_K, MXFP4_MOE (4 bits), Q4_K_M, Q3_K_M (imatrix), Q2_K (imatrix), IQ2_XXS (imatrix), IQ1_M (imatrix, ~1,75 bits), IQ1_S (imatrix, ~1,5 bits) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (con `imatrix.gguf` y borrador DSpark en GGUF) |
-| Modo de inferencia | Texto generativo conversacional; libreria `gguf`, compatible con `llama.cpp` y Ollama |
-| Decodificacion especulativa | Si, mediante modelo borrador externo DSpark (`Ember-1-DSpark-BF16.gguf`) |
-| Dataset asociado | `dihazkawsar/Ember-1-Distill-5K` |
-| Tamano del repositorio | 7,6 GB |
+| Formato de pesos | GGUF; se incluye fichero imatrix.gguf y un Modelfile para Ollama |
+
+Tamano de los ficheros publicados:
+
+| Fichero | Tipo | Tamano |
+|---|---|---|
+| Ember-1-BF16.gguf | 16 bits | 967,8 MiB |
+| Ember-1-Q8_0.gguf | 8 bits | 517,4 MiB |
+| Ember-1-Q6_K.gguf | 6 bits | 416,4 MiB |
+| Ember-1-MXFP4_MOE.gguf | 4 bits MXFP4 | 366,8 MiB |
+| Ember-1-Q4_K_M.gguf | 4 bits | 313,8 MiB |
+| Ember-1-Q3_K_M.gguf | 3 bits (imatrix) | 259,6 MiB |
+| Ember-1-Q2_K.gguf | 2 bits (imatrix) | 220,6 MiB |
+| Ember-1-IQ2_XXS.gguf | 2 bits IQ (imatrix) | 182,6 MiB |
+| Ember-1-IQ1_M.gguf | ~1,75 bits IQ (imatrix) | 171,6 MiB |
+| Ember-1-IQ1_S.gguf | ~1,5 bits IQ (imatrix) | 164,9 MiB |
+| Ember-1-DSpark-BF16.gguf | Borrador DSpark (BF16) | 52,0 MiB |
 
 ## Arquitectura y entrenamiento
 
-Ember-1 es un modelo de lenguaje de tipo mixture-of-experts (MoE) que el autor vincula explicitamente con la arquitectura `deepseek41`. El modelo base declara 462,49 millones de parametros y una ventana de contexto de 262.144 tokens. La model card solo menciona dos componentes tecnicos adicionales: Engram memory, cuyo funcionamiento interno no se detalla, y la tag `dspark`, asociada a decodificacion especulativa y a un modelo borrador externo de 5 tokens (MTP) que se carga con la opcion `-md` de `llama.cpp`. No se proporciona informacion sobre numero de capas, dimension oculta, numero de expertos ni parametros activos.
+La model card de esta variante no describe la arquitectura interna del modelo; se limita a indicar que se trata de compilaciones GGUF del modelo dihazkawsar/Ember-1 y que los detalles de entrenamiento y el uso en PyTorch deben consultarse en el repositorio del modelo base. Las etiquetas del repositorio apuntan a una arquitectura de mezcla de expertos (MoE) con las etiquetas "moe", "mtp", "speculative-decoding" y "engram", y el fichero MXFP4_MOE.gguf se presenta como cuantizacion nativa de 4 bits para MoE.
 
-Respecto al entrenamiento, la informacion disponible se limita a que el modelo deriva de `dihazkawsar/Ember-1` y que existe el dataset `dihazkawsar/Ember-1-Distill-5K`, que por su nomenclatura corresponde a un conjunto de destilacion de aproximadamente 5.000 ejemplos. No se documentan tokens totales de entrenamiento, composicion del dataset, ni si se aplicaron etapas de RLHF, DPO o ajuste por instrucciones. Tampoco hay informacion sobre la creacion de la matriz `imatrix.gguf` mas alla de que calibra las cuantizaciones de baja precision (`Q3_K_M`, `Q2_K`, `IQ2_XXS`, `IQ1_M` e `IQ1_S`).
+El unico componente tecnico documentado de forma explicita es el modulo borrador DSpark, un cabezal especulativo de 5 tokens (Ember-1-DSpark-BF16.gguf, BF16, 52,0 MiB) que se carga con el parametro `--spec-type draft-dspark` de llama-cli para acelerar la decodificacion mediante decodificacion especulativa. No hay en la informacion disponible datos sobre numero de tokens de entrenamiento, composicion del dataset, fases de alineacion (RLHF/DPO) ni detalles de atencion o normalizacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con plantilla de chat habilitada mediante `--jinja` en `llama.cpp`.
-- Razonamiento multiturno con ventana de contexto larga: el modelo declara 262.144 tokens, aunque los ejemplos de la model card usan `-c 32768` por motivos practicos.
-- Decodificacion especulativa con borrador externo DSpark de 5 tokens, seleccionable con `--spec-type draft-dspark`.
-- Inferencia en CPU y dispositivos de borde gracias a las cuantizaciones de 1,5 a 8 bits (archivos de 164,9 a 517,4 MiB).
-- Compatibilidad con servidor local OpenAI-compatible mediante `llama-server`.
-- Integracion con Ollama mediante `ollama run hf.co/dihazkawsar/Ember-1-GGUF:<cuantizacion>` o un `Modelfile` incluido.
-- No se documentan en la informacion disponible capacidades de vision, audio, generacion de codigo, tool calling ni soporte multilingue mas alla del ingles.
+- Generacion de texto en ingles, con tareas de conversacion (la etiqueta `conversational` aparece en el repositorio).
+- Inferencia local en CPU y en GPU de gama baja gracias a las cuantizaciones de 1,5 a 16 bits.
+- Decodificacion especulativa mediante el modulo borrador DSpark de 5 tokens en llama.cpp.
+- Integracion con llama.cpp, Ollama y LM Studio, ademas de un Modelfile de Ollama incluido en el repositorio.
+- Compatibilidad con endpoints (`endpoints_compatible` aparece en las etiquetas del Hub).
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Capacidades de agente, razonamiento multi-paso o math: no disponibles como declaracion explicita en la model card; el modelo se presenta como small language model de proposito general solo para texto.
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
+- Vision o audio: no disponible.
 
 ## Casos de uso
 
-- Asistente de chat local en portatiles sin GPU dedicada: con `Q4_K_M` (313,8 MiB) o `Q8_0` (517,4 MiB) puede ejecutarse en `llama-server` o Ollama consumiendo poca memoria; la ventana configurable permite mantener conversaciones largas a 32.768 tokens.
-- Despliegue en dispositivos de borde con memoria muy restringida: las variantes `IQ1_S` (164,9 MiB) e `IQ1_M` (171,6 MiB) caben en entornos con menos de 512 MiB disponibles, utiles para tareas de completado o clasificacion textual en ingles.
-- Servidor de desarrollo compatible con la API de OpenAI: `llama-server` expone un endpoint local compatible con clientes OpenAI para prototipar agentes, pruebas de aplicaciones o integraciones offline sin depender de servicios en la nube.
-- Destilacion y evaluacion comparativa: el dataset `Ember-1-Distill-5K` y las diez cuantizaciones permiten medir la perdida de calidad al bajar de precisión, de `BF16` (967,8 MiB) a `IQ1_S` (164,9 MiB), en tareas de generacion en ingles.
-- Aceleracion de inferencia en CPU con decodificacion especulativa: al cargar `Ember-1-DSpark-BF16.gguf` junto al modelo principal (`--spec-type draft-dspark`), se reduce el numero de pasos del modelo grande en entornos donde la latencia por token es critica.
-- Base para asistentes conversacionales de dominio en ingles en entornos de alta confidencialidad, donde no se puede enviar texto a APIs externas y la licencia MIT permite uso comercial sin restricciones.
+- Inferencia en CPU sin GPU dedicada: con el fichero IQ1_S (164,9 MiB) o IQ2_XXS (182,6 MiB) el modelo cabe en cualquier portatil actual y se ejecuta con llama.cpp en un solo nucleo o con pocos hilos, util para pruebas y prototipos en maquinas limitadas.
+- Asistentes locales de escritorio con Ollama: la ejecucion con `ollama run hf.co/dihazkawsar/Ember-1-GGUF:Q4_K_M` permite desplegar un asistente conversacional en ingles sobre el fichero recomendado de 313,8 MiB, adecuado para entornos sin conexion.
+- Generacion de texto en aplicaciones edge: la licencia MIT y el tamano reducido permiten incrustar el modelo en dispositivos con 1 o 2 GB de memoria libre para tareas de resumen, clasificacion o reescritura de textos cortos.
+- Aceleracion de inferencia con decodificacion especulativa: cargando Ember-1-DSpark-BF16.gguf (52,0 MiB) junto con el modelo principal en llama-cli con `--spec-type draft-dspark`, se reduce la latencia por token en tareas de generacion larga respecto a la decodificacion autoregresiva estandar.
+- Integracion en LM Studio para evaluacion de prompts: los ficheros GGUF son directamente cargables, permitiendo comparar la calidad entre cuantizaciones (Q8_0 frente a Q4_K_M o Q3_K_M) y medir el efecto de la cuantizacion sobre la calidad antes de fijar una version en produccion.
+- Despliegue de bajo coste en contenedores: al ocupar menos de 400 MiB en los formatos de 4 bits o inferiores, el modelo se puede empaquetar en imagenes Docker pequenas con llama-cpp-python o el servidor de llama.cpp para servicios de generacion de texto con una ventana de 8192 tokens.
+- Pipeline de pruebas automatizadas: el modelo pequeno y rapido puede servir como generador de datos sinteticos, reformulador de prompts o filtro de texto en pipelines de CI/CD donde no sea viable llamar a una API externa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni comparativas con otros modelos; solo documenta los tamanos de fichero de cada cuantizacion.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia segun archivo GGUF: `IQ1_S` 164,9 MiB, `IQ1_M` 171,6 MiB, `IQ2_XXS` 182,6 MiB, `Q2_K` 220,6 MiB, `Q3_K_M` 259,6 MiB, `Q4_K_M` 313,8 MiB, `MXFP4_MOE` 366,8 MiB, `Q6_K` 416,4 MiB, `Q8_0` 517,4 MiB, `BF16` 967,8 MiB. Hay que sumar el overhead de la clave-valor para el contexto elegido (la model card usa 32.768 tokens en sus ejemplos).
-- Modelo borrador DSpark: 52,0 MiB adicionales si se activa la decodificacion especulativa.
-- GPU recomendadas: no se especifican; el repositorio esta orientado a CPU (`cpu-inference`) y edge AI. Cualquier GPU con al menos 1 GiB de VRAM puede alojar la version BF16.
-- Encaje en GPU de consumo: si, cabe en cualquier GPU consumer actual (por ejemplo RTX 3060, 4060, 4090) e incluso en iGPU y dispositivos ARM, dado el tamano inferior a 1 GiB del archivo mayor.
-- Opciones de despliegue: `llama.cpp` (`llama-cli` y `llama-server`), Ollama (`ollama run hf.co/dihazkawsar/Ember-1-GGUF:Q4_K_M` o `Modelfile`), y endpoint compatible con OpenAI expuesto por `llama-server`.
-- Latencia y throughput estimados: no disponibles; la model card no publica mediciones, y la decodificacion especulativa con DSpark se ofrece precisamente para mejorar la velocidad en CPU, sin cifras concretas.
+- VRAM/RAM para inferencia: el fichero mas grande (BF16, 967,8 MiB) requiere aproximadamente 1 GB de memoria libre mas el espacio de la cache KV para 8192 tokens; el fichero recomendado Q4_K_M (313,8 MiB) requiere alrededor de 0,4-0,6 GB; el IQ1_S (164,9 MiB) requiere menos de 0,3 GB.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM puede cargar las versiones de 4 bits o inferiores; el modelo es igualmente viable en A100, H100 o RTX 4090, pero por su tamano estaria sobredimensionado en esos aceleradores.
+- GPU de consumo: cabe sobradamente en RTX 3060, RTX 4060, RTX 4090 y en GPUs integradas con memoria compartida moderada; las cuantizaciones Q3_K_M, Q2_K, IQ1 e IQ2 estan pensadas explicitamente para CPU (`cpu-inference`, `edge-ai`).
+- Opciones de despliegue: llama.cpp (`llama-cli -m Ember-1-Q4_K_M.gguf -c 8192 --temp 0.6 --top-p 0.95`), Ollama (`ollama run hf.co/dihazkawsar/Ember-1-GGUF:Q4_K_M`), LM Studio y, para el modelo base, PyTorch segun el repositorio principal. No se documenta soporte para vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formatos | Rendimiento publicado |
-|---|---|---|---|---|---|
-| Ember-1 GGUF (este modelo) | 462,49 M en el base; 504.075.292 en los pesos completos | 262.144 tokens | MIT | GGUF (1,5 a 16 bits), imatrix, borrador DSpark | No disponible |
-| Alternativas de tipo SLM/MoE de tamano similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+Los datos publicados no permiten una comparativa numerica: el repositorio no aporta benchmarks ni describe el reparto de parametros activos, y las alternativas de la misma categoria no se mencionan en la model card.
 
-No se dispone en la informacion proporcionada de resultados de benchmarks ni de modelos comparables documentados con los que contrastar arquitectura, contexto, licencia y rendimiento.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ember-1-GGUF | 504.075.292 totales (activos no disponibles) | 8192 tokens (ejemplo de uso) | No disponible | MIT | Hugging Face, GGUF para llama.cpp/Ollama/LM Studio |
+| Alternativas de tamano comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Idiomas: el modelo solo declara soporte de ingles (`en`); no hay evidencia de comportamiento en castellano u otros idiomas.
-- Sin benchmarks publicados: no existen datos de MMLU, HumanEval, GSM8K ni de evaluacion de calidad por cuantizacion, por lo que el impacto real de bajar a `Q2_K`, `IQ2_XXS`, `IQ1_M` o `IQ1_S` debe medirse por el usuario.
-- Riesgo de alucinacion: como cualquier modelo generativo de este tamano, especialmente en cuantizaciones de 1,5 a 2 bits, no se han documentado evaluaciones de fidelidad factual ni mecanismos de mitigacion.
-- Contexto: aunque se declara 262.144 tokens, los ejemplos de la model card usan 32.768; no se especifica el impacto en calidad ni el coste de memoria de usar el contexto completo.
-- Capacidades no documentadas: no hay informacion sobre tool calling, function calling, agentes, vision, audio ni razonamiento multi-paso formal.
-- Fees y licencia: la licencia MIT no impone restricciones comerciales reseñables; el autor no incluye clausulas de uso aceptable adicionales en la informacion disponible.
-- Documentacion limitada: no se detallan parametros activos de MoE, datos de entrenamiento, composicion del dataset ni detalles de Engram memory, lo que dificulta evaluar la reproducibilidad y el comportamiento en produccion.
-- Dataset de calibracion: solo las cuantizaciones `Q3_K_M`, `Q2_K`, `IQ2_XXS`, `IQ1_M` e `IQ1_S` han sido generadas con matriz `imatrix.gguf`; las demas usan cuantizacion estandar.
+- Idioma: el modelo esta declarado solo para ingles (`language: en`); el rendimiento en castellano u otros idiomas no esta documentado y no debe asumirse.
+- Cuantizaciones agresivas: IQ1_S, IQ1_M e IQ2_XXS son formatos experimentales de 1,5 a 2 bits; el propio repositorio describe IQ1_M como "experimental 1-bit", por lo que la perdida de calidad frente a Q4_K_M o Q8_0 puede ser significativa y conviene validarla por tarea.
+- Alucinacion: al ser un modelo de aproximadamente 504 millones de parametros, la tasa de alucinacion en tareas de conocimiento factual o razonamiento complejo es un riesgo relevante y no se han publicado evaluaciones al respecto.
+- Documentacion incompleta: la model card no describe arquitectura interna, datos de entrenamiento, numero de parametros activos ni procedimiento de alineacion; cualquier uso en produccion debe acompanarse de evaluaciones propias.
+- Restricciones de licencia: MIT permite uso comercial, modificacion y redistribucion con atribucion; sin embargo, el repositorio no aclara si hay restricciones derivadas del modelo base mas alla de la licencia declarada.
+- Contexto efectivo: los 8192 tokens provienen de los comandos de ejemplo, no de una especificacion formal del modelo, y una ventana mayor podria no estar soportada o degradar la calidad.
+- Soporte de tool calling y agentes: no esta declarado, por lo que no se recomienda integrar el modelo en flujos que dependan de function calling sin verificarlo previamente.
+- Carga de ficheros: el Modelfile de Ollama y el imatrix.gguf estan incluidos en el repositorio, pero no se detallan tiempos de carga ni requisitos de disco mas alla de los tamanos listados; el repo completo ocupa 7,6 GB.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/dihazkawsar/Ember-1-GGUF
-- Modelo base: https://huggingface.co/dihazkawsar/Ember-1
-- Dataset de destilacion: https://huggingface.co/datasets/dihazkawsar/Ember-1-Distill-5K
-- Libreria GGUF y `llama.cpp`: https://github.com/ggml-org/llama.cpp
-- Ollama: https://ollama.com
-- Paper o blog tecnico del autor: no disponible en la informacion proporcionada.
+- Repositorio Hugging Face (GGUF): https://huggingface.co/dihazkawsar/Ember-1-GGUF
+- Repositorio del modelo base: https://huggingface.co/dihazkawsar/Ember-1
+- Ejecucion con Ollama: https://ollama.com (comando `ollama run hf.co/dihazkawsar/Ember-1-GGUF:Q4_K_M`)
+- llama.cpp (proyecto de inferencia GGUF): https://github.com/ggml-org/llama.cpp
+- LM Studio: https://lmstudio.ai
+- Paper, blog o demo del autor: no disponibles en la informacion proporcionada.

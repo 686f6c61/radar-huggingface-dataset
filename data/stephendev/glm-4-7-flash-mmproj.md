@@ -2,89 +2,91 @@
 
 ## Resumen
 
-GLM-4.7-Flash-mmproj es un proyector de visión experimental (mmproj) para el modelo de lenguaje zai-org/GLM-4.7-Flash, empaquetado en formato GGUF para su uso con llama.cpp. Lo publica el usuario StephenDev y su función es añadir capacidad de comprensión de imágenes a un LLM de arquitectura MoE que originalmente es solo de texto, emparejándolo con el codificador visual google/siglip2-so400m-patch14-384.
+GLM-4.7-Flash-mmproj es un proyector de vision (mmproj) experimental desarrollado por StephenDev que aporta capacidades de imagen a texto al modelo de lenguaje zai-org/GLM-4.7-Flash. Se distribuye como GGUF compatible con llama.cpp y combina un codificador visual congelado google/siglip2-so400m-patch14-384 con un proyector lineal de dos capas que proyecta las caracteristicas visuales al espacio oculto del LLM (dimensión 2048).
 
-El componente clave es un proyector de dos capas lineales (1152→2048→2048) que traduce los embeddings del codificador SigLIP2 al espacio oculto del LLM base (hidden 2048). El entrenamiento se ha realizado sobre datasets de imagen-texto (ShareGPT4V, CC3M, LLaVA-Instruct-150K) y el autor lo marca explícitamente como experimental, sin evaluación de benchmarks y entrenado solo con descripciones cortas.
+El componente resulta relevante porque permite ejecutar inferencia multimodal local sobre un LLM MoE de 31.2 B parámetros (unos 3 B activos) usando llama-server con la bandera `--mmproj`, sin necesidad de infraestructura propietaria. El repositorio ocupa 10.4 GB e incluye el GGUF final, pesos del proyector en safetensors, la carpeta de exportacion para conversores y copias de hitos de entrenamiento.
 
-Es relevante para desarrolladores que quieran desplegar un modelo multimodal de tipo image-text-to-text en local con llama.cpp, aprovechando el bajo coste de un MoE de ~3B parámetros activos, aunque con la advertencia de que el proyector está en fase temprana (12288 de 60000 muestras vistas).
+El autor lo etiqueta explicitamente como experimental: se entreno solo con leyendas cortas, se vieron 16377 de 60000 muestras y no se ha realizado evaluacion con benchmarks. Por tanto, debe considerarse una prueba de concepto mas que un componente listo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Proyector multimodal (mmproj) sobre LLM MoE; proyector Janus-Pro (Linear→GELU(tanh)→Linear) + codificador SigLIP2 |
-| Parámetros totales | No disponible (repo de 7.4 GB; el LLM base es MoE de 31.2B, proyector no cuantificado) |
-| Parámetros activos | ~3B (del LLM base GLM-4.7-Flash) |
+| Arquitectura | Proyector de vision (mmproj) tipo Janus-Pro sobre LLM MoE; codificador visual SigLIP2 congelado en fp16 y proyector Linear(1152->2048) -> GELU(tanh) -> Linear(2048->2048) en fp32 maestro |
+| Parametros totales | No disponible para el proyector; LLM base zai-org/GLM-4.7-Flash: 31.2 B |
+| Parametros activos | No disponible para el proyector; LLM base: ~3 B activos (MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | Proyector en f16 (mmproj-GLM-4.7-Flash-f16.gguf); el LLM base admite cuantizaciones GGUF (ej. IQ4_XS) |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | No disponible (el projector se publica en f16 dentro del GGUF) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (mmproj), safetensors (projector.safetensors), shards en export/ |
+| Formato de pesos | GGUF (mmproj), safetensors (proyector y exportacion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador de visión que combina un codificador SigLIP2 congelado en fp16 (google/siglip2-so400m-patch14-384) con un proyector de dos capas lineales con activación GELU(tanh), entrenado con pesos maestros en fp32. El proyector sigue el tipo Janus-Pro (`clip.projector_type = janus_pro`) y mapea de 1152 a 2048 dimensiones, coincidiendo con la dimensión oculta del LLM base. El preprocesado de imagen usa relleno gris-127 cuadrado, interpolación bicúbica, normalización mean/std 0.5/0.5, sin token CLS y 729 parches por imagen.
+El componente sigue un esquema clasico de vision-language adapter: el codificador google/siglip2-so400m-patch14-384 permanece congelado en fp16 y produce caracteristicas de 1152 dimensiones que se pasan por un proyector de dos capas lineales con activacion GELU(tanh), entrenado con pesos maestros en fp32, y se proyectan a la dimension oculta del LLM (2048). El tipo de proyector declarado en la configuracion es `clip.projector_type = janus_pro`. El preprocesado de imagen usa relleno gris-127 cuadrado, reescalado bicubico, normalizacion mean/std 0.5/0.5, sin token CLS y 729 parches por imagen.
 
-El entrenamiento se realizó de forma transmitida (streamed, sin materializar en disco) sobre pixparse/cc3m-wds, Lin-Chen/ShareGPT4V, liuhaotian/LLaVA-Instruct-150K y un dataset propio (StephenDev/GLM-4.7-Flash-mmproj-Dataset). Se vieron 12288 de 60000 muestras, con una pérdida final de 0.3463. El autor indica que se entrenó solo con descripciones cortas y sin evaluación de benchmarks. La versión de llama.cpp de referencia es el commit d106dbe71754139eb02cee17317ee915e8ffc0cd.
+El entrenamiento se realizo sobre un dataset en streaming que nunca se materializo en disco, combinando pixparse/cc3m-wds, Lin-Chen/ShareGPT4V, liuhaotian/LLaVA-Instruct-150K y StephenDev/GLM-4.7-Flash-mmproj-Dataset. Se procesaron 16377 de las 60000 muestras previstas, con una perdida final de 0.9740 y solo con leyendas cortas. El entorno de ejecucion verificado corresponde al commit d106dbe71754139eb02cee17317ee915e8ffc0cd de llama.cpp. No se indica el uso de RLHF, DPO ni tecnicas de alineacion adicionales.
 
 ## Capacidades
 
-- Comprensión de imágenes y generación de texto a partir de imagen (image-text-to-text).
-- Descripción de imágenes y respuestas a preguntas sobre contenido visual (entrenado con descripciones cortas).
-- Integración con el LLM base GLM-4.7-Flash para razonamiento, código y matemáticas (heredadas del LLM, no del proyector).
-- Soporte de tool calling y agentes: heredado del LLM base, no verificado en esta ficha para el modo multimodal.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Modo thinking: no disponible en la información proporcionada.
-- Visión: sí, mediante el proyector SigLIP2 + mmproj en llama.cpp.
+- Generacion de descripciones de imagen a texto (image-text-to-text) sobre el LLM base GLM-4.7-Flash.
+- Entrada de imagenes en formato base64 dentro de peticiones OpenAI-compatible (`/v1/chat/completions`) a traves de llama-server.
+- Integracion nativa en llama.cpp mediante la bandera `--mmproj`.
+- Hereda las capacidades del LLM base (razonamiento y generacion de texto), aunque no se documentan en esta ficha.
+- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada para el componente multimodal.
+- Capacidad multilingue: limitada al ingles segun la tarjeta.
+- Capacidades especiales como thinking mode, audio o vision de video: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Descripción automática de imágenes en local: usar `llama-server` con `--mmproj` para generar pies de foto o descripciones cortas de imágenes en un pipeline de catalogación, aprovechando el bajo coste del MoE (~3B activos).
-- Preguntas y respuestas sobre capturas o documentos escaneados: enviar imágenes por la API compatible con OpenAI (`/v1/chat/completions` con `image_url` en base64) para extraer información textual de capturas o fotos.
-- Prototipado de asistentes multimodales en estaciones de trabajo: desplegar con llama.cpp en una GPU consumer para experimentar con visión sin depender de APIs en la nube.
-- Clasificación y etiquetado asistido de imágenes en datasets: generar etiquetas textuales para preprocesar corpus de entrenamiento, dado el entrenamiento en ShareGPT4V/CC3M.
-- Verificación visual en pipelines de CI o QA: comprobar visualmente capturas de interfaz o resultados de render y generar un resumen textual del estado.
-- Evaluación comparativa de proyectores: usar los checkpoints y milestones publicados (cada 4000 muestras, milestones cada 50k) para estudiar el efecto del número de muestras en la calidad de la descripción visual.
+- Descripcion automatica de imagenes en local: con llama-server cargando el LLM base y el mmproj se pueden generar leyendas de fotografias sin salida a servicios en la nube, util para etiquetar catalogos modestos en entornos aislados.
+- Prototipado de asistentes visuales para investigacion: permite validar pipelines de vision-lenguaje usando la API OpenAI-compatible de llama.cpp antes de invertir en modelos comerciales.
+- Extraccion de texto descriptivo en flujos de clasificacion: el modelo puede actuar como primera pasada generando una descripcion textual que alimente un clasificador posterior.
+- Generacion de alt-text para accesibilidad: integrado en scripts de procesado de imagenes, produce descripciones en ingles utiles para articulos y documentacion.
+- Evaluacion comparativa de proyectores: al publicarse los pesos del proyector en safetensors y la carpeta `export/`, sirve como base para experimentar con fine-tuning de proyectores sobre SigLIP2.
+- Demostraciones academicas y docencia: al ser un GGUF con licencia MIT, es adecuado para talleres sobre modelos multimodales en local sin GPU de gama alta (dependiendo del LLM base).
+- Pruebas de integracion continua de llama.cpp: sirve como caso de prueba real de la bandera `--mmproj` y del pipeline de conversion de proyectores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente "Experimental. Trained only on short captions; no benchmark evaluation."
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no hay evaluacion con benchmarks y que el entrenamiento solo cubrio leyendas cortas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma verificada. El repo ocupa 7.4 GB (incluye proyector, checkpoints y export). El LLM base es MoE de 31.2B con ~3B activos; la VRAM depende de la cuantización del LLM (ej. IQ4_XS) más el proyector f16.
-- GPU recomendadas: no disponible en la información proporcionada; el despliegue con llama.cpp permite offload parcial a CPU.
-- GPU consumer: plausible con cuantización agresiva del LLM base, pero no confirmado en la model card.
-- Opciones de despliegue: llama.cpp (`llama-server -m GLM-4.7-Flash-IQ4_XS.gguf --mmproj mmproj-GLM-4.7-Flash-f16.gguf`), API compatible con OpenAI en `http://127.0.0.1:8080/v1/chat/completions`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma directa. El repositorio ocupa 10.4 GB, pero el peso en memoria depende del LLM base cuantizado (GLM-4.7-Flash, 31.2 B MoE) y del propio mmproj en f16.
+- GPU recomendadas: no disponible. Para cargar el LLM base MoE de 31.2 B con la cuantizacion IQ4_XS indicada en el ejemplo, se requiere una GPU o sistema con memoria suficiente para el modelo cuantizado mas el proyector; no se dan cifras concretas.
+- Cabe en GPU consumer: no disponible. Depende del LLM base elegido, no solo del mmproj.
+- Opciones de despliegue: llama.cpp (llama-server con `--mmproj`), commit verificado d106dbe71754139eb02cee17317ee915e8ffc0cd. No se documentan otras (vLLM, Ollama, TGI).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros (LLM) | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GLM-4.7-Flash-mmproj (este) | Proyector visión + LLM MoE | LLM 31.2B / ~3B activos; proyector no disponible | No disponible | MIT | Experimental, solo inglés, sin benchmarks |
-| LLaVA (proyectores mmproj en llama.cpp) | Proyector visión + LLM | Variable según LLM base | Variable | Según base | Ecosistema maduro de mmproj |
-| Qwen2-VL / Qwen2.5-VL (GGUF) | LLM multimodal nativo | Variable | Variable | Según variante | Multilingüe, con benchmarks publicados |
+| GLM-4.7-Flash-mmproj (este) | 31.2 B MoE, ~3 B activos | No disponible | Sin benchmarks | MIT | Hugging Face, GGUF |
+| zai-org/GLM-4.7-Flash | 31.2 B MoE, ~3 B activos | No disponible | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| google/siglip2-so400m-patch14-384 | Codificador visual (so400m) | No disponible | No disponible en esta ficha | No disponible en esta ficha | Hugging Face |
+| Otros proyectores mmproj para llama.cpp | Variables | Variables | Variables | Variables | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento para este modelo en la información proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para comparar rendimiento con alternativas equivalentes (por ejemplo, LLaVA o Qwen2-VL en formato GGUF). La comparativa se limita a la relacion componente/LLM base.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: entrenado solo con descripciones cortas y sin evaluación de benchmarks; no apto para producción sin validación propia.
-- Entrenamiento incompleto: 12288 de 60000 muestras vistas; la calidad puede mejorar en versiones posteriores.
-- Solo inglés: la model card declara únicamente `en`.
-- Riesgo de alucinación visual: al no haber evaluación, no se conoce la tasa de errores en descripción de imágenes.
-- Licencia MIT: permite uso comercial, pero el LLM base (zai-org/GLM-4.7-Flash) y el codificador (google/siglip2-so400m-patch14-384) tienen sus propias licencias que deben respetarse.
-- Dependencia de versión concreta de llama.cpp (commit d106dbe): puede requerir actualizar o fijar esa versión para compatibilidad.
-- Contexto y ventana multimodal no documentados: el número máximo de imágenes o tokens de imagen por petición no está especificado.
-- El recuento de parámetros del repo no está verificado; no debe inferirse VRAM a partir del tamaño del repo.
+- Caracter experimental explicitamente declarado por el autor: no hay evaluacion de benchmarks ni validacion exhaustiva.
+- Entrenado solo con leyendas cortas: no cubre razonamiento visual complejo, OCR ni preguntas de detalle.
+- Dataset incompleto: 16377 de 60000 muestras previstas; perdida final de 0.9740 sin curva de validacion publicada.
+- Idioma limitado al ingles; no se garantiza comportamiento en castellano.
+- Preprocesado con relleno gris-127 y 729 parches: imagenes de relacion de aspecto extrema pueden degradar resultados por el redimensionado cuadrado.
+- Riesgo de alucinacion propio de un proyector poco entrenado y de un LLM base generalista; las descripciones pueden inventar objetos o atributos.
+- Licencia MIT para el componente, pero el uso debe respetar las licencias del LLM base (zai-org/GLM-4.7-Flash) y del codificador (google/siglip2-so400m-patch14-384), no detalladas en esta informacion.
+- Dependencia de un commit especifico de llama.cpp; cambios en el formato mmproj o en la carga de proyectores pueden romper la compatibilidad.
+- El repositorio ocupa 10.4 GB por la inclusion de checkpoints, export y hitos; no es un simple fichero GGUF ligero.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/StephenDev/GLM-4.7-Flash-mmproj
-- LLM base: https://huggingface.co/zai-org/GLM-4.7-Flash
+- Hugging Face: https://huggingface.co/StephenDev/GLM-4.7-Flash-mmproj
+- Modelo base LLM: https://huggingface.co/zai-org/GLM-4.7-Flash
 - Codificador visual: https://huggingface.co/google/siglip2-so400m-patch14-384
 - Dataset ShareGPT4V: https://huggingface.co/datasets/Lin-Chen/ShareGPT4V
-- Dataset LLaVA-Instruct-150K: https://huggingface.co/datasets/liuhaotian/LLaVA-Instruct-150K
-- Dataset propio: https://huggingface.co/datasets/StephenDev/GLM-4.7-Flash-mmproj-Dataset
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Commit de llama.cpp referenciado: d106dbe71754139eb02cee17317ee915e8ffc0cd
+- Paper, blog, repositorio de llama.cpp y demos: no disponibles en la informacion proporcionada.

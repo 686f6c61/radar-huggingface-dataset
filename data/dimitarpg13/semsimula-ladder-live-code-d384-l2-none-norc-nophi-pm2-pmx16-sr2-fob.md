@@ -1,94 +1,103 @@
 # dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-nophi-pm2-pmx16-sr2-fob
 
 ## Resumen
-`semsimula-ladder-live-code-d384-l2-none-norc-nophi-pm2-pmx16-sr2-fob` es un modelo de lenguaje experimental de tipo "conservative language model" desarrollado por el autor de Hugging Face `dimitarpg13` dentro de su estudio preinscrito *SemSimula ladder*. Se trata de un modelo de generacion de texto en ingles para codigo Python (entrenado con el corpus CodeParrot clean) que no emplea atencion ni bloques transformer tradicionales, sino un potencial escalar con dos pozos de modo Poisson integrado en una formulacion de mecanica lagrangiana de primer orden con cinetica Riemanniana (metrica de Jacobi).
 
-El modelo tiene 76.435.083 parametros y se entrenó con 315.392.000 tokens en una sola sesion, con un contexto de bloques de 512 tokens (la ventana maxima operativa del run). Su relevancia es fundamentalmente cientifica: forma parte de una ablacion emparejada a tres bandas (variantes con fuerza de pares enrutada por score head, con mezcla completa y sin fuerza de pares) que mide cuanto aporta cada mecanismo al rendimiento final, con predicciones preinscritas y verificacion posterior.
+`semsimula-ladder-live-code-d384-l2-none-norc-nophi-pm2-pmx16-sr2-fob` es un modelo de lenguaje de investigación de 76,4 millones de parámetros desarrollado por el usuario `dimitarpg13` dentro de la familia **semsimula**, una línea de trabajo sobre "modelos de lenguaje conservativos" con potencial escalar y mecánica lagrangiana. La arquitectura no es un transformer: prescinde por completo del bloque de atención y utiliza un núcleo conservativo de primer orden con dos pozos de modo Poisson (etiquetas `poisson-mode-registers`, `first-order`, `scalar-potential`), derivado de mecánica lagrangiana y geometría riemanniana.
 
-El checkpoint corresponde a la rama *sin fuerza de pares* denominada FO-b-PM2-CODE-NP (Gen 3). Segun la model card, obtiene una perplejidad de validacion asentada de 5,6783 en bloques de 512 tokens, un 1,0% por encima del run enrutado (5,62) y un 0,24% por debajo de la variante con mezcla (5,69); un GPT-2 emparejado de 8 capas sobre los mismos tokens alcanza 4,96. La muestra es una sola semilla, no es un modelo listo para produccion y requiere evaluacion en codigo.
+Esta variante concreta (`...-nophi-pm2-pmx16-sr2-fob`) pertenece a la "Generación 3" del proyecto y forma parte de un estudio pre-registrado en escalera (*ladder study*) sobre ablaciones de mecanismo. Su propósito es medir cuánto aporta una "fuerza de pares" (*pair force*) sobre el núcleo conservativo de primer orden; esta versión corre **sin** dicha fuerza de pares, con exactamente el mismo presupuesto de 315.392.000 tokens de Python (CodeParrot clean) que sus hermanos `FO-b-PM2-CODE` (con fuerza enrutada) y `FO-b-PM2-CODE-mix` (con mezcla), lo que permite comparaciones emparejadas paso a paso.
+
+Es relevante ahora porque ejemplifica una línea heterodoxa de I+D (modelos generativos no-transformer con sesgo físico inductivo) y porque su autor hace una práctica poco común: publica predicciones pre-registradas y resultados (aciertos y fallos) contra ellas, algo útil para investigadores que evalúan la reproducibilidad y el diseño experimental en modelos pequeños de código.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No transformer, sin bloque de atencion; modelo de lenguaje conservativo con potencial escalar anisotropo gaussiano, modos Poisson, formulacion lagrangiana de primer orden con metrica de Jacobi (geodesicas riemannianas), integrador BAOAB con cfc, espacio de Fock |
+| Arquitectura | No-transformer; nucleo conservativo de primer orden con potencial escalar gaussiano anisotropo y dos registros de modo Poisson (`pm2`); sin bloque de atencion; integrador BAOAB/CFC; metricas riemannianas (geodesicas riemanniano, metrica Jacobi) |
 | Parametros totales | 76.435.083 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (bloque de entrenamiento y evaluacion) |
+| Longitud de contexto | no disponible de forma explicita; las evaluaciones usan bloques de 512 tokens |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | No disponible en la informacion proporcionada (libreria `pytorch`; repositorio de 0,3 GB) |
+| Formato de pesos | PyTorch (`pytorch`, `safetensors` no confirmado; repositorio de 0,3 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo pertenece a la familia SemSimula, una linea de modelos de lenguaje no transformer basados en formulaciones fisicas: un potencial escalar (anisotropo gaussiano) con pozos de modo Poisson y dinamica conservativa de primer orden, sin fuerza de pares (no Vφ, no score head, no escala por capa). La evaluacion se corresponde con la cinetica de Jacobi sobre geodesicas riemannianas, con integracion tipo BAOAB y cfc, y registros en espacio de Fock. Se trata, por tanto, de un mecanismo de atencion alternativo basado en interacciones potenciales, no de un attention block.
 
-El entrenamiento cubre exactamente 315.392.000 tokens (19.250 pasos x 32 x 512) sobre `codeparrot/codeparrot-clean-train`, con el calendario WSD de la escalera durante 16.250 pasos y 3.000 pasos adicionales en su tasa de aprendizaje minima, en una unica sesion de 4,0 horas sobre A100 80 GB. Se parte del paso 0 con semilla 0 sobre los mismos batches que el run enrutado FO-b-PM2-CODE y el run con mezcla FO-b-PM2-CODE-mix, lo que permite emparejar las evaluaciones paso a paso. No se indica uso de RLHF ni DPO; el proceso es de preentrenamiento supervisado autoregresivo estandar.
+El modelo pertenece a la línea **parflm** (conservative language model): sustituye el mecanismo de auto-atención por un sistema dinámico conservativo donde el logit o la energia se deriva de un potencial escalar `V`. La variante `pm2` introduce dos registros de modo Poisson, `pmx16` indica un escalado de los pozos (16 módulos de modo), `sr2` una tasa de silencio/recalentamiento, y `fob` referencia el régimen de primer orden (*first-order*). La integración utiliza aproximantes como CFC y BAOAB, con interpretación lagrangiana/riemanniana. En esta variante concreta se retiran las cuatro cabezas de fuerza de pares, la *score head* y el escalado por capa del modelo hermano `FO-b-PM2-CODE`, lo cual explica la diferencia de 137.803 parámetros a la baja respecto a aquel.
 
-La poda de la fuerza de pares respecto a FO-b-PM2-CODE elimina 137.803 parametros (cuatro cabezas, score head y escala por capa). En desempeno, el paso mediano es de 0,72 s y el pico de memoria registrado es de 15,6 GB, frente a 0,80 s y 18,9 GB de la variante con mezcla en el mismo tipo de GPU. El run completo registra 19.250 pasos sin reinicios ni pasos omitidos; la norma de gradiente supera 1,0 en 86 de 385 pasos registrados, 78 de ellos en los primeros 5.000.
+El entrenamiento se realizó sobre **CodeParrot clean** (código Python) con exactamente **315.392.000 tokens** (19.250 pasos × batch 32 × 512 tokens) en una única sesión de 4 horas, siguiendo una schedule WSD con plana de 16.250 pasos y 3.000 pasos de ajuste fino a learning rate mínimo. Se parte de semilla 0 y de los mismos *batches* que los dos runs hermanos, garantizando evaluaciones emparejadas. No se usa RLHF ni DPO (es un entrenamiento autoregresivo puro). Sobre una A100 80 GB de Colab, el paso mediano fue de 0,72 s y el pico de memoria registrado de 15,6 GB.
 
 ## Capacidades
-- Generacion autoregresiva de texto en ingles (pipeline `text-generation`), orientada a codigo Python por los datos de entrenamiento.
-- Modelado de lenguaje puro a nivel de token; no se documentan modos de razonamiento explicito, thinking mode, ni capacidades de vision o audio.
-- No se documenta soporte de tool calling, function calling ni de agentes multi-paso.
-- Multilingue no: solo ingles segun la metadata.
-- Capacidades fisico-matematicas: es un banco de pruebas de modelos de lenguaje conservativos, con eliminacion de mecanismos (no pair force, sin atencion) como propiedad observable.
-- No se documenta uso de decodificacion especulativa ni instrucciones de chat.
+
+- Generación de texto autoregresiva en inglés, orientada al dominio de código Python.
+- Completado de código fuente (modelado de lenguaje a nivel de token) dentro de ventanas de 512 tokens.
+- Capacidades de razonamiento y matemáticas a nivel de un modelo de 76 M de parámetros: no optimizado para ellas.
+- Soporte de *tool calling* / *function calling*: no disponible.
+- Soporte de agentes y razonamiento de múltiples pasos: no disponible.
+- Multilingüismo: limitado a inglés; no se reportan capacidades en otras lenguas.
+- Sin capacidades especiales reportadas (no hay *thinking mode*, visión, audio, ni modo herramienta). Es una variante de investigación orientada a ablación de mecanismo, no a uso interactivo general.
 
 ## Casos de uso
-- Investigacion en modelado de lenguaje alternativo a transformers: reproduccion de la ablacion emparejada entre las variantes sin par force, con score head y con mezcla completa para medir el efecto aislado de cada mecanismo en perplejidad.
-- Estudio de dinamica fisica en NLP: evaluacion de modelos conservativos con potencial escalar, geodesicas riemannianas y espacio de Fock, usando el checkpoint como punto de partida documentado en la escalera SemSimula.
-- Analisis de eficiencia de mecanismos: medir coste de entrenamiento y de memoria (0,72 s/paso y pico de 15,6 GB en A100 80 GB) frente a variantes con cabezas de atencion o score head.
-- Adelanto de modelos de codigo en tamano reducido para tareas de investigacion: completado de fragmentos de funcion en Python con ventana de 512 tokens, empleando el corpus CodeParrot clean; el modelo es util para estudiar scales de parametros en el rango 70-80M.
-- Ablaciones de diseno con un seed: comparar variantes de la misma arquitectura sin reentrenar los datos, gracias a que comparten batches y semilla con los checkpoints emparejados publicados.
-- Reproducibilidad y verificacion de hipotesis preinscritas: la ficha de la model card documenta CN1/CN2 (confirmadas) y CX2/CX3 (falladas del run con mezcla), por lo que el checkpoint sirve como control reproducible de estudio.
+
+- **Estudio de ablación reproducible en investigación**: el uso directo recomendado; replicar la comparación emparejada entre `fob`, `FO-b-PM2-CODE` y `FO-b-PM2-CODE-mix` sobre exactamente el mismo dataset, semilla y schedule para medir el efecto aislado de la fuerza de pares.
+- **Punto de partida para pre-entrenamiento pequeño sobre Python**: dado el coste (4 h en una A100 80 GB) y el presupuesto de 315 M de tokens, sirve como *baseline* reproducible para experimentos de arquitectura alternativa a transformer en código.
+- **Investigación en modelos basados en energía y sesgo físico**: útil para validar si un potencial escalar gaussiano anisotropo con registros de modo Poisson puede aprender distribuciones léxicas razonables en dominios estructurados como código.
+- **Prototipado de autocompletado de código en entornos de investigación**: pese a la ventana de 512 tokens, puede completar fragmentos cortos de Python en *pipelines* offline para explorar arquitecturas conservativas.
+- **Validación de hipótesis pre-registradas**: el modelo se acompaña de predicciones (CN1, CN2, CX2, CX3) que permiten reproducir el protocolo de análisis y comprobar aciertos y fallos.
+- **Generación condicionada por simulación dinámica**: dado que el estado latente evoluciona como un sistema físico integrado con BAOAB/CFC, es un banco de pruebas para investigar la dinámica de generación (trayectorias, atractores) en lugar de la atención.
+- **Docencia en arquitecturas no-transformer**: ejemplo didáctico completo de cómo entrenar y evaluar un LM sin bloque de atención con métricas estándar (perplejidad).
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (model-index, no verificados externamente) sobre CodeParrot clean (Python), split de validacion, en bloques de 512 tokens, perplejidad con la media de las ultimas tres evaluaciones de 500 pasos:
+Los resultados provienen del `model-index` y de la tabla de la *model card* del autor (no verificados por terceros; `verified: false`):
 
-| Modelo | Fuerza de pares | Parametros | PPL asentada (bloque 512) | Diferencia frente a este modelo |
-|---|---|---:|---:|---:|
-| Este modelo (FO-b-PM2-CODE-NP) | ninguna | 76.435.083 | 5,68 | — |
-| FO-b-PM2-CODE | enrutada: 16 tokens previos por score head | 76.572.886 | 5,62 | +1,02% |
-| FO-b-PM2-CODE-mix | mezcla sobre todos los tokens previos | 76.586.366 | 5,69 | −0,24% |
-| GPT-2 emparejado (L=8, mismo presupuesto de tokens, no en el Hub) | transformer | no disponible | 4,96 | +14,48% |
+| Modelo | Fuerza de pares | Parámetros | PPL (CodeParrot clean, val, bloque 512, settle) |
+|---|---|---|---|
+| **Este modelo (FO-b-PM2-CODE-NP)** | Ninguna | 76.435.083 | **5,6783** |
+| FO-b-PM2-CODE | Enrutada (16 tokens previos vía score head) | 76.572.886 | 5,62 (+1,02 % vs este) |
+| FO-b-PM2-CODE-mix | Mixture sobre todos los tokens previos | 76.586.366 | 5,69 (−0,24 % vs este) |
+| GPT-2 emparejado (mismos tokens, L=8) | (transformer) | no disponible | 4,96 (+14,48 % vs este) |
 
-Evaluaciones individuales asentadas: 5,58 en el paso 18.000, 5,69 en el 18.500 y 5,77 en el 19.000 (mejor 5,58). El run enrutado obtiene mejor 5,52 y la mezcla mejor 5,59 en el mismo paso. No se publican otros benchmarks (MMLU, HumanEval, GSM8K u otros).
+Notas sobre la evaluación: "settle" se define como la media de las tres últimas evaluaciones cada 500 pasos (5,58 / 5,69 / 5,77 en los pasos 18.000, 18.500 y 19.000); el mejor valor observado en este modelo es 5,58 en el paso 18.000. Las métricas pre-registradas fueron: CN1 (hit), CN2 (hit), CX2 (miss), CX3 (miss). El aumento de perplejidad frente al GPT-2 emparejado es del 14,48 % y la fuerza enrutada aporta un 1,0 % frente a esta variante sin pares.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible; el autor documenta un pico de entrenamiento de 15,6 GB en A100 80 GB, por lo que la inferencia en fp32 deberia situarse en el rango de 10-20 GB, pero no hay cifras medidas publicadas en la informacion proporcionada.
-- GPU recomendadas: el autor usa A100 80 GB (Colab) para entrenar; no se documenta la inferencia.
-- Uso en consumer GPU: no disponible de forma explicita; por tamano (76M parametros) cabe con holgura en GPUs consumer con 8-24 GB si se cuantiza, pero no se ha verificado.
-- Opciones de despliegue: solo se indica `pytorch`; no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI.
-- Velocidad: mediana de 0,72 s por paso de entrenamiento (32 x 512 tokens) en A100 80 GB; memoria pico registrada de 15,6 GB. Latencia y throughput de inferencia: no disponibles.
+
+- **VRAM de inferencia**: no se reporta específicamente, pero por tamaño (~76 M de parámetros) el checkpoint FP32 ocupa ~305 MB y FP16/BF16 ~153 MB, holgado en cualquier GPU moderna; el pico de entrenamiento registrado fue de 15,6 GB en una A100 80 GB.
+- **GPU recomendadas**: RTX 3060/4060 o superior para inferencia; para replicar entrenamiento, A100 80 GB (configuración original) o H100 80 GB.
+- **Consumer GPU**: sí, ampliamente — cualquier GPU con ≥4 GB de VRAM en FP16/BF16 es suficiente para inferencia del modelo. Sin datos de cuantización publicados (INT8/GGUF), la cuantización sería trabajo adicional no soportado oficialmente.
+- **Despliegue**: no se ofrecen conversiones a vLLM, llama.cpp, TGI u Ollama (arquitectura no-transformer, dependiente de código PyTorch específico del proyecto semsimula). Despliegue esperado: script PyTorch directo.
+- **Latencia y throughput**: el paso de entrenamiento mediano fue de 0,72 s en A100 80 GB (batch 32 × bloque 512 tokens). No se reportan mediciones de latencia de inferencia por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PPL (CodeParrot clean val, bloque 512) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (FO-b-PM2-CODE-NP) | 76,43M | 512 | 5,68 | CC-BY-4.0 | Hub (repo 0,3 GB) |
-| FO-b-PM2-CODE | 76,57M | 512 | 5,62 | no disponible en la informacion | Hub |
-| FO-b-PM2-CODE-mix | 76,59M | 512 | 5,69 | no disponible en la informacion | Hub |
-| GPT-2 emparejado (L=8, mismo presupuesto) | no disponible | 512 | 4,96 | — | No en el Hub (solo citado en la model card) |
+| Modelo | Arquitectura | Parámetros | Contexto | PPL (CodeParrot clean val, bloque 512) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| **Este modelo** | Conservativa de 1er orden, sin atención | 76,4 M | no disponible (evaluado a 512) | 5,6783 | CC-BY-4.0 | Hugging Face |
+| FO-b-PM2-CODE | Conservativa de 1er orden, con fuerza enrutada | 76,6 M | igual | 5,62 | CC-BY-4.0 | Hugging Face (dimitarpg13) |
+| FO-b-PM2-CODE-mix | Conservativa de 1er orden, con fuerza mixture | 76,6 M | igual | 5,69 | CC-BY-4.0 | Hugging Face (dimitarpg13) |
+| GPT-2 emparejado (L=8) | Transformer | no disponible | igual | 4,96 | no disponible (no en Hub) | no público |
 
-No se aportan otras comparativas de modelos del mismo rango (por ejemplo GPT-2 124M o TinyLlama) en la informacion proporcionada.
+No se identifican modelos de terceros estrictamente comparables (misma tarea y tamaño) en la información disponible más allá de los tres hermanos del propio autor. Un GPT-2 pequeño estándar (124 M) sería el referente obvio pero no aparece explícitamente en los datos proporcionados.
 
 ## Limitaciones y advertencias
-- Una sola semilla por modelo: los runes no miden la varianza de la semilla de entrenamiento. La ganancia del 1,0% de la fuerza enrutada esta en el borde de lo que una semilla resuelve, y la diferencia de 0,24% con la mezcla queda dentro de ese ruido.
-- Modelo puramente de investigacion: no es un asistente de chat, no ha recibido RLHF/DPO y no tiene instrucciones de seguridad.
-- Solo ingles y solo codigo Python en los datos; capacidades en otros lenguajes o dominios no evaluadas y probablemente pobres.
-- Ventana de contexto maxima de 512 tokens, muy corta para aplicaciones reales de codigo o multi-turno.
-- Riesgo de alucinacion: como todo LM autoregresivo, y con datos limitados a Python, puede generar APIs o fragmentos plausibles pero incorrectos.
-- Rendimiento 14,48% por debajo de un transformer GPT-2 emparejado en perplejidad; no es competitivo en calidad frente a arquitecturas estandar de su tamano.
-- Licencia CC-BY-4.0: uso comercial permitido con atribucion, pero el checkpoint no cumple requisitos de produccion y los autores no ofrecen garantias.
-- Formato de pesos, cuantizacion y soporte de despliegue no documentados; se asume carga via `pytorch` y requiere codigo del autor.
-- Los datos de benchmark provienen del model-index del propio autor y estan marcados como `verified: false`: no hay verificacion independiente.
+
+- **Ventana de contexto corta**: las evaluaciones usan bloques de 512 tokens; no se reporta extensión de contexto mayor, lo que limita casos de uso con contexto largo.
+- **Solo inglés y solo código Python en entrenamiento**: cualquier uso fuera de ese idioma o dominio es extrapolación no verificada.
+- **Arquitectura experimental no-transformer**: no es compatible con stacks estándar (transformers, vLLM, llama.cpp, TGI, Ollama); requiere código del proyecto semsimula para inferencia.
+- **Un solo seed**: el autor advierte explícitamente que "the pairing removes the evaluation noise, not the training-seed spread, which has not been measured"; el 1,0 % de la fuerza enrutada y el 0,24 % de la mezcla caen dentro de la dispersión esperada de un solo seed.
+- **Métricas no verificadas**: los valores de PPL aparecen con `verified: false`; no hay validación independiente.
+- **Distancia frente a transformer emparejado**: +14,48 % de PPL respecto al GPT-2 L=8 de referencia del propio autor, es decir, este núcleo conservativo es todavía claramente worse que un transformer equivalente en código.
+- **Riesgo de alucinación**: alto por tamaño (76 M) y dominio restringido; no es un modelo para uso en producción general.
+- **Licencia**: CC-BY-4.0 permite uso comercial con atribución, pero el modelo no está diseñado ni validado para producción.
+- **Sin cuantizaciones publicadas**: dificulta despliegue estándar en consumer GPU más allá de FP16/BF16.
+- **Uso previsto**: investigación y reproducción de estudios de ablación; no se recomienda para aplicaciones de usuario final.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-nophi-pm2-pmx16-sr2-fob
-- Variante con fuerza enrutada (FO-b-PM2-CODE): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-pm2-pmx16-sr2-fob
-- Variante con mezcla: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-pm2-pmx16-sr2-fob-vfmix
-- Coleccion "Semantic Simulation Gen 3 - mean field pair force": https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-mean-field-pair-force-6b27f6814f572e3dc39e9e0e
-- Nota metodologica del brazo con mezcla (repositorio de la linea de investigacion): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/mean_field/The_Mixture_Pair_Force_Arm.md
-- Datasets usados: `codeparrot/codeparrot-clean-train` y `codeparrot/codeparrot-clean-valid`
+- Hermano FO-b-PM2-CODE (con fuerza enrutada): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-pm2-pmx16-sr2-fob
+- Hermano FO-b-PM2-CODE-mix (con fuerza mixture): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l2-none-norc-pm2-pmx16-sr2-fob-vfmix
+- Colección Generación 3 (mean-field pair force): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-mean-field-pair-force-6b27f6814f572e3dc39e9e0e
+- Notas de configuración del experimento (repo del autor): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/mean_field/The_Mixture_Pair_Force_Arm.md
+- Dataset de entrenamiento: https://huggingface.co/datasets/codeparrot/codeparrot-clean-train
+- Dataset de validación: https://huggingface.co/datasets/codeparrot/codeparrot-clean-valid

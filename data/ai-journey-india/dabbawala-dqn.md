@@ -2,55 +2,53 @@
 
 ## Resumen
 
-Dabbawala DQN es un agente de aprendizaje por refuerzo profundo desarrollado por Raj y Bhavesh Patil dentro del proyecto educativo ai-journey. Resuelve un problema de enrutamiento secuencial en un simulador de una ciudad ficticia de Mumbai de 12 x 12 celdas: decidir a qué tiffin (fiambrera) debe atender un dabbawala a continuación, en presencia de atascos móviles y una probabilidad de resbalón (monzón) de entre 0 y 0,35.
+Dabbawala DQN es un agente de aprendizaje por refuerzo profundo (Deep Q-Network) desarrollado por Raj Patil y Bhavesh Patil dentro del proyecto ai-journey, publicado bajo el identificador ai-journey-india/dabbawala-dqn en Hugging Face. El modelo decide qué tiffin (fiambrera) debe recoger o entregar a continuación un dabbawala en una ciudad simulada de 12 x 12 celdas inspirada en Bombay, con atascos móviles y un factor de monzón probabilístico.
 
-El modelo es deliberadamente diminuto: 50.689 parámetros repartidos en dos MLPs que comparten pesos entre todos los tiffins. La primera red codifica cada tiffin en un vector de 96 números; la segunda recibe esos vectores junto con la media y el máximo globales y devuelve un valor por tiffin (recompensa esperada del resto del día dividida entre 20).
+Arquitectónicamente es muy ligero: dos perceptrones multicapa (MLP) pequeños compartidos entre todos los tiffins, con 50.689 parámetros en total y pesos de apenas 204 kB en safetensors y 210 kB en ONNX. No es un modelo de lenguaje ni tiene ventana de contexto: recibe un vector de 89 características por día (17 sobre el estado del día y 9 por cada uno de hasta 8 tiffins) y devuelve 8 valores Q, uno por tiffin.
 
-Su relevancia es fundamentalmente didáctica: sirve para estudiar DQN y Double DQN frente a una heurística (regla del stop más cercano) y un algoritmo genético, con un entrenamiento reproducible de unos 7 minutos en una RTX 3050 Ti. No es un sistema de enrutamiento real ni un modelo de lenguaje.
+Su relevancia es educativa y de investigación aplicada en RL: sirve para estudiar cómo funciona el deep Q-learning, comparar DQN frente a Double DQN, y contrastar políticas aprendidas con una regla heurística (parada más cercana) y un algoritmo genético. No está pensado para rutas reales ni para juzgar el trabajo de repartidores reales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Doble MLP con pesos compartidos entre tiffins (estimador de valores Q, enfoque DQN) |
+| Arquitectura | Dos MLP pequeños compartidos entre tiffins (DQN); el primero codifica cada tiffin en 96 números, el segundo combina esa representación con la media y el máximo sobre todos los tiffins y emite un valor Q |
 | Parametros totales | 50.689 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; estado de 89 numeros por dia) |
-| Tipos de cuantizacion | no disponible (los pesos son FP32 en safetensors y ONNX) |
-| Idiomas soportados | no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (entrada fija de 89 características; hasta 8 tiffins) |
+| Tipos de cuantizacion | No disponible (pesos ya muy pequeños; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (204 kB), ONNX (210 kB) |
+| Formato de pesos | safetensors (model.safetensors, 204 kB) y ONNX (model.onnx, 210 kB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura consta de dos perceptrones multicapa pequeños compartidos por todos los tiffins. La entrada (`seen`) tiene 89 números por día: 17 sobre el día (posición del dabbawala, reloj, lluvia, tiffins restantes y posición/dirección de tres atascos) más 9 por cada uno de los 8 tiffins. La primera red proyecta cada tiffin a 96 dimensiones; la segunda combina esas representaciones con la media y el máximo sobre todos los tiffins y emite 8 valores Q escalados (recompensa del resto del día dividida entre 20).
+El modelo es un DQN con arquitectura de red compartida por tiffin: una primera MLP transforma cada tiffin (9 características) en un vector de 96 dimensiones; una segunda MLP observa esos vectores junto con la media y el máximo sobre todos los tiffins y produce un único valor Q por tiffin. La entrada diaria completa consta de 89 números: 17 sobre el día (posición del dabbawala, reloj, lluvia, tiffins restantes y posición y dirección de tres atascos) más 9 por cada uno de los 8 tiffins. La salida son 8 valores, correspondientes al recompensa esperada del resto del día dividida por 20; se elige el mayor entre los tiffins aún pendientes.
 
-El entrenamiento es Q-learning profundo con replay buffer de 400.000 decisiones, red objetivo renovada cada 200 pasos y pérdida de Huber. Épsilon decae de 1 a 0,05 en la primera mitad. Optimizador Adam con tasa de aprendizaje de 1e-3 a 5e-5, lotes de 1.024 y 630.000 decisiones en total, sin descuento temporal. Se entrenaron DQN y Double DQN con tres semillas cada uno y se publicó la semilla con mejor recompensa en 540 días de validación. No se usó dataset: el agente jugó 57.600 días en el simulador del repositorio (licencia MIT), con entre 3 y 8 tiffins, probabilidad de resbalón entre 0 y 0,35 y direcciones y atascos nuevos cada día. Tiempo de entrenamiento: unos 7 minutos en una RTX 3050 Ti de portátil.
+El entrenamiento no usa dataset: la red jugó 57.600 días en un simulador propio (MIT) con entre 3 y 8 tiffins, probabilidad de resbalón entre 0 y 0.35, y direcciones y atascos nuevos cada día. La recompensa diaria es menos el tiempo medio de entrega en minutos, más 20 si todos los tiffins llegan a tiempo (60 minutos), menos 20 si todos llegan tarde. Se usó deep Q-learning con replay buffer de 400.000 decisiones, red objetivo renovada cada 200 pasos, pérdida Huber, epsilon decreciente de 1 a 0.05 en la primera mitad, Adam con tasa de aprendizaje de 1e-3 a 5e-5, lotes de 1.024 y 630.000 decisiones, sin descuento. El entrenamiento completo llevó unos 7 minutos en una GPU de portátil RTX 3050 Ti. Se entrenaron DQN y Double DQN con tres semillas cada uno y se publicó la semilla con mejor recompensa en 540 días de validación. El archivo `model.*` corresponde a DQN con semilla 0; los archivos `dqn_seed_*.safetensors` y `double_dqn_seed_*.safetensors` contienen las seis redes de la comparativa.
 
 ## Capacidades
 
-- Toma de decisiones secuencial en un entorno tipo Gymnasium: selección del siguiente tiffin a entregar.
-- Aprendizaje por refuerzo tabular no; el agente generaliza sobre estados mediante MLPs.
-- Exportación a ONNX para inferencia en navegador (0,3 ms por decisión) y en CPU (0,6 ms en un hilo).
-- Comparación reproducible frente a dos baselines: regla del stop más cercano y algoritmo genético.
-- No soporta tool calling, ni generación de texto, ni visión, ni audio, ni multilingüismo: no es un modelo de lenguaje.
-- Estado y acción acotados al simulador: 12 x 12 celdas, tres puentes, máximo 8 tiffins, monzón hasta 0,35.
+- Toma de decisiones secuenciales en un entorno de refuerzo: elige qué tiffin atender a continuación maximizando la recompensa esperada del día.
+- Política entrenada para un entorno de cuadrícula 12 x 12 con atascos móviles y lluvia probabilística (monzón).
+- Manejo de entre 3 y 8 tiffins por día, con probabilidad de resbalón de 0 a 0.35.
+- Exportación a ONNX para inferencia en navegador (0,3 ms por decisión) además de safetensors/PyTorch en CPU (0,6 ms por decisión en un hilo de portátil).
+- No soporta tool calling, agentes multi-paso fuera del episodio diario, ni capacidades multilingües, de visión o de audio.
 
 ## Casos de uso
 
-- Docencia de Q-learning y DQN: el repositorio incluye cuadernos de evaluación y el código del entorno, útil para cursos o talleres sobre refuerzo con un entrenamiento de minutos en GPU consumer.
-- Estudio comparativo DQN frente a Double DQN: los ficheros `dqn_seed_*.safetensors` y `double_dqn_seed_*.safetensors` permiten reproducir las seis redes del experimento y analizar estabilidad frente a semillas.
-- Experimentos sobre sobreajuste al dominio: al no haber visto días sin atascos, sirve para ilustrar cómo una política aprende las dinámicas del entorno de entrenamiento y falla fuera de ellas.
-- Pruebas de despliegue ONNX en navegador: la demo de Hugging Face Spaces ejecuta el modelo a 0,3 ms por decisión, un caso práctico para validar pipelines de inferencia web.
-- Base para variantes de RL: es un punto de partida pequeño (50.689 parámetros) para probar mejoras como recompensas densas, mayor horizonte o acciones con carga limitada.
-- Análisis de robustez estocástica: con probabilidad de resbalón configurable (0 a 0,35) se pueden medir curvas de rendimiento bajo incertidumbre creciente.
-- Evaluación de baselines heurísticos: cuantificar cuándo una regla simple (stop más cercano) o un algoritmo genético superan a una política aprendida, útil en proyectos de logística simulada.
+- Docencia de deep Q-learning: el modelo y su código permiten reproducir el ciclo completo (entorno, replay buffer, red objetivo, evaluación) en minutos, con la ventaja de que el entrenamiento cabe en una GPU de portátil.
+- Comparación de algoritmos de RL: los seis checkpoints publicados (DQN y Double DQN con tres semillas) permiten estudiar la varianza entre semillas y la diferencia entre variantes sobre un mismo entorno.
+- Benchmark de políticas heurísticas frente a aprendidas: la evaluación publicada compara DQN con una regla de parada más cercana y con un algoritmo genético, útil para enseñar cuándo una política aprendida gana y cuándo no.
+- Demo interactiva en navegador: el modelo ONNX de 210 kB puede ejecutarse en el navegador (0,3 ms por decisión) para visualizar políticas en tiempo real en un Space de Hugging Face.
+- Investigación sobre robustez a perturbaciones: el simulador permite variar la probabilidad de monzón y los atascos móviles para estudiar generalización a condiciones no vistas durante el entrenamiento.
+- Prototipado de entornos Gymnasium personalizados: el código del simulador (MIT) sirve como base para construir entornos de logística urbana simplificados y entrenar otros agentes.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 500 días de test por configuración, idénticos para todos los agentes. Se muestra el resultado de la red publicada y, entre paréntesis, media ± desviación estándar de las tres semillas de DQN. Las columnas de regla y algoritmo genético muestran tiempo medio de entrega en minutos.
+Resultados declarados por el autor (no verificados), sobre 500 días de prueba con atascos móviles, promediando 3, 5 y 8 tiffins y la media de tres semillas de entrenamiento. Se compara con la regla de parada más cercana y con un algoritmo genético (tiempo medio de entrega en minutos, menor es mejor; en paréntesis la media ± desviación estándar de las tres semillas DQN).
 
-| Tiffins | Monzon p | Entrega media (min) | A tiempo (%) | Regla stop cercano (min) | Algoritmo genetico (min) |
+| Tiffins | Monzón p | Dabbawala DQN (min) | A tiempo (%) | Regla más cercana (min) | Algoritmo genético (min) |
 |---|---|---|---|---|---|
 | 3 | 0 | 32,4 (32,4 ± 0,0) | 94,3 (94,4 ± 0,1) | 33,3 | 33,4 |
 | 3 | 0,1 | 33,6 (33,6 ± 0,1) | 92,5 (92,8 ± 0,3) | 34,4 | 34,9 |
@@ -62,47 +60,42 @@ Evaluación sobre 500 días de test por configuración, idénticos para todos lo
 | 8 | 0,1 | 54,4 (54,3 ± 0,2) | 61,6 (61,9 ± 0,3) | 55,5 | 55,2 |
 | 8 | 0,3 | 58,4 (58,7 ± 0,2) | 57,2 (56,9 ± 0,3) | 59,7 | 59,0 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo no es de lenguaje.
+Métrica agregada declarada en model-index: tiempo medio de entrega de 43,8 minutos en el escenario de referencia (5 tiffins, monzón 0,1).
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 50 MB; los pesos pesan 204 kB en safetensors y 210 kB en ONNX.
-- GPU recomendada: ninguna obligatoria. Entrenamiento completo en una RTX 3050 Ti de portátil en unos 7 minutos con otras dos redes entrenándose en paralelo.
-- Cabe en cualquier GPU consumer y también en CPU. Inferencia de una decisión: 0,6 ms en un hilo de CPU de portátil y 0,3 ms en navegador.
-- Opciones de despliegue: PyTorch (código `src.dqn.Agent`), ONNX Runtime y Hugging Face Spaces para la demo.
-- Throughput: no se documenta una cifra agregada; con 0,6 ms por decisión en CPU equivale, en el mejor caso, a unas 1.600 decisiones por segundo por hilo.
-- vLLM, llama.cpp, Ollama o TGI no son aplicables: no es un modelo de lenguaje.
+- Inferencia en CPU: viable sin GPU; 50.689 parámetros y pesos de 204 kB (safetensors) o 210 kB (ONNX). La model card reporta 0,6 ms por decisión en un hilo de CPU de portátil y 0,3 ms en navegador.
+- GPU: no requerida para inferencia; el entrenamiento completo se realizó en unos 7 minutos en una RTX 3050 Ti de portátil, incluso compartiendo GPU con otros dos entrenamientos.
+- Cabe en cualquier GPU de consumo e incluso en entornos sin GPU.
+- Opciones de despliegue: PyTorch (safetensors), ONNX Runtime y ejecución en navegador; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un DQN).
+- Latencia y throughput: 0,6 ms/decisión en CPU de portátil; 0,3 ms/decisión en navegador. La mayor parte del tiempo se consume en calcular los tiempos de viaje percibidos, no en la red.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Dabbawala DQN | Regla del stop más cercano | Algoritmo genético |
-|---|---|---|---|
-| Tipo | Red neuronal DQN (RL) | Heurística determinista | Búsqueda evolutiva |
-| Parámetros | 50.689 | 0 | 0 |
-| Entrega media (8 tiffins, p=0,3) | 58,4 min | 59,7 min | 59,0 min |
-| A tiempo (8 tiffins, p=0,3) | 57,2 % | no disponible | no disponible |
-| Licencia | MIT | MIT (código del repo) | MIT (código del repo) |
-| Disponibilidad | Hugging Face (safetensors, ONNX) | Repositorio | Repositorio |
-| Coste computacional | 0,3-0,6 ms por decisión | coste despreciable | mayor coste de planificación |
+No existen modelos públicos equivalentes documentados para este entorno específico. La comparativa relevante es frente a las políticas con las que se evaluó, según los datos del propio autor:
 
-Frente a baselines de la misma tarea, la red gana a la regla del stop más cercano en todas las filas evaluadas, por márgenes de 0,9 a 1,7 minutos. Frente al algoritmo genético, gana entre 0,4 y 1,0 minutos cuando hay atascos móviles, pero pierde (1,3 a 4,9 minutos) cuando el tráfico es predecible o estático. No hay otros modelos comparables publicados en la información disponible.
+| Política | Naturaleza | Tiempo medio 5 tiffins, monzón 0,1 (min) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Dabbawala DQN (este modelo) | Red neuronal DQN, 50.689 parámetros | 43,8 | MIT | Hugging Face + GitHub |
+| Regla de parada más cercana | Heurística determinista | 45,0 | MIT (en el repositorio) | GitHub |
+| Algoritmo genético | Búsqueda metaheurística con replanificación | 44,6 | MIT (en el repositorio) | GitHub |
 
 ## Limitaciones y advertencias
 
-- Es un simulador, no un sistema real de enrutamiento: solo conoce la rejilla de 12 x 12 celdas con tres puentes y un máximo de 8 tiffins.
-- Peor que planificar con tráfico predecible: sin atascos o con atascos estáticos, el algoritmo genético es 1,3 a 4,9 minutos más rápido; la red nunca vio esos días en entrenamiento.
-- Con atascos móviles la ventaja es pequeña (en torno a un minuto) y un algoritmo genético que replanifica en cada parada obtiene resultados equivalentes.
-- Tiene días malos: con 5 tiffins es más lenta que el algoritmo genético en el 45 % de los días, en un caso por 25 minutos.
-- Modelo del dabbawala irreal: carga ilimitada de tiffins, sin fatiga y con un único horario de entrega de 60 minutos.
-- Sesgo de dominio: los comportamientos aprendidos están atados a la distribución de entrenamiento (monzón hasta 0,35, nuevos atascos cada día).
-- No es un modelo de lenguaje: no tiene capacidades lingüísticas, de razonamiento simbólico ni de generación de código, y no se le debe evaluar en esa categoría.
-- Licencia MIT: permite uso comercial sin restricciones, pero el código y el entorno proceden del repositorio del autor y conviene citar la autoría y el simulador.
-- En producción, no usar para entregas reales, mapas reales ni para inferir el comportamiento de repartidores humanos.
+- Es una simulación, no un sistema de rutas real: solo conoce una ciudad inventada de 12 x 12 celdas, tres puentes, hasta 8 tiffins y una probabilidad de resbalón de hasta 0,35.
+- Peor que la planificación cuando el tráfico es predecible: sin atascos o con atascos estáticos, el algoritmo genético es entre 1,3 y 4,9 minutos más rápido, porque la red nunca vio esos días durante el entrenamiento.
+- Con atascos móviles la ventaja es pequeña (alrededor de un minuto), y un algoritmo genético que replanifica en cada parada obtiene resultados similares.
+- Tiene días malos: con 5 tiffins es más lenta que el algoritmo genético en el 45 % de los días, con diferencias de hasta 25 minutos en un caso.
+- No modela personas: el dabbawala puede cargar cualquier número de tiffins, nunca se cansa y solo cuenta una hora de almuerzo.
+- Licencia MIT: permite uso comercial y modificación, pero el autor desaconseja explícitamente su uso en entregas reales, mapas reales o para juzgar el trabajo de personas reales.
+- Riesgo de alucinación no aplica (no es un modelo generativo de texto), pero sí existe riesgo de sobreajuste al simulador y de extrapolación incorrecta fuera de las condiciones de entrenamiento.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/ai-journey-india/dabbawala-dqn)
-- [Demo en Hugging Face Spaces](https://huggingface.co/spaces/ai-journey-india/dabbawala-dqn)
-- [Repositorio ai-journey (carpeta 08-dabbawala-dqn)](https://github.com/bhaveshvinodpatil20/ai-journey/tree/main/08-dabbawala-dqn)
-- [Entorno del simulador](https://github.com/bhaveshvinodpatil20/ai-journey/blob/main/08-dabbawala-dqn/src/env.py)
-- [Cuaderno de evaluación](https://github.com/bhaveshvinodpatil20/ai-journey/blob/main/08-dabbawala-dqn/notebooks/03_evaluation.ipynb)
+- Hugging Face: https://huggingface.co/ai-journey-india/dabbawala-dqn
+- Demo (Space): https://huggingface.co/spaces/ai-journey-india/dabbawala-dqn
+- Repositorio del proyecto (carpeta 08-dabbawala-dqn): https://github.com/bhaveshvinodpatil20/ai-journey/tree/main/08-dabbawala-dqn
+- Entorno de simulación: https://github.com/bhaveshvinodpatil20/ai-journey/blob/main/08-dabbawala-dqn/src/env.py
+- Notebook de evaluación: https://github.com/bhaveshvinodpatil20/ai-journey/blob/main/08-dabbawala-dqn/notebooks/03_evaluation.ipynb
+- Perfil del autor Raj Patil: https://github.com/rajpatil1390
+- Perfil del autor Bhavesh Patil: https://github.com/bhaveshvinodpatil20

@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "veau/DeepSeek-V4.1-Flash-1214-FITQ2-3.29bpw",
+  "slug": "veau-deepseek-v4-1-flash-1214-fitq2-3-29bpw",
+  "author": "veau",
+  "url": "https://huggingface.co/veau/DeepSeek-V4.1-Flash-1214-FITQ2-3.29bpw",
+  "created_at": "2026-12-28T12:31:26.000Z",
+  "updated_at": "2026-12-28T12:35:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "deepseek_v41",
+    "fitq",
+    "fitq2",
+    "quantized",
+    "deepseek-v41",
+    "moe",
+    "r80",
+    "image-text-to-text",
+    "conversational",
+    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "base_model:quantized:deepseek-ai/DeepSeek-V4.1-Flash-1214",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 14053574713,
+  "storage_human": "14.1 GB",
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Veau — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Veau",
+      "snippet": "Dans les sociétés traditionnelles, le veau est symbole d'opulence (cf. le Veau d'or et le Veau gras). La viande de veau est souvent …"
+    },
+    {
+      "title": "15 recettes originales et gourmandes au veau - Cuisine AZ",
+      "url": "https://www.cuisineaz.com/diaporamas/15-recettes-originales-et-gourmandes-au-veau-5885/interne/1.aspx",
+      "snippet": "Sep 4, 2025 · Le veau restant de rôti ou de blanquette peut être détaillé en dés et ajouté à des salades, des gratins de pâtes, des …"
+    },
+    {
+      "title": "Recettes de veau : mijotées, rôties et pleines de goût",
+      "url": "https://www.papillesetpupilles.fr/recettes/veau/",
+      "snippet": "Blanquette, sauté, rôti, côtes ou veau mijoté : découvrez mes recettes de veau faciles, classées par morceaux, avec mes conseils de …"
+    },
+    {
+      "title": "Les morceaux du veau | Cuisine & Achat | La-viande.fr",
+      "url": "https://www.la-viande.fr/cuisine-achat/cuisiner-viande/cuisiner-veau/morceaux-veau",
+      "snippet": "Le veau propose plus d’une quinzaine de délicieux morceaux. Découvrez toutes les informations sur les morceaux de veau pour …"
+    },
+    {
+      "title": "Viande de veau : tous les morceaux expliqués pour bien les choisir et ...",
+      "url": "https://www.saveurs-magazine.fr/conseils/viande-de-veau-tous-les-morceaux-expliques-pour-bien-les-choisir-et-les-cuisiner/",
+      "snippet": "Feb 28, 2026 · Fédérateur, le veau réconcilie tous les amateurs de viandes, rouge ou blanche. Ne reste plus qu’à se mettre d’accord …"
+    }
+  ]
+}

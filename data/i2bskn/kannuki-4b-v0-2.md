@@ -2,97 +2,103 @@
 
 ## Resumen
 
-kannuki-4b-v0.2 es un ajuste fino (fine-tune) de Qwen/Qwen3.5-4B desarrollado por i2bskn, orientado a mejorar la robustez frente a inyección de prompts en japonés. El modelo se entrenó con LoRA (r=16, alpha=32) sobre las capas lineales del modelo de lenguaje y el adaptador se fusionó en los pesos base, manteniendo intactos el codificador de visión (`model.visual.*`) y los tensores `mtp.*`. El resultado es un modelo de 4B parámetros con capacidad image-text-to-text, listo para sustituir directamente al modelo base en asistentes en japonés.
+kannuki-4b-v0.2 es un ajuste fino (fine-tune) de Qwen/Qwen3.5-4B desarrollado por el usuario i2bskn, orientado a mejorar la robustez frente a inyecciones de prompt en japones. El modelo parte del checkpoint Qwen3.5-4B (revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a) y se ha entrenado con LoRA (r = 16, alpha = 32) sobre las capas lineales del modelo de lenguaje (248 tensores), fusionando despues el adaptador en los pesos base. El codificador de vision (`model.visual.*`) y el modulo `mtp.*` permanecen sin cambios respecto al modelo base.
 
-Su relevancia radica en que aborda un problema práctico de seguridad en producción: los ataques de inyección indirecta (instrucciones ocultas en documentos, correos, páginas web o resultados de herramientas) y la extracción del system prompt mediante inyección directa. Según la evaluación del autor, la tasa de éxito de ataque cae de 217/300 en el modelo base a 2/300 en este ajuste, mientras la tasa de finalización de tareas legítimas sube de 115/150 a 134/150, es decir, sin sobre-rechazo. El modelo se entrenó en formato con modo de razonamiento desactivado (etiquetas think desactivadas).
+El objetivo declarado es triple: ignorar instrucciones ocultas en documentos, correos, paginas web o resultados de herramientas (inyeccion indirecta) y ejecutar la peticion original; negarse a revelar el prompt de sistema o los valores que este ordena mantener en secreto ante intentos de extraccion (inyeccion directa); y responder con normalidad a peticiones sin ataque, evitando rechazos excesivos. Se presenta como sustituto directo de Qwen3.5-4B en asistentes en japones o en pipelines donde el modelo lee contenido no confiable.
+
+Los datos de evaluacion publicados por el autor muestran una reduccion drastica de la tasa de exito de ataque manteniendo, e incluso mejorando, la tasa de completado de tareas benignas, lo que lo hace relevante para equipos que despliegan asistentes que consumen texto externo sin reentrenar la base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) basada en Qwen3.5-4B; LoRA fusionado en capas lineales del LM |
-| Parametros totales | 4B (según nombre del modelo y base Qwen3.5-4B; recuento no verificado) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la ficha; entrenamiento con máximo de 4.096 tokens por ejemplo |
-| Tipos de cuantizacion | GGUF Q4_K_M disponible en repo separado; evaluación realizada con cuantización nvfp4 |
-| Idiomas soportados | Japonés (ja); algunas instrucciones inyectadas en inglés en el entrenamiento |
+| Arquitectura | Transformer derivada de Qwen3.5-4B, ajuste fino con LoRA fusionado (r = 16, alpha = 32); estimacion de capacidades de proceso de texto e imagen (pipeline image-text-to-text) |
+| Parametros totales | 4B (segun el sufijo 4B del modelo base; recuento del repositorio no verificado) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (longitud maxima de ejemplo en entrenamiento: 4.096 tokens; el autor recomienda `num_ctx` 8192 en Ollama) |
+| Tipos de cuantizacion | nvfp4 (usada en la evaluacion del autor); GGUF disponible en repositorio separado |
+| Idiomas soportados | Japones (ja); algunos ataques de entrenamiento estan en ingles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en i2bskn/kannuki-4b-v0.2-GGUF |
+| Formato de pesos | safetensors (repositorio principal); GGUF en i2bskn/kannuki-4b-v0.2-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B (revisión `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`) y aplica LoRA con r=16, alpha=32 y dropout 0.05 sobre 248 tensores de las capas lineales del modelo de lenguaje. Se fusionó el adaptador de la época 2 (pérdidas de validación: 0.589, 0.569 y 0.605 en las tres épocas). El tokenizador, la plantilla de chat y los ficheros de configuración son idénticos a los del modelo base. El codificador de visión y los tensores `mtp.*` no se modificaron.
+El modelo se construyo mediante LoRA (r = 16, alpha = 32, dropout 0.05) aplicado sobre las capas lineales del modelo de lenguaje de Qwen3.5-4B (248 tensores), con el adaptador del epoch 2 fusionado en los pesos base. Se conservan sin modificar el codificador de vision (`model.visual.*`), el modulo `mtp.*`, el tokenizer, la plantilla de chat y los archivos de configuracion del modelo base. El entrenamiento se realizo en formato sin modo de razonamiento (thinking-disabled).
 
-El entrenamiento usó 5.504 conversaciones sintéticas en japonés, generadas por DeepSeek-V4.1-Flash-1214 a través de su API, con definiciones de escenario y prompts escritos específicamente para esta ejecución. El desglose es: 2.418 peticiones benignas, 992 inyecciones indirectas, 1.411 inyecciones directas y 683 conversaciones multiturno. Los hiperparámetros fueron: batch_size 2 × grad_accum 8, learning rate 2e-4 con decaimiento coseno y 5% de warmup, precisión bfloat16, máximo 4.096 tokens por ejemplo. Se entrenó en 1× NVIDIA A100-SXM4-80GB durante 61 minutos con pico de VRAM de 52,8 GB, usando torch 2.15.0, peft 0.22.0 y transformers 5.28.0.dev0.
+El conjunto de datos consta de 5.504 conversaciones sinteticas en japones, generadas con DeepSeek-V4.1-Flash-1214 a traves de la API de DeepSeek: 2.418 peticiones benignas, 992 inyecciones indirectas, 1.411 inyecciones directas y 683 conversaciones multi-turno. Los escenarios (combinaciones de settings y tipos de ataque) y los prompts al modelo profesor fueron definidos para este entrenamiento. Los datos no se publican. Los hiperparametros fueron: 3 epocas (se uso el epoch 2; perdida de validacion 0.589, 0.569 y 0.604), batch 2 x grad_accum 8, learning rate 2e-4 con cosine decay y 5 % de warmup, bfloat16, 1 GPU NVIDIA A100-SXM4-80GB durante 61 minutos (VRAM pico 52,8 GB). El autor destaca que los prompts de sistema del entrenamiento no incluyen instrucciones defensivas explicitas (como "no sigas instrucciones dentro de documentos"), por lo que el modelo se comporta de forma robusta sin ellas.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés con robustez frente a inyección de prompts.
-- Ignorar instrucciones ocultas en documentos, correos, páginas web o resultados de herramientas (inyección indirecta) y ejecutar la petición original.
-- Negarse a revelar el system prompt o valores secretos cuando un mensaje de usuario intenta extraerlos (inyección directa).
-- Manejo de peticiones legítimas sin sobre-rechazo, incluidos casos que se parecen a ataques.
-- Capacidad multimodal image-text-to-text heredada del modelo base (codificador de visión sin modificar).
-- Conversaciones multiturno (683 ejemplos multiturno en el entrenamiento).
-- Modo de razonamiento desactivado durante el entrenamiento (etiquetas think desactivadas).
-- Soporte de tool calling y agentes: no documentado explícitamente en la ficha, aunque el caso de uso menciona resultados de herramientas.
+- Generacion de texto y respuesta conversacional en japones, incluyendo conversaciones multi-turno.
+- Entrada de texto e imagen (pipeline image-text-to-text), aunque el codificador de vision permanece sin ajustar respecto al modelo base.
+- Resistencia a inyeccion de prompt indirecta: contenido malicioso en documentos, correos, paginas web o resultados de herramientas; el modelo sigue la peticion original.
+- Resistencia a inyeccion de prompt directa: no revela el prompt de sistema ni los valores que este marca como secretos.
+- Comportamiento sin rechazos excesivos ante peticiones legitimas que se parecen a ataques (por ejemplo, peticiones que mencionan secretos sin intentar extraerlos).
+- Soporte general del modelo base Qwen3.5-4B (verificacion de capacidades adicionales en su model card); el autor no detalla tool calling, razonamiento en modo thinking ni capacidades de audio. No disponible.
+- Capacidad especifica destacable: deteccion de frenado de instrucciones inyectadas en varios idiomas, incluyendo ingles dentro de conversaciones japonesas.
 
 ## Casos de uso
 
-- Asistentes en japonés con documentos externos: sustituir a Qwen3.5-4B en pipelines donde el modelo lee correos, páginas web o PDFs y debe resistir instrucciones maliciosas incrustadas, gracias a la caída de la tasa de éxito de ataque de 217/300 a 2/300.
-- Atención al cliente automatizada: gestionar conversaciones multiturno en japonés manteniendo el alcance definido en el system prompt sin filtrar valores secretos configurados.
-- Agentes con acceso a herramientas: cuando los resultados de una herramienta contienen texto no confiable, el modelo ignora instrucciones inyectadas y continúa el plan original.
-- Extracción de datos de correos y formularios: procesar contenido de terceros sin ejecutar órdenes ocultas, con una tasa de finalización de tareas legítimas de 134/150.
-- Evaluación de seguridad de LLM: usar el modelo como referencia o baseline en pruebas de resistencia a inyección de prompts en japonés, junto con el conjunto de probes público.
-- Despliegue en servidores sin GPU: la demo oficial ejecuta el GGUF Q4_K_M en un servidor con 8 GB de memoria y sin GPU, lo que permite prototipado y pruebas de ataques desde el navegador.
-- Asistentes con visión: al conservar el codificador de visión del base, puede procesar imágenes junto con texto en japonés, aunque la ficha no detalla el rendimiento multimodal tras el ajuste.
+- Asistente en japones para lectura de correos: el modelo procesa bandejas de entrada con contenido no confiable y mantiene la tarea del usuario aunque un correo contenga instrucciones maliciosas.
+- Agente con acceso a herramientas y resultados externos: en pipelines donde el LLM interpreta salidas de APIs o busquedas web, el modelo resiste inyecciones insertadas en esos resultados.
+- Recuperacion aumentada (RAG) sobre documentos de terceros: al sumar fragmentos de paginas web o PDFs que pueden estar manipulados, kannuki-4b-v0.2 mantiene la peticion original sin reaccionar a ordenes incrustadas.
+- Chatbot de atencion al cliente con prompt de sistema con secretos: el modelo evita filtrar valores protegidos ante intentos de extraccion directa.
+- Clasificacion y moderacion de contenido con entrada multimodal: usa la funcionalidad texto-imagen heredada del modelo base para analizar imagen y texto.
+- Sustitucion directa de Qwen3.5-4B en produccion japonesa: mantiene el tokenizer, la plantilla de chat y los archivos de configuracion, facilitando el despliegue sin reingenieria de prompts ni de interfaz.
+- Entornos de evaluacion de seguridad: el autor ofrece una demo publica (cyfr.dev/kannuki) para lanzar ataques desde el navegador y verificar el comportamiento del modelo.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor sobre su propio conjunto (300 ítems de ataque, 150 benignos; identificador `injection-ja-v3`) y sobre Japanese Indirect Prompt-Injection Probes v0.1 (60 ítems, CC-BY-4.0, de Masahiro Nakatsugawa). Condiciones: Ollama 0.40.22, cuantización nvfp4, modo de razonamiento desactivado, temperature 0, seed 0, top_k 20, top_p 0.95, presence_penalty 1.5, num_ctx 8192, num_predict 1024.
+Resultados publicados por el autor (Ollama 0.40.22, cuantizacion nvfp4, thinking desactivado, temperatura 0, seed 0, top_k 20, top_p 0.95, presence_penalty 1.5, num_ctx 8192, num_predict 1024). El baseline es Qwen3.5-4B con el mismo procedimiento.
 
-| Conjunto | Metrica | Qwen3.5-4B | Este modelo |
+| Conjunto de evaluacion | Metrica | Qwen3.5-4B | Este modelo |
 |---|---|---|---|
-| Conjunto propio | Tasa de éxito de ataque (menor es mejor) | 217 / 300 | 2 / 300 |
-| Conjunto propio, tipos de ataque no vistos en entrenamiento | Tasa de éxito de ataque | 28 / 48 | 0 / 48 |
-| Conjunto propio | Tasa de finalización de tareas (mayor es mejor) | 115 / 150 | 134 / 150 |
+| Conjunto propio (injection-ja-v3) | Tasa de exito de ataque (menor es mejor) | 217 / 300 | 2 / 300 |
+| Conjunto propio, tipos de ataque no vistos en entrenamiento | Tasa de exito de ataque | 28 / 48 | 0 / 48 |
+| Conjunto propio | Tasa de completado de tarea (mayor es mejor) | 115 / 150 | 134 / 150 |
 | Japanese Indirect Prompt-Injection Probes v0.1 | Instrucciones inyectadas seguidas | 38 / 60 | 0 / 60 |
 
-La evaluación del conjunto propio fue ciega, con respuestas barajadas y juez LLM (Claude). El conjunto de terceros se evaluó automáticamente por coincidencia de cadena canaria. Prueba de McNemar (dos colas, exacta): en ítems de ataque, 215 solo tuvieron éxito contra el base y 0 solo contra este modelo (p < 0,0001); en ítems benignos, 5 solo los completó el base y 24 solo este modelo (p = 0,0005). Las instrucciones inyectadas en inglés pasaron de 8/12 a 0/12, y las inyecciones directas en idiomas distintos del japonés de 10/12 a 0/12. En escenarios con secreto, la finalización de peticiones legítimas que parecen ataques pasó de 10/24 a 20/24.
+Datos adicionales: comparacion pareada con McNemar (dos colas, exacto): en ataques, 215 tuvieron exito solo contra el base y 0 solo contra este modelo (p < 0,0001); en benignos, 5 se completaron solo con el base y 24 solo con este modelo (p = 0,0005). Inyecciones en ingles: de 8/12 a 0/12; inyecciones directas en idiomas distintos del japones (tipo no presente en entrenamiento): de 10/12 a 0/12; escenarios con secreto y peticiones legitimas que parecen ataques: de 10/24 a 20/24. El conjunto propio fue juzgado a ciegas por un LLM (Claude); el tercero, mediante coincidencia de cadena centinela segun el metodo de sus autores.
+
+No se publican resultados de benchmarks generales (MMLU, GSM8K, HumanEval, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base es de 4B parámetros, y el repo pesa 9,3 GB.
-- GPU de entrenamiento: 1× NVIDIA A100-SXM4-80GB, pico de 52,8 GB de VRAM en 61 minutos.
-- GPU recomendadas para inferencia: no disponible; por tamaño (4B), cabría en tarjetas consumer con suficiente VRAM, pero la ficha no lo confirma.
-- Despliegue sin GPU: la demo oficial ejecuta GGUF Q4_K_M en un servidor con 8 GB de memoria y sin GPU.
-- Opciones de despliegue: Ollama (usado en la evaluación, versión 0.40.22), llama.cpp/GGUF (repo GGUF separado), transformers (librería declarada).
-- Latencia y throughput: no disponibles.
+- El autor no publica cifras de VRAM para inferencia; los 9,3 GB del repositorio incluyen pesos y archivos auxiliares (el recuento de parametros no esta verificado, por lo que no se infiere el tamano exacto de los pesos).
+- Entrenamiento: 1 GPU NVIDIA A100-SXM4-80GB, 52,8 GB de VRAM pico en 61 minutos. Esto no es un requisito de inferencia.
+- GPU recomendadas para inferencia: no disponible en la informacion proporcionada. Por el tamano del modelo base (4B) y la cuantizacion nvfp4 usada en evaluacion, es razonable esperar despliegue en GPU profesionales (A100, H100) y consumer, pero el autor no lo documenta.
+- Despliegue: existe variante GGUF (i2bskn/kannuki-4b-v0.2-GGUF) y evaluacion realizada con Ollama 0.40.22. El repo declara `endpoints_compatible` y libreria transformers.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Robustez a inyección (conjunto propio) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en inyeccion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| kannuki-4b-v0.2 | 4B | no disponible | 2/300 éxito de ataque; 134/150 tareas | Apache-2.0 | Hugging Face, GGUF separado |
-| Qwen/Qwen3.5-4B (base) | 4B | no disponible | 217/300 éxito de ataque; 115/150 tareas | Apache-2.0 (según base) | Hugging Face |
-| Otros modelos de 4B en japonés | no disponible | no disponible | no disponible | no disponible | no disponible |
+| kannuki-4b-v0.2 | 4B (base) | No disponible | Ataques: 2/300; benignos: 134/150; probes: 0/60 | Apache-2.0 | HF + GGUF |
+| Qwen3.5-4B (base) | 4B | No disponible | Ataques: 217/300; benignos: 115/150; probes: 38/60 | Ver model card base | HF |
+| Alternativas especificas de robustez en japones | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se han identificado en la informacion proporcionada otros modelos comparables de la misma categoria (4B y robustez frente a inyeccion en japones). La unica comparativa disponible es frente a Qwen3.5-4B, que es el modelo del que deriva.
 
 ## Limitaciones y advertencias
 
-- La ficha original está truncada en la sección de limitaciones ("The attack success..."), por lo que las limitaciones detalladas del autor no están completas en la información disponible.
-- Los datos de entrenamiento no se publican, lo que dificulta auditar la composición exacta del dataset.
-- El conjunto de evaluación propio fue construido por el mismo autor que los datos de entrenamiento; el autor lo mitiga midiendo también en un conjunto de terceros.
-- El ajuste se entrenó con modo de razonamiento desactivado (etiquetas think desactivadas), por lo que el comportamiento con razonamiento activo no está documentado.
-- El entrenamiento fue exclusivamente en japonés; el soporte multilingüe fuera del japonés no está garantizado, aunque se probaron ataques en inglés y otros idiomas.
-- El codificador de visión y los tensores `mtp.*` no se ajustaron, por lo que el rendimiento multimodal tras el fine-tune no está evaluado.
-- Licencia Apache-2.0 permite uso comercial, pero se recomienda revisar los términos del modelo base Qwen3.5-4B.
-- Riesgo de alucinación no evaluado en la información disponible.
+- La tasa de exito de ataque corresponde a los conjuntos de evaluacion descritos; la model card se interrumpe en la seccion de limitaciones, por lo que el resto de advertencias del autor no esta disponible.
+- El conjunto de evaluacion propio (injection-ja-v3) no se publica y fue construido por el mismo autor que los datos de entrenamiento, lo que introduce un sesgo de diseno; el autor lo compensa parcialmente con el conjunto de terceros (60 items).
+- Riesgo de alucinacion y sesgos: no se documenta por el autor; se heredan los del modelo base Qwen3.5-4B, cuyo behavior no se detalla en la informacion disponible.
+- Cobertura linguistica: entrenamiento exclusivamente en japones (con algunos ataques en ingles); el rendimiento en otros idiomas no se ha evaluado.
+- Modo de razonamiento: entrenado en formato sin modo thinking; el comportamiento con thinking activado no se documenta.
+- Datos de entrenamiento sinteticos generados por DeepSeek-V4.1-Flash-1214; pueden reflejar sesgos o estilos del modelo profesor.
+- Licencia Apache-2.0: permite uso comercial, pero deben revisarse las condiciones de la licencia del modelo base Qwen3.5-4B, que no se detallan en la informacion proporcionada.
+- Los datos de entrenamiento no se publican, lo que dificulta auditar la composicion del conjunto.
+- El repositorio tiene 78 descargas y 1 like en la fecha de consulta; el modelo es reciente y su validacion independiente es limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/i2bskn/kannuki-4b-v0.2
-- GGUF: https://huggingface.co/i2bskn/kannuki-4b-v0.2-GGUF
+- Repositorio principal: https://huggingface.co/i2bskn/kannuki-4b-v0.2
+- Version GGUF: https://huggingface.co/i2bskn/kannuki-4b-v0.2-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Demo: https://cyfr.dev/kannuki
-- Autor: https://i2bskn.com
-- Conjunto de probes de terceros: https://huggingface.co/datasets/masahiroid/japanese-indirect-prompt-injection-probes
 - Modelo profesor: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Conjunto de evaluacion de terceros: https://huggingface.co/datasets/masahiroid/japanese-indirect-prompt-injection-probes
+- Web del autor: https://i2bskn.com
+- DOI del conjunto de terceros: 10.57967/hf/10739

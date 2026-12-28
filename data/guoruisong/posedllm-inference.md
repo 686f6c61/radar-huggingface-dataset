@@ -2,88 +2,94 @@
 
 ## Resumen
 
-PoseDLLM es un modelo de investigación publicado por GuoruiSong (junto con Wang, Tang y otros coautores, según la cita incluida en la model card) orientado a la estimación y generación multimodal de poses humanas en 3D mediante un modelo de lenguaje de difusión. La release disponible en Hugging Face es una versión de solo inferencia que combina código de ejecución y pesos, sin scripts de entrenamiento, bajo licencia Apache 2.0.
+PoseDLLM es un modelo de lenguaje de difusión (diffusion language model) orientado a tareas de pose humana 3D condicionada por texto e imagen, publicado por GuoruiSong. A diferencia de los LLM autorregresivos convencionales, genera las 72 componentes del vector de pose SMPL (ángulos axis-angle en radianes) mediante un proceso de difusión, lo que le permite refinar geométricamente la pose tras una primera aproximación semántica.
 
-El modelo plantea un enfoque híbrido: por un lado, razonamiento semántico mediante un diffusion language model, y por otro, refinamiento geométrico para producir poses 3D válidas. El pipeline declarado es `text-generation` y las etiquetas incluyen `posedllm`, `3d-human-pose` y `diffusion-language-model`, lo que indica que la entrada puede ser texto o imagen y la salida es una pose representada en parámetros SMPL.
+El repositorio `GuoruiSong/posedllm-inference` es la release de inferencia: incluye `combined.safetensors` con los pesos, configuración, tokenizador, configuración del codificador de imagen y el código `infer.py` que expone nueve tareas (generación texto-pose, edición de pose por texto, edición por partes, estimación desde imagen, edición imagen+texto, descripción de pose y diferencia entre poses). El tamaño del repositorio es de 17,3 GB, lo que indica un modelo de varios miles de millones de parámetros con pesos en precisión alta, aunque la model card no explicita el recuento.
 
-Es relevante ahora porque propone aplicar modelos de lenguaje de difusión a una tarea geométrica estructurada (pose 3D) y expone tareas como generación texto-a-pose, estimación, corrección SMPL, generación de imagen de persona y captioning. No obstante, la propia model card advierte de que el checkpoint publicado se ajustó incluyendo los splits locales de entrenamiento, validación y test, por lo que no sirve para respaldar comparaciones independientes de benchmarks.
+Su relevancia radica en unir razonamiento semántico (comprensión del texto o la imagen) con refinamiento geométrico (salida estructurada SMPL) dentro de un mismo modelo de difusión, y en ofrecer edición parcial y condicionada por imagen en una única release de inferencia con licencia Apache 2.0, según la cita asociada a ICLR 2027.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Diffusion language model multimodal para pose humana 3D (detalles internos no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Diffusion language model con codificador de imagen; detalles internos (backbone, número de capas) no disponibles |
+| Parámetros totales | no disponible (repo de 17,3 GB con `combined.safetensors`) |
+| Parámetros activos | no aplica / no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se mencionan pesos y runtime en PyTorch; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantización | no disponible (pesos en `combined.safetensors`; el autor no documenta GGUF ni cuantizaciones) |
+| Idiomas soportados | no disponible (el texto de entrada está en inglés en los ejemplos de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el README no especifica safetensors, GGUF ni otro formato; el repo ocupa 34.6 GB) |
+| Formato de pesos | safetensors (`combined.safetensors`) |
+
+Requisitos declarados por el autor: Python 3.12, PyTorch 2.6 o superior con CUDA y GPU NVIDIA con al menos 40 GB de memoria.
 
 ## Arquitectura y entrenamiento
 
-La model card clasifica el modelo como `diffusion-language-model` aplicado a pose humana 3D multimodal, con la librería `transformers`. No se detalla el número de parámetros, la composición del dataset, el número de tokens de entrenamiento, ni si se emplearon técnicas de RLHF o DPO. Tampoco se describe explícitamente si la arquitectura combina un backbone de lenguaje de difusión con un decodificador geométrico, aunque el título de la cita ("Bridging Semantic Reasoning and Geometric Refinement with Diffusion Language Models for Multimodal 3D Human Pose") sugiere esa separación entre razonamiento semántico y refinamiento geométrico.
+PoseDLLM se plantea como un *diffusion language model* multimodal: procesa texto e imagen y genera secuencias discretas correspondientes a la pose SMPL (72 valores axis-angle). El repositorio incluye además la configuración de un codificador de imagen, lo que confirma el soporte de entradas visuales para las tareas `estimate`, `fix-image`, `human-image` y `part-image`. El título de la cita (`Bridging Semantic Reasoning and Geometric Refinement with Diffusion Language Models for Multimodal 3D Human Pose`) sugiere que el modelo separa o combina dos fases: razonamiento semántico sobre la instrucción y refinamiento geométrico de la pose resultante.
 
-La release es estrictamente de inferencia: incluye código de runtime y pesos, pero no scripts de entrenamiento. El checkpoint publicado fue ajustado usando registros de los splits locales de train, validación y test, incluidos los 998 registros de tareas locales, según la propia advertencia del autor. La salida de pose se expresa como 72 valores SMPL en ángulo-eje (axis-angle) en radianes.
+La inferencia expone un parámetro `--mode` con dos valores, `fast` y `remask`, coherente con esquemas de decodificación de modelos de difusión de lenguaje en los que se remascara parcialmente la salida para iterar sobre posiciones dudosas. No se dispone de datos sobre volumen de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni detalles de las capas del backbone; la model card no los documenta.
 
 ## Capacidades
 
-- Generación de poses 3D a partir de texto (`generate`), con salida en 72 parámetros SMPL axis-angle en radianes.
-- Estimación de pose a partir de entradas visuales (`estimate`).
-- Corrección y ajuste de poses SMPL (`fix-smpl`, `part-smpl`).
-- Generación y corrección de imágenes humanas (`fix-image`, `human-image`, `part-image`).
-- Generación de descripciones (`caption`).
-- Cálculo de diferencias entre poses o resultados (`difference`).
-- Soporte multimodal texto-imagen según las tareas expuestas en `infer.py`.
-- No se documenta soporte de tool calling, function calling ni uso como agente multi-paso.
+- Generación de pose 3D desde texto (`generate`): produce 72 valores SMPL axis-angle en radianes.
+- Edición de pose guiada por texto (`fix-smpl`): modifica una pose de entrada según una instrucción.
+- Edición parcial de partes del cuerpo (`part-smpl`): permite reescribir solo regiones seleccionadas de la pose.
+- Estimación de pose desde imagen (`estimate`): reconstruye la pose a partir de una imagen local.
+- Edición condicionada por imagen y texto (`fix-image`).
+- Instrucciones sobre una persona en una imagen (`human-image`).
+- Edición de partes del cuerpo usando una imagen (`part-image`).
+- Descripción textual de una pose (`caption`).
+- Descripción de la diferencia entre dos poses (`difference`).
+- Dos modos de decodificación de difusión: `fast` y `remask`.
+- Soporte de tool calling, agentes o modo de razonamiento explícito: no documentado; no disponible.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Comprobación de rutas de código y demostraciones cualitativas: la release está pensada para validar que el pipeline de inferencia funciona de extremo a extremo, dado que el checkpoint no es apto para evaluación independiente.
-- Generación texto-a-pose en prototipos de animación: a partir de una descripción textual como "A person stands upright with both arms extended horizontally" se obtiene un `pose.json` con 72 valores SMPL utilizables en herramientas de rigging.
-- Ajuste de poses SMPL en pipelines de captura de movimiento: los comandos `fix-smpl` y `part-smpl` permiten corregir poses parciales o inconsistentes antes de exportarlas a un motor de animación.
-- Generación y retoque de imágenes de personas en flujos de diseño: `human-image`, `part-image` y `fix-image` permiten producir o corregir figuras humanas condicionadas por pose.
-- Etiquetado automático de imágenes con poses: el comando `caption` puede generar descripciones asociadas a una pose estimada, útil para construir datasets anotados.
-- Comparación y control de calidad de poses: el comando `difference` permite medir discrepancias entre dos poses, útil en pipelines de validación geométrica o en estudios comparativos internos.
-- Investigación académica sobre diffusion language models aplicados a geometría 3D: el modelo sirve como referencia reproducible del enfoque descrito en el paper de ICLR 2027 citado en la model card.
+- Generación de poses para animación y previsualización: a partir de una descripción textual ("una persona de pie con ambos brazos extendidos horizontalmente") el modelo produce directamente el vector SMPL de 72 valores, listo para alimentar un motor de renderizado o un pipeline de rigging.
+- Retargeting y corrección de capturas de movimiento: usando `fix-smpl` sobre una pose capturada por sensores o vídeo, se aplican correcciones semánticas (por ejemplo, "brazos relajados") sin rehacer la captura completa.
+- Edición selectiva por partes del cuerpo: con `part-smpl` o `part-image` se modifica únicamente una extremidad o el torso, lo que resulta útil en herramientas de diseño de poses donde el resto del cuerpo debe permanecer fijo.
+- Estimación de pose 3D desde imagen única: el modo `estimate` convierte una fotografía en una pose SMPL, aplicable a reconstrucción de personajes o análisis biomecánico básico.
+- Generación automática de descripciones de pose para anotación de datasets: `caption` y `difference` permiten etiquetar poses existentes o comparar pares de poses en lenguaje natural, acelerando la curación de conjuntos de datos de movimiento.
+- Asistente conversacional de edición de pose dentro de una herramienta 3D: `human-image` y `fix-image` habilitan flujos en los que el usuario aporta una imagen de referencia y una instrucción textual, y el sistema devuelve la pose corregida.
+- Evaluación de coherencia semántica en pipelines de generación de movimiento: usando `difference` y `caption` como verificadores automáticos de que una pose generada cumple la instrucción original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que esta release no ha sido validada como reproducción de las métricas independientes del paper, y que el checkpoint se ajustó con los splits locales de train, validación y test (998 registros locales), por lo que no debe usarse para respaldar afirmaciones de generalización.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas específicas de pose (MPJPE, PA-MPJPE u otras).
 
 ## Requisitos de hardware
 
-- GPU CUDA con aproximadamente 40 GiB de memoria o más, según los requisitos de la model card.
-- Entorno probado: NVIDIA H100 80 GiB. No se han verificado otros dispositivos con builds estándar de CUDA/PyTorch.
-- Python 3.12 y PyTorch 2.6 o superior, con las versiones fijadas en `requirements.txt`.
-- No cabe en GPUs de consumo habituales (RTX 4090 con 24 GiB queda por debajo del requisito de ~40 GiB indicado).
-- El repositorio ocupa 34.6 GB, lo que implica un despliegue pesado incluso en modo solo inferencia.
-- Opciones de despliegue: el autor solo documenta ejecución mediante `infer.py` con PyTorch y `transformers`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM: el autor indica un mínimo de 40 GB en GPU NVIDIA, lo que corresponde a cargar `combined.safetensors` (repo de 17,3 GB) junto con el codificador de imagen y los buffers de inferencia.
+- GPU recomendadas: A100 40 GB o 80 GB, H100, o GPUs profesionales con 40 GB o más (A6000, L40S).
+- GPU de consumo: no cabe en RTX 4090 (24 GB) con los requisitos declarados; no se documentan cuantizaciones que permitan reducir el consumo.
+- Opciones de despliegue: el autor proporciona `infer.py` con PyTorch 2.6+ y CUDA; el repositorio no menciona vLLM, llama.cpp, Ollama ni TGI, y el formato safetensors más la naturaleza de difusión dificultan su uso directo en esos motores sin adaptación.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PoseDLLM (esta release) | no disponible | no disponible | Diffusion language model multimodal para pose 3D (SMPL) | Apache 2.0 | Hugging Face, solo inferencia |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Enfoque | Salida | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| PoseDLLM (este) | Diffusion language model multimodal (texto+imagen) | 72 valores SMPL axis-angle | Apache 2.0 | Hugging Face (GuoruiSong/posedllm-inference) |
+| Alternativas de estimación de pose 3D desde imagen (p. ej. HMR/HMR2) | Regresión directa desde imagen | Parámetros SMPL | Varía (habitualmente research-only) | Código y pesos públicos |
+| Alternativas texto-a-pose (p. ej. MDM, MotionDiffuse) | Difusión sobre parámetros de movimiento | Secuencias de pose | Varía | Repositorios de investigación |
 
-No se dispone en la información proporcionada de modelos directamente comparables con los que establecer una comparativa cuantitativa fiable.
+Nota: la información proporcionada no incluye datos cuantitativos ni referencias verificadas de estos modelos comparables; los nombres se citan únicamente como categorías de referencia y cualquier comparación numérica requeriría consultar sus respectivas publicaciones. No disponible a nivel de parámetros, contexto y rendimiento comparado.
 
 ## Limitaciones y advertencias
 
-- El checkpoint publicado se ajustó usando registros de los splits locales de train, validación y test, incluidos los 998 registros de tareas locales; no es apto para respaldar benchmarks independientes ni afirmaciones de generalización.
-- La release no ha sido validada como reproducción de las métricas independientes del paper.
-- No se incluye código de entrenamiento, lo que limita la reproducibilidad completa del pipeline.
-- El entorno solo se ha probado en H100 80 GiB con CUDA; otros dispositivos no están verificados.
-- Requisito de memoria alto (~40 GiB), lo que excluye GPUs de consumo.
-- No se documentan idiomas soportados, sesgos conocidos ni riesgos específicos de alucinación; al ser un modelo generativo de poses, cabe esperar salidas geométricamente inválidas o inconsistentes con el texto en casos fuera de distribución, aunque el autor no lo detalla.
-- La licencia Apache 2.0 permite uso comercial, pero la provenance del checkpoint (ajustado con test) desaconseja su uso en producción sin una revalidación propia.
-- No se documentan cuantizaciones ni formatos alternativos de pesos, lo que dificulta el despliegue en entornos con menos VRAM.
+- El alcance es exclusivamente pose humana 3D en formato SMPL; el modelo no es un LLM de propósito general y no debe evaluarse como tal pese a la etiqueta `text-generation`.
+- No hay información sobre sesgos del dataset de entrenamiento ni sobre el rendimiento con instrucciones en idiomas distintos del inglés.
+- Riesgo de alucinación semántica y geométrica: la salida es un vector continuo de 72 valores; poses físicamente imposibles o inconsistentes con la instrucción son posibles y no se documentan mecanismos de validación.
+- Los requisitos de 40 GB de VRAM limitan el uso a infraestructura profesional; no hay cuantizaciones publicadas.
+- Aunque la licencia es Apache 2.0, no se documentan restricciones adicionales sobre los datos de entrenamiento ni sobre el uso comercial de las poses generadas.
+- El repositorio es una release de inferencia con 92 descargas y 0 likes; no hay evidencia pública de validación en producción ni de mantenimiento continuado.
+- La cita asociada referencia ICLR 2027, por lo que el trabajo puede encontrarse en fase de revisión o prepublicación; los resultados de benchmarks aún no están publicados.
+- El parámetro `--mode` (`fast`/`remask`) no viene acompañado de documentación sobre su impacto en calidad frente a latencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GuoruiSong/posedllm-inference
-- Cita del paper (ICLR 2027): "Bridging Semantic Reasoning and Geometric Refinement with Diffusion Language Models for Multimodal 3D Human Pose", Song, Guorui; Wang, Guocun; Tang, Runqing; et al. No se proporciona URL del paper en la información disponible.
-- Repositorio de código: no disponible como enlace independiente; el código de inferencia (`infer.py`, `requirements.txt`) se distribuye dentro del propio repositorio de Hugging Face.
+- Modelo en Hugging Face: https://huggingface.co/GuoruiSong/posedllm-inference
+- Repositorio de código: no disponible (no se enlaza un repositorio independiente en la información proporcionada)
+- Paper: no disponible (se cita "Bridging Semantic Reasoning and Geometric Refinement with Diffusion Language Models for Multimodal 3D Human Pose", ICLR 2027, sin enlace)
+- Demo: no disponible

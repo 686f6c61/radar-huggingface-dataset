@@ -2,96 +2,99 @@
 
 ## Resumen
 
-tunnel-taught-lfm3-designer es un adaptador LoRA (PEFT) sobre el modelo base LiquidAI/LFM3-1.7B, publicado por ZuhalSicim, que enseña a un modelo de lenguaje pequeño a disenar formas aerodinamicas de bajo arrastre. El modelo recibe un enunciado tipo examen (geometria del tunel, carga redonda, numero de Reynolds y limites de la caja de construccion) y responde con un poligono cerrado en JSON que debe contener la carga; un tunel de viento 2D de lattice Boltzmann mide el arrastre del cuerpo resultante.
+tunnel-taught-lfm3-designer es un adaptador LoRA de dos etapas (SFT y GRPO) sobre el modelo LiquidAI/LFM3-1.7B, publicado por ZuhalSicim. Su proposito es generar contornos poligonales en JSON que, colocados alrededor de una carga cilindrica, minimizan la resistencia aerodinamica medida en un tunel de viento 2D de lattice Boltzmann. El modelo aprende exclusivamente a partir de senales de simulacion fisica verificables: no se empleo texto sobre aerodinamica ni formas dibujadas por humanos.
 
-El autor lo presenta como un experimento de "tunel como unico maestro": no se usaron textos de aerodinamica ni formas dibujadas por humanos, solo senales de recompensa verificables procedentes de la simulacion. El entrenamiento combina SFT sobre las mejores formas halladas por un optimizador CMA-ES y una etapa posterior de GRPO con el arrastre simulado como unica recompensa. El modelo resultante obtiene una mediana de arrastre oficial de 1.103 frente a 1.509 de la carga desnuda, aunque con caveats importantes de generalizacion que el propio autor senala.
+El adaptador se entrena en dos fases: primero con aprendizaje supervisado (TRL SFTTrainer) sobre las mejores formas halladas por un optimizador CMA-ES, y despues con GRPO usando como unica recompensa la reduccion de resistencia medida por el simulador. El repositorio contiene dos adaptadores (sft-adapter y grpo-adapter) que requieren cargar el modelo base LiquidAI/LFM3-1.7B y fusionarlos; no son pesos completos.
+
+La relevancia actual del proyecto es metodologica: demuestra que un modelo de 1.7B parametros puede superar a modelos frontera no ajustados en una tarea concreta de diseno ingenieril cuando la recompensa es verificable y barata de simular. En el examen denominado Tunnel-Taught (42 disenadores), sus diez intentos obtienen una mediana de arrastre oficial de 1.103 frente a 1.509 del cuerpo desnudo y 1.105 del mejor modelo frontera sin ajustar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 32, alpha 64, dropout 0) sobre todas las capas lineales de LiquidAI/LFM3-1.7B; no se especifica la arquitectura interna del modelo base |
-| Parametros totales | No disponible (el adaptador se aplica sobre un modelo base de 1.7B; el repo ocupa 0.3 GB) |
+| Arquitectura | Adaptador LoRA sobre LiquidAI/LFM3-1.7B (transformer del modelo base) |
+| Parametros totales | No disponible para el adaptador; modelo base de 1.7B parametros. LoRA: rango 32, alpha 64, dropout 0 en todas las capas lineales |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (adaptadores en bf16; la cuantizacion dependeria del modelo base) |
-| Idiomas soportados | Ingles (segun la model card) |
-| Licencia | lfm1.0 (etiquetada como "other" en los metadatos) |
-| Formato de pesos | safetensors (adaptadores PEFT/LoRA; requiere cargar y fusionar el modelo base) |
+| Longitud de contexto | No disponible (heredada del modelo base; no se especifica en la ficha) |
+| Tipos de cuantizacion | No disponible (adaptadores en bf16; cuantizacion del modelo base no especificada) |
+| Idiomas soportados | Ingles (segun la model card; idiomas no disponibles en metadatos) |
+| Licencia | lfm1.0 (otra; enlace LICENSE en el repositorio) |
+| Formato de pesos | safetensors (PEFT/LoRA), tamano del repo 0.3 GB |
 
 ## Arquitectura y entrenamiento
 
-El artefacto publicado son dos adaptadores LoRA para LiquidAI/LFM3-1.7B en la revision `f382538cba9c99c6706a608e91c567c7b530b751`, con rango 32, alpha 64, dropout 0 y precision bf16. La carpeta `sft-adapter` contiene el ajuste supervisado y `grpo-adapter` el refinamiento por refuerzo, que solo funciona fusionado sobre el anterior.
+El modelo es un adaptador PEFT de tipo LoRA sobre LiquidAI/LFM3-1.7B (revision del base `f382538cba9c99c6706a608e91c567c7b530b751`). Se distribuyen dos carpetas: `sft-adapter`, resultado de un ajuste supervisado, y `grpo-adapter`, obtenido aplicando GRPO sobre el modelo con el adaptador SFT ya fusionado, por lo que solo funciona sobre la primera etapa. El LoRA emplea rango 32, alpha 64 y dropout 0 en todas las capas lineales, en bf16.
 
-La etapa SFT uso 864 lecciones derivadas de 54 tareas (de 64 generadas, con 8 reservadas para medicion y 2 duplicados descartados). Las formas objetivo provenian de un optimizador CMA-ES sobre los doce parametros de la familia de formas del proyecto: 16 generaciones de 16 contornos por tarea, 16.384 ejecuciones en dos T4 de Kaggle, de las que 11.088 dieron arrastre valido. La mejor forma de cada tarea reduce una mediana del 19 % del arrastre de la carga desnuda (rango 1,7 % a 37,6 %). Se entreno con TRL `SFTTrainer` durante 2 epocas (108 pasos), learning rate 2e-4 con schedule coseno y 5 % de warm-up, batch 8 con 2 pasos de acumulacion, semilla 18, en 24 minutos.
+Los datos de entrenamiento provienen de un optimizador, no de corpus textuales. Se generaron 64 tareas con distribucion similar a la del examen (semilla 7), de las que se retuvieron 54 tras descartar 8 de validacion y 2 duplicados. CMA-ES optimizo los 12 parametros de la familia de formas del proyecto sobre el juez de practica (16 generaciones de 16 contornos), produciendo 16.384 simulaciones, 11.088 con arrastre valido. El mejor contorno por tarea reduce una mediana del 19 % del arrastre (rango 1.7 % a 37.6 %). La fase SFT utilizo 864 lecciones (best 8 contornos por tarea, presentados con el enunciado y con 1 a 3 intentos peores y retroalimentacion), 2 epocas, learning rate 2e-4, batch 8, en 24 minutos.
 
-La etapa GRPO uso TRL `GRPOTrainer` con un LoRA nuevo sobre el modelo supervisado: seis prompts por tarea, ocho respuestas por prompt evaluadas por el juez de practica, con recompensa igual a la fraccion de arrastre eliminada, -1 si la respuesta no es un contorno legible y -0.5 si la forma es rechazada o inestable. Learning rate 2e-5, batch 8 con 8 pasos de acumulacion, hasta 512 tokens de completion, temperatura 1. Se planificaron 300 pasos y se detuvo por limite de tiempo a los 202 pasos (212 minutos). Todo el computo (ambas etapas, mediciones y los treinta intentos del examen) corrio en una NVIDIA A10 en Modal durante 4 horas y 32 minutos.
+La fase GRPO uso 6 prompts por tarea, 8 respuestas por prompt, con recompensa unica igual a la fraccion de arrastre eliminada; respuestas ilegibles penalizadas con -1 y formas inestables con -0.5. Learning rate 2e-5, batch 8 con 8 pasos de acumulacion, hasta 512 tokens de generacion, temperatura 1. El entrenamiento se detuvo por limite de tiempo tras 202 de 300 pasos (212 minutos). Todo el proceso corrio en una NVIDIA A10 en Modal (4 h 32 min en total).
 
 ## Capacidades
 
-- Generacion de texto estructurado: produce un poligono cerrado en JSON con el formato `{"points": [[x, y], ...]}` que debe contener toda la carga.
-- Diseno de formas aerodinamicas: genera contornos de carenado (fairing) para minimizar el arrastre alrededor de una carga redonda.
-- Razonamiento iterativo con retroalimentacion: la model card indica que el modelo fue entrenado para mejorar su respuesta tras recibir intentos previos y el feedback del examen.
-- Interpretacion de enunciados tecnicos: procesa descripciones de tunel, numero de Reynolds, caja de construccion y limites.
-- Sin soporte declarado de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Capacidad multilingue: no disponible; la model card solo declara ingles.
+- Generacion de texto en ingles especializada en redaccion de contornos poligonales en JSON con el formato `{"points": [[x, y], ...]}`.
+- Diseno iterativo con retroalimentacion: el modelo acepta intentos previos con su arrastre medido y propone una forma mejorada.
+- Razonamiento numerico acotado al dominio geometrico del tunel descrito en el enunciado (caja de construccion, limitaciones, Reynolds).
+- Capacidad multilingue: solo se declara ingles.
+- No dispone de tool calling, ni modo thinking, ni vision, ni audio segun la informacion disponible.
+- No soporta agentes genericos ni razonamiento multi-paso fuera del flujo iterativo del examen.
 
 ## Casos de uso
 
-- Optimizacion preliminar de carenados en diseno conceptual: dado un enunciado con Reynolds y limites geometricos, el modelo propone un contorno inicial que luego se valida con un solver CFD o un tunel de lattice Boltzmann, reduciendo el numero de iteraciones manuales de partida.
-- Generacion de candidatos para optimizacion evolutiva: el modelo puede actuar como generador de poblacion inicial en un bucle CMA-ES o genetico, aportando formas razonables antes de que el optimizador refine parametros.
-- Docencia e investigacion en IA para ciencia: sirve como caso reproducible de entrenamiento con recompensas verificables (simulacion como juez) para estudiar SFT + GRPO en dominios fisicos.
-- Prototipado de pipelines de diseno generativo: integrable como componente de un flujo que parsea el JSON de puntos, lo rasteriza y lo pasa a un simulador, con el modelo como generador de hipotesis.
-- Evaluacion de metodos de RL con recompensa simulada: el par de adaptadores SFT y GRPO permite comparar el efecto del refuerzo frente al ajuste supervisado en una tarea con metrica objetiva.
-- Generacion de formas bajo restricciones geometricas: util para explorar contornos que respeten una caja de construccion y contengan un obstaculo circular, tarea comun en diseno de conductos y carenados.
-- Benchmark de agentes de diseno: el examen Tunnel-Taught (42 disenadores, 38 filas puntuadas) ofrece un banco de pruebas para comparar modelos frontera frente a modelos pequenos ajustados.
+- Diseno generativo de carenados y carrocerias en 2D: el modelo propone contornos que el simulador de lattice Boltzmann evalua, cerrando un bucle de optimizacion con senal fisica verificable.
+- Optimizacion de formas iterativa: usar las predicciones del adaptador como inicializacion para optimizadores clasicos (por ejemplo CMA-ES) reduce el numero de evaluaciones necesarias.
+- Automatizacion de cribado temprano en ingenieria: descartar rapidamente contornos de arrastre alto antes de simulaciones CFD mas costosas.
+- Investigacion en IA para la ciencia: estudiar aprendizaje por refuerzo con recompensas verificables en un dominio fisico sin datos anotados por humanos.
+- Educacion y demostracion: la demo interactiva con tunel de viento WebGPU permite visualizar la relacion entre forma y arrastre.
+- Benchmarking de metodos de ajuste: evaluar tecnicas SFT y GRPO sobre modelos pequenos con tareas reproducibles y medibles.
+- Generacion de datos sinteticos de geometrias: producir semillas poligonales para bases de datos de diseno aerodinamico.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados de forma independiente):
-
 | Tarea | Metrica | Valor |
 |---|---|---|
-| Tunnel-Taught exam, task 0 (arrastre de un carenado alrededor de carga redonda, Re 100) | Mediana del arrastre oficial de 10 intentos (menor es mejor; carga desnuda 1.509) | 1.103 |
+| Tunnel-Taught exam (arrastre de un carenado alrededor de carga redonda, Re 100) | Mediana de arrastre oficial de 10 intentos (menor es mejor; cuerpo desnudo 1.509) | 1.103 (no verificado) |
 
-Segun la model card, el modelo base sin ajustar puntuo 3 de 10 intentos y no elimino arrastre (mediana 1.523). El autor compara con 1.105 en 25,7 minutos del mejor modelo frontera sin ajustar citado (Claude Fable) y con 1.2 minutos por intento y 5,82 USD de computo pagado para este adaptador.
+Datos adicionales declarados en la model card: el modelo ajustado consiguio la mediana mas baja del tablero de 42 disenadores (38 filas puntuadas, 143 intentos) con 1.103 en 1.2 minutos por intento y 5,82 USD de computo, frente a 1.105 en 25,7 minutos del mejor modelo frontera sin ajustar (Claude Fable) y 1.509 del cuerpo desnudo. El modelo base sin ajustar acerto 3 de 10 intentos sin reducir arrastre (mediana 1.523). No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al ser un adaptador sobre un modelo de 1.7B, la inferencia en bf16 requiere aproximadamente 4-5 GB de VRAM (estimacion orientativa, no confirmada en la model card).
-- GPU recomendadas: el entrenamiento se realizo en una NVIDIA A10; el optimizador CMA-ES corrio en dos T4 de Kaggle.
-- GPU de consumo: un modelo base de 1.7B en bf16 o cuantizado a 8/4 bits cabe en GPUs de consumo como RTX 3060 12 GB, RTX 4070 o superiores; no hay datos oficiales de despliegue en consumer.
-- Opciones de despliegue: no disponibles en la model card; al ser PEFT/LoRA, requiere cargar LiquidAI/LFM3-1.7B y fusionar los adaptadores antes de servir con frameworks estandar.
-- Latencia y throughput: no disponibles; la model card reporta 1.2 minutos por intento en el examen, incluyendo la evaluacion en el tunel de viento, no solo la generacion.
+- VRAM estimada: no disponible de forma especifica; el adaptador ocupa 0.3 GB y se fusiona sobre LiquidAI/LFM3-1.7B (aprox. 3,4 GB en bf16), por lo que cabe en GPUs consumer de 8 GB o mas.
+- GPU recomendadas: consumer RTX 4090, RTX 3090 o RTX 4060 Ti 16 GB; para servidor, A10, A100 o H100. El entrenamiento se realizo en una A10 y las simulaciones en dos T4.
+- Cabe en GPU consumer: si, con el modelo base en bf16 o cuantizado.
+- Opciones de despliegue: biblioteca PEFT sobre Hugging Face Transformers; ejecucion en llama.cpp u Ollama no documentada para el modelo base; vLLM y TGI no documentados en la informacion disponible.
+- Latencia: no disponible; el dato de 1.2 minutos por intento incluye diseno y evaluacion en el tunel, no solo inferencia. El entrenamiento completo supuso 4 h 32 min en la A10.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en Tunnel-Taught | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento en la tarea |
 |---|---|---|---|---|---|
-| tunnel-taught-lfm3-designer | 1.7B (base) + LoRA | No disponible | Mediana de arrastre 1.103 (10 intentos) | lfm1.0 | Hugging Face (adaptador PEFT) |
-| LiquidAI/LFM3-1.7B (base sin ajustar) | 1.7B | No disponible | Mediana 1.523, 3 de 10 intentos validos | lfm1.0 | Hugging Face |
-| Claude Fable (modelo frontera citado por el autor) | No disponible | No disponible | Mediana 1.105 en 25,7 minutos | Propietaria | API comercial |
+| tunnel-taught-lfm3-designer | Adaptador LoRA sobre 1.7B | No disponible | lfm1.0 | Hugging Face (PEFT) | 1.103 de mediana (1.2 min/intento) |
+| LiquidAI/LFM3-1.7B sin ajustar | 1.7B | No disponible | lfm1.0 | Hugging Face | 1.523 de mediana, sin reduccion de arrastre |
+| Claude Fable (frontera sin ajustar) | No disponible | No disponible | Propietaria | API | 1.105 de mediana (25.7 min/intento) |
+| Cuerpo desnudo (referencia del examen) | No aplica | No aplica | No aplica | No aplica | 1.509 |
 
-No se dispone de comparativas con otros modelos ajustados para diseno aerodinamico en la informacion proporcionada.
+La comparativa muestra una ventaja del adaptador sobre modelos frontera mucho mayores solo en esta tarea concreta, con la advertencia de que el adaptador fue entrenado en el mismo tunel que evalua.
 
 ## Limitaciones y advertencias
 
-- Caveat de generalizacion: el autor advierte que el modelo fue entrenado con el mismo tunel y disposicion de carga que el examen, aunque a otros numeros de Reynolds; la ventaja sobre modelos frontera debe leerse junto a este caveat de "fair retrain".
-- Riesgo de sobreajuste al juez de practica: el entrenamiento uso el juez rapido de rejilla gruesa (12 celdas por diametro) mientras la evaluacion oficial usa 24 celdas por diametro con paredes curvas Bouzidi y rechaza puntuaciones con mas del 5 % de discrepancia.
-- Salidas no siempre validas: el modelo puede producir JSON no interpretable como contorno (recompensa -1 en entrenamiento) o formas rechazadas/inestables (-0.5).
-- Dependencia del modelo base: los adaptadores no son pesos completos; requieren LiquidAI/LFM3-1.7B en la revision exacta `f382538cba9c99c6706a608e91c567c7b530b751` y el adaptador GRPO solo funciona fusionado sobre el SFT.
-- Idioma: solo se declara ingles; no hay datos de capacidades multilingues.
-- Licencia: lfm1.0 (etiquetada como "other"); deben revisarse las restricciones de uso comercial del modelo base y del adaptador antes de produccion.
-- Alcance muy especifico: el modelo esta ajustado a una tarea concreta (contornos poligonales en un tunel 2D a Re 100); no es un asistente general ni un generador de texto versatil.
-- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
-- Los resultados de benchmark son declarados por el autor y no han sido verificados de forma independiente (campo `verified: false`).
+- Dominio muy restringido: el modelo solo genera contornos poligonales en el formato JSON del examen; no es un asistente generalista y sus capacidades de lenguaje fuera de contexto son las del modelo base ajustado de forma acotada.
+- Fuga potencial del examen: 30 de las 64 tareas de entrenamiento compartian la carga del examen y 7 eran la propia tarea a un Reynolds inferior; la model card pide leer la ventaja junto a estas advertencias.
+- Resultados no verificados: la metrica de 1.103 esta marcada como `verified: false`.
+- Riesgo de alucinacion geometrica: el modelo puede emitir contornos que no contienen el cuerpo o que salen de la caja de construccion; los casos ilegibles reciben penalizacion -1 y las formas inestables -0.5 en entrenamiento.
+- La evaluacion usa un juez de practica ruidoso (malla de 12 celdas por diametro con paredes en escalera); el juez oficial (24 celdas, paredes curvas Bouzidi, consenso con tolerancia del 5 %) es mas exigente.
+- GRPO se detuvo por limite de tiempo tras 202 de 300 pasos, por lo que el ajuste por refuerzo pudo quedar sin converger.
+- Licencia lfm1.0 (otra): consultar el archivo LICENSE del repositorio antes de uso comercial y del despliegue de modelos derivados.
+- Requiere el modelo base LiquidAI/LFM3-1.7B en una revision concreta; no funciona como modelo autonomo.
+- Entrenado solo en ingles; el soporte multilingue no esta garantizado.
+- Descargas y likes nulos en el momento de la consulta: exponerlo en produccion exige validacion adicional.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ZuhalSicim/tunnel-taught-lfm3-designer
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
 - Demo Space: https://huggingface.co/spaces/ZuhalSicim/tunnel-taught-designer-demo
-- Tunel de viento WebGPU y tablero: https://zuhalsicimkaradavut.com/tunnel-taught/
-- Space del tunel: https://huggingface.co/spaces/ZuhalSicim/tunnel-taught
-- Codigo, datos y PDF del paper: https://github.com/zuhalsicim/tunnel-taught
+- Tunel de viento WebGPU interactivo: https://zuhalsicimkaradavut.com/tunnel-taught/
+- Space interactivo: https://huggingface.co/spaces/ZuhalSicim/tunnel-taught
+- Codigo, datos y PDF: https://github.com/zuhalsicim/tunnel-taught
 - Archivo Zenodo: https://doi.org/10.5281/zenodo.24893080
+- Paper (preprint): https://arxiv.org/abs/2612.35076

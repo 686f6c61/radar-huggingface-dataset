@@ -5,7 +5,7 @@
   "author": "aug11",
   "url": "https://huggingface.co/aug11/GLM-4.7-Flash-Uncensored-Malibu-GGUF",
   "created_at": "2026-12-11T03:32:14.000Z",
-  "updated_at": "2026-12-11T03:41:17.000Z",
+  "updated_at": "2026-12-27T13:29:08.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2326,
+  "downloads_30d": 2335,
   "trending_score": 0,
   "parameters": 29943393920,
   "parameters_human": "29.94B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "malibu-tech/GLM-4.7-Flash-Uncensored-Malibu-GGUF",
+  "renamed_at": "2026-12-28T07:34:01.417Z",
   "benchmarks": [],
   "sources": []
 }

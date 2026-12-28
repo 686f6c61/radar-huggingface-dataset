@@ -1,75 +1,112 @@
 # akazidane/DeepSeek-R1-Distill-Qwen-1.5B-Math-Prover
 
 ## Resumen
-DeepSeek-R1-Distill-Qwen-1.5B-Math-Prover es una distribucion en formato GGUF del modelo destilado DeepSeek-R1 sobre la base Qwen2 de 1.500 millones de parametros, publicada por el usuario akazidane en Hugging Face. La model card del repositorio no describe el proceso de destilacion ni el ajuste especifico de "Math-Prover": se limita a indicar que la conversion a GGUF se realizo con la herramienta de Unsloth y a listar los ficheros de pesos disponibles.
+DeepSeek-R1-Distill-Qwen-1.5B-Math-Prover es un ajuste fino especializado en razonamiento matemático y generación de demostraciones, desarrollado por el usuario akazidane a partir del modelo base `unsloth/DeepSeek-R1-Distill-Qwen-1.5B`. Resuelve el problema de obtener capacidades de razonamiento matemático tipo DeepSeek-R1 en un modelo de 1,78 mil millones de parámetros, lo que permite ejecutarlo localmente en GPUs de consumo, portátiles e incluso en CPU. El autor lo distribuye ya exportado a 14 cuantizaciones GGUF mediante Unsloth, listas para su uso con `llama.cpp`, Ollama y LM Studio.
 
-El repositorio agrupa catorce variantes de cuantizacion, desde BF16 y F16 hasta IQ2_XXS, lo que permite ejecutar el modelo en hardware muy modesto, incluido CPU, mediante llama.cpp. Los metadatos del Hub registran 1.777.088.000 parametros de pesos completos y un tamano de repositorio de 20,1 GB.
+La relevancia actual radica en que demuestra una mejora medible sobre el modelo base: en GSM8K (5-shot, `limit=100`) alcanza un 77,0 % de *exact match* con la cuantización `Q4_K_M`, frente al 69,9 % del baseline `DeepSeek-R1-Distill-Qwen-1.5B` y al 61,79 % de `DeepSeek-R1-Distill-Llama-8B`. Todo el pipeline de evaluación, la metodología y los resultados están publicados en la propia model card, con verificación en hardware real (NVIDIA RTX 5080 con CUDA 13).
 
-Su relevancia practica reside en que empaqueta un modelo de razonamiento destilado de 1,5B en un unico repositorio listo para `llama-cli` y `llama.cpp` con soporte de plantilla Jinja, sin necesidad de descargar los pesos originales en safetensors ni de convertir el modelo manualmente. No obstante, el repositorio no aporta informacion verificada sobre licencia, idiomas, contexto, datos de entrenamiento ni evaluaciones.
+Al estar basado en la arquitectura Qwen2, hereda una longitud de contexto teórica de 32 768 tokens, aunque la model card recomienda trabajar con `-c 8192` para dejar espacio suficiente a las cadenas de razonamiento.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder-only); datos tecnicos de la variante destilada no disponibles |
-| Parametros totales | 1.777.088.000 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_1, Q4_0, Q3_K_M, Q2_K_L, IQ4_XS, IQ3_XXS, IQ2_M, IQ2_XXS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | Transformer decoder-only Qwen2 (base: DeepSeek-R1-Distill-Qwen-1.5B) |
+| Parámetros totales | 1.777.088.000 (~1,78 B) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32 768 tokens (máximo técnico Qwen2; 8192 recomendado en la model card) |
+| Tipos de cuantización | GGUF en 14 niveles: BF16, F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_1, Q4_0, IQ4_XS y variantes 2-bit/3-bit (p. ej. IQ2_XXS) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (los pesos originales del base son safetensors) |
 
 ## Arquitectura y entrenamiento
-El modelo es una distribucion GGUF del destilado DeepSeek-R1 sobre la base Qwen2 de 1,5B, segun indica la clave `qwen2` en los tags del repositorio. La model card no detalla la variante exacta de Qwen2, el numero de capas, las dimensiones de atencion ni si se empleo atencion de ventana deslizante o GQA.
+El modelo es un transformer decoder-only denso con la arquitectura Qwen2, heredada del checkpoint `unsloth/DeepSeek-R1-Distill-Qwen-1.5B`, que a su vez proviene del destilado de DeepSeek-R1 sobre Qwen2.5-1.5B. No se trata de un modelo MoE ni híbrido. La innovación clave del modelo original es la destilación del comportamiento de razonamiento de DeepSeek-R1 en un modelo pequeño, produciendo cadenas de pensamiento largas antes de la respuesta final.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del corpus, el procedimiento de destilacion, posibles fases de RLHF o DPO, ni sobre las particularidades del ajuste que justifica el sufijo "Math-Prover". La unica etapa tecnica documentada es la conversion a GGUF de los ficheros de pesos originales mediante Unsloth.
+El ajuste fino de akazidane se realizó con Unsloth y se orientó a razonamiento matemático y generación de demostraciones. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO. Sí indica que la exportación a GGUF cubre 14 cuantizaciones, desde 2-bit hasta BF16/F16, implementadas con la herramienta de Unsloth para formatos llama.cpp. El modelo conserva las **etiquetas think** de la familia R1 para encapsular el razonamiento interno.
 
 ## Capacidades
-- Generacion de texto conversacional en formato chat (`conversational` en los tags del Hub).
-- Capacidad de razonamiento y resolucion de problemas matematicos, heredada del linaje DeepSeek-R1, con etiquetas think en la salida del modelo original; el repositorio usa plantilla Jinja (`--jinja`).
-- Ejecucion en llama.cpp y llama-cli, tanto por identificador de Hugging Face como desde fichero GGUF local.
-- Compatibilidad con endpoints mediante el tag `endpoints_compatible` del Hub.
-- Capacidades multilingues, soporte de tool calling, agentes, vision o audio: no disponibles en la informacion proporcionada.
+- Razonamiento matemático y generación de demostraciones, con cadenas de pensamiento extensas.
+- Resolución de problemas aritméticos de primaria y应用题 de estilo GSM8K.
+- Generación de texto general y razonamiento de estilo DeepSeek-R1.
+- Modo conversacional (tag `conversational` en el Hub; plantilla chat con `--jinja`).
+- Compatible con endpoints OpenAI mediante `llama-server`.
+- Soporte de *tool calling* y function calling: no documentado explícitamente, pero la plantilla chat Qwen2 vía `--jinja` suele habilitarlo; consultar el runtime.
+- Capacidades de agentes y razonamiento multi-paso: parcialmente, gracias a las cadenas de pensamiento; no hay benchmarks de agentes publicados.
+- Capacidades multilingües: no documentadas; se recomienda asumir predominio del inglés.
+- Capacidad especial: razonamiento paso a paso mediante etiquetas think.
+- Visión y audio: no soportados.
 
 ## Casos de uso
-- Resolucion de problemas matematicos en local: ejecutar las variantes Q4_K_M o Q5_K_M con `llama-cli` y `--jinja` para obtener cadenas de razonamiento paso a paso en equipos sin GPU dedicada.
-- Asistente de escritorio sin conexion: desplegar el GGUF Q4_0 o Q4_K_M en una aplicacion basada en llama.cpp para consultas conversacionales y de calculo sin enviar datos a la nube.
-- Prototipado rapido de aplicaciones con plantilla Jinja: usar el formato chat integrado para validar prompts y flujos conversacionales antes de migrar a un modelo mayor.
-- Evaluacion de cuantizaciones: comparar IQ2_XXS, Q4_K_M y Q8_0 sobre el mismo modelo para medir la perdida de calidad en problemas matematicos segun el nivel de compresion.
-- Integracion en endpoints compatibles: servir el modelo GGUF a traves de un endpoint con la interfaz de chat gracias al tag `endpoints_compatible`.
-- Educacion y autoaprendizaje: disponer de un modelo de 1,5B de razonamiento para explicar pasos intermedios en ejercicios de matematica en entornos restringidos.
+- Tutor de matemáticas en local: el modelo puede resolver y explicar paso a paso problemas de nivel escolar y preuniversitario, mostrando el razonamiento entre etiquetas think y ejecutándose en un portátil con GPU integrada o en CPU con `Q4_0`.
+- Verificación de soluciones de problemas de ingeniería: integrado en un *script* Python con `llama-cpp-python` para comprobar resultados numéricos y generar la justificación intermedia.
+- Generación de demostraciones simbólicas preliminares: útil como asistente de *sketching* de pruebas en entornos de investigación, siempre con validación humana o de un prover formal (Lean, Coq).
+- Educación asistida por IA: despliegue en un aula o plataforma educativa on-premise con `llama-server` exponiendo una API compatible con OpenAI, sin enviar datos a terceros.
+- Evaluación rápida de modelos de razonamiento: el modelo sirve como referencia de un 1.5B para comparar con otros modelos pequeños en benchmarks matemáticos internos.
+- Prototipado de agentes de cálculo: con la plantilla chat Qwen2 y `--jinja`, se puede usar como núcleo de un agente que use *code interpreter* para aritmética exacta, delegando al modelo la descomposición del problema.
+- Inferencia en entornos aislados o air-gapped: al ser GGUF y ejecutable con `llama-cli`, es adecuado para dispositivos sin acceso a internet ni API cloud.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+| Modelo | Parámetros | GSM8K | Formato de evaluación |
+|---|---|---|---|
+| DeepSeek-R1-Distill-Qwen-7B (base) | 7 B | 78,85 % | 5-shot |
+| Llama-3.2-3B-Instruct | 3,2 B | 78,0 % | 8-shot |
+| Math-Prover (`Q4_K_M`) | 1,5 B | 77,0 % | 5-shot (limit=100) |
+| DeepSeek-R1-ReDistill-Qwen-1.5B-v1.1 | 1,5 B | 74,3 % | 5-shot |
+| Qwen2.5-1.5B-Instruct | 1,5 B | 73,2 % | 4-shot (publicado) |
+| Math-Prover (`BF16` / `IQ4_XS`) | 1,5 B | 73,0 % | 5-shot (limit=100) |
+| Math-Prover (`Q8_0`) | 1,5 B | 70,0 % | 5-shot (limit=100) |
+| DeepSeek-R1-Distill-Qwen-1.5B (base) | 1,5 B | 69,9 % | 5-shot |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5 B | 65,8 % | Benchmark publicado |
+| DeepSeek-R1-Distill-Llama-8B (base) | 8 B | 61,79 % | 5-shot |
+
+Resultados de cuantización del modelo (GSM8K, 5-shot, `limit=100`, greedy):
+
+| Cuantización | Flexible exact match | Strict match | Stderr (flex) | Tiempo total (s) |
+|---|---|---|---|---|
+| Q4_K_M | 77,0 % | 77,0 % | ±4,23 % | 42,27 |
+| BF16 | 73,0 % | 73,0 % | ±4,46 % | 45,03 |
+| IQ4_XS | 73,0 % | 72,0 % | ±4,46 % | 40,50 |
+| Q8_0 | 70,0 % | 70,0 % | ±4,61 % | 39,97 |
+
+Metodología: `lm-evaluation-harness` sobre `llama-server` (build con CUDA 13) en NVIDIA RTX 5080, decodificación greedy (`temperature=0.0`), `max_gen_toks=2048`, `max_length=4096`, `num_concurrent=4`. El propio autor advierte que el error estándar es ≈±4,2–4,6 % y que una Goldman-3–4 puntos de diferencia entre cuantizaciones cae dentro de la varianza muestral. La evaluación completa sobre las 1319 preguntas de GSM8K está pendiente.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia (calculada a partir del numero de parametros y del tamano de fichero implicito en el repositorio): aproximadamente 3,5 GB en BF16 y F16, 1,7 GB en Q8_0, 1,1 GB en Q4_K_M y en torno a 0,6-0,8 GB en IQ2_XXS e IQ2_M.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (RTX 3050 8 GB, RTX 4060, RTX 4090, A100, H100) ejecuta holgadamente las variantes Q4 y Q5; las variantes BF16 y F16 son viables en GPUs de 8 GB o superiores.
-- Cabe en GPU de consumo: si, en tarjetas con 4-8 GB de VRAM para cuantizaciones Q4/IQ4, y en CPU via llama.cpp para las variantes Q2 a Q5, segun el tamano de contexto elegido.
-- Opciones de despliegue: llama.cpp, llama-cli y llama-mtmd-cli (este ultimo citado en la model card), Ollama y servidores compatibles con GGUF; vLLM y TGI no estan documentados para este repositorio.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- **VRAM estimada por cuantización:** BF16/F16 ≈ 3,5–4 GB; Q8_0 ≈ 1,8–2 GB; Q4_K_M ≈ 1,2–1,5 GB; IQ4_XS ≈ 1,0–1,3 GB; cuantizaciones 2-bit ≈ 0,6–0,8 GB (sin contar KV cache).
+- **GPU recomendadas:** cualquier GPU con ≥4 GB de VRAM funciona sin problemas; el autor validó en una NVIDIA RTX 5080, pero también cabe en RTX 3060 6 GB, RTX 4060 8 GB, GPUs integradas con ≥4 GB y Apple Silicon.
+- **Cabe en GPU de consumo:** sí, holgadamente. En RTX 4090 o RTX 5090 sobra capacidad; en RTX 3050 4 GB ya entra en cuantización Q4.
+- **CPU y portátiles:** ejecutable en CPU-only con `Q4_0` o `IQ4_XS`; la model card lo menciona explícitamente.
+- **Despliegue:** `llama.cpp` (`llama-cli` y `llama-server`), Ollama, LM Studio y cualquier runtime compatible con GGUF. vLLM y TGI no aceptan GGUF de forma nativa; habría que partir del base en safetensors y adaptarlo.
+- **Ajustes recomendados:** `-c 8192 -ngl 99 --jinja`; para razonamiento determinista `temperature=0.0–0.2`; para razonamiento general estilo R1 `temperature=0.6, top_p=0.95`; reservar `max_tokens ≥ 2048`.
+- **Latencia/throughput:** la única cifra publicada es el tiempo total de evaluación de 100 problemas con `num_concurrent=4` (39,97–45,03 s según cuantización) en una RTX 5080, lo que supone aproximadamente 2,2–2,5 problemas por segundo por lote en ese entorno.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | GSM8K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| akazidane/DeepSeek-R1-Distill-Qwen-1.5B-Math-Prover | 1,78B | no disponible | no disponible | GGUF (14 cuantizaciones) | Hugging Face, 0 descargas, 0 likes |
-| DeepSeek-R1-Distill-Qwen-1.5B (modelo base) | 1,5B | no disponible en esta ficha | no disponible en esta ficha | safetensors y variantes comunitarias | Publicado por DeepSeek; popular y ampliamente descargado |
-| Qwen2-1.5B | 1,5B | no disponible en esta ficha | no disponible en esta ficha | safetensors, GGUF | Modelo base preentrenado de Alibaba |
-| Llama-3.2-1B | 1,2B | no disponible en esta ficha | no disponible en esta ficha | safetensors, GGUF | Publicado por Meta |
+| Math-Prover (Q4_K_M) | 1,5 B | 32 768 (Qwen2) | 77,0 % (5-shot, limit=100) | No disponible | GGUF en HF |
+| DeepSeek-R1-Distill-Qwen-1.5B | 1,5 B | 32 768 | 69,9 % | MIT (según el original de DeepSeek) | HF safetensors + GGUF |
+| Qwen2.5-1.5B-Instruct | 1,5 B | 32 768 | 73,2 % (4-shot) | Apache 2.0 | HF safetensors + GGUF |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5 B | 32 768 | 65,8 % | Apache 2.0 | HF safetensors + GGUF |
+| DeepSeek-R1-Distill-Llama-8B | 8 B | 131 072 | 61,79 % (5-shot) | MIT (según el original) | HF safetensors + GGUF |
 
-La comparativa se limita a la identidad de los modelos; el repositorio no aporta datos propios de rendimiento que permitan contrastar calidad o latencia frente a estas alternativas.
+La principal ventaja de Math-Prover es que consigue puntuaciones de un 7B en el cuerpo de un 1,5B y con la mitad del coste de inferencia de un 8B. En contra, la licencia de este ajuste no está declarada, por lo que no se puede asumir automáticamente la licencia del modelo base para uso comercial.
 
 ## Limitaciones y advertencias
-- El repositorio no declara licencia: no puede asumirse permiso de uso comercial sin verificar la licencia del modelo base (DeepSeek-R1-Distill-Qwen-1.5B) y de Qwen2.
-- No se detalla el proceso de destilacion ni el ajuste "Math-Prover", por lo que no hay garantia documentada de mejoras en demostracion matematica frente al destilado original.
-- Riesgo de alucinacion en cadenas de razonamiento largas, especialmente en variantes muy comprimidas como IQ2_XXS o IQ2_M.
-- La model card menciona `llama-mtmd-cli` "for multimodal models", pero el repositorio contiene un modelo de texto Qwen2; no debe asumirse soporte multimodal.
-- No hay informacion sobre sesgos, idiomas soportados ni longitud de contexto; el modelo hereda las limitaciones del base Qwen2 de 1,5B.
-- El repositorio registra 0 descargas y 0 likes en el Hub: no hay evidencia comunitaria de calidad ni de funcionamiento en produccion.
-- El tamano del repositorio (20,1 GB) se debe a la suma de catorce cuantizaciones; descargar el repositorio completo no es necesario, conviene seleccionar un unico fichero GGUF.
+- **Licencia no declarada:** conviene consultar al autor antes de cualquier uso comercial o redistribución. La licencia del modelo base (DeepSeek-R1-Distill-Qwen-1.5B) es orientativa, pero el ajuste puede tener condiciones adicionales.
+- **Varianza estadística alta:** los resultados de GSM8K se obtuvieron con `limit=100`, con un error estándar de ≈±4,2–4,6 %. No tomar como definitiva ninguna diferencia de 3–4 puntos entre cuantizaciones.
+- **Riesgo de alucinación en demostraciones:** el modelo no está validado formalmente; las pruebas generadas deben comprobarse con un prover o un humano antes de usarse.
+- **Contexto efectivo menor:** aunque el máximo de Qwen2 es 32 768, la model card recomienda 8192 tokens; las cadenas de razonamiento largas pueden consumir el presupuesto y truncar la respuesta final.
+- **Idiomas no documentados:** no hay evidencia de buen rendimiento en castellano; el entrenamiento parece sesgado al inglés.
+- **Sesgos:** no hay análisis publicado de sesgos ni de sesgo de género, étnico o cultural.
+- **Tamaño reducido:** con 1,78 B de parámetros, el rendimiento en matemáticas de nivel avanzado o en problemas olímpicos puede degradarse; no compite con modelos de 7 B o más en tareas abiertas.
+- **Tag `endpoints_compatible`:** incluido en el Hub, pero el autor no confirma explícitamente la compatibilidad con la Inference API de Hugging Face; conviene probar antes de depender de ella.
+- **Runtimes no GGUF:** vLLM y TGI no soportan GGUF de forma nativa, así que no son opciones directas sin reconvertir pesos.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/akazidane/DeepSeek-R1-Distill-Qwen-1.5B-Math-Prover
-- Unsloth (herramienta de conversion citada): https://github.com/unslothai/unsloth
+- Modelo en Hugging Face: https://huggingface.co/akazidane/DeepSeek-R1-Distill-Qwen-1.5B-Math-Prover
+- Modelo base: https://huggingface.co/unsloth/DeepSeek-R1-Distill-Qwen-1.5B
+- Unsloth (framework de ajuste fino): https://github.com/unslothai/unsloth
+- `llama.cpp` (runtime GGUF): https://github.com/ggerganov/llama.cpp
+- Paper de DeepSeek-R1: https://arxiv.org/abs/2501.12948

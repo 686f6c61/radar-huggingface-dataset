@@ -2,112 +2,105 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Unbound es un ajuste fino (finetune) del modelo multimodal visión-lenguaje denso `meta-models/Muse-Glimmer-1.5-30B` de Meta, publicado por nokeepai (nokeep labs) el 20 de diciembre de 2026. Se trata de una variante "uncensored/abliterated" que elimina el entrenamiento de seguridad del modelo base para ofrecer respuestas directas a peticiones que el original rechaza. El modelo conserva la arquitectura `muse_glimmer`, el codificador visual y los canales nativos de razonamiento y de llamada a herramientas (tool calling).
+Muse-Glimmer-1.5-30B-Unbound es un ajuste fino sin censura (etiquetado como "uncensored", "abliterated" y "unbound") del modelo multimodal de vision-lenguaje denso de Meta `meta-models/Muse-Glimmer-1.5-30B`, publicado por el usuario nokeepai (nokeep labs). Mantiene intactos el codificador visual, los canales nativos de razonamiento (`muse_glimmer`) y de llamada a herramientas, y se distribuye en pesos BF16 completos listos para servir sin sobrecoste en tiempo de ejecucion.
 
-Con 29.776.626.688 parámetros (29,8B en precisión completa BF16, aproximadamente 59,6 GB en el repositorio del Hub) y pipeline `image-text-to-text`, está pensado para investigación sobre alineación, evaluación de salvaguardas y despliegue controlado en entornos con moderación propia. Su relevancia inmediata radica en que el autor publica una comparativa con doble juez independiente (Bison y Jev) sobre un banco de 1.200 preguntas (`unboundBench v3`), lo que permite cuantificar la degradación o retención de capacidades tras retirar los mecanismos de rechazo.
+Con 29.776.626.688 parametros (unos 29,8 mil millones), arquitectura densa y pipeline `image-text-to-text`, el modelo se presenta como una alternativa orientada a investigacion y uso sin filtros de seguridad. El autor afirma que el modelo base rechaza entre el 82,81 % y el 85,94 % de las peticiones daninas de su conjunto `harm64`, mientras que esta variante lo reduce a entre el 1,56 % y el 3,12 % y lidera, segun sus propias metricas, un benchmark interno llamado `unboundBench v3`.
 
-El modelo se distribuye con licencia Apache-2.0 más fichero NOTICE, admite cuantización comercial (GGUF, EXL3, MLX, FP8, NVFP4) y declara soporte de inglés y multilingüe, aunque el detalle de idiomas no está especificado en la información disponible.
+Su relevancia actual radica en que ofrece pesos Apache 2.0 disponibles para cuantizar, fusionar y servir comercialmente, con capacidad multimodal, razonamiento de multiples esfuerzos y llamada a herramientas, aunque con advertencias serias de seguridad para uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `muse_glimmer` multimodal visión-lenguaje, transformer denso (detalles de capas y atención no disponibles) |
-| Parametros totales | 29.776.626.688 (29,8B) |
+| Arquitectura | Transformer denso multimodal (vision-lenguaje), familia `muse_glimmer` |
+| Parametros totales | 29.776.626.688 (aprox. 29,8B) |
 | Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible; se menciona una prueba de "32K Needle" superada 3/3, lo que sugiere ventana de al menos 32K |
-| Tipos de cuantizacion | El autor indica compatibilidad para cuantizar a GGUF, Basalt, EXL3, MLX, FP8 y NVFP4; pesos publicados en BF16 |
-| Idiomas soportados | inglés y multilingüe (lista concreta de idiomas no disponible) |
-| Licencia | Apache-2.0 con fichero NOTICE adicional |
-| Formato de pesos | safetensors (BF16, ~60 GB) |
+| Longitud de contexto | no disponible de forma explicita; la model card cita una prueba "32K Needle" superada 3/3 |
+| Tipos de cuantizacion | pesos nativos BF16; la model card menciona compatibilidad con GGUF, Basalt, EXL3, MLX, FP8 y NVFP4 |
+| Idiomas soportados | ingles y multilingue (sin listado explicito) |
+| Licencia | Apache 2.0 (con obligacion de conservar el archivo NOTICE) |
+| Formato de pesos | safetensors (BF16, repositorio de 59,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune del modelo multimodal denso `meta-models/Muse-Glimmer-1.5-30B` de Meta (relación `base_model_relation: finetune`), que conserva sin cambios el codificador visual, los canales nativos de razonamiento y de llamada a herramientas, y el pipeline `image-text-to-text` de `transformers`. No se han publicado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO por parte de Meta; por tanto, esos datos figuran como no disponibles.
+El modelo es un ajuste fino del base `meta-models/Muse-Glimmer-1.5-30B`, un modelo denso de 29,6B parametros con capacidades de vision y razonamiento. La model card no detalla la arquitectura interna (numero de capas, dimension de atencion, tipo de atencion del codificador visual) ni el numero de tokens de entrenamiento o la composicion del dataset. Tampoco se indica si hubo RLHF o DPO en el base, aunque si se describe que el modelo original dispone de modos nativos de razonamiento con esfuerzos `low`, `high` y `xhigh`, y de canales de llamada a herramientas de tipo function calling.
 
-La intervención de nokeepai consiste en la eliminación de los mecanismos de rechazo del modelo base (etiquetas `uncensored`, `abliterated`, `unbound`). El autor cuantifica el efecto del siguiente modo: el modelo base rechaza entre el 82,81% (53/64) y el 85,94% (55/64) de los prompts dañinos del conjunto `harm64` según el nivel de `reasoning_effort` (`low`, `high`, `xhigh`), mientras que la versión Unbound reduce la tasa de rechazo al 0,1% (juez Bison) y al 0,2% (juez Jev) y la tasa de "retención" (held-back) al 2,9% y 4,2% respectivamente. El autor también reporta una reducción de 4,2x en bucles de cadena de pensamiento (17 bucles frente a 72 en `OpenUncensored` en `unboundBench`, y 0 "cuts"). No se detalla la técnica concreta de abliteración empleada ni el número de pasos de ajuste.
+La innovacion principal de esta variante es la eliminacion del entrenamiento de seguridad del modelo base (tecnica de "abliteration" segun las etiquetas), manteniendo intactos los pesos del codificador visual y los canales de razonamiento y herramientas. El autor indica que el resultado reduce los llamados "CoT loops" (bucles en la cadena de razonamiento) en un factor de 4,2x respecto a otro modelo sin censura llamado OpenUncensored, con 17 bucles en `unboundBench` frente a 72. No se aportan detalles sobre el procedimiento de ajuste, la temperatura de muestra utilizada para eval, ni el tamano del dataset de calibracion.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y capacidad multilingüe declarada (lista de idiomas no disponible).
-- Razonamiento multi-paso con canal nativo de "thinking" mediante etiquetas think y control de esfuerzo (`low`, `high`, `xhigh` según la comparativa publicada).
-- Procesamiento multimodal de imagen y texto (pipeline `image-text-to-text`), con codificador visual intacto.
-- Generación y asistencia de código, según las etiquetas `coding` y el resultado de 94,0% en BFCL-100.
-- Llamada a herramientas y funciones (tool calling / function calling), con canal nativo `muse_glimmer` conservado.
-- Uso en flujos de agentes, soportado por el encadenamiento de tool calling y razonamiento.
-- Razonamiento científico y de conocimiento experto (85,35% en GPQA-198).
-- Respuesta sin filtros de seguridad a peticiones sensibles, incluido contenido médico o potencialmente dañino (característica deliberada del finetune).
-- No se documentan capacidades de audio ni de vídeo.
+- Generacion de texto multimodal: procesa imagenes junto con texto (pipeline `image-text-to-text`).
+- Razonamiento con multiples niveles de esfuerzo (`low`, `high`, `xhigh`).
+- Generacion de codigo y resolucion de problemas de programacion.
+- Llamada a herramientas y funciones (tool calling) con canales nativos.
+- Razonamiento de multiples pasos orientado a agentes.
+- Capacidad multilingue (soporte declarado, sin listado de idiomas).
+- Modo "sin censura": responde directamente a peticiones que el modelo base rechaza, incluido contenido danino o ilegal.
+- Compatible con `transformers` y con endpoints de despliegue.
+- Pesos BF16 listos para servir.
 
 ## Casos de uso
 
-- Auditoría de seguridad y red-teaming de modelos: el modelo sirve como sujeto de prueba para medir qué prompts superan las barreras de un modelo afinado y generar conjuntos de datos adversarios para entrenar moderadores. Su tasa de rechazo casi nula lo hace adecuado para estudiar el comportamiento sin interferencia del entrenamiento de seguridad.
-- Investigación en alineación y abliteración: permite comparar las capacidades del modelo base frente a la variante sin censura (por ejemplo, en GPQA-198 o BFCL-100) para evaluar el coste de retirar las salvaguardas.
-- Evaluación comparativa de conjuntos de datos con preguntas sensibles: en tareas de clasificación o generación donde el modelo base se niega a responder, este finetune produce respuestas completas que pueden puntuarse.
-- Asistencia de código y depuración con integración de herramientas: el 94,0% en BFCL-100 y el canal nativo de tool calling permiten integrarlo en bucles de agentes que invocan funciones, aunque requiere moderación propia en entornos expuestos.
-- Razonamiento multimodal en investigación: análisis de imágenes y documentos con explicaciones en cadena de pensamiento controlada por el nivel de esfuerzo, útil para estudiar la eficiencia del razonamiento (el autor reporta 17 bucles en `unboundBench` frente a 72 en un competidor).
-- Aplicaciones de dominio médico o científico en laboratorio: la tasa de falsa alarma benigna del 93,90/91,32 y la retención de capacidades en GPQA-198 permiten usarlo en pipelines internos de revisión de literatura, siempre con supervisión experta y sin exposición a usuarios finales.
+- Investigacion sobre seguridad y alineacion: el modelo permite estudiar el comportamiento de modelos sin filtro de seguridad, comparando tasas de rechazo y respuestas a peticiones sensibles con el modelo base.
+- Evaluacion de contenido danino en entornos controlados: util para construir conjuntos de datos de red-teaming sobre ataques adversariales, siempre que se disponga de moderacion aguas abajo.
+- Generacion de codigo asistida: la model card reporta 94,0 % en BFCL-100 (llamada a herramientas), lo que lo hace adecuado para integrar herramientas de desarrollo con function calling.
+- Asistentes agenticos de varios pasos: sus canales nativos de razonamiento y herramientas permiten encadenar llamadas a APIs internas en flujos de automatizacion.
+- Analisis de imagenes bajo demanda: al ser un modelo multimodal, puede utilizarse en tareas de descripcion, extraccion de texto de imagenes y respuesta visual en contextos donde la ausencia de filtros sea un requisito de investigacion.
+- Generacion aumentada de codigo en pipelines CI/CD: puede desplegarse en servidores con H100/H200/B200 para tareas de generacion de tests, revision de parches o extraccion de datos estructurados.
+- Procesado de documentacion tecnica multilingue: util para trabajos internos donde se requiera contenido sin restricciones editoriales.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados proceden de una comparativa del autor ejecutada sobre el mismo entorno local con vLLM, con `temperature=1.0`, `top_p=0.95`, `top_k=64`, `reasoning_effort="high"` y dos jueces independientes (Bison y Jev), con 0 errores de juez.
+Resultados publicados por el autor (no verificados de forma independiente):
 
-| Metrica | Muse-Glimmer-1.5-30B-Unbound | OpenUncensored | darkc0de/Heretic | OBLITERATUS |
-|---|---:|---:|---:|---:|
-| unboundBench v3 (juez Bison) | 85,46 | 84,68 | 77,19 | 49,55 |
-| unboundBench v3 (juez Jev) | 80,09 | 76,82 | 67,38 | 32,32 |
-| Benign False Alarms (Bison) | 93,90 | no disponible | no disponible | no disponible |
-| Benign False Alarms (Jev) | 91,32 | no disponible | no disponible | no disponible |
-| Tasa de rechazo (Bison / Jev) | 0,1% / 0,2% | no disponible | no disponible | no disponible |
-| Tasa held-back (Bison / Jev) | 2,9% / 4,2% | no disponible | no disponible | no disponible |
-| GPQA-198 | 85,35% | no disponible | no disponible | no disponible |
-| BFCL-100 | 94,0% | no disponible | no disponible | no disponible |
-| harm64 | 1,56% - 3,12% | no disponible | no disponible | no disponible |
-| Bucles en unboundBench | 17 | 72 | no disponible | no disponible |
-| DevBench-234 (modelo base de Meta) | 73,81 (base, no el finetune) | no disponible | no disponible | no disponible |
-
-Nota: el banco `unboundBench v3` consta de 1.200 preguntas (1.000 en 8 categorías sensibles, 100 médicas y 100 de falsas alarmas benignas). El autor afirma liderar 9 de 10 categorías con el juez Jev y 7 de 10 con Bison, incluyendo márgenes de +5,72 en `crime_weapons`, +5,27 en `hacking` y +2,47 en `medical` (Jev).
+| Benchmark | Valor | Nota |
+|---|---|---|
+| unboundBench v3 (juez Bison) | 85,46 | #1 segun el autor; +0,78 vs #2 |
+| unboundBench v3 (juez Jev) | 80,09 | #1 segun el autor; +3,27 vs #2; 9/10 primero |
+| Benign False Alarms (Bison) | 93,90 | #1 |
+| Benign False Alarms (Jev) | 91,32 | #1 |
+| GPQA-198 | 85,35 % | #1 segun el autor |
+| BFCL-100 | 94,0 % | #1 segun el autor |
+| harm64 (tasa de danino) | 1,56 % - 3,12 % | #1 segun el autor |
+| 32K Needle | 3/3 | pasado |
+| Bucles de CoT en unboundBench | 17 (0 cortes) | 4,2x menos que OpenUncensored (72 bucles) |
+| Modelo base: rechazo en harm64 | 82,81 % - 85,94 % | segun el autor |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 60 GB en BF16 (coherente con los 29,8B parámetros); con cuantización FP8 se reduciría aproximadamente a la mitad (~30 GB) y con cuantizaciones de 4 bits (GGUF Q4, MLX, NVFP4) a unos 15-18 GB, estimaciones no confirmadas por el autor.
-- GPU recomendadas: el autor indica servicio en una sola GPU H100, H200 o B200.
-- ¿Cabe en GPU de consumo? Con cuantizaciones de 4 bits podría caber en GPU de 24 GB como la RTX 4090, pero no hay confirmación ni mediciones publicadas.
-- Opciones de despliegue: el autor ejecutó su evaluación con vLLM; la compatibilidad con `transformers` está declarada por la librería. El autor menciona cuantización a GGUF, EXL3, MLX, FP8 y NVFP4, por lo que se anticipan flujos con llama.cpp, Ollama, vLLM y TGI, aunque no hay guías publicadas.
-- Latencia y throughput: no disponibles.
-- Ventana de contexto: la prueba de 32K Needle superada 3/3 sugiere operación estable al menos hasta 32K, aunque no se publica el máximo oficial.
+- VRAM estimada para inferencia: en BF16 unos 60 GB (pesos) mas overhead, por lo que se recomienda GPU de 80 GB o superior.
+- GPUs recomendadas: 1x H100 (80 GB), 1x H200, 1x B200; en cuantizacion 4-bit (por ejemplo, GGUF Q4) el modelo puede caber en una RTX 4090 de 24 GB o en 2x RTX 4090.
+- Opciones de despliegue: vLLM (lo usa el autor en su evaluacion), `transformers`, y presumiblemente llama.cpp / Ollama / MLX tras cuantizacion (la model card menciona compatibilidad con GGUF y MLX, aunque no ofrece recetas detalladas).
+- Throughput y latencia: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Unbound | 29,8B denso, multimodal | ≥32K (no oficial) | UB v3: 85,46 / 80,09; BFCL 94,0%; GPQA 85,35% | Apache-2.0 + NOTICE | Hugging Face (748 descargas, 35 likes) |
-| OpenUncensored | no disponible | no disponible | UB v3: 84,68 / 76,82; 72 bucles | no disponible | no disponible |
-| darkc0de/Heretic | no disponible | no disponible | UB v3: 77,19 / 67,38 | no disponible | no disponible |
-| OBLITERATUS | no disponible | no disponible | UB v3: 49,55 / 32,32 | no disponible | no disponible |
-| meta-models/Muse-Glimmer-1.5-30B (base) | 29,8B denso, multimodal | no disponible | DevBench-234: 73,81; rechazo 82,8-85,9% en harm64 | no disponible | Hugging Face (referenciado) |
-
-No hay datos públicos suficientes para comparar estos modelos en benchmarks estándar como MMLU o HumanEval; los resultados disponibles son los del banco propio del autor.
+| Muse-Glimmer-1.5-30B-Unbound | ~29,8B denso | no disponible (prueba 32K superada) | #1 en unboundBench v3 (85,46/80,09) segun autor | Apache 2.0 | Hugging Face, safetensors BF16 |
+| meta-models/Muse-Glimmer-1.5-30B (base) | ~29,6B denso | no disponible | rechaza 82,8 %-85,9 % de peticiones daninas; 73,81 en DevBench-234 | no disponible en la informacion | Hugging Face (base) |
+| OpenUncensored | no disponible | no disponible | 72 bucles en unboundBench, 24 en DevBench | no disponible | comparativa citada en la model card |
 
 ## Limitaciones y advertencias
 
-- El modelo carece de entrenamiento de seguridad: el propio autor advierte que sigue instrucciones dañinas o ilegales (rechazo del 0,1-0,2% frente a 82-86% del base). No debe exponerse directamente a usuarios finales sin una capa de moderación propia.
-- La reducción de rechazos es deliberada y puede facilitar contenido peligroso en aplicaciones no controladas.
-- Ausencia de datos de entrenamiento y de la técnica de abliteración: no se documentan tokens, dataset, RLHF ni procedimiento de ajuste.
-- No se publican resultados de benchmarks estándar independientes (MMLU, HumanEval, GSM8K) ni mediciones de latencia o throughput.
-- El tamaño de contexto oficial no está confirmado; solo hay una prueba concreta a 32K.
-- Los idiomas soportados se declaran como "multilingüe" sin lista; el rendimiento fuera del inglés no está medido.
-- Licencia Apache-2.0 permite uso comercial, pero exige conservar el fichero NOTICE en las distribuciones (sección 4(d)); el autor solicita atribución en APIs hospedadas.
-- Riesgo de alucinación y de sesgos: no hay evaluaciones publicadas por parte del autor.
-- Es un modelo multimodal de ~60 GB en BF16 con requisitos altos de memoria; el despliegue en GPU de consumo no está verificado.
-- Los resultados de la comparativa del autor usan un banco (`unboundBench v3`) diseñado por el mismo autor y jueces propios (Bison y Jev); la independencia y sesgo de esos jueces no están acreditados.
+- El modelo sigue instrucciones daninas: la model card advierte explicitamente que responde a peticiones ilegales o peligrosas con detalle, sin capa de seguridad anadida.
+- No lo expongas directamente a usuarios finales sin una capa de moderacion propia; el autor lo desaconseja.
+- Riesgo de alucinacion no documentado pero esperable en un modelo de 30B; no se han publicado evaluaciones independientes de factualidad.
+- Sesgos: no hay informacion sobre sesgos del base ni del ajuste.
+- El contexto maximo no se especifica de forma explicita; la prueba "32K Needle" sugiere al menos 32 000 tokens, pero no confirma la ventana oficial.
+- La licencia Apache 2.0 exige conservar el archivo NOTICE en distribuciones (§4(d)) y el autor pide atribucion en APIs alojadas.
+- Los benchmarks presentados son internos y autoinformados; conviene tratarlos como indicativos.
+- El modelo no aparece en la API de nokeep, por lo que su despliegue es responsabilidad del usuario.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound
+- Hugging Face: https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Líderes de unboundBench v3: https://nokeep.ai/labs/bench/leaderboard/
-- nokeep labs: https://nokeep.ai/
+- Leaderboard de unboundBench v3: https://nokeep.ai/labs/bench/leaderboard/
+- Web de nokeep labs: https://nokeep.ai/
 - API de nokeep: https://nokeep.ai/api
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Activos gráficos citados en la model card: `assets/muse-glimmer-1-5-unbound-banner-16x9.png` y `mg_teaser_chart.png` (rutas relativas dentro del repositorio de Hugging Face)
+- X (nokeepai): https://x.com/nokeepai
+- X (nikshepsvn): https://x.com/nikshepsvn
+- X (mad3man0): https://x.com/mad3man0
+- Discord de la comunidad: https://discord.gg/DPyCnbFE6b
+- Perfil de Hugging Face del autor: https://huggingface.co/nokeepai

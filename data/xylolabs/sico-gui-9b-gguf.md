@@ -1,121 +1,110 @@
 # Xylolabs/Sico-GUI-9B-GGUF
 
 ## Resumen
+Sico-GUI-9B-GGUF es la version cuantizada en formato GGUF del modelo multimodal Sico-GUI-9B de Microsoft Sico, un agente de interfaz grafica (GUI agent) disenado para controlar dispositivos Android a partir de capturas de pantalla y texto. Reproducida por Xylolabs mediante cuantizacion OBS/GPTQ, la ficha pone a disposicion de llama.cpp una familia completa de cuantizaciones que van desde IQ2_M (3,52 GB) hasta Q8_0 (9,53 GB), acompanadas de los proyectores multimodales `mmproj-BF16.gguf` y `mmproj-Q8_0.gguf`.
 
-Sico-GUI-9B-GGUF es la version cuantizada para llama.cpp del modelo multimodal Sico-GUI-9B de Microsoft Sico, un agente de interfaz grafica orientado a Android que observa la pantalla del dispositivo mediante capturas y ejecuta acciones estructuradas (tap, type, scroll, navigate, answer) para completar tareas de extremo a extremo. La cuantizacion la publica Xylolabs y esta generada con OBS/GPTQ sobre el checkpoint `39b3cf47132f` del modelo base, con 8.953.803.264 parametros declarados en los metadatos del Hub.
+El modelo original se obtiene por ajuste fino de Qwen3.5-9B a lo largo de siete rondas de "co-evolucion dato-modelo", una metodologia de Microsoft Sico en la que las interacciones del propio agente alimentan la siguiente iteracion del entrenamiento. Con 8.953.803.264 parametros (unos 9B), arquitectura transformer decoder-only multimodal (imagen + texto a texto) y una ventana de contexto de 262.144 tokens, Sico-GUI-9B emite un bloque de razonamiento y a continuacion una llamada a herramienta con una accion JSON etiquetada en XML (tap, type, scroll, navigate, answer).
 
-El modelo parte de Qwen3.5-9B y se fine-tunea a lo largo de siete rondas de co-evolucion datos-modelo, un enfoque en el que las interacciones del agente retroalimentan el siguiente conjunto de datos de entrenamiento. Su relevancia actual radica en que ofrece capacidades de agente GUI multimodal de 9B parametros en formato GGUF, con cuantizaciones desde 3,52 GB (IQ2_M) hasta 9,53 GB (Q8_0), lo que permite ejecutar inferencia local en hardware de consumo.
-
-La ficha recoge los datos de la model card del repositorio cuantizado, que a su vez incorpora la descripcion del modelo base original de Microsoft. No se dispone de informacion sobre los idiomas soportados ni de resultados de benchmarks publicados de tareas GUI en la informacion disponible.
+Su relevancia actual radica en la combinacion de tres factores: una licencia MIT permisiva, la disponibilidad de cuantizaciones GGUF de calidad verificada frente a BF16 (con metricas de divergencia KL y acuerdo top-1 publicadas) y un tamano que permite ejecutar un agente GUI multimodal en una GPU de 16 GB. El repositorio acumula 23.496 descargas desde su creacion el 5 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LM multimodal decoder-only (imagen + texto a texto) |
-| Parametros totales | 8.953.803.264 (9B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.144 tokens |
+| Arquitectura | Transformer decoder-only multimodal (image + text -> text); base Qwen3.5-9B |
+| Parametros totales | 8.953.803.264 (~9B) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | 262.144 tokens (modelo original) |
 | Tipos de cuantizacion | IQ2_M, IQ3_XXS, IQ3_XS, Q3_K_M, IQ3_M, IQ4_XS, IQ4_NL, Q4_K_M, Q5_K_M, Q6_K, Q8_0; proyectores mmproj en BF16 y Q8_0 |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | No disponibles en la informacion proporcionada |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizado para llama.cpp) |
-| Modelo base | Qwen/Qwen3.5-9B (via microsoft/Sico-GUI-9B) |
-| Entradas | Tarea del usuario (texto), captura de pantalla actual, resumen de pasos previos |
-| Salidas | Bloque de razonamiento y resumen de paso, seguido de una llamada a herramienta con accion JSON etiquetada en XML |
-| Tamano del repositorio | 63,7 GB |
-| Descargas | 20.896 |
+| Formato de pesos | GGUF (safetensors en el modelo base microsoft/Sico-GUI-9B) |
 
 ## Arquitectura y entrenamiento
+Sico-GUI-9B es un modelo multimodal decoder-only que hereda la arquitectura de Qwen3.5-9B y aduce las capacidades de percepcion visual necesarias para interpretar capturas de pantalla de Android. El modelo recibe como entrada la tarea del usuario en texto, la captura de pantalla actual y resumenes de los pasos previos; como salida genera un bloque de razonamiento y resumen del paso, seguido de un bloque de llamada a herramienta con una accion JSON etiquetada en XML.
 
-Sico-GUI-9B es un modelo de lenguaje multimodal decoder-only que procesa imagen y texto y produce texto. Se fine-tunea desde Qwen3.5-9B en siete rondas de co-evolucion datos-modelo, un bucle cerrado en el que la experiencia de interaccion del agente se convierte en datos de entrenamiento que refinan el modelo para la siguiente ronda. El entrenamiento se realizo entre octubre y noviembre de 2026 con 8 GPU NVIDIA H20 durante 4,5 dias en total, y el modelo se publico el 4 de diciembre de 2026.
+El entrenamiento se enmarca en la metodologia de co-evolucion dato-modelo de Microsoft Sico, que cierra el bucle entre interacciones reales del agente y la refinacion del modelo a traves de siete rondas iterativas. El entrenamiento se realizo entre octubre y noviembre de 2026 sobre 8 GPU NVIDIA H20 durante 4,5 dias agregados en esas siete rondas, y el modelo se publico el 4 de diciembre de 2026. La model card original no detalla el numero de tokens, la composicion del dataset ni si se emplearon tecnicas especificas de RLHF o DPO, por lo que esos datos figuran como no disponibles.
 
-Las cuantizaciones GGUF las ha generado Xylolabs mediante OBS/GPTQ y se acompanan de los proyectores multimodales `mmproj-BF16.gguf` y `mmproj-Q8_0.gguf`. La model card no detalla la composicion del dataset de entrenamiento, ni si hubo RLHF o DPO, ni innovaciones tecnicas adicionales mas alla del esquema de co-evolucion.
-
-La model card incluye una tabla de fidelidad de cuantizacion medida en NVIDIA H200 con llama.cpp (`-ngl 99`) frente a BF16 sobre WikiText-2, chat y texto reservado:
-
-| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | Held-out KL | top-1 | Ans7 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| IQ2_M | 3,52 GB | 0,199712 | 80,67 % | 0,160298 | 0,186978 | 81,41 % | 6/7 |
-| IQ3_XXS | 4,14 GB | 0,094352 | 86,21 % | 0,074334 | 0,089381 | 86,96 % | 7/7 |
-| IQ3_XS | 4,25 GB | 0,091607 | 86,22 % | 0,071783 | 0,086133 | 87,30 % | 7/7 |
-| Q3_K_M | 4,43 GB | 0,084603 | 86,71 % | 0,067749 | 0,078424 | 87,58 % | 7/7 |
-| IQ3_M | 4,83 GB | 0,054202 | 89,22 % | 0,044486 | 0,050598 | 90,08 % | 6/7 |
-| IQ4_XS | 5,22 GB | 0,027081 | 93,05 % | 0,019904 | 0,022109 | 93,36 % | 7/7 |
-| IQ4_NL | 5,79 GB | 0,019130 | 93,99 % | 0,014631 | 0,017040 | 94,43 % | 7/7 |
-| Q4_K_M | 5,79 GB | 0,017789 | 94,66 % | 0,012566 | 0,015337 | 94,88 % | 6/7 |
-| Q5_K_M | 6,87 GB | 0,007015 | 96,81 % | 0,004523 | 0,004830 | 96,91 % | 6/7 |
-| Q6_K | 7,78 GB | 0,003916 | 97,52 % | 0,002961 | 0,002382 | 97,69 % | 6/7 |
-| Q8_0 | 9,53 GB | 0,002765 | 98,32 % | 0,001541 | 0,001251 | 98,23 % | 6/7 |
+La version GGUF de Xylolabs se genero a partir del commit `39b3cf47132f` del modelo base con cuantizacion OBS/GPTQ e imatrix. Xylolabs publica una matriz de fidelidad frente a BF16 medida en NVIDIA H200 con llama.cpp (`-ngl 99`) sobre WikiText-2, conversacion y texto held-out, lo que permite elegir la cuantizacion en funcion del presupuesto de precision y memoria.
 
 ## Capacidades
-
-- Percepcion visual de capturas de pantalla de Android y toma de decisiones a partir de ellas.
-- Generacion de acciones estructuradas para controlar la interfaz: tap, type, scroll, navigate y answer, emitidas como llamada a herramienta con JSON etiquetado en XML.
-- Modo de razonamiento explicito por paso: la salida incluye un bloque de razonamiento y un resumen de paso antes de la accion.
-- Ejecucion de tareas GUI de extremo a extremo con memoria de pasos previos (el modelo recibe resumenes de acciones anteriores).
-- Soporte de tool calling segun el formato de accion documentado.
-- Uso multi-turno en bucle de agente: observa, decide, actua y vuelve a observar.
-- Capacidades multilingues: no disponible.
-- Otras capacidades especiales (voz, vision general, generacion de codigo): no disponible.
+- Percepcion visual de capturas de pantalla de Android y comprension de la tarea en lenguaje natural.
+- Generacion de acciones GUI estructuradas mediante llamadas a herramienta con JSON etiquetado en XML: tap, type, scroll, navigate y answer.
+- Razonamiento encadenado por pasos, con un bloque de razonamiento y resumen que precede a cada accion.
+- Ejecucion end-to-end de tareas multistep sobre la interfaz del dispositivo, con retroalimentacion de los pasos previos en el contexto.
+- Ventana de contexto de 262.144 tokens, util para tareas largas con muchas capturas y resumenes acumulados.
+- Soporte de tool calling / function calling (la salida del modelo es precisamente un bloque de llamada a herramienta).
+- Conversacion multiturno con rol de agente (tag `conversational`).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- Automatizacion de flujos de Android en pruebas de calidad: el agente puede recorrer una aplicacion paso a paso a partir de capturas y ejecutar acciones para validar pantallas y transiciones en pipelines de CI.
-- Asistentes de accesibilidad: interpretacion de la pantalla y ejecucion de acciones basicas (pulsar, escribir, desplazarse) a partir de una instruccion en lenguaje natural.
-- RPA movil: ejecucion de tareas repetitivas en apps (formularios, busquedas, navegacion) sustituyendo scripts fragiles basados en coordenadas por decisiones sobre la captura actual.
-- Agentes de navegacion web en Android: combinacion de scroll y tap para completar tareas de consulta o compra dentro de un navegador movil.
-- Investigacion en agentes GUI: base practica para evaluar tecnicas de co-evolucion datos-modelo y comparar rondas de fine-tuning con un modelo de 9B ejecutable en local.
-- Prototipado en estaciones de trabajo sin GPU de servidor: gracias a las cuantizaciones IQ4_XS (5,22 GB) y Q4_K_M (5,79 GB) puede ejecutarse con llama.cpp en GPU de consumo para demos interactivas.
-- Generacion de datos sinteticos de interaccion: las trazas de razonamiento y acciones del modelo pueden servir como material de entrenamiento para el siguiente ciclo de datos.
-- Despliegue de servidor compatible con endpoints: la libreria GGUF y llama-server permiten exponer el modelo como servicio para integrarlo en un orquestador de agentes.
+- Automatizacion de QA de aplicaciones Android: el agente recorre una app real interpretando capturas y ejecutando acciones (tap, scroll, type) para validar flujos de registro, pago o navegacion antes de cada release.
+- Pruebas de regresion end-to-end de interfaz: mediante llamadas a herramienta estandarizadas, los resultados se integran en pipelines de CI/CD para detectar cambios de layout o roturas de flujos.
+- Asistencia al usuario por voz o texto: el sistema recibe una instruccion en lenguaje natural y Sico-GUI la traduce en la secuencia de toques y escrituras necesaria, util en apps de accesibilidad para personas con movilidad reducida.
+- Robotic process automation (RPA) sobre apps sin API: en escenarios donde un servicio solo expone interfaz movil (por ejemplo, apps bancarias o de administracion), el modelo automatiza tareas repetitivas leyendo la pantalla y emitiendo la accion siguiente.
+- Investigacion en agentes GUI: la combinacion de co-evolucion dato-modelo y cuantizaciones GGUF facilita experimentos sobre conjuntos de datos generados por el propio agente, evaluando la mejora iterativa en entorno controlado.
+- Despliegue en movil o en el edge con privacidad: las cuantizaciones IQ3_XXS (4,14 GB) e IQ4_XS (5,22 GB) caben en dispositivos de gama alta con memoria unificada, permitiendo ejecutar el agente sin enviar capturas de pantalla a un servicio en la nube.
+- Evaluacion de politicas de permisos y aceptacion de terminos en apps: el modelo puede rellenar formularios, marcar casillas o responder dialogos modales mediante acciones `tap` y `answer`, con la trazabilidad de un bloque JSON por paso.
 
 ## Benchmarks y rendimiento
+La model card de la version GGUF no incluye benchmarks clasicos (MMLU, HumanEval, GSM8K). En su lugar publica metricas de fidelidad de cuantizacion frente a BF16 en H200 con llama.cpp (`-ngl 99`), midiendo divergencia KL (menor es mejor) y acuerdo top-1 (mayor es mejor):
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica tabla disponible es la de fidelidad de cuantizacion frente a BF16 (KL y top-1 sobre WikiText-2, chat y texto reservado, mas un indicador Ans7), incluida en el apartado de arquitectura y entrenamiento.
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | Held-out KL | top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| IQ2_M | 3,52 GB | 0,199712 | 80,67 % | 0,160298 | 0,186978 | 81,41 % |
+| IQ3_XXS | 4,14 GB | 0,094352 | 86,21 % | 0,074334 | 0,089381 | 86,96 % |
+| IQ3_XS | 4,25 GB | 0,091607 | 86,22 % | 0,071783 | 0,086133 | 87,30 % |
+| Q3_K_M | 4,43 GB | 0,084603 | 86,71 % | 0,067749 | 0,078424 | 87,58 % |
+| IQ3_M | 4,83 GB | 0,054202 | 89,22 % | 0,044486 | 0,050598 | 90,08 % |
+| IQ4_XS | 5,22 GB | 0,027081 | 93,05 % | 0,019904 | 0,022109 | 93,36 % |
+| IQ4_NL | 5,79 GB | 0,019130 | 93,99 % | 0,014631 | 0,017040 | 94,43 % |
+| Q4_K_M | 5,79 GB | 0,017789 | 94,66 % | 0,012566 | 0,015337 | 94,88 % |
+| Q5_K_M | 6,87 GB | 0,007015 | 96,81 % | 0,004523 | 0,004830 | 96,91 % |
+| Q6_K | 7,78 GB | 0,003916 | 97,52 % | 0,002961 | 0,002382 | 97,69 % |
+| Q8_0 | 9,53 GB | 0,002765 | 98,32 % | 0,001541 | 0,001251 | 98,23 % |
+
+No se han publicado resultados de benchmarks de tarea (por ejemplo, tasas de exito en benchmarks de agentes GUI) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: segun el tamano del archivo GGUF mas el proyector multimodal (mmproj-Q8_0). Rango aproximado de 3,5 GB (IQ2_M) a 9,5 GB (Q8_0) para los pesos, con margen adicional para el contexto KV (la ventana de 262.144 tokens incrementa la memoria necesaria de forma notable con contextos largos).
-- Cabe en GPU de consumo: IQ2_M, IQ3_XXS, IQ3_XS, Q3_K_M, IQ3_M, IQ4_XS y IQ4_NL encajan teoricamente en tarjetas de 8 GB; Q4_K_M, Q5_K_M y Q8_0 requieren 12 GB o mas.
-- GPU recomendadas: no se proporcionan recomendaciones especificas; la model card documenta mediciones en NVIDIA H200.
-- Opciones de despliegue: llama.cpp (llama-server con `-hf Xylolabs/Sico-GUI-9B-GGUF:Q4_K_M --mmproj mmproj-Q8_0.gguf --jinja`), y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 3,52 GB (IQ2_M) y 9,53 GB (Q8_0) solo para pesos, mas el proyector multimodal `mmproj` (BF16 o Q8_0) y el espacio para la cache KV.
+- La model card indica que Q8_0 cabe en una GPU de 16 GB con contexto de 32K; cuantizaciones menores como Q4_K_M (5,79 GB) o IQ4_XS (5,22 GB) dejan mas margen para contexto o para ejecucion mixta.
+- GPU recomendadas: cualquier GPU consumer con 16 GB o mas (RTX 4080, RTX 4090, RTX 5080) para Q8_0 con 32K; GPUs de 8-12 GB para IQ4_XS o Q4_K_M con contexto reducido.
+- Para el modelo base BF16 se requiere aproximadamente el doble de memoria de pesos, por lo que se recomienda H20, H100, H200 o A100 de 80 GB (las mediciones de fidelidad se realizaron en H200).
+- Opciones de despliegue: llama.cpp (`llama-server -hf Xylolabs/Sico-GUI-9B-GGUF:Q4_K_M --jinja`), y, segun los tags del repo (`endpoints_compatible`), plataformas de inferencia compatibles con endpoints de Hugging Face; los proyectores `mmproj-*.gguf` son necesarios para la parte visual.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada (no se publican tiempos de token ni de paso de accion).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---:|---:|---|---|---|
-| Sico-GUI-9B-GGUF (este) | 9B | 262.144 | MIT | GGUF en Hugging Face | Cuantizado con OBS/GPTQ, proyectores mmproj incluidos |
-| microsoft/Sico-GUI-9B | 9B | 262.144 | MIT | Pesos completos en Hugging Face | Modelo base original, mismas capacidades sin cuantizar |
-| microsoft/Sico-GUI-4B | 4B | no disponible | MIT | Hugging Face | Mismo framework de co-evolucion con menor tamano |
-| microsoft/Sico-GUI-2B | 2B | no disponible | MIT | Hugging Face | Variante ligera de la familia |
-| microsoft/Sico-GUI-0.8B | 0,8B | no disponible | MIT | Hugging Face | Variante minima de la familia |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---:|---:|---|---|
+| Xylolabs/Sico-GUI-9B-GGUF (este) | 8,95B | 262.144 (heredado del base) | MIT | GGUF en Hugging Face, llama.cpp |
+| microsoft/Sico-GUI-9B (base BF16) | 9B | 262.144 | MIT | Pesos completos en Hugging Face |
+| microsoft/Sico-GUI-4B | 4B | No disponible en la informacion proporcionada | MIT | En la coleccion microsoft/sico-gui |
+| microsoft/Sico-GUI-2B | 2B | No disponible en la informacion proporcionada | MIT | En la coleccion microsoft/sico-gui |
+| microsoft/Sico-GUI-0.8B | 0,8B | No disponible en la informacion proporcionada | MIT | En la coleccion microsoft/sico-gui |
 
-No se dispone de datos comparativos de rendimiento frente a alternativas de otras familias en la informacion proporcionada.
+No se dispone de comparativas con otros agentes GUI de otros proveedores en la informacion proporcionada. La familia Sico-GUI en cuatro tamanos permite elegir entre 0,8B y 9B segun el presupuesto de computo, compartiendo metodologia de entrenamiento y licencia MIT.
 
 ## Limitaciones y advertencias
-
-- El modelo esta especializado en control de interfaz Android; su comportamiento en otras plataformas o tareas generales no esta documentado.
-- Riesgo de alucinacion en la interpretacion de pantallas y en la eleccion de acciones: la informacion de la model card no incluye tasas de exito ni evaluacion de seguridad de acciones.
-- Idiomas soportados no disponibles: no puede garantizarse el comportamiento en castellano u otros idiomas sin evaluacion propia.
-- El contexto de 262.144 tokens consume memoria KV considerable; en GPU de consumo habra que limitar el contexto efectivo.
-- Licencia MIT declarada por el autor de la cuantizacion; conviene verificar los terminos del modelo base Qwen3.5-9B, dado que la model card no aclara condiciones adicionales.
-- Las cuantizaciones con fidelidad baja (IQ2_M, 80,67 % de top-1 frente a BF16) pueden degradar la precision de decisiones de agente; la tabla Ans7 muestra 6/7 en varias cuantizaciones, lo que indica que conviene validar la cuantizacion elegida en la tarea concreta.
-- No hay informacion sobre sesgos conocidos.
-- El bloque de razonamiento se emite por defecto segun la descripcion de salidas; en aplicaciones sensibles a latencia puede ser necesario controlar su longitud.
+- Dominio restringido a Android: el modelo esta disenado especificamente como agente GUI de Android, por lo que no debe esperarse generalizacion a escritorio, web u otros sistemas.
+- Riesgo de alucinacion en la interpretacion de capturas: cualquier error de percepcion puede traducirse en una accion `tap` o `type` incorrecta; en produccion se recomienda validacion de la accion o confirmacion en los pasos criticos.
+- Sesgos conocidos: no se informa de sesgos en la model card; hereda los del modelo base Qwen3.5-9B.
+- Limitaciones de idioma: la informacion proporcionada no detalla los idiomas soportados.
+- La cuantizacion introduce degradacion medible: en IQ2_M el acuerdo top-1 con BF16 baja a un 80,67 % en WikiText-2 y un 81,41 % en held-out, lo que puede afectar la fiabilidad de acciones que dependen de texto preciso en pantalla; se recomienda Q4_K_M o superior para producción.
+- Dependencia del proyector `mmproj`: sin el `mmproj-*.gguf` adecuado no funciona la parte visual; la eleccion BF16 o Q8_0 afecta al uso de memoria y a la calidad.
+- Licencia MIT: permisiva para uso comercial, sin restricciones conocidas, pero se recomienda revisar tambien la licencia del modelo base Qwen3.5-9B.
+- El repo de 63,7 GB incluye todas las cuantizaciones; conviene descargar solo la variante necesaria.
 
 ## Enlaces
-
-- Hugging Face (modelo cuantizado): https://huggingface.co/Xylolabs/Sico-GUI-9B-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/microsoft/Sico-GUI-9B
-- Variantes de la familia: https://huggingface.co/microsoft/Sico-GUI-0.8B , https://huggingface.co/microsoft/Sico-GUI-2B , https://huggingface.co/microsoft/Sico-GUI-4B
+- Repositorio Hugging Face de esta version: https://huggingface.co/Xylolabs/Sico-GUI-9B-GGUF
+- Modelo base: https://huggingface.co/microsoft/Sico-GUI-9B
 - Coleccion Sico-GUI en Hugging Face: https://huggingface.co/collections/microsoft/sico-gui-6b1266389a3bc20e7a9c1de4
-- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/sico-gui-9b-gguf/
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio Sico de Microsoft: https://github.com/microsoft/Sico
+- Variantes de la familia: https://huggingface.co/microsoft/Sico-GUI-0.8B, https://huggingface.co/microsoft/Sico-GUI-2B, https://huggingface.co/microsoft/Sico-GUI-4B
 - Paper Sico-GUI: https://github.com/microsoft/Sico/blob/main/docs/papers/sico-gui.pdf
-- Codigo del harness Sico-GUI: https://github.com/microsoft/Sico/tree/main/evolution/model-evolver/sico-gui
-- Repositorio Xylolabs tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Publicacion de Microsoft Research sobre auto-mejora agentica: https://www.microsoft.com/en-us/research/publication/agentic-evolution-from-self-improving-agents-to-co-evolving-human-ai-systems/
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio GitHub del proyecto Sico: https://github.com/microsoft/Sico
+- Harness de evaluacion: https://github.com/microsoft/Sico/tree/main/evolution/model-evolver/sico-gui
+- Publicacion de Microsoft Research: https://www.microsoft.com/en-us/research/publication/agentic-evolution-from-self-improving-agents-to-co-evolving-human-ai-systems/
+- Guia de ejecucion en Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/sico-gui-9b-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo base citado en la card: https://huggingface.co/Qwen/Qwen3.5-9B

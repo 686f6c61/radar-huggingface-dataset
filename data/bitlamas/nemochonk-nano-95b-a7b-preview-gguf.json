@@ -5,7 +5,7 @@
   "author": "bitlamas",
   "url": "https://huggingface.co/bitlamas/NemoChonk-Nano-95B-A7B-Preview-GGUF",
   "created_at": "2026-12-26T12:22:11.000Z",
-  "updated_at": "2026-12-26T12:30:45.000Z",
+  "updated_at": "2026-12-27T07:58:29.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 791,
   "trending_score": 0,
   "parameters": 95192439439,
   "parameters_human": "95.19B",

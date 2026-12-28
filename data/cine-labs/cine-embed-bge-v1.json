@@ -5,7 +5,7 @@
   "author": "cine-labs",
   "url": "https://huggingface.co/cine-labs/cine-embed-bge-v1",
   "created_at": "2026-11-10T14:04:39.000Z",
-  "updated_at": "2026-11-12T18:17:24.000Z",
+  "updated_at": "2026-12-27T17:14:42.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -58,12 +58,17 @@
     {
       "title": "AlloCiné : Cinéma, Séries TV, BO de films et séries, Vidéos, DVD et …",
       "url": "https://www.allocine.fr/",
-      "snippet": "AlloCiné, le site de référence du cinéma et des séries tv ! Découvrez notre recherche d'horaires de films, le programme tv de vos …Read more"
+      "snippet": "AlloCiné, le site de référence du cinéma et des séries tv ! Découvrez notre recherche d'horaires de films, le programme tv de vos …"
     },
     {
-      "title": "Cinéma - AlloCiné",
-      "url": "https://www.allocine.fr/film/",
-      "snippet": "Retrouvez tous les films au cinéma, les séances dans toute la France, le guide des meilleurs films à voir, les films à voir à la TV, ...Read more"
+      "title": "Cinéma à Paris (75000) - AlloCiné",
+      "url": "https://www.allocine.fr/salle/cinema/ville-115755/",
+      "snippet": "Retrouvez tous les salles de cinéma à Paris"
+    },
+    {
+      "title": "Paris Ciné Info - Le programme cinéma complet et sur mesure",
+      "url": "https://paris-cine.info/",
+      "snippet": "Le programme complet des séances de cinéma à Paris : nouveautés, classiques, rétrospectives et évenements, filtre par jour, carte …"
     }
   ]
 }

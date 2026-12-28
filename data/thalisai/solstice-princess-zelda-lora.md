@@ -2,90 +2,93 @@
 
 ## Resumen
 
-Solstice Princess Zelda LoRA es un adaptador de bajo rango (LoRA) para generación de imágenes de pixel art, desarrollado por ThalisAI sobre el modelo base Solstice 62M (ThalisAI/solstice-62m-pixel-art). El adaptador especializa al modelo base en la generación de sprites y retratos de 32×32 píxeles del personaje Princess Zelda, con seis conjuntos de vestuario distintos y control de proporciones (game proportions, film proportions).
+Solstice Princess Zelda LoRA es un adaptador LoRA de bajo rango desarrollado por ThalisAI para el modelo de generacion de imagenes Solstice 62M, especializado en pixel art. Permite generar sprites y retratos de la princesa Zelda de la saga The Legend of Zelda en formato 32x32 píxeles, con seis conjuntos de ropa distintos y diferentes vistas y poses. El adaptador se publica en formato safetensors (fp32 y bf16) y se carga sobre el modelo base ThalisAI/solstice-62m-pixel-art sin que los pesos del modelo base se modifiquen.
 
-El LoRA se entrenó con 10 000 pasos (se publica el checkpoint del paso 5 000) sobre sprites sintéticos generados con Krea 2, con rango y alpha 16, cubriendo capas de atención y MLP, incluidos los dos bloques de píxeles de 32×32, y con un 50 % de preservación previa (prior preservation) para limitar el olvido del modelo base. Funciona tanto en modo Regular como Turbo del modelo base, y se recomienda una fuerza de 0,75 con el nombre del personaje al inicio del prompt.
+El modelo resuelve un problema concreto: introducir un personaje concreto con coherencia visual en un pipeline de pixel art de tamano reducido (62 millones de parametros) sin reentrenar el modelo base. Es relevante para desarrolladores que generan assets 2D de estilo retro para videojuegos, prototipado o ilustracion de bajo coste computacional, y que necesitan incorporar personajes reconocibles o bien definidos en un modelo ligero.
 
-Es relevante porque demuestra un flujo completo de especialización de personajes sobre un modelo de pixel art de 62M parámetros mediante LoRA, con evaluación cuantitativa de deriva (drift) sobre prompts no relacionados (+4,93 % de cambio en la pérdida sobre 256 sprites ordinarios sin el nombre del personaje). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,0 GB.
+La ficha se publica con fecha del 27 de diciembre de 2026 y el repositorio ocupa 0.0 GB, sin descargas ni likes registrados. La arquitectura detallada del adaptador (rank, capas objetivo, archivos) se describe en la model card; los parametros exactos del adaptador no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base de difusión Solstice 62M; rango y alpha 16, cubre atención y MLP, incluidos dos bloques de píxeles de 32×32 |
-| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 62M parámetros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo text-to-image) |
-| Tipos de cuantizacion | No disponible; se publican pesos fp32 y bf16 |
-| Idiomas soportados | No disponible (los prompts del ejemplo están en inglés) |
-| Licencia | Apache 2.0 (solo sobre los pesos del adaptador; no otorga derechos sobre el personaje) |
+| Arquitectura | LoRA (Low-Rank Adaptation) sobre un modelo de difusion text-to-image (Solstice 62M) |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base tiene 62 millones) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de generacion de imagenes, no aplica contexto textual) |
+| Tipos de cuantizacion | No disponible; se ofrecen pesos en fp32 y bf16 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (solo sobre los pesos del adaptador) |
 | Formato de pesos | safetensors (fp32 y bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango y alpha 16 aplicado sobre el modelo base Solstice 62M, un modelo de difusión text-to-image especializado en pixel art. El adaptador cubre las capas de atención y MLP del modelo base, incluyendo los dos bloques de píxeles de 32×32 (configuración denominada all+pix), y se entrenó con un 50 % de preservación previa (prior preservation) para reducir la deriva sobre prompts no relacionados. El checkpoint publicado corresponde al paso 5 000 de 10 000.
+El adaptador es un LoRA de bajo rango que se aplica sobre el modelo base Solstice 62M Pixel Art. Segun la model card, la version 1.0 (etiquetada d62-1224) se entreno con rank y alpha 16 sobre capas de atencion y MLP, incluyendo los dos bloques de pixeles 32x32 (configuracion `all+pix`), con un 50% de prior preservation (sprites ordinarios generados por el modelo base sin el nombre del personaje). El optimizador fue AdamW con tasa de aprendizaje 2e-4 (100 pasos de calentamiento y luego constante), batch 16 y mirroring activado. Posteriormente los pesos se redujeron a rank 8 mediante el comando `reduce` del trainer de la release.
 
-Los datos de entrenamiento son sprites sintéticos generados con Krea 2, el LoRA de pixel art de ThalisAI (Krea-2-Pixel-Art-LoRAs) y adaptadores de personaje de la comunidad para Krea 2, con un conjunto de validación reservado (held-out). No se incluyen pesos de esos adaptadores en el LoRA publicado. La evaluación de deriva indica que, a fuerza 0,75, la pérdida sobre 256 sprites ordinarios sin el nombre del personaje cambió un +4,93 % respecto al modelo base; según el autor, esta métrica mide deriva, no parecido (likeness).
+Los datos de entrenamiento fueron sprites sinteticos generados con Krea 2, con el LoRA de pixel art de ThalisAI y adaptadores de personajes de la comunidad, aproximadamente un 10% reservados para validacion. El entrenamiento alcanzo el paso 5.000 de 5.000 (ultimo checkpoint, seleccionado por inspeccion visual). La perdida de validacion paso de 0.1629 a 0.0856. Sobre 156 sprites ordinarios reservados generados por el modelo base sin el nombre del personaje, la perdida cambio un +0.2% respecto al base, lo que mide deriva (drift) del modelo base y no el parecido con el personaje. Existe tambien una version beta (d62-1211) correspondiente al paso 5.000 de 10.000.
 
 ## Capacidades
 
-- Generación de sprites de pixel art de 32×32 píxeles y retratos del personaje Princess Zelda.
-- Control de vestuario mediante prompts: seis conjuntos (blue tunic and black leggings, white gown, green cloak, purple dress, navy coat, red winter coat).
-- Control de proporciones: game proportions (cabeza más grande y cuerpo más corto), film proportions (figura más alta) o ninguna para retratos.
-- Control de vista y pose: front view, side view facing left, rear view, standing, full body, bust, portrait.
-- Compatibilidad con los modos Regular (normal) y Turbo del modelo base.
-- Funciona con fuerza de LoRA configurable (recomendada 0,75) y nombre del personaje al inicio del prompt.
-- Generación determinista mediante semilla (seed).
-- No dispone de tool calling, capacidades de agente, visión ni audio: es un adaptador text-to-image.
+- Generacion de imagenes text-to-image de sprites y retratos en pixel art 32x32.
+- Representacion del personaje Princess Zelda con seis conjuntos de ropa: tunica azul con mallas negras, vestido blanco, capa verde, vestido morado, abrigo azul marino y abrigo de invierno rojo.
+- Diferentes vistas: frontal, lateral, tres cuartos posterior y de espaldas.
+- Poses y proporciones configurables: `game proportions` (cabeza mas grande, cuerpo mas corto) y `film proportions` (figura mas alta).
+- Retratos y bustos con vista frontal o lateral.
+- Integracion con el nodo LoRA de Pixel Art Nodes para ComfyUI y con el script `generate.py` del modelo base.
+- Compatible tanto con la variante Regular (normal) como con Turbo del modelo base.
+- No se dispone de información sobre tool calling, agentes, capacidades multilingues, ni modos de razonamiento.
 
 ## Casos de uso
 
-- Generación de sprites de personaje para prototipos de videojuego: el LoRA produce sprites de 32×32 con distintas vistas y poses, adecuado para hojas de sprites preliminares en proyectos indie antes de encargar arte final.
-- Creación de retratos de personaje para interfaces de juego: con prompts de tipo portrait o bust se obtienen retratos consistentes del personaje para diálogos o menús.
-- Exploración de vestuario y variantes de diseño: los seis conjuntos de ropa definidos en la model card permiten iterar variantes visuales del personaje manteniendo la identidad.
-- Generación de material para documentación o guías de estilo: el control de proporciones (game frente a film) permite ilustrar guías de proporciones de personajes pixel art.
-- Pruebas de integración de LoRA en pipelines de ComfyUI: el adaptador se carga con el nodo LoRA de Pixel Art Nodes, útil para validar flujos de trabajo de adaptadores sobre modelos pequeños de 62M.
-- Investigación sobre preservación previa y deriva en LoRA: el repositorio documenta configuración de entrenamiento, checkpoint y métrica de deriva, lo que lo hace útil como caso de estudio reproducible de fine-tuning con prior preservation.
-- Generación de assets para prototipado rápido con semillas fijas: al soportar seeds y modos Regular/Turbo, permite comparar salidas de forma reproducible en iteraciones de diseño.
+- Generacion de sprites para videojuegos 2D indie: el adaptador produce sprites 32x32 de Zelda en diversas ropas y vistas, listos para integrarse en hojas de sprites de un juego retro; el modelo base de 62M permite generar cientos de assets en hardware de consumo.
+- Prototipado rapido de personajes conocidos: para equipos que iteran ideas visuales antes de encargar arte final, el LoRA permite generar al personaje en segundos con prompts reutilizables y semillas reproducibles.
+- Creacion de retratos pixel art para fichas de personaje o dialogos: la variante `portrait` o `bust` produce caras reconocibles en 32x32 utiles para iconos de interfaz o cuadros de dialogo.
+- Ilustracion para contenido editorial o articulos sobre retro gaming: el adaptador da una salida consistente del personaje para cabeceras o imagenes de apoyo.
+- Set de variantes estacionales con un mismo personaje: los seis conjuntos de ropa permiten generar una serie tematica manteniendo coherencia de identidad, cambiando solo el prompt.
+- Integracion en flujos de ComfyUI: mediante el nodo LoRA de Pixel Art Nodes, se puede automatizar la generacion por lotes de sprites con distintos prompts, semillas y controles, ideal para generar datasets o catalogos de assets.
+- Comparacion con el modelo base: el LoRA permite entrenar estilos de personaje concretos sobre un modelo ligero de 62M, util para experimentos de research en adaptacion de bajo coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El único dato cuantitativo aportado por el autor es la variación de pérdida del +4,93 % sobre 256 sprites ordinarios sin el nombre del personaje a fuerza 0,75 respecto al modelo base, que mide deriva y no parecido.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card incluye metricas de entrenamiento: perdida de validacion 0.1629 → 0.0856, y cambio de perdida de +0.2% sobre 156 sprites ordinarios reservados (drift frente al base). Estas metricas miden deriva del modelo base y no fidelidad al personaje; no son comparables con benchmarks publicos de generacion de imagenes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo base tiene 62M parámetros y el adaptador se publica en fp32 y bf16, por lo que la huella es reducida, pero no se dan cifras oficiales.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible de forma explícita; por el tamaño del modelo base (62M) es plausible en GPU de consumo, pero no se confirma en la documentación.
-- Opciones de despliegue: script `generate.py` del repositorio del modelo base (checkout de Solstice 62M) con flags `--lora` y `--lora-strength`; nodo LoRA de Pixel Art Nodes para ComfyUI (github.com/thalismind/comfyui-pixel-art-nodes). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de este tipo).
-- Latencia y throughput: no disponibles.
+- Los pesos del adaptador son de bajo tamano (fp32 y bf16; el repositorio ocupa 0.0 GB segun Hugging Face, aunque los archivos de pesos estan presentes en el repo).
+- El requisito real lo marca el modelo base Solstice 62M (62 millones de parametros), por lo que deberia caber en cualquier GPU de consumo con VRAM moderada; no se especifica un minimo de VRAM en la informacion proporcionada.
+- Opciones de despliegue: el script `generate.py` del modelo base (desde el checkout del base) y el nodo LoRA de Pixel Art Nodes en ComfyUI.
+- No se dispone de datos de latencia ni throughput.
+- No se especifican GPU recomendadas (A100, H100, RTX 4090, etc.) en la model card.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. Como referencia estructural, el propio modelo base ThalisAI/solstice-62m-pixel-art es la alternativa directa sin especialización de personaje, y el LoRA de pixel art de Krea 2 (ThalisAI/Krea-2-Pixel-Art-LoRAs) se usó como herramienta auxiliar en la generación de datos de entrenamiento, pero no se aportan métricas comparativas.
+| Modelo | Parametros | Contexto / Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Solstice Princess Zelda LoRA (ThalisAI) | LoRA sobre base de 62M | text-to-image pixel art 32x32 | Apache 2.0 (adaptador) | Hugging Face (ThalisAI) |
+| Solstice 62M Pixel Art (base) | 62M | text-to-image pixel art generico | No disponible en la ficha | Hugging Face (ThalisAI) |
+| Krea-2-Pixel-Art-LoRAs (ThalisAI) | No disponible | LoRAs de pixel art sobre Krea 2 | No disponible | Hugging Face (ThalisAI) |
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Princess Zelda LoRA | LoRA sobre modelo de difusión | No disponible (base 62M) | No aplica | Apache 2.0 (adaptador) | Hugging Face |
-| Solstice 62M pixel art (base) | Modelo de difusión text-to-image | 62M | No aplica | No disponible | Hugging Face |
-| Krea-2-Pixel-Art-LoRAs | LoRA de pixel art | No disponible | No aplica | No disponible | Hugging Face |
+No hay modelos directamente comparables documentados en la informacion proporcionada. El LoRA esta disenado especificamente para el modelo base Solstice 62M; no es compatible con otros modelos de difusion.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos; el entrenamiento usa datos sintéticos generados por Krea 2 y adaptadores de la comunidad, lo que puede heredar sesgos de esas fuentes.
-- Riesgo de alucinación visual: la model card advierte de artefactos concretos: los retratos ajustados pueden distorsionar los ojos o recortar el pelo y las orejas; la vista trasera puede girarse ligeramente de lado; un prompt de waist-up a veces se detiene en los hombros; y el arquero sin nombre puede adoptar el color de pelo de Zelda.
-- Consistencia: el autor recomienda pedir un bust en blue tunic para una cara más consistente.
-- Limitaciones de idioma: no se especifican idiomas soportados; los prompts de ejemplo están en inglés.
-- Restricciones de licencia: la licencia Apache 2.0 cubre únicamente los pesos del adaptador y no otorga derechos sobre el personaje, el nombre ni la imagen de Princess Zelda, personaje de Nintendo. El repositorio no está afiliado ni respaldado por Nintendo. Deben revisarse las normas aplicables, especialmente para uso comercial, y las licencias de Krea 2 y del LoRA de pixel art se aplican por separado.
-- Caveat de producción: el checkpoint publicado es el paso 5 000 de 10 000 (entrenamiento parcial); la métrica de deriva (+4,93 %) mide drift y no fidelidad al personaje; no hay benchmarks publicados ni datos de latencia.
-- El repositorio no incluye fotogramas de juego, stills de película ni otras imágenes fuente.
+- Propiedad intelectual: Princess Zelda es un personaje de Nintendo (The Legend of Zelda). El repositorio no esta afiliado ni respaldado por Nintendo y la licencia Apache 2.0 de los pesos del adaptador no concede derechos sobre el personaje, nombre o imagen. En especial, el uso comercial exige revisar las normas aplicables.
+- Los sprites de entrenamiento fueron imagenes sinteticas generadas con Krea 2, el LoRA de pixel art de ThalisAI y adaptadores comunitarios; no se incluyen frames de juego ni imagenes de origen.
+- Consistencia de la cara: la model card advierte que para una cara mas consistente conviene pedir `bust` en tunica azul; un retrato sonriente puede recortar el pelo y las orejas.
+- Vistas: una vista de espaldas sin matiz puede salir como vista frontal; una vista tres cuartos posterior puede salir como vista lateral.
+- Contaminacion del prompt: el arquero sin nombre puede adoptar el color de pelo de Zelda.
+- Deriva del modelo base: se midio +0.2% de cambio de perdida sobre 156 sprites ordinarios; esta metrica evalua drift, no parecido al personaje.
+- Uso recomendado: strength 1.0 y colocar `Princess Zelda` al principio del prompt.
+- La version 1.0 corresponde al ultimo checkpoint (paso 5.000) seleccionado visualmente; no hay garantias de calidad fuera de las condiciones de entrenamiento.
+- Licencia del modelo base y del LoRA de pixel art de Krea 2: sus avisos legales aplican por separado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ThalisAI/solstice-princess-zelda-lora
-- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Hugging Face del modelo: https://huggingface.co/ThalisAI/solstice-princess-zelda-lora
+- Modelo base Solstice 62M Pixel Art: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
 - LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=princess-zelda
 - Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
-- LoRA de pixel art para Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Archivos del repositorio citados en la model card: `princess-zelda.safetensors`, `princess-zelda.bf16.safetensors`, `prompts.txt`, `train-config.json`, `LICENSE`
+- Pixel Art Nodes para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Krea-2-Pixel-Art-LoRAs: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs

@@ -1,97 +1,92 @@
 # NewSonnet/ZetaReplay-Qwen2.5-Coder-1.5B-RL
 
 ## Resumen
+ZetaReplay-Qwen2.5-Coder-1.5B-RL es un adaptador LoRA experimental publicado por NewSonnet sobre el modelo base Qwen/Qwen2.5-Coder-1.5B, orientado a la seleccion de bloques de tacticas en Lean 4 dentro de un entorno de replays finitos con acciones previamente verificadas. No es un demostrador automatico de teoremas ni un modelo de razonamiento matematico general: el modelo elige una opcion de un menu explicito de tacticas y recibe recompensa solo cuando Lean valida la finalizacion terminal.
 
-ZetaReplay-Qwen2.5-Coder-1.5B-RL es un adaptador LoRA experimental publicado por NewSonnet sobre el modelo base Qwen/Qwen2.5-Coder-1.5B (1.500 millones de parametros, transformer decoder-only de Qwen). El adaptador se ha entrenado con aprendizaje por refuerzo (REINFORCE con linea base movil) para una tarea muy concreta: la seleccion de bloques de tacticas en Lean 4 dentro de un repertorio finito de opciones preverificadas, lo que el autor denomina "finite-action Lean 4 proof replay".
+El adaptador se entrena mediante REINFORCE con una linea base de recompensa movil sobre 40 episodios y semilla 42, con LoRA de rango 8 en proyecciones query y value. Con 1.089.536 parametros de adaptador almacenados en FP32, la evaluacion in-sample del autor pasa de 27/40 a 38/40 episodios de replay exitosos, y en una evaluacion held-out de 24 tareas mejora de 22/96 a 29/96 episodios. La relevancia actual es metodologica: ilustra aprendizaje de politica anclado a verificador en un espacio de acciones finito, con protocolo preregistrado y trazabilidad de cada transicion.
 
-El problema que aborda es la seleccion de la siguiente tactica en una demostracion asistida por Lean, formulada como una eleccion entre etiquetas discretas (A, B, ...) en lugar de generacion libre de codigo. En la evaluacion del autor, el adaptador pasa de 27/40 episodios de replay exitosos con el modelo congelado (67,5 %) a 38/40 (95,0 %), una mejora absoluta de 27,5 puntos porcentuales. Es relevante como ejemplo de politica entrenada con recompensa verificada por un comprobador formal (Lean 4.37.0-rc1), no como modelo matematico de proposito general.
-
-El adaptador ocupa 1.089.536 parametros en FP32 (rango LoRA 8, alpha 16) y el repositorio solo contiene pesos de adaptador y configuracion PEFT, no pesos completos. El autor advierte explicitamente de que los resultados son in-sample y de que no se ha demostrado transferencia a familias de teoremas no vistas ni descubrimiento de pruebas nuevas.
+El repositorio contiene unicamente pesos de adaptador y configuracion PEFT, no el modelo base; el tamano declarado del repo es 0,0 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-1.5B) con adaptador LoRA sobre proyecciones query y value |
-| Parametros totales | 1.500 millones en el modelo base; 1.089.536 en el adaptador LoRA (FP32) |
+| Arquitectura | Transformer decoder-only con adaptador LoRA PEFT sobre Qwen2.5-Coder-1.5B |
+| Parametros totales | 1.089.536 parametros de adaptador LoRA (FP32); parametros del base no disponibles en la informacion proporcionada |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible; el adaptador se almacena en FP32 y el base se uso en FP16 en el entrenamiento |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (PEFT/LoRA); el repositorio no contiene pesos completos |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (repositorio PEFT) |
 
 ## Arquitectura y entrenamiento
+El modelo es un adaptador LoRA de rango 8 y alpha 16 aplicado a las modulos de proyeccion query y value de Qwen2.5-Coder-1.5B, revision df3ce67c0e24480f20468b6ef2894622d69eb73b, con el modelo base congelado en FP16. El entrenamiento utiliza REINFORCE con linea base movil de recompensa, coeficiente de entropia 0,01, AdamW con tasa de aprendizaje 5e-5 y recorte de gradiente en 1,0, durante 40 episodios con semilla 42. Se ejecuto en una NVIDIA Tesla T4 en aproximadamente 25 segundos para la fase combinada de entrenamiento y evaluacion, excluyendo carga y guardado del modelo.
 
-El modelo es un adaptador de bajo rango (LoRA, rango 8, alpha 16, 1.089.536 parametros en FP32) montado sobre Qwen/Qwen2.5-Coder-1.5B en la revision `df3ce67c0e24480f20468b6ef2894622d69eb73b`. El entrenamiento usa REINFORCE con linea base de recompensa movil, coeficiente de entropia 0,01, AdamW con tasa de aprendizaje 5e-5 y recorte de gradiente en 1,0, durante 40 episodios con semilla 42. Se ejecuto en una NVIDIA Tesla T4 con el modelo base congelado en FP16, en aproximadamente 25 segundos para la fase combinada de evaluacion y entrenamiento (sin contar carga y guardado). El software utilizado fue PEFT 0.18.0 y Transformers 4.57.3.
-
-La recompensa solo es 1 cuando se completa un episodio terminal verificado por Lean; una continuacion no cubierta termina el replay finito sin recompensa. El conjunto de verificacion se deriva de la tabla del verificador Lean 4.37.0-rc1, construida a partir de las declaraciones GridPaths de la formalizacion publica de la hipotesis de Riemann del proyecto leanprover-community. La tarea consiste en elegir, entre un menu de opciones explicitamente presentado, la tactica que avanza el objetivo; todas las transiciones candidatas (168 en 42 estados de prueba) se comprobaron en Lean de antemano. La innovacion tecnica es el uso de recompensa verificada por un comprobador formal con un espacio de acciones finito, lo que permite puntuar logits de etiquetas en lugar de evaluar generacion libre.
+El entorno de replays finito presenta un menu explicito de bloques de tacticas y la politica debe elegir uno; la recompensa es 1 solo en una finalizacion terminal verificada, y una continuacion no cubierta termina el replay sin recompensa. Todas las transiciones candidatas fueron comprobadas por Lean 4.37.0-rc1 con una tabla de verificador derivada de las declaraciones GridPaths de la formalizacion publica de la hipotesis de Riemann (edicion legible, copyright 2026 Anthropic, PBC; Apache-2.0). El stack de software es PEFT 0.18.0 y Transformers 4.57.3. No se ejecuto codigo generado por el modelo: la seleccion se restringe a opciones pre-verificadas.
 
 ## Capacidades
-
-- Seleccion de tacticas de Lean 4 en un menu cerrado de opciones (politica de eleccion por etiqueta).
-- Puntuacion de logits de la siguiente etiqueta disponible para escoger la tactica mas probable.
-- Razonamiento asistido en el contexto de replay finito de demostraciones, con recompensa ligada a verificacion formal.
-- Generacion de texto como cualquier modelo base Qwen2.5-Coder de 1.5B, aunque no es esta la capacidad entrenada.
-- Soporte de tool calling: no disponible (no entrenado ni documentado para ello).
-- Soporte de agentes y razonamiento multi-paso general: no disponible como capacidad entrenada.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales: modulo de "thinking" no disponible; no hay vision ni audio.
+- Seleccion de la siguiente accion en un menu finito de bloques de tacticas Lean 4 mediante puntuacion de logits de las etiquetas disponibles.
+- Replay de pruebas finitas con verificacion externa por Lean 4 sobre transiciones pre-validadas.
+- Generacion de texto condicionada por prompt en ingles, en el formato de interfaz descrito por el autor.
+- Politica grounded en verificador (verifier-grounded policy learning) restringida a un espacio de acciones discreto.
+- No dispone de capacidades generales de razonamiento matematico, vision, audio ni tool calling segun la informacion disponible.
+- No soporta agentes multi-paso generales ni demostracion autonoma de teoremas fuera del entorno finito.
 
 ## Casos de uso
-
-- Investigacion en aprendizaje por refuerzo con recompensa verificada: usar el adaptador como politica de referencia para comparar REINFORCE con linea base movil frente a heuristicas simples de menu en tareas de Lean 4 de espacio finito.
-- Replay controlado de demostraciones: en un entorno de evaluacion que expone un menu de tacticas preverificadas, el adaptador elige la siguiente tactica que avanza el estado de prueba, con verificacion independiente posterior en Lean.
-- Generacion de datos sinteticos de seleccion de tacticas: registrar las decisiones del adaptador sobre estados de prueba verificados para construir conjuntos de transiciones etiquetadas para entrenar modelos mayores de demostracion.
-- Estudio de "Applied Machine Hermeneutics": como banco de pruebas para analizar como una politica de 1.089.536 parametros cambia su distribucion de eleccion tras optimizar recompensa verificada.
-- Benchmark reducido de comprobadores formales: usar las 168 transiciones candidatas en 42 estados como ejercicio reproducible para validar pipelines de integracion de Lean con Transformers y PEFT.
-- Docencia e investigacion en verificacion formal: mostrar en un curso o seminario la diferencia entre generacion libre de codigo Lean y seleccion entre opciones preverificadas, con una tasa observada de 95,0 % frente a 67,5 % del base congelado.
-- Prueba de interfaz de agente Teorema-como-servicio: integrar el adaptador en un bucle donde el orquestador presenta menus de tacticas y el adaptador solo puntua etiquetas, devolviendo la decision a Lean para su comprobacion final.
+- Investigacion en aprendizaje por refuerzo anclado a verificador: usar el adaptador como politica de seleccion en un entorno finito con transiciones precomprobadas por Lean, midiendo tasa de exito de replay en tareas controladas.
+- Estudio de sensibilidad al orden de opciones: las cuatro rotaciones equilibradas del protocolo held-out permiten analizar como cambia la eleccion correcta al permutar etiquetas de un mismo conjunto de acciones.
+- Evaluacion de transferencia de politica: emplear la particion held-out de 24 tareas disjuntas de entrenamiento para medir la degradacion de una politica en dominios logicos, conjuntos, listas y grupos.
+- Baseline de comparacion para nuevas tecnicas de REINFORCE y LoRA: el repositorio documenta hiperparametros, semilla y verificador, lo que facilita reproducir el ajuste y comparar mejoras con controles como choose-first, shortest, longest y lexical-overlap.
+- Filtrado asistido de candidatos en un entorno de seleccion restringida: puntuar logits de etiquetas candidatas para priorizar opciones antes de una verificacion externa por Lean.
+- Docencia y analisis metodologico de evaluaciones controlled: el protocolo preregistrado y la tabla de verificador sirven para ilustrar como se disena una evaluacion con controles y rotaciones no independientes.
+- Prototipado de interfaces de seleccion de tacticas: integrar el ejemplo de uso (puntuacion de logits y argmax sobre etiquetas) como plantilla para experimentos con menus de acciones.
 
 ## Benchmarks y rendimiento
 
-| Politica | Episodios de replay exitosos | Tasa |
-|---|---:|---:|
-| Qwen2.5-Coder-1.5B congelado | 27/40 | 67,5 % |
-| Qwen2.5-Coder-1.5B con adaptador RL | 38/40 | 95,0 % |
+| Evaluacion | Frozen base | RL adapter | Diferencia |
+|---|---:|---:|---:|
+| Replay in-sample (episodios exitosos) | 27/40 (67,5 %) | 38/40 (95,0 %) | +27,5 puntos porcentuales |
+| Held-out replay episodes | 22/96 (22,9 %) | 29/96 (30,2 %) | +7,3 puntos porcentuales |
+| Held-out correct state choices | 77/212 | 91/212 | +14 elecciones correctas |
+| Tareas completadas en todas las rotaciones | 4/24 | 5/24 | +1 tarea |
 
-Mejora absoluta: 27,5 puntos porcentuales. La evaluacion repite 20 tareas de la familia de entrenamiento con dos ejecuciones de orden de opciones con semillas fijas; las 168 transiciones candidatas en 42 estados de prueba se comprobaron en Lean de antemano. Durante el entrenamiento el modelo completo 19 de los 40 episodios muestreados. El autor indica que son resultados in-sample y que no se ha establecido transferencia a familias de teoremas no vistas, descubrimiento de pruebas nuevas, mejora en razonamiento matematico general ni significacion estadistica. No se ejecuto codigo generado: el modelo escogio entre opciones preverificadas. No hay resultados de MMLU, HumanEval, GSM8K u otros benchmarks publicados en la informacion disponible.
+Detalle por familia en held-out (episodios): logica 2→5/24, conjuntos 0→2/24, listas 19→21/24, grupos 1→1/24. Controles: choose-first 11/96, shortest 8/96, longest 10/96 y lexical-overlap 10/96; la expectativa analitica de eleccion uniforme aleatoria es 10,02/96. Los resultados in-sample y held-out fueron publicados por el autor el 25 de diciembre de 2026; no consta significancia estadistica.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: alrededor de 3 GB en FP16 para el modelo base de 1.500 millones de parametros, mas el adaptador LoRA en FP32 (unos 4,4 MB). Con cuantizacion de 4 bits del base, el consumo baja a aproximadamente 1,5-2 GB; el adaptador no se cuantiza en el repositorio.
-- GPU recomendadas: NVIDIA Tesla T4 (usada por el autor en entrenamiento y evaluacion), cualquier GPU con al menos 4 GB de VRAM para FP16; A100 o H100 para lotes grandes o entrenamiento adicional.
-- Cabe en GPU de consumo: si, en tarjetas con 4 GB o mas (por ejemplo RTX 3050, RTX 4060, RTX 3060, RTX 4090) usando FP16 o cuantizacion de 4/8 bits del base.
-- Opciones de despliegue: Transformers con PEFT (procedimiento documentado con `PeftModel.from_pretrained`), y cualquier runtime compatible con Qwen2.5-Coder y adaptadores PEFT; llama.cpp, Ollama, vLLM o TGI soportan el modelo base, pero la integracion de este adaptador concreto no esta documentada en la informacion disponible.
-- Latencia y throughput estimados: no disponible; el autor solo reporta aproximadamente 25 segundos para la fase combinada de entrenamiento y evaluacion en una Tesla T4, lo que sugiere baja latencia por paso en una GPU de gama de centros de datos ligera.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el modelo base Qwen2.5-Coder-1.5B se cita en FP16 y el entrenamiento se ejecuto en una NVIDIA Tesla T4.
+- GPU recomendadas: no disponible; la ejecucion documentada usa una NVIDIA Tesla T4 para entrenamiento y evaluacion.
+- Cabe en consumer GPU: no disponible como dato explicito; una Tesla T4 es una GPU profesional de datacenter entry-level.
+- Opciones de despliegue: PEFT 0.18.0 y Transformers 4.57.3 con el tokenizador sin cambios del modelo base fijado; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; se reportan aproximadamente 25 segundos para la fase combinada de entrenamiento y evaluacion en T4, excluyendo carga y guardado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en tarea de replay Lean | Licencia | Disponibilidad |
-|---|---|---:|---|---|---|
-| ZetaReplay-Qwen2.5-Coder-1.5B-RL | 1.500 M base + 1,09 M LoRA | no disponible | 95,0 % (38/40), in-sample | Apache 2.0 | Hugging Face, adaptador PEFT |
-| Qwen2.5-Coder-1.5B (congelado) | 1.500 M | no disponible | 67,5 % (27/40), in-sample | Apache 2.0 | Hugging Face |
-| Otros adaptadores de la misma tarea | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ZetaReplay-Qwen2.5-Coder-1.5B-RL | 1.089.536 de adaptador LoRA | No disponible | 38/40 in-sample; 29/96 held-out (autor) | Apache-2.0 | HF (27 descargas, 0 likes) |
+| Frozen Qwen2.5-Coder-1.5B (base) | No disponible en la informacion proporcionada | No disponible | 27/40 in-sample; 22/96 held-out (autor) | Apache-2.0 | HF |
+| Algun otro modelo comparable en Lean 4 | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de comparaciones con otros modelos de demostracion automatica de teoremas (por ejemplo, basados en Lean) en la informacion proporcionada; las unicas cifras confrontables son las del base congelado frente al adaptador en la misma evaluacion in-sample del autor.
+No se identifican en la informacion proporcionada otros modelos comparables de la misma categoria (adaptadores LoRA para seleccion de tacticas Lean 4 en replay finito).
 
 ## Limitaciones y advertencias
-
-- Resultados estrictamente in-sample: la evaluacion usa tareas de la familia de entrenamiento y dos ordenes de opciones con semillas fijas; no hay transferencia demostrada a familias de teoremas nuevas.
-- No es un modelo de razonamiento matematico general ni un demostrador autonomo: solo selecciona tacticas de un menu presentado.
-- No escribe pruebas libremente: el autor indica que debe puntuarse el logit de etiquetas disponibles en vez de tratar la generacion libre como demostracion verificada.
-- No se ejecuto codigo muestreado: las 168 transiciones candidatas se comprobaron en Lean de antemano, por lo que no hay evidencia de capacidad para generar o validar codigo Lean nuevo.
-- Sin significacion estadistica establecida para la mejora de 27,5 puntos porcentuales.
-- Solo ingles declarado como idioma.
-- Licencia Apache 2.0, compatible con uso comercial en principio, pero el modelo base Qwen2.5-Coder debe respetar su propia licencia y el uso previsto declarado por el autor es investigacion.
-- Riesgo de sobreajuste a la tabla de verificacion concreta (derivada de GridPaths de la formalizacion de la hipotesis de Riemann) y a los menus de opciones muestreados.
-- Advertencia del autor: no debe usarse como autoridad matematica ni como verificador de demostraciones.
-- El repositorio solo contiene adaptador y configuracion PEFT; requiere descargar el base en la revision fijada y no incluye el tokenizador.
+- Es un experimento preliminar de investigacion: no debe usarse como autoridad matematica ni como verificador de pruebas.
+- Los resultados in-sample (38/40 frente a 27/40) y held-out (29/96 frente a 22/96) no establecen transferencia general de demostracion ni descubrimiento de teoremas nuevos.
+- El bajo recuento de tareas completadas en todas las rotaciones (5/24 frente a 4/24) es una limitacion clave declarada por el autor.
+- El modelo no genera libremente tacticas validadas: elige entre opciones pre-verificadas; no se ejecuto codigo generado por el modelo.
+- El protocolo held-out usa cuatro rotaciones de la misma tarea como control de sensibilidad al orden, no como teoremas independientes.
+- No se descarta solapamiento con el pretraining del modelo base en las tareas held-out.
+- No se ha establecido significancia estadistica ni mejora en benchmarks externos de pruebas completas.
+- Uso previsto: investigacion sobre aprendizaje de politica finita anclado a verificador y hermeneutica maquina aplicada; no uso como verificador de pruebas.
+- El idioma soportado es ingles, con prompts e interfaz en ingles.
+- Requiere el modelo base fijado y su tokenizador sin cambios; el repositorio solo contiene pesos de adaptador y configuracion PEFT.
+- Licencia Apache-2.0, sin restricciones comerciales adicionales indicadas en la informacion proporcionada; el material derivado del verificador pertenece a Anthropic, PBC (Apache-2.0).
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/NewSonnet/ZetaReplay-Qwen2.5-Coder-1.5B-RL
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B
-- Experimento ZetaReplay (rama de investigacion): https://github.com/EF-Code/zeta-replay/tree/research/colab-finite-replay
+- Protocolo held-out y tabla de verificador: https://github.com/EF-Code/zeta-replay/tree/7e54cc90871ef4ddf63c4c9751e649352cccf6b8/experiments/heldout-replay
+- Experimento ZetaReplay: https://github.com/EF-Code/zeta-replay/tree/research/colab-finite-replay
 - Implementacion de entrenamiento: https://github.com/EF-Code/zeta-replay/blob/research/colab-finite-replay/rl_env/colab_policy.py
-- Declaraciones GridPaths de la formalizacion de la hipotesis de Riemann usadas para la tabla del verificador: https://github.com/leanprover-community/riemann-hypothesis/blob/d2b019fd1a88c07003e3c33d0c2e890bf5d7190e/src/New/Determinant/AuxiliaryForms/GridPaths.lean
+- Formalizacion de la hipotesis de Riemann (declaraciones GridPaths): https://github.com/leanprover-community/riemann-hypothesis/blob/d2b019fd1a88c07003e3c33d0c2e890bf5d7190e/src/New/Determinant/AuxiliaryForms/GridPaths.lean

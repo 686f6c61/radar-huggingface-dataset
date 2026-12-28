@@ -2,81 +2,90 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Unbound-oQ4e-fp16 es una cuantización en formato MLX de 4 bits (variante `oQ4e`) del modelo base nokeepai/Muse-Glimmer-1.5-30B-Unbound, publicada por el usuario McG-221. Su propósito es permitir la ejecución local del modelo original de 30.000 millones de parámetros en hardware Apple Silicon mediante la librería `mlx` y el runtime `mlx-vlm`, reduciendo el uso de memoria frente a los pesos en precisión completa.
+Muse-Glimmer-1.5-30B-Unbound-oQ4e-fp16 es una conversión a formato MLX del modelo base nokeepai/Muse-Glimmer-1.5-30B-Unbound, realizada por el usuario McG-221 y publicada en Hugging Face el 25 de diciembre de 2026. Se trata de una cuantización de 4 bits con el esquema `oQ4e` de MLX, orientada a la ejecución en Apple Silicon (chips M de Apple) mediante la librería `mlx-vlm`, lo que permite cargar un modelo nominal de 30B parámetros en memoria unificada de equipos Mac.
 
-Se trata de una conversión de pesos, no de un modelo entrenado desde cero: no aporta datos nuevos de entrenamiento ni cambios en la arquitectura respecto al modelo base. La model card es mínima y no documenta la arquitectura, el contexto, los idiomas ni la licencia del modelo original.
+La ficha del repositorio indica que la torre de visión se ha corregido a BF16, lo que sugiere que el modelo base es multimodal (visión-lenguaje), aunque la model card original no detalla la arquitectura interna, la composición del dataset de entrenamiento ni el número exacto de parámetros activos. El repositorio ocupa 48,8 GB y cuenta con 176 descargas y 0 likes en el momento de redactar esta ficha.
 
-Su relevancia es acotada: la ficha existe para facilitar la inferencia cuantizada en Macs con chip de la serie M, aunque el repositorio no presenta descargas ni valoraciones en el momento de la consulta y la información técnica publicada es muy escasa.
+Su relevancia radica en que permite ejecutar localmente un modelo de 30B con capacidades de visión en hardware de consumo de Apple, evitando la dependencia de GPUs NVIDIA o servicios en la nube. No obstante, la información pública disponible es muy escasa y muchos parámetros críticos para evaluación en producción (licencia, idiomas, benchmarks) no están publicados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (heredada del modelo base nokeepai/Muse-Glimmer-1.5-30B-Unbound) |
-| Parametros totales | 30B (según el nombre del modelo) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits, formato `oQ4e` (MLX), con pesos complementarios en fp16 según el nombre del repositorio |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | MLX (compatible con `mlx` y `mlx-vlm`), cuantización oQ4e |
+| Arquitectura | no disponible (se infiere multimodal con torre de visión por la mención al vision tower en BF16) |
+| Parámetros totales | no disponible (el nombre indica 30B, dato no verificado por el autor) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits, esquema oQ4e de MLX; torre de visión en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (formato MLX) |
+| Librería de inferencia | mlx (mlx-vlm) |
+| Plataforma objetivo | Apple Silicon |
+| Modelo base | nokeepai/Muse-Glimmer-1.5-30B-Unbound |
+| Tamaño del repositorio | 48,8 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura del modelo base. El nombre del repositorio indica 30.000 millones de parámetros, pero no se especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE) u otra topología, ni el número de capas, dimensiones o mecanismo de atención.
+La model card no proporciona detalles sobre la arquitectura del transformer subyacente, el número de capas, la dimensión de los embeddings ni la estrategia de atención. La única información técnica concreta es que el modelo dispone de una torre de visión que, según el autor de la conversión, se ha fijado en BF16 mientras el resto de los pesos del modelo de lenguaje se cuantizan a 4 bits con el esquema `oQ4e` (un formato de cuantización optimizado de MLX pensado para pesos y activaciones de bajo bit-width).
 
-Tampoco hay datos sobre el entrenamiento: no se indica el volumen de tokens, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. La única información técnica relevante es el proceso de cuantización: los pesos del modelo base se han convertido a MLX con cuantización de 4 bits en el esquema `oQ4e`, pensado para Apple Silicon y ejecutable con `mlx-vlm`.
+Tampoco se documentan los datos de entrenamiento: no hay mención al número de tokens, la composición del dataset, si se aplicó RLHF o DPO, ni a técnicas como decodificación especulativa o atención lineal. Se recomienda consultar la ficha del modelo base (nokeepai/Muse-Glimmer-1.5-30B-Unbound) para obtener información detallada sobre el entrenamiento original.
 
 ## Capacidades
 
-- Inferencia local en Apple Silicon mediante MLX y `mlx-vlm`.
-- Generación de texto (capacidad implícita del modelo base, no documentada en el repositorio).
-- El sufijo `vlm` del runtime sugiere soporte de visión-lenguaje, aunque no está confirmado en la model card.
-- Soporte de tool calling, agentes, razonamiento multi-paso o modo de pensamiento: no disponible.
-- Capacidades multilingües: no disponibles.
+- Generación de texto en inglés o multilingüe: no confirmado por la documentación.
+- Procesamiento de imágenes: sí, el modelo incorpora torre de visión (mencionada explícitamente y corregida a BF16 en esta conversión).
+- Razonamiento y matemáticas: no disponible.
+- Generación de código: no disponible.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento (thinking mode): no disponible.
+- Ejecución local en Apple Silicon vía `mlx-vlm`: confirmada.
 
 ## Casos de uso
 
-- Ejecución local en Mac con chip de la serie M: el formato MLX y la cuantización de 4 bits reducen la huella de memoria de un modelo de 30B, permitiendo probarlo en equipos Apple Silicon sin GPU dedicada.
-- Prototipado de aplicaciones de visión-lenguaje en local: el uso de `mlx-vlm` apunta a pipelines de imagen y texto ejecutados íntegramente en el dispositivo.
-- Evaluación comparativa de cuantizaciones: útil para medir la pérdida de calidad de `oQ4e` frente a los pesos originales del modelo base.
-- Desarrollo sin conexión y con privacidad de datos: al ejecutarse localmente, los prompts no salen del equipo.
-- Investigación sobre cuantización en MLX: permite reproducir y analizar el impacto del esquema `oQ4e` en un modelo de 30B.
-- Integración en scripts de Python con `mlx` para tareas de generación de texto en local, siempre que se valide previamente la calidad frente al modelo base.
+- **Asistente visual local en Mac**: al ejecutarse con `mlx-vlm` sobre Apple Silicon, el modelo puede procesar imágenes y describirlas o responder preguntas sobre ellas sin enviar datos a la nube, lo que resulta adecuado para entornos con requisitos de privacidad.
+- **Prototipado de aplicaciones multimodales en macOS**: desarrolladores que quieran probar pipelines de visión-lenguaje antes de pasar a producción pueden usar este checkpoint como banco de pruebas gratuito con el ecosistema MLX.
+- **Automatización de tareas de escritorio con privacidad**: integrando el modelo en scripts locales que lean capturas de pantalla o PDFs escaneados y extraigan información estructurada, siempre que se validen las capacidades reales de visión y texto.
+- **Investigación en cuantización de modelos de 30B**: el repositorio sirve como referencia para comparar el esquema `oQ4e` de MLX frente a otras cuantizaciones (GGUF Q4_0, AWQ, etc.) en la misma arquitectura base.
+- **Evaluación offline de modelos abiertos**: periodistas o analistas que necesiten auditar el comportamiento de un modelo de 30B en equipos Mac portátiles (por ejemplo, MacBook Pro con 64 GB de memoria unificada).
+- **Generación de código y texto asistida en local**: si el modelo base demuestra capacidad de código, esta cuantización permite usarla en editores integrados con inferencia local y sin dependencia de APIs, aunque requiere validación previa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: con cuantización de 4 bits, el peso de los 30B ocupa aproximadamente 15-18 GB, más el overhead de activaciones y KV cache; se recomienda al menos 24-32 GB de memoria unificada.
-- Hardware recomendado: Mac con chip Apple M1/M2/M3/M4 Pro, Max o Ultra; los modelos con 32 GB o más son el mínimo práctico.
-- GPU dedicadas (NVIDIA/AMD): no aplicable directamente, ya que el formato es específico de MLX para Apple Silicon.
-- Opciones de despliegue: `mlx` y `mlx-vlm` en macOS; no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- **Memoria**: el repositorio ocupa 48,8 GB, por lo que se requiere al menos 64 GB de memoria unificada en un Mac para cargar los pesos en memoria con margen para el KV-cache y la torre de visión en BF16. En modelos de 30B cuantizados a 4 bits, se estima un rango de 18-25 GB si los pesos se almacenan en 4 bits efectivos, cifra no confirmada por el autor.
+- **GPU recomendadas**: Apple Silicon (M1/M2/M3/M4 Max o Ultra con 64 GB o más de memoria unificada). No es ejecutable en GPUs NVIDIA con la librería `mlx`.
+- **¿Cabe en GPU de consumo?**: sí, en Apple Silicon de gama alta con memoria unificada suficiente; no aplica a RTX 4090 por incompatibilidad con MLX.
+- **Opciones de despliegue**: `mlx-vlm` (librería indicada por el autor). No se publican conversiones a GGUF ni compatibilidad con llama.cpp, vLLM, TGI u Ollama.
+- **Latencia y throughput**: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Tamaño | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Unbound-oQ4e-fp16 | 30B | No disponible | MLX oQ4e | No disponible | Hugging Face (0 descargas) |
-| nokeepai/Muse-Glimmer-1.5-30B-Unbound | 30B | No disponible | No disponible | No disponible | Hugging Face (modelo base) |
-| Otras cuantizaciones MLX de 30B (p. ej. 4-bit generales) | 30B | Variable | MLX 4-bit | Según modelo base | Hugging Face |
-
-No se dispone de datos de rendimiento ni de otros modelos concretos comparables en la información proporcionada.
+| Muse-Glimmer-1.5-30B-Unbound (base) | 30B (sin verificar) | no disponible | no disponible | Hugging Face | Modelo original; esta conversión es una cuantización MLX del mismo |
+| Muse-Glimmer-1.5-30B-Unbound-oQ4e-fp16 (este) | 30B (sin verificar) | no disponible | no disponible | Hugging Face | Cuantizado 4-bit para Apple Silicon, 48,8 GB repo |
+| Otras alternativas de la misma familia | no disponible | no disponible | no disponible | no disponible | No se han identificado modelos comparables en la información disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, contexto, idiomas ni licencia; antes de usarlo en producción hay que consultar la ficha del modelo base nokeepai/Muse-Glimmer-1.5-30B-Unbound.
-- La cuantización de 4 bits introduce pérdida de precisión frente a los pesos originales; no se han publicado evaluaciones que cuantifiquen esa degradación.
-- Riesgo de alucinación inherente a los modelos de lenguaje, agravado potencialmente por la cuantización.
-- El repositorio no registra descargas ni valoraciones, por lo que no hay evidencia comunitaria de calidad o estabilidad.
-- Uso comercial: imposible determinarlo sin la licencia del modelo base; debe verificarse antes de cualquier despliegue.
-- Compatibilidad restringida a Apple Silicon y al ecosistema MLX; no es portable directamente a entornos CUDA sin reconversión.
-- No hay información sobre sesgos conocidos ni sobre limitaciones idiomáticas.
+- La licencia no está publicada en el repositorio, por lo que **no se puede verificar el uso comercial** sin consultar al autor o al modelo base.
+- No hay información sobre idiomas soportados; el rendimiento en castellano no está garantizado.
+- La cuantización a 4 bits puede degradar la calidad respecto al modelo base en tareas de razonamiento, matemáticas y código; no hay benchmarks que lo confirmen.
+- La torre de visión se mantiene en BF16, pero no se documenta su tamaño ni el impacto en memoria.
+- Riesgo de alucinación no evaluado; no se publican resultados de MMLU, HumanEval ni similares.
+- No se indica si el modelo admite tool calling o razonamiento multi-paso, por lo que su uso en pipelines de agentes requeriría validación empírica.
+- El repositorio tiene 0 likes y 176 descargas; es una conversión reciente (diciembre de 2026) sin comunidad de usuarios ni issues conocidos.
+- La única ruta de inferencia confirmada es `mlx-vlm` en Apple Silicon; no hay soporte documentado para GPUs NVIDIA, vLLM o llama.cpp.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/McG-221/Muse-Glimmer-1.5-30B-Unbound-oQ4e-fp16
+- Repositorio Hugging Face: https://huggingface.co/McG-221/Muse-Glimmer-1.5-30B-Unbound-oQ4e-fp16
 - Modelo base: https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound
+- Librería MLX: https://github.com/ml-explore/mlx
+- Librería mlx-vlm: https://github.com/Blaizzy/mlx-vlm

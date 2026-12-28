@@ -2,101 +2,100 @@
 
 ## Resumen
 
-`parakeet-tdt-0.6b-pl-LiteRT` es una versión cuantizada a int8 y empaquetada en formato `.litertlm` del modelo de reconocimiento automático del habla `shefowl/parakeet-tdt-0.6b-pl`, un fine-tune para polaco de la familia NVIDIA Parakeet TDT de 0,6 mil millones de parámetros. Lo publica el usuario de Hugging Face `mlboydaisuke` con el objetivo de ejecutar transcripción de voz en polaco directamente en dispositivos móviles Android mediante LiteRT-LM, la librería de inferencia on-device de Google.
+`mlboydaisuke/parakeet-tdt-0.6b-pl-LiteRT` es una conversión a LiteRT-LM del modelo de reconocimiento automático de voz en polaco `shefowl/parakeet-tdt-0.6b-pl`, un fine-tune de FluidVoice-Labs/fluid-speech-pro sobre NVIDIA Parakeet TDT 0.6B v3 y Moondream Parakeet Ultra. El artefacto principal es `parakeet-tdt-0.6b-pl_int8_8s.litertlm`, un fichero único de 615.506.288 bytes con pesos cuantizados a int8 listo para ejecutarse en CPU con LiteRT-LM v0.19.0, incluido en dispositivos Android como el Pixel 8a.
 
-El problema que resuelve es llevar un modelo ASR de calidad razonable (6,79 % de WER en el test completo de FLEURS polaco, frente al 6,15 % del original en float32) a un formato ejecutable en CPU de teléfono sin depender de la nube. El repositorio ocupa 1,2 GB e incluye dos ficheros `.litertlm` de unos 615 MB cada uno, uno con ventana de 8 segundos (`_int8_8s`, recomendado) y otro anterior con ventana de 5 segundos.
+El modelo resuelve transcripción de voz a texto en polaco con 0,6 B de parámetros y una arquitectura Parakeet TDT (Token-and-Duration Transducer). La conversión busca llevar ASR en polaco a entornos de borde sin GPU: la variante `_int8_8s` reduce el WER de 8,40 % a 6,79 % en FLEURS Polish (758 grabaciones) frente al fichero anterior de ventana de 5 s, acercándose al 6,15 % del modelo original en float32.
 
-Es relevante porque demuestra un flujo reproducible de conversión `hf-to-litertlm` para modelos ASR basados en arquitectura TDT (Token-and-Duration Transducer), con verificación empírica en un Pixel 8a y medidas de WER publicadas por el autor de la conversión.
+Resulta relevante ahora porque demuestra una vía práctica de desplegar Parakeet TDT en móviles y CPUs con LiteRT-LM mediante el conversor `hf-to-litertlm`, manteniendo licencia CC BY 4.0 y un único fichero autocontenido con ventana de audio de 8 segundos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Token-and-Duration Transducer (TDT), derivada de NVIDIA Parakeet TDT 0.6B v3 y Moondream Parakeet Ultra |
-| Parametros totales | 0,6B (aproximadamente 600 millones) |
+| Arquitectura | Parakeet TDT (Token-and-Duration Transducer) |
+| Parametros totales | 0,6 B (600 M, segun nomenclatura del modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventana de audio de 8 s en el fichero `_int8_8s`; 5 s en el fichero `_int8` anterior |
-| Tipos de cuantizacion | int8 |
-| Idiomas soportados | polaco (pl); el modelo base es multilingue pero esta ficha solo declara `pl` |
+| Longitud de contexto | no disponible (ventana de audio de 8 s en la variante `_int8_8s`) |
+| Tipos de cuantizacion | int8 (receta `int8` de hf-to-litertlm) |
+| Idiomas soportados | pl (polaco); el modelo base es multilingue pero esta ficha solo declara pl |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); no se distribuyen safetensors ni GGUF en este repo |
+| Formato de pesos | `.litertlm` (LiteRT-LM); el modelo base en Hugging Face en safetensors/Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión del checkpoint `shefowl/parakeet-tdt-0.6b-pl` (revisión `7c18d10a360b`), que a su vez es un fine-tune de `FluidVoice-Labs/fluid-speech-pro`, construido sobre NVIDIA Parakeet TDT 0.6B v3 y Moondream Parakeet Ultra. La arquitectura TDT (Token-and-Duration Transducer) predice simultáneamente tokens de texto y duraciones, lo que permite decodificación no autorregresiva eficiente en ASR. No se dispone de detalles sobre el dataset de fine-tune al polaco, número de horas de audio, ni si hubo etapas de RLHF o DPO; esa información no está en la model card.
+El modelo es un Parakeet TDT (Token-and-Duration Transducer), una arquitectura de ASR que combina un encoder acustico con un predictor y un decoder conjunto que emite tokens y duraciones de forma conjunta. Procede de `nvidia/parakeet-tdt-0.6b-v3` y `moondream/parakeet-ultra` a traves de `FluidVoice-Labs/fluid-speech-pro`, y del fine-tune en polaco `shefowl/parakeet-tdt-0.6b-pl`.
 
-La innovación relevante de esta publicación es la cadena de conversión: se ha usado `hf-to-litertlm` con la receta `int8` y dos configuraciones de ventana de audio. La versión `_int8_8s` emplea la gestión de ventana de 8 s y padding del commit `5276047` con toolchain `lt0.11.1-b0.20.1-t2.13.0`; la versión `_int8` anterior usaba ventana de 5 s y toolchain `lt0.9.4-b0.18.0-t2.13.0`. El autor reporta que la versión de 8 s reduce el WER en FLEURS polaco de 8,40 % a 6,79 %, acercándose al 6,15 % del modelo original en float32 ejecutado con Transformers.
+Esta ficha concreta no ha entrenado el modelo: es una cuantizacion y conversion a LiteRT-LM realizada con `hf-to-litertlm` desde la revision `7c18d10a360b` de `shefowl/parakeet-tdt-0.6b-pl`. La variante `_int8_8s` usa ventana de 8 s y manejo de padding del conversor (commit 5276047), con litert-torch 0.11.1, litert-lm-builder 0.20.1 y torch 2.13.0. La variante anterior usaba ventana de 5 s (litert-torch 0.9.4, litert-lm-builder 0.18.0). No se dispone de datos de entrenamiento (tokens, composicion, RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en polaco, con salida de texto plano.
-- Transcripción de audio de 16 kHz mono WAV, según el ejemplo de uso con `omni_runner`.
-- Procesamiento por ventanas: 8 s en la versión recomendada, 5 s en la anterior.
-- Ejecución en CPU de dispositivos Android (probado en Pixel 8a con LiteRT-LM v0.19.0) y en CPU Linux mediante MediaPipe AudioTranscriber.
-- Capacidad de transcripción en inglés verificada de forma parcial (73 clips de LibriSpeech dev-clean con WER del 3,48 %), aunque el modelo está orientado a polaco.
-- No soporta tool calling, agentes, visión, audio generativo ni modo de razonamiento; es exclusivamente un modelo ASR.
-- No se declara soporte multilingüe en esta ficha: el campo `language` solo incluye `pl`.
+- Reconocimiento automatico de voz en polaco (transcripcion de audio a texto).
+- Transcripcion de audio de 16 kHz mono WAV; la variante `_int8_8s` trabaja con ventana de 8 segundos.
+- Ejecucion en CPU con LiteRT-LM v0.19.0, incluida en Android (Pixel 8a).
+- Uso mediante `omni_runner` (arm64 Android) con `--backend=cpu --model_name=parakeet-tdt`.
+- Capacidad multilingue no disponible en esta ficha: solo se declara polaco, aunque el modelo base Parakeet TDT v3 es multilingue.
+- No se documentan tool calling, agentes, vision, audio bidireccional u otras capacidades adicionales.
 
 ## Casos de uso
 
-- **Transcripción offline en apps Android**: integración de `parakeet-tdt-0.6b-pl_int8_8s.litertlm` con LiteRT-LM y `omni_runner` en el dispositivo, sin enviar audio a servidores, usando la CPU del teléfono.
-- **Dictado por voz en polaco**: captura de voz del usuario en fragmentos de hasta 8 s y transcripción local para campos de formulario o notas, con latencia controlada al no requerir red.
-- **Subtitulado de grabaciones cortas**: procesado por ventanas de audio de 8 s en pipelines de escritorio Linux con MediaPipe AudioTranscriber para generar transcripciones de entrevistas o notas de voz.
-- **Procesamiento por lotes de audio en servidor**: uso en CPU Linux para transcribir corpus en polaco donde no se justifica el coste de GPU, aceptando el WER del 6,79 % en FLEURS.
-- **Prototipado de asistentes de voz locales**: base ASR para sistemas de comandos por voz en polaco que deban funcionar sin conectividad.
-- **Evaluación comparativa de cuantización**: referencia reproducible para medir el impacto de int8 y de la ventana de audio frente al modelo original en float32.
+- Transcripcion offline en Android: empaquetar `omni_runner`, `libwebgpu_dawn.so` y el `.litertlm` en el dispositivo y transcribir notas de voz directamente en CPU, sin conexion a internet ni GPU.
+- Dictado en movil para hablantes de polaco: usar el fichero int8 de 615 MB con ventana de 8 s para convertir grabaciones cortas en texto con WER aproximado del 6,79 % en FLEURS Polish.
+- Procesado por lotes en servidor Linux con CPU: invocar el `.litertlm` mediante MediaPipe AudioTranscriber para transcribir archivos de 16 kHz mono WAV a escala en entornos sin GPU.
+- Integracion en pipelines de transcripcion en polaco: sustituir el modelo float32 en Transformers por el fichero LiteRT-LM cuando importe el tamano (615 MB frente a pesos completos) y la simplicidad de un unico artefacto.
+- Prototipado de ASR en polaco en Android mediante `adb`: replicar el flujo del README (`adb push` y `adb shell ./omni_runner ...`) para validar transcripciones antes de integrar en una app.
+- Evaluacion comparativa de cuantizacion: usar los resultados de WER publicados (FLEURS Polish pl_pl y LibriSpeech dev-clean) como referencia para decidir entre la variante `_int8_8s` y el modelo original.
+- Aplicaciones de accesibilidad en Polonia: transcripcion en dispositivo de grabaciones cortas sin enviar audio a la nube, dado que el fichero se ejecuta localmente en CPU.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de Word Error Rate (WER, menor es mejor; no se cuentan mayúsculas ni puntuación):
+WER (menor es mejor; mayusculas y puntuacion no cuentan), segun la model card. Todas las filas ejecutadas en CPU Linux; los ficheros con MediaPipe AudioTranscriber y el original en Transformers (float32) con SentencePiece.
 
 | Conjunto de prueba | `_int8_8s` | `_int8` anterior | Modelo original (shefowl) |
 |---|---|---|---|
-| FLEURS Polish (pl_pl) test completo, 758 grabaciones, 14.388 palabras | 6,79 % | 8,40 % | 6,15 % |
-| Primeros 50 clips de FLEURS Polish (pl_pl) validation, 894 palabras | no ejecutado | 8,05 % | 6,04 % |
-| 73 clips de LibriSpeech dev-clean (inglés), 1.150 palabras | 3,48 % | 4,00 % | 3,39 % |
+| FLEURS Polish (pl_pl) test, 758 grabaciones, 14.388 palabras de referencia | 6,79 % | 8,40 % | 6,15 % |
+| Primeras 50 clips FLEURS Polish (pl_pl) validation, 894 palabras de referencia | no ejecutado | 8,05 % | 6,04 % |
+| 73 clips LibriSpeech dev-clean (ingles), 1.150 palabras de referencia | 3,48 % | 4,00 % | 3,39 % |
 
-Todas las filas se ejecutaron en CPU Linux con MediaPipe AudioTranscriber; en las filas de polaco el modelo original se ejecutó en Transformers en float32 con decodificación SentencePiece. En tres clips de inglés en un Pixel 8a, la transcripción con los ficheros `.litertlm` en CPU fue idéntica a la obtenida en Linux.
+En el Pixel 8a, tres clips en ingles produjeron la misma transcripcion en CPU que en Linux. En un intento con GPU (`--backend=gpu`, fichero anterior) el runner termino sin error pero devolvio transcripcion vacia; se recomienda CPU.
 
 ## Requisitos de hardware
 
-- **VRAM / memoria**: los ficheros `.litertlm` pesan 615.506.288 bytes (`_int8_8s`) y 613.917.456 bytes (`_int8`); al ser inferencia en CPU, el requisito es memoria RAM del dispositivo, no VRAM.
-- **GPU recomendadas**: no se documenta uso de GPU. El autor probó `--backend=gpu` en un Pixel 8a con el fichero anterior y el runner terminó sin error pero con transcripción vacía; recomienda CPU.
-- **Consumer GPU**: no aplica ni está validado; la ruta soportada es CPU de Android y CPU de Linux.
-- **Dispositivos verificados**: Pixel 8a (CPU, LiteRT-LM v0.19.0) y Linux CPU (MediaPipe AudioTranscriber).
-- **Opciones de despliegue**: LiteRT-LM v0.19.0 con `omni_runner` compilado para arm64 Android (requiere `libwebgpu_dawn.so`); MediaPipe AudioTranscriber en Linux. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no disponibles; la model card indica que la velocidad sigue en optimización.
+- VRAM estimada: no disponible; el fichero int8 ocupa 615.506.288 bytes y el despliegue documentado usa CPU.
+- GPU recomendadas: no disponibles; no se recomienda GPU con LiteRT-LM (`--backend=gpu` dio transcripcion vacia en el Pixel 8a).
+- Cabe en consumer: si, en dispositivos Android como Pixel 8a (CPU) y en CPUs Linux, con LiteRT-LM v0.19.0.
+- Opciones de despliegue: LiteRT-LM v0.19.0 con `omni_runner` (arm64 Android, requiere `libwebgpu_dawn.so`) y MediaPipe AudioTranscriber en Linux CPU.
+- Latencia y throughput: no disponibles; la model card indica que la velocidad sigue en ajuste.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | WER polaco (FLEURS test) | Licencia | Disponible como |
+| Modelo | Parametros | Contexto/ventana | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `parakeet-tdt-0.6b-pl-LiteRT` (`_int8_8s`) | 0,6B | 8 s | 6,79 % | CC BY 4.0 | `.litertlm` int8 |
-| `shefowl/parakeet-tdt-0.6b-pl` (original float32) | 0,6B | no disponible | 6,15 % | CC BY 4.0 | Hugging Face Transformers |
-| `nvidia/parakeet-tdt-0.6b-v3` (base) | 0,6B | no disponible | no disponible | CC BY 4.0 | Hugging Face |
-| `FluidVoice-Labs/fluid-speech-pro` (base del fine-tune) | no disponible | no disponible | no disponible | CC BY 4.0 | Hugging Face |
-
-Los únicos datos comparables publicados son los del propio modelo original frente a las dos conversiones int8; no se han incorporado cifras de terceros.
+| `mlboydaisuke/parakeet-tdt-0.6b-pl-LiteRT` | 0,6 B | ventana de audio de 8 s | WER 6,79 % FLEURS Polish test; 3,48 % LibriSpeech dev-clean | CC BY 4.0 | Hugging Face, formato `.litertlm` |
+| `shefowl/parakeet-tdt-0.6b-pl` (original float32) | 0,6 B | no disponible | WER 6,15 % FLEURS Polish test; 6,04 % FLEURS Polish validation; 3,39 % LibriSpeech dev-clean | CC BY 4.0 | Hugging Face, Transformers |
+| Variante `_int8` anterior de este repo | 0,6 B | ventana de audio de 5 s | WER 8,40 % FLEURS Polish test; 8,05 % FLEURS Polish validation; 4,00 % LibriSpeech dev-clean | CC BY 4.0 | Historial del repositorio |
+| `nvidia/parakeet-tdt-0.6b-v3` | 0,6 B | no disponible | no disponible en la informacion proporcionada | CC BY 4.0 | Hugging Face, base de la cadena |
 
 ## Limitaciones y advertencias
 
-- El modelo está orientado a polaco; el soporte de otros idiomas no está garantizado aunque se hayan medido resultados en inglés.
-- Riesgo de alucinación textual inherente a modelos ASR, especialmente en audio ruidoso o con vocabulario técnico fuera del dominio de entrenamiento.
-- La ventana de audio es de 8 s: audios más largos deben segmentarse y gestionarse con padding, con posible degradación en los bordes.
-- La cuantización int8 introduce una pérdida medible: 6,79 % frente a 6,15 % de WER en FLEURS polaco test.
-- El backend GPU en LiteRT-LM no funciona correctamente en el dispositivo probado (devuelve transcripción vacía); usar CPU.
-- La licencia CC BY 4.0 permite uso comercial pero exige atribución; la cadena de modelos base (shefowl, FluidVoice, NVIDIA, Moondream) también es CC BY 4.0 y debe atribuirse.
-- No se documentan datos de entrenamiento ni sesgos del fine-tune polaco; no hay información sobre sesgos dialectales o de género en la transcripción.
+- Solo se declara soporte de polaco en esta ficha; no se garantiza rendimiento en otros idiomas aunque el modelo base sea multilingue.
+- Los WER de polaco del fichero int8 (6,79 %) son superiores a los del original float32 (6,15 %): hay una perdida de precision por cuantizacion int8.
+- El backend GPU (`--backend=gpu`) devolvio transcripcion vacia sin error en el Pixel 8a con el fichero anterior; usar CPU.
+- Ventana de audio limitada a 8 s en la variante `_int8_8s`; audios mas largos requieren segmentacion o chunking externo.
+- La velocidad de inferencia sigue en ajuste y no hay cifras publicadas de latencia/throughput.
+- Riesgo de alucinacion/sesgos: no se documentan sesgos conocidos ni comportamiento especifico en audio ruidoso o con acentos no evaluados; los benchmarks solo cubren FLEURS Polish y 73 clips de LibriSpeech dev-clean.
+- La licencia es CC BY 4.0, que permite uso comercial con atribucion; hay que atribuir a FluidVoice, NVIDIA y Moondream segun la cadena de modelos base.
+- El despliegue depende de una version concreta de LiteRT-LM (v0.19.0) y de `libwebgpu_dawn.so` junto a `omni_runner` en Android; conviene fijar versiones en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/parakeet-tdt-0.6b-pl-LiteRT
-- Modelo base polaco: https://huggingface.co/shefowl/parakeet-tdt-0.6b-pl
-- Modelo base intermedio: https://huggingface.co/FluidVoice-Labs/fluid-speech-pro
-- Modelo original NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Modelo Moondream: https://huggingface.co/moondream/parakeet-ultra
+- Modelo base: https://huggingface.co/shefowl/parakeet-tdt-0.6b-pl
+- Modelo previo en la cadena: https://huggingface.co/FluidVoice-Labs/fluid-speech-pro
+- Parakeet TDT 0.6B v3 de NVIDIA: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Moondream Parakeet Ultra: https://huggingface.co/moondream/parakeet-ultra
+- Conversor hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
+- Commit del conversor con ventana de 8 s: https://github.com/john-rocky/hf-to-litertlm/commit/5276047c9d6db6252436f77f9801a3106a4aa7c8
 - LiteRT-LM v0.19.0: https://github.com/google-ai-edge/LiteRT-LM/tree/v0.19.0
-- Herramienta de conversión hf-to-litertlm: https://github.com/john-rocky/hf-to-litertlm
-- Commit de conversión: https://github.com/john-rocky/hf-to-litertlm/commit/5276047c9d6db6252436f77f9801a3106a4aa7c8
 - Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-- Fichero LICENSE en el repo: https://huggingface.co/mlboydaisuke/parakeet-tdt-0.6b-pl-LiteRT/blob/main/LICENSE
+- Licencia en el repositorio: https://huggingface.co/mlboydaisuke/parakeet-tdt-0.6b-pl-LiteRT/blob/main/LICENSE
+- Historial del fichero anterior: https://huggingface.co/mlboydaisuke/parakeet-tdt-0.6b-pl-LiteRT/tree/2ecc10b06148fc818b0319d902d806a516a34d4d

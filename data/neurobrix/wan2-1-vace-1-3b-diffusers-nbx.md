@@ -1,81 +1,82 @@
 # Neurobrix/Wan2.1-VACE-1.3B-diffusers-nbx
 
 ## Resumen
-Wan2.1-VACE-1.3B-diffusers-nbx es una adaptacion del modelo Wan2.1-VACE de 1.3B parametros, orientada a inferencia local sobre backend Triton, publicada por el usuario Neurobrix. El modelo base, Wan-AI/Wan2.1-VACE-1.3B-diffusers, es un modelo de difusion especializado en generacion y edicion de video con soporte de canal de condicionamiento visual (VACE), pensado para tareas de image-to-video y video-to-video guiadas por imagen o video de referencia. La pieza de Neurobrix anade el paquete de ejecucion propio (libreria `neurobrix`, tags `nbx` y `triton`) para que el modelo se pueda ejecutar sin depender del entorno estandar de diffusers.
 
-Por el uso de tags y el tamano del repositorio (78,3 GB), se trata de un empaquetado listo para despliegue local con kernels Triton y pesos conversos, no de un modelo entrenado desde cero. Mantiene la licencia Apache 2.0 del modelo base y la misma capacidad de generacion de video corto a partir de fotogramas condicionantes.
+Wan2.1-VACE-1.3B-diffusers-nbx es un paquete de inferencia en formato nbx (Neurobrix) para el modelo de generación de vídeo Wan2.1-VACE-1.3B en su variante diffusers. Lo publica la organización Neurobrix, no el autor original del modelo, y está orientado a ejecución local mediante kernels Triton. Es, por tanto, una conversión orientada al rendimiento y al despliegue en hardware local del modelo Wan-AI/Wan2.1-VACE-1.3B-diffusers, no un modelo entrenado desde cero.
 
-La relevancia practica es doble: por un lado reduce la friccion de ejecutar un modelo de video de 1,3B en GPU de consumo o estaciones de trabajo locales; por otro, el repositorio esta restringido (gated) en Hugging Face, por lo que la adopcion exige aceptar condiciones de acceso antes de descargar pesos.
+El pipeline declarado es image-to-video, con tarea de vídeo (VACE: All-in-One Video Creation and Editing) sobre 1,3 mil millones de parámetros. Su relevancia práctica radica en que permite ejecutar localmente un modelo de generación y edición de vídeo de tamaño contenido, con licencia Apache 2.0, sin depender de infraestructura en la nube. El repositorio ocupa 19,6 GB y acumula 732 descargas, con acceso restringido (gated) que exige aceptar condiciones antes de la descarga.
+
+La información pública disponible en la ficha de Hugging Face es escasa en cuanto a arquitectura interna, datos de entrenamiento y benchmarks; los apartados correspondientes recogen únicamente lo que consta en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion (familia Wan2.1, arquitectura DiT/video diffusion con condicionamiento VACE; el detalle interno no se especifica en la ficha del repositorio) |
-| Parametros totales | 1,3 mil millones (1.3B, segun el nombre del modelo) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Modelo de difusión para vídeo (variante diffusers); detalles internos no disponibles |
+| Parametros totales | 1,3 mil millones (según el nombre del modelo) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (la ficha solo indica tags `neurobrix`, `nbx`, `triton`; no se detallan niveles de precision) |
-| Idiomas soportados | No disponibles (no es un modelo de lenguaje; la salida es video, no texto) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Repositorio de 78,3 GB con libreria `neurobrix`; los formatos concretos de los ficheros de pesos no se detallan en la informacion proporcionada |
+| Formato de pesos | nbx (librería neurobrix); repo de 19,6 GB |
 
 ## Arquitectura y entrenamiento
-La informacion disponible identifica el modelo como un fine-tune del Wan-AI/Wan2.1-VACE-1.3B-diffusers, que pertenece a la familia Wan2.1 de modelos de difusion para video. Los modelos VACE extienden el pipeline de difusion con un mecanismo de control de video-versus-video, permitiendo condicionar la generacion con una secuencia de control o con una imagen inicial. El pipeline declarado en la ficha es `image-to-video`.
 
-La aportacion de Neurobrix se centra en el empaquetado para ejecucion local: los tags `neurobrix`, `nbx` y `triton` indican que la inferencia se apoya en kernels Triton personalizados y en la libreria propia del autor en lugar de en el pipeline estandar de diffusers. No consta informacion sobre volumen de datos de entrenamiento, composicion del dataset, tecnicas de RLHF/DPO (no aplicables en un modelo generativo de video de difusion) ni innovaciones de decodificacion especulativa.
+Se trata de una conversión del modelo base Wan-AI/Wan2.1-VACE-1.3B-diffusers al formato nbx de Neurobrix, con kernels Triton y enfoque en inferencia local. Al estar etiquetado como `base_model:finetune`, el contenido es un reempaquetado o ajuste del modelo original de Wan-AI, no un entrenamiento nuevo de Neurobrix.
+
+No consta en la información proporcionada el número de tokens, la composición del dataset, ni si el modelo original empleó técnicas como RLHF, DPO o decodificación especulativa. Tampoco se documentan innovaciones técnicas específicas de esta conversión más allá del uso de Triton estar orientado a inferencia local.
 
 ## Capacidades
-- Generacion de video a partir de una imagen de entrada (pipeline `image-to-video`).
-- Condicionamiento visual tipo VACE, orientado a edicion o transformacion de video a partir de una senal de control.
-- Ejecucion local con backend Triton y libreria `neurobrix`.
-- Inferencia sin dependencias obligatorias del stack estandar de diffusers.
-- Generacion de video de resolucion y duracion limitadas por el modelo base; los valores exactos no estan disponibles en la ficha.
-- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponibles (modelo de video, no de texto).
-- Capacidades especiales adicionales (audio, thinking mode): no disponible.
+
+- Generación de vídeo a partir de imágenes (pipeline image-to-video declarado).
+- Edición y creación de vídeo conforme a la tarea VACE del modelo base (All-in-One Video Creation and Editing).
+- Ejecución local en hardware propio mediante la librería neurobrix y kernels Triton.
+- Capacidades multilingües: no disponible (idiomas no declarados).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Otras modalidades (visión, audio, thinking mode): no disponible.
 
 ## Casos de uso
-- Generacion de clips cortos para redes sociales: a partir de una fotografia fija se produce un video animado de pocos segundos, con el coste de un modelo de 1,3B que cabe en una GPU de consumo.
-- Prototipado de storyboards publicitarios: se parte de ilustraciones clave y el modelo interpola movimiento para previsualizar el montaje antes de filmar.
-- Enriquecimiento de catalogos de producto: convertir imagenes de producto en clips rotativos para fichas de e-commerce, usando el condicionamiento por imagen inicial.
-- Edicion y restilizado de video existente (video-to-video): el mecanismo VACE permite reestilizar una secuencia manteniendo la estructura original, util en postproduccion ligera.
-- Generacion de material de fondo para videojuegos o prototipos de interfaz: clips de ambientes o animaciones cortas sin recurrir a motores 3D.
-- Pruebas de concepto en investigacion sobre difusion de video: al ser un modelo pequeno (1,3B) y ejecutable en Triton, sirve como banco de pruebas reproducible para experimentos de edicion guiada.
-- Demos locales y education: permite mostrar generacion de video en un portatil o equipo de escritorio sin acceso a infraestructura en la nube, siempre que se acepten las condiciones de acceso.
-- Pipelines internos de automatizacion de video: integrable como paso de generacion dentro de un flujo de produccion local, siempre que la licencia Apache 2.0 y las condiciones de acceso lo permitan.
+
+- Prototipado local de animación de imágenes fijas: convertir fotografías o ilustraciones en clips de vídeo sin depender de servicios en la nube, aprovechando el tamaño reducido de 1,3B para mantener todo en una máquina local.
+- Creación de contenido para redes sociales: generar clips cortos animados a partir de una imagen de portada o de un producto, con inferencia repetible y controlada por el usuario.
+- Edición de vídeo asistida por modelo generativo: usar las capacidades VACE del modelo base para rellenar, modificar o extender escenas a partir de una imagen de referencia.
+- Investigación en difusión para vídeo: analizar y experimentar con una variante diffusers de 1,3B en un entorno local reproducible y bajo licencia Apache 2.0.
+- Evaluación de la stack Neurobrix/Triton: servir de caso de prueba para medir rendimiento de inferencia local frente a implementaciones estándar de diffusers.
+- Integración en pipelines creativos automatizados: encadenar la generación de vídeo a partir de bancos de imágenes gestionados por script, con la ventaja de que el acceso gated obliga a aceptar condiciones de uso una sola vez.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible en la ficha; por el tamano del modelo (1,3B parametros) y el tamano del repositorio (78,3 GB), el requisito dependera del nivel de precision y de la longitud y resolucion del video generado.
-- GPU recomendadas: no se especifican; el uso de Triton sugiere GPUs NVIDIA compatibles con Triton (familia Ampere o superior).
-- Cabe en GPU de consumo: altamente probable para un modelo de 1,3B, aunque no hay confirmacion explicita en la informacion proporcionada.
-- Opciones de despliegue: libreria `neurobrix` con backend Triton; no consta soporte documentado de vLLM, llama.cpp, Ollama o TGI (son herramientas orientadas a LLM, no a difusion de video).
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: no disponible de forma explícita; con 1,3 mil millones de parámetros, una estimación razonable es de varios GB en precisión media, aunque no hay datos oficiales en la ficha.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no confirmada (el uso de Triton sugiere GPU con soporte de kernels compatibles, pero no se especifica).
+- Opciones de despliegue: librería neurobrix con kernels Triton; no se listan alternativas como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Pipeline | Notas |
 |---|---|---|---|---|---|
-| Neurobrix/Wan2.1-VACE-1.3B-diffusers-nbx | 1,3B | No disponible | Apache 2.0 | Gated en Hugging Face | Ejecucion local con Triton / libreria `neurobrix` |
-| Wan-AI/Wan2.1-VACE-1.3B-diffusers (base) | 1,3B | No disponible | Apache 2.0 | Publico | Modelo original del que deriva; pipeline diffusers estandar |
-| Otros modelos de difusion de video de tamano similar | No disponible | No disponible | No disponible | No disponible | No hay datos verificables en la informacion proporcionada |
+| Neurobrix/Wan2.1-VACE-1.3B-diffusers-nbx | 1,3B | No disponible | Apache 2.0 | image-to-video | Conversión nbx + Triton, acceso gated |
+| Wan-AI/Wan2.1-VACE-1.3B-diffusers | 1,3B (según nombre) | No disponible | No disponible en esta ficha | Diffusers | Modelo base original del que deriva |
+
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada para realizar una comparación de rendimiento.
 
 ## Limitaciones y advertencias
-- Acceso restringido: el repositorio esta marcado como gated, por lo que requiere aceptar condiciones en Hugging Face antes de descargar.
-- Tamano del repositorio: 78,3 GB, lo que implica una descarga y un almacenamiento considerables.
-- No se especifican los formatos de pesos, niveles de cuantizacion ni requisitos de VRAM; hay que validar la compatibilidad con el hardware propio antes de desplegar.
-- Dependencia de la libreria `neurobrix` y de kernels Triton: menor portabilidad que un pipeline estandar de diffusers y riesgo de rotura con versiones de CUDA/Triton.
-- Rendimiento y calidad de generacion no documentados con benchmarks; la licencia Apache 2.0 no garantiza idoneidad para uso comercial sin revisar las condiciones de acceso.
-- Riesgo de artefactos y sesgos en la generacion de video inherente a los modelos de difusion; no se documentan medidas de mitigacion.
-- Al ser un adaptador de un modelo base, no se detalla si el fine-tune altera la capacidad del original en edicion video-to-video.
-- El modelo no procesa texto ni conversa: no debe evaluarse como un LLM.
+
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
+- Es una conversión de terceros (Neurobrix), no el modelo oficial de Wan-AI; la calidad y el comportamiento pueden depender de la implementación nbx/Triton.
+- No hay información pública sobre sesgos, idiomas soportados ni composición de los datos de entrenamiento originales en esta ficha.
+- Riesgo de alucinación y artefactos en la generación de vídeo: no se detalla en la información disponible, pero es un parámetro de evaluación que el usuario debería comprobar en sus propios casos.
+- Licencia Apache 2.0 en la ficha; deben verificarse las condiciones del modelo base original antes de uso comercial.
+- El tamaño del repositorio (19,6 GB) implica requisitos de almacenamiento considerables y tiempos de descarga relevantes.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/Neurobrix/Wan2.1-VACE-1.3B-diffusers-nbx
-- Modelo base: https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers
-- Perfil del autor: https://huggingface.co/Neurobrix
-- Paper, blog, repositorio de codigo y demos: no disponibles en la informacion proporcionada.
+
+- Hugging Face: https://huggingface.co/Neurobrix/Wan2.1-VACE-1.3B-diffusers-nbx
+- Modelo base en Hugging Face: https://huggingface.co/Wan-AI/Wan2.1-VACE-1.3B-diffusers

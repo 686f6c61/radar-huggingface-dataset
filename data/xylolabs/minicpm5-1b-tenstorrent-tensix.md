@@ -1,112 +1,97 @@
 # Xylolabs/MiniCPM5-1B-Tenstorrent-Tensix
 
 ## Resumen
+MiniCPM5-1B-Tenstorrent-Tensix es una exportación cuantizada y empaquetada en bloques (tile-packed) de openbmb/MiniCPM5-1B, preparada por Xylolabs para ejecutarse en NPUs Tenstorrent Tensix (por ejemplo, Blackhole). El modelo base es un transformer denso de 1.000 millones de parámetros pensado para despliegue local y en dispositivos con recursos limitados, con modo de razonamiento híbrido activable mediante plantilla de chat con etiquetas think.
 
-MiniCPM5-1B-Tenstorrent-Tensix es una exportación cuantizada en formato *tile-packed* del modelo openbmb/MiniCPM5-1B, publicada por Xylolabs para ejecutarse en aceleradores NPU Tenstorrent de arquitectura Tensix (por ejemplo, Blackhole p300c). El modelo base es un transformer denso de 1.080.632.832 parámetros (679.552.512 sin embeddings) que MiniCPM presenta como SOTA open source en la clase de 1B, pensado para despliegue local y en dispositivos con recursos limitados.
+Esta ficha cubre la variante para Tenstorrent, que incluye formatos de cuantización bfloat8_b (BFP8) y bfloat4_b (BFP4) en atención y MLP, mientras que embeddings, LM head y normalizaciones permanecen en BF16. El repositorio ocupa 1,9 GB y ofrece dos carpetas, bfp8 (1,524 GB empaquetado) y bfp4 (1,185 GB empaquetado), con el runtime tensix-runner para inferencia.
 
-La contribución de esta variante es doble: por un lado, ofrece pesos ya adaptados al formato numérico nativo de Tensix (`bfloat8_b` y `bfloat4_b`, bloques BFP) con atención y MLP cuantizados y embeddings, LM head y normalizaciones mantenidos en BF16; por otro, publica mediciones de rendimiento sobre un chip Blackhole p300c que sitúan el decode en 210-280 tokens/s y el prefill en más de 16.000 tokens/s con un consumo de 56-60 W.
+Es relevante porque permite llevar un modelo 1B con razonamiento y uso de herramientas a aceleradores Tenstorrent, con licencia Apache 2.0 y una degradación de precisión medida frente a BF16 (KL medio de 0,0015 en BFP8 y 0,1048 en BFP4).
 
-Es relevante ahora porque el ecosistema Tenstorrent necesita artefactos listos para usar en vez de checkpoints genéricos de Hugging Face, y esta publicación demuestra el flujo completo con `tensix-runner` (descarga, ejecución y desempaquetado a BF16 con `tensix_bfp.packed`). La licencia Apache 2.0 del modelo base se mantiene.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso (`LlamaForCausalLM` en el modelo base) |
-| Parametros totales | 1.080.632.832 (679.552.512 sin embeddings) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | `bfloat8_b` (BFP8) y `bfloat4_b` (BFP4), tile-packed para Tensix; atención y MLP cuantizados, embeddings, LM head y norms en BF16 |
-| Idiomas soportados | Ingles (`en`), chino (`zh`) |
+| Arquitectura | Transformer denso (modelo base MiniCPM5-1B) |
+| Parámetros totales | 1.000 millones (clase 1B; cifra exacta no disponible) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | BFP8 (bfloat8_b) y BFP4 (bfloat4_b) en bloques; embeddings, LM head y normas en BF16 |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tile-packed BFP) |
-| Tamano del repositorio | 1.9 GB (bfp8: 1,524 GB empaquetado, 11,28 bits por peso; bfp4: 1,185 GB empaquetado, 8,77 bits por peso) |
-| Modelo base | openbmb/MiniCPM5-1B |
-| Pipeline | text-generation |
+| Formato de pesos | safetensors empaquetado en tiles para Tenstorrent Tensix |
 
 ## Arquitectura y entrenamiento
+La arquitectura subyacente es un transformer denso de 1B parámetros de la serie MiniCPM5 de OpenBMB, diseñado para despliegue en el dispositivo (on-device) y escenarios con recursos restringidos. El modelo base se publica en tres variantes: Base (solo preentrenamiento), SFT (antes de RL/OPD) y la versión final BF16, entrenada con RL y OPD (on-policy distillation).
 
-El modelo base MiniCPM5-1B es un transformer causal denso con la arquitectura estándar `LlamaForCausalLM`, de 1.080.632.832 parámetros totales y 679.552.512 parámetros no-embedding. La model card de OpenBMB indica que la versión final se post-entrenó con RL y OPD (on-policy distillation), y que existen checkpoints intermedios en BF16: el base (solo preentrenamiento) y el SFT (antes de RL/OPD). No se dispone del número de tokens de entrenamiento ni de la composición del dataset en la información proporcionada; la model card enlaza a UltraData como corpus propio de OpenBMB y al MiniCPM Tech Report para detalles.
-
-La variante de Xylolabs no reentrena el modelo: transforma los pesos al formato numérico de bloque de Tenstorrent (BFP) mediante las herramientas de `tensix-bfp-gptq`, empaquetando las matrices en *tiles* compatibles con los núcleos Tensix. La cuantización afecta a las proyecciones de atención y MLP, mientras que embeddings, LM head y normalizaciones se conservan en BF16 para limitar la degradación. La model card reporta una coincidencia de decodificación greedy frente a `transformers` de 32/32 para `bfp8` y de 31+1/32 para `bfp4`. El modelo base incorpora además un modo híbrido de razonamiento activable por plantilla de chat (`enable_thinking`) con etiquetas think.
+La contribución de esta ficha es la cuantización de precisión en bloque para Tensix: atención y MLP en bfloat8_b o bfloat4_b, con embeddings, LM head y normalizaciones en BF16. Los pesos se empaquetan en tiles adaptados al formato interno de la NPU. No se detalla el número de tokens de entrenamiento ni la composición del dataset en la información disponible (UltraData se menciona como recurso de datos en el repositorio base).
 
 ## Capacidades
-
-- Generación de texto en inglés y chino con el checkpoint base de 1B.
-- Razonamiento híbrido: el modelo base incluye una plantilla de chat con etiquetas think que se activa o desactiva mediante el parámetro `enable_thinking`, de modo que el mismo checkpoint actúa como asistente rápido o como razonador más deliberativo.
-- Uso de herramientas (tool calling) y razonamiento agéntico: la fuente cita la ventaja del modelo base en uso agéntico de herramientas, generación de código y razonamiento difícil dentro de su clase de tamaño.
-- Generación de código y tareas matemáticas, según el radar comparativo citado por OpenBMB (sin cifras concretas disponibles aquí).
-- Inferencia cuantizada específica para NPU: los dos directorios (`bfp8/` y `bfp4/`) son ejecutables directamente con `tensix-runner` y desempaquetables a BF16.
-- Bajo consumo: 56,8-60,0 W medidos en un Blackhole p300c con el modelo trazado.
+- Generación de texto en inglés y chino.
+- Razonamiento híbrido: modo directo (rápido) o razonamiento deliberado activable con la plantilla de chat con etiquetas think y el parámetro enable_thinking.
+- Generación de código y razonamiento complejo, según las comparativas publicadas por el autor.
+- Uso de herramientas (agentic tool use), destacado como punto fuerte en el modelo base.
+- Fine-tuning y despliegue con cocinas de ejecución proporcionadas en el repositorio del modelo base.
+- No incluye visión ni audio (pipeline de text-generation).
 
 ## Casos de uso
-
-- Asistente local offline en inglés o chino: el modelo cabe en un único chip Tenstorrent Blackhole p300c con 1,2-1,5 GB de pesos empaquetados y consume menos de 60 W, lo que permite desplegar un chat de generación de texto sin GPU ni nube.
-- Prototipado de aplicaciones sobre NPU Tenstorrent: `tensix-runner` expone una CLI mínima (`tensix-runner run <carpeta> "<prompt>"`), útil para evaluar el flujo de compilación, kernels trazados y latencias antes de pasar a modelos mayores.
-- Razonamiento en dos modos con un mismo checkpoint: activando `enable_thinking` se usa como razonador para preguntas complejas; desactivándolo se comporta como asistente rápido, lo que simplifica el despliegue en un entorno con un solo modelo instalado.
-- Generación de código asistida en entornos sin conectividad: el modelo base destaca en generación de código dentro de su clase de 1B, por lo que sirve para autocompletado o explicación de fragmentos en máquinas aisladas con un Blackhole o Wormhole.
-- Investigación en cuantización BFP: los directorios `bfp8/` y `bfp4/` junto con `accuracy-by-size.csv` y `BENCHMARKS.md` permiten comparar calidad y velocidad entre 11,28 y 8,77 bits por peso, y reproducir las métricas de KL (aún pendientes) o las tasas de coincidencia greedy.
-- Evaluación de pipelines agénticos sencillos: el modelo base soporta uso de herramientas y razonamiento multi-paso, adecuado para pruebas de agentes de bajo coste antes de escalar a modelos mayores.
-- Componente de un "desktop pet" o aplicación de escritorio: OpenBMB publica un proyecto de mascota de escritorio basado en MiniCPM5-1B; la versión Tensix permite mover ese caso de uso a hardware de bajo consumo.
+- Asistente local embebido: ejecutar un modelo 1B sobre una NPU Tenstorrent Blackhole para asistentes de conversación privados, aprovechando el reparto de pesos cuantizados y la ventaja energética (~0,184 J/tok en BFP4).
+- Automatización de agentes en hardware de bajo consumo: usar el modo de uso de herramientas en flujos multi-paso dentro de dispositivos Edge o boxes locales.
+- Generación de código asistida en entornos locales: integrar el modelo en editores o CLIs sobre tensix-runner para sugerencias y explicaciones sin conexión a la nube.
+- Servicio de inferencia multi-usuario en placas Tenstorrent: aprovechar la tasa de prellenado elevada del BFP8 (pp512 ~17.134 tok/s) para procesar prompts largos en lote.
+- Aplicación orientada a eficiencia energética: caso BFP4 con menor potencia (~56,8 W) y menor energía por token en entornos embebidos.
+- Investigación en cuantización hardware-aware: comparar las pérdidas de BFP8 (KL 0,0015, top-1 97,8 %) frente a BFP4 (KL 0,1048, top-1 84,3 %) en benchmarks reproducibles.
 
 ## Benchmarks y rendimiento
 
-La model card de la variante Tensix publica rendimiento medido en un chip Tenstorrent Blackhole p300c (TT-QuietBox 2, 180 W TDP, batch 1, decodificación simple, kernels trazados con `--kernels`, `tensix-runner` del 2026-12-15, `ttnn 0.83.0`):
+Resultados medidos en un chip Tenstorrent Blackhole p300c (TT-QuietBox 2, 180 W TDP, batch 1, decodificación simple, kernels trazados, tensix-runner del 15-12-2026, ttnn 0.83.0). Coincidencia greedy frente a transformers: bfp8 32/32 y bfp4 31+1/32.
 
-| Carpeta | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | Consumo (W) | Energia (J/tok) |
-|---|---:|---:|---:|---:|---:|
-| `bfp4/` | 16.377 | 280,16 | 228,56 | 56,8 | 0,184 |
-| `bfp8/` | 17.134 | 253,79 | 210,17 | 60,0 | 0,216 |
+| Carpeta | Tamaño (GB, empaquetado) | KL medio a BF16 | Top-1 (%) | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | Potencia (W) | Energía (J/tok) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| bfp8/ | 1,524 | 0,0015 | 97,8 | 17.134 | 253,79 | 210,17 | 60,0 | 0,216 |
+| bfp4/ | 1,185 | 0,1048 | 84,3 | 16.377 | 280,16 | 228,56 | 56,8 | 0,184 |
 
-Calidad de cuantización: coincidencia de decodificación greedy frente a `transformers` de 32/32 para `bfp8` y 31+1/32 para `bfp4`. Las métricas de divergencia KL por carpeta figuran como "pending" en la model card. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible; la model card del modelo base solo muestra un radar comparativo sin cifras.
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval o GSM8K) para esta variante. El BFP4 decodifica aproximadamente un 10 % más rápido, pero con una pérdida de precisión notablemente mayor.
 
 ## Requisitos de hardware
-
-- VRAM/espacio de pesos: 1,524 GB empaquetados para `bfp8` (11,28 bits/peso) y 1,185 GB para `bfp4` (8,77 bits/peso); el repositorio completo ocupa 1,9 GB.
-- Hardware objetivo: NPU Tenstorrent Tensix, validado en un Blackhole p300c (TT-QuietBox 2). No se indica compatibilidad con Wormhole en la información disponible, aunque la model card menciona Wormhole como marca de Tenstorrent.
-- GPU consumer: no aplica según la información disponible; los pesos están en formato tile-packed BFP de Tensix, no en safetensors estándar. Para GPU o CPU habría que recurrir a los checkpoints oficiales del modelo base (BF16, GGUF o MLX).
-- Despliegue: `tensix-runner` (CLI y modelo de ejecución de Xylolabs) con `ttnn 0.83.0`; descarga con `hf download`; desempaquetado a BF16 con `python -m tensix_bfp.packed unpack` de `tensix-bfp-gptq`.
-- Throughput: 16.377-17.134 tokens/s de prefill (pp512) y 210-280 tokens/s de generación (tg128), con descenso a 210-228 tokens/s a distancia 4096. Energía: 0,184 J/tok en `bfp4` y 0,216 J/tok en `bfp8`.
-- Consumo medido: 56,8 W (`bfp4`) y 60,0 W (`bfp8`) sobre un chip de 180 W TDP.
+- Despliegue previsto en NPUs Tenstorrent Tensix; benchmarks en un solo chip Blackhole p300c.
+- No está diseñado para GPU convencionales (CUDA/ROCm) en este formato; el repositorio está empaquetado para tensix-runner.
+- Pesos empaquetados: 1,524 GB en BFP8 y 1,185 GB en BFP4 (repo total 1,9 GB).
+- Opciones de despliegue: tensix-runner (inferencia en Tensix); conversión a BF16 desconocida con python -m tensix_bfp.packed unpack desde tensix-bfp-gptq.
+- Rendimiento y latencia de referencia: prellenado pp512 entre 16.377 y 17.134 tok/s; generación tg128 entre 210 y 280 tok/s según contexto y formato; potencia entre 56,8 y 60,0 W.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-1B-Tenstorrent-Tensix (este) | 1,08 B (denso) | no disponible | safetensors tile-packed BFP8/BFP4 | Apache 2.0 | HF (0 descargas, 0 likes en la informacion disponible) |
-| openbmb/MiniCPM5-1B | 1,08 B (denso) | no disponible | BF16 safetensors | Apache 2.0 | ModelScope y Hugging Face |
-| openbmb/MiniCPM5-1B-GGUF | 1,08 B (denso) | no disponible | GGUF (llama.cpp/Ollama/LM Studio) | Apache 2.0 | ModelScope y Hugging Face |
-| openbmb/MiniCPM5-1B-MLX | 1,08 B (denso) | no disponible | MLX 4 bits (Apple Silicon) | Apache 2.0 | ModelScope y Hugging Face |
-
-Otras alternativas del mismo rango de 1B (Llama, Qwen, SmolLM u otras) no aparecen en la información proporcionada, por lo que no se comparan resultados numéricos. La diferencia clave de esta variante frente a los checkpoints oficiales es el back-end: solo se ejecuta en NPU Tensix mediante `tensix-runner`, mientras que las versiones GGUF y MLX cubren CPU/GPU y Apple Silicon.
+| MiniCPM5-1B-Tenstorrent-Tensix (esta ficha) | 1B denso | No disponible | Para y rápido tan alto; pérdida KL 0,0015 (BFP8) | Apache 2.0 | Hugging Face, peso Tenstorrent |
+| MiniCPM5-1B (BF16, OpenBMB) | 1B denso | No disponible | Referencia de calidad; base para esta cuantización | Apache 2.0 | Hugging Face, ModelScope |
+| MiniCPM5-1B-GGUF | 1B denso | No disponible | Pensado para llama.cpp/Ollama/LM Studio | Apache 2.0 | Hugging Face, ModelScope |
+| MiniCPM5-1B-MLX | 1B denso | No disponible | Pensado para Apple Silicon | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- Restricción de hardware: los pesos están empaquetados en formato BFP de Tensix; no son cargables directamente en `transformers`, vLLM, llama.cpp u Ollama sin desempaquetar a BF16 con `tensix-bfp-gptq`.
-- Idiomas limitados a inglés y chino; no hay soporte declarado de castellano ni de otras lenguas.
-- Longitud de contexto no documentada en la información disponible; las mediciones de tg128 d4096 indican al menos 4.096 tokens en pruebas, pero no se confirma el máximo.
-- Calidad de cuantización: las métricas de KL por carpeta están marcadas como "pending"; `bfp4` ya muestra una discrepancia greedy de 1 token de 32 frente a `transformers`, que puede acumularse en secuencias largas o tareas sensibles.
-- Riesgo de alucinación propio de un modelo de 1B; los aciertos en código, herramientas y razonamiento son relativos a la clase de 1B y no comparables con modelos de mayor tamaño.
-- Escasez de validación externa: el repositorio tiene 0 descargas y 0 likes, está creado el 2026-12-10 y no procede de OpenBMB ni de Tenstorrent; la model card declara que es un proyecto comunitario independiente, sin afiliación con Tenstorrent Inc.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar el archivo NOTICE adjunto por atribuciones.
-- Las métricas de rendimiento se han medido en un caso muy acotado (batch 1, decodificación simple, kernels trazados, una única versión de `tensix-runner` y `ttnn 0.83.0`); no representan cargas concurrentes ni batching.
+- La cuantización BFP4 introduce una pérdida de precisión considerable (top-1 84,3 % y KL 0,1048 frente a BF16), lo que puede afectar a tareas sensibles a la exactitud, como código o razonamiento matemático.
+- Solo se declaran soportados inglés y chino; el rendimiento en español no está documentado.
+- La longitud de contexto no está especificada en la información disponible, lo que limita la planificación de aplicaciones de ventana larga.
+- Los pesos están empaquetados en tiles para Tensix y dependen de tensix-runner; no son directamente compatibles con transformadores estándar ni con frameworks CUDA sin descomprimir.
+- El proyecto es independiente y no está afiliado a Tenstorrent Inc.; las marcas mencionadas pertenecen a Tenstorrent.
+- Al ser un modelo de 1B parámetros, existe riesgo de alucinación en conocimiento factual y tareas complejas de razonamiento.
+- Licencia Apache 2.0 permite uso comercial, pero los autores no ofrecen garantías sobre exactitud ni idoneidad.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-1B-Tenstorrent-Tensix
+- Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B/tree/ac83f813ba7da263c51a9f3ec37c2072597e54af
 - Guía de ejecución del Model Zoo: https://modelzoo.xylolabs.com/m/minicpm5-1b-tenstorrent-tensix/
-- Runner de Xylolabs: https://github.com/XylolabsInc/tensix-runner
-- Herramientas BFP/GPTQ de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B
-- Modelo base en ModelScope: https://www.modelscope.cn/models/OpenBMB/MiniCPM5-1B
-- Versión SFT: https://huggingface.co/openbmb/MiniCPM5-1B-SFT
-- Versión Base: https://huggingface.co/openbmb/MiniCPM5-1B-Base
-- Versión GGUF: https://huggingface.co/openbmb/MiniCPM5-1B-GGUF
-- Versión MLX: https://huggingface.co/openbmb/MiniCPM5-1B-MLX
-- Informe técnico de MiniCPM (arXiv 2506.07900): https://arxiv.org/pdf/2506.07900
-- Wiki de MiniCPM (chino): https://openbmb.cn/docs/
-- Repositorio MiniCPM en GitHub: https://github.com/OpenBMB/MiniCPM
+- tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Herramienta de desempaquetado/cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks (BENCHMARKS.md): https://huggingface.co/Xylolabs/MiniCPM5-1B-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- Tabla de precisión por tamaño (accuracy-by-size.csv): https://huggingface.co/Xylolabs/MiniCPM5-1B-Tenstorrent-Tensix/blob/main/accuracy-by-size.csv
+- Informe técnico MiniCPM: https://arxiv.org/pdf/2506.07900
+- Wiki de OpenBMB: https://openbmb.cn/docs/
+- Repositorio OpenBMB MiniCPM: https://github.com/OpenBMB/MiniCPM
 - UltraData: https://ultradata.openbmb.cn/
+- Demo online: https://huggingface.co/spaces/openbmb/MiniCPM5-1B-Demo
 - MiniCPM Desk Pet: https://github.com/OpenBMB/MiniCPM-Desk-Pet
-- Demo en línea: https://huggingface.co/spaces/openbmb/MiniCPM5-1B-Demo
-- README en chino del modelo base: https://huggingface.co/openbmb/MiniCPM5-1B/blob/main/README-cn.md
+- MiniCPM5-1B-SFT: https://huggingface.co/openbmb/MiniCPM5-1B-SFT
+- MiniCPM5-1B-Base: https://huggingface.co/openbmb/MiniCPM5-1B-Base
+- MiniCPM5-1B-GGUF: https://huggingface.co/openbmb/MiniCPM5-1B-GGUF
+- MiniCPM5-1B-MLX: https://huggingface.co/openbmb/MiniCPM5-1B-MLX

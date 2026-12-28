@@ -2,108 +2,110 @@
 
 ## Resumen
 
-dots.scribe-Tenstorrent-Tensix es un repositorio de pesos cuantizados y empaquetados en formato "tile-packed" para la arquitectura Tensix de Tenstorrent, derivado del modelo base dots-studio/dots.scribe mediante cuantización post-entrenamiento con el toolkit tensix-bfp-gptq. El modelo base es un sistema de reconocimiento automático del habla (ASR) y diarización de hablantes orientado a conversaciones con solapamiento de voces, construido sobre la arquitectura MoE Thinker de Qwen3-Omni. Lo publica Xylolabs, proyecto comunitario independiente no afiliado a Tenstorrent Inc.
+dots.scribe es un modelo de reconocimiento automático de voz (ASR) con diarización de hablantes desarrollado por dots studio, orientado a escenarios de conversación solapada ("cocktail party"). Se construye sobre la arquitectura MoE Thinker de Qwen3-Omni y detecta y transcribe explícitamente hablantes concurrentes, en lugar de descartar el solapamiento. La versión aquí descrita, `dots.scribe-Tenstorrent-Tensix`, es una cuantización comunitaria publicada por Xylolabs con pesos empaquetados en formato tile para aceleradores Tenstorrent Tensix, en precisión BFP4/BFP8.
 
-El paquete ocupa 19,86 GB e incluye los expertos MoE de la capa "thinker" de 48 capas en formato bfloat4_b, las proyecciones de atención en bfloat8_b, y el codificador de audio de 32 capas, embeddings, routers, normas y LM head en BF16, omitiendo la torre de visión no utilizada. La tarea declarada en el pipeline es automatic-speech-recognition, con soporte adicional de detección de solapamiento y diarización.
+El checkpoint pesa 19,86 GB en formato empaquetado `bfp4-packed/` y corresponde a la revisión `385cc4980b99` del modelo base `dots-studio/dots.scribe`. Los expertos MoE del "thinker" de 48 capas se almacenan en `bfloat4_b`, las proyecciones de atención en `bfloat8_b`, y el encoder de audio de 32 capas, embeddings, routers, normas y LM head se mantienen en BF16 (la torre de visión, no usada, se omite). La licencia es Apache-2.0, igual que el modelo original.
 
-Su relevancia radica en trasladar un modelo de ASR multi-hablante de alto rendimiento a hardware de aceleración alternativo con cuantización de precisión mixta verificada: la métrica top-1 alcanza el 94,06% y la KL media frente al checkpoint BF16 es de 0,015480 según la evaluación publicada en NVIDIA H200.
+Su relevancia radica en combinar ASR multihablante con diarización de extremo a extremo sin ventanas deslizantes ni diarizadores externos, y en ofrecer una ruta de despliegue para hardware Tenstorrent con un impacto medido en precisión (KL medio de 0,015480 y top-1 del 94,06% frente al checkpoint BF16).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE "thinker" de 48 capas (Qwen3-Omni MoE Thinker) con codificador de audio de 32 capas; torre de visión omitida en este paquete |
+| Arquitectura | MoE Thinker (Qwen3-Omni MoE) con encoder de audio de 32 capas; thinker de 48 capas; torre de visión omitida |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (modelo MoE, sin desglose publicado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat4_b (expertos MoE), bfloat8_b (proyecciones de atención), BF16 (codificador de audio, embeddings, routers, normas, LM head) |
-| Idiomas soportados | no disponible en la model card; la evaluación publicada incluye divisiones bilingües inglés/coreano |
+| Tipos de cuantizacion | BFP4 (`bfloat4_b`) en expertos MoE; BFP8 (`bfloat8_b`) en proyecciones de atención; BF16 en encoder de audio, embeddings, routers, normas y LM head |
+| Idiomas soportados | no disponible (la evaluacion del checkpoint base incluye splits en ingles y coreano) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors empaquetados en tiles ("bfp4-packed/"), formato nativo Tensix; requiere unpack a BF16 con tensix-bfp-gptq |
+| Formato de pesos | safetensors empaquetados en tiles Tenstorrent (`bfp4-packed/`, 19,86 GB); convertible a BF16 mediante `tensix-bfp-gptq` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base dots.scribe se construye sobre la arquitectura Qwen3-Omni MoE Thinker, un transformer con mezcla de expertos orientado a la detección y transcripción de habla solapada. En este repositorio de Xylolabs los expertos de las 48 capas "thinker" se cuantizan a bfloat4_b, las proyecciones de atención a bfloat8_b, y el codificador de audio de 32 capas junto con embeddings, routers, normas y LM head se mantienen en BF16. La torre de visión queda excluida del paquete.
+El modelo sigue la arquitectura MoE Thinker de Qwen3-Omni aplicada a ASR y diarización. El componente de audio es un encoder de 32 capas que alimenta a un thinker MoE de 48 capas; en esta variante cuantizada, los expertos del thinker usan BFP4 y las proyecciones de atención BFP8, mientras que el resto de componentes críticos para la estabilidad numérica permanecen en BF16. Los pesos se empaquetan en tiles específicos para los núcleos Tensix de Tenstorrent (Blackhole y Wormhole), lo que permite cargarlos directamente en ese hardware o desempaquetarlos a BF16 con la herramienta `tensix-bfp-gptq`.
 
-No se detallan en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset ni si hubo RLHF/DPO). La innovación técnica destacable de este repositorio es la cuantización de precisión mixta orientada a los bloques Tenstorrent Tensix mediante el toolkit tensix-bfp-gptq, con verificación de integridad y desempaquetado reproducible. La evaluación publicada por el autor mide la degradación respecto al checkpoint BF16 del thinker: WikiText-2 KL de 0,017229, chat KL de 0,014337, held-out KL de 0,014874, KL media de 0,015480 y top-1 de 94,06%, todo medido en NVIDIA H200 con PyTorch.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO en el modelo base. La cuantización comunitaria de Xylolabs se ha validado en NVIDIA H200 (PyTorch) comparando contra el checkpoint BF16 del thinker en WikiText-2, chat, texto reservado y splits bilingües inglés/coreano, con un KL medio de 0,015480 y un top-1 del 94,06%. No hay innovaciones técnicas adicionales documentadas en la información disponible.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) de múltiples hablantes, con detección explícita de habla solapada.
-- Diarización de hablantes e identificación de intervenciones concurrentes, sin diarizador externo.
-- Salida estructurada en formatos JSON, RTTM, SRT y VTT.
-- Evaluación y detección de solapamiento sostenido con alta recall (91,90% SOR@0.6s en CHiME-8 NOTSOFAR-1 ciego).
-- Procesamiento de audio sin ventanas deslizantes ni segmentadores externos en el flujo evaluado.
-- Soporte bilingüe en las evaluaciones publicadas (inglés y coreano); el conjunto completo de idiomas no está declarado.
-- Capacidad de ejecución sobre hardware Tensix (Blackhole/Wormhole) tras el empaquetado bfp4/bfp8.
+- Reconocimiento automático de voz (ASR) con detección explícita de habla solapada.
+- Diarización de hablantes de extremo a extremo, sin diarizador externo ni ventanas deslizantes.
+- Transcripción concurrente de múltiples hablantes en conversaciones tipo "cocktail party".
+- Salida en formatos JSON, RTTM, SRT y VTT.
+- Procesamiento de audio de reuniones y sesiones multihablante.
+- Capacidad multilingüe: no documentada en la model card de la variante cuantizada; los splits de evaluación del modelo base incluyen inglés y coreano.
+- Tool calling, agentes y razonamiento multi-paso: no documentadas para esta variante.
 
 ## Casos de uso
 
-- Transcripción de reuniones y actas: el modelo cubre conversaciones multi-hablante con solapamiento y produce salidas RTTM, SRT o VTT directamente, lo que permite generar subtítulos y transcripciones de sesiones de trabajo sin diarizador adicional.
-- Análisis forense de audio en entornos de hardware Tensix: la cuantización bfp4/bfp8 permite desplegar inferencia de ASR en placas Blackhole o Wormhole sin depender de GPUs NVIDIA, útil en despliegues edge o soberanos.
-- Subtitulado automático con identificación de hablante: combina la transcripción y la diarización en una sola pasada, generando archivos VTT con etiquetas de hablante para vídeos de reuniones o podcasts.
-- Atención al cliente en call centers: la detección de solapamiento es relevante cuando los clientes interrumpen al agente, escenario habitual en llamadas reales que los ASR convencionales degradan por descarte de habla concurrente.
-- Investigación en benchmarks de solapamiento: el formato empaquetado y las métricas KL publicadas permiten reproducir evaluaciones de cuantización bfp4/bfp8 y contrastar con el checkpoint BF16 de referencia.
-- Procesado por lotes de grabaciones ambientales en entorno Tensix: un empaquetado de 19,86 GB facilita el despliegue en nodos con memoria limitada frente a un BF16 completo.
+- Transcripción de reuniones multihablante: el modelo detecta y transcribe hablantes que se solapan, algo habitual en reuniones presenciales y videollamadas, sin necesidad de segmentar previamente el audio ni de ejecutar un diarizador separado.
+- Generación de subtítulos con identificación de hablante: la salida nativa en SRT y VTT permite integrar el modelo en pipelines de subtitulado que requieran etiquetar quién habla en cada intervención.
+- Análisis forense o periodístico de grabaciones con conversaciones cruzadas: la métrica de recall de solapamiento sostenido (91,90% en CHiME-8 NOTSOFAR-1) lo hace adecuado para recuperar intervenciones que otros sistemas descartan.
+- Actas automáticas de sesiones clínicas o legales: la salida RTTM y JSON facilita el almacenamiento estructurado de turnos de palabra y marcas temporales para revisión posterior.
+- Investigación en separación y diarización de voz: el modelo sirve como referencia de extremo a extremo para comparar métricas DER y de recall de solapamiento en benchmarks como CHiME-8 NOTSOFAR-1.
+- Despliegue en hardware Tenstorrent: la variante Tensix permite ejecutar el modelo en aceleradores Wormhole o Blackhole con pesos ya empaquetados, útil en entornos de borde o centros de datos con esa plataforma.
+- Evaluación y reproducción de cuantizaciones BFP4/BFP8: el repositorio incluye scripts de verificación y desempaquetado a BF16, lo que permite auditar la fidelidad de la cuantización antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card del paquete cuantizado (medición en NVIDIA H200, PyTorch, frente al checkpoint BF16 del thinker):
-
-| Carpeta | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Kl media | Top-1 |
-|---|---:|---:|---:|---:|---:|---:|
-| Xylolabs `bfp4-packed/` | 19,86 GB | 0,017229 | 0,014337 | 0,014874 | 0,015480 | 94,06% |
-
-Datos publicados del modelo base dots.scribe en CHiME-8 NOTSOFAR-1 (canal único ciego, 160 sesiones):
+Resultados del modelo base `dots-studio/dots.scribe` en el benchmark blind single-channel CHiME-8 NOTSOFAR-1 (160 sesiones):
 
 | Metrica | Valor |
-|---|---:|
-| SOR@0.6s (recall de solapamiento sostenido) | 91,90% |
-| DER@0.25s | 5,43% |
-| tcp@5s | 23,25% |
+|---|---|
+| Recall de solapamiento sostenido (`SOR@0.6s`) | 91,90% |
+| `DER@0.25s` | 5,43% |
+| `tcp@5s` | 23,25% |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que el modelo es de ASR y diarización, no de razonamiento general.
+Fidelidad de la cuantización BFP4 frente al checkpoint BF16 del thinker, medida en NVIDIA H200 (PyTorch):
+
+| Carpeta | Tamano | WikiText-2 KL | Chat KL | Held-out KL | Mean KL | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| Xylolabs BFP4 `bfp4-packed/` | 19,86 GB | 0,017229 | 0,014337 | 0,014874 | 0,015480 | 94,06% |
+
+No se han publicado resultados de benchmarks comparativos con otros modelos ASR en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el paquete empaquetado ocupa 19,86 GB; tras unpack a BF16 el peso es mayor, no disponible con precisión en la información proporcionada.
-- GPU recomendadas para evaluación: la model card cita NVIDIA H200 (PyTorch) como plataforma de medición; no se especifican requisitos mínimos para otros aceleradores.
-- Inferencia sobre Tensix: el formato está pensado para ejecutarse en hardware Tenstorrent Tensix (Blackhole, Wormhole), no en GPU consumer estándar sin despaquetado previo.
-- Cabe en GPU consumer: no disponible (no se especifica).
-- Opciones de despliegue: toolkit tensix-bfp-gptq (comandos `verify` y `unpack`), entorno Python 3.10–3.14 y vLLM v0.32.0 citados en el modelo base.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el paquete cuantizado ocupa 19,86 GB en disco y el modelo base en BF16 es sensiblemente mayor.
+- GPU recomendadas: no documentadas para esta variante; la validación de fidelidad se realizó en NVIDIA H200.
+- Hardware objetivo: aceleradores Tenstorrent Tensix (Blackhole y Wormhole), para los que están empaquetados los pesos.
+- Cabe en GPU de consumo: no disponible; el tamaño de 19,86 GB en BFP4 sugiere que no cabe en GPUs consumer de 16 GB o menos, pero no hay datos confirmados.
+- Opciones de despliegue: el modelo base soporta vLLM v0.32.0; esta variante se carga con `tensix-bfp-gptq` (verificación y desempaquetado a BF16) y la librería `transformers`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/dots.scribe-Tenstorrent-Tensix | no disponible | no disponible | Top-1 94,06% frente a BF16 (KL media 0,015480); 91,90% SOR@0.6s | Apache-2.0 | Hugging Face (19,86 GB) |
-| dots-studio/dots.scribe (BF16) | no disponible | no disponible | Referencia BF16; mismas métricas CHiME-8: 91,90% SOR@0.6s, 5,43% DER@0.25s | Apache-2.0 | Hugging Face |
-| dots-studio/dots.scribe-fp8 | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| dots.scribe (BF16) | no disponible | no disponible | 91,90% SOR@0.6s, 5,43% DER@0.25s en CHiME-8 NOTSOFAR-1 | Apache-2.0 | Hugging Face |
+| dots.scribe-fp8 | no disponible | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| dots.scribe-Tenstorrent-Tensix (BFP4) | no disponible | no disponible | KL medio 0,015480; top-1 94,06% frente a BF16 | Apache-2.0 | Hugging Face |
 
-No se han identificado en la información disponible otros modelos comparables de ASR multi-hablante con empaquetado específico para Tensix.
+No se dispone de datos de otros modelos ASR comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete cuantizado introduce pérdida frente al BF16 de referencia (KL media 0,015480), por lo que escenarios sensibles a transcripción exacta deberían validarse contra el modelo base.
-- Requiere unpack a BF16 o carga mediante el toolkit tensix-bfp-gptq; no es un formato de uso directo en transformers sin ese paso previo.
-- La torre de visión está omitida, por lo que no hay capacidades de vídeo o imagen en este paquete.
-- El conjunto de idiomas soportados no está declarado; las evaluaciones bilingües publicadas se limitan a inglés y coreano.
-- La longitud de contexto no está publicada, por lo que no se puede garantizar el manejo de audios largos sin segmentación.
-- Proyecto comunitario independiente de Xylolabs, no respaldado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- La licencia Apache-2.0 permite uso comercial, pero deben revisarse NOTICE y MANIFEST para trazar la revisión de origen y las modificaciones.
-- Riesgo de alucinación en ASR: como todo sistema de transcripción, puede generar texto plausible en tramos de audio degradado o con música; no se documentan tasas específicas de alucinación.
+- Los sesgos conocidos del modelo no están documentados.
+- Riesgo de alucinación en transcripciones: no cuantificado en la información disponible.
+- La variante cuantizada omite la torre de visión del modelo base, por lo que no soporta entradas visuales.
+- Los idiomas soportados no están documentados en la model card de esta variante; la evaluación del modelo base se limita a inglés y coreano.
+- La cuantización BFP4 introduce una degradación medible frente a BF16 (KL medio de 0,015480 y top-1 del 94,06%), que puede ser relevante en dominios sensibles.
+- Los pesos están empaquetados para hardware Tenstorrent; para usar en GPU es necesario desempaquetar a BF16 con `tensix-bfp-gptq`.
+- Es un proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- La licencia Apache-2.0 permite uso comercial, pero deben respetarse las notas de `NOTICE` sobre la revisión fuente y las modificaciones.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/dots.scribe-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/dots.scribe-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/dots-studio/dots.scribe
-- Modelo base (revisión concreta): https://huggingface.co/dots-studio/dots.scribe/tree/385cc4980b994879b5659d1df2ed4995fb28ef77
+- Modelo base (revisión): https://huggingface.co/dots-studio/dots.scribe/tree/385cc4980b994879b5659d1df2ed4995fb28ef77
+- Variante FP8: https://huggingface.co/dots-studio/dots.scribe-fp8
 - Colección dots.scribe: https://huggingface.co/collections/dots-studio/dotsscribe
-- Checkpoint FP8: https://huggingface.co/dots-studio/dots.scribe-fp8
-- Toolkit tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guía Model Zoo: https://modelzoo.xylolabs.com/m/dots.scribe-tenstorrent-tensix/
 - Repositorio dots.scribe: https://github.com/studio-dots-ai/dots.scribe
 - Documentación de uso: https://github.com/studio-dots-ai/dots.scribe/blob/main/docs/USAGE.md
-- BENCHMARKS.md: https://github.com/XylolabsInc/tensix-bfp-gptq (referenciado en la model card; ruta exacta no disponible)
-- Página de dots studio: https://studio.dots.ai/
-- Informe técnico y página de demo: próximamente, según la model card (sin URL disponible)
+- Sitio de dots studio: https://studio.dots.ai/
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/dots.scribe-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- MANIFEST: https://huggingface.co/Xylolabs/dots.scribe-Tenstorrent-Tensix/blob/main/MANIFEST

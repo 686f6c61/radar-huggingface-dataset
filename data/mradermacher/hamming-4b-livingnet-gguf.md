@@ -2,63 +2,87 @@
 
 ## Resumen
 
-Repositorio de cuantizaciones GGUF del modelo Hamming-4B-LivingNet, publicadas por el usuario mradermacher a partir del modelo original de iBimo-o/Hamming-4B-LivingNet. El nombre sugiere un modelo de 4.000 millones de parámetros (4B), pero el recuento de parámetros no está verificado y el tamaño del repo (1,3 GB) corresponde a la suma de todas las cuantizaciones estáticas ofrecidas, no a un único archivo. La ficha del autor original no está disponible en la información proporcionada, por lo que la mayoría de especificaciones son desconocidas.
+Hamming-4B-LivingNet es un modelo multimodal de visión-lenguaje de 4.022 millones de parámetros (aproximadamente 4B) desarrollado por iBimo-o y distribuido en formato GGUF por mradermacher. La etiqueta qwen3-vl y la arquitectura de los archivos sugieren que se trata de un ajuste fino o derivado de la familia Qwen3-VL, orientado a casos de uso específicos: aprendizaje continuo (continual learning), memoria persistente ("living memory"), function calling y IA constitucional.
 
-Este repositorio es un artefacto de conversión a GGUF, no un modelo entrenado de forma independiente. Su relevancia radica en que permite ejecutar el modelo original con herramientas basadas en GGUF (llama.cpp, Ollama, LM Studio, etc.), que son el estándar de facto para inferencia local en GPU de consumo y CPU. Sin embargo, la ausencia de datos sobre arquitectura, entrenamiento, licencia e idiomas limita seriamente la evaluación técnica.
+El modelo resuelve el problema de disponer de un modelo de visión-lenguaje de tamaño compacto, cuantizable y ejecutable en hardware de consumo, con capacidades de agente (tool calling) y mecanismos de memoria continua. Su relevancia actual radica en que, a finales de 2026, la demanda de modelos multimodales pequeños con function calling para despliegues locales y agentes autónomos es alta, y esta variante GGUF ofrece una vía directa de uso con llama.cpp o Ollama sin necesidad de infraestructura de servidor.
+
+El repositorio GGUF, publicado el 25 de diciembre de 2026, incluye cuantizaciones estáticas desde Q2_K (1,8 GB) hasta f16 (8,2 GB), además de los archivos mmproj para el componente visual. La licencia es Apache 2.0 y el idioma declarado es inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre indica 4B, sin verificar) |
-| Parametros activos | no disponible (no se ha confirmado que sea MoE) |
+| Arquitectura | Vision-language multimodal basada en la familia Qwen3-VL (etiqueta qwen3-vl en la model card; arquitectura exacta no disponible) |
+| Parametros totales | 4.022.468.096 (aproximadamente 4B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q4_K_S, Q2_K, Q8_0, Q6_K, Q3_K_M, Q3_K_S, Q3_K_L, Q4_K_M, Q5_K_S, Q5_K_M, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas generadas por el autor del repo) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Idiomas soportados | ingles (declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base original) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo en el contenido proporcionado: no se detalla si emplea transformer denso, mezcla de expertos (MoE), SSM o una arquitectura híbrida. El nombre "LivingNet" no corresponde a un componente arquitectónico estándar conocido en la literatura abierta.
+La model card etiqueta el modelo como vision-language y multimodal, e incluye la etiqueta qwen3-vl, lo que indica que la arquitectura subyacente deriva de Qwen3-VL: un transformer multimodal con codificador visual y componente de lenguaje. Los archivos mmproj (multi-modal supplement) confirman la presencia de un proyector visual cuantizado aparte del modelo de lenguaje, típico de los despliegues GGUF de modelos visión-lenguaje.
 
-Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del corpus, el uso de técnicas de alineación como RLHF o DPO, ni innovaciones técnicas específicas. El único dato técnico de entrenamiento ausente que sí aparece en la cabecera del README es que la conversión se realizó con `convert_type: hf` y `quantize_version: 2`, lo que indica que los pesos originales estaban en formato Hugging Face (safetensors probable) antes de la conversión a GGUF. No hubo omisión de proyecciones multimodales (`skip_mmproj` vacío), aunque esto no confirma que exista capacidad de visión.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Las etiquetas continual-learning, living-memory, function-calling y constitutional-ai sugieren que el ajuste fino se orientó a dotar al modelo de mecanismos de memoria persistente entre interacciones, capacidad de invocar funciones y alineamiento mediante principios constitucionales, pero no se detalla la metodología en la información disponible.
 
 ## Capacidades
 
-No se han documentado capacidades concretas en la información disponible. No consta soporte de generación de texto, razonamiento, código, matemáticas, visión, tool calling, función de agente ni multilingüismo. Tampoco se menciona un modo de razonamiento o etiquetas think.
+- Generación de texto y razonamiento en inglés.
+- Comprensión de imágenes y texto (visión-lenguaje): el modelo acepta entradas visuales mediante el proyector mmproj.
+- Function calling y tool calling: etiqueta function-calling declarada.
+- Capacidades de agente y razonamiento multi-paso, según la orientación del ajuste.
+- Memoria continua ("living memory") y aprendizaje continuo: etiquetas continual-learning y living-memory.
+- Alineamiento constitucional (constitutional-ai): etiqueta declarada, sin detalles de implementación.
+- Soporte conversacional (tag conversational).
+- Compatibilidad con endpoints (tag endpoints_compatible).
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos con rigor, porque se desconocen el dominio de entrenamiento, los idiomas, la licencia y las capacidades del modelo. Los usos habituales de un peso GGUF de ~4B (inferencia local en portátil, prototipos con Ollama, despliegue en CPU en entornos sin GPU) son aplicables a priori, pero no hay evidencia en la información disponible de que este modelo sea adecuado para tareas específicas como atención al cliente, generación de código en producción, summarización o agentes. Para obtener esa evidencia sería necesario consultar la model card de iBimo-o/Hamming-4B-LivingNet, que no está incluida en los datos facilitados.
+- Agentes locales de visión-lenguaje: el modelo puede ejecutarse en formato GGUF con llama.cpp u Ollama y procesar imágenes junto con instrucciones de texto, adecuado para asistentes de escritorio que analizan capturas de pantalla o documentos escaneados sin enviar datos a la nube.
+- Automatización con function calling: la etiqueta function-calling indica soporte para invocar herramientas; puede integrarse en pipelines de agentes que consultan APIs externas, bases de datos o servicios de calendario.
+- Asistentes con memoria persistente: las etiquetas living-memory y continual-learning sugieren que el modelo está diseñado para mantener contexto entre sesiones, útil en asistentes personales que recuerdan preferencias del usuario.
+- Análisis de documentos e imágenes en inglés corporativo: con 4B parámetros y cuantización Q4_K_M (2,6 GB), puede desplegarse en portátiles con GPU de 6-8 GB para extraer información de facturas, formularios o capturas.
+- Chatbots de atención al cliente en inglés: la capacidad conversacional y el tamaño compacto permiten servir múltiples instancias en una sola GPU consumer, reduciendo costes de inferencia frente a modelos de mayor tamaño.
+- Prototipado de agentes con alineamiento constitucional: la etiqueta constitutional-ai permite experimentar con políticas de comportamiento restringidas por principios explícitos en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; con un tamaño de repo de 1,3 GB para todas las cuantizaciones combinadas, es plausible que los archivos individuales Q4_K_M ocupen del orden de varios cientos de MB, pero no se puede inferir de forma fiable sin los tamaños de los archivos.
-- GPU recomendadas: no disponible.
-- ¿Cabe en GPU de consumo?: probablemente sí si el modelo es realmente de 4B en Q4, pero no verificado.
-- Opciones de despliegue: cualquier runtime con soporte GGUF (llama.cpp, Ollama, LM Studio, KoboldCpp, text-generation-webui). vLLM y TGI no son compatibles de forma nativa con GGUF en todas sus versiones actuales.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: entre 1,8 GB (Q2_K) y 8,2 GB (f16) para el modelo de lenguaje, más 0,6-0,9 GB adicionales para el proyector visual mmproj. En Q4_K_M, la combinación ocupa aproximadamente 3,2-3,5 GB.
+- GPU recomendadas: el modelo cabe en GPU de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070/4080/4090 y cualquier GPU con 8 GB o más para cuantizaciones Q4-Q6. Para f16 se recomienda al menos 12 GB. GPUs de centro de datos (A100, H100) son sobredimensionadas para este tamaño, salvo para alto throughput en batching.
+- Cabe en GPU consumer: sí, desde cuantizaciones Q2_K/Q3_K en GPUs de 4-6 GB hasta Q8_0/f16 en GPUs de 10-12 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (LM Studio, kobold.cpp, text-generation-webui). El modelo base en safetensors puede servirse con vLLM o TGI si se dispone del formato original.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No hay información suficiente para identificar modelos comparables de la misma categoría porque se desconocen arquitectura, parámetros reales y rendimiento. Se indica "no disponible".
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Hamming-4B-LivingNet | ~4B | no disponible | Apache 2.0 | GGUF (mradermacher) y safetensors (iBimo-o) | Multimodal, function calling, memoria continua |
+| Qwen3-VL (familia base) | variable | no disponible | Apache 2.0 (según familia Qwen) | safetensors y GGUF | Arquitectura de referencia; Hamming deriva de ella según la etiqueta qwen3-vl |
+| Alternativas de 4B visión-lenguaje | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El recuento de parámetros está explícitamente marcado como no verificado en metadatos de Hugging Face; el nombre "Hamming-4B" no debe tomarse como una medida fiable del tamaño.
-- Licencia no disponible: no se puede garantizar el uso comercial ni la redistribución sin consultar el modelo original.
-- No se dispone de información sobre sesgos, tasa de alucinación, context length, idiomas soportados ni capacidades de seguridad.
-- Al ser una cuantización de terceros (mradermacher), existe riesgo de degradación de calidad respecto al modelo original, especialmente en Q2_K y Q3_K_S, que son cuantizaciones muy agresivas.
-- El repositorio no muestra descargas ni likes, lo que sugiere que no ha sido validado por la comunidad.
-- No se debe asumir capacidad multimodal: no hay campo `mmproj` ni referencias a visión en la model card.
+- Sesgos conocidos: no disponibles; el modelo está ajustado principalmente en inglés, lo que puede degradar el rendimiento en otros idiomas.
+- Riesgo de alucinación: inherente a modelos de 4B parámetros; las cuantizaciones Q2_K y Q3_K pueden incrementar errores en tareas de razonamiento y visión.
+- Limitaciones de contexto o idioma: solo inglés declarado; la longitud de contexto no está publicada, por lo que no se debe asumir una ventana amplia sin verificar.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base (iBimo-o/Hamming-4B-LivingNet) y de la familia Qwen3-VL por si hay condiciones adicionales.
+- Caveats para producción: las cuantizaciones estáticas no incluyen versiones weighted/imatrix (según la model card), lo que puede afectar la calidad respecto a cuantizaciones dinámicas; el componente visual requiere cargar el archivo mmproj junto al modelo; no hay benchmarks publicados que validen el rendimiento en tareas concretas.
+- El repositorio ocupa 37,7 GB por incluir todas las cuantizaciones; descargar solo el archivo necesario.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Hamming-4B-LivingNet-GGUF
-- Modelo original: https://huggingface.co/iBimo-o/Hamming-4B-LivingNet
+- Modelo base: https://huggingface.co/iBimo-o/Hamming-4B-LivingNet
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Hamming-4B-LivingNet-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Página de solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

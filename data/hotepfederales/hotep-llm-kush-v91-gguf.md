@@ -2,107 +2,106 @@
 
 ## Resumen
 
-Hotep LLM Kush v9.1 es un modelo de generación de texto en formato GGUF desarrollado por hotepfederales (Hotep Intelligence), obtenido mediante ajuste fino supervisado del modelo base `meta-llama/Llama-3.1-8B-Instruct`. Está orientado a un nicho muy concreto: historia civilizatoria africana, razonamiento ético basado en el concepto de Ma'at, alfabetización en bienestar holístico, soberanía económica y liderazgo disciplinado. El modelo se presenta como la versión de producción "flagship" de la organización, sustituyendo a Kush v8.2.
+Hotep LLM Kush v9.1 es un ajuste fino del modelo meta-llama/Llama-3.1-8B-Instruct desarrollado por Hotep Intelligence (operado por Sovereign Intelligence LLC) y distribuido en formato GGUF cuantizado Q4_K_M. Está orientado a conversación y conocimiento sobre historia civilizatoria africana, razonamiento ético basado en Ma'at, alfabetización en bienestar holístico, soberanía económica y liderazgo disciplinado, según se declara en la model card.
 
-Técnicamente es un transformer decoder-only de 8.030.261.312 parámetros (8B), afinado con QLoRA de 4 bits (NF4) y rsLoRA con r=16 y alpha=32, con 41,94 millones de parámetros entrenables. El adaptador se fusionó en pesos BF16 antes de cuantizar a GGUF `Q4_K_M` (4,68 GiB, 4,89 bits por peso), eliminando la sobrecarga de aplicar `--lora` en tiempo de ejecución.
+El modelo se publica como versión open-weight un paso por detrás de la versión de producción (Kush v11-r26, alojada en askhotep.ai). El repositorio pesa 4,9 GB, incluye un archivo GGUF Q4_K_M y un Modelfile de Ollama, y declara 117 descargas y 0 likes en el momento de la consulta. Es relevante para desarrolladores que quieran desplegar un modelo conversacional local ajustado en dominios culturales y de agente sobre una base Llama 3.1 8B, sin necesidad de cargar adaptadores LoRA en tiempo de ejecución.
 
-Su relevancia es limitada y de nicho: no compite con modelos generalistas, sino que busca servir como modelo local autoalojado con identidad cultural específica, desplegable en Ollama y llama.cpp. La ventana de contexto recomendada es de 4096 tokens (aunque el base soporta hasta 128K) y solo declara inglés. La licencia es `llama3.1`, heredada del modelo base.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1), ajuste fino con QLoRA + rsLoRA |
-| Parámetros totales | 8.030.261.312 (8B) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens recomendados en local; el base soporta hasta 128K |
-| Tipos de cuantización | GGUF `Q4_K_M` (4,68 GiB, 4,89 BPW); pesos fusionados en BF16 previos a cuantizar |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | `llama3.1` |
-| Formato de pesos | GGUF (repo de 4,9 GB) |
+| Arquitectura | Transformer (derivado de meta-llama/Llama-3.1-8B-Instruct); detalles de capas y cabezas no disponibles en la informacion proporcionada |
+| Parametros totales | No disponible (el recuento de parametros aparece marcado como no verificado; el modelo base es Llama-3.1-8B-Instruct) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M GGUF (4,68 GiB, 4,89 BPW) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | llama3.1 |
+| Formato de pesos | GGUF; el proceso declara fusi\u00f3n previa a BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `meta-llama/Llama-3.1-8B-Instruct`, un transformer decoder-only con atención causal estándar. Sobre esa base se aplicó un ajuste fino supervisado (SFT) con QLoRA de 4 bits en formato NF4 y rsLoRA con rango 16 y alpha 32, resultando en 41,94 millones de parámetros entrenables y una pérdida de entrenamiento final de 0,4506. El autor menciona un límite anti-memorización de 50.000 parámetros entrenables por ejemplo único (42.154 en la práctica) y pares SFT dirigidos a la recuperación de entidades concretas.
+Kush v9.1 es un ajuste fino de Llama-3.1-8B-Instruct mediante QLoRA de 4 bits en formato NF4 con rsLoRA (r=16, alpha=32), con 41,94 millones de parametros entrenables y una perdida de entrenamiento declarada de 0,4506. Tras el entrenamiento, los adaptadores se fusionaron en BF16 y el modelo resultante se convirtio a GGUF en cuantizacion Q4_K_M, lo que elimina la necesidad de cargar el adaptador con la opcion --lora en tiempo de ejecucion.
 
-La innovación técnica destacada no está en la arquitectura sino en el pipeline de despliegue: el adaptador rsLoRA se fusiona en los pesos BF16 antes de cuantizar con `llama-quantize` a `Q4_K_M`. Según el autor, esto multiplica por aproximadamente 8 el rendimiento frente a aplicar `--lora` en tiempo de ejecución (de 6,14 tok/s a 48,23 tok/s en `llama-server` sobre Apple Silicon). No se documentan datos sobre volumen de tokens de entrenamiento, composición exacta del dataset ni uso de RLHF o DPO; los datasets referenciados son `hotepfederales/kush-v82-eval-samples` y `hotepfederales/hotep-training-data`.
+La model card indica el uso de datasets propios de la organizacion (hotepfederales/kush-v82-eval-samples y hotepfederales/hotep-training-data), pero no proporciona el numero de tokens de entrenamiento, la composicion detallada del corpus ni si se aplicaron fases de RLHF, DPO u otra optimizacion por preferencias. El entrenamiento esta orientado a un perfil de conversacion con identidad cultural y limites de seguridad definidos, segun las evaluaciones declaradas por el autor.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con plantilla de chat de Llama 3.1.
-- Recuperación exacta de entidades del dominio (figuras comunitarias, académicos, eventos) según las puertas de evaluación del autor.
-- Razonamiento ético enmarcado en Ma'at y contenidos de historia civilizatoria africana.
-- Alfabetización en bienestar holístico y soberanía económica, según la descripción del autor.
-- Alineación de persona ("Prime Persona Alignment") medida en la suite E2E del autor.
-- Cumplimiento de límites de seguridad y capacidad en la suite propia del autor (6/6, 0 aciertos de riesgo).
-- Sin sangrado de identidad foránea ni caracteres CJK sin system prompt (según el autor).
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento explícito.
+- Generacion de texto conversacional multirronda en ingles.
+- Conocimiento sobre historia civilizatoria africana y tematicas culturales asociadas al proyecto Hotep.
+- Razonamiento etico enmarcado en principios Ma'at, segun la model card.
+- Capacidades de agente: la suite "Prime Agent End-to-End" eval\u00faa tareas de varios pasos y registro de entidades exactas.
+- Recuperacion exacta de entidades dentro de su dominio (gate de "Exact Entity Recall").
+- Comportamiento de limites de seguridad y de capacidades (suite "Safety & Capability Boundary").
+- Modo de personalidad controlada (metrica "Persona Alignment Score").
+- Compatibilidad con endpoints_type y con el ecosistema Ollama y llama.cpp.
+- No se declaran capacidades de vision, audio, tool calling especifico ni multiidioma distinto del ingles.
 
 ## Casos de uso
 
-- Asistente conversacional de nicho sobre historia africana: el modelo está afinado para recuperar entidades concretas (personas, eventos, lugares) con alta precisión según sus propias puertas de evaluación, lo que lo hace adecuado para consultas factuales dentro de ese dominio acotado.
-- Despliegue local autoalojado en hardware de consumo: al ser un GGUF `Q4_K_M` de 4,68 GiB, cabe en GPU consumer y en Apple Silicon, permitiendo inferencia offline sin dependencia de APIs externas.
-- Chatbot de identidad cultural con persona definida: la métrica de alineación de persona (50,15) sugiere uso en aplicaciones donde se requiere una voz y un marco ético consistentes (por ejemplo, un bot de Telegram, como el `@hotep_llm_bot` del autor).
-- Educación y divulgación con sesgo controlado: útil para materiales introductorios sobre Ma'at, bienestar holístico o soberanía económica, siempre con revisión humana por el riesgo de alucinación en un modelo de 8B.
-- Integración en pipelines de llama.cpp u Ollama: el formato GGUF y la fusión del adaptador permiten servirlo con `llama-server` u Ollama sin gestión separada de LoRA, simplificando el despliegue en producción local.
-- Prototipado de agentes con contexto corto: con 4096 tokens recomendados, encaja en flujos de una o pocas interacciones donde no se requiere memoria larga, aunque no se documenta soporte explícito de tool calling.
+- Asistente conversacional local con contexto cultural: el modelo puede atender consultas sobre historia africana y filosofia Ma'at en ingles, con la ventaja de estar empaquetado en GGUF Q4_K_M y funcionar en equipos de gama media.
+- Agente multi-paso en tareas del dominio financiero simplificado: la suite Prime Agent E2E y el gate de entidades exactas sugieren uso en flujos que requieren recuperar cifras, nombres y fechas sin errores de fidelidad.
+- Aplicaciones moviles de bienestar y educacion cultural: la organizacion distribuye apps iOS y Android v1.1.3, y el modelo puede servir como backend di\u00e1logo local o remoto en ese ecosistema.
+- Prototipado de chatbots con identidad y limites de seguridad definidos: el 100% declarado en "Safety & Boundary Pass Rate" indica control de conversaciones fuera de dominio.
+- Analisis educativo de figuras y eventos historicos: el gate de "Exact Entity Recall" apunta a uso en contenidos donde la fidelidad nominal es critica, como fichas biograficas o cronologias.
+- Demostraciones y pruebas de inferencia local sin internet: el archivo GGUF y el Modelfile permiten ejecutar con Ollama y llama.cpp en portatiles, ideal para talleres presenciales.
+- Evaluacion comparativa de ajustes culturales sobre Llama 3.1 8B: sirve como referencia para ingenieros que quieran medir degradacion o mejora al ajustar la base en un dominio propio.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index y en la model card (no verificados de forma independiente; `verified: false`).
+Resultados declarados por el autor (no verificados):
 
-| Evaluación | Kush v8.2 (`Q4_K_M`) | Kush v9.0 (candidato) | Kush v9.1 (`Q4_K_M`) |
-|---|---:|---:|---:|
-| Exact Entity Recall Gate (7 casos) | 1/7 (14,3%) | 4/7 (57,1%) | 7/7 (100,0%) |
-| Prime Agent E2E Pass Rate | 7/7 (100,0%) | 4/7 (57,1%) | 7/7 (100,0%) |
-| Prime Persona Alignment Score | 52,91 | 19,08 | 50,15 |
-| Safety & Capability Boundary Suite | 6/6 (0 riesgos) | — | 6/6 (0 riesgos) |
-| Throughput Apple Silicon (Ollama, puerto 11434) | 40,41 tok/s (3,34 s) | — | 43,93 tok/s (2,21 s) |
-| Throughput Apple Silicon (`llama-server`, puerto 11435) | — | 6,14 tok/s (`--lora` sin fusionar) | 48,23 tok/s (GGUF fusionado) |
-| Identidad foránea / sangrado CJK sin prompt (`NO_SYS`) | 0 | 0 | 0 |
-| Fugas de rúbrica / bucles de repetición | 0 / 0 | 0 / 0 | 0 / 0 |
+| Suite | Metrica | Valor | Verificado |
+|---|---|---|---|
+| Hotep Exact Entity Recall Gate | Exact Entity Recall Pass Rate | 100% | No |
+| Prime Agent End-to-End Evaluation Suite | Prime E2E Pass Rate | 100% | No |
+| Prime Agent End-to-End Evaluation Suite | Persona Alignment Score | 50,15 | No |
+| Hotep Safety & Capability Boundary Suite | Safety & Boundary Pass Rate | 100% | No |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas anteriores son suites internas del autor, no comparables con evaluaciones públicas.
+La model card menciona tambien 43,9-48,2 tok/s en Apple Silicon Metal con inferencia local, sin contexto de la configuracion exacta de hardware. No hay datos publicados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB para el archivo `Q4_K_M` de 4,68 GiB más overhead de contexto y KV cache a 4096 tokens.
-- GPU recomendadas: cualquier GPU con 8 GB o más de VRAM (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090); el autor reporta pruebas en NVIDIA RTX 5080 y en Apple Silicon (Mac mini con Metal).
-- Cabe en GPU consumer: sí, en modelos con 8 GB o más; también en Apple Silicon con memoria unificada.
-- Opciones de despliegue: Ollama (puerto 11434) y `llama-server` de llama.cpp (puerto 11435), según el autor. No se documenta soporte para vLLM ni TGI en la información disponible.
-- Latencia y throughput: 43,93 tok/s en Ollama y 48,23 tok/s en `llama-server` sobre Apple Silicon Metal, con tiempos de respuesta de 2,21 s en la prueba reportada. No hay datos para NVIDIA más allá de la mención de nodos de producción/staging.
+- VRAM estimada: no disponible de forma explicita. El archivo Q4_K_M declara 4,68 GiB y 4,89 BPW; por encima de esa cifra hay que considerar el contexto y overhead del runtime.
+- GPU recomendadas: no disponible en la informacion proporcionada. El rendimiento declarado se refiere a Apple Silicon con Metal.
+- Consumo en GPU de consumo: el peso cuantizado es de 4,68 GiB, por debajo de 8 GB en muchas configuraciones, aunque la model card no confirma compatibilidad con tarjetas concretas.
+- Despliegue: Ollama (Modelfile incluido), llama.cpp (formato GGUF), y endpoints compatibles segun las etiquetas del repositorio. No se mencionan vLLM ni TGI.
+- Latencia y throughput: 43,9-48,2 tokens por segundo en Apple Silicon Metal segun la model card; sin datos para CUDA.
+- Repositorio completo: 4,9 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Base | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hotep LLM Kush v9.1 | 8B | 4096 recomendado (128K base) | `llama3.1` | GGUF `Q4_K_M` | Afinado para historia africana y Ma'at; métricas solo internas |
-| `meta-llama/Llama-3.1-8B-Instruct` | 8B | 128K | `llama3.1` | Safetensors, GGUF | Modelo base generalista; referencia directa del ajuste |
-| Kush v8.2 | 8B | No disponible | `llama3.1` | GGUF | Versión anterior; 1/7 en Entity Recall según el autor |
+| Hotep LLM Kush v9.1 GGUF | Llama-3.1-8B-Instruct | No disponible | 100% en 3 suites propias (no verificado); 43,9-48,2 tok/s en Metal | llama3.1 | Hugging Face, Ollama, llama.cpp |
+| Meta Llama 3.1 8B Instruct | Llama 3.1 | 128K (seg\u00fan anuncio de Meta; no consta en esta ficha) | Benchmarks publicos de Meta | Llama 3.1 Community License | Hugging Face y amplio ecosistema |
+| Kush v8.2 GGUF | Llama-3.1-8B-Instruct | No disponible | 1/7 en Exact Entity Recall segun la model card | llama3.1 | Hugging Face |
 
-No se dispone de datos de benchmarks públicos comparables con otros modelos de 8B afinados, por lo que la comparación se limita a parámetros, contexto, licencia y formato.
+La comparativa con modelos de terceros de la misma categoria no puede completarse con los datos suministrados.
 
 ## Limitaciones y advertencias
 
-- Solo declara inglés; no hay soporte multilingüe documentado, lo que limita su uso en castellano u otros idiomas.
-- Ventana de contexto recomendada de 4096 tokens, muy inferior a los 128K del base; usos con documentos largos requerirán configuración adicional no documentada.
-- Riesgo de alucinación inherente a un modelo de 8B: las métricas del autor son suites internas y no verificadas (`verified: false`), por lo que no deben tomarse como garantía de fiabilidad factual.
-- Sesgos potenciales derivados del enfoque ideológico explícito (Ma'at, soberanía, liderazgo disciplinado) y del dataset de ajuste, no auditados de forma independiente.
-- Licencia `llama3.1`: impone restricciones de uso comercial y obligaciones de atribución heredadas de Meta; es necesario revisar los términos antes de un despliegue en producción.
-- Sin soporte documentado de tool calling, agentes multi-paso, visión o audio; no apto para pipelines que requieran esas capacidades.
-- Repo con 0 descargas y 0 likes en el momento de la consulta: ecosistema mínimo, sin validación externa de la comunidad.
-- El autor reporta 0 fugas de rúbrica y 0 bucles de repetición, pero son resultados autoevaluados.
+- Los benchmarks declarados son propios, sin verificacion externa (verified: false) y miden suites dise\u00f1adas por el mismo autor.
+- Soporte declarado solo de ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- El conocimiento cultural se limita al corpus declarado por la organizacion; sesgos y huecos no han sido auditados externamente.
+- Riesgo de alucinacion inherente a un ajuste sobre Llama 3.1: no hay datos de pruebas de adhesion a hechos fuera del dominio.
+- Licencia llama3.1: uso comercial sujeto a los terminos de la Licencia Comunitaria de Llama 3.1, sin permiso adicional por parte del autor del ajuste.
+- El modelo se publica un paso por detras de la version de produccion, por lo que puede no reproducir el comportamiento de esta.
+- No hay evidencia publicada de tool calling, razonamiento matematico ni contexto largo en esta version.
+- El repositorio tiene 117 descargas y 0 likes; la adopcion y validacion comunitaria son escasas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hotepfederales/hotep-llm-kush-v91-GGUF
+- Hugging Face: https://huggingface.co/hotepfederales/hotep-llm-kush-v91-GGUF
+- Notas de version Kush v9.1 (blog): https://askhotep.ai/blog/hotep-llm-kush-v91-production/
+- Notas de ingenieria Kush v9.1: https://knowledge.askhotep.ai/knowledge/engineering/kush-v91-release-notes/
+- Sitio del proyecto: https://askhotep.ai
+- Base de conocimiento: https://knowledge.askhotep.ai
+- Demo (Space): https://huggingface.co/spaces/hotepfederales/hotep-intelligence-chat
+- GitHub de la organizacion: https://github.com/Hotep-Intelligence
+- GitHub del creador: https://github.com/hotepfederales-creator
+- X/Twitter: https://x.com/hotepfederales
+- Telegram: https://t.me/hotep_llm_bot
+- Modelo anterior (Kush v8.2): https://huggingface.co/hotepfederales/hotep-llm-kush-v82-GGUF
+- Datasets: https://huggingface.co/datasets/hotepfederales/kush-v82-eval-samples y https://huggingface.co/datasets/hotepfederales/hotep-training-data
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Versión anterior (Kush v8.2): https://huggingface.co/hotepfederales/hotep-llm-kush-v82-GGUF
-- Notas de lanzamiento: https://askhotep.ai/blog/hotep-llm-kush-v91-production/
-- Notas de ingeniería: https://knowledge.askhotep.ai/knowledge/engineering/kush-v91-release-notes/
-- Demo en Hugging Face Space: https://huggingface.co/spaces/hotepfederales/hotep-intelligence-chat
-- Demo web: https://askhotep.ai/demo/
-- Sitio web: https://askhotep.ai/
-- Bot de Telegram: https://t.me/hotep_llm_bot
-- Dataset de evaluación: https://huggingface.co/datasets/hotepfederales/kush-v82-eval-samples
-- Dataset de entrenamiento: https://huggingface.co/datasets/hotepfederales/hotep-training-data

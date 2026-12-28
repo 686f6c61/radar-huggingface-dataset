@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "Refuseless/kimi-k3.2-flash-abliterated",
+  "slug": "refuseless-kimi-k3-2-flash-abliterated",
+  "author": "Refuseless",
+  "url": "https://huggingface.co/Refuseless/kimi-k3.2-flash-abliterated",
+  "created_at": "2026-12-28T11:37:21.000Z",
+  "updated_at": "2026-12-28T11:39:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Refuseless — Hosted API for Abliterated models",
+      "url": "https://refuseless.com/",
+      "snippet": "Refuseless is an OpenAI-compatible API that gives everyone access to the most powerful open models, abliterated so they never …"
+    },
+    {
+      "title": "Pricing — Refuseless",
+      "url": "https://refuseless.com/pricing",
+      "snippet": "Per-token pricing for the Refuseless lineup: input, cache, and output rates per million tokens. Visa, Mastercard, and crypto accepted."
+    },
+    {
+      "title": "Models - Refuseless",
+      "url": "https://docs.refuseless.com/models",
+      "snippet": "Models The named Refuseless lineup. ... The lineup is named ids, not base checkpoints. Use the catalog id in model — the response …"
+    },
+    {
+      "title": "Introduction - Refuseless",
+      "url": "https://docs.refuseless.com/introduction",
+      "snippet": "Refuseless hosts a named lineup of abliterated open-weight models behind an OpenAI-compatible API. If your tooling speaks …"
+    },
+    {
+      "title": "Refuseless (@refuselessai) / X",
+      "url": "https://x.com/refuselessai",
+      "snippet": "Refuseless @refuselessai Dec 14 🐬 DeepSeek V4.1 Flash 1214 Abliterated is now available on Refuseless API $0.12 in, $0.45 out, …"
+    }
+  ]
+}

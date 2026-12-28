@@ -2,96 +2,79 @@
 
 ## Resumen
 
-Kucing TTS: Danial es un modelo de síntesis de voz (text-to-speech) en malayo desarrollado por Suarify, diseñado para funcionar con un único archivo ONNX cuantizado de apenas 8,46 MB. Forma parte de la serie Kucing TTS, donde cada voz se distribuye como un archivo independiente, y está pensado para ejecutarse tanto en navegador (WebGPU o WASM) como en Node.js o Python sobre un único hilo de CPU.
+Kucing TTS: Danial es un modelo de síntesis de voz (text-to-speech) en malayo desarrollado por Suarify como parte de la serie Kucing TTS. Se trata de una voz masculina dentro del rango masculino natural, diseñada para ser extremadamente compacta: el archivo ONNX cuantizado ocupa 8,46 MB y contiene aproximadamente 7,9 millones de pesos en int8.
 
-El modelo emplea una arquitectura compacta de decodificador source-filter para voz en malayo, con un front end de G2P (grafema a fonema) basado en reglas propio del proyecto. La voz Danial es una voz masculina dentro del rango masculino natural, con salida a 24 kHz en formato float32. Su relevancia radica en su extrema ligereza y en la posibilidad de despliegue en entornos sin GPU, lo que facilita integrar TTS en aplicaciones web o dispositivos con recursos limitados.
+El modelo resuelve el problema de generar voz en malayo con requisitos de cómputo mínimos, ya que puede ejecutarse tanto en navegador (WebGPU o WASM) como en un único hilo de CPU en Node.js y Python. Su decodificador es de tipo source-filter compacto y el front end textual es un G2P basado en reglas desarrollado por el propio proyecto.
 
-El modelo se publica bajo licencia Apache 2.0 y no cuenta con métricas de calidad publicadas (CER, UTMOS ni pruebas de escucha humana), por lo que el propio autor recomienda tratarlo como calidad no verificada antes de llevarlo a producción.
+Su relevancia actual reside en la combinación de tamaño reducido, licencia Apache 2.0 y capacidad de despliegue en entornos sin GPU, lo que facilita la integración de TTS en malayo en aplicaciones web y dispositivos con recursos limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador source-filter compacto con front end G2P basado en reglas |
-| Parametros totales | Aproximadamente 7,9 M (7.795.388 pesos int8) |
+| Arquitectura | Decodificador source-filter compacto (texto a voz), exportado a ONNX |
+| Parametros totales | Aproximadamente 7,9 millones (7.795.388 pesos int8) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa texto por fragmentos; el chunking puede alterar el ritmo) |
-| Tipos de cuantizacion | int8 en pesos, constantes fp16, bases DFT generadas |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 (pesos), fp16 (constantes), bases DFT generadas |
 | Idiomas soportados | Malayo (ms) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (archivo `onnx/model_quantized.onnx`, 8.461.467 bytes / 8,07 MiB) |
+| Formato de pesos | ONNX (`onnx/model_quantized.onnx`, 8.461.467 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un decodificador source-filter compacto orientado a voz en malayo. El texto de entrada pasa por un front end G2P basado en reglas que convierte grafemas en fonemas antes de la síntesis. La exportación utiliza F0 del lado del texto sin escalar, en el rango masculino natural. El grafo ONNX está diseñado para ser seguro en WebGPU: no contiene operaciones float64 y los límites de slice int64 están acotados. La versión 0.2 mantiene los pesos de la 0.1 sin cambios y solo actualiza el grafo.
+El modelo emplea un decodificador source-filter compacto para síntesis de voz en malayo, con un front end textual de G2P basado en reglas. La exportación utiliza F0 no escalado en el lado del texto, dentro del rango masculino natural. El grafo ONNX está diseñado para ser seguro en WebGPU: no contiene operaciones float64 y los límites de slice int64 están acotados.
 
-No se dispone de información sobre el número de tokens, la composición del dataset de entrenamiento ni si se emplearon técnicas de RLHF o DPO. El repositorio completo ocupa aproximadamente 8,7 MB e incluye G2P, configuración y código de inferencia. La inferencia se realiza con ONNX Runtime y el modelo se distribuye como una única voz por archivo.
+Los pesos se mantienen sin cambios respecto a la versión 0.1; la versión 0.2 únicamente introduce el grafo compatible con WebGPU. No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en malayo a partir de texto, con salida float32 a 24 kHz.
-- Voz masculina (Danial) dentro del rango masculino natural.
+- Generación de voz sintética en malayo a partir de texto.
+- Voz masculina con F0 en el rango masculino natural.
 - Ejecución en navegador mediante WebGPU o WASM.
-- Ejecución en Node.js y Python sobre un único hilo de CPU con ONNX Runtime.
-- Front end G2P basado en reglas para la conversión de texto malayo a fonemas.
-- Fragmentación automática de textos largos (chunking), con posible cambio de ritmo.
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento.
+- Ejecución en Node.js y Python en un único hilo de CPU.
+- Front end G2P basado en reglas para la conversión de texto a fonemas en malayo.
+- Salida de audio en float32 a 24 kHz.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Integración de TTS en aplicaciones web: el modelo puede ejecutarse en el navegador con WebGPU o WASM sin servidor backend, lo que permite leer en voz alta contenido dinámico en malayo con una latencia de unos 4,4x tiempo real en WASM.
-- Sistemas de accesibilidad en malayo: lectura de textos de interfaz, notificaciones o artículos para usuarios con discapacidad visual, aprovechando el tamaño reducido (8,46 MB) y la ejecución en un solo hilo de CPU.
-- Asistentes de voz en dispositivos con recursos limitados: al caber en un único hilo de CPU con unos 24x tiempo real en ONNX Runtime, es adecuado para Raspberry Pi, cajas set-top o dispositivos IoT que necesiten síntesis local sin GPU.
-- Generación de avisos y mensajes automatizados: anuncios de transporte, recordatorios o mensajes de atención al cliente en malayo, donde la calidad no crítica permite usar una voz sintética ligera.
-- Prototipado rápido de pipelines de voz: al distribuirse como un único archivo ONNX con código de inferencia incluido, permite montar demos de TTS en Node.js o Python en minutos.
-- Aplicaciones educativas de aprendizaje de malayo: reproducción de frases y vocabulario en malayo con una voz masculina, indicando que el audio es sintético.
-- Integración en pipelines de generación de contenido: narración de textos breves en malayo para vídeos o podcasts de bajo presupuesto, siempre que se advierta que la voz es sintética.
+- Síntesis de voz en aplicaciones web: el modelo puede integrarse en el navegador mediante WebGPU o WASM para leer contenido en malayo sin depender de servidores externos, gracias a su tamaño de 8,46 MB.
+- Asistentes de voz en dispositivos con recursos limitados: al ejecutarse en un único hilo de CPU con un rendimiento aproximado de 24 veces el tiempo real, es adecuado para dispositivos embebidos o entornos sin GPU.
+- Lectura de notificaciones y avisos en malayo: la inferencia en Node.js o Python permite generar avisos hablados en servidores ligeros o funciones serverless.
+- Prototipado rápido de interfaces de voz: la API sencilla en Python (`Kucing.from_pretrained`) y JavaScript (`speak`) facilita pruebas de concepto de TTS en malayo.
+- Accesibilidad en sitios web malayos: puede añadirse lectura en voz alta de contenido para usuarios con discapacidad visual dentro del navegador.
+- Generación de audio para contenido educativo: con un rendimiento de 24 veces el tiempo real en CPU, es viable pregenerar locuciones de textos largos en lotes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (CER, UTMOS ni pruebas de escucha humana) en la información disponible. El autor indica explícitamente que no se ha medido CER para Danial y que la calidad debe considerarse no verificada.
-
-| Metrica | Valor |
-|---|---|
-| CER | No medido |
-| UTMOS | No medido |
-| Prueba de escucha humana | No realizada |
-| Velocidad en CPU (ONNX Runtime, 1 hilo) | Aproximadamente 24x tiempo real (medido en Elena, no por voz) |
-| Velocidad en navegador (WASM) | Aproximadamente 4,4x tiempo real (medido en Elena, no por voz) |
-| Velocidad en WebGPU | No disponible |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que no se ha medido el CER para Danial y que no se han realizado mediciones de UTMOS ni pruebas de escucha humana. Sí se publican datos de velocidad medidos sobre la voz Elena, no cronometrados por separado para cada voz: aproximadamente 24 veces el tiempo real en un hilo de CPU con ONNX Runtime y aproximadamente 4,4 veces el tiempo real en navegador con WASM.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo está diseñado para ejecutarse en CPU o en navegador sin GPU dedicada. El archivo ONNX ocupa 8,46 MB (8,07 MiB) y el repositorio completo unos 8,7 MB.
-- GPU recomendadas: no se requiere GPU. En navegador puede acelerarse con WebGPU, aunque no se documentan requisitos específicos de GPU.
-- Compatibilidad con GPU de consumo: irrelevante, ya que el modelo cabe en CPU y en memoria de cualquier dispositivo.
-- Opciones de despliegue: ONNX Runtime en Python y Node.js (un hilo de CPU), navegador con WebGPU o WASM mediante `@suarify/kucing-tts`, y la librería `kucing` en Python (`Kucing.from_pretrained`).
-- Latencia y throughput estimados: aproximadamente 24x tiempo real en un hilo de CPU con ONNX Runtime y aproximadamente 4,4x tiempo real en navegador con WASM (mediciones realizadas sobre la voz Elena, no específicas de Danial). No hay datos de latencia en WebGPU.
+- VRAM estimada para inferencia: no aplica; el modelo está diseñado para CPU y navegador (WASM/WebGPU).
+- GPU recomendadas: no se especifican; el despliegue en WebGPU es compatible con navegadores modernos con soporte de WebGPU.
+- Cabe en cualquier GPU consumer y en CPU: el archivo ONNX cuantizado ocupa 8,46 MB.
+- Opciones de despliegue: ONNX Runtime en Python y Node.js, navegador con WebGPU o WASM, paquete `@suarify/kucing-tts` para JavaScript y la librería `kucing` para Python.
+- Latencia y throughput estimados: aproximadamente 24 veces el tiempo real en un hilo de CPU (ONNX Runtime) y aproximadamente 4,4 veces el tiempo real en navegador con WASM (medido sobre Elena).
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo pertenece a la serie Kucing TTS de Suarify, donde otras voces (como Elena, mencionada en las mediciones de velocidad) comparten arquitectura y formato, pero no se han aportado datos comparativos de parámetros, contexto, rendimiento o licencia de esas voces ni de alternativas externas.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kucing TTS: Danial | ~7,9 M | No disponible | Sin métricas de calidad publicadas | Apache 2.0 | Hugging Face (Suarify/kucing-tts-danial-0.2) |
-| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. Los datos disponibles no permiten establecer una comparativa fiable con alternativas de la misma categoría (TTS en malayo o TTS compacto en ONNX).
 
 ## Limitaciones y advertencias
 
-- Calidad no verificada: no se ha medido CER, UTMOS ni realizado prueba de escucha humana; el autor recomienda escuchar el resultado antes de llevarlo a producción.
-- No es calidad de estudio: la síntesis es compacta y no alcanza calidad profesional.
-- Pronunciación de nombres propios, acrónimos y préstamos del inglés: el G2P basado en reglas puede pronunciarlos incorrectamente. No hay puntuación publicada de code-switching.
-- Chunking de textos largos: la fragmentación automática puede alterar el ritmo de la locución.
-- Idioma único: solo soporta malayo (ms); no se documentan otros idiomas.
-- Sesgos: no se documentan sesgos conocidos, aunque al ser una voz sintética masculina concreta su cobertura de estilos y registros es limitada.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de pronunciación errónea en entradas fuera del dominio del G2P.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución según los términos del archivo LICENSE y NOTICE del repositorio.
-- Obligación de transparencia: el autor solicita indicar explícitamente que la voz es sintética cuando se utilice.
-- Mediciones de velocidad no específicas: los datos de 24x y 4,4x tiempo real se midieron sobre la voz Elena, no sobre Danial.
+- Calidad no verificada: no se ha medido el CER ni se ha realizado prueba de escucha humana; la model card recomienda escuchar el resultado antes de desplegarlo.
+- No es de calidad de estudio.
+- Nombres propios, acrónimos y préstamos del inglés pueden pronunciarse incorrectamente debido al G2P basado en reglas.
+- No se ha publicado puntuación de code-switching.
+- El texto largo se divide en fragmentos, lo que puede alterar el ritmo de la locución.
+- El modelo y sus salidas se proporcionan tal cual, sin garantía de ningún tipo; Suarify no ofrece cobertura de garantía ni responsabilidad por ningún uso.
+- Es voz sintética: la model card solicita indicar que la voz es sintética cuando se utilice.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribución y aviso correspondientes; el archivo `NOTICE` contiene la atribución del proyecto.
+- Solo soporta malayo (ms); no hay soporte documentado de otros idiomas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Suarify/kucing-tts-danial-0.2
-- Demo en navegador: https://huggingface.co/spaces/Suarify/kucing-tts-web
-- Repositorio del modelo (archivos LICENSE y NOTICE incluidos): https://huggingface.co/Suarify/kucing-tts-danial-0.2/tree/main
+- Demo en navegador (Space): https://huggingface.co/spaces/Suarify/kucing-tts-web

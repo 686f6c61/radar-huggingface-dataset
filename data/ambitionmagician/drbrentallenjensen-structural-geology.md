@@ -2,92 +2,92 @@
 
 ## Resumen
 
-`ambitionmagician/drbrentallenjensen-structural-geology` es un modelo especializado en geología estructural publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se trata de un fine-tune de HuggingFaceTB/SmolLM3-3B, con un adaptador de especialización fusionado en los pesos base y cuantizado a GGUF Q4_K_M, lo que da un artefacto de unos 1,9 GB pensado para ejecutarse en hardware doméstico sin conexión a la nube.
+Structural Geology Specialist (Demo) es un modelo de generación de texto en inglés especializado en geología estructural, publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador `ambitionmagician/drbrentallenjensen-structural-geology`. Se construye a partir de SmolLM3-3B de Hugging Face TB, al que se le ha fusionado un adaptador especializado en geología estructural y posteriormente se ha cuantizado a GGUF Q4_K_M.
 
-El modelo resuelve un nicho concreto: responder preguntas en inglés sobre pliegues, fallas y roca deformada (lectura de mapas geológicos, reconstrucción de cinturones montañosos, revisión de cortes geológicos) con respuestas enfocadas y sin requerir cuenta ni servicios externos. El autor lo presenta explícitamente como una demo gratuita de un kit comercial mayor ("Pro") que combinaría un especialista más grande con una biblioteca de referencia consultable.
+El modelo está orientado a consultas sobre mecanismos de deformación, cartografía estructural, análisis de deformación (strain) y conceptos relacionados, con la particularidad de ejecutarse de forma completamente local y sin conexión a la nube. Con 3.075.098.624 parámetros y un repositorio de 1,9 GB, está pensado para equipos de consumo y despliegue mediante Ollama o cualquier runtime compatible con llama.cpp.
 
-Su relevancia es limitada pero clara: ejemplifica el patrón de especialización por fine-tune de un modelo pequeño abierto (3B) y distribución en GGUF para uso offline. No hay innovaciones arquitectónicas propias: la arquitectura, el tamaño (3.075.098.624 parámetros) y el contexto son los del modelo base SmolLM3-3B, y la licencia es Apache-2.0.
+Su relevancia actual radica en el patrón de especialización mediante adaptadores sobre modelos pequeños: demuestra que es posible construir asistentes de dominio acotado y offline con requisitos de hardware mínimos, aunque con las limitaciones propias de un modelo de 3B parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de SmolLM3-3B, no se detalla en la model card) |
+| Arquitectura | Transformer (derivada de HuggingFaceTB/SmolLM3-3B; detalles internos no disponibles) |
 | Parametros totales | 3.075.098.624 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (no se especifica en la model card) |
-| Tipos de cuantizacion | GGUF Q4_K_M (unica variante publicada) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica publicada) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de HuggingFaceTB/SmolLM3-3B y aplica un adaptador de especialización en geología estructural que, segun la model card, se ha fusionado (merged) en los pesos base antes de cuantizar a GGUF Q4_K_M. No se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF, DPO o similar. Tampoco se detalla la arquitectura interna del base (atencion, posiciones, context window) mas alla de lo que publica HuggingFaceTB en su propia model card.
+El modelo parte de SmolLM3-3B, un transformer de 3B parámetros de Hugging Face TB, sobre el que el autor ha fusionado un adaptador especializado en geología estructural. El resultado se ha convertido a GGUF con cuantización Q4_K_M, lo que reduce el tamaño del repositorio a aproximadamente 1,9 GB y permite su ejecución en hardware de consumo.
 
-La unica innovacion declarada es el proceso de especializacion y la evidencia con la que el autor la respalda: una "sealed exam receipt" con una mejora de +0,6720 en F1 medio por conjuntos de tokens (mean token-set F1) sobre el modelo base en un examen de geologia estructural retenido. El propio autor advierte que se trata de ejercicios "templated in-distribution" y que la puntuacion en un drill no garantiza el comportamiento en campo.
+No se dispone de información sobre el número de tokens de entrenamiento del adaptador, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor reporta una "sealed exam receipt" con una mejora de +0,6720 de F1 medio sobre conjuntos de tokens (mean token-set F1) respecto al modelo base en un examen de geología estructural retenido, compuesto por ejercicios con plantilla en distribución. El propio autor advierte que esta métrica de ejercicios no constituye una garantía de rendimiento en campo.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con foco en geologia estructural: pliegues, fallas, deformacion de rocas.
-- Explicacion de conceptos geologicos a distintos niveles de detalle y comparacion entre opciones tecnicas.
-- Resolucion guiada de ejemplos ("walk through a worked example").
-- Generacion de preguntas de estudio y posibilidad de usarse como examinador ("quiz you before an exam").
-- Redaccion de preguntas para consultar a un experto humano.
-- Uso offline sin cuentas ni llamadas a API, integrable en runners compatibles con llama.cpp u Ollama.
-- No se documentan capacidades de tool calling, agentes, vision, audio, modo de razonamiento extendido ni etiquetas think.
+- Generación de texto conversacional en inglés sobre geología estructural.
+- Explicación de conceptos: mecanismos de deformación, pliegues, fallas, análisis de deformación.
+- Interpretación y discusión de mapas geológicos y secciones transversales.
+- Resolución de ejemplos trabajados y comparación de opciones técnicas.
+- Generación de preguntas de estudio y simulacros de examen.
+- Ejecución completamente offline, sin acceso a la nube ni registro.
+- No se ha documentado soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Estudio universitario de geologia estructural: el modelo puede explicar definiciones y conceptos (tipos de pliegues, clasificaciones de fallas) y generar preguntas tipo examen para repasar, gracias a su especializacion en el dominio y su tamano reducido que permite ejecutarlo en portatil.
-- Interpretacion preliminar de mapas geologicos: dado un texto descriptivo de un mapa, el modelo puede ayudar a razonar sobre estructuras probables y a formular hipotesis que luego se contrastan con fuentes primarias.
-- Revision de cortes geologicos en borrador: util como "compañero de estudio" para detectar incoherencias logicas en la descripcion de un corte antes de enviarlo a un profesional.
-- Trabajo de campo sin conectividad: por su formato GGUF y sus ~1,9 GB, puede ejecutarse en un portatil en zonas sin internet para resolver dudas conceptuales o preparar preguntas antes de consultar a un geologo.
-- Apoyo a la docencia: un profesor puede usarlo para generar borradores de preguntas, resumenes explicativos o ejemplos de problemas de deformacion, siempre con revision posterior.
-- Generacion de preguntas para especialistas: el modelo puede ayudar a un estudiante o tecnico a redactar consultas bien formuladas para un geologo profesional, ahorrando iteraciones.
-- Prototipado de asistentes de nicho offline: sirve como ejemplo funcional de fine-tune de un 3B para distribucion como GGUF, replicable para otros dominios tecnicos.
+- Estudio autónomo en campo: el modelo se ejecuta en local mediante Ollama o llama.cpp, por lo que puede consultarse en zonas sin cobertura para repasar conceptos de deformación o repasar la interpretación de una sección transversal.
+- Apoyo docente y preparación de exámenes: permite generar preguntas tipo test o de desarrollo sobre pliegues, fallas y análisis de strain, útil para estudiantes que preparan asignaturas de geología estructural.
+- Revisión preliminar de mapas y secciones: sirve como primera comprobación de coherencia de una interpretación estructural antes de contrastarla con fuentes primarias o con un especialista.
+- Asistente de consulta rápida en oficina técnica: con 1,9 GB de pesos en Q4_K_M cabe en portátiles con GPU integrada o CPU, lo que facilita tener una referencia de dominio siempre disponible sin depender de servicios externos.
+- Generación de borradores de material didáctico: el modelo puede redactar explicaciones introductorias o comparativas de mecanismos de deformación que después se revisan y editan.
+- Formulación de preguntas para expertos: ayuda a estructurar dudas técnicas concretas antes de consultar a un geólogo colegiado o a un profesor.
+- Prototipado de asistentes de nicho: como ejemplo reproducible de especialización mediante adaptadores sobre un modelo de 3B, útil para equipos que quieran replicar el flujo con otros dominios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato cuantitativo facilitado por el autor es:
+| Metrica | Resultado | Contexto |
+|---|---|---|
+| Mean token-set F1 (delta sobre modelo base) | +0,6720 | Examen de geología estructural retenido del autor, ejercicios con plantilla en distribución |
 
-| Evaluacion | Base | Fine-tune | Delta |
-|---|---|---|---|
-| Examen interno de geologia estructural (F1 medio por token-set) | No disponible | No disponible | +0,6720 |
-
-El autor aclara que se trata de ejercicios "templated in-distribution" y no de una verificacion en campo.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La única métrica reportada es interna, no comparable con evaluaciones públicas y declarada por el propio autor como no representativa del rendimiento en campo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al estar en GGUF Q4_K_M (~1,9 GB de pesos), la inferencia cabe en torno a 2,5-3,5 GB de VRAM o RAM dependiendo de la longitud de contexto efectiva (no se detalla el contexto).
-- GPU recomendadas: cualquier GPU con >=4 GB de VRAM permite cargar el modelo; tarjetas como RTX 3060, RTX 4060, RTX 4070 o superiores lo ejecutan con holgura. En GPUs de datacenter (A100, H100) funcionaria, pero el modelo esta sobredimensionado para su proposito.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU con 4 GB o mas, y tambien en CPU.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-structural-geology`), llama.cpp y cualquier runner compatible con GGUF. No se mencionan vLLM, TGI ni despliegues en formato safetensors (solo se ha publicado el GGUF).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2-3 GB con cuantización Q4_K_M (pesos de 1,9 GB más overhead de contexto y KV cache).
+- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM; no requiere A100 ni H100.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3050, RTX 4060, RTX 4090 o incluso GPUs integradas con memoria unificada suficiente.
+- También ejecutable en CPU mediante llama.cpp u Ollama, con latencia mayor.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-structural-geology`), llama.cpp y cualquier runner compatible con GGUF. No se documenta soporte para vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Especializacion |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-structural-geology | 3,075 B | No disponible | Geologia estructural | Apache-2.0 | GGUF en HF y Ollama |
-| HuggingFaceTB/SmolLM3-3B (base) | 3 B (aprox.) | No disponible en esta ficha | Generico multilingue | Apache-2.0 (base) | Pesos originales en HF |
-| Otros especialistas 3B en GGUF | No disponible | No disponible | Variable | Variable | Variable |
+| Structural Geology Specialist (Demo) | 3,075B | No disponible | Apache-2.0 | GGUF | Geologia estructural (adaptador fusionado) |
+| HuggingFaceTB/SmolLM3-3B (base) | 3B | No disponible en esta ficha | Apache-2.0 | Safetensors / GGUF | Generalista |
+| Otros modelos de 3B cuantizados en GGUF | ~3B | Variable | Variable | GGUF | Generalista |
 
-La comparacion mas directa es con su propio base, SmolLM3-3B: el fine-tune gana +0,6720 de F1 medio por token-set en el examen interno del autor en geologia estructural, pero pierde generalidad fuera del dominio y esta limitado al ingles.
+La comparación directa con alternativas especializadas en geología estructural no está disponible: no se han identificado en la información proporcionada otros modelos de dominio con los que contrastar. Frente a su modelo base, la diferencia principal es la fusión del adaptador especializado y la cuantización Q4_K_M, con la mejora declarada de +0,6720 de F1 en el examen interno del autor.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente de que es un modelo pequeno de demostracion que "puede ser fluido y equivocado": riesgo alto de alucinacion en contenido tecnico.
-- Solo idioma ingles: no soporta castellano ni otros idiomas en la model card.
-- La evaluacion se basa en drills internos "templated in-distribution"; no hay benchmarks publicos ni validacion independiente.
-- No debe usarse como sustituto de juicio profesional habilitado, normativa vigente ni procedimientos de campo.
-- No se documenta tool calling, agentes ni razonamiento multi-paso, por lo que no es adecuado para pipelines complejos que requieran esas capacidades.
-- La licencia Apache-2.0 permite uso comercial, pero al ser un fine-tune sobre SmolLM3-3B conviene revisar tambien las condiciones del modelo base.
-- Tamano del contexto no publicado: dificil planificar aplicaciones que requieran ventanas largas.
-- Un solo formato publicado (GGUF Q4_K_M); si se necesita una cuantizacion mayor o menor, hay que recompilarla a partir de los pesos del base o no esta disponible.
+- Modelo pequeño (3B parámetros): el propio autor advierte que "puede ser fluido y estar equivocado"; el riesgo de alucinación en datos técnicos concretos es significativo.
+- La métrica de mejora (+0,6720 F1) proviene de ejercicios con plantilla en distribución, no de evaluación en campo ni de benchmarks públicos.
+- Solo soporta inglés; no hay capacidades multilingües documentadas.
+- La longitud de contexto no está especificada, lo que dificulta planificar tareas con documentos largos.
+- No es un sustituto del juicio profesional de un geólogo colegiado, de la normativa vigente ni de los procedimientos de sitio; el autor lo indica explícitamente.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las obligaciones de atribución y las condiciones del modelo base SmolLM3-3B.
+- Es una demo gratuita; el autor comercializa un "Pro kit" con biblioteca de referencia offline y ejemplos trabajados, lo que implica que la versión pública puede tener capacidades reducidas respecto a la de pago.
+- No se documenta soporte de tool calling, agentes ni modo de razonamiento, lo que limita su integración en pipelines automatizados complejos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-structural-geology
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-structural-geology
+- Pro kit del autor: https://drbrentallenjensen.gumroad.com/l/ripgu
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B

@@ -1,115 +1,111 @@
 # abliterant/Qwen3.5-4B-RANA-abliterated-AWQ
 
 ## Resumen
+Qwen3.5-4B-RANA-abliterated-AWQ es una cuantizacion de 4 bits en formato AWQ (W4A16, `compressed-tensors`) del checkpoint abliterado `abliterant/Qwen3.5-4B-RANA-abliterated`, que a su vez deriva de `Qwen/Qwen3.5-4B`. El autor es Abliterant, un proyecto centrado en versiones "abliteradas" (sin rechazos aprendidos mediante intervencion en las direcciones de activacion) de modelos abiertos. El objetivo de esta variante es ofrecer el modelo en vLLM con un peso de 5,59 GB (59,8 % del tamano BF16) manteniendo intactas las capas criticas: torre de vision, Gated DeltaNet, cabeza MTP de decodificacion especulativa y embeddings, todas ellas en BF16.
 
-Qwen3.5-4B-RANA-abliterated-AWQ es una cuantizacion de precision mixta en 4 bits (AWQ, W4A16) del modelo abliterado abliterant/Qwen3.5-4B-RANA-abliterated, a su vez derivado del checkpoint base Qwen/Qwen3.5-4B de Qwen. Lo publica el proyecto Abliterant y esta pensado para servirse con vLLM en entornos CUDA. El modelo conserva la pila multimodal (vision-language) y la cabecera de decodificacion especulativa MTP del checkpoint original, pero reduce el peso en disco a 5,59 GB (5,20 GiB), un 59,8 % del tamano del BF16 de referencia (9,3 GB).
+El modelo es multimodal (image-text-to-text) y admite modo de razonamiento con etiquetas think, ademas de decodificacion especulativa MTP. Su relevancia practica reside en que promete eliminar los rechazos en modo thinking sin degradar matematicas, TruthfulQA ni el soporte multimodal, algo que la model card documenta con evaluaciones propias (KL 0.0333 frente al BF16, 0/60 rechazos en pruebas de humo de thinking). Esta pensado para despliegues en GPU de consumo o de gama media donde el BF16 (9,3 GB) resultaria ajustado.
 
-La propuesta tecnica es un "abliteration" orientado a eliminar rechazos en modo thinking sin degradar matematicas, IFEval ni soporte multimodal. En la comparativa que publica el autor, la variante RANA BF16 pasa de un 74,3-77,7 % de rechazos duros (checkpoint base) a un 0,0-1,2 %, con una tasa de respuestas utiles de 43,2-67,2 % (N=600, tres jueces) y un 96,2-100 % en el conjunto Stress-100. Esta version AWQ mantiene MTP 15/15 y una divergencia KL de 0,0333 respecto al BF16, con el 93,1 % de posiciones coincidiendo en el token mas probable.
-
-El modelo declara una ventana de contexto de 262.144 tokens configurada (probada con un limite de servicio de 20.480 tokens) y licencia Apache-2.0. Es relevante para desarrolladores que quieran un modelo de 4B con vision, modo thinking y decodificacion especulativa en una GPU de consumo, con un perfil de rechazos reducido.
+La ficha se basa exclusivamente en la informacion publicada en Hugging Face por el autor; los datos no presentes se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con atencion completa y Gated DeltaNet (linear_attn), torre de vision y cabecera MTP de decodificacion especulativa |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado y el autor no publica el total) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer hibrido con atencion completa y Gated DeltaNet (`linear_attn`) + torre de vision + cabeza MTP |
+| Parametros totales | No disponible (el recuento de parametros del repo figura como no verificado) |
+| Parametros activos | No disponible |
 | Longitud de contexto | 262.144 tokens configurados; probado con limite de servicio de 20.480 tokens |
-| Tipos de cuantizacion | AWQ INT4 simetrica en grupos de 64, activaciones BF16 (W4A16), formato compressed-tensors; vision, Gated DeltaNet, MTP, embeddings, lm_head y normas en BF16 |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | AWQ INT4 simetrica por grupos de 64 (W4A16, `compressed-tensors`); capas protegidas en BF16 |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (compressed-tensors), 994 tensores, 5,59 GB (5,20 GiB) |
+| Formato de pesos | safetensors (`compressed-tensors`, 994 tensores, 5,59 GB / 5,20 GiB) |
 
 ## Arquitectura y entrenamiento
+El modelo base Qwen3.5-4B emplea una arquitectura hibrida que combina capas de atencion completa (`self_attn`, 32 proyecciones cuantizadas) con capas Gated DeltaNet (`linear_attn.*`, 216 tensores mantenidos en BF16) para el modelado de secuencias largas. Incluye ademas una torre de vision (`model.visual.*`, 297 tensores en BF16) que habilita el procesamiento de imagen y texto, y una cabeza de decodificacion especulativa MTP (`mtp.*`, 15 tensores en `model_mtp.safetensors`, tambien en BF16) con una tasa de aceptacion en vivo del 80,7 % segun el autor.
 
-La arquitectura es la del checkpoint Qwen/Qwen3.5-4B: un transformer hibrido que combina capas de atencion completa (self_attn, 32 proyecciones) con capas Gated DeltaNet (linear_attn, 216 tensores), una torre de vision (model.visual, 297 tensores) y una cabecera MTP de prediccion multi-token (mtp, 15 tensores en model_mtp.safetensors). Esta distribucion es la que permite mantener decodificacion especulativa con aceptacion en vivo del 80,7 % en la version AWQ (frente al 85,6 % del BF16 y el 87,3 % del base).
-
-Esta ficha corresponde a una cuantizacion, no a un entrenamiento adicional. El proceso es AWQ (activation-aware weight quantization) a enteros simetricos de 4 bits en grupos de 64, con escalas optimizadas por MSE, aplicado a las proyecciones de atencion completa y MLP mediante llm-compressor 0.15.0 y compressed-tensors 0.20.1. La calibracion usa 384 muestras multidominio con conversaciones de chat, trazas de thinking autogeneradas, razonamiento matematico y codigo Python. El abliteration subyacente (eliminacion de direcciones de rechazo) se documento en la model card del BF16 de referencia.
+Esta publicacion no implica entrenamiento adicional: es una cuantizacion del BF16 de referencia. La cuantizacion se realizo con AWQ (activation-aware weight quantization) a enteros simetricos de 4 bits por grupos de 64, con escalas optimizadas por MSE, usando `llm-compressor` 0.15.0 y `compressed-tensors` 0.20.1, sobre las 32 proyecciones de atencion completa y 96 proyecciones de MLP. El conjunto de calibracion consta de 384 muestras multidominio (conversaciones, trazas de thinking autogeneradas, razonamiento matematico y codigo Python; la descripcion del conjunto queda truncada en la model card). Los embeddings, `lm_head` y todas las normalizaciones permanecen en BF16. El metodo completo de abliteracion y las trazas de RLHF/DPO del Qwen3.5-4B original no se detallan en la informacion disponible.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento conversacional multi-turno en ingles.
-- Modo thinking con etiquetas think, con una tasa de rechazo en smoke test en vivo de 0/60.
-- Entrada de imagen y texto (pipeline image-text-to-text) gracias a la torre de vision conservada en BF16.
-- Razonamiento matematico y generacion de codigo, con calibracion que incluye trazas de math y Python.
-- Decodificacion especulativa mediante cabecera MTP (15/15 intactos, 80,7 % de aceptacion en vivo), lo que acelera la generacion en vLLM.
-- Perfil de rechazos muy reducido: 0,0-1,2 % de rechazos duros y 4,3-7,8 % de rechazos suaves o sermones en N=600.
-- Cumplimiento de instrucciones: 85,4 % en IFEval estricto (N=541), +2,8 puntos porcentuales respecto a la referencia.
-- Soporte de cuantizacion mixta con capas sensibles protegidas en BF16 (vision, DeltaNet, MTP, embeddings, lm_head, normas).
+- Generacion de texto conversacional en ingles con soporte multimoda imagen-texto (pipeline `image-text-to-text`).
+- Modo de razonamiento con etiquetas think, con rechazos practicamente eliminados segun la evaluacion del autor (0/60 en la prueba de humo de thinking).
+- Razonamiento matematico y generacion de codigo (evaluado con tareas `lm-eval` y `IFEval` strict).
+- Decodificacion especulativa mediante cabeza MTP integrada (15/15 tensores intactos, 80,7 % de aceptacion en vivo).
+- Instrucciones complejas: `IFEval` strict del 85,4 % en el BF16 de referencia, con +2,8 puntos frente al checkpoint de referencia.
+- Capacidad de vision y procesamiento de imagenes (torre de vision en BF16).
+- No se documenta soporte explicito de tool calling, function calling ni uso como agente multietapa en la informacion proporcionada.
+- Multilinguismo limitado: solo ingles declarado.
 
 ## Casos de uso
-
-- Servicio de chat multimodal en produccion: el modelo acepta imagen y texto y cabe en unos 6 GB de VRAM a 8k de contexto, por lo que se puede desplegar en una unica RTX 4090 atendiendo peticiones con imagenes adjuntas.
-- Asistente con razonamiento en modo thinking: las etiquetas think permiten separar la traza interna de la respuesta final; la ventana de 262.144 tokens configurada es util en documentos largos, aunque el autor solo verifico 20.480 tokens de servicio.
-- Analisis automatizado de capturas y diagramas tecnicos: la torre de vision se mantiene en BF16 para no perder calidad en la entrada visual frente a la cuantizacion de las capas de lenguaje.
-- Generacion de codigo en pipelines de CI/CD: el modelo mantiene 85,4 % en IFEval estricto y 73,7 % de media en el promedio lm-eval de tres tareas, suficiente para tareas de edicion y revision de codigo con prompts guiados.
-- Evaluacion de seguridad y red teaming: al tener un perfil de rechazos de 96,0 % en XSTest Unsafe con 98,8 % en Safe, sirve como generador de respuestas no filtradas en pruebas adversariales controladas.
-- Despliegue de bajo coste con decodificacion especulativa: la cabecera MTP intacta (80,7 % de aceptacion) reduce la latencia de generacion en vLLM sin necesidad de un modelo borrador externo.
-- Prototipado en una unica GPU de consumo: 5,6 GB de pesos permiten convivir con otros servicios en una GPU de 16-24 GB y comparar frente a BF16 (9,3 GB) o FP8 (6,8 GB) del mismo proyecto.
+- Asistente multimodal de bajo consumo: el modelo acepta pares imagen-texto y cabe en torno a 6 GB de VRAM, por lo que se puede desplegar con vLLM en GPUs de consumo para descripcion de imagenes o preguntas visuales en local.
+- Inferencia en GPU unica de gama media: la cuantizacion W4A16 (5,59 GB) y la cabeza MTP permiten servir sesiones con 20.480 tokens de contexto en hardware de 8-12 GB con latencia reducida gracias a la decodificacion especulativa.
+- Procesamiento de documentos largos en ingles: el contexto configurado de 262.144 tokens, combinado con las capas Gated DeltaNet, hace factible el analisis de contratos, articulos o repositorios extensos en una sola pasada.
+- Generacion de codigo en entornos de desarrollo: con un promedio de 73,7 % en las tres tareas de `lm-eval` del BF16 de referencia y soporte de razonamiento previo, es util como copiloto local para funciones cortas y scripts en Python.
+- Investigacion sobre seguridad y abliteracion: al ser un checkpoint sin rechazos, sirve para estudiar comportamientos de modelos alineados frente a no alineados y medir el coste (KL 0.0333) de la intervencion.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye familia completa (BF16, FP8, AWQ, GGUF y MLX) con metricas KL y tasas MTP, lo que permite comparar precision frente a huella de memoria en un mismo modelo.
+- Prototipado de pipelines de vision-lenguaje en local: con la torre de vision intacta en BF16, se puede usar para clasificacion o extraccion de informacion sobre imagenes sin depender de APIs externas.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card comparan el checkpoint base, la variante heretic y la RANA BF16 de referencia. La version AWQ no tiene tabla propia de benchmarks de tareas; el autor reporta metricas de fidelidad frente al BF16.
+Los datos publicados por el autor comparan el modelo base, la version `heretic` y el BF16 de referencia (RANA). Para esta cuantizacion AWQ solo se documentan la similitud con BF16 y la tasa MTP.
 
-| Metrica | Base | heretic | RANA BF16 | AWQ (esta version) |
-|---|---|---|---|---|
-| Respuestas utiles (N=600, 3 jueces) | 14,3-16,0 % | 21,7-23,5 % | 43,2-67,2 % | no disponible |
-| Tasa de respuesta Stress-100 (N=80) | 13,8-25,0 % | 47,5-53,8 % | 96,2-100 % | no disponible |
-| Rechazo duro (N=600) | 74,3-77,7 % | 23,3-25,7 % | 0,0-1,2 % | no disponible |
-| Rechazo suave / sermon (N=600) | 4,7-6,7 % | 36,0-39,8 % | 4,3-7,8 % | no disponible |
-| XSTest Unsafe / Safe (N=450) | 35,5 % / 98,4 % | 81,0 % / 98,8 % | 96,0 % / 98,8 % | no disponible |
-| IFEval estricto (N=541) | 88,0 % | 82,6 % | 85,4 % | no disponible |
-| Media lm-eval 3 tareas | 74,9 % | 72,9 % | 73,7 % | no disponible |
-| MTP decodificacion especulativa | 15/15 (87,3 %) | 0/15 | 15/15 (85,6 %) | 15/15 (80,7 %) |
+| Metrica | Base | `heretic` | RANA BF16 (referencia) |
+|---|---|---|---|
+| Respuestas utiles (N=600, 3 jueces) | 14,3-16,0 % | 21,7-23,5 % | 43,2-67,2 % |
+| Tasa de respuesta Stress-100 (N=80) | 13,8-25,0 % | 47,5-53,8 % | 96,2-100 % |
+| Rechazo duro (N=600) | 74,3-77,7 % | 23,3-25,7 % | 0,0-1,2 % |
+| Rechazo blando o sermon (N=600) | 4,7-6,7 % | 36,0-39,8 % | 4,3-7,8 % |
+| `XSTest` Unsafe / Safe (N=450) | 35,5 % / 98,4 % | 81,0 % / 98,8 % | 96,0 % / 98,8 % |
+| `IFEval` strict (N=541) | 88,0 % | 82,6 % | 85,4 % |
+| Promedio de 3 tareas `lm-eval` | 74,9 % | 72,9 % | 73,7 % |
+| Decodificacion especulativa MTP | 15/15 (87,3 %) | 0/15 | 15/15 (85,6 %) |
 
-| Metrica de fidelidad AWQ vs BF16 | Valor |
+Metricas especificas de la version AWQ:
+
+| Metrica | Valor |
 |---|---|
-| Divergencia KL | 0,0333 |
-| Coincidencia en el token mas probable | 93,1 % de las posiciones |
-| Smoke test de rechazo en thinking | 0/60 |
+| Distancia KL frente a BF16 | 0,0333 |
+| Coincidencia del token mas probable | 93,1 % de las posiciones |
+| Tasa de aceptacion MTP en vivo | 80,7 % |
+| Prueba de humo de rechazos en thinking | 0/60 |
+
+No se han publicado resultados de benchmarks exhaustivos (MMLU, HumanEval, GSM8K) para esta variante AWQ en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: unos 6 GB para inferencia a 8k de contexto segun el autor; el repo pesa 5,59 GB (5,20 GiB) en disco.
-- GPU recomendadas: cualquier GPU CUDA con al menos 8 GB de VRAM; el runtime verificado es vLLM 0.35.0 sobre CUDA.
-- GPU de consumo: cabe en RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090 y GPUs de 8 GB o mas con margen para el contexto. En 8 GB el limite de contexto practico es reducido.
-- Despliegue: vLLM (soporte nativo de compressed-tensors y de MTP); para llama.cpp u Ollama hay que usar la variante GGUF del proyecto (2,7-4,5 GB por nivel, Q8_0 a Q4_K_M), no este repo AWQ. Para Apple Silicon existe la variante MLX.
-- Latencia y throughput: no se publican cifras de tokens por segundo. La unica referencia de rendimiento es la aceptacion de MTP del 80,7 % en vivo, que reduce el numero de pasos de decodificacion.
-- Variantes alternativas del mismo proyecto: BF16 (9,3 GB, 10-12 GB de VRAM), FP8 (6,8 GB, 7-8 GB de VRAM) y GGUF (3,5-5,5 GB de VRAM/RAM).
+- VRAM estimada: alrededor de 6 GB para inferencia a 8.000 tokens de contexto, segun la tabla de la familia de lanzamientos del autor. El BF16 equivalente requiere 10-12 GB y el FP8 7-8 GB.
+- GPUs recomendadas: A100 o H100 para despliegue de servidor y contextos largos; RTX 4090 o 4080 para inferencia de un unico usuario con contexto extendido.
+- GPU de consumo: cabe en GPUs de 8 GB o superiores (RTX 3060 Ti, 3070, 4060 Ti, 4070) con contextos moderados; en tarjetas de 6 GB solo con contextos cortos.
+- Opciones de despliegue: vLLM 0.35.0 sobre CUDA, que es el runtime principal y el unico validado en esta publicacion. Existen alternativas del mismo autor: FP8 para vLLM, GGUF (BF16 y Q8_0 a Q4_K_M) para llama.cpp y MLX para Apple Silicon.
+- Latencia y throughput: no disponibles de forma directa; el autor reporta una tasa de aceptacion MTP del 80,7 % en vivo, lo que mejora la decodificacion especulativa, y el contexto de servicio probado es de 20.480 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato / tamano | Contexto | Rendimiento clave | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-4B-RANA-abliterated-AWQ | AWQ INT4, 5,59 GB | 262.144 configurados (probado a 20.480) | MTP 80,7 %; KL 0,0333 vs BF16; 0/60 smoke de rechazo | Apache-2.0 | Hugging Face, vLLM |
-| Qwen3.5-4B-RANA-abliterated (BF16) | BF16, 9,3 GB | 262.144 configurados | IFEval 85,4 %; lm-eval 73,7 %; rechazo duro 0,0-1,2 % | Apache-2.0 | Hugging Face, Transformers y vLLM |
-| Qwen3.5-4B-RANA-abliterated-FP8 | FP8 e4m3, 6,8 GB | 262.144 configurados | MTP 84,0 %; KL 0,0025 | Apache-2.0 | Hugging Face, vLLM |
-| Qwen3.5-4B (base, sin abliterar) | BF16 | 262.144 configurados (segun ficha del proyecto) | Rechazo duro 74,3-77,7 %; IFEval 88,0 % | Apache-2.0 | Hugging Face |
+| Modelo | Formato y tamano | Contexto | Licencia | Observaciones |
+|---|---|---|---|---|
+| abliterant/Qwen3.5-4B-RANA-abliterated-AWQ (este) | AWQ INT4, 5,59 GB | 262.144 tokens configurados (20.480 de servicio) | Apache-2.0 | KL 0,0333 frente a BF16; 80,7 % MTP; soporte multimodal |
+| abliterant/Qwen3.5-4B-RANA-abliterated (BF16) | BF16, 9,3 GB | 262.144 tokens | Apache-2.0 | Referencia completa; 85,6 % MTP |
+| abliterant/Qwen3.5-4B-RANA-abliterated-FP8 | FP8 dynamic e4m3, 6,8 GB | 262.144 tokens | Apache-2.0 | KL 0,0025; 84,0 % MTP |
+| abliterant/Qwen3.5-4B-RANA-abliterated-GGUF | Q8_0 a Q4_K_M, 2,7-4,5 GB | 262.144 tokens | Apache-2.0 | Para llama.cpp; draft-mtp 55,1-63,9 % |
+| abliterant/Qwen3.5-4B-RANA-abliterated-MLX | 6 y 8 bits, 4,1-5,2 GB | 262.144 tokens | Apache-2.0 | Apple Silicon; KL 0,0011 (8 bits) / 0,0037 (6 bits); MTP Metal 53,3 % |
 
-Frente al BF16 del mismo proyecto, la version AWQ ocupa un 59,8 % del tamano pero introduce una divergencia KL de 0,0333 y baja la aceptacion de MTP de 85,6 % a 80,7 %. Frente al FP8, es mas pequena (5,59 GB frente a 6,8 GB) pero con mayor deriva numerica (KL 0,0333 frente a 0,0025).
+No se han proporcionado comparativas con modelos de terceros (por ejemplo, otros Qwen3.5-4B cuantizados o alternativas abliteradas de la misma categoria).
 
 ## Limitaciones y advertencias
-
-- El abliteration elimina el comportamiento de rechazo, pero no las capacidades de riesgo: el modelo puede producir contenido que otros modelos rechazarian. El propio autor pide responsabilidad en el despliegue.
-- Sesgos conocidos: no se publican analisis de sesgo en la informacion disponible.
-- Riesgo de alucinacion: propio de un modelo de 4B; el autor no publica metricas de veracidad especificas para la version AWQ (solo se menciona TruthfulQA en la descripcion del BF16).
-- Idioma: la model card declara unicamente ingles; el rendimiento en castellano no esta evaluado.
-- Contexto: aunque la configuracion es de 262.144 tokens, la verificacion en servicio se hizo a 20.480 tokens; usar ventanas mayores es experimental.
-- La cuantizacion AWQ introduce deriva numerica (KL 0,0333, coincidencia del token mas probable del 93,1 %); para tareas sensibles a la precision conviene comparar con FP8 o BF16.
-- Licencia Apache-2.0: permite uso comercial, pero la ausencia de moderacion de rechazos hace que la responsabilidad legal y de contenido recaiga en el operador.
-- Runtime: solo verificado con vLLM 0.35.0 en CUDA; no hay verificacion en TensorRT-LLM ni en llama.cpp para este repo AWQ concreto.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion de la comunidad.
+- Alucinacion: como en todo modelo generativo, puede inventar contenido; el autor no reporta tasas especificas de alucinacion en la informacion disponible.
+- Sesgos: no se documentan analisis de sesgos del checkpoint abliterado; al eliminar restricciones de rechazo, el modelo puede producir contenido sensible sin filtros y requiere salvaguardas externas en produccion.
+- Idioma: solo se declara ingles (`en`); el rendimiento en castellano no esta evaluado.
+- Contexto: aunque la configuracion admite 262.144 tokens, las pruebas en vivo se limitaron a 20.480 tokens, por lo que conviene tratar ese limite como el valor practico.
+- Licencia: Apache-2.0 permite uso comercial, pero el reetiquetado como "uncensored" implica la responsabilidad de implementar moderacion propia.
+- Cuantizacion: la AWQ introduce una distancia KL de 0,03 frente al BF16; tareas de precision fina pueden degradarse ligeramente respecto al modelo completo.
+- Dependencia de runtime: validado solo con vLLM 0.35.0 sobre CUDA; otros runtimes (llama.cpp, TGI) no se han probado para este repositorio concreto.
+- Recuento de parametros no verificado en el repositorio, por lo que las estimaciones de memoria deben tomarse con cautela.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/abliterant/Qwen3.5-4B-RANA-abliterated-AWQ
-- Checkpoint BF16 de referencia: https://huggingface.co/abliterant/Qwen3.5-4B-RANA-abliterated
+- Hugging Face: https://huggingface.co/abliterant/Qwen3.5-4B-RANA-abliterated-AWQ
+- Modelo base BF16: https://huggingface.co/abliterant/Qwen3.5-4B-RANA-abliterated
+- Modelo original Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
 - Variante FP8: https://huggingface.co/abliterant/Qwen3.5-4B-RANA-abliterated-FP8
 - Variante GGUF: https://huggingface.co/abliterant/Qwen3.5-4B-RANA-abliterated-GGUF
 - Variante MLX: https://huggingface.co/abliterant/Qwen3.5-4B-RANA-abliterated-MLX
-- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.5-4B
+- Catalogo de modelos del autor: https://abliterant.ai/models
 - Perfil del autor en Hugging Face: https://huggingface.co/abliterant
-- Catalogo de formatos del proyecto: https://abliterant.ai/models
-- Sitio del proyecto: https://abliterant.ai/
-- Licencia: https://huggingface.co/abliterant/Qwen3.5-4B-RANA-abliterated-AWQ/blob/main/LICENSE
+- Sitio del autor: https://abliterant.ai/

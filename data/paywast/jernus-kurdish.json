@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "paywast/jernus-kurdish",
+  "slug": "paywast-jernus-kurdish",
+  "author": "paywast",
+  "url": "https://huggingface.co/paywast/jernus-kurdish",
+  "created_at": "2026-12-28T08:28:59.000Z",
+  "updated_at": "2026-12-28T08:29:06.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnx",
+  "languages": [
+    "ckb"
+  ],
+  "tags": [
+    "onnx",
+    "kurdish",
+    "sorani",
+    "ctc",
+    "automatic-speech-recognition",
+    "ckb",
+    "base_model:RawaHazhar/sorani-asr",
+    "base_model:quantized:RawaHazhar/sorani-asr",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 330393509,
+  "storage_human": "330 MB",
+  "context_length": null,
+  "base_model": "RawaHazhar/sorani-asr",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

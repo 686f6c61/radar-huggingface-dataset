@@ -5,7 +5,7 @@
   "author": "hibanon",
   "url": "https://huggingface.co/hibanon/edama-petit-0.1-webgpu-ptq1_0",
   "created_at": "2026-12-27T23:52:21.000Z",
-  "updated_at": "2026-12-28T00:03:07.000Z",
+  "updated_at": "2026-12-28T00:31:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

@@ -2,132 +2,139 @@
 
 ## Resumen
 
-Real-ESRGAN es un modelo de superresolución de imagen desarrollado por Xintao Wang y colaboradores (publicado en ICCVW 2021) que aborda el problema de la restauración de imágenes del mundo real. A diferencia de los superresolvedores clásicos entrenados sobre degradaciones bicúbicas, Real-ESRGAN se entrena con un pipeline sintético de degradaciones realistas (desenfoque, ruido, compresión JPEG y una segunda etapa de degradación), lo que le permite restaurar imágenes capturadas con cámaras reales, comprimidas o con artefactos.
+Real-ESRGAN es un modelo de superresolucion y restauracion de imagenes propuesto por Wang et al. (ICCVW 2021), basado en la arquitectura RRDBNet de ESRGAN y entrenado con un esquema GAN sobre degradaciones sinteticas del mundo real (desenfoque, ruido, compresion JPEG, en dos etapas). Este repositorio, `fastforks/realesrgan`, no aloja pesos: es unicamente una model card que describe las variantes oficiales y enlaza los pesos de los autores, verificandolos mediante SHA-256.
 
-La arquitectura es una red generativa adversarial basada en RRDBNet (23 bloques residuales-en-residuales densos de convoluciones 3x3, seguidos de dos upsamplings nearest x2 con convoluciones). El repositorio `fastforks/realesrgan` no aloja pesos: es una model card que documenta las variantes oficiales, sus enlaces de descarga y sus hashes SHA-256, junto con mediciones de rendimiento y precisión realizadas con el runtime fastforks.
+La ficha cubre tres variantes: `realesrgan-x2plus` (x2), `realesrgan-x4plus` (x4 general) y `realesrgan-x4plus-anime-6b` (x4 de 6 bloques optimizado para imagenes de anime). El modelo resuelve el problema de restaurar imagenes degradadas y aumentar su resolucion en un factor fijo, y resulta relevante porque la implementacion de fastforks incluye backends optimizados (`portable` y `kernels`) que reducen el tiempo de inferencia hasta 3,6 veces y la memoria pico hasta 7,7 veces respecto a la implementacion original.
 
-Este paquete es relevante porque ofrece una integración práctica de Real-ESRGAN con backends `portable` y `kernels` (CUDA/PyTorch), incluyendo soporte de tiles para imágenes grandes, y publica cifras concretas de latencia, memoria y PSNR/SSIM que permiten evaluar el coste real de despliegue. Es un modelo de imagen a imagen, no de lenguaje: no procesa texto ni tiene capacidades conversacionales.
+Es un modelo de vision por computador (image-to-image), no de lenguaje, por lo que no tiene parametros de contexto, idiomas ni capacidades de razonamiento textual.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RRDBNet (GAN): 23 bloques residuales-en-residuales densos de convoluciones 3x3 + dos upsamplings nearest x2 con convoluciones (variante anime: 6 bloques) |
-| Parametros totales | no disponible |
+| Arquitectura | RRDBNet (23 bloques residual-in-residual densos de convoluciones 3x3, seguidos de dos upsamplings nearest x2 con convoluciones); variante anime con 6 bloques |
+| Parametros totales | no disponible (no se indica el recuento; los ficheros de pesos son `.pth`) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | fp16 (portable y kernels), fp32 (original); TensorRT fp16 |
-| Idiomas soportados | no aplica (modelo de imagen, sin procesamiento de texto) |
+| Longitud de contexto | no aplica (modelo de imagen; entrada H x W >= 32, rellenada a multiplo de 32) |
+| Tipos de cuantizacion | no disponible (el repositorio menciona fp16 en las pruebas; no se detallan esquemas de cuantizacion) |
+| Idiomas soportados | no aplica (modelo de imagen) |
 | Licencia | BSD-3-Clause (codigo y pesos de las tres variantes; uso comercial permitido) |
-| Formato de pesos | `.pth` (PyTorch), descargados desde los releases oficiales; no se alojan en el repo |
+| Formato de pesos | `.pth` (PyTorch), descargados desde los enlaces oficiales de los autores; no se alojan en el repositorio |
 
-Variantes documentadas:
+Variantes y verificacion de pesos:
 
-| Variante | Escala | Pesos (enlace autor) | SHA-256 (12 hex) | Uso comercial |
+| Variante | Fichero de pesos | SHA-256 (12 hex) | Escala | Uso comercial |
 |---|---|---|---|---|
-| `realesrgan-x2plus@1` | x2 | RealESRGAN_x2plus.pth (v0.2.1) | `49fafd45f8fd` | si |
-| `realesrgan-x4plus@1` | x4 | RealESRGAN_x4plus.pth (v0.1.0) | `4fa0d38905f7` | si |
-| `realesrgan-x4plus-anime-6b@1` | x4 | RealESRGAN_x4plus_anime_6B.pth (v0.2.2.4) | `f872d837d3c9` | si |
+| `realesrgan-x2plus@1` | `RealESRGAN_x2plus.pth` | `49fafd45f8fd` | x2 | si |
+| `realesrgan-x4plus@1` | `RealESRGAN_x4plus.pth` | `4fa0d38905f7` | x4 | si |
+| `realesrgan-x4plus-anime-6b@1` | `RealESRGAN_x4plus_anime_6B.pth` | `f872d837d3c9` | x4 | si |
 
 ## Arquitectura y entrenamiento
 
-Real-ESRGAN emplea RRDBNet como generador y un discriminador GAN entrenado sobre un pipeline de degradaciones sintéticas de alta orden que imita las degradaciones del mundo real: desenfoque (gaussiano, anisotrópico), ruido (gaussiano y de sensor), compresión JPEG y una segunda etapa de degradación aplicada sobre la salida de la primera. Esta estrategia de "degradación de alta orden" es la innovación central frente a ESRGAN, que solo modelaba degradaciones bicúbicas.
+La arquitectura es RRDBNet, heredada de ESRGAN: una pila de bloques residual-in-residual densos con convoluciones 3x3, seguida de dos etapas de upsampling nearest-neighbor con convoluciones. La variante `realesrgan-x4plus-anime-6b` reduce la pila a 6 bloques para ajustarse mejor a imagenes de anime. En `realesrgan-x2plus`, la entrada se somete primero a un pixel-unshuffle antes de pasar por la red.
 
-Los datos de entrenamiento, según la documentación del proyecto, son DF2K (DIV2K, 1000 imágenes 2K del NTIRE 2017, más Flickr2K, 2650 imágenes 2K de Flickr usadas en EDSR) junto con OST (OutdoorSceneTraining, de SFTGAN), usando únicamente las imágenes de alta resolución (HR); las degradaciones de baja resolución se generan sintéticamente. La variante anime se entrena con imágenes de anime no especificadas en la card. La variante x2 aplica un pixel-unshuffle a la entrada antes del procesamiento. No se documenta en la información disponible el uso de RLHF/DPO (no aplica a un modelo de imagen) ni el número exacto de iteraciones de entrenamiento.
+El entrenamiento emplea un esquema GAN con degradaciones sinteticas del mundo real en dos etapas (desenfoque, ruido y compresion JPEG), disenado para que el modelo funcione en condiciones reales y no solo en degradaciones ideales. Los datos de entrenamiento documentados son DIV2K (1000 imagenes 2K de NTIRE 2017), Flickr2K (2650 imagenes 2K de Flickr, de EDSR) y OutdoorSceneTraining (OST, de SFTGAN): en conjunto DF2K (DIV2K + Flickr2K) + OST, usando solo imagenes de alta resolucion. Para el modelo de anime se usan imagenes de anime, sin que la model card especifique la fuente.
+
+La implementacion de fastforks anade dos backends de ejecucion (`portable` y `kernels`) que no modifican la arquitectura pero si la eficiencia: el backend `kernels` acelera la inferencia entre 2,2 y 2,8 veces respecto a `portable` y entre 2,9 y 3,6 veces respecto a la implementacion original. Tambien soporta `tile=` para procesar imagenes grandes en teselas solapadas, al estilo de ComfyUI.
 
 ## Capacidades
 
-- Superresolución de imagen x2 y x4 sobre imágenes RGB de cualquier tamaño H x W >= 32 (con padding a múltiplo de 32).
-- Restauración de imágenes con degradaciones reales: desenfoque, ruido y artefactos de compresión JPEG.
-- Procesamiento por tiles solapados para imágenes grandes (parámetro `tile=`), similar a ComfyUI.
-- Salida RGB en rango [0, 1] con escala `model.scale` respecto a la entrada.
-- Variante específica para ilustración/anime (`realesrgan-x4plus-anime-6b`).
-- Backends `portable` (PyTorch) y `kernels` (CUDA optimizado), con soporte de fp16.
-- Compatibilidad con `torch.compile` y TensorRT (fp16) para aceleración.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de imagen a imagen.
+- Superresolucion de imagenes RGB en factores fijos x2 y x4 segun la variante.
+- Restauracion de imagenes degradadas de forma realista: desenfoque, ruido y artefactos de compresion JPEG.
+- Procesamiento de imagenes de cualquier tamano H x W >= 32 (rellenado a multiplo de 32).
+- Ejecucion por teselas (`tile=`) para imagenes de gran resolucion con memoria acotada.
+- Backends `portable` y `kernels`, con soporte de `torch.compile` y TensorRT (fp16) segun los benchmarks publicados.
+- Variante especializada en imagenes de anime (`realesrgan-x4plus-anime-6b`).
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente de imagen a imagen.
 
 ## Casos de uso
 
-- Restauración de fotografías antiguas o escaneadas: el modelo elimina ruido de sensor y artefactos de compresión JPEG típicos de escaneos, y aumenta la resolución x4 con `realesrgan-x4plus`, adecuado porque fue entrenado con degradaciones realistas y no solo bicúbicas.
-- Mejora de imágenes de cámaras de vigilancia o baja calidad: `realesrgan-x2plus` procesa imágenes de hasta 1988x2880 en 16 GB de VRAM (11,9 GiB pico), útil para lotes de frames con resolución moderada.
-- Reescalado de ilustraciones y arte digital: la variante `realesrgan-x4plus-anime-6b` está especializada en anime y es más ligera (6 bloques), con 129 ms por imagen 512x512 en backend kernels.
-- Preparación de datasets de visión por computador: aumentar la resolución de imágenes de entrenamiento antes de pasarlas a detectores o clasificadores, usando el modo `tile` para no exceder memoria en imágenes grandes.
-- Restauración en pipelines de edición fotográfica: integración como paso de preprocesado en flujos de ComfyUI o scripts PyTorch, con latencias de 81-390 ms por imagen 512x512 según variante y backend.
-- Procesamiento por lotes en servidores con GPU consumer: con 200-324 MiB de memoria pico en modo portable/kernels para 512x512, cabe holgadamente en GPUs de 8-16 GB y permite alta concurrencia.
-- Mejora de miniaturas y assets web: el modelo x2 con 97 ms por imagen 512x512 (portable) es viable para generación de thumbnails en tiempo casi interactivo.
+- Restauracion de fotografia antigua o escaneada: el modelo corrige desenfoque, ruido y artefactos JPEG tipicos de escaneos y aumenta la resolucion x4, adecuado porque fue entrenado con degradaciones sinteticas realistas.
+- Mejora de material de archivo en video: procesando fotograma a fotograma con `realesrgan-x4plus`, se puede reescalar metraje de baja resolucion a 1080p o 4K; el modo `tile=` permite manejar fotogramas de alta resolucion sin agotar VRAM.
+- Reescalado de ilustraciones y contenido de anime: `realesrgan-x4plus-anime-6b` esta especializado en este dominio y consume menos recursos (6 bloques), por lo que es la opcion indicada para pipelines de arte digital.
+- Pipeline de e-commerce o catalogacion de imagenes: ampliar miniaturas o imagenes de producto a resolucion de catalogo x2 con `realesrgan-x2plus`, que es la variante mas rapida (44,4 ms por imagen 512x512 con `kernels`).
+- Preprocesado para modelos de vision: mejorar la resolucion de imagenes de entrada antes de pasarlas a un detector o clasificador, reduciendo la perdida de detalle en objetos pequenos.
+- Servicio de mejora de imagenes en produccion: desplegando el backend `kernels` con TensorRT en una GPU consumer (por ejemplo, RTX 5060 Ti 16 GB), con latencias de 44 a 177 ms por imagen 512x512 y memoria pico inferior a 300 MiB en modo `kernels`.
+- Restauracion de capturas o imagenes comprimidas para impresion: la variante x4 genera salidas de 4 veces el tamano de entrada, util para preparar material de baja resolucion para impresion de pequeno formato.
 
 ## Benchmarks y rendimiento
 
-### Restauración sintética, 512x512 (RTX 5060 Ti 16 GB, sm_120)
+Restauracion sintetica, entrada 512x512 (tiempo en ms y memoria pico en MiB, asignada / reservada):
 
-| Modelo | Tiempo original (ms) | Portable (ms) | Kernels (ms) | Aceleración kernels vs original | Memoria pico portable (MiB alloc/reserved) | Memoria pico kernels (MiB alloc/reserved) |
+| Modelo | Original | Portable | Kernels | Aceleracion kernels vs original | Memoria original | Memoria portable | Memoria kernels |
+|---|---|---|---|---|---|---|---|
+| `realesrgan-x2plus` | 128 | 97,3 | 44,4 | 2,9x | 592 / 656 | 184 / 214 | 172 / 194 |
+| `realesrgan-x4plus` | 631 | 472 | 177 | 3,6x | 2266 / 2496 | 292 / 354 | 293 / 314 |
+| `realesrgan-x4plus-anime-6b` | 205 | 157 | 56,2 | 3,6x | 2243 / 2472 | 269 / 330 | 269 / 290 |
+
+Arranque y primera llamada (segundos):
+
+| Modelo | Carga original | Carga portable | Carga kernels | Primera llamada original | Primera llamada portable | Primera llamada kernels |
 |---|---|---|---|---|---|---|
-| `realesrgan-x2plus` | 128 | 97,2 | 81,4 | 1,6x | 200 / 234 | 200 / 234 |
-| `realesrgan-x4plus` | 631 | 473 | 390 | 1,6x | 292 / 354 | 324 / 374 |
-| `realesrgan-x4plus-anime-6b` | 205 | 156 | 129 | 1,6x | 269 / 330 | 301 / 350 |
+| `realesrgan-x2plus` | 1,54 | 0,25 | 0,51 | 0,42 | 0,14 | 0,07 |
+| `realesrgan-x4plus` | 1,62 | 0,25 | 0,52 | 1,64 | 0,52 | 0,19 |
+| `realesrgan-x4plus-anime-6b` | 1,30 | 0,15 | 0,29 | 0,50 | 0,27 | 0,08 |
 
-### Carga y primera llamada
+`torch.compile` y TensorRT (entrada 512x512, fp16):
 
-| Modelo | Carga original (s) | Carga portable (s) | Carga kernels (s) | Primera llamada original (s) | Primera llamada portable (s) | Primera llamada kernels (s) |
-|---|---|---|---|---|---|---|
-| `realesrgan-x2plus` | 1,54 | 0,25 | 1,26 | 0,42 | 0,26 | 0,11 |
-| `realesrgan-x4plus` | 1,62 | 0,20 | 2,43 | 1,64 | 0,62 | 0,43 |
-| `realesrgan-x4plus-anime-6b` | 1,30 | 0,10 | 1,30 | 0,50 | 0,23 | 0,15 |
+| Modelo | Portable | Compile | TensorRT | Kernels | Preparacion compile | Preparacion ONNX+engine | Memoria portable | Memoria compile | Memoria kernels | Memoria TensorRT |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `realesrgan-x2plus` | 97,3 ms | 85,2 ms | 59,7 ms | 44,4 ms | 33,2 s | 40,3 s | 184 / 214 | 323 / 394 | 172 / 194 | 476 / 500 |
+| `realesrgan-x4plus` | 472 ms | 354 ms | 273 ms | 177 ms | 29,9 s | 55,2 s | 292 / 354 | 1091 / 1394 | 293 / 314 | 1546 / 1594 |
+| `realesrgan-x4plus-anime-6b` | 157 ms | 114 ms | 83,1 ms | 56,2 ms | 10,0 s | 36,7 s | 269 / 330 | 1068 / 1370 | 269 / 290 | 1505 / 1552 |
 
-### torch.compile y TensorRT (512x512)
+Tamano fijo, tiempo / memoria pico asignada / reservada (MiB):
 
-| Modelo | Portable (ms) | torch.compile (ms) | TensorRT fp16 (ms) | Kernels (ms) | Compilación en frío (s) | Construcción ONNX+engine (s) |
-|---|---|---|---|---|---|---|
-| `realesrgan-x2plus` | 97,2 | 85,2 | 59,7 | 81,4 | 33,2 | 40,3 |
-| `realesrgan-x4plus` | 473 | 354 | 273 | 390 | 29,9 | 55,2 |
-| `realesrgan-x4plus-anime-6b` | 156 | 114 | 83,1 | 129 | 10,0 | 36,7 |
+| Modelo | Modo | 480x640 | 1080x1920 |
+|---|---|---|---|
+| `realesrgan-x2plus` | portable | 115,5 ms / 206 / 436 | 968,5 ms / 576 / 998 |
+| `realesrgan-x2plus` | kernels | 62,0 ms / 193 / 402 | 424,2 ms / 576 / 614 |
+| `realesrgan-x4plus` | portable | 560,0 ms / 339 / 588 | 4032,4 ms / 2096 / 3658 |
+| `realesrgan-x4plus` | kernels | 252,2 ms / 339 / 358 | 1693,0 ms / 2096 / 2134 |
+| `realesrgan-x4plus-anime-6b` | portable | 185,4 ms / 316 / 564 | 1357,3 ms / 2072 / 3634 |
+| `realesrgan-x4plus-anime-6b` | kernels | 83,7 ms / 315 / 334 | 578,1 ms / 2073 / 2110 |
 
-### Precisión en DIV2K (validación, imágenes HR y LR bicúbicas oficiales)
-
-La model card indica que Real-ESRGAN está entrenado para degradaciones reales, no bicúbicas, por lo que su PSNR es bajo y las cifras sirven para comparar los modos de ejecución con el código original, no con superresolvedores orientados a PSNR. Los valores numéricos concretos de PSNR/SSIM no se incluyen en la información disponible.
+Los datos de 720x1280 y 12 MP (3000x4000) aparecen en la tabla original sin valores. Las pruebas se realizaron en una RTX 5060 Ti 16 GB (sm_120), en fp16. No se han publicado resultados de benchmarks de calidad (PSNR/SSIM) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 200-324 MiB pico para imágenes 512x512 en modo portable/kernels; 476-500 MiB con TensorRT (incluye motor y torch).
-- Imágenes grandes medidas en RTX 5060 Ti 16 GB: `realesrgan-x2plus` hasta 1988x2880 con 11,9 GiB pico asignados (14,6 reservados); `realesrgan-x4plus` y la variante anime hasta 1024x2048 con 12,7 GiB pico (14,9 reservados).
-- GPU recomendadas: RTX 5060 Ti 16 GB (medida de referencia), así como cualquier GPU consumer de 8-16 GB (RTX 3060/4070/4090) para imágenes moderadas; A100/H100 no son necesarias para este modelo por su bajo consumo.
-- Cabe en GPU consumer: sí, holgadamente para 512x512 (menos de 350 MiB) y con 16 GB para imágenes de hasta ~2K x 3K en x2.
-- Opciones de despliegue: runtime fastforks (backends `portable` y `kernels`), PyTorch nativo, `torch.compile`, TensorRT fp16 vía ONNX. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de imagen).
-- Latencia y throughput: 81-473 ms por imagen 512x512 según variante y backend; TensorRT reduce a 60-273 ms. Con kernels, `realesrgan-x2plus` alcanza ~12 imágenes/s en 512x512 en la GPU de referencia.
+- VRAM estimada: para 512x512, entre 172 y 293 MiB en modo `kernels` y entre 184 y 292 MiB en `portable`, segun variante. Para 1080x1920, hasta 2096 MiB asignados en `realesrgan-x4plus`.
+- Tamano maximo probado en una RTX 5060 Ti 16 GB (portable, fp16): `realesrgan-x2plus` hasta 1988x2880 (11,9 GiB pico asignado, 14,6 reservado); `realesrgan-x4plus` y `realesrgan-x4plus-anime-6b` hasta 1024x2048 (12,7 GiB pico asignado, 14,9 reservado).
+- GPU recomendadas: cualquier GPU NVIDIA con CUDA; los datos publicados corresponden a una RTX 5060 Ti 16 GB. No se aportan mediciones en A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, con holgura en 512x512 (menos de 300 MiB) y con necesidad de 16 GB para imagenes de varios megapixeles sin teselado.
+- Opciones de despliegue: libreria `fastforks` con backends `portable` y `kernels`; soporte de `torch.compile`, exportacion ONNX y TensorRT (fp16). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de imagen).
+- Latencia y throughput: 44,4 ms (x2plus), 177 ms (x4plus) y 56,2 ms (anime-6b) por imagen 512x512 con `kernels`; 424,2 ms, 1693,0 ms y 578,1 ms respectivamente para 1080x1920. El tiempo de carga es de 0,15 a 0,52 s y la primera llamada de 0,07 a 0,52 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Escala | Licencia | Uso comercial | Notas |
+| Modelo | Arquitectura | Escala | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Real-ESRGAN (este paquete) | GAN RRDBNet, degradaciones reales | x2, x4 | BSD-3-Clause | si | Variantes general y anime; 81-473 ms por 512x512 |
-| ESRGAN (original) | GAN RRDBNet, degradaciones bicúbicas | x4 | Apache-2.0 (código BasicSR) | si (verificar) | Base de Real-ESRGAN; peor en degradaciones reales |
-| SwinIR | Transformer (Swin) | x2, x4 | Apache-2.0 | si | Orientado a PSNR; más lento y pesado que RRDBNet |
-| BSRGAN | GAN con degradaciones sintéticas | x4 | Apache-2.0 | si (verificar) | Enfoque similar de degradación realista; menos popularizado |
+| `fastforks/realesrgan` (este) | RRDBNet, 23 bloques (6 en anime) | x2 y x4 | BSD-3-Clause | Pesos enlazados desde el repo oficial de los autores; verificacion SHA-256 | Backends optimizados (`portable`, `kernels`), soporte TensorRT y `tile=` |
+| Real-ESRGAN original (xinntao) | RRDBNet | x2 y x4 | BSD-3-Clause | GitHub oficial y releases | Implementacion de referencia; sin los backends optimizados de fastforks |
+| ESRGAN (Wang et al., 2018) | RRDBNet | x4 | BSD-3-Clause (BasicSR) | Repositorios academicos | Predecesor; entrenado con degradaciones mas simples, peor en imagenes reales |
+| BasicSR | Framework con varias arquitecturas | variable | BSD-3-Clause | GitHub de XPixelGroup | Base de codigo sobre la que se construye Real-ESRGAN |
 
-No se dispone de comparativas numéricas de PSNR/SSIM entre estos modelos en la información proporcionada; las cifras de esta ficha corresponden únicamente a los modos de ejecución del paquete fastforks frente al código original.
+No se dispone de comparativas cuantitativas de calidad (PSNR/SSIM) con estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no procesa texto, no tiene contexto conversacional ni capacidades de razonamiento, tool calling o agentes.
-- El repositorio no aloja pesos: la descarga depende de los releases de GitHub del proyecto original; si esos enlaces cambian o desaparecen, el paquete deja de ser funcional.
-- PSNR bajo en datasets bicúbicos (DIV2K): el modelo prioriza percepción visual sobre fidelidad pixel a pixel, por lo que no es adecuado si se requiere máxima similitud métrica con la referencia.
-- Riesgo de artefactos y alucinación visual: los modelos GAN pueden generar texturas plausibles pero inexistentes en zonas muy degradadas; no debe usarse en contextos forenses o médicos sin validación.
-- Tamaño de entrada limitado en la práctica por VRAM: imágenes superiores a ~2K x 3K requieren modo `tile` o GPUs con más de 16 GB.
-- La variante anime se entrenó con un conjunto de imágenes no especificado, lo que limita la reproducibilidad y la evaluación de sesgos.
-- Licencia BSD-3-Clause permite uso comercial, pero la model card advierte que el paquete es de "research-use" y recomienda revisar las licencias (`LICENSE`, `LICENSE-BasicSR`) antes de otros usos.
-- No se documentan sesgos demográficos ni de contenido; al ser un modelo de imagen, los sesgos provendrían de los datasets DIV2K/Flickr2K/OST, no evaluados en la card.
-- El backend `kernels` requiere compilación CUDA específica (sm_120 en la referencia) y puede no estar disponible en todas las GPUs.
+- Sesgos conocidos: no documentados en la model card; el entrenamiento con DF2K + OST puede favorecer escenas naturales y fotografia general frente a dominios muy especificos.
+- Riesgo de alucinacion: como todo modelo GAN de superresolucion, puede inventar texturas y detalles plausibles que no estaban en la imagen original, especialmente en zonas muy degradadas.
+- Limitaciones de contexto o idioma: no aplican (modelo de imagen). La entrada debe ser RGB y de al menos 32x32, rellenada a multiplo de 32.
+- Restricciones de licencia: BSD-3-Clause permite uso comercial, pero la model card advierte de que el paquete es de uso de investigacion y recomienda revisar las cadenas de licencia originales (`LICENSE`, `LICENSE-BasicSR`) antes de cualquier otro uso.
+- Caveats para produccion: el repositorio no aloja los pesos; estos se descargan de los enlaces de los autores y se verifican por SHA-256. La model card clasifica la tarea como "Tier: experimental". El backend `kernels` y TensorRT requieren preparacion previa (compilacion de 10 a 33 s y construccion de engine ONNX de 36,7 a 55,2 s) y consumen mas memoria en el caso de TensorRT (hasta 1594 MiB reservados en `realesrgan-x4plus`). Las pruebas se limitan a una RTX 5060 Ti 16 GB; el rendimiento en otras GPU no esta medido.
 
 ## Enlaces
 
-- Model card en Hugging Face: https://huggingface.co/fastforks/realesrgan
-- Repositorio fastforks: https://github.com/kleinicke/fastforks
-- Kernels del backend: https://huggingface.co/fastforks/kernels
-- Código original Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN (commit `a4abfb2979a7`)
-- Pesos x2plus: https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth
-- Pesos x4plus: https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth
-- Pesos x4plus anime 6B: https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth
-- Licencia Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN/blob/a4abfb2979a7bbff3f69f58f58ae324608821e27/LICENSE
-- Licencia BasicSR: https://github.com/XPixelGroup/BasicSR/blob/8d56e3a045f9fb3e1d8872f92ee4a4f07f886b0a/LICENSE.txt
-- Documentación de benchmarks: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
-- Paper Real-ESRGAN (Wang et al., ICCVW 2021): no disponible en la información proporcionada
+- Hugging Face: https://huggingface.co/fastforks/realesrgan
+- Codigo de fastforks: https://github.com/kleinicke/fastforks
+- Kernels para el backend `kernels`: https://huggingface.co/fastforks/kernel-libs
+- Codigo original de Real-ESRGAN (commit `a4abfb2979a7`): https://github.com/xinntao/Real-ESRGAN
+- Pesos `RealESRGAN_x2plus.pth`: https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.1/RealESRGAN_x2plus.pth
+- Pesos `RealESRGAN_x4plus.pth`: https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth
+- Pesos `RealESRGAN_x4plus_anime_6B.pth`: https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth
+- Hashes completos (`card.toml`): https://github.com/kleinicke/fastforks/blob/main/src/fastforks/restoration/models/realesrgan/card.toml
+- Benchmarks y protocolo: https://github.com/kleinicke/fastforks/blob/main/docs/benchmarks.md
+- Licencia de Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN/blob/a4abfb2979a7bbff3f69f58f58ae324608821e27/LICENSE
+- Releases de Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN/releases
+- Licencia de BasicSR: https://github.com/XPixelGroup/BasicSR/blob/8d56e3a045f9fb3e1d8872f92ee4a4f07f886b0a/LICENSE.txt

@@ -5,7 +5,7 @@
   "author": "Zawedcvg",
   "url": "https://huggingface.co/Zawedcvg/box_embeddings_base",
   "created_at": "2026-02-26T22:36:50.000Z",
-  "updated_at": "2026-12-24T06:35:09.000Z",
+  "updated_at": "2026-12-24T07:38:23.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "sentence-similarity",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 25,
+  "downloads_30d": 57,
   "trending_score": 0,
   "parameters": 109486464,
   "parameters_human": "109.5M",

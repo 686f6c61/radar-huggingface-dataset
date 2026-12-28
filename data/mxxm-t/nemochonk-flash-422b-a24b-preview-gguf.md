@@ -1,83 +1,98 @@
 # mxxm-t/NemoChonk-Flash-422B-A24B-Preview-GGUF
 
 ## Resumen
-NemoChonk-Flash-422B-A24B-Preview-GGUF es una cuantización en formato GGUF de un modelo preentrenado identificado por su nombre como NemoChonk-Flash-422B-A24B-Preview, publicado en Hugging Face por el usuario mxxm-t. El identificador sugiere una arquitectura de mezcla de expertos (MoE) con 422.000 millones de parámetros totales y unos 24.000 millones activos, aunque el recuento de parámetros no está verificado y el autor no ha publicado especificaciones técnicas en la model card. La página se encuentra en estado de subida incompleta: los archivos se están añadiendo de forma progresiva y la documentación completa se sustituirá cuando la carga finalice.
 
-El modelo base no aparece identificado explícitamente (la model card solo indica la relación "quantized"), por lo que no se dispone de información sobre su desarrollador original, datos de entrenamiento, contexto o capacidades documentadas. El repositorio, creado el 25 de diciembre de 2026, ocupa 3,4 GB, un tamaño que a priori resulta muy reducido para un modelo de ese supuesto tamaño, lo que refuerza la advertencia de que la subida está en curso o de que solo contiene archivos parciales (una cuantización de 422B en 4 bits rondaría los 200 GB).
+NemoChonk-Flash-422B-A24B-Preview es un modelo multimodal de tipo mixture-of-experts (MoE) publicado por Mistral el 17 de diciembre de 2026 bajo la denominación comercial "Mistral 5 Flash (Preview)". Con 433.775.134.547 parámetros totales en los pesos (422B en el nombre comercial, 24B activos por token segun el sufijo A24B), esta pensado para cargas de trabajo de imagen-texto-a-texto con una ventana de contexto de 1.048.576 tokens.
 
-Como recurso para evaluación, esta ficha debe considerarse provisional: no hay benchmarks, idiomas declarados, arquitectura detallada ni casos de uso verificables. La relevancia principal es práctica: un modelo MoE de 422B con 24B activos permitiría, en teoría, inferencia con coste cercano a un modelo denso de 24B si se confirma la arquitectura, pero ninguna de esas cifras puede darse por válida hasta que el autor publique la documentación.
+La ficha que nos ocupa no es el checkpoint original, sino la conversion a GGUF realizada por el usuario mxxm-t para el runtime llmx (CPU, Vulkan y ROCm). El repositorio ocupa 258,5 GB y se reparte en seis ficheros de shard de 237,6 GiB en total (modelo de texto con su bloque MTP embebido de 6,1 GiB) mas un fichero mmproj de 3,19 GiB con el codificador de vision en BF16.
+
+Su relevancia practica es limitada pero concreta: permite ejecutar un MoE de mas de 400.000 millones de parámetros en CPU con cuantizacion nativa MXFP4 en los expertos enrutados sin recuantizar nada, eso si, con soporte experimental de llmx (solo probado en CPU y sin vision funcional todavia).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere Mezcla de Expertos, no confirmado) |
-| Parametros totales | 422B segun el nombre, no verificado |
-| Parametros activos | 24B segun el nombre, no verificado (solo aplica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
+| Arquitectura | Transformer MoE (mixture-of-experts), con bloque MTP (multi-token prediction) integrado y codificador de vision separado |
+| Parametros totales | 433.775.134.547 (metadatos del Hub; 422B en la nomenclatura comercial) |
+| Parametros activos | 24B (sufijo A24B) |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | MXFP4 en expertos enrutados + BF16 en el resto de matrices (sin recuantizar); F32 en router, convoluciones cortas, proyeccion del indexer y todos los vectores |
 | Idiomas soportados | no disponible |
-| Licencia | other / modified-mit (segun LICENSE.md del repo) |
-| Formato de pesos | GGUF |
+| Licencia | mistral-5-ecosystem-open-weight-license (MIT modificada con clausula comercial) |
+| Formato de pesos | GGUF (6 shards de texto + 1 fichero mmproj de vision) |
+
+Datos adicionales del repositorio: tamano del repo 258,5 GB; ficheros de texto `NemoChonk-Flash-422B-A24B-Preview-MXFP4_BF16-00001-of-00006.gguf` a `-00006-of-00006.gguf` (237,6 GiB), `mmproj-NemoChonk-Flash-422B-A24B-Preview-BF16.gguf` (3,19 GiB) y `SHA256SUMS` (980 bytes). El codificador de vision va en BF16 con primera capa, capa de fusion y vectores en F32.
 
 ## Arquitectura y entrenamiento
-No se ha publicado información sobre la arquitectura interna del modelo base. El nombre del repositorio apunta a un modelo de mezcla de expertos (MoE) con 422.000 millones de parámetros totales y 24.000 millones activos por token, pero la model card no lo confirma ni detalla el número de expertos, el mecanismo de enrutamiento ni el presupuesto de cómputo por token. La model card únicamente declara la relación `base_model_relation: quantized`, es decir, que se trata de una conversión de un modelo previo a GGUF para ejecución con herramientas como llama.cpp, Ollama o similares.
 
-Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineamiento como RLHF o DPO. El repositorio ocupa 3,4 GB, cantidad incompatible con una conversión completa de un modelo de 422B parámetros (que en cuantización de 4 bits superaría los 200 GB), lo que es coherente con la nota del autor de que la subida no ha terminado. No se describe ninguna innovación técnica (decodificación especulativa, atención lineal, atención nativa multi-cabeza, etc.).
+La arquitectura es un transformer con capas de tipo mixture-of-experts: los expertos enrutados conservan los valores MXFP4 de 4 bits del checkpoint original, mientras que el router, las convoluciones cortas, la proyeccion del indexer y los vectores se almacenan en F32. El modelo incluye un bloque MTP (multi-token prediction) embebido en el propio fichero GGUF (6,1 GiB) que se carga solo durante el borrador o drafting. El nombre del checkpoint y las etiquetas del repo mencionan tambien un indexer y decaimientos (decay rates), lo que apunta a componentes de atencion selectiva o hibrida, aunque la model card no detalla el mecanismo.
+
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF, DPO u otro ajuste por preferencias. La conversion a GGUF no modifica pesos: se ejecuta con `tools/nemochonk_convert.py` de llmx y se verifico con un programa independiente que compara tensor a tensor con el checkpoint original, sin diferencias. Tambien se contrasto la implementacion de llmx en CPU en f32 contra una implementacion PyTorch de referencia de las matematicas publicadas por Mistral: coincidencia de token mas probable en 709 de 709 posiciones y diferencia maxima de log-loss de 9,5e-07.
 
 ## Capacidades
-- Generación de texto: no confirmada, sin documentación de capacidades en la model card.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas no está declarado).
-- Modo de razonamiento o etiquetas think: no disponible.
-- Capacidades especiales (visión, audio): no disponible.
 
-En resumen, no hay ninguna capacidad documentada por el autor más allá del hecho de ser un archivo GGUF derivado de un modelo base no identificado.
+- Generacion de texto conversacional multilingue (idiomas no detallados por el autor).
+- Razonamiento y modo thinking segun la model card original; el runtime llmx todavia no separa el razonamiento de la respuesta.
+- Tool calling / function calling soportado por el modelo base, aunque llmx serve rechaza peticiones con herramientas para este modelo.
+- Capacidad multimodal imagen-texto-a-texto declarada en el pipeline (`image-text-to-text`), con codificador de vision en BF16.
+- Decodificacion especulativa mediante el bloque MTP embebido (opcion `--drafter embedded` de llmx).
+- Ventana de contexto de 1.048.576 tokens, apta para documentos largos.
+- Generacion de codigo y matematicas: no disponible como dato explicito en la informacion proporcionada.
 
 ## Casos de uso
-Dado que no existen especificaciones verificadas y la subida está incompleta, solo pueden plantearse escenarios condicionales que dependen de que el modelo base y la cuantización se publiquen en su totalidad:
 
-- Inferencia local en estación de trabajo si se confirma una arquitectura MoE de 24B activos: permitiría servir el modelo en hardware de gama alta (varias GPUs consumer o una GPU de datacenter) con un coste por token próximo a un modelo denso de 24B.
-- Despliegue con llama.cpp u Ollama: al estar en formato GGUF, sería integrable en flujos de inferencia local mediante `llama-server`, siempre que los archivos completos estuvieran disponibles.
-- Evaluación comparativa interna: útil como punto de partida para estudiar técnicas de cuantización de modelos MoE de gran tamaño, si se publicaran los scripts de conversión.
-- Servicios de generación de texto multi-turno: condicionado a que se publique la longitud de contexto, hoy desconocida.
-- Automatización de pipelines de código: solo viable si el modelo base declara capacidades de programación y tool calling, no publicadas.
-- Investigación académica sobre emergent capabilities en MoE de gran escala: requiere acceso al modelo original y a su configuración de entrenamiento, no disponibles.
+- Analisis de documentos extensos en CPU: con 1.048.576 tokens de contexto y cuantizacion MXFP4 que reduce el peso a 237,6 GiB, se pueden procesar contratos o expedientes completos en un servidor sin GPU de gran memoria.
+- Investigacion sobre inferencia MoE en CPU: el repositorio es un banco de pruebas para evaluar enrutado de expertos de 4 bits y el bloque MTP en hardware sin acelerador, con verificacion tensor a tensor frente al checkpoint original.
+- Conversacion multi-turno con prompts largos: 32.768 tokens de KV cache consumen unos 0,5 GiB con `--kv-tokens 32k`, lo que permite mantener sesiones largas con presupuesto de memoria acotado.
+- Despliegue soberano en infraestructura propia: al ejecutarse en CPU con llmx y no requerir GPU, encaja en entornos con requisitos de localizacion de datos donde no se admite salida a la nube.
+- Validacion de cuantizaciones nativas MXFP4: util como referencia para comprobar que la preservacion de los valores del checkpoint evita perdida de calidad frente a recuantizaciones reempaquetadas.
+- Borrador especulativo con MTP: aunque solo comprobado en modelos de prueba pequenos, el bloque de 6,1 GiB esta disenado para acelerar la generacion mediante drafting en el propio fichero.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la velocidad no se ha medido.
+
+Los unicos datos numericos de validacion disponibles son de correccion, no de rendimiento: coincidencia del token mas probable en 709 de 709 posiciones frente a la implementacion PyTorch de referencia y diferencia de log-loss maxima de 9,5e-07 (con umbral permitido de 0,02).
 
 ## Requisitos de hardware
-- No es posible estimar la VRAM de forma fiable: el recuento de parámetros no está verificado y el repositorio solo contiene 3,4 GB, lo que indica una descarga parcial.
-- Si se confirmase el modelo de 422B parámetros totales con 24B activos, en cuantización de 4 bits los pesos superarían los 200 GB, lo que requeriría un nodo multi-GPU (por ejemplo, 4-8 GPU de 48-80 GB). Se trata de una estimación teórica que no debe tomarse como dato.
-- No se dispone de GPU recomendadas ni de constancia de que quepa en GPUs de consumo (las cuantizaciones de este orden de magnitud raramente caben en una tarjeta consumer individual).
-- Opciones de despliegue: GGUF es compatible con llama.cpp, llama-server, Ollama, KoboldCpp y LM Studio; no se han publicado instrucciones de uso ni pesos de tipo Safetensors para vLLM o TGI.
-- Latencia y throughput: no disponibles.
+
+- Memoria de sistema: 237,6 GiB para los ficheros del modelo; el bloque MTP (6,1 GiB) se carga solo para drafting.
+- KV cache: unos 15 KiB por token. Con `--kv-tokens 32k` se reservan aproximadamente 0,5 GiB; sin ese parametro llmx reserva espacio para los 1.048.576 tokens completos, unos 15 GiB.
+- GPU: no disponible. La conversion esta probada solo en CPU; ROCm, Vulkan y CUDA no han sido testeados.
+- Cabe en GPU de consumo: no disponible como dato; el unico entorno probado es CPU.
+- Opciones de despliegue: llmx (runtime de mxxm-t para CPU, Vulkan y ROCm), con `llmx pull`, `llmx generate` y `llmx chat`. Se requiere la build nightly del 2026-12-24 (commit e0b9b4593) o posterior; la release 0.3.0 no ejecuta este modelo.
+- Produccion: `llmx serve` no ha sido probado con estos ficheros.
+- Latencia y throughput: no medidos.
+- Parámetros de muestreo recomendados por Mistral en la model card: `--temp 1.0 --top-k 0 --top-p 1.0 --min-p 0.005`.
 
 ## Comparativa con modelos similares
-No se dispone de datos del modelo base ni de benchmarks propios que permitan una comparación cuantitativa. La tabla recoge únicamente las diferencias de disponibilidad y formato frente a alternativas genéricas de la misma categoría (MoE de gran tamaño):
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview-GGUF | 422B / 24B (segun nombre, no verificado) | no disponible | modified-mit | GGUF | Subida incompleta (3,4 GB) |
-| Alternativas MoE de gran tamaño (p. ej. familias tipo Qwen o DeepSeek MoE) | Depende del modelo | Depende del modelo | Variables | Safetensors, GGUF | Publicas y verificables |
+| Modelo | Parametros totales / activos | Contexto | Vision | Formato | Licencia | Estado de soporte |
+|---|---|---|---|---|---|---|
+| NemoChonk-Flash-422B-A24B-Preview-GGUF (esta ficha) | 433,8B / 24B | 1.048.576 | mmproj BF16, no operativo en llmx | GGUF MXFP4+BF16 | Mistral 5 Ecosystem Open-Weight | Solo CPU probado con llmx nightly |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | 433,8B / 24B | 1.048.576 | Si, checkpoint original | no disponible en la informacion | Mistral 5 Ecosystem Open-Weight | Modelo base oficial |
+| Otros MoE de la categoria "Flash" | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se indican resultados de rendimiento porque el autor no ha publicado ninguno.
+No se dispone en la informacion proporcionada de los datos cuantitativos de otros modelos comparables (parametros, benchmarks o precios) para establecer una comparativa de rendimiento.
 
 ## Limitaciones y advertencias
-- Repositorio incompleto: el autor advierte explícitamente de que "esta subida no ha terminado" y que los archivos llegan uno a uno. No debe usarse en producción hasta que la página se complete.
-- Tamaño incoherente: 3,4 GB es insuficiente para una conversión completa de un modelo de 422B parámetros; los archivos pueden ser parciales, estar corruptos o corresponder a un subconjunto del modelo.
-- Recuento de parámetros no verificado: el propio sistema de Hugging Face advierte de que el recuento de parámetros no está verificado; las cifras de 422B y 24B provienen del nombre del repositorio y no deben inferirse de ellos tamaños de pesos ni de VRAM.
-- Modelo base no identificado: no se indica de qué modelo deriva la cuantización, y la licencia "other" (modified-mit) puede imponer restricciones adicionales respecto a la licencia original; es necesario leer LICENSE.md antes de cualquier uso comercial.
-- Idiomas no declarados: no se ha especificado qué idiomas soporta el modelo.
-- Sin benchmarks ni documentación de capacidades: no hay forma de evaluar calidad, sesgos, tendencia a la alucinación o seguridad del modelo con la información disponible.
-- Riesgo de alucinación y sesgos: no evaluables con los datos disponibles, pero deben asumirse como propios de un modelo sin documentar.
-- Sin pipeline declarado en Hugging Face, por lo que no se garantiza compatibilidad con `transformers` ni con APIs automáticas del hub.
+
+- La probabilidad de alucinacion no ha sido evaluada y no hay resultados de benchmarks publicados en esta ficha.
+- Se desconocen los sesgos del modelo y su cobertura linguistica real: el campo de idiomas figura como no disponible.
+- Vision no soportada todavia: llmx rechaza imagenes con este modelo, aunque el codificador de vision va incluido en el mmproj.
+- Contexto por encima de 2304 tokens no probado en el entorno validado.
+- Tool calls y separacion del razonamiento no soportados todavia; `llmx serve` los rechaza.
+- Composicion de datos de entrenamiento y metodologia de alineacion (RLHF/DPO) no disponibles, lo que impide auditar el origen de los datos.
+- La licencia Mistral 5 Ecosystem Open-Weight License, derivada de MIT, incluye una clausula comercial (seccion 2): se necesita una licencia comercial separada de Mistral antes de cualquier uso del modelo o de estos ficheros si el usuario o un afiliado ejecuta el modelo en determinadas condiciones. Es imprescindible revisar LICENSE.md antes de un despliegue productivo.
+- Requiere la build nightly de llmx del 2026-12-24 o posterior; la version estable 0.3.0 no funciona.
+- Este repositorio es una conversion no oficial: no esta hecho ni avalado por Mistral, solo por el usuario mxxm-t.
+- Compatibilidad con llama.cpp u otros runtimes: no probada con estos ficheros.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/mxxm-t/NemoChonk-Flash-422B-A24B-Preview-GGUF
-- Licencia del repositorio: https://huggingface.co/mxxm-t/NemoChonk-Flash-422B-A24B-Preview-GGUF/blob/main/LICENSE.md (referenciada en la model card, no verificada)
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados al modelo en la información disponible.
+
+- Repositorio GGUF (Hugging Face): https://huggingface.co/mxxm-t/NemoChonk-Flash-422B-A24B-Preview-GGUF
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview (commit 5941d164)
+- Runtime llmx: https://github.com/mxxm-t/llmx
+- Build nightly de llmx: https://github.com/mxxm-t/llmx/releases/tag/nightly
+- Script de conversion: https://github.com/mxxm-t/llmx/blob/main/tools/nemochonk_convert.py
+- Licencia: https://huggingface.co/mxxm-t/NemoChonk-Flash-422B-A24B-Preview-GGUF/blob/main/LICENSE.md

@@ -49,7 +49,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 392,
+  "downloads_30d": 396,
   "trending_score": 0,
   "parameters": 504079388,
   "parameters_human": "504.1M",
@@ -69,11 +69,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Benefits of The Edit by Chase Travel®",
-      "url": "https://www.chase.com/personal/credit-cards/education/rewards-benefits/the-benefits-of-the-edit-by-chase-travel",
-      "snippet": "The Edit is a curated collection of hotels and resorts available to Chase Sapphire Reserve cardmembers. Cardmembers can receive …"
-    }
-  ]
+  "sources": []
 }

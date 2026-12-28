@@ -2,101 +2,100 @@
 
 ## Resumen
 
-Lunati-V1-30B es un modelo multimodal de 30B parámetros (29,6B incluyendo el codificador de visión) desarrollado por el usuario deshihito, obtenido mediante ajuste por refuerzo sobre Muse Glimmer 1.5 30B de meta-models, con el runtime Mugen de contexto largo integrado. Recibe texto, imagen y vídeo, y genera texto, orientándose a flujos de trabajo agénticos de negocio, uso de herramientas y código.
+Lunati-V1-30B es un modelo multimodal de 29,6 mil millones de parámetros (incluyendo el codificador visual) desarrollado por el usuario de Hugging Face deshihito. Se trata de un fine-tuning mediante aprendizaje por refuerzo (RL) del modelo base Muse Glimmer 1.5 30B de meta-models, al que se le incorpora el runtime Mugen para extender la ventana de contexto hasta 10 millones de tokens. El modelo está orientado a flujos de trabajo agénticos empresariales, generación de código y uso de herramientas, con entrada de texto, imagen y vídeo y salida de texto.
 
-Su rasgo más diferencial es la ventana de contexto: 1.048.576 tokens en motores estándar como vLLM, y hasta 10.485.760 tokens (10M) con el runtime Mugen incluido en el repositorio, que pagina los tokens antiguos para mantener constante la memoria KV residente. El ajuste por refuerzo se aplicó sobre un LoRA de rango 32 en las capas de atención y MLP de las 52 capas de lenguaje, posteriormente fusionado en los pesos; el codificador de visión no se modificó.
+La relevancia de este lanzamiento radica en su combinación de contexto extremo (10M de tokens con el runtime Mugen incluido; 1M en motores estándar como vLLM) y un entrenamiento con RL sobre recompensas verificables aplicado a tareas de API simuladas, problemas de código verificados por tests y preguntas factuales. Además, el repositorio incluye Engramer, una memoria factual sin retropropagación con 27.938 hechos de Wikidata que inyecta correcciones dispersas en los logits cuando una consulta coincide con un hecho almacenado.
 
-Es relevante ahora porque propone un modelo de 30B con licencia Apache 2.0, pesos completos en BF16 y versiones cuantizadas GGUF, capaz de sostener sesiones de contexto masivo con memoria acotada. No obstante, la evaluación independiente sigue pendiente y las comprobaciones internas publicadas son de conjuntos pequeños, por lo que su rendimiento debe tomarse con cautela.
+El modelo se distribuye en precisión BF16 con 12 shards de safetensors (59,6 GB), licencia Apache 2.0, y soporta inglés y japonés. Existe una versión cuantizada en GGUF en un repositorio separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con codificador de vision y runtime Mugen para contexto largo; no se detalla el tipo exacto de capas ni si emplea MoE |
-| Parametros totales | 29,6B (29.776.626.688 segun metadatos del Hub), incluyendo el codificador de vision |
-| Parametros activos | no disponible |
-| Longitud de contexto | 10.485.760 tokens (10M) con el runtime Mugen incluido; 1.048.576 tokens (1M) en motores estandar como vLLM |
-| Tipos de cuantizacion | BF16 en este repositorio; versiones cuantizadas en GGUF en Lunati-V1-30B-GGUF |
-| Idiomas soportados | en, ja (entrenamiento centrado en ingles) |
+| Arquitectura | Transformer multimodal (52 capas de lenguaje + codificador visual); el modelo base es Muse Glimmer 1.5 30B |
+| Parametros totales | 29,6B (incluye el codificador visual); 29.776.626.688 según metadatos del Hub |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 10.485.760 tokens (10M) con el runtime Mugen incluido; 1.048.576 tokens en motores estándar como vLLM |
+| Tipos de cuantizacion | BF16 en el repositorio principal; versión GGUF disponible en Lunati-V1-30B-GGUF |
+| Idiomas soportados | Inglés (en) y japonés (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (12 shards, 59,6 GB) |
+| Formato de pesos | safetensors (12 shards, 59,6 GB); GGUF en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Muse Glimmer 1.5 30B (a través de Mugen-Muse-Glimmer1.5, cuyos pesos son idénticos a los del modelo base) y conserva su arquitectura de lenguaje de 52 capas más su codificador de visión, que no recibió entrenamiento adicional. Sobre esa base se añade el runtime Mugen en el directorio `mugen_glimmer/`: dentro de la ventana nativa de 1.048.576 tokens el modelo opera con normalidad en cualquier motor compatible con Muse Glimmer 1.5; más allá de ese límite, los tokens antiguos se trasladan a páginas y solo las relevantes se recuperan a una ventana residente acotada, de modo que la memoria KV residente permanece constante a medida que crece la sesión.
+El modelo parte de Muse Glimmer 1.5 30B y le añade el runtime Mugen para el manejo de contexto largo, lo que permite alcanzar 10M de tokens. Sobre esa base se aplicó un entrenamiento con aprendizaje por refuerzo y recompensas verificables sobre un adaptador LoRA de rango 32 en las capas de atención y MLP de las 52 capas de lenguaje; el adaptador se fusionó posteriormente en los pesos. El codificador visual no se modificó.
 
-El ajuste se realizó con aprendizaje por refuerzo con recompensas verificables sobre un adaptador LoRA de rango 32 aplicado a las capas de atención y MLP de las 52 capas de lenguaje, que después se fusionó en los pesos. Las tareas de entrenamiento fueron flujos de negocio generados en un entorno de API simulado, problemas de código verificados ejecutando tests y preguntas factuales con y sin herramienta de consulta, donde responder "no lo sé" puntúa mejor que una respuesta incorrecta. El muestreo asignaba reintentos solo cuando los primeros intentos discrepaban. El entrenamiento completo consistió en unas 15 actualizaciones en menos de dos horas sobre una NVIDIA B200; se continuó hasta 41 actualizaciones, pero las instantáneas posteriores no mejoraron en las comprobaciones internas, por lo que se publicó la de 15. No se usaron preguntas de benchmarks ni para entrenar ni para elegir los pesos publicados.
+Las tareas de entrenamiento incluyeron flujos de trabajo empresariales generados en un entorno de API simulado, problemas de código verificados mediante ejecución de tests y preguntas factuales (con y sin herramienta de búsqueda), donde responder "no lo sé" se premia frente a una respuesta incorrecta. El muestreo asigna más intentos solo cuando los primeros discrepan, concentrando el cómputo en tareas que el modelo resuelve de forma intermitente. El entrenamiento se realizó en aproximadamente 15 actualizaciones en menos de dos horas sobre una NVIDIA B200; se continuó hasta 41 actualizaciones, pero los snapshots posteriores no mejoraron en las comprobaciones internas, por lo que se publicó el de 15 actualizaciones. No se usaron preguntas de benchmarks para el entrenamiento ni para seleccionar los pesos liberados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con niveles de esfuerzo configurables mediante `reasoning_effort` (low, medium, high, xhigh; por defecto xhigh).
-- Entrada multimodal: texto, imagen y vídeo; salida únicamente de texto.
-- Uso de herramientas y llamadas a funciones, con parsers específicos en vLLM (`muse_glimmer`) para tool calling y razonamiento.
-- Orientación a agentes y flujos de trabajo de negocio con múltiples pasos en entornos de API.
-- Generación y resolución de problemas de código.
-- Matemáticas y preguntas factuales, con herramienta de consulta opcional.
-- Capacidad de declarar desconocimiento ante preguntas factuales difíciles.
-- Contexto muy largo: 1M tokens en motores estándar y hasta 10M con el runtime Mugen.
-- Capacidades multilingües limitadas a inglés y japonés; el entrenamiento se centró en inglés.
+- Generación de texto y razonamiento con niveles de esfuerzo configurables (`reasoning_effort`: low, medium, high, xhigh; por defecto xhigh).
+- Entrada multimodal: texto, imagen y vídeo; salida de texto.
+- Generación de código y resolución de problemas de programación.
+- Uso de herramientas y function calling (soporte de `--enable-auto-tool-choice` con parser `muse_glimmer` en vLLM).
+- Comportamiento agéntico y razonamiento multi-paso para flujos de trabajo empresariales.
+- Capacidades multilingües limitadas a inglés y japonés.
+- Memoria factual opcional mediante Engramer (27.938 hechos de Wikidata) que aplica correcciones dispersas en los logits del token de respuesta final cuando hay coincidencia con un hecho almacenado.
+- Contexto largo de hasta 10M de tokens con el runtime Mugen y 1M en motores estándar.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo soporta conversaciones multi-turno con memoria muy extensa (1M tokens en vLLM y hasta 10M con Mugen), adecuado para sesiones donde el historial completo del cliente debe permanecer accesible sin reentrenamiento ni resumen agresivo.
-- Automatización de flujos de negocio con integración de API: los 21 flujos de negocio simulados son el punto más fuerte de sus comprobaciones internas (92,9% frente al 76,2% del modelo base), por lo que encaja en pipelines agénticos que encadenan llamadas a herramientas.
-- Asistentes de código con ejecución de tests: puede integrarse en un bucle de generación y verificación, aunque sus propias pruebas internas no muestran mejora frente al modelo base en código (66,7% frente a 68,8%), así que debe validarse con tests antes de producción.
-- Resolución asistida de problemas matemáticos: su mejora interna en matemáticas (96,9% frente a 90,6% del base) lo hace apto como asistente de cálculo verificable, con revisión humana de los resultados.
-- Análisis de documentos extensos con apoyo visual: al aceptar imágenes y vídeo con 1M de contexto, permite resumir y consultar repositorios documentales largos que incluyan capturas, diapositivas o fotogramas.
-- Sistemas de preguntas y respuestas con política de abstención: el entrenamiento con herramienta de consulta y la penalización de respuestas incorrectas lo orientan a escenarios donde es preferible admitir desconocimiento; la tasa de respuestas erróneas sin consulta bajó del 13,3% al 3,3% en sus pruebas internas.
-- Auditoría y revisión de sesiones largas: el runtime Mugen mantiene memoria KV constante conforme crece la sesión, lo que facilita despliegues con sesiones muy prolongadas en infraestructura acotada, siempre con lote de tamaño 1 más allá de la ventana nativa.
+- Flujos de trabajo empresariales agénticos: el modelo puede ejecutar secuencias multi-paso contra APIs simuladas o reales, con un 92,9% de tareas resueltas en las comprobaciones internas de flujos empresariales (21 tareas, 2 ejecuciones cada una), lo que lo hace adecuado para automatización de procesos con tool calling.
+- Generación de código en producción: soporta tool calling y parser de razonamiento en vLLM, por lo que puede integrarse en pipelines de CI/CD para generar parches, escribir tests o resolver problemas de programación verificables.
+- Análisis de documentos extensos: con 10M de tokens de contexto vía Mugen (1M en vLLM), puede procesar repositorios completos, expedientes o corpus documentales largos sin truncar.
+- Atención al cliente automatizada: gestiona conversaciones multi-turno con contexto largo y puede consultar herramientas de búsqueda para responder preguntas factuales, con la opción de responder "no lo sé" cuando no hay certeza.
+- Procesamiento de imágenes y vídeo: al aceptar entrada de imagen y vídeo, sirve para tareas de descripción, extracción de información visual o moderación de contenido multimodal.
+- Preguntas factuales con memoria estructurada: cargando Engramer, el modelo puede responder consultas sobre hechos de Wikidata con correcciones en los logits, útil en asistentes de conocimiento con base factual controlada.
+- Razonamiento matemático: en las comprobaciones internas obtuvo un 96,9% de acierto en 32 problemas de matemáticas, adecuado para tutoría o resolución asistida de problemas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks independientes en la información disponible. El autor indica que las evaluaciones independientes están pendientes y no reclama ninguna puntuación de benchmark para esta versión. Las únicas cifras son comprobaciones internas pequeñas sobre tareas no usadas en entrenamiento:
+No se han publicado resultados de benchmarks independientes en la información disponible; el autor indica que están pendientes y que no se reclama ninguna puntuación de benchmark para esta versión. Las únicas cifras disponibles son comprobaciones internas sobre tareas no usadas en entrenamiento:
 
-| Comprobacion | Metrica | Muse Glimmer 1.5 30B | Lunati-V1-30B |
-|---|---|---|---|
-| Flujos de negocio (21 tareas, 2 ejecuciones cada una) | resueltos | 76,2% | 92,9% |
-| Codigo (48 problemas) | resueltos | 68,8% | 66,7% |
-| Matematicas (32 problemas) | correctos | 90,6% | 96,9% |
-| Preguntas factuales dificiles, sin consulta (60) | correctas | 10,0% | 8,3% |
-| Preguntas factuales dificiles, sin consulta (60) | respuesta incorrecta | 13,3% | 3,3% |
+| Comprobación | Métrica | Muse Glimmer 1.5 30B | Lunati-V1-30B |
+|---|---|---:|---:|
+| Flujos empresariales (21 tareas, 2 ejecuciones) | resueltas | 76,2% | 92,9% |
+| Código (48 problemas) | resueltos | 68,8% | 66,7% |
+| Matemáticas (32 problemas) | correctas | 90,6% | 96,9% |
+| Preguntas factuales difíciles, sin búsqueda (60) | correctas | 10,0% | 8,3% |
+| Preguntas factuales difíciles, sin búsqueda (60) | respuesta incorrecta dada | 13,3% | 3,3% |
 
-El propio autor advierte de que los conjuntos son pequeños, la mayoría de las diferencias caen dentro del ruido y la instantánea se eligió con ayuda de las comprobaciones de negocio y código, por lo que esas cifras son algo optimistas. La capacidad de recall en contexto largo no se ha medido sobre estos pesos entrenados.
+El propio autor advierte que estas muestras son pequeñas, que la mayoría de diferencias están dentro del ruido y que el snapshot se eligió con ayuda de las comprobaciones de flujos empresariales y código, por lo que esas cifras son algo optimistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en BF16, los 59,6 GB de pesos exigen del orden de 65-75 GB de VRAM contando caché KV y activaciones; con cuantizaciones GGUF (disponibles en el repositorio Lunati-V1-30B-GGUF) la huella baja de forma sustancial según el nivel elegido, aunque no se publican cifras concretas.
-- GPU recomendadas: el entrenamiento se hizo en una NVIDIA B200; para inferencia en BF16 se requieren aceleradores con 80 GB o más (H100, A100 80GB, B200) o varias GPU con reparto de dispositivo.
-- En GPU de consumo: no cabe en BF16; las versiones GGUF permiten valorar GPU con 24 GB (RTX 4090) u otras configuraciones, siempre que la cuantización elegida quepa en memoria junto con la caché KV, dato no confirmado en la información disponible.
-- Opciones de despliegue: vLLM (con `--enable-auto-tool-choice`, `--tool-call-parser muse_glimmer` y `--reasoning-parser muse_glimmer`), librería transformers con `AutoModelForImageTextToText` o `MugenGlimmerForConditionalGeneration` (ejecutando desde una copia local del repositorio), y GGUF mediante el repositorio cuantizado; no se mencionan Ollama ni TGI.
-- Latencia y throughput: no disponible. En el runtime Mugen, más allá de la ventana nativa de 1M tokens hay que usar tamaño de lote 1.
+- VRAM estimada para inferencia en BF16: aproximadamente 60 GB de pesos, por lo que se requiere al menos una GPU de 80 GB (A100 80GB, H100, B200) para cargar el modelo completo en BF16.
+- GPU recomendadas: NVIDIA B200 (usada en el entrenamiento), H100 o A100 80GB para inferencia en BF16. No cabe en GPUs de consumo en BF16.
+- Versión cuantizada: existe Lunati-V1-30B-GGUF, que permite desplegar en GPUs de consumo con cuantizaciones de menor precisión, aunque no se detallan los niveles disponibles en la información proporcionada.
+- Opciones de despliegue: vLLM (con `--dtype bfloat16`, `--max-model-len`, `--enable-auto-tool-choice`, `--tool-call-parser muse_glimmer` y `--reasoning-parser muse_glimmer`), Transformers con `AutoModelForImageTextToText`, y llama.cpp/Ollama mediante la versión GGUF.
+- Contexto en despliegue: 1.048.576 tokens en motores estándar como vLLM; 10M solo con el runtime Mugen incluido.
+- Latencia y throughput: no disponible.
+- La memoria Engramer solo se activa cargando el modelo con el código de `engramer/` o mediante `engramer/serve.py`; cargar los pesos solos en vLLM no la utiliza.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Lunati-V1-30B | 29,6B (incluye vision) | 1M en motores estandar; 10M con runtime Mugen | Solo comprobaciones internas: 92,9% flujos de negocio, 96,9% matematicas, 66,7% codigo | Apache 2.0 | Hugging Face, BF16 y GGUF |
-| Muse Glimmer 1.5 30B (base) | no disponible | no disponible (el runtime Mugen amplía a 10M) | 76,2% flujos de negocio, 90,6% matematicas, 68,8% codigo en las mismas comprobaciones | no disponible en la información proporcionada | Hugging Face (meta-models/Muse-Glimmer-1.5-30B) |
-| Mugen-Muse-Glimmer1.5 | identico al base | 10M con runtime Mugen | no disponible | no disponible | GGUF en Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Lunati-V1-30B | 29,6B | 10M (Mugen) / 1M (vLLM) | Apache 2.0 | Hugging Face, GGUF separado |
+| Muse Glimmer 1.5 30B (base) | No disponible | No disponible | No disponible | Hugging Face (meta-models) |
+| Mugen-Muse-Glimmer1.5 | No disponible | No disponible | No disponible | Hugging Face, GGUF |
 
-No se dispone de datos de otros modelos de la misma categoría para ampliar la comparativa.
+La información disponible solo permite comparar con el modelo base y su variante con runtime Mugen, ambos de meta-models y deshihito respectivamente. No se dispone de datos de benchmarks independientes ni de especificaciones completas de los modelos comparables para establecer una comparativa con alternativas de otros autores.
 
 ## Limitaciones y advertencias
 
-- Puede seguir afirmando hechos incorrectos; el autor recomienda verificar las respuestas importantes.
-- No se observaron mejoras en código en sus comprobaciones internas (66,7% frente al 68,8% del base).
-- El entrenamiento se centró en tareas en inglés con entrada de texto: visión, vídeo y otros idiomas no se entrenaron ni reevaluaron específicamente.
-- No se reevaluó el comportamiento de seguridad tras el entrenamiento; deben añadirse salvaguardas adecuadas al caso de uso.
-- El autor recomienda revisar las llamadas a herramientas antes de permitir que el modelo actúe sobre un sistema real.
-- Las cifras publicadas provienen de conjuntos pequeños y parcialmente usados para seleccionar la instantánea; no hay benchmarks independientes.
-- En contexto largo con Mugen, más allá de la ventana nativa de 1M tokens el recuerdo es selectivo y no sin pérdidas: una página no recuperada no atiende. El recall no se ha medido sobre estos pesos.
-- El despliegue con Mugen exige copia local del repositorio y tamaño de lote 1 más allá de la ventana nativa.
-- El repositorio es autocontenido (pesos BF16 completos, tokenizador, plantilla de chat y configuración) y no necesita adaptador, pero su tamaño de 59,6 GB condiciona el almacenamiento y la memoria disponibles.
-- No se especifican condiciones adicionales de uso comercial más allá de la licencia Apache 2.0.
+- Los benchmarks independientes están pendientes; las cifras internas provienen de muestras pequeñas y pueden estar sesgadas por la selección del snapshot.
+- En preguntas factuales difíciles sin búsqueda, el modelo solo acierta en torno al 8-10% y puede dar respuestas incorrectas; el entrenamiento premia decir "no lo sé", pero el riesgo de alucinación persiste.
+- El contexto de 10M tokens solo está disponible con el runtime Mugen; en vLLM y otros motores estándar el límite es de 1M tokens.
+- La memoria Engramer no se activa con una carga normal de los pesos; hay que usar el código incluido o `engramer/serve.py`, y las puntuaciones medidas con ella deben reportarse como "Lunati-V1-30B + Engramer".
+- Idiomas soportados limitados a inglés y japonés; no se declara soporte para español.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el runtime Mugen provienen de terceros y conviene verificar sus condiciones.
+- El modelo está orientado a flujos agénticos y código; su rendimiento en código en las comprobaciones internas fue ligeramente inferior al del base (66,7% frente a 68,8%).
+- No se dispone de información sobre sesgos conocidos ni sobre latencia y throughput en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/deshihito/Lunati-V1-30B
-- Versión cuantizada GGUF: https://huggingface.co/deshihito/Lunati-V1-30B-GGUF
-- Repositorio GGUF del modelo base Mugen-Muse-Glimmer1.5: https://huggingface.co/deshihito/Mugen-Muse-glimmer1.5-GGUF
+- Hugging Face: https://huggingface.co/deshihito/Lunati-V1-30B
+- Versión GGUF: https://huggingface.co/deshihito/Lunati-V1-30B-GGUF
 - Modelo base Muse Glimmer 1.5 30B: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- GGUF de Mugen-Muse-Glimmer1.5: https://huggingface.co/deshihito/Mugen-Muse-glimmer1.5-GGUF

@@ -2,105 +2,111 @@
 
 ## Resumen
 
-Temple-Tiny-Nanbeige43-3B-Complete es un paquete de publicacion autocontenido de un modelo de lenguaje de 3B derivado de la arquitectura Nanbeige (`NanbeigeForCausalLM`), publicado por el usuario LeonidasTGBU el 25 de diciembre de 2026. El modelo esta pensado para generacion de texto conversacional y se distribuye junto con parches de motor para vLLM, kernels de serving, artefactos cuantizados en un formato propio de 5 trit y modulos auxiliares denominados "engram".
+Temple-Tiny-Nanbeige43-3B-Complete es un paquete de publicacion autocontenido publicado por el usuario LeonidasTGBU el 25 de diciembre de 2026, que empaqueta un modelo de lenguaje de arquitectura Nanbeige (clase `NanbeigeForCausalLM`) de aproximadamente 4.170 millones de parametros en pesos completos, junto con parches de motor de inferencia, artefactos cuantizados y "engrams" (adaptadores de tipo sidecar) orientados al ecosistema que el autor denomina runa-os / temple-models.
 
-Lo relevante de este lanzamiento no es tanto el modelo base como el ecosistema que lo acompana: parches de serving (`temple_vllm_plugin`), kernels empaquetados, un manifiesto de integridad SHA-256 y unas metricas de evaluacion propias (IFEval y GSM8K) que muestran un rendimiento competitivo en instrucciones y matematica de nivel escolar. No obstante, la informacion publicada es escasa e irregular: el repositorio tiene 0 descargas y 0 likes, no declara licencia ni idiomas y las recetas de evaluacion no son lo suficientemente detalladas para reproducir los resultados.
+El modelo es un transformer denso (no MoE) de 22 capas, dimension oculta de 3072, 48 cabezas de atencion con 8 cabezas KV (GQA), `head_dim` de 128, vocabulario de 166.144 tokens y una ventana maxima declarada de 524.288 posiciones con `rope_theta` de 120.000.000. El bundle incluye evaluacion verificada en IFEval y GSM8K, y una bateria de comprobaciones de servicio ("roofline", atencion MLA sub4, prueba needle-in-a-haystack a 200.000 tokens).
 
-El modelo ocupa 9,4 GB en el Hub en bfloat16 y sus metadatos declaran 4.169.800.704 parametros, una cifra que no concuerda con la capacidad de 3B que sugiere el nombre ni con la muestra de roofline (22 capas, hidden 3072, 48 cabezas de atencion y 8 de KV).
+Es relevante para desarrolladores interesados en despliegues de contexto largo en VRAM reducida: el bundle documenta una compresion de KV de aproximadamente 31x (de ~16,8 GiB en bf16 a ~0,54 GiB) y una recuperacion de aguja del 100% a 200.000 tokens, aunque con licencia no declarada y con artefactos propietarios que requieren revisar con cautela antes de uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NanbeigeForCausalLM (transformer decoder-only, atencion GQA: 48 cabezas Q, 8 cabezas KV, head_dim 128, 22 capas, hidden 3072) |
-| Parametros totales | 4.169.800.704 segun los metadatos del Hub; el nombre del modelo indica 3B, discrepancia sin aclarar |
-| Parametros activos | no disponible (el roofline declara 0 expertos, no es MoE) |
-| Longitud de contexto | no disponible en la model card; el roofline simula 4096, 32768 y 204800 tokens y el quickstart de vLLM usa `--max-model-len 16384` |
-| Tipos de cuantizacion | no disponible; el paquete incluye artefactos propietarios llamados H-Tern de 5 trit (`htern/`, kernel `packed_5trit_kernel.py`) |
-| Idiomas soportados | no disponibles |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (1 shard, 7,77 GiB, bfloat16) mas artefactos adicionales y parches de motor |
+| Arquitectura | Transformer denso (`NanbeigeForCausalLM`), 22 capas |
+| Parametros totales | 4.169.800.704 (~4,17 B) |
+| Parametros activos | No aplica (modelo denso, `is_moe: false`) |
+| Longitud de contexto | 524.288 (`max_position_embeddings`); ejemplo de servicio con 16.384 y prueba NIAH a 200.000 |
+| Tipos de cuantizacion | Artefactos "H-Tern 5-Trit" incluidos en `htern/`; bfloat16 en servido; no se detallan otros formatos (GGUF, GPTQ, AWQ no disponibles) |
+| Idiomas soportados | No disponibles en la documentacion |
+| Licencia | No disponible |
+| Formato de pesos | safetensors (1 shard, ~7,77 GiB; ~8,34 GB) |
+
+Datos adicionales de configuracion: `hidden_size` 3072, 48 cabezas de atencion, 8 cabezas KV, `head_dim` 128, `vocab_size` 166.144, `rope_theta` 120.000.000. Tamano total del repositorio: 10,2 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo usa la arquitectura `NanbeigeForCausalLM`, un transformer causal con atencion agrupada por consultas: 48 cabezas de consulta y 8 de clave/valor, `head_dim` de 128, 22 capas y dimension oculta de 3072. No hay mezcla de expertos (0 expertos). El roofline del paquete declara un peso total de 8.339.601.408 bytes en bfloat16, y un coste de KV cache de 180.224 bytes por token.
+La arquitectura es un transformer causal decoder-only de tipo Nanbeige, denso y de 22 capas, con atencion de grupo (8 cabezas KV frente a 48 de consulta) y RoPE de base 1,2e8 que habilita ventanas muy largas (524.288 posiciones configuradas). El bundle introduce dos elementos diferenciales: por un lado, una compresion de atencion del tipo MLA (multi-head latent attention) con perfil `k4v2_g128`, latente `d_c` de 256 y componente RoPE `d_r` de 64, que reduce el coste de KV a 2.904 bytes por token frente a 90.112 en bf16 (ratio 31,03; de 16,785 GiB a 0,5409 GiB para la misma longitud); por otro, un sistema de "engrams": adaptadores externos cargados como sidecar (v2 "Cuckoo Cartridge" y quad/tri-donor) que se enchufan al modelo base sin modificar los pesos principales.
 
-No se especifica en la informacion disponible el volumen de datos de entrenamiento, la composicion del dataset, ni si hubo ajuste por RLHF, DPO o instrucciones. El paquete incluye, en cambio, componentes tecnicos propios: un plugin de vLLM (`temple_vllm_plugin`), kernels de serving, un kernel empaquetado de 5 trit, scripts de "engram" (`engram_cartridge_v2.py`, `dual_engram_coadapt.py`) y un fichero de flags (`runa/flags.toml`). Las metricas que acompañan a estos componentes son internas y no comparables con cifras estandar: por ejemplo, el sidecar "engram quad" reporta `passed=True`, `base_nll=4.203332`, `true_engram_nll=3.173664` y `shuffled_hash_nll=3.988919`; el "engram v2 Cuckoo Cartridge" reporta `base_nll=3.406569`, `plugged_nll=0.291208` y `nll_gain=3.115362`. Sin documentacion sobre como se calculan, deben tomarse como senales de validacion del autor y no como evidencia independiente de mejora de calidad.
+Sobre el entrenamiento, la informacion disponible no detalla volumen de tokens, composicion del corpus ni si hubo fases de RLHF o DPO; lo que si se documenta son metricas de ajuste de los propios engrams: el sidecar quad/tri-donor reporta `base_nll` 4,203332 frente a `true_engram_nll` 3,173664 (y 3,988919 con hashes permutados), y el cartucho engram v2 reporta `base_nll` 3,406569 frente a `plugged_nll` 0,307871, con una ganancia de NLL de 3,098698. La validacion integra se comprueba mediante `SHA256SUMS.txt`, que incluye SHA-256 de cada fichero del bundle.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta etiquetado como `conversational` y `text-generation`.
-- Seguimiento de instrucciones: la metrica IFEval incluida en el paquete sugiere capacidad de cumplir restricciones de formato.
-- Razonamiento matematico de nivel escolar: GSM8K con `num_fewshot` de 5 y resultados de 0,80 y 0,81 de exactitud.
-- Carga con `transformers` mediante `trust_remote_code=True`, lo que implica codigo personalizado en el repositorio.
-- Serving con vLLM usando el plugin incluido en el propio paquete.
-- No se documentan capacidades de tool calling, function calling, uso de agentes, razonamiento multi-paso explicito, vision, audio ni modo de pensamiento.
+- Generacion de texto conversacional autoconsistente (etiquetas del Hub: `text-generation`, `conversational`).
+- Razonamiento aritmetico de varios pasos: GSM8K con `exact_match` de 0,8036 en modo estricto (1.319 muestras).
+- Seguimiento de instrucciones en formato IFEval: 0,5102 de exactitud estricta a nivel de prompt y 0,5983 a nivel de instruccion (541 muestras); 0,5434 y 0,6307 en modo laxo.
+- Contexto largo verificado: prueba needle-in-a-haystack con `needle_recall` 1,0 a 200.000 tokens en profundidades 0,1 / 0,4 / 0,7 / 0,95.
+- Eficiencia de memoria de atencion: atencion MLA sub4 con difusion de absorcion maxima de 6e-8 y compresion 31,03x del estado KV.
+- Soporte de cuantizacion empaquetada de 5 trits (`packed_5trit_kernel.py`) incluida en `engine_patches/`.
+- Modulos de adaptacion en tiempo de inferencia: engrams v2 y quad/tri-donor, con orquestacion dual (`dual_engram_coadapt.py`).
+- Compatibilidad con `transformers` (`trust_remote_code=True`) y con vLLM mediante el plugin `temple_vllm_plugin`.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles; el pipeline declarado es solo texto.
+- Agentes y razonamiento multi-paso: no hay documentacion explicita; el soporte de contexto largo y NIAH lo hace tecnicamente viable, pero sin evidencia publicada de evaluaciones de agentes.
 
 ## Casos de uso
 
-- Asistente conversacional generico en aplicaciones de chat: el modelo puede usarse para generar respuestas multi-turno con `transformers` o vLLM; su tamano de 9,4 GB en bfloat16 permite desplegarlo en una unica GPU de clase RTX 3090 o superior.
-- Razonamiento aritmetico y resolucion de problemas de palabra: el resultado de GSM8K (0,8036 con extraccion estricta) lo hace util para aplicaciones educativas de matematicas de primaria y secundaria que requieran respuestas justificadas paso a paso.
-- Cumplimiento de instrucciones de formato en pipelines automatizados: el resultado de IFEval prompt-level strict (0,5102) es indicativo para tareas de extraccion estructurada o de seguimiento de plantillas cuando se necesita un modelo pequeno con bajo coste de inferencia.
-- Servicio de inferencia con vLLM: el paquete incluye `temple_vllm_plugin`, que permite levantar un endpoint compatible con la API de vLLM usando `--max-model-len 16384`, apropiado para prototipos y entornos de investigacion en los que se quiera evaluar integracion con el stack de serving.
-- Investigacion sobre cuantizacion empaquetada: los artefactos H-Tern de 5 trit y el kernel `packed_5trit_kernel.py` permiten experimentar con cuantizacion de baja precision no estandar (5 trit) sobre un modelo de 3B ya empaquetado.
-- Reproducibilidad y verificacion de artefactos: el fichero `SHA256SUMS.txt` hace que el paquete sea adecuado como caso de estudio para pipelines de auditoria de integridad de modelos y verificacion criptografica previa al despliegue.
-- Evaluacion de tecnicas de memoria externa: los modulos "engram" con valores de perplejidad reportados permiten experimentar con tecnicas de memoria o recuperacion externa acopladas al modelo en un entorno controlado.
+- Analisis de documentos muy largos (expedientes, manuales, normativa): el modelo admite hasta 524.288 posiciones configuradas y ha demostrado recuperacion de aguja del 100% a 200.000 tokens, por lo que se le puede pasar un contrato completo o un dossier y hacer preguntas sobre pasajes concretos sin trocear.
+- Atencion al cliente con memoria de sesion extensa: combinando la ventana de 200.000+ tokens con la compresion de KV de 31x, se pueden mantener historiales largos o bases de conocimiento inyectadas en el prompt en una sola GPU.
+- Razonamiento aritmetico y resolucion de problemas de texto: con un 80,4% de `exact_match` en GSM8K, es adecuado para calculos encadenados en asistentes internos (facturacion, estimaciones, conversiones de unidades) en lugar de un modelo mayor.
+- Generacion sujeta a instrucciones en pipelines deterministas: IFEval con 0,598 de cumplimiento estricto por instruccion permite usarlo en tareas con restricciones de formato (listas, longitudes, palabras prohibidas) con validacion posterior.
+- Despliegue autoalojado con vLLM: el paquete incluye `temple_vllm_plugin` y un ejemplo de servido via `vllm serve`; es util para equipos que quieran un endpoint OpenAI-compatible en una GPU de 24 GB o superior.
+- Prototipado de adaptadores "engram" sin reentrenamiento: el cartucho v2 reporta una reduccion de perplejidad de 3,4066 a 0,3079, lo que apunta a casos de inyeccion de conocimiento o dominio con adaptadores enchufables sobre los pesos base.
+- Pruebas de investigacion en atencion lineal/MLA: el bundle con verificaciones de compresion (2,194x de ratio en el perfil de sondeo, 31x de KV completo) y de error numerico (1,192e-07 en RoPE) sirve como banco de pruebas reproducible para experimentos de memoria de contexto.
+- Evaluacion comparativa en entorno interno: las recetas de IFEval y GSM8K incluidas (5 few-shot, `openai/gsm8k` split test) permiten replicar la evaluacion para validar versiones propias.
 
 ## Benchmarks y rendimiento
 
-El unico dato de benchmarks publicado en la informacion disponible es la "Verified Evaluation Receipt" incluida en el paquete, con los siguientes valores:
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| GSM8K (1.319 muestras, 5-shot) | `exact_match` estricto | 0,8036 (±0,0109) |
+| GSM8K | `exact_match` extraccion flexible | 0,8089 (±0,0108) |
+| IFEval (541 muestras) | precision estricta nivel prompt | 0,5102 (±0,0215) |
+| IFEval | precision estricta nivel instruccion | 0,5983 |
+| IFEval | precision laxa nivel prompt | 0,5434 (±0,0214) |
+| IFEval | precision laxa nivel instruccion | 0,6307 |
+| NIAH a 200.000 tokens | `needle_recall` | 1,0 (4/4 posiciones) |
+| Compresion KV MLA sub4 | ratio | 31,03x (16,785 GiB -> 0,5409 GiB) |
+| Engram v2 | NLL base -> plugged | 3,406569 -> 0,307871 |
+| Engram quad/tri-donor | NLL base -> true engram | 4,203332 -> 3,173664 |
 
-| Benchmark | Metrica | Valor | Error estandar |
-|---|---|---|---|
-| IFEval | prompt_level_strict_acc | 0,5102 | 0,0215 |
-| IFEval | inst_level_strict_acc | 0,5983 | no disponible |
-| IFEval | prompt_level_loose_acc | 0,5434 | 0,0214 |
-| IFEval | inst_level_loose_acc | 0,6307 | no disponible |
-| GSM8K | exact_match strict-match | 0,8036 | 0,0109 |
-| GSM8K | exact_match flexible-extract | 0,8089 | 0,0108 |
-
-Numero de muestras: 541 en IFEval y 1319 en GSM8K (este ultimo con `num_fewshot` de 5). No se han publicado resultados comparables para MMLU, HumanEval, MMLU-Pro, ARC ni otros benchmarks en la informacion disponible, ni se han facilitado cifras de modelos similares para contrastar. Las metricas de perplejidad de los modulos "engram" son internas del autor y no siguen un protocolo publico comparable.
-
-El "Serving / P4 Roofline Receipt" del paquete aporta cotas teoricas de rendimiento (no medidas reales, ya que `measured_over_ceiling` esta vacio):
-
-| Contexto (tokens) | KV cache (bytes) | Techo tps en RTX 3090 | Techo tps en DDR5 | Techo tps en DDR4 |
-|---|---|---|---|---|
-| 4096 | 738.197.504 | 103,1 | 9,87 | 5,64 |
-| 32768 | 5.905.580.032 | 65,7 | 6,29 | 3,59 |
-| 204800 | 36.909.875.200 | 20,7 | 1,98 | 1,13 |
+No se han publicado resultados de MMLU, HumanEval ni benchmarks comparativos frente a otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos en bfloat16 ocupan 8,34 GB (8,49 GB de KV cache adicionales a 4096 tokens y 5,90 GB a 32768 tokens). En la practica, una carga completa en bfloat16 con `device_map="auto"` necesita del orden de 12 a 20 GB de VRAM segun el contexto.
-- GPU recomendadas: una A100 40 GB, H100 80 GB o L40S para produccion; una RTX 3090 24 GB o RTX 4090 24 GB son suficientes para inferencia a contextos moderados segun la propia tabla de roofline del paquete.
-- Cabe en GPU de consumo: si, en tarjetas con 24 GB o mas (RTX 3090, RTX 4090). En tarjetas de 16 GB (RTX 4060 Ti, RTX 4080 laptop) seria necesario cuantizar o recortar el contexto.
-- Opciones de despliegue: `transformers` (con `trust_remote_code=True`), vLLM mediante el plugin incluido en `engine_patches/temple_vllm_plugin`, y los kernels propios de serving del paquete. No se incluyen ni documentan recetas de llama.cpp, Ollama, TGI ni GGUF.
-- Latencia y throughput estimados: no hay medidas reales publicadas. El roofline ofrece techos teoricos de 103,1 tps a 4096 tokens y 65,7 tps a 32768 tokens en RTX 3090 (lectura de pesos y KV cache), sin que se haya publicado la cifra medida para comparar.
+- VRAM de pesos: el shard safetensors ocupa ~7,77 GiB (~8,34 GB) en bf16; en la practica, con el repo completo (10,2 GB) se necesita un disco de al menos 11 GB libres.
+- VRAM de contexto: ~16,785 GiB de estado KV por 200.000 tokens en bf16 si no se aplica la compresion; con la ruta MLA sub4 del bundle baja a ~0,5409 GiB.
+- GPU consumer: cabe en una RTX 4090 / 5090 (24-32 GB) en bf16 para contextos moderados; para contextos de 200.000 tokens la ruta MLA es obligatoria en consumer.
+- GPU profesional recomendada: A100 40/80 GB, H100 80 GB, o L40S para servido con `gpu-memory-utilization` alto.
+- Opciones de despliegue: `transformers` (con `trust_remote_code=True`), vLLM con el plugin incluido (`temple_vllm_plugin`), y kernels propios (`serving_kernels/`); llama.cpp, Ollama o TGI no estan documentados.
+- Latencia y throughput: el bundle cita una comprobacion "3x tok/s roofline" con streaming empirico, pero el dato numerico de throughput queda truncado en la informacion disponible; no se puede reportar cifra concreta.
+- Nota de plataforma: los receipts mencionan `cuda:0` y una ruta local de autor (`/home/templehorse/...`), lo que sugiere que las verificaciones se hicieron en una unica GPU NVIDIA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmarks publicados | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Temple-Tiny-Nanbeige43-3B-Complete | 4.169.800.704 segun metadatos; 3B segun nombre (discrepancia) | no disponible (simulados 4k/32k/204k) | IFEval strict 0,5102; GSM8K strict 0,8036 | no disponible | Hugging Face (LeonidasTGBU), 0 descargas |
-| Modelos Nanbeige 3B base | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Modelos densos de 3B (categoria general) | ~3B | no disponible | no disponible | no disponible | no disponible |
+| Temple-Tiny-Nanbeige43-3B-Complete | ~4,17 B (denso) | 524.288 | GSM8K 0,8036; IFEval 0,5102 estricto prompt; NIAH 1,0 a 200k | No disponible | Hugging Face (213 descargas, 0 likes) |
+| Alternativa clase Nanbeige 3B (modelo base de origen) | ~3 B segun nomenclatura | No disponible en el bundle | No disponible en la informacion proporcionada | No disponible | No disponible |
+| Modelos densos de ~3-4B con contexto largo estandar (referencia generica) | ~3-4 B | 32k-128k tipico | No disponible en la informacion proporcionada | Variable segun modelo | No disponible |
 
-No se ha encontrado en la informacion proporcionada una comparativa con modelos concretos de la misma familia (Nanbeige) ni con alternativas de 3B de otros desarrolladores; los resultados de busqueda web recuperados no son relevantes para esta ficha. Por tanto, la comparativa cuantitativa queda como no disponible.
+La comparativa cuantitativa queda limitada: el bundle no incluye evaluaciones contra otros modelos y la documentacion del modelo base Nanbeige no esta recogida en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Inconsistencia en el numero de parametros: los metadatos del Hub declaran 4.169.800.704 parametros, mientras que el nombre del modelo indica 3B. El roofline (22 capas, hidden 3072, 48 cabezas Q, 8 KV) es coherente con un modelo en el entorno de 3B, no de 4B. Conviene verificar antes de elegir hardware.
-- Licencia no disponible: no se puede asumir uso comercial libre; el paquete no incluye licencia explicita ni condiciones de redistribucion.
-- Idiomas no declarados: no hay documentacion sobre el idioma o idiomas de entrenamiento, lo que hace inseguro su uso en produccion en castellano u otros idiomas sin evaluacion previa.
-- Requiere codigo remoto: la carga exige `trust_remote_code=True`; el repositorio incluye scripts (kernel de 5 trit, `engram_cartridge_v2.py`, `dual_engram_coadapt.py`, `runa_flags.py`) cuyo contenido no esta auditado en la model card y que se ejecutarian en el entorno del usuario.
-- Métricas de autor no reproducibles: los valores de IFEval y GSM8K provienen de un "evaluation receipt" del propio autor sin receta de evaluacion completa (el JSON de configuracion esta truncado en la model card). El IFEval strict prompt-level de 0,5102 es moderado y puede no satisfacer requisitos de produccion.
-- Las metricas de perplejidad de los modulos "engram" (base_nll y plugged_nll) no son comparables con cifras publicas y no demuestran mejora generalizable.
-- El roofline no contiene mediciones reales (`measured_over_ceiling` vacio): los techos en DDR4 y DDR5 son teoricos y el rendimiento real en CPU sera sensiblemente inferior.
-- Riesgo de alucinacion y sesgos: no hay informacion disponible sobre datos de entrenamiento, filtrado, alineacion o evaluaciones de seguridad; no se puede descartar ninguno de estos riesgos.
-- Metadatos de uso nulos: 0 descargas y 0 likes indican que el modelo no ha sido validado por la comunidad; no hay evidencia de uso en produccion.
-- Riesgo de cuantizacion H-Tern: el formato de 5 trit es propietario y no es compatible con herramientas estandar (llama.cpp, GGUF, AWQ, GPTQ). Solo funciona con los kernels incluidos.
+- Licencia no declarada: sin una licencia explicita, el uso comercial queda en zona gris; presumiblemente deben aplicarse las condiciones del modelo base Nanbeige, no documentadas aqui.
+- Artefactos propietarios y kernels personalizados: requiere `trust_remote_code=True` y ejecuta codigo del repositorio (plugins vLLM, kernels, scripts de engram); conviene auditoria de seguridad antes de produccion.
+- Reputacion y adopcion muy bajas: 213 descargas y 0 likes en el Hub; el bundle se publico y actualizo en dos dias (25-26 de diciembre de 2026), sin autoria institucional identificada.
+- Idiomas soportados sin declarar: se desconoce oficialmente el soporte multilingue, aunque el vocabulario es amplio (166.144 tokens).
+- Riesgo de alucinacion: no hay evaluaciones de fidelidad, busqueda web ni TruthfulQA; los unicos datos de calidad son IFEval y GSM8K.
+- IFEval modesto (0,51 de precision estricta a nivel de prompt): no apto para tareas con restricciones de instruccion estrictas sin validacion posterior.
+- Numeros de "engram" autocertificados: las NLL reportadas (0,307871) provienen de los receipts del propio autor y no de un tercero independiente; deben tratarse como valores a reproducir.
+- Sin evidencia de tool calling, agentes, vision o audio.
+- La ruta de contexto extendido (524.288) se demuestra a 200.000 tokens con NIAH; no hay pruebas de calidad de respuesta a 524.000 posiciones.
+- Ejemplos de despliegue truncados en el README (`vllm serve` con `max-model-len 16384`): para contextos mayores hay que ajustar configuracion del plugin y validar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Tiny-Nanbeige43-3B-Complete
-- No se han encontrado en la informacion disponible papers, blogs, repositorios adicionales ni demos relacionadas. Los resultados de busqueda web recuperados (una guia sobre endorsements de LinkedIn) no son relevantes para este modelo.
+- Modelo en Hugging Face: https://huggingface.co/LeonidasTGBU/Temple-Tiny-Nanbeige43-3B-Complete
+- Ficha del paquete y receipts (`SHA256SUMS.txt`, `engine_patches/`, `engrams/`, `htern/`): disponibles dentro del propio repositorio de Hugging Face.
+- Repositorio de codigo, paper o blog del autor: no disponibles en la informacion proporcionada.
+- Demo o espacio asociado: no disponible.

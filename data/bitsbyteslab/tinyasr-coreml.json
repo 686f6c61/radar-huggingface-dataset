@@ -5,7 +5,7 @@
   "author": "bitsbyteslab",
   "url": "https://huggingface.co/bitsbyteslab/TinyASR-CoreML",
   "created_at": "2026-12-26T06:59:51.000Z",
-  "updated_at": "2026-12-26T07:15:40.000Z",
+  "updated_at": "2026-12-28T05:53:29.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "automatic-speech-recognition",
@@ -30,7 +30,7 @@
     "ru",
     "uk",
     "base_model:TelegramMessenger/TinyASR",
-    "base_model:finetune:TelegramMessenger/TinyASR",
+    "base_model:quantized:TelegramMessenger/TinyASR",
     "region:us"
   ],
   "likes": 0,

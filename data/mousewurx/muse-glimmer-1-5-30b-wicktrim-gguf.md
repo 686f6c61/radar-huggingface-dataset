@@ -2,121 +2,103 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-WickTrim-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo base meta-models/Muse-Glimmer-1.5-30B de Meta, publicada por el usuario independiente MouseWurX bajo el metodo propio denominado WickTrim. El modelo base es un transformer conversacional de aproximadamente 27.850 millones de parametros (etiquetado comercialmente como 30B) que requirio 213,5 GB de pesos en su version completa; esta ficha lo distribuye comprimido entre 10,7 GB y 19,8 GB para que pueda ejecutarse en GPU de consumo.
+MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF es una cuantización en formato GGUF del modelo base meta-models/Muse-Glimmer-1.5-30B (30B parámetros, ~27.850 millones según los metadatos del Hub). El modelo original lo desarrolla Meta; esta versión la publica MouseWurX aplicando su método propio denominado WickTrim, un esquema de cuantización mixta guiado por matrices de importancia (imatrix) pensado para ejecutar el modelo en hardware de consumo mediante llama.cpp.
 
-El objetivo de la publicacion es reducir la degradacion de calidad frente al modelo original aplicando cuantizacion de precision mixta guiada por una matriz de importancia (imatrix). El autor publica tablas de error comparando cada archivo con el modelo completo de referencia, tanto en texto de Wikipedia como en codigo C y en otros lenguajes. Para desarrolladores e investigadores es relevante porque permite ejecutar localmente un modelo de 28B parametros en tarjetas de 12 a 24 GB sin salir del ecosistema llama.cpp.
+El problema que resuelve es claro: el original de 30B es demasiado grande para GPUs de consumo, y las cuantizaciones agresivas suelen degradar la calidad de generación. WickTrim busca minimizar la divergencia entre la salida del modelo cuantizado y la del modelo completo, ofreciendo versiones desde 10,7 GB (IQ2_XXS) hasta 19,8 GB (Q5_K_M) con un porcentaje de coincidencia en la predicción del siguiente token del 87,8% al 97,4% medido sobre texto de Wikipedia y código.
 
-La publicacion cuenta con 5.894 descargas y fue creada el 22 de diciembre de 2026, con actualizacion el 24 de diciembre del mismo ano. La licencia declarada es Apache-2.0.
+Es relevante ahora por su combinación de licencia Apache-2.0, compatibilidad con endpoints y llama.cpp, y una familia de archivos escalonada por memoria que permite desplegar un modelo de ~27,85B parámetros en tarjetas de 12 GB o 16 GB con cuantizaciones de 2 a 4 bits. El repositorio acumula 20.595 descargas en un estado reciente (actualizado el 28 de diciembre de 2026).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (inferida del modelo base; no se detalla en la informacion disponible) |
-| Parametros totales | 27.854.794.240 (~27,85B; etiquetado como 30B) |
-| Parametros activos | no disponible (no se indica si el modelo base es MoE) |
+| Arquitectura | Transformer (no se detalla en la información disponible) |
+| Parámetros totales | 27.854.794.240 (~27,85B) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XXS, IQ3_XXS, Q3_K_M (R-Q3_K_M), IQ4_XS, Q4_K_M, Q5_K_M (metodo WickTrim) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantización | IQ2_XXS, IQ3_XXS, Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M (mixed-precision, imatrix) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio es una cuantizacion derivada (relacion `quantized` respecto a meta-models/Muse-Glimmer-1.5-30B), no un modelo entrenado desde cero. La arquitectura subyacente corresponde al modelo base de Meta, del que esta publicacion no documenta el numero de capas, cabezas de atencion, tipo de normalizacion ni regimen de atencion; no hay informacion disponible sobre datos de entrenamiento, numero de tokens, composicion del conjunto de entrenamiento ni uso de RLHF o DPO. Tampoco se especifica si el modelo original es denso o utiliza mezcla de expertos: solo consta el numero total de parametros (27,85B), por lo que no se puede confirmar que todos esten activos en cada token.
+No se proporcionan detalles en la información disponible sobre la arquitectura interna del modelo base ni sobre su proceso de entrenamiento (datos, número de tokens, RLHF/DPO). Los metadatos del Hub no indican si el modelo base es denso o MoE; el número de parámetros activos no está disponible.
 
-La innovacion tecnica documentada en esta ficha es el esquema WickTrim, que combina una matriz de importancia (imatrix) con cuantizacion de precision mixta, es decir, asignar distintos tipos de cuantizacion a distintos tensores segun su impacto en la distribucion de salida. El autor justifica el metodo con un informe tecnico propio, codigo en GitHub y dos referencias arXiv (arXiv:2505.22988 y arXiv:2611.26157). Ademas, la model card describe una campana de medicion de error logit-by-logit frente al modelo completo sobre tres dominios: texto de Wikipedia, codigo C y otros lenguajes. No hay informacion sobre las horas de computo, el hardware ni el calibrado utilizado para generar la imatrix.
+Lo que sí se documenta es el procedimiento de cuantización: WickTrim emplea cuantización mixta con una matriz de importancia (imatrix) y produce archivos con precisión adaptada por capa, orientados a mantener pequeña la divergencia con el modelo full-size. La model card reporta métricas de «error» (distancia al modelo original al elegir el siguiente token) por tamaño de archivo: en Wikipedia, los errores van de 0,108 (10 GB) a 0,005 (18,5 GB); en C, de 0,084 a 0,006; en otros lenguajes de código, de 0,091 a 0,006. También se compara con otros métodos (Xylolabs GSQ-RCO, ISTA DASLab, Unsloth y la receta estándar de llama.cpp), donde algunas variantes de Xylolabs obtienen errores ligeramente menores en tramos concretos de tamaño.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modalidad solo texto: la model card indica explicitamente que los archivos manejan unicamente texto, sin vision ni audio.
-- Razonamiento y generacion de codigo: el autor evalua la fidelidad frente al modelo original en un dominio especifico de codigo C y otro de otros lenguajes, lo que indica que el modelo base se orienta, entre otros usos, a tareas de programacion.
-- Uso mediante endpoints compatibles: la etiqueta `endpoints_compatible` sugiere que la cuantizacion puede servirse a traves de APIs compatibles con llama.cpp.
-- Tool calling, uso de agentes, modo de pensamiento extendido, capacidades multilingues y cualquier otra habilidad especial: no disponible en la informacion proporcionada (la model card no documenta estas funciones).
-- Compatibilidad con llama.cpp y aplicaciones derivadas, con instruccion explicita de lanzar `llama-server -m ... --jinja -ngl 99`.
-- Etiquetas `conversational`: el modelo base esta orientado a chat conversacional.
+- Generación de texto conversacional (pipeline text-generation, tag conversational).
+- Procesamiento de código: la evaluación cubre C, Python, Rust y TypeScript.
+- Capacidades de visión según la model card («Capable of Vision»), con un archivo adicional; el detalle del adaptador no está disponible.
+- Compatibilidad con endpoints (tag endpoints_compatible) y con llama.cpp.
+- El resto de capacidades (razonamiento, matemáticas, tool calling, agentes, multilingüismo, modo thinking o etiquetas think) no está documentado en la información disponible.
 
 ## Casos de uso
 
-- Ejecucion local en estacion de trabajo con GPU de 12 GB: con el archivo WICK-10.7GB-IQ2_XXS (10,1 GB de memoria de graficos) el modelo se ajusta a una tarjeta de 12 GB dejando margen para el contexto de chat, permitiendo un asistente de codigo offline con un modelo de ~28B parametros.
-- Despliegue en GPU de 16 GB: el archivo WICK-14.1GB-R-Q3_K_M ocupa 13,3 GB, lo que deja aproximadamente 2,7 GB para cache KV y ventana de chat, adecuado para tareas de generacion y revision de codigo en entornos sin acceso a la nube.
-- Servicio conversacional en produccion interna con llama-server: la compatibilidad declarada con `endpoints_compatible` y la opcion `--jinja` facilitan exponer una API HTTP compatible con plantillas de chat Jinja sin reescribir el modelo.
-- Pipelines de generacion de codigo documentados y auditados: los datos de error en C y otros lenguajes (por ejemplo 0,015 y 0,017 para WICK-4-R-Q4_K_M) permiten decidir la cuantizacion en funcion de la fidelidad requerida en la salida de codigo.
-- Entornos con GPU de 24 GB (RTX 3090, RTX 4090): con el archivo WICK-5-R-Q5_K_M (18,9 GB de memoria) se puede mantener una ventana de contexto amplia y throughput decente, siendo la opcion mas fiel de la coleccion, con errores de 0,005-0,006 frente al modelo original.
-- Comparativa interna y validacion de cuantizaciones: investigadores que quieran reproducir o contrastar el metodo WickTrim frente a GSQ-RCO (Xylolabs, ISTA DASLab) y Unsloth pueden usar las tablas publicadas y las graficas generadas como referencia para disenar sus propias pruebas.
+- Asistente de código local en una GPU de 12-16 GB: usar los archivos IQ2_XXS (10,7 GB) o Q3_K_M (14,1 GB) con llama.cpp para autocompletar y refactorizar C, Python, Rust o TypeScript en el propio equipo, con la ventaja de que el autor reporta un 93-96% de coincidencia con el modelo completo en código.
+- Prototipado offline en portátil con 16 GB de VRAM: cargar Q3_K_M (14,1 GB, ~13,3 GB de VRAM sin embeddings) y mantener margen para el contexto de chat, evitando costes de API en tareas de generación de texto.
+- Atención al cliente o chat multi-turno autoalojado: desplegar IQ4_XS o Q4_K_M con llama.cpp o vLLM (si acepta GGUF vía llama.cpp) para conversaciones internas con datos que no pueden salir del entorno.
+- Generación y revisión de documentación técnica: con Q5_K_M (19,8 GB, 97,4% de coincidencia en Wikipedia) sobre una GPU de 24 GB, producir resúmenes y explicaciones de código con calidad próxima al modelo original.
+- Evaluación de cuantizaciones como banco de pruebas: usar la familia completa de archivos para medir el impacto de IQ2/IQ3/Q4/Q5 en tareas concretas antes de decidir el archivo de producción.
+- Pipelines de CI/CD con modelos locales: integrar la versión IQ4_XS en un runner con GPU para tareas de revisión de código o generación de fragmentos, aprovechando la licencia Apache-2.0 y la compatibilidad con llama.cpp.
+- Educación e investigación en inferencia: reproducir las mediciones de error con la imatrix, IQ2_XXS, Q3_K_M y Q5_K_M contra el modelo completo sobre texto de Wikipedia y corpus de código.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son las metricas de error logit-by-logit (distancia entre la distribucion del modelo cuantizado y la del modelo completo al predecir el siguiente token), calculadas sobre texto nuevo no visto durante el calibrado. No hay MMLU, HumanEval, GSM8K ni otras pruebas de capacidad.
+No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la información disponible. Lo que sí publica la model card son métricas de fidelidad de cuantización (porcentaje de coincidencia del siguiente token con el modelo completo y «error» de predicción):
 
-| Archivo | Descarga | Memoria de graficos | Error Wikipedia | Error C | Error otros lenguajes |
+| Archivo | Descarga | VRAM (modelo) | Wikipedia | C | Otro código |
 |---|---|---|---|---|---|
-| WICK-10.7GB-IQ2_XXS | 10,7 GB | 10,1 GB | 0,108 | 0,084 | 0,091 |
-| WICK-11.5GB-IQ3_XXS | 11,5 GB | 10,9 GB | 0,079 | 0,062 | 0,066 |
-| WICK-14.1GB-R-Q3_K_M | 14,1 GB | 13,3 GB | 0,034 | 0,026 | 0,032 |
-| WICK-4-R-IQ4_XS | 15,3 GB | 14,5 GB | 0,024 | 0,031 | 0,034 |
-| WICK-4-R-Q4_K_M | 16,9 GB | 16,2 GB | 0,011 | 0,015 | 0,017 |
-| WICK-5-R-Q5_K_M | 19,8 GB | 18,9 GB | 0,005 | 0,006 | 0,006 |
+| IQ2_XXS | 10,7 GB | 10,1 GB | 87,8% | 93,9% | 92,7% |
+| IQ3_XXS | 11,5 GB | 10,9 GB | 89,6% | 94,6% | 93,6% |
+| Q3_K_M | 14,1 GB | 13,3 GB | 93,3% | 96,6% | 95,7% |
+| IQ4_XS | 15,3 GB | 14,5 GB | 94,4% | 96,5% | 95,7% |
+| Q4_K_M | 16,9 GB | 16,2 GB | 95,8% | 97,5% | 96,9% |
+| Q5_K_M | 19,8 GB | 18,9 GB | 97,4% | 98,5% | 98,1% |
 
-Comparacion con otras cuantizaciones en el mismo tamano (segun la model card):
-
-| Tamano | WickTrim | Unsloth | Xylolabs GSQ-RCO | ISTA DASLab |
-|---|---|---|---|---|
-| ~10 GB Wikipedia | 0,108 | 0,121 | 0,118 | 0,169 |
-| ~11 GB Wikipedia | 0,079 | 0,085 | 0,085 | 0,107 |
-| ~12 GB Wikipedia | no disponible | 0,078 | 0,056 | no disponible |
-| ~13 GB Wikipedia | 0,034 | 0,036 | 0,031 | no disponible |
-| ~16 GB Wikipedia | 0,011 | 0,013 | 0,021 | no disponible |
-| ~18,5 GB Wikipedia | 0,005 | 0,007 | 0,010 | no disponible |
-
-El autor reporta que a 10,7 GB WickTrim reduce el error un 11 % en Wikipedia, un 22 % en C y un 21 % en otros lenguajes frente a UD-IQ2_XXS de Unsloth, y un 8 %, 28 % y 30 % frente al IQ2_XXS de Xylolabs. A 11,5 GB la ventaja sobre Unsloth se concentra en codigo (19 % en C, 20 % en otros lenguajes). A 12,4 GB no hay archivo WickTrim y el autor recomienda los de Xylolabs para texto en ingles plano. Tambien aclara que los archivos llama.cpp "recipe" no se han puntuado sobre este texto.
+Errores comparados (más bajo, mejor) en Wikipedia a 10/11/13/14,5/16/18,5 GB: WickTrim 0,108 / 0,079 / 0,034 / 0,024 / 0,011 / 0,005; Xylolabs GSQ-RCO 0,118 / 0,085 / 0,056 / 0,031 (hasta 13 GB); ISTA DASLab 0,301 / 0,234 / 0,169 / 0,107 (8-11 GB); Unsloth 0,121 / 0,085 / 0,078 / 0,036 / 0,024 / 0,007; Xylolabs regular 0,105 / 0,060 / 0,038 / 0,020 / 0,013 / 0,006 (11-18,5 GB). La receta estándar de llama.cpp no aparece puntuada en esa tabla.
 
 ## Requisitos de hardware
 
-- VRAM estimada (memoria de graficos llenada por los pesos, segun el autor): 10,1 GB para IQ2_XXS, 10,9 GB para IQ3_XXS, 13,3 GB para R-Q3_K_M, 14,5 GB para IQ4_XS, 16,2 GB para Q4_K_M y 18,9 GB para Q5_K_M. Hay que anadir margen para cache KV y la propia conversacion.
-- Cabe en GPU de consumo: si. El autor sugiere empezar por el archivo de 10,7 GB en tarjetas de 12 GB y por el de 14,1 GB en tarjetas de 16 GB, aunque aclara que esas recomendaciones se han calculado por tamanos y no se han ejecutado en esas tarjetas. Para 24 GB (RTX 3090, RTX 4090) los archivos de 16,9 GB y 19,8 GB resultan adecuados.
-- GPU de datacenter (A100, H100, L40S): soportadas via llama.cpp, aunque el repositorio no las menciona especificamente; el uso previsto es local.
-- Opciones de despliegue: llama.cpp (`llama-server -m archivo.gguf --jinja -ngl 99`) y cualquier aplicacion basada en llama.cpp que soporte Muse Glimmer 1.5. La etiqueta `endpoints_compatible` indica compatibilidad con APIs de endpoints.
-- Latencia y throughput: no disponible.
-- Nota de ejecucion: `-ngl 99` descarga todas las capas en GPU; en tarjetas con menos VRAM que el archivo habra que reducir `-ngl` y aceptar ejecucion parcial en CPU.
+- VRAM del modelo (sin embeddings): 10,1 GB (IQ2_XXS) a 18,9 GB (Q5_K_M), según la model card.
+- Recomendación del autor: empezar por IQ2_XXS en tarjetas de 12 GB y por Q3_K_M en tarjetas de 16 GB; el margen libre debe cubrir el contexto de chat. El autor advierte de que estos ajustes se calcularon por tamaños y no se han ejecutado en esas tarjetas.
+- GPU recomendadas: no se enumeran modelos concretos (A100, H100, RTX 4090) en la información disponible.
+- Opciones de despliegue: llama.cpp (formato GGUF con tags llama.cpp e imatrix), endpoints compatibles y, previsiblemente, frontends que cargan GGUF; vLLM, Ollama y TGI no se citan explícitamente.
+- Latencia y throughput: no disponibles.
+- Tamaño total del repositorio: 219,4 GB, al contener la familia completa de archivos.
 
 ## Comparativa con modelos similares
 
-No hay informacion sobre modelos de 30B conversacionales competidores aparte de las cuantizaciones del mismo modelo base. La comparativa disponible es entre formatos GGUF del mismo Muse-Glimmer-1.5-30B:
+No se dispone de comparativa con otros modelos de la misma categoría en benchmarks estándar. La model card sí compara, en fidelidad de cuantización, con métodos rivales aplicados al mismo modelo base:
 
-| Cuantizacion | Tamano | Error Wikipedia | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| WickTrim (esta ficha) | 10,7-19,8 GB | 0,108 a 0,005 | Apache-2.0 (heredada) | MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF |
-| GSQ-RCO (Xylolabs) | ~10-13 GB | 0,118 a 0,031 | no disponible en la informacion | Xylolabs/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF |
-| GSQ-RCO (ISTA DASLab) | ~8-11 GB | 0,301 a 0,107 | no disponible en la informacion | ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF |
-| Unsloth GGUF | ~10-18,5 GB | 0,121 a 0,007 | no disponible en la informacion | unsloth/Muse-Glimmer-1.5-30B-GGUF |
-
-Modelos comparables de otros autores o tamanos: no disponible.
+| Método | Rango de tamaño evaluado | Error en Wikipedia (mínimo reportado) | Licencia del método |
+|---|---|---|---|
+| WickTrim (este repositorio) | 10-18,5 GB | 0,005 | Apache-2.0 (archivos) |
+| Xylolabs GSQ-RCO | 10-13 GB | 0,031 | no disponible |
+| Xylolabs regular | 11-18,5 GB | 0,006 | no disponible |
+| ISTA DASLab | 8-11 GB | 0,107 | no disponible |
+| Unsloth | 10-18,5 GB | 0,007 | no disponible |
+| Receta estándar de llama.cpp | no puntuada | no disponible | — |
 
 ## Limitaciones y advertencias
 
-- Solo texto: la model card indica que estos archivos manejan unicamente texto; cualquier tarea multimodal (vision, audio) queda fuera.
-- Cuantizacion agresiva en los archivos pequenos: con IQ2_XXS (10,7 GB) el error en Wikipedia es de 0,108 frente al modelo completo, lo que se traduce en respuestas estadisticamente distintas; para tareas sensibles conviene Q4_K_M o Q5_K_M.
-- El modelo cuantizado no es identico al original: el autor reconoce que "reducir un modelo siempre cambia un poco sus respuestas". La fidelidad se mide solo como divergencia de distribucion, no como rendimiento en tareas aguas abajo; no hay evidencia publicada de MMLU, HumanEval ni similares.
-- Sesgos y alucinaciones: no hay informacion disponible sobre sesgos del modelo base ni sobre su tasa de alucinacion; al derivar de un modelo de Meta, hereda los sesgos del original.
-- Ventana de contexto e idiomas: no disponibles; no se debe asumir un contexto largo ni soporte multilingue sin verificar en el modelo base.
-- Eleccion sesgada por diseno: el autor indica que los tres archivos mas pequenos y el ultimo paso de escala de los de 10,7 y 11,5 GB se eligieron segun sus propias metricas, aunque sobre texto nuevo no visto en el calibrado; aun asi, la seleccion no es independiente de las metricas reportadas.
-- Licencia Apache-2.0 declarada en la ficha, pero conviene verificar las condiciones del modelo base de Meta antes de uso comercial; la informacion proporcionada no incluye la licencia del modelo original ni restricciones adicionales.
-- Repositorio de 213,5 GB: descargar el conjunto completo no es necesario; basta con elegir un archivo. No hay pipeline definido en el Hub (`pipeline: no disponible`), por lo que las herramientas automaticas pueden no detectar la tarea.
-- Cero likes y publicacion reciente (diciembre de 2026): el soporte y la validacion comunitaria son limitados.
-- Recomendaciones de VRAM para 12 y 16 GB no verificadas empiricamente por el autor, segun sus propias declaraciones.
+- Cuantización agresiva: en IQ2_XXS la coincidencia con el modelo completo baja al 87,8% en Wikipedia, por lo que puede degradar texto libre y tareas de razonamiento; el autor recomienda el archivo más grande que quepa en la GPU.
+- Comparaciones parciales: en tramos de 11-14,5 GB algunos archivos de Xylolabs tienen errores menores en Wikipedia y en otros lenguajes; WickTrim no domina todos los tamaños.
+- Visión con archivo adicional: el detalle del adaptador no está disponible; sin ese archivo el modelo no procesa imágenes.
+- Datos de entrenamiento, sesgos, alucinación y multilingüismo no están documentados en la información disponible.
+- Licencia Apache-2.0 en los archivos, pero el modelo original es de Meta y esta versión no es un lanzamiento oficial ni cuenta con su respaldo.
+- Sin datos de contexto máximo, por lo que la longitud del contexto de trabajo debe validarse en producción.
+- Sin métricas de latencia ni throughput; el rendimiento real dependerá de la GPU y del backend.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B (referenciado como https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
-- Informe tecnico (Space): https://huggingface.co/spaces/MouseWurX/WickTrim-paper
-- Codigo en GitHub: https://github.com/MouseWurX/WickTrim
-- Perfil del autor: https://huggingface.co/MouseWurX
-- Video explicativo: https://www.youtube.com/watch?v=_x4YjVZVz5Q
+- Hugging Face: https://huggingface.co/MouseWurX/Muse-Glimmer-1.5-30B-WickTrim-GGUF
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Paper técnico (Space): https://huggingface.co/spaces/MouseWurX/WickTrim-paper
+- Código en GitHub: https://github.com/MouseWurX/WickTrim
+- Perfil MouseWurX en Hugging Face: https://huggingface.co/MouseWurX
+- Vídeo explicativo: https://www.youtube.com/watch?v=_x4YjVZVz5Q
+- Paper Lightwell: https://huggingface.co/spaces/MouseWurX/Lightwell-paper
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Cuantizaciones GSQ-RCO de Xylolabs: https://huggingface.co/Xylolabs/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
-- Cuantizaciones GSQ-RCO de ISTA DASLab: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
-- Cuantizaciones de Unsloth: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
-- Referencias arXiv: arXiv:2505.22988 y arXiv:2611.26157
-- Graficas de error: https://mousewurx-wicktrim-paper.static.hf.space/graphs/glimmer-fresh-wiki.svg, https://mousewurx-wicktrim-paper.static.hf.space/graphs/glimmer-fresh-c.svg, https://mousewurx-wicktrim-paper.static.hf.space/graphs/glimmer-fresh-other.svg

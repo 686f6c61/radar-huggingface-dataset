@@ -5,7 +5,7 @@
   "author": "c-gohlke",
   "url": "https://huggingface.co/c-gohlke/LitRL",
   "created_at": "2024-01-06T12:11:55.000Z",
-  "updated_at": "2026-12-23T04:00:42.000Z",
+  "updated_at": "2026-12-27T20:08:21.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "reinforcement-learning",
@@ -19,7 +19,7 @@
     "pytorch-lightning",
     "torchrl",
     "CartPole-v1",
-    "LunarLander-v2",
+    "LunarLander-v3",
     "connect-four",
     "license:mit",
     "region:us"
@@ -29,8 +29,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 72229752,
-  "storage_human": "72 MB",
+  "storage_bytes": 3265922416,
+  "storage_human": "3.3 GB",
   "context_length": null,
   "base_model": null,
   "formats": [

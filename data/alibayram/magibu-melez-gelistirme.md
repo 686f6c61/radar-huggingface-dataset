@@ -1,82 +1,70 @@
 # alibayram/magibu-melez-gelistirme
 
 ## Resumen
+magibu-melez-gelistirme es un modelo hibrido publicado por el autor alibayram en Hugging Face, etiquetado con las tecnologias transformers, mamba y mamba-3, lo que indica una arquitectura que combina capas de atencion con capas de espacio de estado (SSM). El modelo esta orientado a los idiomas turco (tr) e ingles (en), segun los metadatos de la model card y sus etiquetas de idioma.
 
-Magibu Melez Gelistirme es un modelo híbrido de tipo Mamba-3 publicado por el usuario alibayram en Hugging Face, orientado a tareas de generación de texto en turco e inglés. Combina capas Mamba-3 (state space models) con componentes de atención, una arquitectura híbrida que busca superar las limitaciones de contexto y eficiencia de los transformers clásicos. El repositorio tiene un tamaño de 1819,6 GB, lo que sugiere un modelo de gran escala, aunque no se han publicado detalles sobre el número exacto de parámetros.
+La relevancia principal de esta ficha es documentar un lanzamiento poco convencional: el repositorio ocupa 1819,6 GB, esta sujeto a acceso restringido (gated) y acumula 420 descargas sin ningun "like" en el momento de la consulta. Se trata, por tanto, de un modelo de investigacion o experimental cuyo detalle tecnico publico es muy limitado.
 
-El modelo está etiquetado como "magibu", un proyecto que aparentemente busca crear un modelo de lenguaje para turco con capacidades multilingües. La licencia Apache 2.0 permite uso comercial, pero el acceso está restringido (gated), requiriendo aceptar condiciones en Hugging Face. Con 419 descargas y 0 likes, es un proyecto reciente (creado en diciembre de 2026) con poca tracción pública.
+No se ha proporcionado informacion sobre numero de parametros, longitud de contexto, proceso de entrenamiento ni resultados de benchmarks; todos esos campos se marcan como "no disponible" a lo largo de la ficha.
 
-La relevancia de este modelo radica en su arquitectura híbrida Mamba-3, que promete inferencia más eficiente en secuencias largas que los transformers tradicionales, y en su enfoque en el idioma turco, un idioma con menos recursos en el ecosistema de modelos open source.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+## Especificaciones tecnicas
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Mamba-3 (state space model + atención) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
+| Arquitectura | Hibrida: transformers + Mamba / Mamba-3 (según etiquetas del repositorio) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | Turco (tr), inglés (en) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Turco (tr), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 1819,6 GB, probablemente safetensors) |
+| Formato de pesos | no disponible (libreria transformers; tamano de repo 1819,6 GB) |
 
 ## Arquitectura y entrenamiento
+Las etiquetas del repositorio apuntan a una arquitectura hibrida que integra bloques de atencion tipo transformer con capas Mamba y Mamba-3. Mamba es una familia de modelos de espacio de estado con seleccion de parametros (selective SSM) que ofrece coste de inferencia lineal respecto a la longitud de secuencia, frente al coste cuadratico de la atencion estandar; las variantes hibridas suelen intercalar capas SSM con capas de atencion para conservar capacidades de recuperacion de informacion exacta. Mamba-3 hace referencia a una generacion mas reciente de estos bloques SSM.
 
-La arquitectura se describe en los tags como "mamba", "mamba-3" y "hybrid". Mamba-3 es una evolución de los modelos de espacio de estados (SSM) que incorpora mecanismos de atención selectiva para mejorar el modelado de dependencias a largo plazo. La combinación híbrida permite aprovechar la eficiencia computacional de los SSM en secuencias largas y la capacidad de atención para tareas que requieren recuperación precisa de información.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detallan innovaciones técnicas específicas más allá de la propia arquitectura Mamba-3 híbrida.
+No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF o DPO, ni sobre innovaciones tecnicas especificas mas alla de lo que indican las etiquetas. Tampoco se detalla si el entrenamiento partio de cero o mediante ajuste de un modelo previo.
 
 ## Capacidades
-
-- Generación de texto en turco e inglés.
-- Razonamiento y respuesta a preguntas (capacidad inferida por el tipo de modelo, no confirmada).
-- Procesamiento de secuencias largas gracias a la arquitectura Mamba-3 (longitud exacta no disponible).
-- Soporte multilingüe limitado a turco e inglés.
-- No se ha confirmado soporte de tool calling, function calling, agentes o modos de razonamiento explícito.
-- No se ha confirmado soporte de visión, audio u otras modalidades.
+- Generacion de texto en turco e ingles (idiomas declarados en los metadatos).
+- Procesamiento de secuencias largas de forma potencialmente eficiente, derivado del uso de bloques SSM (Mamba/Mamba-3), aunque la longitud de contexto concreta no esta publicada.
+- Integracion con la libreria transformers, lo que facilita su carga en pipelines estandar de Python.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), es decir, puede desplegarse mediante la infraestructura de Inference Endpoints de Hugging Face.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Cualquier otra capacidad (codigo, matematicas, multilingue mas alla de tr/en) no esta verificada en la informacion disponible.
 
 ## Casos de uso
-
-- Generación de contenido en turco: el modelo puede redactar artículos, resúmenes o respuestas en turco, aprovechando su entrenamiento específico en ese idioma para tareas de redacción y traducción.
-- Chatbots y asistentes virtuales en turco: adecuado para conversaciones multi-turno en turco e inglés, aunque se desconoce la longitud de contexto efectiva.
-- Traducción automática turco-inglés: el soporte bilingüe permite su uso en pipelines de traducción, aunque no se han publicado métricas de calidad.
-- Procesamiento de documentos largos: la arquitectura Mamba-3 híbrida está diseñada para manejar secuencias extensas con menor coste computacional que transformers densos, útil para resumen de documentos.
-- Investigación en arquitecturas SSM: el modelo sirve como referencia para estudiar el rendimiento de Mamba-3 en un idioma de recursos medios como el turco.
-- Fine-tuning para dominios específicos: con licencia Apache 2.0, puede ajustarse para tareas como clasificación de texto o extracción de información en turco.
+- Procesamiento de texto en turco: el modelo declara soporte para turco, por lo que puede emplearse en tareas de generacion, resumen o clasificacion de contenido en ese idioma, un nicho con menos oferta de modelos abiertos que el ingles.
+- Traduccion turco-ingles: al cubrir ambos idiomas, es candidato para tareas de traduccion automatica o adaptacion de contenidos entre ambos idiomas, previa validacion empirica.
+- Investigacion sobre arquitecturas hibridas SSM-transformer: el modelo resulta util como objeto de estudio para analizar el comportamiento de Mamba-3 combinado con atencion en un caso real con licencia permisiva.
+- Experimentos de eficiencia computacional: las arquitecturas Mamba ofrecen escalado lineal con la longitud de secuencia, lo que interesa a equipos que evaluan costes de inferencia frente a transformers clasicos.
+- Despliegue en endpoints gestionados de Hugging Face: al ser compatible con endpoints y estar en formato transformers, puede servir como base para prototipos de API de inferencia con control de acceso.
+- Evaluacion comparativa de modelos bilingues tr/en: sirve como referencia adicional en estudios de calidad por idioma, siempre que se realicen mediciones propias, dado que no hay benchmarks publicados.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible. El tamaño del repositorio (1819,6 GB) sugiere que el modelo completo requiere hardware de gran escala (múltiples GPU de 80 GB o más), pero no se confirma el número de parámetros ni las opciones de cuantización.
-- GPU recomendadas: no disponible. Por el tamaño del repositorio, es probable que requiera GPUs de datacenter (A100, H100) para inferencia en precisión completa.
-- Compatibilidad con GPU consumer: no confirmada. Sin datos de cuantización, no se puede asegurar que quepa en RTX 4090 o similares.
-- Opciones de despliegue: el tag "endpoints_compatible" sugiere compatibilidad con Hugging Face Inference Endpoints. No se mencionan vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 1819,6 GB, un tamano que no corresponde a pesos de inferencia en precision completa de un modelo convencional y sugiere la presencia de checkpoints intermedios, multiples variantes o datos adicionales; no se puede determinar el tamano real de los pesos de inferencia con la informacion disponible.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo (por ejemplo RTX 4090): no determinable sin conocer el numero de parametros y los formatos de cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada) y, potencialmente, Inference Endpoints de Hugging Face por la etiqueta "endpoints_compatible". Compatibilidad con vLLM, llama.cpp, Ollama o TGI no verificada; en particular, el soporte de Mamba en motores de inferencia de terceros depende del estado de implementacion de la arquitectura.
+- Latencia y throughput: no disponible.
+- Nota operativa: el acceso es restringido (gated), por lo que es necesario aceptar las condiciones del repositorio en Hugging Face antes de descargar.
 
 ## Comparativa con modelos similares
-
-No se dispone de información suficiente para comparar con modelos concretos. Como referencia cualitativa, otros modelos híbridos SSM/atención incluyen la familia Jamba (AI21 Labs) y Zamba, pero no se han publicado datos de rendimiento de Magibu Melez Gelistirme que permitan una comparación cuantitativa.
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Magibu Melez Gelistirme | no disponible | no disponible | Apache 2.0 | Gated en HF |
-| Jamba (referencia) | 52B (12B activos) | 256K | Apache 2.0 | Abierto |
-| Zamba (referencia) | 7B | 16K | Apache 2.0 | Abierto |
+No disponible. No se han proporcionado modelos comparables de la misma categoria (hibridos SSM-transformer bilingues tr/en) con datos que permitan contrastar parametros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles, pero al estar entrenado principalmente en turco e inglés, puede presentar sesgos culturales y lingüísticos propios de esos datos.
-- Riesgo de alucinación: no evaluado; como todo modelo generativo, existe riesgo de generar información incorrecta.
-- Limitaciones de contexto: la longitud de contexto no está documentada, lo que dificulta planificar su uso en producción.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargar.
-- Caveats para producción: la falta de benchmarks, de especificaciones de parámetros y de opciones de cuantización hace que no sea recomendable para despliegues en producción sin una evaluación previa. El tamaño del repositorio (1819,6 GB) implica costes significativos de almacenamiento y transferencia.
-- Soporte limitado a dos idiomas (turco e inglés), lo que restringe su uso en entornos multilingües.
+- Sesgos conocidos: no documentados; al no haber informacion de dataset, no se puede evaluar la composicion ni los sesgos potenciales del entrenamiento.
+- Riesgo de alucinacion: no cuantificado; al carecer de benchmarks, no existe evidencia publica sobre fiabilidad factual.
+- Limitaciones de idioma: solo se declaran turco e ingles; el rendimiento en castellano no esta verificado y no debe asumirse.
+- Limitacion de contexto: la longitud de contexto no esta publicada, lo que impide planificar cargas que dependan de secuencias largas.
+- Licencia: Apache 2.0, permisiva para uso comercial, siempre que se respeten las obligaciones de aviso de licencia y el acceso gated del repositorio.
+- Caveat de produccion: el modelo tiene 420 descargas y 0 "likes", sin evidencia publica de validacion comunitaria, benchmarks ni documentacion tecnica detallada; no es recomendable en entornos de produccion sin evaluacion interna previa.
+- Caveat de hardware: el tamano del repositorio (1819,6 GB) implica requisitos de almacenamiento y ancho de banda considerables, y no permite estimar directamente el coste de inferencia.
+- Compatibilidad de motores: la arquitectura Mamba/Mamba-3 no esta universalmente soportada por motores de inferencia optimizados; habria que validar el soporte antes de disenar un despliegue.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/alibayram/magibu-melez-gelistirme
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Modelos de referencia Mamba-3: no se han proporcionado enlaces adicionales en la busqueda web.

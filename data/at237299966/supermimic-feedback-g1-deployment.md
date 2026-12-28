@@ -1,104 +1,84 @@
 # at237299966/supermimic-feedback-g1-deployment
 
 ## Resumen
-
-SuperMimic G1 feedback deployment es un archivo de checkpoints de políticas de control para el robot humanoide Unitree G1, desarrollado por el usuario at237299966. El repositorio agrupa los modelos entrenados en un proyecto de imitación de movimiento con realimentación de un world model: 398 políticas y 899 paquetes de despliegue en formato ONNX, además de 565 pesos en PyTorch. El objetivo es servir como banco de pruebas reproducible para investigar control robusto frente a perturbaciones externas y cambios de dinámica en el robot.
-
-La arquitectura combina un actor residual (`residual_v1`) que actúa sobre una base congelada más un world model que aporta realimentación en línea. El contexto de inferencia es espacio-tiempo continuo: observación de 99 dimensiones con 10 fotogramas de historial y 10 fotogramas futuros de referencia (730 dimensiones de *goal*), a 50 Hz. El paquete ONNX es el formato de despliegue principal, aunque el propio autor advierte que **no es un SDK de control de robot ni un controlador TorchScript listo para hardware**.
-
-Su relevancia ahora es que empuja la investigación abierta hacia control de humanoides con realimentación de modelos aprendidos, cubriendo 29 articulaciones y tolerancia a perturbaciones. Sin embargo, todos los resultados son de simulación y no existe validación en máquina real, por lo que debe evaluarse como material de investigación y no de producción.
+SuperMimic feedback G1 deployment es un archivo de checkpoints y paquetes de despliegue para el control de locomocion y equilibrio del robot humanoide Unitree G1, desarrollado por el usuario at237299966. No es un modelo generativo de lenguaje, sino un conjunto de politicas de control entrenadas en simulacion con arquitecturas de actor residual y world model de retroalimentacion, orientadas a resistencia a perturbaciones externas. El repositorio (123,6 GB) agrupa multiples estudios fechados entre noviembre y diciembre de 2026: pesos PyTorch, exportaciones ONNX para despliegue a 50 Hz y manifiestos con hashes. La relevancia radica en que documenta de forma trazable experimentos de robustez (baseline, fuerza externa, perturbaciones multiples, feedback rapido/lento) para un humanoide comercial, aunque toda la evaluacion es exclusivamente en simulacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Actor residual (`residual_v1`) sobre base congelada + world model de realimentación |
-| Parametros totales | No disponible (los checkpoints pesan 68,5 MiB en baseline B/F/M y 247,6 MiB en RF/RM/S/SC) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | 99 dimensiones por observación, 10 fotogramas de historial, 730 dimensiones de goal futuro (10 fotogramas), 140 dimensiones de entrada de feedback |
-| Tipos de cuantizacion | No disponible; la distribución es en punto flotante (ONNX y PyTorch) |
-| Idiomas soportados | zh, en (tags); la política de control no es un modelo de lenguaje |
-| Licencia | No disponible; el autor indica que "el archivo no especifica licencia adicional para los pesos" |
-| Formato de pesos | ONNX (paquetes de despliegue) y PyTorch (`ckpt_*.pt`) |
-| Tamaño del repositorio | 122,9 GB |
-| Frecuencia de control | 50 Hz (periodo de 0,02 s) |
-| Entradas del feedback | 140 dimensiones `[slow_c / sigma, previous_innovation / sigma]`, ganancia del observador lento 0,1 |
-| Fecha de creación | 2026-11-30 |
-| Última actualización | 2026-12-24 |
+| Arquitectura | Redes neuronales de politica (actor residual `residual_v1`) con world model de feedback; no es un transformer |
+| Parametros totales | No disponible (tamano de checkpoint: 68,5 MiB para los baseline B/F/M y 247,6 MiB para RF/RM/S/SC) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica; ventana de historia de 10 frames y referencia futura de 10 frames a 50 Hz |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | zh, en (documentacion de la model card) |
+| Licencia | No disponible |
+| Formato de pesos | PyTorch checkpoint (`.pt`) y exportaciones ONNX para despliegue |
+
+Dimensiones relevantes de la interfaz de control: observacion de 99 dimensiones, historial de 10 frames, goal de 730 dimensiones (referencia futura de 10 frames), entrada de feedback de 140 dimensiones (`[slow_c / sigma, previous_innovation / sigma]`), periodo de control de 0,02 s (50 Hz), robot de 29 articulaciones.
 
 ## Arquitectura y entrenamiento
+Las politicas emplean un actor residual: la accion ejecutada es la suma de la salida de una base congelada y una salida de residual (`delta.*`). Los modelos con feedback (RF, RM, S, SC) incorporan un world model (`wm`) y estadisticas propias dentro del mismo checkpoint; la inferencia debe usar de forma emparejada el actor, el world model y las estadisticas del mismo archivo. El feedback de 140 dimensiones combina una componente lenta con ganancia de observador de 0,1 y la innovacion previa normalizada; la innovacion se actualiza tras ejecutar la accion y obtener el siguiente estado.
 
-Los modelos se estructuran como un actor base congelado (`base.*`) más una firma residual (`delta.*`), cuyas salidas se suman para producir la acción de control. Los modelos con realimentación (RF, RM, S, SC) incluyen además un world model (`wm`) en el mismo checkpoint: el actor consume un vector de 140 dimensiones formado por el estado lento normalizado y la innovación previa normalizada, que debe actualizarse tras ejecutar cada acción y obtener el siguiente estado. Las operaciones de entrenamiento incluyen un actor, un world model y un crítico, pero en despliegue solo se usa el actor y el world model congelado (`eval()` y sin gradiente).
-
-El entrenamiento se realiza por completo en simulador, no con datos de robot real. Las variantes cubren tres mecanismos: datos de fuerza externa simulada, datos de perturbación multi-mecanismo (R`, `M`), y perturbaciones sintéticas con compensación ligera (`SC`). B y F/M/S/SC se entrenaron con 12.000 o 18.000 iteraciones y seed 0. Las configuraciones de referencia de movimiento se basan en el dataset LAFAN1 (CC BY-NC-ND 4.0) reconstruido en descarga mediante `restore_motion_assets.py`. No hay RLHF ni DPO porque no se trata de un modelo de lenguaje.
+El entrenamiento se realiza en simulacion. Los datos de "fuerza externa" y "multiples mecanismos" provienen de un simulador, no de captura real. Las referencias de movimiento se derivan del conjunto LAFAN1 Retargeting Dataset, reconstruido localmente a 50 Hz mediante `restore_motion_assets.py`, que verifica los SHA256 de 40 CSV fuente. Se documentan tambien variantes como UniFP (estimacion de fuerza externa con 32 "拍" de historia) y su ablacion sin feedback, con la misma receta de entrenamiento que D_s1. No se detalla la composicion completa del dataset ni el uso de RLHF/DPO (no aplica a este tipo de modelo).
 
 ## Capacidades
-
-- Generación de acciones de control articular para el robot humanoide Unitree G1 con 29 articulaciones a 50 Hz.
-- Control de locomoción: paquetes de despliegue específicos para `stand20`, `walk28` y `walk39` (correspondientes a tareas de pie y marcha con distintos objetivos de cadencia/velocidad).
-- Realimentación en línea con un world model que estima innovación y un observador lento para resistencia a perturbaciones externas.
-- Robustez investigada frente a fuerza externa y cambios de dinámica (mecanismos forzados y multi-mecanismo en simulación).
-- Inferencia directa en CPU para carga y paso hacia delante, según el script `verify_bundle.py`.
-- Convenciones de observación: 99 dimensiones por fotograma, historial de 10, goal futuro de 10 y reset que debe reinicializar *slow/fast feedback* y la acción previa.
-- Conversión de acciones a objetivos articulares según `assets/robot_contract.json` (orden de 29 articulaciones, ángulos por defecto, constantes PD y escalas).
-- No es un modelo de lenguaje ni soporta tool calling, visión, audio ni generación de texto general.
+- Control de equilibrio y locomocion del Unitree G1 en simulacion: paquetes `stand20`, `walk28` y `walk39`.
+- Resistencia a perturbaciones externas y a cambios de dinamica simulados (mismatch de motor, multiples mecanismos).
+- Feedback con world model en linea (modelos RF, RM, S, SC) y variante rapido + lento (SC, S, RF, RM) con ganancia rapida configurable.
+- Operacion a 50 Hz con observacion de 99 dimensiones y referencia futura de 730 dimensiones.
+- Paquetes ONNX listos para despliegue y checkpoints PyTorch para adaptacion.
+- Sin capacidades de texto, vision, audio ni tool calling; la etiqueta "world-model" se refiere al modelo de dinamica del robot, no a un modelo generativo multimodal.
 
 ## Casos de uso
-
-- Investigación de control robusto: usar los paquetes ONNX de `stand20`, `walk28` y `walk39` en un simulador compatible para comparar el método B frente a F, RF, S y SC bajo fuerza externa simulada.
-- Evaluación de exposición a perturbaciones: emplear `general_fb_v1/MAD_s4_u4000` (fuerza no vista, motor desajustado) como candidato principal en pruebas de empuje para medir estabilidad.
-- Selección de política con menor caída: usar `general_fb_v1/D_s1_u2000` (con menor número de caídas en simulación) como línea base en escenarios con fuerza externa.
-- Integración en un pipeline de simulación de locomoción: consumir la salida del actor a 50 Hz y comparar la referencia LAFAN1 reconstruida con el estado del robot para el cálculo de seguimiento.
-- Benchmark de cadenas de realimentación: implementar el bloque de actualización de innovación posterior a cada acción y medir el efecto del observador lento (ganancia 0,1) sobre la desviación de seguimiento.
-- Verificación de integridad de réplica: ejecutar `verify_bundle.py` en CPU para validar SHA256, dimensiones y errores de escala del feedback antes de lanzar experimentos en GPU.
-- Comparativa de métodos de entrenamiento: usar `push_hold_v2/ELN_ctrl_s22_u4000` y `push_hold_v2/EL_hp_s10_u2500` como primer test en la tanda `g1_20261220_all`.
-- Reconstrucción reproducible del dataset de referencia: ejecutar `restore_motion_assets.py` con los CSV originales de LAFAN1 para verificar SHA256 de 40 archivos y regenerar los assets a 50 Hz sin dependencia de GPU.
-- Prueba de reset independiente: usar la ventana de 57-65 s de `sprint1_subject4` (ID 27) como escenario de prueba para validar la inicialización de feedback al resetear el episodio.
+- Control de postura estatica del G1: los paquetes `stand20` permiten mantener equilibrio en bipedestacion ante empujes, empleando los checkpoints con feedback para corregir desviaciones.
+- Locomocion con referencia de movimiento: los paquetes `walk28` y `walk39` ejecutan trayectorias de marcha derivadas de LAFAN1 a 50 Hz.
+- Banco de pruebas de algoritmos de robustez: el repositorio incluye baseline (B/F/M), feedback (RF/RM) y comparativas (MoMo, F, UniFP, ablacion), util para reproducir experimentos de control.
+- Integracion con SDK del robot: los contratos en `assets/robot_contract.json` (orden de 29 articulaciones, angulos por defecto, constantes PD) sirven de base para adaptar las politicas a hardware real.
+- Investigacion sobre world models de dinamica en robots humanoides: los checkpoints permiten estudiar la contribucion del feedback comparando con la ablacion sin feedback.
+- Validacion de pipelines de despliegue ONNX: los scripts de verificacion (`verify_bundle.py`) comprueban SHA256, dimensiones y forward en CPU, adecuados para integrar en CI antes de pruebas en simulador.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. El autor solo menciona de forma cualitativa que, en simulación, `general_fb_v1/MAD_s4_u4000` obtiene el mejor rendimiento frente a fuerza externa no vista y que `general_fb_v1/D_s1_u2000` sufre menos caídas. No hay cifras de recompensa, error de seguimiento ni tasa de caídas publicadas.
+No se han publicado resultados de benchmarks cuantitativos en la informacion disponible. La model card menciona comparaciones en simulacion (por ejemplo, que `D_s1_u2000` cae menos en simulacion y que `MAD_s4_u4000` rinde mejor ante fuerzas no vistas), pero no incluye cifras.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible en la información proporcionada. Los checkpoints individuales pesan entre 68,5 MiB y 247,6 MiB, pero el repositorio completo ocupa 122,9 GB, por lo que el almacenamiento en disco es el requisito dominante.
-- GPU recomendadas: no disponibles. El propio script de verificación `verify_bundle.py` ejecuta la carga estricta y la pasada hacia delante en CPU, lo que sugiere que la inferencia por política es asequible en hardware modesto.
-- Cabía en GPU de consumo: no hay requisitos declarados. Por tamaño de checkpoint (decenas o cientos de MiB), la inferencia de una política individual es previsiblemente viable en GPU de consumo y en CPU, pero no hay medida publicada.
-- Opciones de despliegue: paquetes ONNX (formato principal de despliegue) y pesos PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI. El archivo incluye `code/` y `reference_source/` como referencia para adaptación, no como motores listos.
-- Latencia y throughput: no disponibles. La frecuencia objetivo del lazo de control es 50 Hz (20 ms de periodo), pero no hay medición de latencia del actor ni del world model.
+- Inferencia: los checkpoints individuales pesan 68,5 MiB (B/F/M) o 247,6 MiB (RF/RM/S/SC); la carga y el forward en CPU estan verificados por `verify_bundle.py`. La VRAM real no esta especificada.
+- GPU recomendadas: no disponibles de forma explicita; las exportaciones ONNX y los paquetes de despliegue estan pensados para ejecucion en el propio controlador del robot o en una maquina de desarrollo.
+- No se indica si cabe en GPU consumer; por tamano de pesos, los modelos individuales son pequeños frente a GPU consumer, pero no hay datos oficiales.
+- Opciones de despliegue: ONNX Runtime con los paquetes de `releases/` y PyTorch para evaluacion; vLLM, llama.cpp, Ollama y TGI no aplican.
+- Latencia y throughput: periodo de control fijado en 0,02 s (50 Hz); no se publican latencias medidas.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros modelos de control de humanoides con los que comparar parámetros, contexto, rendimiento, licencia y disponibilidad. Dentro del propio repositorio, la comparación útil es entre variantes: B (base normal, 12.000 iteraciones), F (fuerza externa), M (multi-mecanismo), RF (forzada con feedback del WM), RM (multi-mecanismo con feedback del WM), S (sintética *plain*) y SC (sintética con restricción de compensación ligera).
+| Modelo | Metodo | Tamano checkpoint | Feedback | Licencia | Fuente |
+|---|---|---|---|---|---|
+| B | Arena base | 68,5 MiB | No | No disponible | Este repo |
+| F | Baseline con fuerza simulada | 68,5 MiB | No | No disponible | Este repo |
+| M | Baseline con perturbacion multiple | 68,5 MiB | No | No disponible | Este repo |
+| RF | Fuerza + feedback de world model | 247,6 MiB | Si | No disponible | Este repo |
+| RM | Perturbacion multiple + feedback | 247,6 MiB | Si | No disponible | Este repo |
+| S | Sintetico, `plain` | 247,6 MiB | Si | No disponible | Este repo |
+| SC | Sintetico + restriccion de compensacion | 247,6 MiB | Si | No disponible | Este repo |
+| UniFP (g1_20261228_unifp) | Estimacion de fuerza externa con 32 "拍" de historial | No disponible | Feedback implicito | No disponible | Este repo |
+| MoMo | Feedback de momento (comparativa) | No disponible | Si | No disponible | Este repo |
 
-| Variante | Método | Tamaño aproximado | Iteraciones |
-|---|---|---:|---:|
-| B | Base normal | 68,5 MiB | 12.000 |
-| F | Fuerza externa sim | 68,5 MiB | 18.000 |
-| M | Multi-mecanismo sim | 68,5 MiB | 18.000 |
-| RF | Fuerza + WM feedback | 247,6 MiB | 18.000 |
-| RM | Multi-mecanismo + WM feedback | 247,6 MiB | 18.000 |
-| S | Sintética *plain* | 247,6 MiB | 18.000 |
-| SC | Sintética + `comp_low` | 247,6 MiB | 18.000 |
+Otras alternativas externas de politicas para G1: no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Sin licencia de pesos declarada: la licencia de los pesos no está disponible; las licencias Apache-2.0 y MIT del código upstream no cubren los pesos ni los datos de movimiento de terceros.
-- Dependencia de LAFAN1 con CC BY-NC-ND 4.0: los datos de movimiento originales tienen licencia no comercial y sin derivadas; el repositorio no los rediste y el usuario debe descargarlos y reconstruirlos bajo sus propios términos.
-- Sin validación en máquina real: el autor afirma explícitamente que la verificación se limita a integridad de ficheros y carga/pasada hacia delante en CPU. No es un SDK, ni un ONNX controlable, ni un TorchScript listo para hardware.
-- El paquete `g1_20261217_b1` está marcado como **REVIEW_ONLY** para revisión de postura de pie y no tiene validación de control en robot real.
-- Falta de interfaces de hardware: el repositorio no implementa estimación de estado, mapeo de articulaciones, sincronización temporal, envío PD ni lógica de terminación; el adaptador es responsabilidad del usuario.
-- Requisito de pairing estricto: actor, world model y estadísticas deben usarse del mismo checkpoint. Cargar RF/RM/S/SC sin la combinación correcta rompe la inferencia. No hace falta cargar B para RF/RM/S/SC, ya que B es un control independiente.
-- Escalado de acciones ambiguo: `provenance/training_action_std_not_control_scale.json` es una estadística de pérdida de entrenamiento y no debe usarse como escala de control; el contrato de acción correcto es `assets/robot_contract.json`.
-- Riesgo de alucinación del world model: no hay métricas publicadas de error del world model ni de degradación a largo plazo; el feedback depende de un observador lento cuya ganancia (0,1) no aparece calibrada con datos reales.
-- Precisión numérica: la reconstrucción CPU de los assets cinemáticos puede diferir ligeramente de los tensores GPU originales; hay que verificarlo con los manifiestos generados.
-- Idiomas y propósito: los tags zh/en no implican capacidades de lenguaje; el artefacto es exclusivamente de control robótico.
-- Contenido del repositorio: 122,9 GB con archivos redundantes (los ONNX de despliegue además de los pesos PyTorch) y numerosas variantes no evaluadas que el autor descarta explícitamente del archivo.
+- Evaluacion exclusivamente en simulacion: la model card indica que no existe verificacion en hardware real y que el repositorio no es un SDK, controlador TorchScript ni interfaz de control directo.
+- Los checkpoints ONNX de `g1_20261217_b1` estan marcados `REVIEW_ONLY` y no han completado validacion de toma de control en robot.
+- La licencia no esta especificada; no puede asumirse uso comercial.
+- Las referencias de movimiento provienen de LAFAN1 Retargeting Dataset, con licencia CC BY-NC-ND 4.0 indicada por la fuente; el repositorio no redistribuye los CSV y el usuario debe reconstruirlos con `restore_motion_assets.py` respetando esos terminos.
+- El feedback debe actualizarse en el orden correcto (ejecutar accion, obtener estado, actualizar innovacion) y el feedback rapido necesita suavizado (`G1_FAST_GAIN=0.1`).
+- En inferencia no deben actualizarse los pesos del world model (`freeze_wm: false` / `wm_update: true` solo aplican al entrenamiento).
+- La escala de acciones no debe tomarse de `training_action_std_not_control_scale.json`; la conversion correcta esta en `assets/robot_contract.json`.
+- Sin soporte de texto, vision ni idiomas adicionales; las etiquetas `zh`/`en` corresponden a la documentacion.
+- Riesgo de alucinacion no aplicable; el riesgo principal es la diferencia entre simulacion y hardware real.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/at237299966/supermimic-feedback-g1-deployment
-- Dataset de retargeting LAFAN1: https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset
-- Documentación de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
-- Lanzamientos internos enumerados en el repositorio anterior: `releases/g1_20261221_general/README.md`, `releases/g1_20261220_all/README.md`, `releases/g1_20261217_b1/README.md`, todos ellos presentes en el mismo repositorio.
-- Paper, blog y demo: no disponibles en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/at237299966/supermimic-feedback-g1-deployment
+- Documentacion del CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- LAFAN1 Retargeting Dataset: https://huggingface.co/datasets/lvhaidong/LAFAN1_Retargeting_Dataset
+- Manifiestos incluidos en el repositorio: `releases/<fecha>/manifest.json`, `releases/<fecha>/SHA256SUMS`, `model_manifest.json`, `provenance/` (rutas dentro del propio repo)
+- Scripts de verificacion y reconstruccion: `verify_bundle.py`, `restore_motion_assets.py` (incluidos en el repositorio)

@@ -5,7 +5,7 @@
   "author": "mlboydaisuke",
   "url": "https://huggingface.co/mlboydaisuke/parakeet-tdt-0.6b-pl-LiteRT",
   "created_at": "2026-12-08T05:48:05.000Z",
-  "updated_at": "2026-12-23T23:41:33.000Z",
+  "updated_at": "2026-12-27T11:13:50.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 98,
+  "downloads_30d": 100,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

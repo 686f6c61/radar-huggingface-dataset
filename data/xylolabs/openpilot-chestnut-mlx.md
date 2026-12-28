@@ -1,55 +1,56 @@
 # Xylolabs/openpilot-Chestnut-MLX
 
 ## Resumen
-Xylolabs/openpilot-Chestnut-MLX es un port a FP16 para el framework MLX de los checkpoints de conduccion autonoma "big driving" (nombre en clave Chestnut) de commaai/openpilot. Lo publica Xylolabs (Jiyong Youn / Xylolabs Inc.) y toma como base el repositorio official commaai/openpilot_driving_models. No es un modelo de lenguaje generativo: es una red de politica de conduccion que consume secuencias de camaras y telemetria del vehiculo para predecir comportamiento de conduccion en openpilot.
 
-El repositorio empaqueta 19 checkpoints oficiales de commaai desde la version v0.11.1 hasta Impala (commit 0468a55e, 17 de diciembre de 2026). El checkpoint por defecto en la raiz es Impala. Cada checkpoint ronda los 761-765 MB en pesos FP16, con 380.752.935 parametros totales segun los metadatos del Hub. El repo completo ocupa 16,1 GB.
+openpilot-Chestnut-MLX es una coleccion de conversiones a MLX en FP16 de los 19 checkpoints oficiales de modelos de conduccion autonomia "big driving" (codename Chestnut) del proyecto openpilot de Comma.ai, desde la version v0.11.1 hasta Impala (commit 0468a55e, 2026-12-17). El repositorio lo publica Xylolabs y su raiz contiene el checkpoint mas reciente (Impala), mientras que los 18 anteriores se distribuyen en subcarpetas con nombre propio.
 
-Su relevancia es de infraestructura: permite ejecutar los modelos oficiales de commaai fuera de su stack habitual, en Apple Silicon (MLX) o CPU Linux, con requisitos de menos de 8 GB de RAM y errores de paridad muy bajos frente a las salidas de referencia (max abs error entre 0,0006 y 0,0009; min PCC de 0,999999999-1,000000000 en ventanas de 48 frames).
+El modelo no es un LLM generativo, sino un modelo de conduccion que procesa 48 fotogramas de entrada y produce salidas de trayectoria y comportamiento. Tiene 380.752.935 parametros (aproximadamente 381 millones) en pesos completos, con archivos safetensors de unos 761-765 MB por checkpoint. Su relevancia actual es que permite ejecutar los modelos oficiales de openpilot en Apple Silicon o en CPU Linux mediante MLX, sin necesidad de GPU NVIDIA.
+
+La licencia es MIT y el runtime esta escrito en Python 3.12 con MLX >= 0.32.5, consumiendo menos de 8 GB de RAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (red de politica de conduccion de openpilot; no es LLM) |
-| Parametros totales | 380.752.935 |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (secuencia de inferencia evaluada en ventanas de 48 frames) |
-| Tipos de cuantizacion | FP16 (safetensors); no se documentan otras cuantizaciones |
-| Idiomas soportados | no disponible (modelo de conduccion, sin salida de texto) |
+| Arquitectura | No disponible en la informacion proporcionada (modelo de conduccion de openpilot; no se describe la arquitectura interna) |
+| Parametros totales | 380.752.935 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; el modelo procesa ventanas de 48 fotogramas segun las metricas de paridad |
+| Tipos de cuantizacion | FP16 (MLX); no se indican otras cuantizaciones |
+| Idiomas soportados | No aplica (modelo de conduccion, no linguistico) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX) |
-| Tamano por checkpoint | ~761-765 MB en pesos FP16 |
-| Numero de checkpoints | 19 (v0.11.1 a Impala, 0468a55e) |
-| Libreria | MLX (>= 0.32.5), Python 3.12+ |
-| Modelo base | commaai/openpilot_driving_models |
+| Formato de pesos | MLX con safetensors (model.safetensors); 16,1 GB de tamano total del repo por incluir 19 checkpoints |
 
 ## Arquitectura y entrenamiento
-La model card no detalla la arquitectura interna de los checkpoints Chestnut; indica que son ports FP16 de los modelos oficiales de commaai/openpilot_driving_models para ejecutarse con MLX. Los datos de entrenamiento, la composicion del dataset y el uso de tecnicas como RLHF/DPO no estan documentados en la informacion disponible: este es un artefacto de reempaquetado, no un modelo entrenado desde cero por Xylolabs.
 
-La innovacion tecnica del repositorio es la fidelidad numerica del port: se reportan metricas de paridad frente a la implementacion de referencia en ventanas de 48 frames, con un error absoluto maximo inferior a 0,001 y una correlacion (PCC) practicamente unitaria. Se incluyen scripts `example.py` y `parity.py` para ejecutar la inferencia y verificar la paridad. El repo raiz contiene Impala (0468a55e) y cada uno de los 18 checkpoints anteriores se distribuye en una subcarpeta con nombre propio (impala-v2-3b61cf0d, behavior-conditioning, warthog, springbock, fairy-tale, etc.).
+La informacion disponible no describe la arquitectura interna del modelo base `commaai/openpilot_driving_models` mas alla de identificarlo como modelo de conduccion "big driving" (Chestnut). Lo que si se documenta es el proceso de portado: Xylolabs ha convertido los 19 checkpoints oficiales a MLX en FP16, verificando la fidelidad numerica frente a las salidas originales mediante metricas de paridad sobre 48 fotogramas.
+
+Los resultados de paridad reportados son muy altos: el coeficiente de correlacion Pearson minimo (Min PCC a 48 fotogramas) oscila entre 0,999999999 y 1,000000000, con un error absoluto maximo de entre 0,000641 y 0,000877 segun el checkpoint. Esto indica que la conversión a MLX preserva practicamente la salida del modelo original. No se dispone de informacion sobre datos de entrenamiento, tokens, composicion del dataset ni tecnicas de RLHF/DPO, ya que el modelo no es linguistico.
 
 ## Capacidades
-- Inferencia de politica de conduccion autonoma: reproduce las salidas de los checkpoints oficiales de openpilot (big driving, Chestnut).
-- Portabilidad a Apple Silicon via MLX y a CPU Linux (requiere menos de 8 GB de RAM).
-- Verificacion de paridad numerica frente a la referencia (script `parity.py`, ventanas de 48 frames).
-- Acceso a 19 versiones historicas de checkpoints oficiales, seleccionables por subcarpeta.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision general ni tool calling: es un modelo especializado de conduccion, no un LLM.
-- No se documentan capacidades multilingues ni modos de pensamiento.
+
+- Modelo de conduccion autonomia: inferencia sobre secuencias de 48 fotogramas para generar predicciones de trayectoria y comportamiento del vehiculo.
+- Compatible con el ecosistema openpilot de Comma.ai, incluida la variante "Behavior Conditioning" que incorpora condicionamiento de comportamiento.
+- Ejecucion en Apple Silicon (Metal via MLX) y en CPU Linux (instalando `mlx[cpu]`).
+- Consumo inferior a 8 GB de RAM durante la inferencia.
+- 19 checkpoints disponibles (v0.11.1 hasta Impala, 2026-12-17), seleccionables por subcarpeta.
+- No dispone de capacidades de generacion de texto, codigo, matematicas, vision general, tool calling, agentes ni multilingues, al no ser un LLM.
 
 ## Casos de uso
-- Simulacion y reproduccion de policies de openpilot en macOS/Apple Silicon: permite ejecutar los checkpoints oficiales de commaai sin depender de GPUs NVIDIA, usando MLX como backend y comparando salidas con `parity.py`.
-- Investigacion academica sobre conduccion autonoma: facilita cargar cualquiera de los 19 checkpoints historicos (desde v0.11.1 hasta Impala) para estudiar la evolucion de la politica sin infraestructura de commaai.
-- Evaluacion de regresiones entre versiones: la tabla de checkpoints con metricas de paridad (min PCC y max abs error) permite auditar cambios entre releases (Impala, Warthog, Springbock, Fairy Tale, etc.).
-- Integracion en pipelines de pruebas offline: el modelo ocupa menos de 8 GB de RAM y puede ejecutarse en CPU Linux, lo que lo hace adecuado para jobs de CI que verifiquen consistencia numerica entre versiones.
-- Prototipado de sistemas ADAS ligeros: como base de referencia para proyectos que necesitan un modelo de conduccion ya entrenado y con licencia MIT, sin entrenar desde cero.
-- Auditoria de licencias y trazabilidad: al estar empaquetado como safetensors con licencia MIT y creditos explicitos a comma.ai, facilita su uso en entornos que exigen licencias permisivas.
-- Comparacion con modelos de conduccion alternativos: el pipeline de paridad sirve como banco de pruebas para medir desviaciones al evaluar otros ports o implementaciones.
+
+- Prototipado en Mac: desarrolladores que quieran evaluar los checkpoints de openpilot en un portatil Apple Silicon sin GPU NVIDIA, usando MLX y el script `example.py` incluido.
+- Validacion de paridad numerica: el script `parity.py` permite verificar que la salida del modelo en MLX coincide con la del modelo original en 48 fotogramas, util en pipelines de integracion.
+- Investigacion academica en conduccion autonomia: acceso reproducible a 19 versiones historicas del modelo para estudiar la evolucion del comportamiento entre releases.
+- Comparacion entre checkpoints: la tabla de 19 checkpoints con metricas de paridad permite elegir la version adecuada segun fecha o codename (Impala, Warthog, Springbock, Fairy Tale, Behavior Conditioning).
+- Despliegue en entornos Linux sin GPU: gracias al soporte `mlx[cpu]` y al consumo inferior a 8 GB de RAM, se puede ejecutar en servidores CPU para pruebas offline.
+- Integracion en herramientas de agentes de codigo: la model card incluye un prompt de "Quickstart with agents" para que un agente ejecute el flujo automaticamente.
+- Benchmarking de eficiencia MLX frente a otros runtimes: util para evaluar el rendimiento de MLX en modelos de vision y control no generativos.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K, etc.) porque el modelo no es un LLM. La model card si publica metricas de paridad numerica frente a la implementacion de referencia:
 
-| Checkpoint | Fecha | Tamano pesos (bytes) | Min PCC (48f) | Max abs error |
+Unicamente se reportan metricas de paridad numerica frente a los checkpoints originales, no benchmarks de conduccion (como latencia de control, desviacion de carril o distancia de seguridad).
+
+| Checkpoint | Fecha | Bytes de pesos | Min PCC (48f) | Error absoluto maximo |
 |---|---|---:|---:|---:|
 | Impala (0468a55e, por defecto) | 2026-12-17 | 761.418.796 | 0,999999999 | 0,000641 |
 | Impala v2 (3b61cf0d) | 2026-12-15 | 763.916.024 | 1,000000000 | 0,000732 |
@@ -58,41 +59,43 @@ No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K, e
 | Springbock | 2026-12-09 | 763.916.024 | 1,000000000 | 0,000732 |
 | Fairy Tale | 2026-11-21 | 763.916.024 | 1,000000000 | 0,000732 |
 
-El indice completo de los 19 checkpoints y las metricas de paridad a 48 frames estan en BENCHMARKS.md del repositorio.
+No se han publicado resultados de benchmarks de conduccion en la informacion disponible.
 
 ## Requisitos de hardware
-- RAM estimada: menos de 8 GB para inferencia, segun la model card; los pesos FP16 de cada checkpoint rondan 761-765 MB.
-- GPU recomendadas: no se especifican; el port esta pensado para Apple Silicon (MLX) y CPU Linux.
-- Compatibilidad con GPU consumer: si, en Apple Silicon; no se documenta soporte CUDA.
-- Opciones de despliegue: MLX (>= 0.32.5) y CPU Linux; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de conduccion).
+
+- RAM estimada: menos de 8 GB para inferencia, segun la model card (requisito explicito).
+- Almacenamiento: 16,1 GB para el repositorio completo (19 checkpoints); un solo checkpoint en FP16 ronda los 761-765 MB.
+- Plataformas soportadas: Apple Silicon (Metal) y CPU Linux. No requiere GPU NVIDIA.
+- Software: Python 3.12+ y `mlx >= 0.32.5`; en Linux es necesario `pip install "mlx[cpu]"`.
+- Dependencias Python: instaladas via `requirements.txt` del repositorio.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
-- Espacio en disco: 16,1 GB para el repositorio completo con los 19 checkpoints; ~762 MB si solo se descarga el checkpoint raiz (Impala).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Backend | Paridad/benchmarks |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/openpilot-Chestnut-MLX | 380,75 M | safetensors (MLX, FP16) | MIT | MLX, CPU | Min PCC >= 0,999999999; max abs error <= 0,000877 |
-| commaai/openpilot_driving_models (oficial) | no disponible en la informacion | no disponible | MIT (segun repo openpilot) | PyTorch (stack openpilot) | Referencia de paridad |
-| commaai/openpilot (repo con checkpoints) | no disponible | no disponible | MIT | PyTorch | no disponible |
-| Otros ports MLX de openpilot | no disponible | no disponible | no disponible | no disponible | no disponible |
+| openpilot-Chestnut-MLX (Xylolabs) | 380,75 M | 48 fotogramas | Paridad Min PCC 0,999999999-1,0 | MIT | Hugging Face, runtime MLX |
+| commaai/openpilot_driving_models (original) | No especificado en la ficha | No disponible | Referencia de paridad | No disponible en la ficha | Hugging Face, runtime original de openpilot |
+| commaai/openpilot (repo de codigo) | No disponible | No disponible | No disponible | No disponible en la ficha | GitHub, ecosistema openpilot |
 
-No se han identificado en la informacion proporcionada otros modelos comparables de conduccion autonoma con port oficial a MLX.
+No se dispone de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- No es un modelo de lenguaje: no genera texto, codigo ni razonamiento; cualquier uso fuera de conduccion autonoma o inferencia de politica de openpilot no esta soportado.
-- La arquitectura interna, el dataset de entrenamiento y los sesgos del modelo no estan documentados en este repositorio; dependen del upstream commaai/openpilot_driving_models.
-- Riesgo de alucinacion no aplica en el sentido habitual, pero si existe riesgo de comportamiento incorrecto de conduccion si se usa fuera de las condiciones de entrenamiento; este port esta orientado a investigacion y pruebas, no a conduccion real sin validacion.
-- La licencia MIT cubre el empaquetado MLX de Xylolabs; el uso de los checkpoints upstream queda sujeto a los terminos de comma.ai (MIT en los repositorios citados, pero conviene verificar la licencia de los pesos originales antes de uso comercial).
-- Solo se documentan pesos FP16; no hay cuantizaciones de menor precision publicadas.
-- No se documentan idiomas ni capacidades multilingues.
-- No hay datos publicados de latencia, throughput ni requisitos de GPU CUDA.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en produccion por parte de la comunidad.
+
+- No es un LLM: no genera texto, no responde a prompts linguisticos y no ofrece capacidades de razonamiento o agentes conversacionales.
+- Modelo de conduccion con fines probablemente experimentales; la model card no documenta evaluaciones de seguridad viaria ni autorizacion de uso en vehiculos reales.
+- Las metricas publicadas solo miden paridad numerica frente al checkpoint original, no calidad de conduccion ni robustez ante condiciones adversas.
+- El repositorio pesa 16,1 GB; la descarga debe filtrarse con `--include` para obtener solo lo necesario.
+- Dependencia de `mlx >= 0.32.5` y Python 3.12+; no funciona en versiones anteriores.
+- No se documentan sesgos, idiomas ni riesgos de alucinacion, al no ser un modelo generativo linguistico.
+- El checkpoint por defecto cambio el 2026-12-20 a Impala (0468a55e), por lo que el comportamiento puede variar respecto a versiones anteriores.
+- La licencia MIT permite uso comercial, pero los checkpoints upstream pertenecen a Comma.ai (Copyright 2018) y se recomienda revisar los terminos del proyecto openpilot original.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/Xylolabs/openpilot-Chestnut-MLX
 - Model Zoo run guide: https://modelzoo.xylolabs.com/m/openpilot-chestnut-mlx/
-- MLX (ml-explore): https://github.com/ml-explore/mlx
-- Upstream checkpoints (commaai): https://huggingface.co/commaai/openpilot_driving_models
-- Upstream repo (commaai/openpilot): https://github.com/commaai/openpilot
-- Repositorio Xylolabs (assets referenciados): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio MLX: https://github.com/ml-explore/mlx
+- Modelo base upstream: https://huggingface.co/commaai/openpilot_driving_models
+- Repositorio openpilot: https://github.com/commaai/openpilot
+- Logo/marca Xylolabs: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg

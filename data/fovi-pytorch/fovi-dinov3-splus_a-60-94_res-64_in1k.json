@@ -5,10 +5,10 @@
   "author": "fovi-pytorch",
   "url": "https://huggingface.co/fovi-pytorch/fovi-dinov3-splus_a-60.94_res-64_in1k",
   "created_at": "2026-02-03T17:23:39.000Z",
-  "updated_at": "2026-09-18T01:20:18.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
-  "pipeline_tag": null,
+  "updated_at": "2026-12-21T18:45:56.000Z",
+  "license": "dinov3-license",
+  "license_family": "unknown",
+  "pipeline_tag": "image-feature-extraction",
   "library": "fovi",
   "languages": [],
   "tags": [
@@ -18,18 +18,22 @@
     "pytorch",
     "dinov3",
     "imagenet",
-    "license:apache-2.0",
+    "image-feature-extraction",
+    "dataset:ILSVRC/imagenet-1k",
+    "base_model:facebook/dinov3-vits16plus-pretrain-lvd1689m",
+    "base_model:finetune:facebook/dinov3-vits16plus-pretrain-lvd1689m",
+    "license:other",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 24,
+  "downloads_30d": 25,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 131468986,
   "storage_human": "131 MB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "facebook/dinov3-vits16plus-pretrain-lvd1689m",
   "formats": [],
   "is_conversational": false,
   "gated": false,
@@ -42,29 +46,24 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Wikipedia",
-      "url": "https://www.wikipedia.org/",
-      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
+      "title": "La fraude au virement bancaire (FOVI) ou au faux ordre de virement",
+      "url": "https://www.cybermalveillance.gouv.fr/tous-nos-contenus/fiches-reflexes/escroquerie-faux-ordres-virement-fovi",
+      "snippet": "Jan 27, 2021 · L’escroquerie aux faux ordres de virement (FOVI) désigne un type d’arnaque qui, par persuasion, menaces ou …Read more"
     },
     {
-      "title": "Wikipedia, the free encyclopedia",
-      "url": "https://en.wikipedia.org/wiki/Main_Page",
-      "snippet": "Wikipedia is written by volunteer editors and hosted by the Wikimedia Foundation, a non-profit organization that also hosts a range of …"
+      "title": "Alerte aux faux ordres de virement (FOVI) - economie.gouv.fr",
+      "url": "https://www.economie.gouv.fr/tracfin/alerte-aux-faux-ordres-de-virement-fovi",
+      "snippet": "Jul 21, 2025 · La fraude aux faux ordres de virement (FOVI) est un type d’escroquerie particulier qui, par usurpation d’identité, vise à …Read more"
     },
     {
-      "title": "Wikipedia - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Wikipedia",
-      "snippet": "Founded by Jimmy Wales and Larry Sanger in 2001, Wikipedia has been hosted since 2003 by the Wikimedia Foundation, an …"
+      "title": "L'ESCROQUERIE AUX FAUX ORDRES DE VIREMENT (FOVI)",
+      "url": "https://www.cybermalveillance.gouv.fr/medias/2021/01/230602_FicheReflexe_FauxOrdresDeVirement.pdf",
+      "snippet": "L'escroquerie aux faux ordres de virement (FOVI) désigne un type d'arnaque qui, par persuasion, menaces ou pressions diverses, …Read more"
     },
     {
-      "title": "Wikipédia, l'encyclopédie libre",
-      "url": "https://fr.wikipedia.org/wiki/Wikip%C3%A9dia:Accueil_principal",
-      "snippet": "Wikipédia L'encyclopédie libre que vous pouvez améliorer Accueil de la communauté Comment contribuer ? Portails thématiques …"
-    },
-    {
-      "title": "ويكيبيديا، الموسوعة الحرة",
-      "url": "https://ar.wikipedia.org/wiki/%D8%A7%D9%84%D8%B5%D9%81%D8%AD%D8%A9_%D8%A7%D9%84%D8%B1%D8%A6%D9%8A%D8%B3%D8%A9",
-      "snippet": "ويكيبيديا مشروع تعاوني متعدد اللغات يضم ويكيات بأكثر من 300 لغة للعمل في مشاريع موسوعات حرة ودقيقة ومتكاملة ومتنوعة ومحايدة، يستطيع الجميع المساهمة في تحريرها. نشأت ويكيبيديا في عام …"
+      "title": "LES ESCROQUERIES AUX FAUX ORDRES DE VIREMENT FOVI",
+      "url": "https://www.collectivites-locales.gouv.fr/files/files/Ressources/D%C3%A9pliants%20LePointsur/depl-fovi_web.pdf",
+      "snippet": "Qu’est-ce qu’un FOVI ? Une fraude au FOVI est le détournement d’un virement attendu sur le compte bancaire d’un créancier, par …Read more"
     }
   ]
 }

@@ -2,52 +2,53 @@
 
 ## Resumen
 
-WeMM-Embedding-Omni-9B-GGUF es la conversion a formato GGUF del modelo de embeddings multimodales tencent/WeMM-Embedding-Omni-9B, publicada por Xylolabs para su uso con llama.cpp. El modelo genera representaciones vectoriales de texto e imagen (embeddings) con soporte de Matryoshka Representation Learning, lo que permite truncar el vector de salida a dimensiones desde 64 hasta 4096 sin reentrenamiento. Cuenta con 7.935.693.312 parametros y una ventana de contexto de 8192 tokens segun la configuracion de ejemplo de llama-server.
+WeMM-Embedding-Omni-9B-GGUF es la version cuantizada en formato GGUF del modelo de embeddings multimodales tencent/WeMM-Embedding-Omni-9B, publicada por Xylolabs para su uso en llama.cpp. El modelo original lo desarrolla el equipo de WeMM (Tencent) y este repositorio facilita su despliegue en entornos locales y con hardware modesto, algo que no ofrece el runtime de referencia del modelo original.
 
-Su relevancia radica en que es una de las pocas conversiones GGUF de un modelo de embedding multimodal de aproximadamente 8B con cuantizacion de matrices ponderada por importancia (imatrix) y validacion de precision frente al modelo original en BF16. El repositorio ocupa 50.2 GB e incluye el proyector visual en F16 para entradas de imagen. Se distribuye bajo licencia Apache-2.0, compatible con uso comercial.
+El modelo realiza extraccion de caracteristicas (feature-extraction) sobre texto e imagen, generando embeddings que pueden truncarse mediante Matryoshka Representation Learning (MRL) a dimensiones reducidas (4096, 256, 64, etc.) sin reentrenar. Con 7.935.693.312 parametros y contexto de hasta 32.000 tokens segun la documentacion de hardware, es relevante para sistemas de busqueda semantica multimodal y recuperacion de informacion ejecutables en GPUs de consumo.
+
+La version GGUF incluye cuantizaciones calibradas con imatrix (IQ3_M) y un proyector multimodal en F16 (`WeMM-Embedding-Omni-9B-mmproj-F16.gguf`, 0,92 GB) para entradas de imagen. La licencia Apache-2.0 permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformador multimodal (texto + vision) con proyeccion Matryoshka; detalles internos no disponibles |
-| Parametros totales | 7.935.693.312 (aproximadamente 7,9B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens segun la configuracion de ejemplo de llama-server |
-| Tipos de cuantizacion | Q8_0-XL, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, IQ3_M, Q2_K (imatrix) |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (modelo base de embeddings multimodales; transformador con proyector multimodal) |
+| Parametros totales | 7.935.693.312 (~7,9 B) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | hasta 32.000 tokens (segun la seccion de hardware de la model card) |
+| Tipos de cuantizacion | Q8_0-XL, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, IQ3_M, Q2_K |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) + mmproj F16 (0,92 GB) |
+| Formato de pesos | GGUF (llama.cpp) + proyector mmproj en F16 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna ni sobre los datos de entrenamiento del modelo base tencent/WeMM-Embedding-Omni-9B en la informacion proporcionada. La conversion GGUF mantiene el modelo como extractor de caracteristicas (pipeline feature-extraction) y expone un token final de embedding (ID 248077) cuyo estado oculto crudo es el que se usa para generar los vectores. El script wemm_embed.py extrae ese estado, recorta a la dimension deseada (de 64 a 4096), convierte a BF16 y normaliza L2 en BF16.
+La model card del repositorio GGUF no documenta la arquitectura interna del modelo base `tencent/WeMM-Embedding-Omni-9B`. El repositorio es una cuantizacion con `llama.cpp` del modelo original identificado por el commit `b9a50bdfe95e`, y anade un script `wemm_embed.py` para aplicar pooling de prefijo y truncado Matryoshka en BF16 sobre el estado final `` (ID 248077). Las entradas de imagen se procesan con el proyector F16 mediante el marcador `LLAMA_MEDIA_MARKER='<__media__>'`.
 
-La caracteristica tecnica destacable de la conversion es el uso de imatrix para las cuantizaciones inferiores a 8 bits, junto con un proyector visual mantenido en F16 (en lugar de Q8_0) porque la cuantizacion del proyector introduce deriva en las activaciones visuales por token que degrada la recuperacion cross-modal. El soporte de Matryoshka permite usar dimensiones reducidas sin penalizacion apreciable en recuperacion: en el modelo se reportan cosenos superiores a 0,99 frente a BF16 incluso a 64 dimensiones para las cuantizaciones de 4-6 bits.
+Los datos de entrenamiento (tokens, composicion, RLHF/DPO) no se detallan en la informacion proporcionada. Destaca el uso de imatrix para las cuantizaciones de baja precision (`IQ3_M`) y la publicacion de una matriz de fidelidad frente a BF16: la similitud coseno media con Q8_0 es de 0,99963 en 4096 dimensiones, 0,99975 en 256 y 0,99985 en 64; con Q4_K_M, 0,99702, 0,99793 y 0,99879 respectivamente.
 
 ## Capacidades
 
-- Generacion de embeddings de texto con dimensiones configurables (64 a 4096) via Matryoshka.
-- Generacion de embeddings de imagen mediante el proyector visual mmproj-F16, con marca de media `<__media__>` en llama-server.
-- Recuperacion cross-modal texto-imagen e imagen-texto (I2C y C2I).
-- Compatibilidad con llama.cpp y llama-server (flag `--embeddings --pooling last`).
-- Integrable en pipelines de busqueda semantica y RAG por su salida de vectores normalizados.
-- No incluye soporte de audio (requiere el runtime upstream WeMM-Embedding).
-- No es un modelo generativo: la pipeline es feature-extraction, no chat.
+- Generacion de embeddings de texto con dimensiones truncables (MRL) a 4096, 256, 64, etc.
+- Generacion de embeddings de imagen mediante el proyector F16 (`mmproj`).
+- Recuperacion y busqueda semantica texto-a-texto y imagen-a-texto / texto-a-imagen (evaluado en Flickr30k con I2C R@1 98,0 % y C2I R@1 99,0 %).
+- Evaluacion en tareas de recuperacion cientifica (SciFact nDCG@10 y Recall@10 documentados).
+- No soporta audio en esta version GGUF: requiere el runtime upstream de WeMM-Embedding.
+- No es un modelo generativo: la pipeline es `feature-extraction`, no generacion de texto ni tool calling.
 
 ## Casos de uso
 
-- Busqueda semantica de texto en corpus grandes: usar embeddings truncados a 256 o 512 dimensiones para reducir memoria y latencia del indice, manteniendo cosenos cercanos a 0,999 frente a BF16 segun los datos de la model card.
-- Recuperacion multimodal en galerias de imagenes: indexar imagenes con el proyector F16 y consultar con texto (por ejemplo, "que grabacion contiene gente hablando", caso explicito del quickstart), con Recall@1 superior al 98 % en Flickr30k segun la model card.
-- RAG sobre documentacion tecnica y cientifica: el modelo muestra nDCG@10 de 0,80 en SciFact con Q8_0, adecuado para recuperacion de pasajes.
-- Sistemas de recomendacion basados en similitud: embeddings normalizados de 64-256 dimensiones para calcular similitud coseno en tiempo real sobre catalogos de productos con imagen y descripcion.
-- Moderacion o deduplicacion de contenido visual: comparar embeddings de imagenes para detectar duplicados o contenido cercano sin servicio de vision adicional.
-- Despliegue en entornos con VRAM limitada: usar Q4_K_M (5,49 GB) o Q3_K_M (4,19 GB) en GPUs consumer para recuperacion aproximada con coseno superior a 0,997 o 0,979 respectivamente.
-- Clasificacion zero-shot por similitud: agrupar textos o imagenes comparando el embedding contra prototipos de clase mediante similitud coseno.
+- Busqueda semantica multimodal local: indexar un catalogo de imagenes y consultas textuales usando `--mmproj` y el marcador `<__media__>` en llama-server, con dimensiones truncadas a 256 o 64 para reducir el tamano del indice.
+- Recuperacion aumentada de generacion (RAG): generar embeddings de fragmentos de documentos y consultas en un bucle offline o en un servicio llama.cpp con `--embeddings --pooling last`, aprovechando el contexto de 32.000 tokens para fragmentos largos.
+- Motores de busqueda de literatura cientifica: los datos de SciFact (nDCG@10 0,80-0,83 y Recall@10 0,93) indican idoneidad para recuperacion sobre abstracts y afirmaciones cientificas.
+- Deduplicacion y clustering de documentos o imagenes: la fidelidad de Q4_K_M y Q8_0 frente a BF16 (coseno medio superior a 0,997) permite su uso en pipelines de deduplicacion a gran escala sin GPU de alta gama.
+- Clasificacion zero-shot por similitud: comparar embeddings de consultas contra una lista de etiquetas y elegir la mas cercana, util en sistemas de moderacion o triaje documental.
+- Sistemas de recomendacion visual: la evaluacion en Flickr30k (I2C/C2I R@1 cercanos al 98-99 %) respalda escenarios de recuperacion imagen-texto para catalogos de productos o galerias.
+- Herramienta embebida en un IDE o notebook para exploracion local de documentos, al caber Q8_0 en una GPU de 12 GB.
 
 ## Benchmarks y rendimiento
 
-La model card reporta metricas de fidelidad de la cuantizacion frente al modelo BF16, no benchmarks academicos clasicos. Los datos disponibles son:
+Fidelidad de las cuantizaciones frente a BF16 (similitud coseno media sobre 2.170 textos y SciFact con 300 consultas), segun los datos del repositorio:
 
 | Cuantizacion | Tamano (bytes) | Coseno 4096 | Coseno 256 | Coseno 64 | SciFact nDCG@10 | SciFact Recall@10 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -60,46 +61,36 @@ La model card reporta metricas de fidelidad de la cuantizacion frente al modelo 
 | IQ3_M | 3.977.520.576 | 0,97970 | 0,98641 | 0,99222 | 0,8001 | 0,9327 |
 | Q2_K | 3.492.701.632 | 0,95193 | 0,96739 | 0,98119 | 0,8334 | 0,9367 |
 
-Las cuantizaciones marcadas con asterisco en la model card estan por debajo de 4,5 bpw y se recomiendan para entornos con memoria limitada. Adicionalmente, con Q8_0 y mmproj-F16 sobre 300 imagenes de Flickr30k, el coseno medio frente a BF16 es 0,99774, con I2C R@1 del 98,0 % y C2I R@1 del 99,0 %. No se han publicado resultados de benchmarks academicos adicionales en la informacion disponible.
+Las cuantizaciones marcadas con `*` en la model card (por debajo de 4,5 bpw) estan pensadas para entornos con memoria limitada. En 300 imagenes de Flickr30k con Q8_0 + mmproj-F16, la similitud coseno media frente a BF16 es de 0,99774 (I2C R@1 98,0 %, C2I R@1 99,0 %). No se publican benchmarks comparativos con otros modelos de embeddings en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 3,5 GB (Q2_K, 3,49 GB de pesos) y 11,3 GB (Q8_0-XL) para los pesos; anadir el proyector mmproj-F16 (0,92 GB) si se usan imagenes y el consumo de activaciones con contexto de 8192.
-- GPU recomendadas: tarjetas con al menos 12 GB de VRAM para Q8_0 con imagenes y margen para contexto largo; A100 o H100 para servidores de recuperacion con alto throughput y contexto completo.
-- GPU consumer: cabe en RTX 4090 (24 GB) con cualquier cuantizacion y en tarjetas de 8 GB usando Q4_K_M (5,49 GB) o inferiores, con margen reducido para el mmproj y el contexto.
-- Opciones de despliegue: llama.cpp y llama-server (con `--embeddings --pooling last`), con el script `wemm_embed.py` para el pooling de prefijo Matryoshka; tambien compatible con Ollama y otros frontales de llama.cpp, segun los tags del repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Q8_0 cabe en una GPU de 12 GB con contexto de 32K segun la model card; Q8_0-XL y otras cuantizaciones requieren mas, o bien CPU con RAM suficiente (tamano en disco entre 3,5 GB y 11,3 GB segun la cuantizacion).
+- El proyector F16 anade 0,92 GB para entradas de imagen.
+- Despliegue con llama.cpp (`llama-server` con `--embeddings --pooling last`, `-ngl 99` para offload total) y script cliente `wemm_embed.py`. Compatible con endpoints (`endpoints_compatible`).
+- No se publican datos de latencia ni throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos competidores en la informacion proporcionada para realizar una comparativa cuantitativa. Como referencia cualitativa, el modelo base comparable directo es tencent/WeMM-Embedding-Omni-9B en BF16 (mismo modelo sin cuantizar), frente al cual las cuantizaciones GGUF presentan los cosenos de la tabla de benchmarks. No se han encontrado otros embeddings multimodales de tamano cercano con datos evaluados en este repositorio.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| WeMM-Embedding-Omni-9B-GGUF | 7,9B | 8192 (ejemplo) | Apache-2.0 | GGUF | Conversion cuantizada validada frente a BF16 |
-| tencent/WeMM-Embedding-Omni-9B | 7,9B | No disponible | Apache-2.0 | BF16 (original) | Referencia de precision en la model card |
-| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se proporcionan datos comparativos con otros modelos de embeddings en la informacion disponible. El unico punto de referencia es el propio modelo base sin cuantizar `tencent/WeMM-Embedding-Omni-9B` (BF16), frente al cual se miden las cuantizaciones de esta publicacion; no hay comparativa frente a alternativas como modelos de embeddings solo-texto o multimodales de otros proveedores.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: solo produce embeddings; no sirve para chat ni generacion de texto.
-- No soporta audio en esta conversion; requiere el runtime upstream WeMM-Embedding.
-- Las cuantizaciones de baja precision (Q2_K, IQ3_M, Q3_K_M) reducen el coseno frente a BF16 por debajo de 0,99 y pueden degradar la recuperacion en dominios sensibles.
-- El proyector visual debe mantenerse en F16; cuantizarlo con Q8_0 introduce deriva de activaciones visuales por token que perjudica la recuperacion cross-modal.
-- Los idiomas soportados no estan declarados en los metadatos; el comportamiento multilingue no esta verificado.
-- No hay resultados de benchmarks academicos publicados en la informacion disponible; las metricas reportadas miden fidelidad a la cuantizacion, no calidad absoluta.
-- El modelo hereda los sesgos del modelo base tencent/WeMM-Embedding-Omni-9B, no caracterizados en la model card.
-- Uso comercial permitido por la licencia Apache-2.0, sujeta a las obligaciones estandar de atribucion y NOTICE.
-- Requiere pasar las imagenes con la marca de media `<__media__>` configurada en `LLAMA_MEDIA_MARKER`, lo que condiciona la integracion en pipelines propios.
-- El repositorio ocupa 50.2 GB por incluir todas las cuantizaciones; descargar solo el archivo necesario.
+- No procesa audio en formato GGUF: para audio es necesario el runtime original de WeMM-Embedding.
+- La salida a partir de cuantizaciones por debajo de 4,5 bpw (Q3_K_M, IQ3_M, Q2_K) degrada notablemente la similitud coseno (por debajo de 0,98 en 4096 dimensiones), aunque la recuperacion SciFact se mantiene.
+- Los idiomas soportados no estan documentados en la model card.
+- Requiere segmentar el estado `` y normalizar L2 a mano (el script `wemm_embed.py` lo hace); un uso incorrecto del pooling produce embeddings inconsistentes.
+- Las entradas de imagen necesitan el marcador `LLAMA_MEDIA_MARKER='<__media__>'` y el proyector F16 cargado; sin ellos no funciona.
+- Licencia Apache-2.0 sin restricciones comerciales conocidas; se recomienda revisar `NOTICE` del repositorio.
+- No es un modelo generativo: no debe utilizarse como chat ni para tool calling.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/WeMM-Embedding-Omni-9B-GGUF
+- Repositorio GGUF: https://huggingface.co/Xylolabs/WeMM-Embedding-Omni-9B-GGUF
 - Modelo base: https://huggingface.co/tencent/WeMM-Embedding-Omni-9B
-- Guia de ejecucion del model zoo: https://modelzoo.xylolabs.com/m/wemm-embedding-omni-9b-gguf/
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio de assets Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- BENCHMARKS.md: https://huggingface.co/Xylolabs/WeMM-Embedding-Omni-9B-GGUF/blob/main/BENCHMARKS.md
-- accuracy.csv: https://huggingface.co/Xylolabs/WeMM-Embedding-Omni-9B-GGUF/blob/main/accuracy.csv
-- MANIFEST: https://huggingface.co/Xylolabs/WeMM-Embedding-Omni-9B-GGUF/blob/main/MANIFEST
+- Guia de Model Zoo: https://modelzoo.xylolabs.com/m/wemm-embedding-omni-9b-gguf/
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- BENCHMARKS.md (en el repo): ./BENCHMARKS.md
+- accuracy.csv (en el repo): ./accuracy.csv
+- Imagen de fidelidad coseno (en el repo): https://huggingface.co/Xylolabs/WeMM-Embedding-Omni-9B-GGUF/resolve/main/accuracy-cosine-dark.png
+- Imagen de SciFact nDCG@10 (en el repo): https://huggingface.co/Xylolabs/WeMM-Embedding-Omni-9B-GGUF/resolve/main/accuracy-scifact-dark.png

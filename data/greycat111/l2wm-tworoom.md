@@ -2,51 +2,49 @@
 
 ## Resumen
 
-L2WM-TwoRoom es un checkpoint de un modelo del mundo (world model) orientado a planificacion visual, desarrollado por Yupu Yao y Lu Cheng (Pennsylvania State University) en el marco del proyecto L2WM, cuyo articulo asociado se titula "The Geometry of Action-Induced Change in World Models". El modelo predice transiciones de estado visual en el entorno TwoRoom, un escenario de navegacion y planificacion en dos habitaciones.
+L²WM-TwoRoom es un checkpoint de un modelo del mundo (world model) desarrollado por Yupu Yao y Lu Cheng (Pennsylvania State University) para el entorno TwoRoom, asociado al artículo "The Geometry of Action-Induced Change in World Models". A diferencia de un modelo de lenguaje, su función es predecir transiciones de estado visuales: recibe observaciones y acciones y estima el siguiente estado latente del entorno.
 
-Tecnicamente, mantiene un estado latente de 192 dimensiones que se actualiza mediante un operador de rango 32 dependiente del historial, con cuatro cabezas de salida. El checkpoint corresponde a la epoca 10 del entrenamiento en PyTorch y el predictor consume tres estados latentes y cinco controles de entorno por bloque de accion. No es un modelo de lenguaje: es un componente de investigacion para modelado del mundo y planificacion visual, con un repositorio de pesos de 0,0 GB y sin pipeline declarado en Hugging Face.
+El modelo mantiene un estado latente de 192 dimensiones y lo actualiza mediante un operador dependiente del historial de rango 32 con cuatro cabezas. El checkpoint publicado corresponde al diccionario de estado de PyTorch de la época 10 y se acompaña de instrucciones de descarga y evaluación mediante un script `eval.py` del proyecto L²WM.
 
-Su relevancia es acotada al ambito de investigacion en world models: el proyecto publica cuatro checkpoints (uno de ellos este) y codigo de evaluacion en GitHub, pero no ofrece datos de licencia, idiomas ni metricas publicadas en la informacion disponible.
+Es relevante para investigación en planificación visual y aprendizaje de modelos del mundo, aunque su alcance es muy acotado (un único entorno, TwoRoom) y el repositorio no publica información sobre licencia, idiomas, parámetros totales ni benchmarks. La evaluación requiere el conjunto de datos TwoRoom instalado y clonar el repositorio de código.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo del mundo latente con operador dependiente del historial de rango 32 y cuatro cabezas; estado latente de 192 dimensiones |
+| Arquitectura | Modelo del mundo basado en estado latente de 192 dimensiones actualizado por un operador dependiente del historial de rango 32 con cuatro cabezas |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible; el predictor usa tres estados latentes y cinco controles de entorno por bloque de accion |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible; el predictor utiliza tres estados latentes y cinco controles de entorno por bloque de acción |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de vision/estado visual, no de lenguaje) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch state dictionary (`weights.pt`) mas `config.json` |
+| Formato de pesos | PyTorch state dict (`weights.pt`) más `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un esquema de world model latente: representa el estado visual en un vector de 192 dimensiones y lo actualiza mediante un operador de rango 32 cuya aplicacion depende del historial de estados y acciones. La prediccion se reparte en cuatro cabezas, y la entrada por bloque de accion combina tres estados latentes con cinco controles de entorno. El checkpoint distribuido corresponde a la epoca 10 del entrenamiento.
+La model card describe un predictor de transiciones visuales para el entorno TwoRoom. El núcleo es un estado latente de 192 dimensiones que se actualiza mediante un operador dependiente del historial con rango 32 y cuatro cabezas. El predictor opera con tres estados latentes y cinco controles de entorno por cada bloque de acción, lo que sugiere una formulación secuencial por bloques más que una arquitectura transformer de lenguaje estándar.
 
-No se dispone de informacion sobre el numero de tokens o pasos de entrenamiento, la composicion del dataset TwoRoom, ni sobre el uso de tecnicas de ajuste como RLHF o DPO (no aplicables en un modelo de este tipo). Tampoco se detallan innovaciones adicionales como decodificacion especulativa o atencion lineal; la innovacion declarada es el propio operador de rango 32 dependiente del historial.
+No se dispone de información sobre el número de tokens o episodios de entrenamiento, la composición del dataset TwoRoom, ni sobre el uso de técnicas de optimización como RLHF o DPO, que no aplican a este tipo de modelo. El checkpoint corresponde a la época 10 del entrenamiento según la model card. No se detallan innovaciones adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Prediccion de transiciones de estado visual en el entorno TwoRoom.
+- Predicción de transiciones de estado visual en el entorno TwoRoom.
 - Mantenimiento de un estado latente de 192 dimensiones actualizado de forma dependiente del historial.
-- Procesamiento de bloques de accion con tres estados latentes y cinco controles de entorno como entrada.
-- Cuatro cabezas de salida para la prediccion (contenido concreto de cada cabeza no disponible).
-- Planificacion visual en el marco del proyecto L2WM.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad declarada.
-- Capacidades multilingues: no disponible (no es un modelo de lenguaje).
-- Capacidades especiales (modo thinking, vision, audio): vision implicita en la prediccion de estado visual; no se declaran otras.
+- Procesamiento de bloques de acción con cinco controles de entorno y tres estados latentes.
+- Evaluación reproducible mediante el script `eval.py` del proyecto L²WM con el dataset TwoRoom.
+- No es un modelo de lenguaje: no genera texto, código ni matemáticas.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- Capacidades multilingües: no aplica / no disponible.
 
 ## Casos de uso
 
-- Investigacion en world models: usar el checkpoint para reproducir o extender los experimentos del articulo "The Geometry of Action-Induced Change in World Models", evaluando la calidad de las transiciones predichas en TwoRoom con `eval.py`.
-- Planificacion visual en entornos simulados: emplear el predictor para simular el resultado de secuencias de acciones en TwoRoom y seleccionar planes que alcancen un estado objetivo antes de ejecutarlos en el entorno real.
-- Estudio de operadores latentes de bajo rango: analizar como el operador de rango 32 dependiente del historial modela cambios inducidos por acciones, comparando con variantes de mayor rango.
-- Linea base para nuevos checkpoints: servir como referencia (epoca 10) frente a los otros tres checkpoints de la coleccion L2WM para medir el efecto del entrenamiento y de la configuracion.
-- Aprendizaje por refuerzo basado en modelo: integrar el predictor como simulador interno para generar rollouts sinteticos en TwoRoom y reducir las interacciones con el entorno.
-- Docencia y reproduccion cientifica: ilustrar en cursos o talleres de aprendizaje profundo como se estructura un world model latente con estado de 192 dimensiones y actualizacion condicionada por el historial.
+- Investigación en planificación visual: usar el modelo para predecir transiciones en TwoRoom y evaluar la calidad de las representaciones latentes frente a otros checkpoints de la colección L²WM.
+- Planificación basada en modelo (model-based planning): emplear el predictor como simulador interno para evaluar secuencias de acciones antes de ejecutarlas en el entorno.
+- Estudio de la geometría de cambios inducidos por acciones: reproducir los experimentos del artículo "The Geometry of Action-Induced Change in World Models" con este checkpoint como referencia.
+- Comparación de checkpoints de la colección L²WM: contrastar el rendimiento del checkpoint TwoRoom (época 10) con los otros tres checkpoints publicados.
+- Prototipado de representaciones latentes: aprovechar el estado latente de 192 dimensiones como representación compacta del entorno para tareas aguas abajo de aprendizaje por refuerzo.
+- Reproducibilidad de resultados académicos: ejecutar el comando de evaluación publicado (`python eval.py --config-name=tworoom policy=weights/tworoom`) para validar resultados del artículo.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio ocupa 0,0 GB, lo que sugiere un checkpoint pequeno, pero no se especifica el numero de parametros.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; por el tamano del repositorio es probable que quepa en GPU de consumo, pero no hay confirmacion en la informacion proporcionada.
-- Opciones de despliegue: evaluacion mediante el script `eval.py` del proyecto L2WM con PyTorch; no se declaran servidores de inferencia como vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 0.0 GB, lo que sugiere un checkpoint pequeño, pero no se especifica el número de parámetros.
+- GPU recomendadas: no disponible. Dado el tamaño aparentemente reducido del checkpoint y el uso de PyTorch, es probable que funcione en GPU convencionales o incluso en CPU, aunque no está documentado.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
+- Opciones de despliegue: PyTorch con el script `eval.py` del proyecto L²WM; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| L2WM-TwoRoom | no disponible | no disponible | no disponible | no disponible | Hugging Face (0 descargas, 0 likes) |
-| Otros checkpoints L2WM | no disponible | no disponible | no disponible | no disponible | Coleccion L2WM en Hugging Face (tres checkpoints adicionales) |
-| Alternativas externas de world models | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Arquitectura | Contexto / estado | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| L²WM-TwoRoom | Estado latente de 192 dimensiones, operador de rango 32 | Tres estados latentes por bloque | no disponible | Hugging Face (`greycat111/L2WM-TwoRoom`) |
+| Otros checkpoints L²WM | Misma familia L²WM | no disponible | no disponible | Colección `greycat111/l2wm` en Hugging Face |
+| Modelos del mundo de referencia en TwoRoom | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar con modelos de terceros de la misma categoria.
+No se dispone de datos suficientes para comparar parámetros, contexto, rendimiento ni licencia con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al ser un modelo de investigacion entrenado en un unico entorno (TwoRoom), su comportamiento fuera de ese dominio no esta caracterizado.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero las transiciones visuales predichas pueden divergir del entorno real; no se publican metricas de error.
-- Limitaciones de contexto o idioma: el modelo no procesa lenguaje; su entrada se limita a tres estados latentes y cinco controles de entorno por bloque de accion.
-- Restricciones de licencia: la licencia no esta declarada, por lo que no se puede asumir uso comercial permitido.
-- Caveats para produccion: es un checkpoint de epoca 10 sin pipeline declarado, con 0 descargas y 0 likes; requiere descargar pesos y configuracion en el mismo directorio y ejecutar la evaluacion desde la raiz del proyecto L2WM con el dataset TwoRoom instalado.
-- El nombre del proyecto aparece con caracteres corruptos en la model card ("L?WM"); conviene verificar la denominacion exacta en el repositorio de codigo.
+- Entorno único: el modelo está especializado en TwoRoom; no se documenta generalización a otros entornos.
+- Licencia no especificada: no hay información sobre la licencia, por lo que el uso comercial no está confirmado y debe consultarse con el autor.
+- Sin benchmarks publicados: no hay métricas de rendimiento en la información disponible.
+- Dependencia del código y del dataset: la evaluación requiere clonar el repositorio `yupuyao/l2wm` y disponer del dataset TwoRoom.
+- Repositorio con pocas descargas (29) y sin likes: proyecto de investigación reciente (creado el 23 de diciembre de 2026), sin validación comunitaria extensa.
+- No es un modelo de lenguaje: no debe esperarse generación de texto, código ni capacidades multilingües.
+- Checkpoint de época 10: la model card no indica si es la mejor época ni ofrece comparativa con otras épocas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/greycat111/L2WM-TwoRoom
-- Coleccion L2WM (cuatro checkpoints): https://huggingface.co/collections/greycat111/l2wm-6b2c0234d4088ad35e103a13
-- Codigo del proyecto: https://github.com/yupuyao/l2wm
-- Articulo asociado: "The Geometry of Action-Induced Change in World Models", Yupu Yao y Lu Cheng, Pennsylvania State University (sin URL disponible en la informacion proporcionada)
+- Modelo en Hugging Face: https://huggingface.co/greycat111/L2WM-TwoRoom
+- Colección de los cuatro checkpoints L²WM: https://huggingface.co/collections/greycat111/l2wm-6b2c0234d4088ad35e103a13
+- Artículo: https://arxiv.org/abs/2612.39633
+- Código: https://github.com/yupuyao/l2wm

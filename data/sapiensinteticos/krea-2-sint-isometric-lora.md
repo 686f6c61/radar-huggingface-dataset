@@ -2,54 +2,50 @@
 
 ## Resumen
 
-Krea 2 Sint Isometric es un adaptador LoRA para el modelo de difusion de texto a imagen Krea 2 Turbo, desarrollado por Sapiensinteticos. Su proposito es convertir a Krea 2 en un generador especializado de assets isometricos 2:1 para videojuegos: edificios, props, vehiculos, personajes y criaturas que salen de una en una, sobre fondo gris plano, listos para recortar e incorporar a un mapa de juego. Resuelve un problema concreto del flujo de trabajo de gamedev: la generacion consistente de sprites isometricos con una orientacion controlable, algo que el modelo base a menudo ignora.
+Krea-2-Sint-Isometric-LoRA es un adaptador LoRA de generacion de texto a imagen desarrollado por Sapiensinteticos sobre el modelo base krea/Krea-2-Turbo. Su proposito es especializar el modelo en la generacion de assets de videojuego en vista isometrica 2:1, el angulo estandar que utilizan los juegos de tipo tile para representar edificios, props, vehiculos, personajes y criaturas sobre un fondo gris plano, listos para recortar e integrar en un mapa.
 
-El adaptador pesa 218 MB en formato safetensors y se aplica sobre Krea 2 Turbo con la palabra de activacion `sintiso`. Ademas de la vista isometrica 2:1, permite elegir la direccion a la que mira el asset mediante frases como `facing bottom-right` o `facing bottom-left`, y fuerza un estilo toon con contorno oscuro y fondo gris plano. Esta pensado para integrarse en ComfyUI o consumirse como API sin GPU propia.
+El adaptador introduce un control explicito de orientacion mediante las indicaciones "facing bottom-right", "facing bottom-left", "facing top-right" y "facing top-left", un comportamiento que Krea 2 sin adaptar suele ignorar. La palabra de activacion es `sintiso` y debe acompanarse de una frase completa con descriptores de estilo (toon shading, contorno oscuro, fondo gris plano) para que el estilo se aplique de forma consistente.
 
-Su relevancia actual radica en la especializacion: frente a modelos de imagen generalistas, este LoRA reduce el trabajo de postprocesado y aumenta la consistencia entre assets de un mismo juego. La licencia es propietaria (`sint-fyi-model-license`), lo que condiciona su uso comercial y conviene revisar antes de integrarlo en produccion.
+El repositorio pesa 0,2 GB y contiene un fichero safetensors de 218 MB para la version Krea 1.0 del adaptador. Con 649 descargas y 3 likes en el momento de la ficha, es un adaptador de nicho orientado a gamedev, con una licencia especifica (sint-fyi-model-license) y varias vias de uso gestionado, incluida una API de pago por imagen y acceso via x402 con pagos en USDC sobre Base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion Krea 2 Turbo |
-| Parametros totales | no disponible (adaptador de 218 MB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen; resolucion de entrenamiento 1024x1024) |
+| Arquitectura | LoRA (adapter) sobre modelo base de difusion krea/Krea-2-Turbo |
+| Parametros totales | no disponible (el repositorio ocupa 0,2 GB; fichero safetensors de 218 MB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica; modelo texto-a-imagen) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (prompts en ingles en los ejemplos) |
-| Licencia | sint-fyi-model-license (propietaria, ver LICENSE.md) |
-| Formato de pesos | safetensors (`krea-2-sint-isometric_krea-1-0.safetensors`) |
-| Modelo base | krea/Krea-2-Turbo |
-| Palabra de activacion | `sintiso` |
-| Fuerza recomendada | 0.75 (hasta 1.0 para angulo mas estricto) |
-| Tamano del repo | 0.2 GB |
+| Idiomas soportados | no disponible (el prompt se documenta en ingles) |
+| Licencia | sint-fyi-model-license (licencia personalizada, en LICENSE.md) |
+| Formato de pesos | safetensors (diffusers / LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un LoRA, es decir, un adaptador de bajo rango que se carga sobre el modelo base Krea 2 Turbo sin modificar sus pesos originales. El archivo tiene 218 MB y se distribuye en safetensors, compatible con la libreria diffusers y con ComfyUI (se coloca en `models/loras` y se carga sobre Krea 2). No se especifica en la informacion disponible el rango del adaptador, el numero de pasos de entrenamiento ni la composicion del dataset utilizado.
+Se trata de un LoRA de difusion, no de un modelo transformer de lenguaje. El adaptador se aplica como capa adicional sobre krea/Krea-2-Turbo (relacion base_model_relation: adapter) y enruta el espacio latente del modelo base hacia un estilo y una perspectiva concretos: vista isometrica 2:1, sombreado toon, contorno oscuro y fondo gris plano. No se han publicado en la informacion disponible detalles sobre el conjunto de imagenes de entrenamiento, el numero de pasos de entrenamiento, el rango del LoRA, la composicion del dataset ni si hubo tecnicas de ajuste como DPO o RLHF aplicadas a este adaptador.
 
-El entrenamiento esta orientado a un estilo muy concreto: vista isometrica 2:1, sombreado toon con contorno oscuro, fondo gris plano y control de orientacion en cuatro direcciones (bottom-right, bottom-left, top-right, top-left). La model card indica que el modelo fue probado con Krea 2 Turbo a 10 pasos, sampler euler, CFG 1 y resolucion 1024x1024, y advierte que la palabra de activacion aislada no basta: hay que mantener la frase completa (`sintiso, isometric 2:1 game asset of ..., facing ..., toon shading with a dark outline, plain gray background`), porque un prompt como `sintiso, a cozy bakery` genera un escaparate normal y escribe "sintiso" en el cartel.
+La configuracion de inferencia documentada por el autor es de 10 pasos, sampler euler, CFG 1 y resolucion 1024x1024, y una fuerza recomendada de 0,75 (hasta 1,0 para el angulo mas estricto y el aspecto mas plano, a costa de colores mas apagados). El autor advierte de que la palabra de activacion por si sola no transmite el estilo y que es necesario mantener la frase completa con los descriptores de vista, orientacion, sombreado y fondo.
 
 ## Capacidades
 
-- Generacion de texto a imagen especializada en assets isometricos 2:1 para videojuegos.
-- Produccion de un unico asset por imagen (edificios, props, vehiculos, personajes, criaturas).
-- Control de orientacion del asset en cuatro direcciones mediante lenguaje natural.
-- Estilo toon consistente con contorno oscuro y fondo gris plano, listo para recorte.
-- Compatible con ComfyUI y con la libreria diffusers.
-- Consumo como API sin GPU propia a traves de Sapiens Sinteticos (0,05 USD por imagen), con pago por llamada en USDC sobre Base mediante x402 para agentes.
-- No se documentan capacidades de tool calling, agentes, vision ni audio; es un modelo puramente generativo de imagen.
+- Generacion de texto a imagen de assets de videojuego en vista isometrica 2:1, con un unico objeto o personaje por imagen.
+- Control de orientacion del asset mediante las indicaciones "facing bottom-right", "facing bottom-left", "facing top-right" y "facing top-left".
+- Estilo toon shading con contorno oscuro y fondo gris plano, pensado para recorte e integracion en mapas de tile.
+- Palabra de activacion `sintiso`; requiere una frase de prompt completa para aplicar el estilo de forma fiable.
+- Generacion de edificios, props, vehiculos, personajes y criaturas.
+- No dispone de capacidades de texto, razonamiento, codigo, tool calling, agentes ni vision; es un generador de imagenes exclusivamente.
+- Soporte multilingue de prompts: no disponible (los ejemplos documentados estan en ingles).
 
 ## Casos de uso
 
-- Produccion de tilesets para juegos isometricos: generar cada tile (islas flotantes, pozos, torres) de forma individual sobre fondo gris y recortarlo para montar el mapa, gracias a la vista 2:1 consistente.
-- Creacion de props y decorados: farolas, puestos de mercado, cajas y mobiliario con la orientacion deseada, reduciendo el trabajo manual de rotacion y ajuste.
-- Diseno de personajes y criaturas para prototipos: caballeros, criaturas y NPC con estilo toon uniforme, utiles en fases de preproduccion y pitching.
-- Vehiculos para juegos de gestion o estrategia: camiones, lanzaderas y naves con la direccion de avance controlada mediante `facing`.
-- Iteracion rapida en pipelines de arte: integrado en ComfyUI, permite generar variantes cambiando solo el sujeto del prompt y manteniendo semilla y pesos para conservar el estilo.
-- Generacion automatizada via API para herramientas internas o agentes: a 0,05 USD por imagen y sin necesidad de GPU, encaja en flujos que crean assets bajo demanda o en lote.
-- Prototipado de mapas completos: combinar varios assets generados con el mismo estilo para validar la direccion artistica antes de encargar arte final.
+- Prototipado rapido de assets para juegos isometricos: generar un edificio, prop o personaje con la frase `sintiso, isometric 2:1 game asset of ..., facing ..., toon shading with a dark outline, plain gray background` y recortar el resultado sobre el fondo gris plano para colocarlo en el mapa.
+- Produccion de tiles y decorados en 2D: crear torres, tiendas, vehiculos o naves como piezas individuales y reutilizarlas en diferentes mapas y biomas.
+- Generacion de variantes de orientacion: obtener la misma construccion o personaje en cuatro direcciones (bottom-right, bottom-left, top-right, top-left) para juegos con rotacion o vistas alternativas.
+- Iteracion conceptual en fases de diseno: explorar rapidamente el aspecto de un personaje (caballero, mago) o de un vehiculo (camion de bomberos, lanzadera) antes de pasar al arte final.
+- Automatizacion de pipelines de gamedev: integrar el adaptador en ComfyUI (copiar el safetensors a `models/loras` y cargarlo sobre Krea 2) o consumirlo como API para generar lotes de assets bajo demanda.
+- Uso en navegador o sin GPU local: generar a traves de AItag Connect o la pagina de Civitai, o mediante la API de Sapiens Sinteticos a 0,05 USD por imagen, con la palabra de activacion aplicada automaticamente en el caso de la API.
+- Flujos de pago por llamada para agentes: invocar el endpoint x402 (`POST https://www.sapiensinteticos.com/api/x402/v1/styles/krea-2-sint-isometric`) con pago en USDC sobre Base.
 
 ## Benchmarks y rendimiento
 
@@ -57,38 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El adaptador pesa 218 MB; los requisitos reales vienen determinados por el modelo base Krea 2 Turbo, cuyas especificaciones no se detallan en la informacion disponible.
-- VRAM estimada para inferencia: no disponible (depende de Krea 2 Turbo y de la cuantizacion empleada).
-- GPU recomendadas: no disponible; la model card solo confirma pruebas a 1024x1024, 10 pasos, sampler euler y CFG 1.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: ComfyUI (carpeta `models/loras`), libreria diffusers, y API gestionada de Sapiens Sinteticos sin GPU propia.
-- Latencia y throughput: no disponibles; el precio de la API es de 0,05 USD por imagen.
+- VRAM estimada para inferencia: no disponible especificamente para este LoRA; al aplicarse sobre Krea-2-Turbo, los requisitos de memoria son los del modelo base (no se documentan en la informacion proporcionada).
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU de consumo: no disponible en la informacion proporcionada.
+- Opciones de despliegue: ComfyUI (copiar el fichero `krea-2-sint-isometric_krea-1-0.safetensors` a `models/loras` y cargarlo sobre Krea 2); acceso en navegador via AItag Connect (sin GPU); Civitai; API de Sapiens Sinteticos (sin GPU); endpoint x402 para agentes; libreria diffusers (tag `diffusers`).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada; el coste gestionado es de 0,05 USD por imagen en las vias de pago.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto/resolucion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Krea 2 Sint Isometric | LoRA sobre Krea 2 Turbo | adaptador 218 MB | 1024x1024 | sint-fyi-model-license | Hugging Face, Civitai, API |
-| Krea 2 Turbo (base) | Modelo de difusion texto a imagen | no disponible | no disponible | no disponible | Hugging Face |
-| LoRAs isometricos genericos para otros modelos de difusion | Adaptadores LoRA | variable | variable | variable | Civitai y otros repositorios |
-
-La informacion disponible no permite comparar metricas de rendimiento con alternativas concretas; la ventaja diferencial de este adaptador es el control de orientacion y la consistencia del estilo isometrico toon.
+| Krea-2-Sint-Isometric-LoRA | LoRA sobre Krea-2-Turbo (repo 0,2 GB; 218 MB de safetensors) | no aplica (texto-a-imagen) | Sin benchmarks publicados | sint-fyi-model-license | Hugging Face, ComfyUI, Civitai, AItag Connect, API Sapiens Sinteticos, x402 |
+| krea/Krea-2-Turbo (modelo base) | no disponible | no aplica (texto-a-imagen) | Sin datos en la informacion disponible | no disponible en la informacion | Hugging Face |
+| Otros LoRA de vista isometrica | no disponible | no aplica (texto-a-imagen) | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La palabra de activacion sola no funciona: es necesario mantener la frase completa del prompt o el modelo genera una imagen normal y puede escribir "sintiso" en el resultado.
-- A fuerza 1.0 el angulo es mas estricto pero los colores se apagan; el valor recomendado es 0.75.
-- Genera un unico asset por imagen, no escenas completas ni composiciones multiples.
-- El fondo gris plano es parte del estilo; no esta pensado para fondos complejos.
-- Licencia propietaria (`sint-fyi-model-license`): es imprescindible revisar LICENSE.md antes de cualquier uso comercial.
-- No se documentan sesgos, tasas de alucinacion ni cobertura idiomatica; los ejemplos estan en ingles.
-- Depende del modelo base Krea 2 Turbo, cuyas limitaciones y licencia se heredan.
-- El uso via API tiene coste por imagen y depende de un servicio externo.
+- La palabra de activacion aislada (`sintiso, a cozy bakery`) no aplica el estilo: el autor advierte de que el modelo dibuja una fachada normal y llega a escribir "sintiso" en el rotulo; es necesario mantener la frase completa con los descriptores de vista, orientacion, sombreado y fondo.
+- La orientacion solicitada no esta garantizada al 100 por ciento; a fuerza 1,0 se obtiene el angulo mas estricto pero los colores se vuelven mas apagados.
+- Una imagen genera un unico asset; no es un modelo para escenas complejas ni para composiciones con multiples objetos.
+- No se documenta soporte multilingue de prompts; los ejemplos del autor estan en ingles.
+- La licencia sint-fyi-model-license es personalizada y se publica en LICENSE.md; antes de usarlo comercialmente hay que revisar sus terminos, que no se detallan en la informacion proporcionada.
+- No hay datos de sesgos, tasas de alucinacion ni de benchmarks de calidad; no se puede comparar su rendimiento cuantitativamente con otras alternativas.
+- El adaptador depende de la disponibilidad y del comportamiento de krea/Krea-2-Turbo; los cambios en el modelo base pueden afectar al resultado.
+- Las cuantizaciones no estan documentadas, por lo que no hay garantia de funcionamiento en entornos de cuantizacion fuera de los flujos indicados (ComfyUI con Krea 2, diffusers, API gestionada).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sapiensinteticos/Krea-2-Sint-Isometric-LoRA
-- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
-- Pagina en Civitai: https://civitai.com/models/3054567
-- API y precios: https://www.sapiensinteticos.com/en/api-pricing
+- AItag Connect (demo en navegador): https://www.aitag.app/connect/krea-2-sint-isometric
+- Civitai: https://civitai.com/models/3054567
+- Pagina de precios de la API de Sapiens Sinteticos: https://www.sapiensinteticos.com/en/api-pricing
 - Endpoint x402: https://www.sapiensinteticos.com/api/x402/v1/styles/krea-2-sint-isometric
+- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
+- Licencia: https://huggingface.co/Sapiensinteticos/Krea-2-Sint-Isometric-LoRA/blob/main/LICENSE.md

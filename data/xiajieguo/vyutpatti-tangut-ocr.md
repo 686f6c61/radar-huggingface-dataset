@@ -1,100 +1,104 @@
 # XiajieGuo/vyutpatti-tangut-ocr
 
 ## Resumen
+Vyutpatti-Tangut-OCR v4.3 es una suite de OCR histórico y filológico desarrollada por XiajieGuo (proyecto Vyutpatti), diseñada específicamente para tangut (西夏文), escritura logo-silábica del siglo XII, y para materiales relacionados como manuscritos de Khara-Khoto, ediciones bilingües tangut-han y tablas interlineales académicas. El paquete combina modelos neuronales propios entrenados desde cero y exportados a ONNX INT8 para ejecución en CPU pura, con modelos opcionales de visión-lenguaje en GPU.
 
-Vyutpatti-Tangut-OCR es una suite de OCR especializada en escritura tangut (西夏文) desarrollada por XiajieGuo, construida sobre el backbone ONNX `tangut-mixocr` (`mixocr-v4.9`) de FlagRain con licencia MIT. Ataca dos cuellos de botella concretos de la digitalizacion filologica tangut: el reconocimiento de manuscritos cursivos y manuscritos de Khara-Khoto, y la extraccion estructurada de tablas academicas de traduccion interlineal del formato CASS (四行對譯法).
+El sistema cubre tres etapas: segmentación de página y tablas, reconocimiento de líneas con dos ramas (documentos históricos y monografías modernas) y verificación/reescorado de glifos con modelos de lenguaje n-grama y transformer enmascarado. La relevancia actual reside en que cubre una tarea sin alternativas comerciales o abiertas comparables: la digitalización de corpus tangut de investigación con precisión reportada en benchmark propio y sin dependencia de PyTorch en la ruta principal.
 
-La suite se distribuye en dos modulos: `mixocr-v4.9-cursive-v2` (8,5 MB), un adaptador residual con doble embedding que cubre 505 caracteres Unicode tangut, y `cass-table-v1` (11,5 MB), un OCR de tablas con decodificador conjunto fonologico-lexico. El repositorio ocupa 0,1 GB y se ejecuta en CPU mediante ONNX, lo que lo hace accesible para proyectos de humanidades digitales sin GPU dedicada.
-
-Su relevancia actual radica en que mejora la linea base en +23,23 puntos de Top-1 sobre el manuscrito `Tang. 5116` no visto y en +27,16 puntos sobre manuscritos cursivos de BabelStone, manteniendo un 100,00 % de exactitud en material impreso/xilografico sin regresion.
+El despliegue principal ocupa unos 0,5 GB en el repositorio y se compone de modelos ONNX de entre 14,9 MB y 73,5 MB por componente, con una opción GPU de 7B parámetros para páginas completas.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Backbone ONNX `tangut-mixocr` (`mixocr-v4.9`) con adaptador residual lineal de doble embedding (512 dimensiones, L2-normalizado) y banco multiprototipo; clasificador de rol de fila y reconocedores auxiliares locales en el modulo de tablas |
-| Parametros totales | No disponible (pesos: `mixocr-v4.9-cursive-v2` 8,5 MB; `cass-table-v1` 11,5 MB; repo completo 0,1 GB) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Suite híbrida: segmentación de layout, SVTR-CTC para líneas, ConvNeXt + ArcFace para glifos, BiLSTM+Transformer para líneas históricas y transformer enmascarado de 6 capas para reescorado; opcional VLM de 7B en GPU |
+| Parámetros totales | No disponible en la información proporcionada (la suite CPU suma 220,5 MB en INT8; el VLM opcional tiene 7B) |
+| Parámetros activos | No es MoE; no aplica |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (exportacion ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | `txg` (tangut), `zh` (chino), `en` (ingles) |
+| Tipos de cuantización | INT8 ONNX en todos los componentes CPU |
+| Idiomas soportados | Tangut (txg), chino (zh) y inglés (en); además escrituras secundarias en la rama de monografías: IPA Gong/Sofronov, rima tangut, IAST y Leipzig |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`glyph.onnx`, `glyph_embed.onnx`) y NPZ (`cursive_adapter.npz`, `cass_table_adapter.npz`) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
+El pipeline v4.3 encadena cuatro bloques. Primero, un motor de layout con corrección de inclinación de ±6 grados, segmentación vertical (derecha a izquierda) y horizontal (arriba a abajo), supresión de reglas de marco y análisis de tablas interlineales CASS. Segundo, dos ramas de reconocimiento de líneas: `Vyutpatti-Line-Historical-V-v4.3`, de 48,7 MB en INT8 ONNX, con entrada a 96 píxeles, stride 4 y arquitectura de tres tiras BiLSTM+Transformer, orientada a bloques xilográficos y manuscritos; y `Vyutpatti-Line-v3.3`, de 19,5 MB, con SVTR-CTC unificado para siete modalidades en PDF modernos. Tercero, verificación de glifos individuales con dos modelos ConvNeXt + ArcFace: `Glyph-v4.2` (73,5 MB, 6.176 caracteres tangut y 402 IDS) y `HanGlyph-v4.3` (36,8 MB, 10.500 caracteres han tradicionales, simplificados y xilográficos), con rescate cruzado tangut-han y ensamblado morfológico de tres vistas para glifos de baja confianza. Cuarto, reescorado contextual dual con `BiLM-v4` (14,9 MB, transformer enmascarado de 6 capas, PPL 35,07, restauración de lagunas con el marcador `□`) y un modelo n-grama de chino clásico de 5-gramas de 7,15 MB.
 
-El modulo cursivo parte de `glyph.onnx` y, mediante parcheo de protobuf en Python puro, expone dos capas de embedding de 512 dimensiones L2-normalizadas (`/base/Div_output_0` y `/expert/Div_output_0`) junto con los logits de clasificacion originales, con una diferencia maxima de 0,0000. Sobre esas representaciones se entrena un adaptador residual lineal (`cursive_adapter.npz`) con un banco multiprototipo que cubre 505 caracteres Unicode tangut. Los datos de entrenamiento combinan 210 especimenes cursivos historicos de BabelStone, 2.986 especimenes manuscritos reales alineados de los manuscritos de Khara-Khoto (`Tang. 2892`, `Tang. 2546`, `Tang. 5116`; balanceados a 2.643 especimenes nucleo mas 12.672 aumentaciones de pincel) y 1.965 controles negativos impresos/degradados. La fusion se modula mediante una compuerta logistica condicionada por confianza y dominio (clasificador manuscrito frente a impreso), con valor medio de 0,9155 en cursivo no visto, 0,9942 en `Tang. 5116` no visto y 0,2950 en controles impresos, lo que evita derivas sobre xilografia.
-
-El modulo de tablas (`cass-table-v1`) usa un enfoque de geometria primero: un parser de rejilla morfologica que extrae reglas horizontales y verticales con consenso de columna entre filas, recorta pixeles de borde sin danar trazos de glifos, gestiona celdas combinadas (`colspan=2` en glosas y traducciones a ancho completo), conserva columnas separadoras vacias, detecta lagunas (`□`) y elipsis, elimina puntuacion y circulos de nota al pie adyacentes, y divide celdas dhāraṇī con multiples glifos. El adaptador incluye un clasificador de rol de fila (`TANGUT`, `RECON_IPA`, `RHYME_NUM`, `GLOSS_ZH`, `SANSKRIT_IAST`, `FREE_TRANS`, `PROSE_BLOCK`), un adaptador residual de tangut impreso con compuerta de confianza sobre 1.074 caracteres, y reconocedores locales de IPA de Gong, codigos de rima de Sofronov y etiquetas de glosa. No se documenta el numero de tokens de entrenamiento ni el uso de RLHF o DPO.
+Los datos de entrenamiento reportados incluyen 12.800 glifos tangut reales de xilografía del siglo XII para `Glyph-v4.2`, y 55.152 glifos han reales del Tripitaka MTHv2 junto a seis fuentes CJK para `HanGlyph-v4.3`. La rama histórica se calentó desde v4.2 sobre NVIDIA A100 con un 32% de entradas bilingües cortas de 1 a 5 caracteres, un 28% de manuscritos con deriva ondulante orgánica y un 0,00% de falsos positivos en bordes (0 de 200). La rama de líneas v3.3 se entrenó sobre PDF reales en siete modalidades. No se informa de RLHF ni DPO; el ajuste es supervisado y por datos sintéticos o aumentados. El modelo `DocVLM-7B-v3` emplea inyección experta de tangut y un ciclo de aprendizaje activo.
 
 ## Capacidades
-
-- Reconocimiento de caracteres tangut cursivos y manuscritos de Khara-Khoto (`Tang. 5116`, `Tang. 2892`, `Tang. 2546`), con salida Top-1, Top-5 y Top-24.
-- Reconocimiento de tangut impreso y xilografico (*kaishu*) sin regresion sobre la linea base.
-- OCR de tablas academicas interlineales CASS de cuatro y tres lineas, incluyendo texto tangut, reconstruccion IPA de Gong Hwang-cherng, codigos de rima de Sofronov, glosas chinas/Leipzig y traducciones fusionadas de frase.
-- Clasificacion automatica del rol de cada fila de tabla y deteccion de lagunas y elipsis.
-- Extraccion de tablas dhāraṇī/sanscrito de tres lineas e interpretacion de celdas con multiples glifos.
-- Exportacion a Leipzig `gloss` Markdown, LaTeX (`expex` / `gb4e`) y JSON.
-- Generacion de informe HTML interactivo de auditoria de calidad con semaforo rojo/amarillo/verde.
-- Ejecucion en CPU mediante ONNX, sin dependencia de GPU.
-- Capacidades multilingues limitadas a tangut, chino e ingles.
-- No se documentan tool calling, soporte de agentes, modo de razonamiento ni capacidades de audio o vision general.
+- Reconocimiento de texto tangut en xilografía, manuscritos a pincel y ediciones académicas bilingües.
+- Reconocimiento simultáneo de caracteres han (tradicionales, simplificados y xilográficos) con rescate cruzado entre escrituras.
+- Reconocimiento de transcripciones especializadas: IPA Gong/Sofronov, rima tangut, IAST y notación Leipzig en monografías modernas.
+- Restauración de lagunas y reescorado contextual mediante modelo de lenguaje tangut y 5-gramas de han clásico.
+- Análisis automático de tablas interlineales CASS (métodos de cuatro líneas y tablas trilingües de dharani).
+- Auto-corrección de inclinación y layout de página.
+- Exportación independiente a XeLaTeX.
+- Ciclo de aprendizaje activo para mejora iterativa del corpus.
+- Integración opcional con VLM de página completa (`DocVLM-7B-v3`) y corrector de líneas de 3B para GPU.
+- No se informa de tool calling, function calling ni modo de razonamiento explícito.
 
 ## Casos de uso
-
-- Digitalizacion de manuscritos cursivos de Khara-Khoto: el modelo reconoce especimenes de `Tang. 5116` y `Tang. 2892` con 56,72 % y 79,92 % de Top-1 respectivamente, lo que permite transcripciones asistidas y revision manual priorizando casos por confianza; los 85,73 % y 95,68 % de Top-24 son utiles para presentar candidatos al filologo.
-- Extraccion estructurada de publicaciones tangutologicas del CASS: el modulo `cass-table-v1` convierte tablas de cuatro lineas con IPA, codigos de rima, glosa y traduccion en JSON o Leipzig `gloss`, eliminando la transcripcion manual.
-- Construccion de corpus paralelos fonologico-lexicos: el decodificador conjunto de reconstruccion IPA, codigos de rima y glosas permite generar lexicos estructurados a partir de tablas impresas, con 99,96 % de exactitud en tablas limpias y 96,50 % en degradadas.
-- Publicacion de ediciones criticas en LaTeX: la exportacion directa a `expex` y `gb4e` reduce el trabajo de composicion tipografica de glosas interlineales en articulos y monografias.
-- Auditoria de calidad de transcripciones: el informe HTML rojo/amarillo/verde senala celdas dudosas para revision humana, lo que permite priorizar el esfuerzo de verificacion.
-- Reconocimiento de material dhāraṇī y sánscrito en tablas de tres lineas: el clasificador de rol de fila distingue `SANSKRIT_IAST` y divide celdas con multiples glifos como `kjwi¹njɨ²`.
-- Procesamiento por lotes sin GPU: el despliegue ONNX en CPU hace viable el procesado de colecciones completas en equipos de investigacion sin infraestructura acelerada.
-- Digitalizacion de impresos y xilografias tangut: con 100,00 % de Top-1 en el holdout impreso y una compuerta media de 0,2950 en controles impresos, el modelo no degrada el reconocimiento de material *kaishu*.
+- Digitalización de manuscritos de Khara-Khoto: el pipeline acepta escaneos con inclinación de hasta ±6 grados y separa líneas verticales u horizontales automáticamente, lo que permite procesar lotes de documentos sin preprocesado manual.
+- Edición de tablas interlineales académicas: el analizador CASS extrae pares tangut-han y transcripciones de cuatro líneas o trilingües de dharani, útil para investigadores que preparan ediciones críticas.
+- Construcción de corpus filológicos: la combinación de verificación de glifos con `Glyph-v4.2` y `HanGlyph-v4.3` reduce errores de confusión entre escrituras, algo crítico en corpus tangut donde la variante gráfica es informativa.
+- Corrección de transcripciones existentes: el `BiLM-v4` con restauración de lagunas permite reescorar salidas de OCR y rellenar caracteres perdidos en bloques dañados.
+- Despliegue en servidores sin GPU: los 220,5 MB de modelo ONNX INT8 arrancan en 0,26 s y funcionan solo con CPU, adecuado para archivos o bibliotecas que no disponen de aceleración hardware.
+- Integración en pipelines de publicación: la exportación a XeLaTeX permite pasar directamente de OCR a documento tipografiado para monografías o catálogos de colección.
+- Procesamiento de monografías modernas con notación lingüística: la rama `Line-v3.3` reconoce IPA, IAST y notación Leipzig, útil para corpus de investigación contemporáneos.
+- Búsqueda y recuperación en catálogos: la salida estructurada por línea y por tabla facilita indexar catálogos de colecciones tangut.
 
 ## Benchmarks y rendimiento
+Los resultados reportados en la model card corresponden a benchmarks y conjuntos internos o de validación del propio proyecto.
 
-| Conjunto de evaluacion (holdout sin fuga) | Muestras | Base `mixocr-v4.9` | `mixocr-v4.9-cursive-v2` | Diferencia |
-|---|---:|---:|---:|---:|
-| `Tang. 5116` no visto (Leave-Witness-Out, Top-1) | 848 | 33,49 % | 56,72 % | +23,23 pts |
-| `Tang. 5116` no visto (Top-5 / Top-24) | 848 | 52,48 % / 69,81 % | 76,53 % / 85,73 % | +24,05 / +15,92 pts |
-| `Tang. 2892` no visto (Leave-Witness-Out, Top-1) | 1.205 | 68,38 % | 79,92 % | +11,54 pts |
-| `Tang. 2892` no visto (Top-5 / Top-24) | 1.205 | 85,06 % / 92,53 % | 92,12 % / 95,68 % | +7,06 / +3,15 pts |
-| Manuscritos cursivos no vistos (BabelStone LOOCV, Top-1) | 173 | 30,64 % | 57,80 % | +27,16 pts |
-| Manuscritos cursivos no vistos (Top-5 / Top-24) | 173 | 47,40 % / 65,90 % | 78,03 % / 85,55 % | +30,63 / +19,65 pts |
-| Holdout impreso/xilografico (Top-1) | 982 | 100,00 % | 100,00 % | 0,00 pts |
+| Benchmark / conjunto | Métrica | Resultado |
+|---|---|---|
+| `HanGlyph-v4.3` sobre 2.500 glifos han reales MTHv2 (held-out) | Top-1 / Top-5 / Top-16 | 98,64% / 99,44% / 99,56% |
+| `FlagRain/TangutOCR-Bench`, cascada de 3 etapas, tangut vertical | Macro / Micro | 86,98% / 87,22% |
+| `FlagRain/TangutOCR-Bench`, han | Micro | 68,41% |
+| `FlagRain/TangutOCR-Bench`, global | CER / coincidencia exacta de línea | 15,71% / 38,19% |
+| `luo_preface` | Precisión / CER | 93,95% / 6,45% |
+| `jinglu` | Precisión / CER | 93,36% / 6,94% |
+| `luo_glossary` | Tangut / Han / exacta | 87,62% / 72,09% / 63,75% |
+| `zzz_wb` | Tangut / Han / exacta | 88,24% / 58,97% / 56,25% |
+| `zzz_typeset` | Tangut / Han | 100,0% / 69,67% |
+| `suijin741` (manuscrito) | Precisión | 70,60% (+53,53 puntos frente a v3.3) |
+| `BiLM-v4` | Perplejidad | 35,07 |
 
-Para el modulo de tablas la model card indica 99,96 % en tablas limpias y 96,50 % en tablas degradadas, sin detallar la metrica exacta ni la composicion del conjunto.
+Las mejoras declaradas frente a v3.3 son de +44,59 puntos en macro tangut vertical, +28,57 puntos en han micro y una reducción de CER de 40,37 puntos. No se publican comparaciones con modelos externos.
 
 ## Requisitos de hardware
-
-- Inferencia en CPU viable: toda la suite se distribuye como modelos ONNX (`glyph.onnx`, `glyph_embed.onnx`) y adaptadores NPZ de 8,5 MB y 11,5 MB, sin necesidad declarada de GPU.
-- VRAM estimada: no aplica en despliegue CPU; en GPU, el footprint de pesos (inferior a 30 MB sumando ambos modulos) es despreciable y cabe en cualquier GPU consumer.
-- GPU recomendadas: no se documentan requisitos ni recomendaciones de GPU.
-- Cabe en GPU consumer: si, cualquier GPU consumer puede alojar los pesos, aunque no se especifican ganancias de latencia.
-- Opciones de despliegue: runtime ONNX (`onnxruntime`) en CPU; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a este pipeline de image-to-text basado en ONNX).
-- Latencia y throughput: no disponibles.
+- Ruta principal CPU: 220,5 MB de modelos ONNX INT8; carga en frío de 0,26 s; no requiere PyTorch.
+- Memoria RAM: no se especifica cifra concreta; el tamaño de pesos (0,5 GB de repositorio, 220,5 MB de pesos activos) permite ejecución en equipos de escritorio convencionales.
+- GPU opcional para `DocVLM-7B-v3`: se entrenó en NVIDIA A100; no se detalla la VRAM mínima de inferencia. Un modelo de 7B en cuantización de 16 bits requiere aproximadamente 14-16 GB de VRAM como referencia general, aunque no está confirmado por el autor.
+- GPU opcional para el corrector de líneas de 3B: no se especifica VRAM.
+- Cabe en GPU de consumo en el caso de los modelos ONNX, que corren en CPU; el VLM opcional probablemente requiere GPU de gama alta o cuantización, dato no disponible.
+- Opciones de despliegue: runtime ONNX en Python 3.10+ para la ruta CPU; despliegue con GPU para los modelos VLM, sin framework especificado en la información disponible.
+- Latencia y throughput: no disponibles, salvo el tiempo de carga en frío de 0,26 s para la suite CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros / tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Vyutpatti-Tangut-OCR (`mixocr-v4.9-cursive-v2` + `cass-table-v1`) | 8,5 MB + 11,5 MB (ONNX) | No disponible | Top-1 56,72 % en `Tang. 5116`; 100,00 % en impreso | MIT | Hugging Face |
-| `tangut-mixocr` (`mixocr-v4.9`, FlagRain) | No disponible | No disponible | Top-1 33,49 % en `Tang. 5116`; 100,00 % en impreso | MIT | Backbone de referencia |
-| OCR generalista (p. ej. Tesseract, PaddleOCR) | No disponible | No aplica | No disponible para tangut cursivo en la informacion proporcionada | Variable | No aplicable a la tarea |
+| Modelo | Enfoque | Escrituras | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Vyutpatti-Tangut-OCR v4.3 | OCR especializado en tangut y han histórico, pipeline de 3 etapas en CPU | Tangut, han, IPA, IAST, rima, Leipzig | MIT | Hugging Face, ONNX |
+| PaddleOCR / Tesseract | OCR genérico de texto moderno | Múltiples escrituras modernas; tangut no soportado | Apache 2.0 / Apache 2.0 | Amplia |
+| DocVLM genéricos (7B) | VLM de documentos sin especialización tangut | Chino e inglés mayoritarios | Variable | Hugging Face |
+| Vyutpatti-Tangut-DocVLM-7B-v3 | Componente opcional del mismo autor para páginas completas | Tangut y han | No disponble en la información proporcionada | Hugging Face |
 
-No se dispone de otros modelos comparables especializados en tangut cursivo o en tablas CASS en la informacion proporcionada.
+No se conocen modelos abiertos directamente comparables para OCR de tangut; la comparación con OCR genéricos no es equitativa porque estos no cubren la escritura. Los datos de rendimiento de alternativas no están disponibles en la información propuesta.
 
 ## Limitaciones y advertencias
-
-- El Top-1 en manuscritos cursivos desconocidos sigue siendo bajo (56,72 % en `Tang. 5116`, 57,80 % en BabelStone); en produccion filologica es imprescindible revision humana o uso de los candidatos Top-5/Top-24.
-- El clasificador de dominio y la compuerta de fusion pueden relegar material manuscrito que morfologicamente parezca impreso, o viceversa; no se documentan curvas de calibracion detalladas.
-- La cobertura de caracteres es acotada: 505 caracteres en el adaptador cursivo y 1.074 en el adaptador de tablas impresas; caracteres fuera de ese conjunto recaen en la linea base sin mejora.
-- No se documentan sesgos de genero, culturales o de otra indole; al ser un modelo de OCR y no generativo, el riesgo de alucinacion se materializa en sustituciones erroneas de glifos, especialmente en regiones degradadas o con tinta deficiente.
-- El modulo de tablas depende del formato de rejilla de Word del CASS; tablas sin bordes, con maquetacion irregular o procedentes de otros estilos editoriales pueden fallar en el parser de rejilla.
-- La licencia MIT permite uso comercial sin restricciones adicionales declaradas, pero la model card no especifica condiciones particulares sobre los datos de entrenamiento de terceros (BabelStone, Khara-Khoto).
-- El pipeline se etiqueta como `image-to-text`; no es un modelo conversacional y no debe usarse como tal.
-- No hay informacion sobre idiomas distintos de tangut, chino e ingles.
+- El benchmark de referencia (`FlagRain/TangutOCR-Bench`) parece ser interno o del propio ecosistema del autor; no se dispone de validación independiente.
+- El CER de 15,71% y la coincidencia exacta de línea del 38,19% indican que la transcripción automática requiere revisión humana en producción, especialmente en han (68,41% micro).
+- El conjunto de evaluación es pequeño y filológico; los resultados pueden no generalizar a otros estilos caligráficos, soportes o épocas.
+- La ruta CPU está limitada a 220,5 MB de pesos, por lo que la precisión está acotada por la cuantización INT8 y por modelos de tamaño reducido.
+- El idioma tangut es una escritura muerta sin hablantes nativos; los sesgos lingüísticos del modelo dependen de los corpus históricos empleados (Tripitaka, Khara-Khoto), lo que puede introducir sesgo temático hacia textos budistas y administrativos.
+- Riesgo de confusión cruzada tangut-han en glifos de baja confianza, mitigado con rescate cruzado, pero no eliminado.
+- La licencia MIT permite uso comercial, pero el conjunto de datos de entrenamiento puede tener condiciones propias del repositorio original (no detalladas).
+- El VLM opcional de 7B y el corrector de 3B no tienen licencia explicitada en la información disponible.
+- La documentación está mayoritariamente en chino tradicional e inglés; la comunidad hispanohablante encontrará menos recursos de soporte.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/XiajieGuo/vyutpatti-tangut-ocr
+- Repositorio principal: https://huggingface.co/XiajieGuo/vyutpatti-tangut-ocr
+- Modelo VLM de página completa: https://huggingface.co/XiajieGuo/vyutpatti-tangut-docvlm-7b-v3
+- Corrector de líneas VLM 3B: https://huggingface.co/XiajieGuo/vyutpatti-tangut-vlm-ocr-3b
+- Benchmark de referencia: `FlagRain/TangutOCR-Bench` (mencionado en la model card; no se proporciona URL directa)

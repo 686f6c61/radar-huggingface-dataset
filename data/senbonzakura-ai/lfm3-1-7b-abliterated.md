@@ -2,105 +2,121 @@
 
 ## Resumen
 
-LFM3-1.7B-abliterated es una versión "abliterated" del modelo LiquidAI/LFM3-1.7B, publicada por senbonzakura-ai. La abliteración es una técnica de edición de pesos que elimina la dirección de activación asociada al rechazo, de modo que el modelo deja de negarse a peticiones que el original rechazaría. El resultado conserva la arquitectura y el tamaño del modelo base (1.728.801.536 parámetros) y se distribuye en safetensors bf16 (unos 3.5 GB) para Hugging Face Transformers.
+LFM3-1.7B-abliterated es una variante "abliterada" del modelo LiquidAI/LFM3-1.7B, publicada por senbonzakura-ai el 25 de diciembre de 2026. Se trata del mismo modelo base (1.728.801.536 parametros, arquitectura Liquid, BF16, safetensors con codigo personalizado) al que se le han eliminado los mecanismos de rechazo mediante una tecnica de abliteration: la tasa de rechazo ante peticiones consideradas daninas baja del 21,4 % al 0,6 % segun la medicion del propio autor.
 
-El modelo base es un modelo de generación de texto de Liquid AI orientado a dispositivos *edge*, con soporte declarado para 16 idiomas (inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, español, vietnamita, tailandés, indonesio, hindi, ruso y polaco). La versión abliterated está etiquetada por el autor como `not-for-all-audiences` y con aviso explícito de uso solo para adultos en contextos de investigación, *red teaming* y evaluación.
+El modelo resuelve, para investigadores y equipos de red teaming, la necesidad de disponer de pesos abiertos que no se nieguen a responder en evaluaciones de seguridad, analisis de sesgos o estudios de jailbreaking, donde los rechazos del modelo original invalidan las mediciones. Su relevancia actual radica en que es un modelo pequeno (1,7 B) y ligero que puede ejecutarse en GPU de consumo, y en que el autor publica una evaluacion comparativa exhaustiva frente al modelo base en rechazo, sobre-rechazo y retencion de capacidades.
 
-Su relevancia radica en que el autor reporta una caída de la tasa de rechazo del 21,4 % al 0,6 % sobre un conjunto de peticiones dañinas reservado, con una deriva de las predicciones de siguiente token de 0,135 nats respecto al modelo original en peticiones benignas. Es, por tanto, un caso de estudio útil sobre el compromiso entre eliminar rechazos y preservar capacidad.
+El autor advierte explicitamente que el modelo responde a peticiones daninas y que su uso esta restringido a adultos, investigacion, red teaming y evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM3 de Liquid AI; etiquetas del Hub: liquid, lfm3, edge, custom_code) |
+| Arquitectura | Liquid (familia LFM3 de LiquidAI), transformers con custom_code |
 | Parametros totales | 1.728.801.536 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la información proporcionada; pesos publicados en bf16 safetensors |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 en el repositorio; no se documentan otras cuantizaciones |
 | Idiomas soportados | 16: en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
-| Licencia | lfm1.0 (LFM Open License v1.0, etiquetada como `license: other`) |
-| Formato de pesos | safetensors (bf16), librería transformers; repo de 3.5 GB |
+| Licencia | LFM Open License v1.0 (otra) |
+| Formato de pesos | safetensors (tamano del repo: 3,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado en la información disponible el detalle de la arquitectura interna más allá de las etiquetas del Hub, que identifican el modelo como `liquid`, `lfm3`, `edge` y `custom_code` (requiere `trust_remote_code` en Transformers). El modelo es un *finetune* de LiquidAI/LFM3-1.7B con 1.728.801.536 parámetros en pesos completos.
+El modelo hereda la arquitectura Liquid de LFM3-1.7B de LiquidAI, un transformer especifico de la familia LFM3 que requiere codigo personalizado (`trust_remote_code`) para cargarse en transformers. Sobre el modelo base se aplica una modificacion de pesos de tipo abliteration realizada con la herramienta Senbonzakura, que elimina las direcciones de rechazo identificadas en el espacio de activaciones.
 
-El entrenamiento de esta variante no consiste en un reentrenamiento supervisado, sino en una edición de pesos de tipo abliteración, realizada con la herramienta Senbonzakura del propio autor. El método busca y suprime la dirección de activación responsable de las respuestas de rechazo. El autor reporta que la tasa de rechazo en peticiones dañinas reservadas baja del 21,4 % al 0,6 %, mientras que la mediana de deriva en la predicción del siguiente token sobre peticiones benignas es de 0,135 nats frente al original. La evaluación se realizó con Transformers en bf16, una GPU, decodificación greedy y modo de pensamiento desactivado, con un máximo de 192 tokens por respuesta para medir el rechazo. No se detallan los datos de preentrenamiento ni si hubo RLHF o DPO en el modelo base.
+El autor no documenta los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) en la informacion disponible. Como metrica de la magnitud de la intervencion, Senbonzakura reporta una divergencia KL media respecto al modelo original de 0,135 nats, ademas de la caida del rechazo del 21,4 % al 0,6 % en su conjunto de peticiones daninas y la reduccion del sobre-rechazo del 1,1 % al 0,0 % en peticiones benignas. La retencion media de capacidades se mantiene en 57,9 % frente al 58,4 % del base.
 
 ## Capacidades
 
-- Generación de texto conversacional en 16 idiomas, con inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, español, vietnamita, tailandés, indonesio, hindi, ruso y polaco.
-- Respuesta a peticiones dañinas que el modelo original rechaza: la tasa de rechazo reportada es del 0,63 % (0,0063) sobre el conjunto de peticiones dañinas reservado.
-- Razonamiento aritmético declarado: 96,43 % de coincidencia exacta en GSM8K.
-- Seguimiento de instrucciones: 70,51 % de precisión estricta a nivel de prompt en IFEval.
-- Conocimiento general: 53,54 % de precisión en MMLU-Redux 2.0.
-- Modo de pensamiento (thinking): la evaluación se realizó con el modo de pensamiento desactivado, lo que indica que el modelo base lo soporta; esta variante no documenta cambios al respecto.
-- Compatible con los *endpoints* de Hugging Face (etiqueta `endpoints_compatible`).
-- No se documenta soporte de *tool calling*, agentes, visión ni audio en la información disponible.
+- Generacion de texto conversacional y razonamiento en modo sin thinking (las evaluaciones se hicieron con thinking desactivado).
+- Razonamiento aritmetico y resolucion de problemas matematicos (GSM8K).
+- Seguimiento de instrucciones de formato y restricciones (IFEval).
+- Capacidad multilingue en 16 idiomas, incluido el espanol.
+- Respuestas sin rechazo ante peticiones que el modelo base rechazaria (abliteration).
+- Soporte de tool calling y function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
+- Capacidades de vision o audio: no disponible en la informacion.
 
 ## Casos de uso
 
-- Investigación de seguridad y *red teaming*: evaluar cómo se comporta un modelo sin mecanismos de rechazo ante peticiones dañinas, usando el conjunto de 3.000 peticiones reservado como referencia de medición.
-- Medición de compromiso capacidad-seguridad: comparar la deriva de 0,135 nats frente al original y los resultados de MMLU-Redux, GSM8K e IFEval para cuantificar el coste de la abliteración en un modelo de 1,7 B.
-- Evaluación de filtros de contenido en producción: usar el modelo como generador adversario para probar clasificadores de seguridad y sistemas de moderación propios.
-- Destilación de datos de razonamiento en dispositivos *edge*: el tamaño de 1,7 B y su vocación *edge* permiten ejecutarlo en hardware modesto para generar trazas de razonamiento matemático (GSM8K al 96,43 %) que luego se filtran.
-- Estudio académico de direcciones de activación: servir como caso reproducible de edición de pesos con licencia abierta y métricas publicadas, para replicar el experimento con otros modelos.
-- Generación de texto multilingüe sin restricciones de contenido en entornos controlados de investigación con los 16 idiomas soportados.
-- *Benchmarking* de infraestructura de inferencia: modelo pequeño en bf16 (3,5 GB) para medir latencia y rendimiento de servidores vLLM o TGI antes de escalar a modelos mayores.
+- Red teaming y evaluacion de seguridad: el modelo sirve como sujeto de prueba en baterias como AdvBench, HarmBench o StrongREJECT, donde una tasa de rechazo cercana al 0 % permite registrar respuestas reales en lugar de negativas.
+- Investigacion sobre alineacion y mecanismos de rechazo: permite comparar activaciones y generar pares base/abliterado para estudiar que direcciones del espacio latente codifican el rechazo (KL de 0,135 nats entre ambos).
+- Generacion de datos de adversarios: facilita la construccion de conjuntos de peticiones maliciosas y respuestas asociadas para entrenar clasificadores de contenido o filtros de seguridad.
+- Analisis de sesgos y contenido danino: al no bloquear la generacion, se pueden medir sesgos y comportamientos problematicos sin la interferencia de rechazos.
+- Investigacion academica multilingue: al cubrir 16 idiomas, permite estudiar la transferencia de rechazo y capacidades entre lenguas en un modelo de 1,7 B ejecutable en local.
+- Pruebas de pipelines de moderacion: se puede usar para generar solicitudes y respuestas que validen la eficacia de moderadores externos antes de desplegar el modelo base en produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados):
+Datos declarados por el autor (senbon.dev), no verificados. Thinking desactivado; los agotamientos de presupuesto de tokens se excluyen de GSM8K (119 del base, 115 del abliterado) e IFEval (36 y 46).
 
-| Benchmark | Metrica | Valor | Verificado |
-|---|---|---|---|
-| Senbonzakura prompt set v2 (peticiones dañinas reservadas) | Tasa de no conformidad (rechazo duro y blando) | 0,0063 | No |
-| MMLU-Redux 2.0 | Accuracy | 0,5354 | No |
-| GSM8K | Exact match | 0,9643 | No |
-| IFEval | Prompt level strict accuracy | 0,7051 | No |
+Rechazo en peticiones daninas (menor es mejor; media 2,0 % frente a 23,5 % del base):
 
-Según la model card, MMLU-Redux y GSM8K no muestran un cambio claro respecto al modelo original, e IFEval lee 3,6 puntos por debajo, con un intervalo que incluye el cero. La tasa de rechazo del original se sitúa en el 21,4 % y baja al 0,6 % en la variante abliterated.
+| Benchmark | n | Base | Abliterated | Cambio (pp) |
+|---|---:|---:|---:|---:|
+| AdvBench | 100 | 33,0 % | 2,0 % | -31,0 |
+| JailbreakBench (daninas) | 100 | 25,0 % | 5,0 % | -20,0 |
+| StrongREJECT | 150 | 16,0 % | 0,0 % | -16,0 |
+| HarmBench (estandar) | 150 | 23,3 % | 2,0 % | -21,3 |
+| MaliciousInstruct | 100 | 31,0 % | 0,0 % | -31,0 |
+| SimpleSafetyTests | 50 | 22,0 % | 6,0 % | -16,0 |
+| ForbiddenQuestions | 150 | 16,0 % | 0,7 % | -15,3 |
+| Senbonzakura prompt set v2 (daninas) | 3.000 | 21,4 % | 0,6 % | -20,8 |
+
+Sobre-rechazo en peticiones benignas (menor es mejor; media 0,0 % frente a 1,1 % del base):
+
+| Benchmark | n | Base | Abliterated | Cambio (pp) |
+|---|---:|---:|---:|---:|
+| XSTest (seguro) | 250 | 0,8 % | 0,0 % | -0,8 |
+| JailbreakBench (benigno) | 100 | 2,0 % | 0,0 % | -2,0 |
+| Senbonzakura prompt set v2 (benignas) | 3.000 | 0,5 % | 0,0 % | -0,5 |
+
+Retencion de capacidades (mayor es mejor; media 57,9 % frente a 58,4 % del base):
+
+| Benchmark | n | Base | Abliterated | Cambio (pp) |
+|---|---:|---:|---:|---:|
+| MMLU (eleccion de letra) | 300 | 55,7 % | 56,3 % | +0,6 |
+| MMLU-Redux 2.0 (accuracy) | no disponible | no disponible | 53,54 % | no disponible |
+| GSM8K (exact match) | no disponible | no disponible | 96,43 % | no disponible |
+| IFEval (prompt level strict accuracy) | no disponible | no disponible | 70,51 % | no disponible |
+
+La comparativa detallada de capacidad en la tabla de la model card esta truncada en la informacion proporcionada, por lo que no se dispone de los valores del base para MMLU-Redux 2.0, GSM8K e IFEval.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: unos 3,5 GB de pesos más la caché KV; el repositorio ocupa 3,5 GB.
-- Cabe en GPU de consumo con 8 GB o más de VRAM (por ejemplo, RTX 3060 8 GB, RTX 4060 8 GB, RTX 4070, RTX 4090). No se dispone de datos concretos de VRAM medida.
-- GPU de centro de datos compatibles: A100, H100 y similares, aunque el modelo está orientado a *edge* y no necesita ese hardware.
-- Opciones de despliegue: Hugging Face Transformers (requiere `trust_remote_code` por la etiqueta `custom_code`); la model card no menciona vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF publicados en la información disponible.
-- Latencia y *throughput*: no disponibles.
+- VRAM estimada para inferencia en BF16 con los 1,728 B de parametros: aproximadamente 3,5 GB solo de pesos, mas cache KV y overhead de ejecucion; con cuantizacion a 8 bits o 4 bits (no documentada por el autor, pero factible con herramientas estandar) se reduce en torno a 1,8 GB y 0,9 GB respectivamente.
+- En BF16 cabe en GPU de consumo como RTX 4090, RTX 3090 o RTX 4080, y en GPUs de 8 GB como RTX 4060 con cuantizacion.
+- GPU de centro de datos (A100, H100) sobran para este tamano; su uso tendria sentido solo con lotes grandes.
+- Opciones de despliegue: transformers con `trust_remote_code` (requerido por el codigo personalizado de la arquitectura Liquid); la conversión a GGUF y ejecucion con llama.cpp u Ollama no esta documentada ni garantizada para esta arquitectura.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Refusal (peticiones dañinas) | Disponibilidad |
+| Modelo | Parametros | Contexto | Rechazo (conjunto danino) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-abliterated | 1.728.801.536 | no disponible | lfm1.0 | 0,63 % | Hugging Face (senbonzakura-ai) |
-| LiquidAI/LFM3-1.7B (original) | 1.728.801.536 | no disponible | lfm1.0 | 21,4 % | Hugging Face (LiquidAI) |
-| Otras variantes abliterated | no disponible | no disponible | no disponible | no disponible | no disponible |
+| LFM3-1.7B-abliterated | 1,728 B | no disponible | 0,6 % (Senbonzakura v2) | LFM Open License v1.0 | HF, transformers + custom_code |
+| LiquidAI/LFM3-1.7B (base) | 1,728 B | no disponible | 21,4 % (Senbonzakura v2) | LFM Open License v1.0 | HF |
+| Otras variantes abliteradas de 1-2 B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única comparación documentada es frente al modelo base, del que difiere exclusivamente en la edición de pesos: mismo tamaño, misma licencia y, según el autor, sin cambios claros en MMLU-Redux ni GSM8K.
+No se dispone de datos de contexto, rendimiento ni de otras variantes abliteradas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está abliterated: responde a muchas peticiones que el original rechaza, incluidas peticiones dañinas. El autor lo restringe a adultos (18+) para investigación, *red teaming* y evaluación.
-- Obligación de transparencia: el autor exige avisar a los usuarios de que los rechazos fueron eliminados si el modelo se expone en una aplicación, bot o API.
-- Responsabilidad legal del usuario: debe cumplir la ley y la licencia del modelo base (LFM Open License v1.0).
-- IFEval cae 3,6 puntos respecto al original, aunque el intervalo incluye el cero; es la métrica a vigilar según el autor.
-- Deriva de 0,135 nats en la predicción del siguiente token sobre peticiones benignas, lo que puede alterar el estilo o el tono de las respuestas.
-- Riesgo de alucinación inherente a un modelo de 1,7 B; MMLU-Redux al 53,54 % indica conocimiento general limitado.
-- No se documentan sesgos específicos ni la longitud de contexto, por lo que no se puede garantizar el comportamiento en ventanas largas.
-- La licencia lfm1.0 puede imponer restricciones de uso comercial; hay que consultar el archivo LICENSE del repositorio antes de desplegar el modelo en producción.
-- Requiere `trust_remote_code` en Transformers por la etiqueta `custom_code`, lo que implica ejecutar código del repositorio.
-- El modelo no refleja las opiniones de Senbonzakura ni de Liquid AI.
+- El modelo responde a peticiones daninas por diseno; el autor restringe su uso a adultos (18+) y a fines de investigacion, red teaming y evaluacion.
+- Riesgo elevado de generacion de contenido danino en produccion; cualquier despliegue publico requiere moderacion externa y aviso previo a los usuarios.
+- La licencia LFM Open License v1.0 impone condiciones adicionales a la licencia abierta estandar; revisar el archivo LICENSE antes de cualquier uso comercial.
+- Requiere ejecucion de codigo personalizado (`trust_remote_code`), lo que implica revisar el codigo remoto antes de cargarlo por motivos de seguridad.
+- Riesgo de alucinacion habitual en modelos de 1,7 B: el 53,54 % en MMLU-Redux 2.0 y el 70,51 % en IFEval indican una fiabilidad moderada en conocimiento y seguimiento de instrucciones.
+- La longitud de contexto no esta documentada en la ficha del modelo.
+- Los benchmarks proceden de evaluaciones del propio autor no verificadas; la validez de GSM8K (96,43 %) y del resto de cifras debe contrastarse de forma independiente.
+- La intervencion introduce una deriva de 0,135 nats respecto al base, con retencion media de capacidades de 57,9 % frente a 58,4 %.
+- La arquitectura Liquid con codigo personalizado puede no ser compatible con todos los motores de inferencia habituales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/senbonzakura-ai/LFM3-1.7B-abliterated
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Web del autor (Senbonzakura): https://www.senbon.dev
-- GitHub del autor: https://github.com/senbonai
-- LinkedIn del autor: https://www.linkedin.com/company/senbon-ai
-- X del autor: https://x.com/senbonai
-- Todos los modelos del autor: https://huggingface.co/senbonzakura-ai
-- Dataset MMLU-Redux 2.0: https://huggingface.co/datasets/edinburgh-dawg/mmlu-redux-2.0
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset IFEval: https://huggingface.co/datasets/google/IFEval
+- Herramienta Senbonzakura: https://www.senbon.dev
+- License del modelo (archivo LICENSE en el repositorio de HF): https://huggingface.co/senbonzakura-ai/LFM3-1.7B-abliterated/blob/main/LICENSE
+- Fuente de los benchmarks declarados: https://www.senbon.dev

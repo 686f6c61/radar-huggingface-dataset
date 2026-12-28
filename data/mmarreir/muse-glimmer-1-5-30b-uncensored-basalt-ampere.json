@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "mmarreir/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M-Basalt-Ampere",
+  "renamed_at": "2026-12-28T11:29:55.891Z",
   "benchmarks": [],
   "sources": []
 }

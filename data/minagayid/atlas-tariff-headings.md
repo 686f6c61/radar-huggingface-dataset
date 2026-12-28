@@ -2,99 +2,97 @@
 
 ## Resumen
 
-`atlas-tariff-headings` es un clasificador de texto multilingue desarrollado por el usuario de Hugging Face minagayid. Su funcion es mapear una descripcion de producto a una partida arancelaria de cuatro digitos (HS4) del sistema armonizado de aduanas. Se trata de un fine-tuning de `distilbert-base-multilingual-cased` orientado a un dominio muy especifico: la clasificacion aduanera en descripciones procedentes de los aranceles de Estados Unidos y Egipto.
+atlas-tariff-headings es un clasificador de texto multilingue basado en distilbert-base-multilingual-cased, desarrollado por el usuario de Hugging Face minagayid. Su tarea es mapear una descripcion de producto a una partida arancelaria de cuatro digitos (HS4), entrenado con pares descripcion-partida extraidos de dos aranceles nacionales: Estados Unidos (10.137 filas, 678 partidas) y Egipto (7.402 filas, 631 partidas), con un total de 17.539 filas sobre 771 partidas distintas.
 
-El modelo se entrena con 17.539 pares de descripcion y partida extraidos de dos calendarios arancelarios nacionales (10.137 filas y 678 partidas de EE. UU.; 7.402 filas y 631 partidas de Egipto), cubriendo 771 partidas distintas. El autor lo presenta explicitamente como un artefacto de linea base para comparar contra el clasificador de listas de palabras y naive-Bayes que su sitio pone en produccion, no como sustituto de este.
-
-Es relevante por su caracter de experimento reproducible en un nicho poco cubierto (clasificacion arancelaria multilingue arabe-ingles) y porque el autor publica los scripts de construccion del dataset y de entrenamiento, ademas de advertir con claridad sobre las limitaciones de su evaluacion. Con 135,9 millones de parametros y un repositorio de 0,5 GB, es un modelo pequeno, entrenable en minutos en una GPU gratuita de Kaggle.
+El modelo se publica explicitamente como artefacto de investigacion para comparar frente al clasificador basado en listas de palabras y naive-Bayes que el sitio del autor sirve en produccion. Segun la propia model card, no es el modelo en produccion y rinde peor que este en la tarea objetivo. Con 135.917.571 parametros en el checkpoint y un tamano de repositorio de 0,5 GB, el modelo tiene una relevancia limitada como referencia metodologica mas que como herramienta lista para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo DistilBERT (fine-tuning de `distilbert-base-multilingual-cased`) |
+| Arquitectura | DistilBERT (transformer encoder, base distilbert-base-multilingual-cased) |
 | Parametros totales | 135.917.571 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 64 tokens (longitud maxima de secuencia usada en entrenamiento) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors, sin versiones GGUF/ONNX publicadas) |
-| Idiomas soportados | Arabe e ingles (segun etiquetas de la model card; el campo de idiomas del Hub figura como no disponible) |
-| Licencia | Apache 2.0 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (entrenamiento con max sequence length de 64 tokens) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | arabe e ingles (segun tags del autor); la model card no detalla cobertura |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
-| Tarea | Clasificacion de texto (text-classification) |
-| Numero de etiquetas | 771 partidas HS4 (indice en `labels.json`) |
-| Tamano del repositorio | 0,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `distilbert-base-multilingual-cased`, un encoder transformer destilado con atencion bidireccional, y se adapta como cabecera de clasificacion sobre 771 clases correspondientes a partidas arancelarias de cuatro digitos. El entrenamiento se realizo durante 3 epocas con una tasa de aprendizaje de 3e-5 y una longitud maxima de secuencia de 64 tokens, lo que limita la entrada a descripciones cortas.
+El modelo parte de distilbert-base-multilingual-cased, un transformer encoder destilado de BERT multilingue, al que se anade una cabeza de clasificacion sobre 771 clases correspondientes a las partidas arancelarias del corpus. El entrenamiento se realizo durante 3 epocas con una tasa de aprendizaje de 3e-5 y una longitud maxima de secuencia de 64 tokens, en una GPU gratuita de Kaggle con 3,5 minutos de entrenamiento y 4,5 minutos para toda la ejecucion, incluyendo la construccion de los pares desde los aranceles del repositorio.
 
-Los datos proceden de los calendarios arancelarios publicados de Estados Unidos (10.137 filas, 678 partidas) y Egipto (7.402 filas, 631 partidas), sumando 17.539 filas sobre 771 partidas. El particionado de evaluacion es un 20% aleatorio del mismo corpus (3.508 filas, semilla 7). El autor indica que el entrenamiento completo llevo 3,5 minutos en una GPU gratuita de Kaggle y 4,5 minutos el proceso total incluyendo la construccion de pares desde los calendarios del repositorio; los scripts estan en `tools/tariff-train/build_dataset.py` y `tools/tariff-train/train_kaggle.py`. No se menciona el uso de RLHF, DPO ni tecnicas de ajuste por preferencias.
+Los datos provienen de las descripciones y partidas publicadas en dos aranceles nacionales: Estados Unidos (10.137 filas, 678 partidas) y Egipto (7.402 filas, 631 partidas), sumando 17.539 filas sobre 771 partidas. El split de evaluacion es un 20 % retenido (3.508 filas) tomado con semilla 7 y dividido por jurisdiccion despues. No se menciona uso de RLHF, DPO ni tecnicas de alineacion; se trata de un ajuste supervisado de clasificacion.
 
 ## Capacidades
 
-- Clasificacion de descripciones de producto en una de 771 partidas arancelarias HS4.
-- Procesamiento de texto en ingles y en arabe gracias al modelo base multilingue.
-- Salida de probabilidades sobre las 771 clases, utilizable para top-1 y top-5.
-- Entradas cortas (hasta 64 tokens), adecuadas para titulos y descripciones breves de catalogo.
-- No soporta generacion de texto, tool calling ni razonamiento multi-paso: es exclusivamente un clasificador.
-- No devuelve tipos impositivos ni una clasificacion legal; solo nombra una partida.
+- Clasificacion de texto en una de 771 partidas arancelarias HS4 (indice de salida = posicion en labels.json).
+- Procesamiento de descripciones en ingles y arabe, aunque el rendimiento en arabe es muy bajo.
+- Salida top-1 y top-5 sobre la lista de partidas.
+- No tiene capacidades generativas: no genera texto, codigo ni razonamiento.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Linea base de investigacion en clasificacion arancelaria: sirve para medir cuanto mejora un clasificador de listas de palabras o naive-Bayes frente a un encoder neuronal en el mismo corpus, tal como plantea el autor.
-- Prototipado de asistentes de despacho aduanero: dado un titulo de producto en ingles o arabe, devuelve las 5 partidas candidatas para que un operador humano valide.
-- Normalizacion de catalogos de comercio internacional: mapear descripciones heterogeneas de proveedores a codigos HS4 para analitica de comercio exterior, aceptando la tasa de acierto baja y usando el top-5.
-- Filtrado previo en pipelines de documentacion aduanera: reducir el espacio de 771 partidas a un subconjunto de candidatas antes de aplicar reglas expertas o revision humana.
-- Experimentos de clasificacion multilingue de bajo coste: con 135,9 M de parametros y entrenamiento en minutos, sirve para validar rapidamente hipotesis de etiquetado arabe-ingles en entornos sin GPU dedicada.
-- Evaluacion de transferencia de dominio: el propio autor menciona un benchmark del repositorio para medir el rendimiento sobre titulos reales de proveedores frente a la redaccion de los calendarios arancelarios.
-- Docencia y reproduccion: los scripts de construccion de pares y de entrenamiento permiten reproducir el pipeline completo en una GPU gratuita de Kaggle.
+- Clasificacion preliminar de descripciones de producto en aranceles estadounidenses: el modelo puede asignar una partida HS4 a descripciones con la redaccion propia de los aranceles, aunque con un top-1 del 48,79 % queda por debajo del clasificador basado en listas de palabras (84,70 %).
+- Investigacion comparativa de clasificadores arancelarios: sirve como referencia reproducible para medir frente a enfoques basados en listas de palabras o naive-Bayes sobre el mismo corpus.
+- Procesamiento de descripciones en arabe donde no existe alternativa: el clasificador desplegado del autor no puede leer arabe, por lo que este modelo, pese a su top-1 del 14,37 %, cubre un hueco que el otro no cubre.
+- Generacion de etiquetas candidatas top-5 para revision humana: con un top-5 del 67,41 % en descripciones estadounidenses, puede proponer cinco partidas para que un especialista aduanero elija.
+- Prototipado rapido en entornos con recursos limitados: el modelo cabe en una GPU de consumo y se entrena en minutos en una GPU gratuita de Kaggle, lo que permite iterar sobre nuevos aranceles.
+- Analisis de cobertura de partidas arancelarias: al mapear descripciones a las 771 partidas del corpus, puede ayudar a detectar partidas poco representadas o descripciones mal etiquetadas en los aranceles fuente.
+- Filtrado previo en pipelines documentales: como primera etapa para descartar partidas improbables antes de un sistema de clasificacion mas costoso, siempre que se acepte su tasa de error.
 
 ## Benchmarks y rendimiento
 
-| Metrica | `atlas-tariff-headings` | Clasificador en produccion del sitio (listas de palabras / naive-Bayes) |
-|---|---|---|
-| Top-1 a nivel de partida | 0,3150 | 0,855 |
-| Top-5 a nivel de partida | 0,4843 | 0,969 |
-| Conjunto de evaluacion | 3.508 filas (20% aleatorio del corpus, semilla 7), incluye filas en arabe | Descripciones publicadas de EE. UU. en held-out |
-| Cobertura linguistica | Ingles y arabe | Solo ingles (las listas no leen arabe) |
+Los resultados publicados en la model card se obtuvieron en una unica ejecucion de evaluacion en fp32 sobre el mismo split del entrenamiento (3.508 filas retenidas, semilla 7). El clasificador desplegado basado en listas de palabras se volvio a ejecutar sobre exactamente las mismas filas estadounidenses para que la comparacion fuera fila a fila.
 
-El autor advierte de que las dos cifras no son comparables directamente, porque el conjunto de evaluacion del modelo incluye las filas en arabe egipcio que el clasificador de produccion no puede procesar. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Conjunto | Metrica | atlas-tariff-headings | Clasificador desplegado (listas de palabras) |
+|---|---|---|---|
+| 2.019 filas retenidas de EE. UU. | top-1 | 0,4879 | 0,8470 |
+| 2.019 filas retenidas de EE. UU. | top-5 | 0,6741 | 0,9594 |
+| 1.489 filas retenidas de Egipto | top-1 | 0,1437 | no puede leer arabe |
+| 1.489 filas retenidas de Egipto | top-5 | 0,3177 | no puede leer arabe |
+| 3.508 filas retenidas totales | top-1 | 0,3418 | no disponible |
+| 3.508 filas retenidas totales | top-5 | 0,5228 | no disponible |
+
+La model card indica que la ejecucion de entrenamiento imprimio top-1 0,3150 y top-5 0,4843 para todo el conjunto retenido, cifras superadas por las anteriores (0,3418 y 0,5228) porque el bucle de entrenamiento evaluo en fp16 y esta evaluacion en fp32. La cifra publicada del clasificador desplegado por su autor es 0,855 top-1 y 0,969 top-5 sobre su propio quinto retenido del mismo corpus estadounidense, coherente con los 0,8470 y 0,9594 medidos aqui. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: alrededor de 0,55 GB solo para pesos (135,9 M de parametros), mas activaciones y tokenizador; en la practica cabe con holgura en cualquier GPU con 2 GB o mas.
-- En fp16 el peso ronda los 0,27 GB; en int8, unos 0,14 GB, aunque no se publican versiones cuantizadas.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU para lotes pequenos. Cualquier GPU consumer (GTX 1650, RTX 3060, RTX 4090) es mas que suficiente.
-- Cabe en GPU consumer y en entornos sin GPU (CPU, Apple Silicon).
-- Opciones de despliegue: `transformers` con `AutoModelForSequenceClassification`, servidores de inferencia estandar para clasificacion; no hay conversiones publicadas a GGUF, ONNX ni TensorRT, ni ficheros para Ollama o llama.cpp.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Con secuencias de 64 tokens el coste por inferencia es bajo, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 135,9 millones de parametros en fp32 el checkpoint ocupa aproximadamente 0,54 GB, y el repositorio completo 0,5 GB.
+- GPU recomendadas: no especificadas por el autor; el entrenamiento se realizo en una GPU gratuita de Kaggle, lo que indica que cabe en GPU de consumo.
+- Cabe en GPU de consumo: si, al tratarse de un DistilBERT de 136 millones de parametros.
+- Opciones de despliegue: no se indican en la model card; por arquitectura (DistilBERT con pipeline text-classification) es compatible con librerias de transformers y servidores de inferencia estandar, aunque no hay confirmacion del autor.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (top-1 EE. UU.) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `atlas-tariff-headings` | 135,9 M | 64 tokens | Clasificacion HS4 (771 clases, ingles/arabe) | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| `distilbert-base-multilingual-cased` | ~135 M | 512 tokens | Modelo base multilingue (no clasificador arancelario) | Apache 2.0 | Hugging Face, ampliamente usado |
-| Clasificador de listas de palabras / naive-Bayes del sitio del autor | No disponible | No disponible | Clasificacion HS4 sobre descripciones de EE. UU. | No disponible | No publico como modelo en el Hub |
+| atlas-tariff-headings | 135.917.571 | no disponible (entrenado a 64 tokens) | 0,4879 | apache-2.0 | Hugging Face |
+| Clasificador desplegado del autor (listas de palabras + naive-Bayes) | no disponible | no disponible | 0,8470 | no disponible | no disponible en Hugging Face |
+| distilbert-base-multilingual-cased (modelo base, sin ajuste arancelario) | no disponible en la informacion | no disponible | no aplica (no clasifica partidas) | apache-2.0 | Hugging Face |
 
-No se conocen otros modelos publicados especificamente para clasificacion de partidas arancelarias HS4 en la informacion disponible; la comparativa se limita a su modelo base y al clasificador de produccion mencionado en la model card.
+No se conocen otros modelos comparables de clasificacion arancelaria HS4 en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Rendimiento bajo en terminos absolutos: top-1 de 0,3150 y top-5 de 0,4843, muy por debajo del clasificador de produccion (0,855 y 0,969 en descripciones estadounidenses).
-- Entrenado sobre la redaccion de los calendarios arancelarios; el rendimiento cae previsiblemente sobre titulos de producto de proveedores, que usan otro vocabulario.
-- El split de test es aleatorio sobre el mismo corpus, por lo que mide memorizacion del corpus y no transferencia a palabras de un usuario real.
-- Longitud maxima de 64 tokens: descripciones mas largas se truncan.
-- Solo nombra una partida arancelaria; nunca un tipo impositivo ni una clasificacion legal, que requiere validacion experta.
-- Los idiomas declarados en la model card (arabe e ingles) no figuran en el campo de idiomas del Hub, que esta vacio.
-- Cobertura limitada a los aranceles de EE. UU. y Egipto; no es generalizable a otros paises sin reentrenamiento.
-- Sesgos potenciales derivados de los datos: no se ha auditado el sesgo del corpus ni su composicion por sector; no hay informacion disponible al respecto.
-- Riesgo de alucinacion de etiqueta: al ser un clasificador cerrado sobre 771 clases, siempre devuelve una de ellas aunque la descripcion no corresponda claramente a ninguna.
-- Licencia Apache 2.0 permite uso comercial, pero el autor desaconseja implicitamente usarlo en produccion por su calidad inferior al clasificador actual.
+- El propio autor advierte de que no es el modelo en produccion y de que rinde peor que el clasificador basado en listas de palabras en la tarea para la que fue entrenado: 0,4879 frente a 0,8470 de top-1 en descripciones estadounidenses.
+- En descripciones egipcias en arabe el top-1 es de 0,1437, es decir, falla aproximadamente seis de cada siete veces.
+- Entrenado con la redaccion de los aranceles; sobre titulos de producto de proveedores rendira peor que sobre las descripciones aprendidas.
+- El split de prueba es aleatorio sobre el mismo corpus, por lo que mide aprendizaje del corpus y no transferencia a las palabras de un usuario nuevo.
+- El modelo nombra una partida arancelaria, nunca un tipo impositivo ni una clasificacion legal.
+- Riesgo de alucinacion: no aplica en sentido generativo, pero si en el sentido de asignar partidas incorrectas con confianza; el top-1 global es de 0,3418.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
+- Restricciones de licencia: apache-2.0 permite uso comercial, pero el autor lo publica como artefacto de investigacion, no como modelo de producto.
+- Caveat de medicion: las cifras de entrenamiento (0,3150/0,4843) estan en fp16 y las definitivas (0,3418/0,5228) en fp32; deben citarse estas ultimas.
+- Cobertura de idiomas: los tags declaran arabe e ingles, pero la model card no detalla el alcance multilingue real del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/minagayid/atlas-tariff-headings
 - Modelo base: https://huggingface.co/distilbert/distilbert-base-multilingual-cased
-- Scripts de entrenamiento citados en la model card: `tools/tariff-train/build_dataset.py` y `tools/tariff-train/train_kaggle.py` (dentro del repositorio del proyecto del autor; no se proporciona URL directa en la informacion disponible)
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la informacion proporcionada.
+- Scripts de entrenamiento y construccion de datos (referenciados en la model card): tools/tariff-train/build_dataset.py y tools/tariff-train/train_kaggle.py dentro del repositorio del modelo.

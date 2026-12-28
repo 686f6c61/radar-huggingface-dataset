@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "edgee/reflex-code",
+  "slug": "edgee-reflex-code",
+  "author": "edgee",
+  "url": "https://huggingface.co/edgee/reflex-code",
+  "created_at": "2026-12-08T13:36:35.000Z",
+  "updated_at": "2026-12-28T11:21:55.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "qwen3",
+    "code",
+    "candle",
+    "coding-agents",
+    "model-routing",
+    "agent-supervision",
+    "edgee",
+    "text-classification",
+    "base_model:Qwen/Qwen3-0.6B-Base",
+    "base_model:finetune:Qwen/Qwen3-0.6B-Base",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 51,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 1211466526,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-0.6B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Edgee",
+      "url": "https://www.edgee.fr/",
+      "snippet": "edgEE, l’agence qui embras (s)e vos événements Depuis plus de 8 ans nous créons des univers pour les entreprises qui osent et …Read more"
+    },
+    {
+      "title": "Edgee | AI agents can reason. Now they need reflexes.",
+      "url": "https://www.edgee.ai/",
+      "snippet": "Your infrastructure. Your models. Your intelligence. From fully managed cloud to air-gapped environments, Edgee gives enterprises …Read more"
+    }
+  ]
+}

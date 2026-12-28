@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Parakeet TDT 0.6b v3 en formato GGUF para transcribe.cpp es una redistribucion sin modificaciones del modelo de reconocimiento automatico del habla (ASR) desarrollado por NVIDIA. Se trata de un modelo de la familia Parakeet basado en arquitectura TDT (Token-and-Duration Transducer), con 627 millones de parametros, cuantizado a 4 bits (Q4_K_M) para su uso en inferencia local mediante transcribe.cpp, la libreria empleada por Wavery Studio.
+Parakeet es un modelo de reconocimiento automatico del habla (ASR) de NVIDIA, aqui distribuido en el repositorio `getwavery/parakeet` como copia sin modificar de una conversion a formato GGUF. El modelo original es `nvidia/parakeet-tdt-0.6b-v3`, con 627.052.166 parametros, y esta pensado para transcribir audio a texto y detectar el idioma hablado en 25 lenguas europeas.
 
-El modelo resuelve la transcripcion de voz a texto en 25 idiomas europeos (incluido el espanol) con deteccion automatica del idioma hablado. Su relevancia actual radica en que ofrece una alternativa ligera y ejecutable en hardware de consumo para transcripcion multilingue, con un unico fichero GGUF de aproximadamente 485 MB que reduce drasticamente los requisitos de memoria frente a los pesos originales en punto flotante.
+La version que ocupa este repositorio ha sido convertida y cuantizada a 4 bits (esquema Q4_K_M) por el proyecto transcribe.cpp (handy-computer) para su uso en Wavery Studio. El fichero principal ocupa aproximadamente 485 MB, frente a los 1,5 GB del repositorio completo, lo que facilita su ejecucion en equipos con recursos limitados.
 
-El fichero redistribuido es una copia exacta del publicado por handy-computer, convertido desde los pesos originales de NVIDIA (commit `6d590f7`). Wavery no realizo la conversion ni la cuantizacion, y ni NVIDIA ni handy-computer respaldan Wavery Studio.
+Su relevancia ahora es practica: permite desplegar un modelo ASR multilingue de NVIDIA en entornos de consumo o en aplicaciones de escritorio mediante el runtime transcribe.cpp, sin necesidad de GPU de datacenter. No obstante, se trata de una cuantizacion de 4 bits no reentrenada, por lo que puede transcribir de forma distinta a los pesos originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TDT (Token-and-Duration Transducer) |
-| Parametros totales | 627.052.166 (~0,63 B) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Parakeet TDT (Transducer con decodificador TDT, segun el nombre del modelo base) |
+| Parametros totales | 627.052.166 |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (4 bits) |
-| Idiomas soportados | 25 idiomas europeos: bg, hr, cs, da, nl, en, et, fi, fr, de, el, hu, it, lv, lt, mt, pl, pt, ro, ru, sk, sl, es, sv, uk |
+| Tipos de cuantizacion | Q4_K_M (4 bits); tambien disponible una variante Core ML en el repositorio |
+| Idiomas soportados | 25 lenguas europeas: bg, hr, cs, da, nl, en, et, fi, fr, de, el, hu, it, lv, lt, mt, pl, pt, ro, ru, sk, sl, es, sv, uk, con deteccion del idioma hablado |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | GGUF (transcribe.cpp) |
+| Formato de pesos | GGUF (transcribe.cpp); variante Core ML en tar.gz |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura TDT (Token-and-Duration Transducer) de NVIDIA, un tipo de modelo transducer para ASR que predice conjuntamente tokens y su duracion, lo que permite emitir varios tokens por paso de decodificacion y mejorar la eficiencia frente a transducers clasicos. La informacion disponible no detalla la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es `nvidia/parakeet-tdt-0.6b-v3`, un modelo de reconocimiento automatico del habla de NVIDIA cuya denominacion indica una arquitectura Transducer con decodificacion TDT. El dato disponible sobre arquitectura se limita al nombre y a la etiqueta de pipeline (`automatic-speech-recognition`); no se detallan en la informacion proporcionada el numero de capas, la dimension de los estados ocultos ni el mecanismo exacto de atencion.
 
-La version redistribuida fue convertida a GGUF y cuantizada a 4 bits (Q4_K_M) por el proyecto transcribe.cpp (handy-computer). Los pesos cuantizados no fueron reentrenados y pueden transcribir de forma distinta a los originales. El fichero `NOTICE` del repositorio registra las modificaciones realizadas.
+La version de este repositorio no ha sido reentrenada. Handy-computer convirtio los pesos originales a GGUF y los cuantizo a 4 bits con el esquema Q4_K_M. El autor de este repositorio, Wavery, redistribuye el fichero sin cambios respecto a la version de handy-computer (commit `d8d8c32cb2017c57e5307767343e97870f8a7f53`), derivada de `nvidia/parakeet-tdt-0.6b-v3` en el commit `6d590f7`. No consta informacion sobre el corpus de entrenamiento, el numero de tokens de audio procesados ni si hubo fases de ajuste fino con RLHF o DPO.
 
 ## Capacidades
 
-- Transcripcion de voz a texto (ASR) en 25 idiomas europeos, incluido el espanol.
+- Transcripcion de voz a texto en 25 lenguas europeas (bulgaro, croata, checo, danes, neerlandes, ingles, estonio, finlandes, frances, aleman, griego, hungaro, italiano, leton, lituano, maltes, polaco, portugues, rumano, ruso, eslovaco, esloveno, espanol, sueco y ucraniano).
 - Deteccion automatica del idioma hablado.
-- Decodificacion TDT con prediccion conjunta de token y duracion.
-- Ejecucion local mediante transcribe.cpp sobre un unico fichero GGUF cuantizado a 4 bits.
-- No se dispone de informacion sobre soporte de tool calling, agentes, vision, audio adicional o modo de razonamiento, por lo que se consideran no disponibles.
+- Ejecucion mediante el runtime transcribe.cpp en formato GGUF.
+- Variante Core ML disponible para despliegue en plataformas Apple.
+- No consta soporte de tool calling, agentes, vision, audio generativo ni modo de razonamiento; el modelo es exclusivamente de reconocimiento del habla.
 
 ## Casos de uso
 
-- Transcripcion de reuniones y notas de voz en local: el modelo procesa audio en cualquiera de los 25 idiomas soportados sin requerir conexion a servicios en la nube, gracias a su formato GGUF de ~485 MB ejecutable en equipos de consumo.
-- Subtitulado multilingue de contenido audiovisual: la deteccion automatica de idioma permite generar subtitulos en espanol u otras lenguas europeas sin configuracion manual del idioma de entrada.
-- Integracion en aplicaciones de escritorio de dictado: transcribe.cpp esta disenado para incrustarse en aplicaciones nativas, y el modelo cabe en memoria de forma holgada en portatiles modernos.
-- Atencion al cliente con transcripcion de llamadas: permite convertir grabaciones de llamadas en texto para su analisis posterior, con soporte para clientes que hablan distintas lenguas europeas.
-- Archivado y busqueda de audio: la transcripcion de grandes volumenes de audio permite indexar y buscar contenido hablado en 25 idiomas sin depender de APIs externas.
-- Pipelines de accesibilidad: generacion de transcripciones para personas con discapacidad auditiva en entornos con requisitos de privacidad, al no enviar el audio a terceros.
-- Prototipado e investigacion en ASR: el modelo cuantizado sirve como punto de partida para experimentar con transcripcion multilingue en entornos con recursos limitados.
+- Subtitulado y transcripcion de contenido en 25 lenguas europeas: el modelo transcribe audio y detecta el idioma hablado, lo que permite procesar material multilingue sin segmentar previamente por idioma.
+- Aplicaciones de escritorio de dictado: al estar distribuido en GGUF con 485 MB para Q4_K_M y ejecutarse en transcribe.cpp, puede integrarse en herramientas de escritorio con requisitos de memoria moderados.
+- Transcipcion de reuniones y notas de voz en entornos corporativos europeos: la cobertura de 25 idiomas reduce la necesidad de desplegar un modelo distinto por idioma.
+- Procesamiento por lotes de archivos de audio en servidores sin GPU de datacenter: el peso reducido de la cuantizacion permite ejecutar la inferencia en CPU o en GPU de consumo.
+- Generacion de subtitulos para plataformas de video o podcasts con audiencia en varios paises europeos, aprovechando la deteccion de idioma.
+- Integracion en aplicaciones moviles o de escritorio para macOS mediante la variante Core ML incluida en el repositorio.
+- Pipelines de accesibilidad: conversion de audio a texto para personas con discapacidad auditiva en contenido en varias lenguas europeas.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +51,30 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB para el fichero Q4_K_M (~485 MB), mas el overhead de runtime de transcribe.cpp.
-- GPU recomendadas: al tratarse de un modelo de 0,63 B de parametros cuantizado a 4 bits, es viable en GPUs de consumo como RTX 3060, RTX 4060 o superiores; tambien puede ejecutarse en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con al menos 1 GB de VRAM libre, y tambien en CPU.
-- Opciones de despliegue: transcribe.cpp (libreria nativa para la que esta empaquetado); no se indica soporte para vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- VRAM estimada para inferencia: el fichero Q4_K_M ocupa 485.425.504 bytes (unos 485 MB); la huella en memoria sera ligeramente superior por el estado del runtime, pero no se proporcionan cifras concretas. La variante Core ML (tar.gz de 553.862.744 bytes) requiere descompresion previa.
+- GPU recomendadas: no disponible.
+- Capacidad en GPU de consumo: no disponible de forma explicita; por el tamano (627 millones de parametros y fichero de 485 MB) es plausible su ejecucion en GPU de consumo, pero la informacion no lo confirma.
+- Opciones de despliegue: transcribe.cpp (runtime nativo del formato), Core ML (variante empaquetada), y cualquier runtime compatible con GGUF que soporte esta arquitectura; no se indica compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| getwavery/parakeet (Q4_K_M) | ~0,63 B | no disponible | 25 europeos | CC-BY-4.0 | GGUF (transcribe.cpp) |
-| nvidia/parakeet-tdt-0.6b-v3 | ~0,63 B | no disponible | 25 europeos | CC-BY-4.0 | pesos originales NVIDIA |
-| handy-computer/parakeet-tdt-0.6b-v3-gguf | ~0,63 B | no disponible | 25 europeos | CC-BY-4.0 | GGUF |
-
-El modelo redistribuido por Wavery es identico al de handy-computer y cuantizado desde el original de NVIDIA; la diferencia principal es el canal de distribucion y el respaldo del proyecto. No se dispone de datos de rendimiento comparativo entre las tres versiones.
+No se ha proporcionado informacion sobre modelos comparables en la busqueda disponible. Se indica exclusivamente el modelo base: `nvidia/parakeet-tdt-0.6b-v3`, con los mismos 627.052.166 parametros, licencia CC-BY-4.0 y cobertura de 25 idiomas, pero en pesos originales (no cuantizados). La diferencia practica frente al modelo base es el formato (GGUF Q4_K_M frente a los pesos de NVIDIA) y el tamano en disco.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits puede degradar la precision de transcripcion respecto a los pesos originales de NVIDIA; los pesos no fueron reentrenados.
-- No se dispone de informacion sobre sesgos conocidos del modelo.
-- Riesgo de alucinacion en transcripciones: no se han publicado evaluaciones especificas en la informacion disponible.
-- La longitud de contexto (duracion maxima de audio por inferencia) no esta documentada en la informacion proporcionada.
-- La licencia CC-BY-4.0 permite uso comercial con atribucion obligatoria a NVIDIA Corporation; es necesario conservar el aviso de licencia y el `NOTICE` de modificaciones.
-- Ni NVIDIA ni handy-computer respaldan Wavery Studio; el usuario debe evaluar la idoneidad del canal de distribucion.
-- El modelo esta empaquetado especificamente para transcribe.cpp; su uso en otros runtimes no esta garantizado.
+- La cuantizacion a 4 bits no ha sido reentrenada; el autor advierte explicitamente que los pesos cuantizados pueden transcribir de forma diferente a los originales.
+- No se han publicado benchmarks en la informacion disponible, por lo que no es posible cuantificar la perdida de precision frente al modelo base.
+- La licencia CC-BY-4.0 exige atribucion a NVIDIA Corporation y el cumplimiento de los terminos de la licencia; el uso comercial esta permitido, pero requiere conservar la atribucion.
+- Ni NVIDIA ni handy-computer respaldan Wavery Studio, segun la propia model card.
+- No consta informacion sobre sesgos, riesgo de alucinacion, latencia, requisitos exactos de memoria ni comportamiento en audio con ruido o acentos no cubiertos.
+- La longitud de contexto no esta especificada en la informacion disponible; conviene validar el comportamiento en audios largos antes de usarlo en produccion.
+- El repositorio tiene un uso muy bajo (262 descargas, 0 likes) y se actualizo por ultima vez el 2026-12-28, lo que no implica por si mismo problemas, pero reduce la evidencia de uso en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/getwavery/parakeet
-- Modelo base original: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Conversion GGUF de referencia: https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf
+- Repositorio en Hugging Face: https://huggingface.co/getwavery/parakeet
+- Modelo base: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Conversion GGUF original: https://huggingface.co/handy-computer/parakeet-tdt-0.6b-v3-gguf
 - Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
+- Ficheros LICENSE y NOTICE dentro del repositorio de Hugging Face (no se proporcionan URLs directas en la informacion disponible).

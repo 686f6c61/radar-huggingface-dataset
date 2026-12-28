@@ -5,7 +5,7 @@
   "author": "nivhypyr",
   "url": "https://huggingface.co/nivhypyr/Contour-C2-Lite-NemoChonk-Nano-95B-A7B-GGUF",
   "created_at": "2026-12-20T16:14:59.000Z",
-  "updated_at": "2026-12-25T22:37:40.000Z",
+  "updated_at": "2026-12-27T23:18:14.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 8,
+  "likes": 9,
   "downloads_30d": 17800,
   "trending_score": 0,
   "parameters": 98492739727,

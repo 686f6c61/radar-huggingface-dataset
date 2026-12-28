@@ -1,87 +1,88 @@
 # miniseek/MiniSeek-V4.1-Flash-1214-197B-A10B
 
 ## Resumen
-MiniSeek-V4.1-Flash-1214-197B-A10B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) derivado mediante destilación de `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicado por la organización miniseek. El identificador y los metadatos del repositorio indican una arquitectura con 197B de parámetros nominales y 10B de parámetros activos (leyendo la nomenclatura `197B-A10B`), si bien el recuento de pesos completos informado por el Hub es de 189.492.928.624 parámetros, es decir, unos 189,5B en precisión de almacenamiento.
 
-El modelo se distribuye en formato GGUF, lo que facilita la inferencia local y cuantizada frente a los pesos en precisión completa del modelo base. Su relevancia inmediata es limitada: el repositorio se creó el 23 de diciembre de 2026, registra 0 descargas y 0 likes en el momento de la consulta, y el acceso está restringido mediante gating, por lo que exige aceptar condiciones en Hugging Face antes de descargar.
+MiniSeek-V4.1-Flash-1214-197B-A10B es una variante derivada de DeepSeek-V4.1-Flash-1214, publicada por el usuario miniseek en Hugging Face bajo acceso restringido (gated). La arquitectura declarada en los metadatos es `deepseek_v41`, con pesos en safetensors en formato fp8 y soporte de la librería gguf. El identificador sugiere un modelo Mixture of Experts de 197B parámetros totales y 10B activos, aunque el recuento de parámetros no está verificado por la plataforma y no debe inferirse tamaño de pesos ni VRAM a partir de él.
 
-La información pública disponible en el Hub es muy escasa: no hay pipeline declarado, no consta una model card técnica y los únicos idiomas anotados son japonés e inglés. Esta ficha documenta únicamente los datos verificables de la información proporcionada y marca como no disponible todo lo que no consta.
+El modelo cubre los idiomas japonés e inglés según los metadatos, y su licencia es "other", con condiciones adicionales que deben aceptarse antes de la descarga. Con apenas 11 descargas y 0 likes en el momento de la consulta, se trata de una publicación muy reciente (creada el 23 de diciembre de 2026 y actualizada el 25 de diciembre de 2026) y de escasa tracción, por lo que no hay información pública sobre benchmarks, datos de entrenamiento ni pipeline de inferencia declarado.
+
+Su relevancia ahora es limitada pero identificable: es uno de los primeros artefactos etiquetados con la arquitectura `deepseek_v41` disponibles en repositorios comunitarios, lo que permite estudiar el formato de pesos y las convenciones de cuantización fp8/GGUF asociadas a esa familia, siempre que se acepte la licencia y el acceso gated.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), según etiquetas del Hub |
-| Parametros totales | 189.492.928.624 (~189,5B en pesos completos del Hub); el nombre del repositorio indica 197B nominales |
-| Parametros activos | ~10B activos, según la nomenclatura `A10B` del identificador (dato no confirmado por documentación) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el repositorio está en formato GGUF; no se detallan niveles concretos) |
-| Idiomas soportados | Japonés (ja) e inglés (en) |
-| Licencia | `other` (licencia no estándar; acceso restringido mediante gating) |
-| Formato de pesos | GGUF (repo de 113,1 GB) |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
-| Etiquetas adicionales | `distillation`, `gated`, `endpoints_compatible` |
-| Fecha de creacion | 2026-12-23 |
-| Ultima actualizacion | 2026-12-25 |
+| Arquitectura | deepseek_v41 (según tag del repositorio; detalles internos no disponibles) |
+| Parametros totales | 197B según nombre del modelo; recuento no verificado por la plataforma |
+| Parametros activos | 10B según nombre del modelo (MoE inferido del identificador A10B); no verificado |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | fp8 (tag del repositorio); no se detallan otras variantes |
+| Idiomas soportados | japonés (ja), inglés (en) |
+| Licencia | other (condiciones personalizadas; acceso gated) |
+| Formato de pesos | safetensors; librería declarada: gguf |
 
 ## Arquitectura y entrenamiento
-El modelo se presenta como un MoE derivado de `deepseek-ai/DeepSeek-V4.1-Flash-1214`. La etiqueta `moe` del Hub confirma capa mixta de expertos, y la nomenclatura `197B-A10B` sugiere una activación esparcida de aproximadamente 10B de parámetros por token sobre un total de 197B nominales. Sin embargo, no se detalla el número de expertos, el número de expertos activos, el enrutador empleado ni la estructura interna de la red, por lo que el dato debe considerarse indicativo.
 
-En cuanto al entrenamiento, la única información disponible es la etiqueta `distillation`, que apunta a un proceso de destilación a partir del modelo base. No consta el número de tokens de entrenamiento, la composición del dataset, la aplicación de RLHF, DPO u otras etapas de alineación, ni innovaciones técnicas concretas como decodificación especulativa o atención lineal. Tampoco está disponible el tamaño del vocabulario ni el esquema de atención.
+Los metadatos indican la arquitectura `deepseek_v41`, correspondiente a la familia DeepSeek-V4.1, con un modelo base identificado como `deepseek-ai/DeepSeek-V4.1-Flash-1214`. El identificador del repositorio (197B-A10B) sugiere una configuración Mixture of Experts con 197.000 millones de parámetros totales y 10.000 millones activos por token, pero la plataforma advierte explícitamente que el recuento de parámetros no está verificado y que no debe deducirse el tamaño de los pesos ni la VRAM a partir de él.
+
+No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF, DPO u otras técnicas de alineación, ni sobre innovaciones concretas como decodificación especulativa o atención lineal. Tampoco se detallan los hiperparámetros del MoE (número de expertos, top-k, mecanismo de routing) ni la configuración de atención. La única señal técnica adicional es la presencia de pesos en fp8 y la declaración de la librería gguf, lo que apunta a que el repositorio incluye artefactos orientados a inferencia cuantizada, sin que se especifiquen los niveles de cuantización GGUF disponibles.
 
 ## Capacidades
-- Generación de texto en japonés e inglés, según los idiomas declarados en el Hub.
-- Razonamiento y generación de código en inglés y japonés, presumiblemente heredados del modelo base por destilación; no hay documentación específica.
-- Soporte de tool calling o function calling: no disponible en la información proporcionada.
-- Modo agente y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: únicamente japonés e inglés.
-- Capacidades especiales (modo de pensamiento con etiquetas think, visión, audio): no disponibles.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere despliegue mediante Hugging Face Inference Endpoints, pero no se detallan proveedores.
+
+- Generación de texto en japonés e inglés, según los idiomas declarados en los metadatos.
+- Razonamiento y matemáticas: no disponible información específica.
+- Generación de código: no disponible información específica.
+- Visión: no disponible; no hay tags ni pipeline que indiquen modalidad visual.
+- Tool calling / function calling: no disponible información específica.
+- Soporte de agentes y razonamiento multi-paso: no disponible información específica.
+- Capacidades multilingües: limitadas a ja y en según los metadatos.
+- Capacidades especiales (modo thinking, audio, etc.): no disponible.
 
 ## Casos de uso
-La falta de model card y de benchmarks obliga a plantear los casos de uso como hipótesis condicionadas a la validación previa en el entorno del usuario. Los escenarios realistas para un MoE de ~10B activos en GGUF son:
 
-- Desarrollo de aplicaciones en japonés: el modelo declara japonés como idioma de entrenamiento, lo que lo hace candidato para asistentes conversacionales y herramientas de reescritura dirigidas al mercado japonés, siempre que se valide la calidad real frente a otros modelos japoneses.
-- Despliegue local en hardware con VRAM limitada: con ~10B parámetros activos y formato GGUF, es plausible ejecutarlo cuantizado en equipos de escritorio para prototipado y pruebas de concepto, reduciendo el coste operativo frente a modelos densos de tamaño similar.
-- Servicios de inferencia económicos con vLLM o llama.cpp: la combinación MoE + GGUF permite servir el modelo a mayor throughput que un denso de 190B, pero el rendimiento real debe medirse en el ejemplo concreto de hardware.
-- Traducción y tareas bilingües inglés-japonés: a pesar de los complicados alfabetos, el modelo está declarado para ambos idiomas, lo que permitiría experimentar con traducción técnica y generación de contenido bilingüe.
-- Ajuste fino supervisado (SFT) sobre datos propios de japonés: el modelo base destilado puede servir como punto de partida para adaptaciones específicas de dominio, siempre respetando la licencia `other` y las condiciones de acceso gated.
-- Integración en pipelines con Hugging Face Inference Endpoints: la etiqueta `endpoints_compatible` habilita la idea de exponer el modelo como endpoint privado tras aceptar las condiciones de acceso.
-- Investigación en destilación de MoE: el repositorio puede resultar útil como caso de estudio de destilación de un modelo DeepSeek-V4.1-Flash a tamaños más pequeños, comparando el comportamiento de los 189,5B almacenados frente al original.
+- Procesamiento de documentación técnica en japonés e inglés: el modelo declara soporte para ambos idiomas, por lo que podría emplearse en tareas de resumen, traducción o extracción de información sobre corpus bilingües ja-en, siempre que se valide su calidad real mediante evaluación propia, ya que no hay benchmarks publicados.
+- Experimentación con arquitecturas DeepSeek-V4.1: para investigadores interesados en estudiar el formato de pesos fp8 y las conversiones a GGUF de esta familia, el repositorio sirve como referencia de estructura y convenciones de empaquetado.
+- Evaluación comparativa de modelos MoE de gran escala: con 197B totales y 10B activos según el identificador, encaja en escenarios de investigación sobre eficiencia de routing y coste de activación, aunque el recuento no esté verificado.
+- Despliegue en entornos con acceso controlado: al estar gated, es adecuado para organizaciones que requieren trazabilidad de quién acepta las condiciones de licencia antes de descargar los pesos.
+- Integración en pipelines con llama.cpp u otros motores GGUF: la librería declarada (gguf) sugiere compatibilidad con el ecosistema GGUF, útil para pruebas de cuantización en local una vez obtenida la autorización de acceso.
+- Fines de estudio y auditoría de licencias: el modelo puede analizarse para entender las condiciones "other" aplicadas a derivados de DeepSeek-V4.1 antes de decidir un uso comercial.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-- El repositorio GGUF ocupa 113,1 GB, pero no se detallan los archivos ni los niveles de cuantización; el tamaño real para inferencia dependerá de la cuantización elegida.
-- Con ~189,5B parámetros almacenados, la carga completa en precisión bf16 no cabe en GPUs de consumo ni en una A100 de 80 GB; se requerirían múltiples GPU (por ejemplo, 3-4 A100/H100 de 80 GB) o cuantizaciones agresivas.
-- Con ~10B parámetros activos, el throughput en Tokens/s será mucho mayor que el de un denso equivalente, siempre que toda la tabla de expertos quepa en memoria; el modelo MoE requiere cargar todos los expertos, no solo los activos, lo que eleva los requisitos de VRAM totales.
-- En consumer GPU (por ejemplo, RTX 4090 de 24 GB) solo sería viable con cuantizaciones GGUF muy agresivas (Q4 o inferiores) y posiblemente con offload a CPU, dado el tamaño total del modelo; no hay datos verificados.
-- Opciones de despliegue probables: llama.cpp y Ollama por el formato GGUF; vLLM y TGI si el formato de pesos lo permite (no confirmado).
-- Latencia y throughput estimados: no disponibles.
+
+- VRAM estimada para inferencia: no disponible. La plataforma advierte explícitamente que no se infiera el tamaño de pesos ni la VRAM a partir del recuento de parámetros sin verificar. Como referencia meramente orientativa del repositorio, el tamaño total es de 255,6 GB, lo que excede la memoria de cualquier GPU de consumo individual en su configuración completa.
+- GPU recomendadas: no disponible información específica; por el tamaño del repositorio (255,6 GB) serían necesarios sistemas multi-GPU de clase A100/H100 para cargar los pesos completos, sin que esto constituya una recomendación verificada.
+- Compatibilidad con GPU de consumo: no disponible; improbable para el conjunto completo de pesos dada la advertencia sobre el tamaño del repositorio.
+- Opciones de despliegue: la librería declarada es gguf, lo que apunta a llama.cpp u otros motores compatibles con GGUF; no se detallan configuraciones para vLLM, TGI u Ollama.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Auctor | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniSeek-V4.1-Flash-1214-197B-A10B | ~189,5B totales / ~10B activos (según nomenclatura) | No disponible | miniseek | `other`, acceso gated | GGUF, 0 descargas, 0 likes |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | No disponible en la información proporcionada | No disponible | deepseek-ai | No disponible | Modelo base original en Hugging Face |
-| Alternativas MoE destiladas de ~10B activos | No disponible | No disponible | - | - | - |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MiniSeek-V4.1-Flash-1214-197B-A10B | 197B totales / 10B activos según nombre (no verificado) | no disponible | other (gated) | Hugging Face, acceso restringido |
+| DeepSeek-V4.1-Flash-1214 (modelo base) | no disponible en la información proporcionada | no disponible | no disponible | no disponible |
+| Otras variantes comunitarias de DeepSeek-V4.1 | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar con alternativas de la misma categoría. El único modelo comparable documentado aquí es el propio modelo base, sobre el que no se han proporcionado especificaciones detalladas.
+No se dispone de información suficiente sobre modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
-- Acceso restringido: el repositorio está marcado como gated y requiere aceptar condiciones en Hugging Face antes de descargar; la licencia `other` puede imponer restricciones comerciales que deben verificarse.
-- Adopción nula en el momento de la consulta: 0 descargas y 0 likes el 25 de diciembre de 2026; no hay evidencia de uso en producción ni de validación independiente.
-- Ausencia de model card técnica: no se documentan arquitectura detallada, contexto máximo, cuantizaciones disponibles ni métodos de entrenamiento, lo que dificulta la evaluación rigurosa.
-- La cifra de parámetros activos (~10B) se deduce del nombre del repositorio y no está confirmada por documentación; el número de parámetros totales del Hub (189,5B) no coincide con el nominal del nombre (197B).
-- Idiomas limitados a japonés e inglés declarados; el comportamiento en castellano no está documentado y no debería asumirse.
-- Riesgo de alucinación: no documentado; como modelo destilado de un modelo base, puede heredar sesgos y errores del mismo, pero no hay análisis publicado.
-- En un MoE, la memoria necesaria en inferencia depende del total de expertos, no solo de los activos; el requisito real de VRAM puede ser muy superior a lo que sugiere el tamaño activo.
-- No hay información sobre sesgos, filtros de seguridad ni alineación; en producción requerirá evaluaciones propias.
-- La etiqueta `endpoints_compatible` no garantiza disponibilidad en todos los endpoints; conviene verificar proveedor por proveedor.
+
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+- Licencia "other": las condiciones concretas no están detalladas en los metadatos; deben revisarse antes de cualquier uso comercial o de redistribución.
+- Recuento de parámetros no verificado: la plataforma advierte de que no se infiera tamaño de pesos ni VRAM a partir de los 197B/A10B del nombre.
+- Idiomas limitados a japonés e inglés: no hay evidencia de soporte para castellano u otros idiomas.
+- Sin pipeline declarado: no se especifica la tarea de inferencia por defecto (text-generation, etc.).
+- Escasa tracción: 11 descargas y 0 likes; sin evidencia comunitaria de calidad, estabilidad ni casos de uso validados.
+- Sin benchmarks publicados: no hay datos objetivos de rendimiento frente a alternativas.
+- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
+- Publicación muy reciente (diciembre de 2026): posibles cambios en el repositorio, en la licencia o en la disponibilidad del acceso.
+- Tamaño del repositorio de 255,6 GB: requiere infraestructura de almacenamiento y descarga considerable.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/miniseek/MiniSeek-V4.1-Flash-1214-197B-A10B
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+
+- Hugging Face: https://huggingface.co/miniseek/MiniSeek-V4.1-Flash-1214-197B-A10B
+- Modelo base referenciado: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214

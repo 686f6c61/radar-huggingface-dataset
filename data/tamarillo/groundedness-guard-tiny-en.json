@@ -5,7 +5,7 @@
   "author": "Tamarillo",
   "url": "https://huggingface.co/Tamarillo/groundedness-guard-tiny-en",
   "created_at": "2026-11-24T20:08:54.000Z",
-  "updated_at": "2026-12-24T10:27:51.000Z",
+  "updated_at": "2026-12-27T15:45:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -21,27 +21,26 @@
     "token-classification",
     "hallucination-detection",
     "groundedness",
-    "faithfulness",
-    "span-detection",
     "rag",
+    "span-detection",
+    "faithfulness",
+    "ai-security",
     "guardrails",
-    "agent-forensics",
-    "observability",
-    "transformers.js",
+    "ettin",
+    "webassembly",
     "tamarillo",
-    "hallucination-detector",
     "en",
-    "dataset:ParticleMedia/RAGTruth",
+    "dataset:Tamarillo/rag-hallucination-spans-2026",
     "dataset:MoritzLaurer/synthetic_zeroshot_mixtral_v0.1",
     "dataset:alisawuffles/WANLI",
     "dataset:nyu-mll/multi_nli",
-    "dataset:McGill-NLP/FaithDial",
     "dataset:lytang/C2D-and-D2C-MiniCheck",
-    "dataset:Salesforce/summedits",
     "dataset:s-nlp/PsiloQA",
+    "dataset:ParticleMedia/RAGTruth",
     "base_model:jhu-clsp/ettin-encoder-32m",
     "base_model:quantized:jhu-clsp/ettin-encoder-32m",
     "license:apache-2.0",
+    "model-index",
     "endpoints_compatible",
     "region:us"
   ],
@@ -50,8 +49,8 @@
   "trending_score": 0,
   "parameters": 32031746,
   "parameters_human": "32.0M",
-  "storage_bytes": 712230598,
-  "storage_human": "712 MB",
+  "storage_bytes": 1032999130,
+  "storage_human": "1.0 GB",
   "context_length": null,
   "base_model": "jhu-clsp/ettin-encoder-32m",
   "formats": [
@@ -66,32 +65,49 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
-  "sources": [
+  "benchmarks": [
     {
-      "title": "Tamarillo — Wikipédia",
-      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …"
+      "task": "RAG Hallucination & Groundedness Verification (v4 Zero-SummEdits, Top-6 LME)",
+      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-OOD) + RAG-2026 Phi-4 (Gen-OOD) + RAGTruth + PsiloQA",
+      "metric": "Strictly 0-Shot 3-OOD Mean ROC-AUC (SummEval, FRANK, WikiBio)",
+      "value": 0.7449
     },
     {
-      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
-      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …"
+      "task": "RAG Hallucination & Groundedness Verification (v4 Zero-SummEdits, Top-6 LME)",
+      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-OOD) + RAG-2026 Phi-4 (Gen-OOD) + RAGTruth + PsiloQA",
+      "metric": "OOD SummEval ROC-AUC (n=1,600)",
+      "value": 0.6288
     },
     {
-      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
-      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
+      "task": "RAG Hallucination & Groundedness Verification (v4 Zero-SummEdits, Top-6 LME)",
+      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-OOD) + RAG-2026 Phi-4 (Gen-OOD) + RAGTruth + PsiloQA",
+      "metric": "OOD FRANK ROC-AUC (n=1,575)",
+      "value": 0.8587
     },
     {
-      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
-      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
-      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …"
+      "task": "RAG Hallucination & Groundedness Verification (v4 Zero-SummEdits, Top-6 LME)",
+      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-OOD) + RAG-2026 Phi-4 (Gen-OOD) + RAGTruth + PsiloQA",
+      "metric": "OOD WikiBio-GPT3 ROC-AUC (n=1,907)",
+      "value": 0.7473
     },
     {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
+      "task": "RAG Hallucination & Groundedness Verification (v4 Zero-SummEdits, Top-6 LME)",
+      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-OOD) + RAG-2026 Phi-4 (Gen-OOD) + RAGTruth + PsiloQA",
+      "metric": "8-Lang RAG-2026 Phi-4-mini Gen-OOD ROC-AUC (n=558, Hal F1=0.7842)",
+      "value": 0.8809
+    },
+    {
+      "task": "RAG Hallucination & Groundedness Verification (v4 Zero-SummEdits, Top-6 LME)",
+      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-OOD) + RAG-2026 Phi-4 (Gen-OOD) + RAGTruth + PsiloQA",
+      "metric": "RAGTruth Test ROC-AUC (n=1,500, Hal F1=0.7250)",
+      "value": 0.8715
+    },
+    {
+      "task": "RAG Hallucination & Groundedness Verification (v4 Zero-SummEdits, Top-6 LME)",
+      "dataset": "SummEval + FRANK + WikiBio-GPT3 (3-OOD) + RAG-2026 Phi-4 (Gen-OOD) + RAGTruth + PsiloQA",
+      "metric": "PsiloQA EN Doc ROC-AUC (n=200, EN Span F1=0.6110)",
+      "value": 0.9261
     }
-  ]
+  ],
+  "sources": []
 }

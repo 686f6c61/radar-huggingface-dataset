@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 50,
+  "downloads_30d": 55,
   "trending_score": 0,
   "parameters": 4129990144,
   "parameters_human": "4.13B",
@@ -61,9 +61,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Videos from MissaX | FapGoat",
-      "url": "https://fapgoat.com/sites/missax/",
-      "snippet": "Watch MissaX porn videos in HD on FapGoat. Free MissaX studio scenes, streaming and updated daily."
+      "title": "LAION",
+      "url": "https://laion.ai/",
+      "snippet": "LAION, Large-scale Artificial Intelligence Open Network, is a non-profit organization making machine learning resources available to …"
+    },
+    {
+      "title": "LAION - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Laion",
+      "snippet": "LAION (acronym for Large-scale Artificial Intelligence Open Network) is a German non-profit organization which makes open …"
+    },
+    {
+      "title": "LAION — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Laion",
+      "snippet": "Jeux de données d'images LAION a mis à disposition de tous plusieurs grands jeux de données de type « paires image-légende », …"
+    },
+    {
+      "title": "LAION-5B: A NEW ERA OF OPEN LARGE-SCALE MULTI-MODAL …",
+      "url": "https://laion.ai/blog/laion-5b/",
+      "snippet": "Mar 31, 2022 · We, LAION, are currently working together with the Cross Sectional Team Deep Learning (CST-DL), Scalable …"
+    },
+    {
+      "title": "LAION AI - GitHub",
+      "url": "https://github.com/LAION-AI",
+      "snippet": "This is the repo of LAION, a non-profit organization to liberate machine learning research, models and datasets. - LAION AI"
     }
   ]
 }

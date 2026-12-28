@@ -5,7 +5,7 @@
   "author": "chenguanqiao55",
   "url": "https://huggingface.co/chenguanqiao55/Effyic-Bora-1.0",
   "created_at": "2026-12-27T19:51:29.000Z",
-  "updated_at": "2026-12-28T01:12:58.000Z",
+  "updated_at": "2026-12-28T03:40:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "time-series-forecasting",
@@ -26,7 +26,7 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 3353112899,
+  "storage_bytes": 3353443386,
   "storage_human": "3.4 GB",
   "context_length": null,
   "base_model": null,
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "chenguanqiao55/TydFlow-1.0",
+  "renamed_at": "2026-12-28T08:06:34.066Z",
   "benchmarks": [],
   "sources": []
 }

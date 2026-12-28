@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "saadbinrauf/resisc45-siglip2-base",
+  "slug": "saadbinrauf-resisc45-siglip2-base",
+  "author": "saadbinrauf",
+  "url": "https://huggingface.co/saadbinrauf/resisc45-siglip2-base",
+  "created_at": "2026-12-27T17:54:05.000Z",
+  "updated_at": "2026-12-27T20:11:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "siglip",
+    "image-classification",
+    "siglip2",
+    "vision-transformer",
+    "satellite",
+    "remote-sensing",
+    "resisc45",
+    "fp16",
+    "robustness",
+    "dataset:timm/resisc45",
+    "base_model:google/siglip2-base-patch16-224",
+    "base_model:quantized:google/siglip2-base-patch16-224",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 92918829,
+  "parameters_human": "92.9M",
+  "storage_bytes": 3892951210,
+  "storage_human": "3.9 GB",
+  "context_length": null,
+  "base_model": "google/siglip2-base-patch16-224",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Image Classification",
+      "dataset": "NWPU-RESISC45",
+      "metric": "Top-1 Accuracy",
+      "value": 0.96603
+    },
+    {
+      "task": "Image Classification",
+      "dataset": "NWPU-RESISC45",
+      "metric": "Top-5 Accuracy",
+      "value": 0.99921
+    },
+    {
+      "task": "Image Classification",
+      "dataset": "NWPU-RESISC45",
+      "metric": "Macro F1",
+      "value": 0.96579
+    }
+  ],
+  "sources": []
+}

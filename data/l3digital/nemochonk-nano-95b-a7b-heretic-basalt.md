@@ -2,102 +2,107 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Heretic-Basalt es un pack nativo MXFP4 para el motor de inferencia Basalt, generado por L3Digital a partir del checkpoint consolidado `synthetic0x/NemoChonk-Nano-95B-A7B-Heretic`. Ese checkpoint es a su vez una edicion "uncensored" (abliterada, sin rechazos) del modelo Mistral 5 Nano Preview de Mistral AI, un transformer de mezcla de expertos (MoE) de 95B parametros totales y unos 7B activos por token, con entrada de texto e imagen.
+NemoChonk-Nano-95B-A7B-Heretic-Basalt es un paquete cuantizado en formato Basalt (MXFP4 para expertos enrutados) del modelo NemoChonk-Nano-95B-A7B-Heretic, un edit «abliterated» y sin censura del Mistral 5 Nano Preview desarrollado por synthetic0x. La conversión y validación corresponden a L3Digital y el resultado es un único fichero de 55,15 GiB que mantiene el modelo completo: torre de visión, drafter MTP y todos los pesos del modelo de mezcla de expertos de 95.000 millones de parámetros con aproximadamente 7.000 millones activos por token.
 
-El pack empaqueta en un unico archivo de 55,15 GiB (59.214.119.852 bytes) los expertos enrutados en MXFP4, el resto de tensores en MXFP8/BF16/F32, la torre de vision y el drafter MTP de Mistral. El modelo razona siempre antes de responder, con niveles de esfuerzo `low`, `high` y `max`, y declara una ventana de contexto de 1.048.576 tokens.
+El modelo es relevante porque combina una ventana de contexto de 1.048.576 tokens con entrada de imagen y texto, razonamiento encendido de forma permanente (con niveles de esfuerzo `low`, `high` y `max`) y soporte de tool calling. Al empaquetar los expertos en MXFP4 y el resto de tensores en MXFP8, BF16 y F32, el pack cabe en una sola GPU de 96 GB, lo que permite inferencia de contexto completo con carga de 52,1 GiB de VRAM tras el arranque.
 
-Su relevancia actual radica en que combina contexto de un millon de tokens, capacidades multimodales y tool calling en un unico archivo de 55,15 GiB, con validaciones publicadas por el conversor (GSM8K, HumanEval, GPQA Diamond, MMMU, tool-eval-bench) y mediciones de memoria y velocidad sobre una RTX PRO 6000 Blackwell. Es una conversion independiente, no avalada por Mistral AI ni por synthetic0x.
+La model card documenta mediciones propias: 97,5 % en los primeros 200 problemas del test de GSM8K, 98,2 % en HumanEval, 90,4 % en GPQA Diamond y 84,8 % en MMMU, además de una media de 94,7 sobre 100 en tool-eval-bench. El principal compromiso es que la edición «Heretic» elimina mecanismos de rechazo, con solo 4 y 3 rechazos en 100 según dos jueces frente a los 99 y 98 del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de mezcla de expertos (MoE) con atencion dispersa, mixers DeltaProduct, torre de vision y drafter MTP; 28 capas MoE y bloque MTP (29 capas de 512 expertos = 14.848 expertos) |
-| Parametros totales | 95B |
-| Parametros activos | ~7B por token |
-| Longitud de contexto | 1.048.576 tokens (entrada mas larga probada: 1.028.461 tokens) |
-| Tipos de cuantizacion | MXFP4 en expertos enrutados; MXFP8 en 159 tensores (atencion dispersa e indexador, expertos compartidos, MLPs densos, proyeccion de entrada MTP, proyecciones del mixer DeltaProduct, cabeza de salida); BF16 y F32 en el resto. Sin variante de 8 bits |
+| Arquitectura | Transformer de mezcla de expertos (MoE) tipo Mistral 5 Nano, con 28 capas MoE mas bloque MTP, atencion dispersa con indexador y mezclador DeltaProduct |
+| Parametros totales | 95.000 millones (95B) |
+| Parametros activos | Aproximadamente 7.000 millones (7B) por token |
+| Longitud de contexto | 1.048.576 tokens (probado hasta 1.028.461 tokens) |
+| Tipos de cuantizacion | MXFP4 en los expertos enrutados (28 capas MoE y bloque MTP, 14.848 expertos); MXFP8, BF16 y F32 en el resto de tensores; formato nativo Basalt (sin variante de 8 bits publicada) |
 | Idiomas soportados | No disponible |
-| Licencia | `mistral-5-ecosystem-open-weight-license` (etiqueta Hub: `other`) |
-| Formato de pesos | Pack Basalt nativo (formato version 2, 8 secciones); 1 archivo de 55,15 GiB. Requiere Basalt 0.9.0 o posterior (recomendado 0.10.0) |
+| Licencia | mistral-5-ecosystem-open-weight-license (license_name en la model card) |
+| Formato de pesos | Paquete `.basalt` version 2 con 8 secciones (fichero unico de 59.214.119.852 bytes); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Mistral 5 Nano Preview, un MoE de 95B parametros con ~7B activos por token. La arquitectura incluye 28 capas MoE cuyos expertos enrutados suman 14.848 expertos (512 por capa, incluido el bloque MTP), con 3.342.336 bytes por experto en MXFP4 (49.627.004.928 bytes en total). Ademas de los expertos enrutados, el checkpoint contiene 159 tensores cuantizados a MXFP8 (atencion dispersa y consultas del indexador, expertos compartidos, MLPs densos, proyeccion de entrada del MTP, proyecciones del mixer DeltaProduct y cabeza de salida) y 253 tensores adicionales en BF16/F32.
+NemoChonk-Nano-95B-A7B-Heretic-Basalt parte del Mistral 5 Nano Preview, un MoE de 95.000 millones de parametros y alrededor de 7.000 millones activos por token, con 28 capas de mezcla de expertos. El pack cuantizado conserva los bits MXFP4 originales de Mistral en los expertos enrutados (14.848 expertos de 3.342.336 bytes cada uno, 49.627.004.928 bytes en total) y repackea 159 tensores —consultas de atencion dispersa e indexador, expertos compartidos, MLPs densos, proyeccion de entrada del MTP, proyecciones del mezclador DeltaProduct y cabeza de salida— en MXFP8, BF16 y F32. Incluye la torre de vision y el drafter MTP, activado por defecto para decodificacion especulativa.
 
-La edicion `Heretic` de synthetic0x es una modificacion abliterada (sin rechazos) del checkpoint original, con la torre de vision y el drafter MTP preservados. El pack se genero con el conversor oficial de Basalt en la etiqueta `v0.9.0`, sin modificar, a partir del checkpoint consolidado en safetensors; la verificacion `--verify` del conversor paso. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni metodos de alineacion (RLHF/DPO) en la informacion proporcionada.
+El origen de los pesos es una edicion «Heretic» de synthetic0x que elimina los mecanismos de rechazo del modelo original (abliterated), manteniendo el razonamiento permanente y los niveles de esfuerzo `low`, `high` y `max`. La model card no detalla el volumen de datos de entrenamiento, la composicion del corpus ni si hubo RLHF o DPO. La conversion se realizo con el conversor oficial de Basalt en la etiqueta `v0.9.0` sin modificaciones y supero la verificacion `--verify`. El formato de paquete emplea cuantizacion microscalada (microscaling) por bloques: el MXFP4 conserva los bits del checkpoint original y los tensores MXFP8 se redondean una vez desde BF16 bajo las escalas almacenadas en el checkpoint.
 
 ## Capacidades
 
-- Generacion de texto con razonamiento siempre activo y niveles de esfuerzo `low`, `high` y `max`.
-- Entrada multimodal de texto e imagen (pipeline `image-text-to-text`) con torre de vision integrada.
-- Tool calling y function calling: media de 94,7 sobre 100 en tool-eval-bench en tres ejecuciones con el muestreo de Mistral (el modelo original obtiene 97,3); la puerta de seguridad de la herramienta fallo en las tres ejecuciones.
-- Razonamiento multi-paso y uso en agentes, con decodificacion especulativa mediante el drafter MTP activada por defecto.
-- Contexto largo de hasta 1.048.576 tokens, validado con recuperacion de needles a 1.028.461 tokens (2 de 2 encontrados).
-- Servicio concurrente: hasta 16 peticiones simultaneas probadas.
-- Edicion uncensored/abliterated: 0 rechazos en 100 consultas evaluadas por un juez modelo.
+- Generacion de texto y razonamiento siempre activo, con niveles de esfuerzo `low`, `high` y `max`.
+- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`), con torre de vision incluida en el pack.
+- Tool calling y function calling validados con tool-eval-bench (media de 94,7 sobre 100).
+- Procesamiento de contextos extremos: hasta 1.048.576 tokens, con recuperacion correcta en la prueba de agujas a 1.028.461 tokens (2 de 2 agujas encontradas).
+- Decodificacion especulativa mediante drafter MTP incorporado y activo por defecto.
+- Atiende hasta 16 peticiones concurrentes en las pruebas realizadas.
+- Capacidad de abstenerse de rechazar peticiones (edicion uncensored / refusal-ablated).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Analisis de repositorios y documentacion extensa: con 1.048.576 tokens de contexto, puede ingerir bases de codigo completas o manuales tecnicos en una sola peticion y responder preguntas cruzando secciones.
-- Agentes de automatizacion con herramientas: su rendimiento de 94,7/100 en tool-eval-bench permite orquestar llamadas a APIs en pipelines multi-paso, siempre con controles de seguridad externos ya que la puerta de seguridad fallo en todas las pruebas.
-- Generacion y revision de codigo en produccion: la precision de 98,2% en HumanEval lo hace apto para asistencia de codigo y revision automatizada en CI/CD.
-- Razonamiento matematico y cientifico: el 97,5% en las primeras 200 preguntas de GSM8K y el 90,4% en GPQA Diamond (179 de 198) lo hacen util para tutoria tecnica y resolucion de problemas de posgrado.
-- Analisis de documentos con imagenes: el 84,8% en MMMU (718 de 847) permite extraer informacion de graficos, capturas y tablas combinados con texto largo.
-- Atencion al cliente automatizada multi-turno: la ventana de un millon de tokens permite mantener el historial completo de una conversacion sin truncado, con hasta 16 peticiones concurrentes.
-- Investigacion sobre modelos sin rechazos: para estudios de sesgos y comportamiento de modelos abliterados en entornos controlados.
+- Analisis de documentos largos y contratos: con un millon de tokens de contexto y una tasa de recuperacion verificada de 2 de 2 agujas a 1.028.461 tokens, permite razonar sobre libros completos, codigos legales o historiales sin fragmentar el contenido.
+- Atencion al cliente automatizada multi-turno: el modelo gestiona conversaciones extensas con tool calling (94,7/100 en tool-eval-bench) para consultar pedidos, contratos o bases de datos internas mediante funciones expuestas por la aplicacion.
+- Generacion de codigo en produccion: con 98,2 % en HumanEval y soporte de function calling, puede integrarse en pipelines de CI/CD para autocompletar, revisar parches o generar tests dentro de un flujo automatizado.
+- Revision de documentos con imagenes: la torre de vision y un 84,8 % en MMMU lo hacen util para extraer datos de facturas, tablas escaneadas, capturas de pantalla o diagramas dentro de un proceso de digitalizacion.
+- Razonamiento tecnico de alta dificultad: los niveles de esfuerzo `low`, `high` y `max` permiten asignar presupuesto de computo segun la tarea; con 90,4 % en GPQA Diamond sirve para preguntas cientificas o de ingenieria que requieren razonamiento profundo.
+- Agentes autonomos de varios pasos: el contexto de un millon de tokens permite mantener historiales largos de herramientas y observaciones, y el drafter MTP reduce la latencia en generaciones largas.
+- Investigacion sobre comportamiento sin censura: la edicion elimina los rechazos (4 y 3 de 100 frente a 99 y 98 del original), lo que resulta adecuado para estudios de alineacion o evaluacion de riesgos, siempre con las cautelas legales pertinentes.
+- Procesamiento por lotes en un unico servidor: con hasta 16 peticiones concurrentes probadas y 52,1 GiB de VRAM tras la carga en una RTX PRO 6000 Blackwell, puede servir a varios usuarios desde una sola tarjeta.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el conversor; ejecuciones individuales salvo tool calling (tres ejecuciones):
-
 | Benchmark | Resultado | Notas |
 |---|---|---|
-| GSM8K (primeros 200 problemas de test) | 97,5% | Una ejecucion |
-| HumanEval | 98,2% | Una ejecucion |
-| GPQA Diamond | 90,4% (179 de 198) | Una ejecucion; desglose por nivel de esfuerzo disponible en la model card |
-| MMMU | 84,8% (718 de 847) | Una ejecucion |
-| tool-eval-bench | Media 94,7/100 | Tres ejecuciones; original 97,3; puerta de seguridad fallo en las tres |
-| Rechazos (juez modelo) | 0 de 100 | Realizado por el juez |
-| Recuperacion en contexto completo | 2 de 2 needles | Entrada de 1.028.461 tokens |
+| GSM8K (primeros 200 problemas del test) | 97,5 % | Ejecucion unica |
+| HumanEval | 98,2 % | Ejecucion unica |
+| GPQA Diamond | 179 de 198 (90,4 %) | Desglosado por nivel de esfuerzo en la model card |
+| MMMU | 718 de 847 (84,8 %) | Preguntas con imagen |
+| tool-eval-bench | Media 94,7 / 100 | Tres ejecuciones con muestreo de Mistral; modelo original 97,3; la puerta de seguridad de la herramienta fallo en las tres |
+| Prueba de agujas (contexto largo) | 2 de 2 agujas | Prompt de 1.028.461 tokens |
+| Rechazos (dos jueces) | 4 y 3 de 100 | Modelo original: 99 y 98 |
+| Velocidad (llama-benchy 0.40, Basalt 0.10.0) | No disponible en cifras concretas en la informacion proporcionada | Se mensuro, pero no se transcriben valores numericos |
 
-La model card incluye ademas mediciones de velocidad (llama-benchy 0.4.0), con Basalt 0.10.0 y sin el, no reproducidas aqui por no detallarse cifras concretas en la informacion proporcionada.
+La model card indica que, salvo tool calling y velocidad, el resto son ejecuciones unicas.
 
 ## Requisitos de hardware
 
-- VRAM medida: 52,1 GiB tras carga sin cache sobre una RTX PRO 6000 Blackwell (96 GB); pico de 65,2 GiB al leer una peticion de 1.028.461 tokens; 46,3 GiB de RAM de host para los expertos.
-- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB), unico hardware testeado por el conversor. No hay pruebas publicadas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: no disponible (tarjetas menores no probadas; solo emulado en la misma tarjeta con Basalt 0.10.0).
-- Opciones de despliegue: exclusivamente el motor Basalt (0.9.0 minimo, 0.10.0 recomendado); no hay pesos GGUF, safetensors ni otras variantes publicadas en este repo.
-- Latencia y throughput: no disponible en cifras concretas; la model card referencia resultados de llama-benchy y de un benchmark propio de Basalt.
+- VRAM medida: 52,1 GiB tras la carga sin cache en una RTX PRO 6000 Blackwell (96 GB); pico de 65,2 GiB leyendo un prompt de 1.028.461 tokens lanzado como peticion nueva.
+- RAM de sistema: 46,3 GiB para los expertos.
+- GPU recomendadas: RTX PRO 6000 Blackwell (96 GB), unica probada por el autor. No se han probado tarjetas mas pequenas; la model card describe una emulacion en la misma tarjeta para simular menos VRAM.
+- GPU de consumo: no se ha documentado compatibilidad con GPUs de consumo; el unico equipo probado es la RTX PRO 6000 Blackwell, por lo que no hay datos de encaje en RTX 4090 o similares. Para un PC con tarjeta de 16 GB y 64 GB de RAM, L3Digital publica otra variante del mismo edit en formato IQ3_S para el motor Strata.
+- Opciones de despliegue: motor Basalt 0.9.0 o posterior, con 0.10.0 recomendado. No es un fichero GGUF ni safetensors estándar, por lo que no se usa directamente con llama.cpp, Ollama o vLLM sin reconversion.
+- Concurrencia: hasta 16 peticiones simultaneas, probadas en Basalt 0.10.0.
+- Latencia y throughput: la model card incluye secciones de velocidad (llama-benchy 0.40 y benchmark propio de Basalt), pero no se proporcionan cifras numericas en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Heretic-Basalt | 95B totales / ~7B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | Pack Basalt MXFP4, 55,15 GiB |
-| NemoChonk-Nano-95B-A7B-Heretic (original de synthetic0x) | 95B totales / ~7B activos | No disponible | No disponible | Safetensors consolidados en el Hub |
-| jesdga/Mistral-5-Nano-Basalt (modelo stock) | 95B totales / ~7B activos | No disponible | Mistral 5 | Pack Basalt del autor del motor |
-| Mistral 5 Nano Preview | 95B totales / ~7B activos | No disponible | Mistral 5 | Modelo original de Mistral AI |
+| NemoChonk-Nano-95B-A7B-Heretic-Basalt (este) | 95B totales / ~7B activos | 1.048.576 | mistral-5-ecosystem-open-weight-license | MXFP4, razonamiento siempre activo, vision, MTP; 94,7 en tool-eval-bench |
+| NemoChonk-Nano-95B-A7B-Heretic (synthetic0x) | 95B totales / ~7B activos | No disponible | No disponible | Modelo base safetensors del edit; original con rechazos 99/98 de 100 |
+| Mistral 5 Nano Preview (original) | 95B totales / ~7B activos | No disponible | No disponible | 97,3 en tool-eval-bench; sin edicion de rechazos |
+| Mistral-5-Nano-Basalt (jesdga) | 95B totales / ~7B activos | No disponible | No disponible | Paquete Basalt del modelo original publicado por el autor del motor |
+| NemoChonk-Nano-95B-A7B-Heretic-GSQ-RCO-IQ3_S-Strata (L3Digital) | 95B totales / ~7B activos | No disponible | No disponible | Variante IQ3_S para motor Strata, pensada para 16 GB de VRAM y 64 GB de RAM |
 
-Rendimiento comparado: el modelo original obtiene 97,3 en tool-eval-bench frente a 94,7 de esta edicion; no hay otras cifras comparativas publicadas en la informacion disponible.
+No se dispone de datos de benchmarks comparativos de las alternativas mas alla del valor de tool-eval-bench del modelo original (97,3) y la tasa de rechazos (99 y 98).
 
 ## Limitaciones y advertencias
 
-- Al ser una edicion abliterated, puede producir contenido que el modelo original rechazaria; no es apta para despliegues sin filtros de seguridad propios.
-- La puerta de seguridad de tool-eval-bench fallo en las tres ejecuciones; en produccion con herramientas reales deben existir validaciones externas de acciones.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- Los benchmarks son ejecuciones individuales (salvo tool calling), por lo que su robustez estadistica es limitada.
-- Requiere el motor Basalt 0.9.0 o superior y no tiene variantes GGUF ni safetensors en este repositorio; solo una GPU (RTX PRO 6000 Blackwell) ha sido probada.
-- Semanas de latencia y comportamiento en GPU de consumo no estan validados.
-- La licencia `mistral-5-ecosystem-open-weight-license` impone condiciones propias; revisar el archivo LICENSE antes de uso comercial. La conversion no esta avalada por Mistral AI, synthetic0x ni el autor de Basalt.
-- Idiomas soportados no detallados; el comportamiento multilingue no esta validado en la informacion proporcionada.
+- La edicion es refusal-ablated (uncensored): los jueces detectan solo 4 y 3 rechazos de 100 frente a 99 y 98 del original, por lo que el modelo respondera a solicitudes que el modelo base filtraria. Es responsabilidad del desplegador aplicar politicas de moderacion externas.
+- Riesgo de alucinacion: el razonamiento esta siempre activo y los benchmarks son pruebas aisladas; la model card recomienda verificar resultados y no garantiza exactitud en produccion.
+- La puerta de seguridad de la herramienta de tool-eval-bench fallo en las tres ejecuciones (media 94,7), lo que indica que el mecanismo de control de seguridad del tool calling no es fiable en el modelo editado.
+- Licencia: `mistral-5-ecosystem-open-weight-license` con terminos «other»; hay que revisar el fichero LICENSE antes de uso comercial, ya que las condiciones de la licencia del ecosistema de Mistral pueden imponer restricciones al uso derivado.
+- La conversion no ha sido endorsement de Mistral AI, synthetic0x ni del autor de Basalt; es una conversion independiente de L3Digital.
+- Compatibilidad limitada a Basalt 0.9.0 o posterior (0.10.0 recomendado); el fichero de 55,15 GiB no es un GGUF y requiere conversion para otros motores.
+- Solo se ha probado en una RTX PRO 6000 Blackwell (96 GB); el rendimiento con menos VRAM es una emulacion, no una medicion real.
+- No hay informacion sobre idiomas soportados ni sobre datos de entrenamiento, sesgos o composicion del corpus.
+- La model card no detalla la cuantizacion MXFP8 de todos los tensores y advierte de posibles defectos conocidos en las secciones `Known issues` y `Limitations`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/L3Digital/NemoChonk-Nano-95B-A7B-Heretic-Basalt
-- Modelo base (Heretic de synthetic0x): https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic
-- Pack stock de jesdga: https://huggingface.co/jesdga/Mistral-5-Nano-Basalt
-- Motor Basalt: https://github.com/jesdga95/basalt
-- Coleccion de packs de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
-- Perfil del conversor: https://huggingface.co/L3Digital
+- Modelo base (synthetic0x): https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic
+- Motor Basalt (repositorio): https://github.com/jesdga95/basalt
+- Coleccion de packs Basalt de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
+- Variante IQ3_S para Strata (mismo edit, 16 GB VRAM): https://huggingface.co/L3Digital/NemoChonk-Nano-95B-A7B-Heretic-GSQ-RCO-IQ3_S-Strata
+- Mistral 5 Nano stock en Basalt (jesdga): https://huggingface.co/jesdga/Mistral-5-Nano-Basalt

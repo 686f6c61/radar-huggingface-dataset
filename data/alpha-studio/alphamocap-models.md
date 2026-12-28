@@ -2,88 +2,105 @@
 
 ## Resumen
 
-`alpha-studio/alphamocap-models` no es un modelo de lenguaje, sino un paquete de modelos ONNX que constituye el motor de captura de movimiento de AlphaMocap: una aplicacion que convierte el video de una persona en movimiento corporal. El paquete lo publica alpha-studio, pero los modelos no son suyos: son piezas de terceros (OpenMMLab, NVIDIA, Meta, Google) exportadas o modificadas para ejecutarse con ONNX Runtime sobre GPU NVIDIA sin depender de PyTorch.
+AlphaMocap model pack es un repositorio de modelos ONNX que constituye el conjunto de pesos que utiliza el solver AlphaMocap para convertir un video de una persona en movimiento corporal (motion capture). Lo publica alpha-studio, pero no es un modelo propio: agrupa y, en parte, reexporta modelos de terceros (YOLOX de OpenMMLab, GEM-X de NVIDIA, SAM 3D Body de Meta, MediaPipe Face Landmarker de Google, DINOv2 y RTMO) para que funcionen con ONNX Runtime sin PyTorch.
 
-El repositorio agrupa detectores de personas (YOLOX-X, RTMO), estimadores de pose 2D y 3D (GEM-X, SAM 3D Body con su decodificador de manos), un estimador facial basado en MediaPipe Face Landmarker, un extractor de caracteristicas DINOv2 ViT-S/14 para distinguir personas y ficheros binarios con estadisticas del decodificador, esqueleto y modelo de esqueleto en reposo. El tamano total del repositorio es de 13,3 GB.
+El pack ocupa 18,9 GB e incluye detectores de personas, modelos de estimacion de pose 2D y 3D, un regresor de movimiento, decodificadores de mano y rostro, y utilidades para distinguir personas dentro de un grupo. No es un modelo de lenguaje: no genera texto ni dispone de ventana de contexto en el sentido habitual de los LLM, por lo que varias filas de especificaciones no aplican o no estan disponibles.
 
-Es relevante porque documenta un caso practico de empaquetado de un pipeline de vision por computador completo en formato ONNX para despliegue en produccion, con licencias heterogeneas por componente (Apache-2.0, NVIDIA Open Model License y SAM License). No es un modelo de proposito general: segun la propia model card, los ficheros no sirven para nada fuera del solver de AlphaMocap sin su codigo.
+Su relevancia es practica: permite ejecutar un pipeline completo de captura de movimiento por video sobre GPU NVIDIA usando unicamente ONNX Runtime, algo util para desarrolladores de animacion y vision por computador que quieran integrar o inspeccionar los componentes sin depender de PyTorch. Los archivos estan pensados para el instalador de AlphaMocap y, segun el autor, carecen de utilidad fuera del solver sin su codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Paquete de multiples modelos: CNN (YOLOX-X), transformers de vision (GEM-X, SAM 3D Body, DINOv2 ViT-S/14, RTMO), redes faciales MediaPipe |
-| Parametros totales | No disponible (paquete de varios modelos; tamano del repo 13,3 GB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No aplica (modelos de vision, no de lenguaje) |
-| Tipos de cuantizacion | No disponible (los ficheros se distribuyen en ONNX; no se documentan variantes cuantizadas) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | Multiples licencias por fichero: Apache-2.0, NVIDIA Open Model License, SAM License; licencia del paquete: alphamocap-model-pack |
-| Formato de pesos | ONNX (`.onnx` con ficheros `.data` externos) y binarios propios (`.bin`) |
+| Arquitectura | Ensamblaje de modelos ONNX: detectores de objetos, estimadores de pose 2D/3D y regresores de movimiento (no es un unico transformer ni un LLM) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (no aplica a modelos de vision) |
+| Tipos de cuantizacion | No documentados formalmente; variantes "light" con encoder en FP16 y recorte de superficie corporal; los pesos se distribuyen en ONNX |
+| Idiomas soportados | no disponible |
+| Licencia | Paquete bajo licencia propia "alphamocap-model-pack"; cada archivo tiene su licencia individual (Apache-2.0, NVIDIA Open Model License, SAM License, MHR Apache-2.0) |
+| Formato de pesos | ONNX (`.onnx` + `.data`), `videomocap.bin`, `face_mesh.bin`, `manifest.json` |
+
+Componentes principales del pack:
+
+| Archivo | Funcion | Origen | Licencia |
+|---|---|---|---|
+| `yolox.onnx` | Detector de personas YOLOX-X | OpenMMLab / MMPose RTMPose SDK | Apache-2.0 |
+| `yolox_raw.onnx` | YOLOX-X antes de non-maximum suppression | Recortado por alpha-studio | Apache-2.0 |
+| `vitpose.onnx` (+ `.data`) | Modelo de pose GEM-X de 77 keypoints | NVIDIA GEM-X | NVIDIA Open Model License |
+| `gem.onnx` (+ `.data`) | Regresor de movimiento GEM-X con cabeza de contactos restaurada | NVIDIA GEM-X | NVIDIA Open Model License |
+| `sam3d.onnx` (+ `.data`) | SAM 3D Body: pose token y 70 keypoints (3D y 2D), con modelo corporal MHR | Meta SAM 3D Body + MHR | SAM License; MHR Apache-2.0 |
+| `sam3d_hand.onnx` (+ `.data`) | Decodificador de mano | SAM 3D Body | SAM License; MHR Apache-2.0 |
+| Variantes `*.light.onnx` | Versiones para GPU de poca memoria (encoder en FP16, superficie recortada) | Modificadas por alpha-studio, sin reentrenar | Heredan licencia del archivo original |
+| `videomocap.bin` | Estadisticas del decodificador, esqueleto y modelo de esqueleto en reposo | Derivado de GEM-X y NVIDIA SOMA | Apache-2.0 |
+| `face_detector.onnx`, `face_landmarks.onnx`, `face_blendshapes.onnx`, `face_mesh.bin` | Deteccion facial, landmarks, 52 pesos de expresion ARKit y malla facial canonica | Google MediaPipe Face Landmarker (convertido desde TFLite) | Apache-2.0 |
+| `person_look.onnx` | Caracteristicas de imagen DINOv2 ViT-S/14 sobre recorte de persona | Meta DINOv2 | Apache-2.0 |
+| `people_pose.onnx` | Esqueleto de todas las personas en una pasada (17 keypoints COCO y caja) | OpenMMLab RTMO (COCO) | Apache-2.0; COCO CC BY 4.0 |
 
 ## Arquitectura y entrenamiento
 
-El paquete combina varias etapas de un pipeline de mocap. La deteccion de personas corre a cargo de YOLOX-X (OpenMMLab, MMPose RTMPose SDK), con una variante `yolox_raw.onnx` recortada antes de la supresion de no maximos para captura en vivo. La estimacion de pose 2D usa GEM-X de NVIDIA, un modelo de 77 keypoints cuyos pesos se han reempaquetado en un unico fichero, junto con `gem.onnx`, el regresor de movimiento de GEM-X con su cabeza de contacto restaurada. La reconstruccion 3D corre por SAM 3D Body de Meta, exportado completo con su token de pose, 70 keypoints (3D y 2D) y el modelo corporal MHR integrado, mas `sam3d_hand.onnx` para el decodificador de manos. El rostro se resuelve con MediaPipe Face Landmarker de Google (detector, landmarks, blendshapes ARKit de 52 pesos y malla facial canonica), convertido desde TFLite. Para distinguir personas dentro de un grupo se usan caracteristicas de DINOv2 ViT-S/14 sobre el recorte de cada persona y RTMO de OpenMMLab entrenado solo con COCO (17 keypoints COCO y caja por persona). `videomocap.bin` contiene estadisticas del decodificador, esqueleto y modelo de esqueleto en reposo, derivados de GEM-X y NVIDIA SOMA.
+El pack no es un modelo entrenado por alpha-studio, sino una integracion de pipelines de vision. La cadena tipica combina la deteccion de personas (YOLOX-X o RTMO en `people_pose.onnx`), la estimacion de pose 2D/3D (GEM-X 77 keypoints, SAM 3D Body con 70 keypoints y modelo corporal MHR), el decodificador de manos, un bloque facial basado en MediaPipe Face Landmarker con 52 pesos de expresion ARKit, y un regresor de movimiento (`gem.onnx`) que produce el movimiento corporal final a partir de la pose. Para distinguir personas en un mismo fotograma se usan ademas descriptores DINOv2 ViT-S/14 y el esqueleto de `people_pose.onnx`.
 
-No se documentan en la informacion disponible los datos de entrenamiento, el numero de tokens o imagenes, ni si hubo ajuste fino, RLHF o DPO. Las innovaciones tecnicas destacables son de empaquetado e integracion: exportacion a ONNX sin PyTorch, recorte del detector antes de NMS para captura en vivo, restauracion de la cabeza de contacto de GEM-X, conversion de MediaPipe desde TFLite y consolidacion de pesos en ficheros `.data` externos. Existe un `manifest.json` con tamano y SHA-256 de cada fichero.
+No se documentan volumenes de entrenamiento, composiciones de dataset ni fases de RLHF o DPO, porque cada componente proviene de un trabajo independiente con su propio entrenamiento. Las modificaciones de alpha-studio son de ingenieria de despliegue: reexportacion a ONNX sin PyTorch, restauracion de la cabeza de contactos en GEM-X, recorte de la salida de YOLOX antes de NMS, y generacion de variantes "light" con encoder en FP16 y superficie corporal reducida (script `make_light.py`), sin reentrenamiento. Tambien aporta un `manifest.json` con tamano y SHA-256 de cada archivo.
 
 ## Capacidades
 
-- Deteccion de personas en imagen y video (YOLOX-X, con variante sin NMS para captura en vivo).
-- Estimacion de pose 2D con 77 keypoints (GEM-X) y pose 3D con 70 keypoints 3D y 2D (SAM 3D Body), incluyendo el modelo corporal MHR.
-- Decodificacion de manos a partir del recorte de la mano (SAM 3D Body hand decoder).
-- Deteccion facial, landmarks faciales, 52 pesos de expresion ARKit y malla facial canonica (MediaPipe Face Landmarker).
-- Estimacion de pose multi-persona en una sola pasada con 17 keypoints COCO y caja por persona (RTMO).
-- Extraccion de caracteristicas de imagen sobre el recorte de una persona para distinguir individuos de un grupo (DINOv2 ViT-S/14).
-- Regresion de movimiento corporal y datos de esqueleto en reposo a partir de las estadisticas del decodificador.
-- Ejecucion con ONNX Runtime sobre GPU NVIDIA, sin dependencia de PyTorch.
-- No dispone de generacion de texto, razonamiento, codigo, matematicas, tool calling, capacidades de agente ni soporte multilingue: no es un modelo de lenguaje.
+- Deteccion de personas en video mediante YOLOX-X y RTMO (17 keypoints COCO y caja por persona).
+- Estimacion de pose 2D/3D de cuerpo completo: 77 keypoints (GEM-X) y 70 keypoints 3D/2D (SAM 3D Body con MHR).
+- Captura de movimiento (mocap) corporal: el regresor `gem.onnx` convierte la pose en movimiento, con cabeza de contactos restaurada.
+- Decodificacion de manos a partir de un recorte (`sam3d_hand.onnx`).
+- Seguimiento facial: deteccion de rostro, landmarks, malla facial y 52 pesos de blendshapes ARKit.
+- Distincion de personas dentro de un grupo mediante descriptores DINOv2 ViT-S/14 y esqueleto multi-persona.
+- Ejecucion sobre ONNX Runtime en GPU NVIDIA; variantes ligeras para GPUs de poca memoria.
+- No dispone de generacion de texto, tool calling, agentes ni capacidades linguisticas.
 
 ## Casos de uso
 
-- Captura de movimiento para animacion 3D en Blender: el pipeline completo (deteccion, pose 2D, pose 3D, manos y rostro) alimenta el solver de AlphaMocap para generar movimiento corporal y expresiones a partir de un video de una persona.
-- Captura en vivo con baja latencia: `yolox_raw.onnx` elimina la supresion de no maximos del detector para reducir la latencia en escenarios de captura en tiempo real.
-- Reconstruccion 3D de cuerpo y manos: `sam3d.onnx` y `sam3d_hand.onnx` producen 70 keypoints 3D y 2D y el modelo corporal MHR, utiles para animacion de personajes o analisis biomecanico.
-- Animacion facial y avatares: los blendshapes ARKit de 52 pesos y la malla facial de MediaPipe permiten transferir expresiones faciales a avatares o personajes digitales.
-- Seguimiento multi-persona en escenas grupales: RTMO estima el esqueleto de todas las personas en una pasada y DINOv2 ViT-S/14 ayuda a mantener la identidad de cada individuo entre fotogramas.
-- Integracion en pipelines de produccion sin PyTorch: al estar en ONNX, los modelos se pueden servir con ONNX Runtime en infraestructura GPU NVIDIA con un runtime ligero y sin el stack de PyTorch.
-- Analisis de video deportivo o ergonomico: la combinacion de pose 3D, manos y contacto (cabeza de contacto de GEM-X) permite medir posturas y contactos corporales en video.
+- Animacion 3D en Blender: el pack se integra en el solver AlphaMocap para convertir un video de una persona en un esqueleto animado utilizable en Blender; el tag `blender` del repositorio apunta a este flujo de trabajo.
+- Prototipado de pipelines de mocap en investigacion: al estar en ONNX y no depender de PyTorch, permite inspeccionar y ejecutar cada etapa (deteccion, pose 2D, pose 3D, regresor de movimiento) de forma aislada.
+- Analisis de interacciones con varias personas: `people_pose.onnx` y `person_look.onnx` permiten identificar y rastrear a los individuos de un grupo en una misma pasada.
+- Captura facial con blendshapes: el bloque MediaPipe (detector, landmarks, malla y 52 pesos ARKit) sirve para sincronizar expresiones faciales en avatares o personajes animados.
+- Aplicaciones de vision por computador con recursos limitados: las variantes `light` con encoder en FP16 y superficie recortada estan pensadas para GPUs de poca VRAM, manteniendo el mismo conjunto de modelos.
+- Desarrollo de herramientas propias sobre `yolox_raw.onnx`: al exponer las cajas y puntuaciones antes de NMS, facilita la implementacion de un postprocesado de deteccion adaptado (por ejemplo, en captura en vivo).
+- Benchmarking de reexportaciones ONNX: sirve como referencia de como se comportan modelos de terceros en ONNX Runtime frente a sus implementaciones en PyTorch.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de precision, latencia ni throughput; solo se indica que los archivos ONNX se ejecutan con ONNX Runtime en GPU NVIDIA y que las variantes `light` reducen el coste para GPUs de poca memoria, sin cuantificacion proporcionada.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA obligatoria: la model card indica que los ficheros ONNX se ejecutan con ONNX Runtime sobre GPU NVIDIA.
-- VRAM estimada: no disponible. El repositorio ocupa 13,3 GB, pero no se documenta el consumo de memoria en inferencia ni por componente.
-- GPU recomendadas: no disponible. No se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ONNX Runtime sobre GPU NVIDIA; el paquete esta pensado para el solver de AlphaMocap y, segun la model card, no es util sin su codigo.
-- Latencia y throughput estimados: no disponible.
+- Ejecucion sobre ONNX Runtime en GPU NVIDIA, segun la documentacion del pack.
+- Tamano total del repositorio: 18,9 GB.
+- VRAM estimada para inferencia: no disponible de forma detallada; las variantes `light` existen especificamente para GPUs de poca memoria (encoder en FP16 y superficie recortada).
+- GPUs recomendadas: no disponible de forma especifica en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: las variantes `light` estan orientadas a tarjetas con memoria reducida, aunque no se listan modelos concretos.
+- Opciones de despliegue: ONNX Runtime como unico runtime documentado; el pack esta pensado para el instalador y el solver de AlphaMocap.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio es un paquete de modelos de terceros empaquetados para una aplicacion concreta (AlphaMocap), no un modelo individual comparable con alternativas de la misma categoria; la informacion proporcionada no incluye modelos comparables ni metricas para establecer una comparativa.
+No disponible. El repositorio es un ensamblaje de modelos de terceros y la informacion proporcionada no incluye comparativas con otros pipelines de mocap o packs equivalentes (por ejemplo, soluciones basadas en MediaPipe Pose, MMPose o RTMPose empleadas de forma aislada).
 
 ## Limitaciones y advertencias
 
-- No es un modelo de proposito general: segun la model card, los ficheros no sirven para nada fuera del solver de AlphaMocap sin su codigo.
-- Los modelos no son de alpha-studio: son trabajo de terceros (OpenMMLab, NVIDIA, Meta, Google) exportado o modificado, y cada fichero tiene su propia licencia que debe leerse en `LICENSES/` antes de usarlo por separado.
-- Restricciones de licencia: `sam3d` y `sam3d_hand` estan bajo SAM License, que entre otras cosas prohibe el uso con fines militares y somete su uso a controles comerciales; `vitpose` y `gem` estan bajo NVIDIA Open Model License; el resto, Apache-2.0 (con anotaciones COCO bajo CC BY 4.0).
-- La licencia del paquete es `alphamocap-model-pack`, distinta de las licencias de los componentes; su texto esta en `LICENSES/NOTICE.txt`.
-- alpha-studio no esta afiliada ni respaldada por NVIDIA, Meta, Google ni OpenMMLab.
-- No se documentan sesgos conocidos, riesgo de alucinacion, limitaciones de contexto ni de idioma porque no es un modelo de lenguaje.
-- No se documentan requisitos de VRAM, latencia ni throughput, lo que dificulta planificar el despliegue en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado y actualizado en 2026, por lo que no hay evidencia publica de uso o validacion por la comunidad.
-- La ejecucion depende de GPU NVIDIA y de ONNX Runtime; no se documentan alternativas en CPU u otras aceleradoras.
+- Los archivos estan disenados para el solver AlphaMocap y, segun el autor, no son utiles fuera de el sin su codigo.
+- No son modelos propios de alpha-studio; cada archivo tiene su licencia y hay que leer `LICENSES/` antes de reutilizarlo por separado.
+- La licencia SAM 3D Body (SAM License) prohibe usos militares y esta sujeta a controles comerciales; conviene verificarla antes de uso comercial.
+- GEM-X (`vitpose`, `gem`) se distribuye bajo NVIDIA Open Model License, con condiciones propias.
+- Las variantes `light` no estan reentrenadas: heredan los pesos originales con recortes y conversion a FP16, por lo que pueden perder precision frente a los archivos completos.
+- El repositorio registra 0 descargas y 0 likes, sin documentacion adicional sobre el solver ni sobre soporte o mantenimiento.
+- Idiomas soportados: no aplica, es un pack de modelos de vision.
+- No se publican sesgos, tasas de error ni benchmarks, por lo que no es posible evaluar su robustez a priori.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/alpha-studio/alphamocap-models
-- Licencias del paquete: https://huggingface.co/alpha-studio/alphamocap-models/blob/main/LICENSES/NOTICE.txt
-- NVIDIA GEM-X: https://huggingface.co/nvidia/GEM-X
-- Meta SAM 3D Body: https://github.com/facebookresearch/sam-3d-body
-- Google MediaPipe Face Landmarker: https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
-- Meta DINOv2: https://github.com/facebookresearch/dinov2
-- OpenMMLab RTMO: https://github.com/open-mmlab/mmpose/tree/main/projects/rtmo
+- Aviso de licencias del pack: https://huggingface.co/alpha-studio/alphamocap-models/blob/main/LICENSES/NOTICE.txt
+- GEM-X (NVIDIA): https://huggingface.co/nvidia/GEM-X
+- SAM 3D Body (Meta): https://github.com/facebookresearch/sam-3d-body
+- DINOv2 (Meta): https://github.com/facebookresearch/dinov2
+- MediaPipe Face Landmarker (Google): https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker
+- RTMO (OpenMMLab): https://github.com/open-mmlab/mmpose/tree/main/projects/rtmo
+- MMPose / RTMPose SDK (OpenMMLab): https://github.com/open-mmlab/mmpose
+- ONNX Runtime: https://onnxruntime.ai

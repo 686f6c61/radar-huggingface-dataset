@@ -2,88 +2,89 @@
 
 ## Resumen
 
-OhRats/Qwen4-35B-A3B-Water es un conjunto de cuantizaciones en formato "Water" (esquema Trellis2D) del modelo base Qwen/Qwen4-35B-A3B, desarrolladas por el usuario OhRats. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token (según la nomenclatura A3B del identificador), y su tronco de texto en BF16 ocupa 65,3 GiB. Las cuantizaciones buscan reducir drasticamente el espacio de memoria manteniendo la calidad de decodificacion.
+OhRats/Qwen4-35B-A3B-Water es un conjunto de cuantizaciones experimentales del modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario OhRats el 21 de diciembre de 2026. Utiliza un formato propietario denominado "Water" con una variante de cuantizacion llamada Trellis2D, disenada por OhRats Technologies. El objetivo declarado es reducir el peso del tronco de texto BF16 de 65,3 GiB a entre 8,2 GB y 18,2 GB manteniendo una calidad medible en tareas de prediccion de siguiente token.
 
-La propuesta destaca porque comprime el modelo a entre 8,3 y 17,7 GiB con tasas de bits por peso (bpw) selectivas: 4,0 bpw en proyecciones densas y entre 1,5 y 4,0 bpw en expertos MoE enrutados, con un modo de decodificacion rapida (mode 4). El autor reporta mediciones en una RTX 3090 sobre 2.046 tokens de WikiText-2, alcanzando hasta 49 tok/s de decodificacion. El objetivo es permitir inferencia de un modelo de 35B en GPU de consumo.
+El modelo base es un transformer de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos, segun el nombre del checkpoint. La cuantizacion aplica 4,0 bits por peso (bpw) a las proyecciones densas y entre 1,5 y 4,0 bpw a los expertos enrutados del MoE, con realimentacion de error a nivel de par generada a partir de activaciones sinteticas. La tabla de n-gramas PLE dispersa no se incluye en el checkpoint y se carga bajo demanda desde el modelo base.
 
-Se publica bajo licencia Apache 2.0, pero requiere un runtime propio (Water) para cargar y servir los checkpoints, por lo que no es directamente compatible con llama.cpp, vLLM u otros motores convencionales.
+La relevancia de esta ficha es limitada pero tecnica: el modelo solo puede cargarse con el runtime Water, la licencia declarada es Apache 2.0 y no hay informacion sobre idiomas, arquitectura exacta ni benchmarks estandar. Se trata de un artefacto de investigacion con cero descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE); el modelo base Qwen4-35B-A3B |
-| Parametros totales | 35.000 millones (modelo base, según el identificador) |
-| Parametros activos | 3.000 millones (modelo base, según el identificador A3B) |
-| Longitud de contexto | No disponible (la tabla de VRAM menciona mediciones a 1M con configuracion K4V2, pero no se especifica contexto oficial) |
-| Tipos de cuantizacion | Trellis2D "Water": 4,0 bpw en proyecciones densas y 1,5 a 4,0 bpw en expertos MoE enrutados; variantes m1.5d4.0, m2.0d4.0, m3.0d4.0, m4.0d4.0 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (segun nombre del modelo base; detalles no disponibles) |
+| Parametros totales | 35.000 millones (segun nombre; no confirmado en model card) |
+| Parametros activos | 3.000 millones (segun nombre; no confirmado en model card) |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M) segun la columna "VRAM @ 1M" |
+| Tipos de cuantizacion | Trellis2D: `m1.5d4.0`, `m2.0d4.0`, `m3.0d4.0`, `m4.0d4.0` (4,0 bpw denso; 1,5-4,0 bpw expertos) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Formato propietario "Water" (libreria `water`); no safetensors GGUF estandar |
+| Formato de pesos | Water (propietario, requiere runtime Water); tamano del repo: 98,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer Mixture-of-Experts con 35B parametros totales y 3B activos (sparse PLE, n-gram table cargada bajo demanda desde el modelo base), según indica la model card. El checkpoint aqui publicado no es un modelo entrenado desde cero, sino un conjunto de cuantizaciones del modelo base Qwen/Qwen4-35B-A3B mediante la tecnica Trellis2D de la libreria Water.
+La model card indica que el modelo base Qwen/Qwen4-35B-A3B tiene un tronco de texto BF16 de 65,3 GiB y una tabla de n-gramas PLE dispersa que se carga bajo demanda desde el propio modelo base. No se proporcionan detalles sobre la arquitectura interna (tipo de atencion, numero de capas, dimensiones, cabezas) ni sobre el entrenamiento del modelo base: composicion del dataset, numero de tokens, uso de RLHF o DPO, o algoritmos de entrenamiento.
 
-La cuantizacion aplica un tratamiento diferenciado: las proyecciones densas se cuantizan a 4,0 bpw, mientras que los expertos enrutados del MoE admiten entre 1,5 y 4,0 bpw según la variante. El autor menciona un "mode 4 fast decode", orientado a throughput de decodificacion. No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset, RLHF/DPO ni otras innovaciones del modelo base.
+La innovacion tecnica del checkpoint es el esquema de cuantizacion Trellis2D, que combina 4,0 bpw en proyecciones densas con 1,5 a 4,0 bpw en los expertos enrutados, y utiliza realimentacion de error a nivel de par obtenida de activaciones sinteticas. Se ofrecen cuatro modos de cuantizacion con calidad y tamano crecientes, evaluados sobre 12 ventanas de WikiText-2 de 2.048 tokens (12.276 predicciones). El modo 4 se etiqueta como "fast decode".
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante el modelo base Qwen4-35B-A3B.
-- Razonamiento y generacion de codigo: capacidades inherentes del modelo base, aunque no documentadas explicitamente en la model card.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
-- Decodificacion de alta velocidad en GPU de consumo (RTX 3090) con mode 4.
+- Generacion de texto autoregresiva en el modelo base (capacidades concretas no documentadas en la model card).
+- Soporte MoE con enrutamiento disperso de expertos.
+- Posible capacidad de contexto largo (hasta 1M tokens segun la medicion de VRAM).
+- Tool calling, function calling, razonamiento multi-paso y agentes: no documentados.
+- Capacidades multilingues: no disponibles.
+- Capacidades de vision, audio o modo thinking: no documentadas.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: desplegar un modelo de 35B en una RTX 3090 usando la variante m3.0d4.0 (13,9 GiB de pesos, 19,3 GiB de VRAM a 1M) para tareas de generacion de texto en entornos con 24 GB de VRAM.
-- Prototipado e investigacion de cuantizacion: comparar el equilibrio entre tamano, Top-1 y KL de las cuatro variantes sobre un conjunto de evaluacion controlado (WikiText-2).
-- Despliegue en servidores con VRAM limitada: servir el modelo a traves del runtime Water (http_api) para aplicaciones internas con presupuestos de memoria ajustados.
-- Generacion de texto en lote con alto throughput: aprovechar los ~47-49 tok/s reportados en RTX 3090 para pipelines offline de generacion, resumen o clasificacion.
-- Evaluacion de compromisos de calidad: elegir entre m1.5d4.0 (8,3 GiB, 71,0% Top-1) y m4.0d4.0 (17,7 GiB, 85,1% Top-1) según la tolerancia a perdida de calidad.
-- Trabajo con contexto largo: la tabla reporta VRAM con configuracion K4V2 a 1M, lo que sugiere uso en escenarios de contexto extendido con presupuestos de memoria conocidos.
+- Investigacion sobre cuantizacion de MoE: el checkpoint sirve para validar el esquema Trellis2D comparando las cuatro variantes (m1.5, m2.0, m3.0, m4.0) contra el modelo base BF16 en tareas de siguiente token.
+- Evaluacion de formatos propietarios: permite medir el coste de usar un runtime no estandar (Water) frente a GGUF, safetensors o vLLM en una GPU de consumo.
+- Pruebas de inferencia en RTX 3090: el autor reporta entre 47 y 49 tok/s, por lo que es util para prototipar despliegues locales de 35B MoE en 24 GB de VRAM con contexto de hasta 1M.
+- Estudio de calidad-peso: las cuatro variantes cubren de 8,2 GB a 18,2 GB y de 71,4 % a 87,9 % de Top-1 en WikiText-2, lo que permite trazar la curva de degradacion.
+- Comparacion de decodificacion especulativa: el modo 4 ("fast decode") puede usarse para medir el efecto del nivel de cuantizacion en la velocidad de decodificacion.
+- Experimentos de contexto largo: la medicion de VRAM a 1M tokens (13,7 a 22,3 GiB) es un punto de partida para evaluar cargas de atencion en contextos extensos.
 
 ## Benchmarks y rendimiento
 
-Tabla publicada por el autor, medida en una RTX 3090 sobre 2.046 tokens de WikiText-2 en hold-out:
+Unica metrica publicada: prediccion de siguiente token en 12 ventanas de WikiText-2 de 2.048 tokens (12.276 predicciones) y throughput en RTX 3090.
 
 | Variante | Tamano | VRAM @ 1M (K4V2) | Top-1 | KL | RTX 3090 |
 |---|---:|---:|---:|---:|---:|
-| m1.5d4.0 | 8,3 GiB | 13,7 GiB | 71,0% | 0,502 | 49 tok/s |
-| m2.0d4.0 | 10,2 GiB | 15,6 GiB | 77,1% | 0,293 | 48 tok/s |
-| m3.0d4.0 | 13,9 GiB | 19,3 GiB | 82,7% | 0,158 | 49 tok/s |
-| m4.0d4.0 | 17,7 GiB | 23,1 GiB | 85,1% | 0,113 | 47 tok/s |
+| `m1.5d4.0` | 8,2 GB | 13,7 GiB | 71,4 % | 0,530 | 49 tok/s |
+| `m2.0d4.0` | 10,2 GB | 15,6 GiB | 79,1 % | 0,269 | 48 tok/s |
+| `m3.0d4.0` | 14,2 GB | 19,3 GiB | 85,4 % | 0,115 | 49 tok/s |
+| `m4.0d4.0` | 18,2 GB | 22,3 GiB | 87,9 % | 0,075 | 47 tok/s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) ni comparaciones con modelos similares en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 13,7 GiB (m1.5d4.0) y 23,1 GiB (m4.0d4.0) a 1M de contexto con configuracion K4V2. Los pesos ocupados van de 8,3 GiB a 17,7 GiB.
-- GPU recomendadas: RTX 3090 (24 GB) es la referencia del autor; caben todas las variantes. GPUs con menos de 24 GB podrian soportar m1.5d4.0 o m2.0d4.0 segun contexto, aunque el autor no lo documenta. A100 y H100 no se mencionan.
-- Cabe en consumer GPU: si, al menos en RTX 3090 (24 GB) y previsiblemente en GPUs de 24 GB o superiores.
-- Opciones de despliegue: unicamente runtime Water (https://github.com/OhRats-Technologies/water). Se carga con `python -m water.serving.http_api --model-dir ...`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 47-49 tok/s de decodificacion en RTX 3090 (mode 4).
+- VRAM para inferencia a contexto de 1M tokens: entre 13,7 GiB (`m1.5d4.0`) y 22,3 GiB (`m4.0d4.0`).
+- GPU recomendadas: el autor solo reporta mediciones en RTX 3090 (24 GB). No hay datos para A100, H100 ni otros modelos.
+- Cabe en GPU de consumo: sí, en RTX 3090 para las cuatro variantes a 1M de contexto; en tarjetas de 16 GB solo la variante `m1.5d4.0` (13,7 GiB) dejaria margen escaso.
+- Opciones de despliegue: exclusivamente el runtime Water (`water start qwen4-35b-a3b:m3.0d4.0`), instalado mediante `curl -fsSL https://water.ohrats.party/install.sh | sh`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Renderimiento estimado: 47-49 tok/s en RTX 3090; la latencia no se publica.
+- La tabla PLE dispersa de n-gramas se carga bajo demanda desde el modelo base, por lo que el despliegue requiere acceso al checkpoint original Qwen/Qwen4-35B-A3B (65,3 GiB BF16) ademas del repo cuantizado (98,6 GB).
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables del mismo autor ni del mismo tipo de cuantizacion.
+no disponible. No se han encontrado modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere un runtime especifico (Water) no compatible de serie con los motores de inferencia habituales (vLLM, llama.cpp, Ollama, TGI).
-- Perdida de calidad medible: incluso la mejor variante (m4.0d4.0) alcanza 85,1% de Top-1 con KL de 0,113 frente al modelo base; las variantes mas pequenas degradan bastante mas.
-- Sesgos conocidos: no documentados. Al ser un modelo derivado de Qwen4-35B-A3B, hereda los sesgos del modelo base, pero no se han evaluado.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- Idioma: no se especifican idiomas soportados; la evaluacion se hizo solo sobre WikiText-2 en ingles.
-- Licencia: Apache 2.0 (permite uso comercial), pero debe verificarse el cumplimiento con la licencia del modelo base Qwen/Qwen4-35B-A3B.
-- Estado del repositorio: 0 descargas y 0 likes; creado en diciembre de 2026, por lo que no cuenta con validacion de la comunidad.
-- No hay documentacion sobre soporte de tool calling, agentes ni capacidades multimodales.
+- Dependencia de un runtime propietario: los pesos no son cargables con las herramientas estandar del ecosistema (llama.cpp, vLLM, transformers) y requieren el runtime Water, cuya madurez y soporte a largo plazo no estan documentados.
+- Dependencia del modelo base: la tabla PLE dispersa se carga bajo demanda desde Qwen/Qwen4-35B-A3B, por lo que el checkpoint por sí solo no es autosuficiente.
+- Evaluacion muy limitada: solo 12.276 predicciones de WikiText-2; no hay benchmarks de razonamiento, codigo, matematicas ni multilingue.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; debe asumirse el del modelo base.
+- Idiomas: no documentados.
+- Licencia Apache 2.0 declarada, pero no se especifica si las restricciones del runtime Water afectan al uso comercial; verificar terminos del repositorio y del runtime antes de produccion.
+- Popularidad nula: 0 descargas y 1 like en el momento de la consulta; proyecto sin comunidad ni soporte conocido.
+- El resultado de busqueda web disponible corresponde a un grabador de pantalla (screenrec.com) y no guarda relacion con el modelo; se descarta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OhRats/Qwen4-35B-A3B-Water
-- Repositorio del runtime Water: https://github.com/OhRats-Technologies/water
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Runtime Water (GitHub): https://github.com/OhRats-Technologies/water
+- Instalador Water: https://water.ohrats.party/install.sh

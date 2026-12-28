@@ -2,98 +2,103 @@
 
 ## Resumen
 
-`divinetribe/gemma-4-31b-it-abliterated-4bit-mlx` es una cuantizacion a 4 bits en formato MLX de `null-space/gemma-4-31b-it-abliterated`, una version "abliterated" (sin direccion de rechazo) del modelo Gemma 4 31B instruct de Google. La publica el usuario divinetribe (Matt Macosko) como parte de su coleccion de modelos MLX para Apple Silicon y como pieza del proyecto `claude-code-local`, un stack que ejecuta Claude Code en local sobre chips de Apple.
+`divinetribe/gemma-4-31b-it-abliterated-4bit-mlx` es una cuantizacion de 4 bits en formato MLX del modelo `null-space/gemma-4-31b-it-abliterated`, que a su vez es una version "abliterated" (con la direccion de rechazo proyectada fuera de los pesos) de Gemma 4 31B en su variante instruct. Lo publica el desarrollador independiente divinetribe (Matt Macosko) para ejecutar inferencia local en Apple Silicon sin depender de la nube.
 
-Su proposito es ofrecer inferencia local sin conexion de un modelo de 31B de parametros en Macs con memoria unificada de 32 GB o mas, ocupando unos 17,3 GB en disco (unos 16 GB segun la model card) y sin censura de rechazos, gracias a la proyeccion de la direccion de rechazo descrita por Arditi et al. (2024). La cuantizacion es afin de 4 bits con tamano de grupo 64, en safetensors MLX.
+El modelo resuelve un problema muy concreto: el stack `claude-code-local` apuntaba a un repositorio `mlx-community/...` que no existia, y este repositorio actua como sustituto funcional. Con un peso en disco de aproximadamente 17,3 GB (unos 16 GB segun la model card), esta pensado para correr comodamente en un Mac de 32 GB de memoria unificada y con mayor holgura en equipos de 64 GB o mas.
 
-Es relevante ahora porque permite ejecutar en un MacBook un modelo de escala 31B con capacidad multimodal declarada en las etiquetas, cuando la version BF16 del modelo base ocupa unos 62 GB y no cabe en la mayoria de equipos de consumo. No obstante, la model card no documenta arquitectura, contexto ni resultados de benchmarks, por lo que esos datos figuran como no disponibles.
+Es relevante ahora porque combina tres tendencias: modelos abiertos de 31B con capacidad multimodal declarada en las etiquetas, cuantizacion de 4 bits especifica para el framework MLX de Apple, y eliminacion del comportamiento de rechazo mediante tecnicas de abliteracion, un enfoque que interesa a desarrolladores que quieren agentes locales sin fricciones de moderacion. La licencia declarada en el repositorio es Apache 2.0, aunque la model card enlaza tambien a la licencia de Gemma 4 de Google, lo que supone una contradiccion que conviene revisar antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetas del repo indican "multimodal" y familia Gemma 4) |
-| Parametros totales | no disponible (el nombre indica 31B; el recuento de parametros del repo no esta verificado) |
-| Parametros activos | no aplica (no se declara que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 4-bit afin, group size 64 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 en el repo; el campo `license_link` apunta a la licencia de Gemma 4 de Google |
-| Formato de pesos | MLX safetensors (repositorio de 17,3 GB) |
+| Arquitectura | Transformer (Gemma 4; detalles especificos no disponibles) |
+| Parametros totales | No disponible con verificacion (el ID del repositorio indica 31B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit afina con group size 64 (MLX) |
+| Idiomas soportados | Ingles (`en`); no se declaran otros |
+| Licencia | Apache 2.0 (el campo `license` del repo); la model card enlaza ademas a la licencia de Gemma 4 |
+| Formato de pesos | Safetensors MLX (`mlx`, libreria `mlx-lm`) |
+| Tamano del repositorio | 17,3 GB |
+| Modelo base | `null-space/gemma-4-31b-it-abliterated` (BF16, aproximadamente 62 GB) |
+| Modelo origen | Gemma 4 31B Instruct (variante "it") |
+| Pipeline | `text-generation` |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna, la composicion del dataset ni el proceso de entrenamiento del modelo base. Los metadatos del repositorio indican que deriva de `null-space/gemma-4-31b-it-abliterated` mediante cuantizacion (`base_model_relation: quantized`), y las etiquetas mencionan familia Gemma 4, capacidades multimodales y "ablation".
+La informacion disponible no detalla la arquitectura interna del modelo base: se sabe que es Gemma 4 en su variante instruct de 31B y que las etiquetas del repositorio indican caracter multimodal, pero no se publican datos sobre atencion, capas, ventana de contexto ni composicion del entrenamiento. Tampoco hay informacion sobre el volumen de tokens de entrenamiento ni sobre el uso de RLHF o DPO en el modelo base.
 
-La intervencion tecnica documentada es la abliteracion: proyeccion de la direccion de rechazo segun Arditi et al. (2024), aplicada antes sobre el modelo BF16 (~62 GB) que sirve de base. Sobre ese modelo se aplica una cuantizacion MLX de 4 bits afin con tamano de grupo 64. No se indica si hubo RLHF, DPO u otras tecnicas de alineamiento posteriores; la abliteracion suele eliminar parte de ese comportamiento de rechazo, pero no se detalla el procedimiento exacto ni los datos empleados.
+Lo que si esta documentado es el postprocesado aplicado en dos fases. Primero, `null-space/gemma-4-31b-it-abliterated` elimina la direccion de rechazo de los pesos mediante proyeccion de la direccion de rechazo, siguiendo el metodo de Arditi et al. (2024). Segundo, divinetribe aplica una cuantizacion de 4 bits afina con group size 64 en formato MLX sobre ese modelo en BF16, reduciendo el peso de aproximadamente 62 GB a unos 17,3 GB en disco para hacer viable la inferencia en Apple Silicon.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (pipeline `text-generation`, uso conversacional).
-- Razonamiento y generacion de codigo, segun la naturaleza instruct del modelo base Gemma 4; no se documentan benchmarks que lo cuantifiquen.
-- Capacidad multimodal declarada en las etiquetas del repositorio, aunque la model card no detalla modalidades concretas ni como invocarlas.
-- Comportamiento "uncensored": la abliteracion reduce los rechazos del modelo alineado original.
-- Uso local en Apple Silicon mediante `mlx-lm` (version 0.21+ segun la model card).
-- No se documenta soporte de tool calling, agentes, modo de razonamiento explicito ni audio.
-- Alcance idiomatico declarado: ingles unicamente.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y generacion de codigo (heredados del modelo instruct base; no hay evaluaciones publicadas en este repositorio).
+- Capacidad multimodal declarada en las etiquetas del repositorio (`multimodal`), aunque el pipeline publico es `text-generation` y no se detallan las modalidades concretas.
+- Comportamiento sin rechazos (uncensored) por la abliteracion aplicada: el modelo no declina peticiones que el modelo instruct original rechazaria.
+- Ejecucion local en Apple Silicon mediante `mlx-lm`.
+- No se documenta soporte explicito de tool calling, function calling, modo thinking ni capacidades de agente en la model card.
 
 ## Casos de uso
 
-- Ejecucion de Claude Code en local: el proyecto `claude-code-local` expone un servidor compatible con la API de Anthropic sobre MLX; este modelo es una de las opciones recomendadas para tareas de agente en Mac sin conexion.
-- Asistente de programacion sin nube en equipos con datos sensibles: al correr 100 % en local no requiere API key ni envia codigo a terceros, lo que encaja en flujos con NDA o datos de clientes.
-- Investigacion sobre abliteracion y seguridad: permite estudiar el efecto de eliminar la direccion de rechazo en un modelo de 31B cuantizado y compararlo con la version alineada.
-- Inferencia offline en MacBook: con 17,3 GB en disco y unos 15 tok/s en M4 Max, sirve para resumen, redaccion y preguntas tecnicas sin conexion.
-- Prototipado de aplicaciones conversacionales en Apple Silicon: integracion directa con `mlx_lm.load` y `mlx_lm.generate` en scripts de Python.
-- Redaccion tecnica en ingles sin restricciones de rechazo sobre temas sensibles (seguridad, medicina, legal), con la advertencia de que el usuario asume la moderacion.
-- Evaluacion comparativa de cuantizacion: medir la perdida de calidad del paso de BF16 (~62 GB) a 4-bit MLX en tareas concretas del propio usuario.
+- Agente de codigo local en Mac: integrado en el stack `claude-code-local`, el modelo sirve como backend de un servidor compatible con la API de Anthropic para ejecutar tareas de programacion sin salida a la nube. Su tamano de 31B y la cuantizacion de 4 bits permiten mantenerlo cargado en una Mac de 64 GB.
+- Desarrollo con requisitos de confidencialidad: al ser totalmente local y no requerir clave de API, encaja en flujos con codigo propietario o datos sujetos a NDA, un escenario que el propio autor menciona en su seccion de AirGap AI.
+- Asistencia conversacional sin moderacion: usos creativos, generacion de ficcion o analisis de contenido sensible donde los filtros del modelo instruct base interfieren, con la cautela de que la responsabilidad de moderacion recae en el operador.
+- Prototipado rapido en portatiles Apple: permite probar modelos de 31B en un MacBook de 32 GB sin infraestructura de GPU, gracias a los aproximadamente 17,3 GB de peso en disco.
+- Evaluacion de tecnicas de abliteracion: util para investigadores que comparan el comportamiento del modelo abliterated frente al instruct original en tareas de seguridad y alineacion.
+- Sustitucion directa de checkpoints MLX inexistentes: por diseno reemplaza al repositorio `mlx-community/...` al que apuntaba el launcher de `claude-code-local`, con la misma API de `mlx-lm`.
 
 ## Benchmarks y rendimiento
 
-El campo `model-index` de la model card declara resultados vacios (`"results": []`). No se han publicado resultados de benchmarks en la informacion disponible.
+El `model-index` del repositorio declara una entrada con la lista de resultados vacia (`results: []`). No se han publicado resultados de benchmarks en la informacion disponible.
 
-El unico dato de rendimiento proporcionado es de inferencia: aproximadamente 15 tokens por segundo en un M4 Max medido con `mlx-lm` 0.21+.
+Como dato de rendimiento operativo, la model card indica aproximadamente 15 tok/s en un M4 Max medidos con `mlx-lm` 0.21 o superior.
 
 ## Requisitos de hardware
 
-- Memoria: el repositorio ocupa 17,3 GB (la model card indica unos 16 GB en disco). Se necesita memoria unificada suficiente para cargar los pesos mas la cache KV; segun la model card corre con comodidad en un Mac de 32 GB y con soltura en 64 GB o mas.
-- GPU recomendadas: Apple Silicon de la familia M con memoria unificada; el dato de rendimiento corresponde a M4 Max.
-- No esta pensado para GPU NVIDIA: el formato es MLX safetensors, exclusivo del ecosistema de Apple.
-- Opciones de despliegue: `mlx-lm` (biblioteca Python) y servidor MLX con API estilo Anthropic (script `scripts/start-mlx-server.sh` del proyecto `claude-code-local`).
-- Latencia y throughput: ~15 tok/s en M4 Max segun el autor; no hay datos para otros chips.
+- Memoria unificada: el autor indica que funciona comodamente en un Mac de 32 GB y con mayor holgura en equipos de 64 GB o mas.
+- Peso en disco: aproximadamente 17,3 GB (la model card menciona unos 16 GB de huella).
+- GPU: orientado a Apple Silicon (M-series con 32 GB o mas de memoria unificada); no se documenta soporte para GPUs NVIDIA, A100, H100 ni RTX 4090.
+- Formato incompatible con GPUs CUDA sin conversion previa: los pesos son MLX safetensors, no GGUF.
+- Despliegue: `mlx-lm` (carga y generacion); el repositorio incluye una invocacion de ejemplo mediante `scripts/start-mlx-server.sh` en `claude-code-local`.
+- Throughput estimado: aproximadamente 15 tok/s en M4 Max.
+- Opciones como vLLM, llama.cpp, Ollama o TGI no estan documentadas para este repositorio en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| `divinetribe/gemma-4-31b-it-abliterated-4bit-mlx` (este) | 31B (nombre, no verificado) | no disponible | 4-bit MLX, safetensors | apache-2.0 (link a licencia Gemma 4) | Solo Apple Silicon, ~17,3 GB, ~15 tok/s en M4 Max |
-| `null-space/gemma-4-31b-it-abliterated` (modelo base) | 31B | no disponible | BF16 (~62 GB) | no disponible en la informacion | Mismo modelo sin cuantizar; requiere mucha mas memoria |
-| Otros modelos de la coleccion de divinetribe (Gemma 4 12B, Llama 3.3 70B, Qwen3, Qwen3-VL, Hermes 4, Muse Glimmer 30B) | variable | no disponible | MLX 4-bit | variable, no disponible | Misma familia de cuantizaciones para Apple Silicon; no se ofrecen metricas comparativas |
+No hay datos de benchmarks publicados para establecer comparativas de rendimiento. La comparativa se limita a caracteristicas declaradas:
 
-No se dispone de datos de rendimiento para construir una comparativa numerica con alternativas.
+| Modelo | Parametros | Cuantizacion / formato | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `divinetribe/gemma-4-31b-it-abliterated-4bit-mlx` | 31B (indicado en el ID, no verificado) | 4-bit MLX safetensors, group size 64, ~17,3 GB | No disponible | Apache 2.0 (repo) / licencia Gemma 4 enlazada | Hugging Face, 5.612 descargas, 2 likes |
+| `null-space/gemma-4-31b-it-abliterated` | 31B (indicado en el ID, no verificado) | BF16, ~62 GB | No disponible | No disponible | Hugging Face |
+| Gemma 4 31B Instruct (origen) | 31B (indicado en el ID, no verificado) | BF16 y cuantizaciones de la comunidad | No disponible | Licencia de Gemma 4 | Hugging Face / Google |
 
 ## Limitaciones y advertencias
 
-- Al ser un modelo abliterated, se han reducido los mecanismos de rechazo del modelo alineado; el autor advierte que la moderacion pasa a ser responsabilidad del usuario. Es esperable un mayor riesgo de generar contenido inapropiado o danoso.
-- Riesgo de alucinacion: no hay benchmarks que lo midan y la cuantizacion a 4 bits puede degradar la precision respecto al modelo BF16.
-- Solo declara soporte de ingles; el comportamiento en castellano u otros idiomas no esta documentado.
-- No se conoce la longitud de contexto, lo que impide planificar aplicaciones que dependan de ventanas largas.
-- Licencia: el repo declara apache-2.0, pero el enlace de licencia apunta a los terminos de Gemma 4 de Google; conviene revisar ambas antes de uso comercial, ya que pueden aplicar restricciones adicionales de uso aceptable.
-- Exclusivo de Apple Silicon: no se puede ejecutar en GPU NVIDIA o AMD con este formato.
-- La model card incluye afirmaciones de popularidad del autor y enlaces comerciales que no estan verificados en la informacion disponible.
-- Los datos de rendimiento (~15 tok/s, memoria) son declaraciones del autor y proceden de un unico chip (M4 Max).
+- Sesgos: el modelo hereda los sesgos del Gemma 4 base y no se han publicado analisis de sesgo tras la abliteracion.
+- Alucinacion: no hay evaluaciones publicadas de fidelidad o tasa de alucinacion para este checkpoint.
+- Abliteracion: eliminar la direccion de rechazo reduce la seguridad del modelo; el autor advierte explicitamente de que "la moderacion recae en el operador". Puede generar contenido danino o inapropiado en produccion.
+- Licencia ambigua: el campo `license` declara Apache 2.0, pero la model card enlaza a la licencia de Gemma 4 de Google (`ai.google.dev/gemma/docs/gemma_4_license`). Antes de un uso comercial conviene verificar que licencia prevalece, ya que las licencias de la familia Gemma imponen condiciones especificas de uso.
+- Idioma: solo se declara ingles (`en`); el rendimiento en castellano no esta documentado.
+- Contexto: la longitud de contexto no se especifica; no debe asumirse sin verificar con el modelo base.
+- Formato: los pesos MLX solo se ejecutan en Apple Silicon; no hay conversion GGUF documentada para GPUs CUDA.
+- Capacidad multimodal: aparece en las etiquetas, pero el pipeline declarado es `text-generation` y no se describe el uso de entradas de imagen.
+- Parametros no verificados: el autor indica que el recuento de parametros no esta verificado; el tamano de 31B procede del nombre del modelo.
+- Uso en produccion: la model card advierte de que no hay benchmarks del autor y el modelo se ofrece como sustituto de emergencia, sin garantias de calidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/divinetribe/gemma-4-31b-it-abliterated-4bit-mlx
+- Hugging Face: https://huggingface.co/divinetribe/gemma-4-31b-it-abliterated-4bit-mlx
 - Modelo base: https://huggingface.co/null-space/gemma-4-31b-it-abliterated
+- Coleccion "Abliterated MLX for Apple Silicon": https://huggingface.co/collections/divinetribe/text-abliterated-mlx-apple-silicon-6a7ecb045065b03333496ccd
+- Repositorio `claude-code-local`: https://github.com/nicedreamzapp/claude-code-local
+- GitHub del autor: https://github.com/nicedreamzapp
+- Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
+- Leaderboard Agent-12: https://nicedreamzapp.github.io/agent12/
 - Licencia de Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Proyecto claude-code-local: https://github.com/nicedreamzapp/claude-code-local
-- Perfil GitHub del autor: https://github.com/nicedreamzapp
-- Perfil Hugging Face del autor: https://huggingface.co/divinetribe
-- Coleccion Abliterated MLX: https://huggingface.co/collections/divinetribe/text-abliterated-mlx-apple-silicon-6a7ecb045065b03333496ccd
-- Leaderboard de agentes locales: https://nicedreamzapp.github.io/agent12/
-- Listado de modelos del autor: https://nicedreamzwholesale.com/software/huggingface/
-- Portfolio de software: https://nicedreamzwholesale.com/software/
+- Portfolio del autor: https://nicedreamzwholesale.com/software/
+- Modelos del autor: https://nicedreamzwholesale.com/software/huggingface/
 - AirGap AI: https://nicedreamzwholesale.com/airgap/
-- Patrocinio en GitHub: https://github.com/sponsors/nicedreamzapp
-- Paper de referencia de abliteration: Arditi et al. (2024), citado en la model card sin enlace directo
+- GitHub Sponsors: https://github.com/sponsors/nicedreamzapp

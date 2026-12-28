@@ -2,61 +2,57 @@
 
 ## Resumen
 
-Sakura Hy4.1-flash TQK7 es una cuantización experimental en formato GGUF del modelo Tencent Hy4.1-flash, una arquitectura Mixture-of-Experts (MoE) de 155.577.737.805 parámetros en el backbone con unos 11,3B de parámetros activos por token en tarea de texto. La publicación corre a cargo del usuario comunitario webmp3 y no es un lanzamiento oficial de Tencent. Su propósito es comprimir el modelo base en un único fichero de 39,9 GB (37,2 GiB) para poder ejecutarlo en máquinas con aproximadamente 40 GiB de memoria de GPU, como un AMD Strix Halo de 64 GB con 40 GiB asignados a la GPU.
+Sakura Hy4.1-flash TQK7 es una cuantización experimental en formato GGUF del modelo Tencent Hy4.1-flash, un transformer de tipo mezcla de expertos (MoE) con 155.577.737.805 parámetros totales y aproximadamente 11.000 millones de parámetros activos por token. La publica el usuario de Hugging Face webmp3 como lanzamiento comunitario independiente, no como versión oficial de Tencent, y comprime el modelo completo en un único archivo de 39,9 GB (37,2 GiB) mediante códigos de trellis a 1,875 bits por peso para los expertos.
 
-La cuantización se aplica solo a los expertos: estos se almacenan en códigos trellis a 1,875 bits por peso (formato TQK7), mientras que el resto de tensores se mantiene en precisión Q5_K/Q6_K equivalente a los ficheros Q5_K_M del autor. El resultado es un modelo solo de texto, orientado a inferencia conversacional en memoria ajustada, con soporte de etiquetas think y esfuerzo de razonamiento configurable entre `high` y `no_think`.
+El problema que resuelve es ejecutar un modelo MoE de más de 155.000 millones de parámetros en máquinas con unos 40 GiB de memoria de GPU, incluida la AMD Strix Halo con 64 GB, un objetivo inalcanzable con las cuantizaciones estándar del repositorio principal (la más pequeña, Q2_K, ocupa 56,8 GB). Es relevante ahora porque demuestra una técnica de cuantización extrema fuera de los tipos convencionales de GGUF y porque llega con un runtime parcheado para hacerla funcionar.
 
-Es relevante porque demuestra una vía de compresión agresiva (rotación Hadamard normalizada en bloques de 128 más codificación trellis) para modelos MoE de gran tamaño, aunque con limitaciones importantes: requiere un parche específico de llama.cpp que añade el tipo TQK7, un fichero externo de tabla n-gram compartida de 35,6 GB que permanece en SSD, y la calidad del codificador propio no está medida más allá de cuatro prompts cortos.
+Hay dos dependencias críticas que condicionan su uso: no carga en llama.cpp estándar, LM Studio ni Ollama, sino solo con el llama.cpp parcheado que añade el tipo de tensor TQK7, y requiere una tabla de n-gramas compartida de 35,6 GB almacenada aparte en el repositorio principal y leída desde SSD. Es un modelo solo de texto, con soporte de inglés y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (42 capas: 1 densa y 41 MoE); atención sparse y sliding-window con proporción 1:3 |
-| Parametros totales | 155.577.737.805 en el backbone (más 63,5B en la tabla n-gram del modelo original) |
-| Parametros activos | 11,3B por token (texto) |
-| Longitud de contexto | Hasta 1M tokens en el modelo original; los ficheros cuantizados se documentan para 32k y 64k de contexto |
-| Tipos de cuantizacion | TQK7 (códigos trellis, 1,875 bits por peso) en los expertos (gate, up, down); Q5_K y Q6_K en el resto de tensores |
+| Arquitectura | Transformer MoE (mezcla de expertos); más detalles del backbone no disponibles |
+| Parametros totales | 155.577.737.805 |
+| Parametros activos | Aproximadamente 11.000 millones por token |
+| Longitud de contexto | Hasta 64k documentados en la tabla de memoria del loader (32k: 0,6 GiB de caché; 64k: 1,3 GiB); contexto máximo oficial del modelo base no disponible |
+| Tipos de cuantizacion | TQK7 con codigos de trellis a 1,875 bits por peso para los expertos; tabla de n-gramas auxiliar en IQ4_NL |
 | Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | Tencent Hy License (other); pesos modificados respecto al original |
-| Formato de pesos | GGUF (un único fichero de 39,9 GB / 37,2 GiB); tabla n-gram separada NGRAM-IQ4_NL de 35,6 GB |
-| Expertos | 512 por capa, 16 activos, más 1 compartido |
-| Tamaño del repositorio | 39,9 GB |
+| Licencia | tencent-hy-license (etiquetada como "other" en el Hub) |
+| Formato de pesos | GGUF (archivo único de 39,9 GB / 37,2 GiB) más tabla de n-gramas GGUF de 35,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Tencent Hy4.1-flash emplea una arquitectura MoE con 42 capas, de las cuales 41 son de tipo mixture of experts y una es densa. Cada capa MoE consta de 512 expertos, de los que 16 permanecen activos más uno compartido, lo que da los 11,3B parámetros activos por token frente a los 155,5B del backbone completo. La atención combina capas sparse y de ventana deslizante en proporción 1:3. El modelo original soporta contextos de hasta 1M tokens y acepta imágenes, si bien esta cuantización elimina esa capacidad al no incluir proyector visual.
+El modelo base es Tencent Hy4.1-flash, un transformer con mezcla de expertos de 155,5B parámetros totales y unos 11B activos por token. Esta versión concreta no es un modelo entrenado sino una cuantización post-entrenamiento: los expertos se almacenan en códigos de trellis de 1,875 bits por peso (tipo de tensor TQK7), una técnica que va más allá de las cuantizaciones escalares habituales de GGUF. El paquete se completa con una tabla de n-gramas en IQ4_NL que actúa como componente auxiliar compartido entre todos los tamaños del repositorio principal.
 
-La metodología de cuantización es el elemento diferenciador de este fichero. Los expertos (gate, up y down) se rotan con una transformada de Hadamard normalizada en bloques de 128 y se codifican después con códigos trellis a 1,875 bits por peso, con un error relativo cuadrático documentado de 0,107 en cada uno de los tres conjuntos. El formato, el codebook y los kernels proceden del proyecto de AgentionAI (licencia MIT), pero el codificador es propio del autor, por lo que la calidad puede diferir de los ficheros Gyro de AgentionAI. El resto de tensores usa la matriz de importancia de Xylolabs del modelo predecesor Hy4-flash, manteniéndose en Q5_K y Q6_K. No consta información sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset ni si hubo RLHF o DPO).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. Lo que sí documenta la model card es que el modelo base soporta ajuste de esfuerzo de razonamiento con dos valores, `high` (por defecto) y `no_think`, configurables mediante `chat_template_kwargs`. La model card menciona etiquetas think en ese contexto, sin detalles sobre el esquema de razonamiento interno. El autor no ha medido la degradación de calidad introducida por la cuantización.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento con esfuerzo configurable mediante la clave `reasoning_effort` del template de chat: `high` (por defecto) o `no_think`; el modelo usa etiquetas think internamente.
-- Conocimiento general y razonamiento de nivel alto en el modelo base (los benchmarks documentados corresponden al modelo sin cuantizar).
-- Matemáticas y comprensión lectora en cinco idiomas en el modelo base (Belebele, INCLUDE).
-- Uso de ordenador (computer use) en el modelo instruct original: 74,9 % de éxito de tarea en OSWorld 2.1.
-- Generación de código en el modelo base (MBPP-plus: 73,7).
-- Servidor compatible con la API de OpenAI a través de llama-server en `http://127.0.0.1:8080/v1`.
-- Capacidad de visión: no disponible en esta cuantización (solo texto, sin proyector visual).
-- Soporte de tool calling: no verificado; el autor indica que no se ha medido.
-- Contexto largo: el modelo base llega a 1M tokens, pero esta cuantización solo se documenta y dimensiona para 32k y 64k.
+- Generación de texto conversacional en inglés y chino, con plantilla de chat compatible con el servidor llama.cpp.
+- Razonamiento configurable: esfuerzo `high` por defecto y modo `no_think` para respuestas directas sin cadena de razonamiento.
+- Uso de computadora (computer use) heredado del modelo base: la variante instruct de Tencent Hy4.1-flash alcanza 74,9 % de éxito de tarea en OSWorld 2.1.
+- Conocimiento general, razonamiento y matemáticas según los benchmarks del modelo base (MMLU, MMLU-Pro, SuperGPQA, SimpleQA, HellaSwag, ARC-Challenge, KOR-Bench, U-MATH, OCW Courses).
+- Generación de código evaluada en el modelo base (MBPP-plus, resultado no disponible en la información proporcionada).
+- API compatible con OpenAI en `http://127.0.0.1:8080/v1` mediante `llama-server`, lo que facilita integrarla en clientes existentes.
+- Solo texto: no hay capacidades de visión, audio ni multimodalidad documentadas.
+- Soporte de tool calling y agentes: no documentado explícitamente en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en estación de trabajo con 40-48 GB de memoria de GPU: el modelo cabe en 37,2 GiB de pesos más 0,6 GiB de caché de contexto a 32k, lo que permite atender conversaciones multi-turno en inglés y chino sin salida a servicios en la nube.
-- Despliegue en AMD Strix Halo de 64 GB: es el hardware para el que se construyó el fichero, asignando 40 GiB a la GPU; adecuado para entornos de desarrollo donde se prioriza memoria sobre rendimiento máximo.
-- Nodos con 2× GPU de 24 GB: la documentación indica que con 48 GB totales funciona con margen para más contexto, por lo que sirve para replicar el MoE en clústeres modestos.
-- Inferencia con API OpenAI-compatible: mediante llama-server se expone `/v1`, lo que permite sustituir un endpoint de un proveedor por un servidor local en aplicaciones existentes que consuman chat completions.
-- Modo de razonamiento controlado: con `reasoning_effort: no_think` se reduce el coste de tokens en tareas simples (extracción, clasificación, reformulación) y con `high` se emplea en tareas que requieren pasos intermedios.
-- Experimentación con cuantizaciones trellis: útil para investigadores que quieran evaluar la pérdida de calidad de TQK7 frente a Q5_K_M o Q4, siempre que dispongan del parche de llama.cpp b13683.
-- Ajuste de contexto según memoria: 32k con 37,8 GiB o 64k con 38,4 GiB (sin búferes de cómputo), lo que permite elegir el tamaño de ventana en función de la RAM disponible.
+- Inferencia local de un MoE de 155B en Strix Halo: el archivo está diseñado para equipos AMD Strix Halo con 64 GB asignando unos 40 GiB a la GPU, lo que permite ejecutar localmente un modelo que en formato original no cabe en una APU.
+- Asistente conversacional multiusuario en un servidor con 48 GB de VRAM: `llama-server` con `-np 1` y contexto de 32k sirve una API compatible con OpenAI para un único usuario concurrente con margen de memoria.
+- Servicio con contexto extenso: con 48 GB o más se puede ampliar la ventana hasta 64k (1,3 GiB de caché) para tareas de resumen de documentos largos o análisis de conversaciones extensas en inglés o chino.
+- Modo de razonamiento selectivo: usar `reasoning_effort: high` para problemas complejos de matemáticas o lógica y `no_think` para consultas triviales, reduciendo coste de generación en la misma infraestructura.
+- Evaluación e investigación de cuantización: como referencia reproducible de cuantización trellis a 1,875 bits por peso para estudiar la degradación de calidad frente a los archivos estándar desde Q2_K (56,8 GB).
+- Automatización de tareas de escritorio moderada: heredando el desempeño en computer use del modelo base, servir de motor de decisión en flujos agente-navegador cuando la tarea no requiere latencia baja (el autor no ha medido velocidad).
+- Despliegue en entorno Windows con Vulkan: el runtime precompilado `llama-b13683-tq-windows-vulkan.zip` de 25 MB permite arrancar el modelo con `start-hy41.bat` sin compilar.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por Tencent describen el modelo original sin cuantizar, no estos ficheros. El autor no ha medido la degradación introducida por la cuantización.
+Resultados publicados por Tencent para el modelo base sin cuantizar. No describen estos archivos GGUF: la model card advierte de que las cuantizaciones puntúan más bajo y que el autor no ha medido cuánto.
 
-Uso de ordenador (modelo instruct, mayor es mejor):
+Uso de computadora (modelo instruct, mayor es mejor):
 
 | Benchmark | Hy4.1 flash | Hy4 flash |
 |---|---:|---:|
@@ -67,64 +63,56 @@ Modelo base preentrenado, few-shot (mayor es mejor):
 | Área | Benchmark | Hy4.1 flash Base | Hy4 Base | Hy3 preview Base | DeepSeek-V4-flash-Base | DeepSeek-V4-Pro-Base |
 |---|---|---:|---:|---:|---:|---:|
 | Conocimiento | MMLU | 88,7 | 91,6 | 87,5 | 89,7 | 91,1 |
-| Conocimiento | MMLU-Pro | 71,1 | 73,9 | 65,8 | 68,6 | 73,4 |
-| Conocimiento | SuperGPQA | 57,8 | 62,7 | 52,3 | 52,5 | 54,8 |
-| Conocimiento | SimpleQA | 37,5 | 57,2 | 26,4 | 31,3 | 52,1 |
-| Razonamiento | HellaSwag (subconjunto) | 85,2 | 87,1 | 85,7 | 85,1 | 86,8 |
-| Razonamiento | ARC-Challenge | 95,0 | 97,3 | 96,0 | 97,3 | 97,0 |
-| Razonamiento | KOR-Bench | 54,7 | 57,6 | 54,6 | 53,4 | 55,4 |
+| | MMLU-Pro | 71,1 | 73,9 | 65,8 | 68,6 | 73,4 |
+| | SuperGPQA | 57,8 | 62,7 | 52,3 | 52,5 | 54,8 |
+| | SimpleQA | 37,5 | 57,2 | 26,4 | 31,3 | 52,1 |
+| Razonamiento | HellaSwag (subset) | 85,2 | 87,1 | 85,7 | 85,1 | 86,8 |
+| | ARC-Challenge | 95,0 | 97,3 | 96,0 | 97,3 | 97,0 |
+| | KOR-Bench | 54,7 | 57,6 | 54,6 | 53,4 | 55,4 |
 | Matemáticas | U-MATH | 69,8 | 71,6 | 60,9 | 57,4 | 64,8 |
-| Matemáticas | OCW Courses | 64,0 | 66,7 | 62,6 | 63,3 | 68,2 |
-| Código | MBPP-plus | 73,7 | 74,0 | 77,4 | 76,8 | 79,1 |
-| Idiomas | Belebele (5 idiomas, incl. alemán) | 93,8 | 95,0 | 94,2 | 94,4 | 95,2 |
-| Idiomas | INCLUDE | 82,8 | 88,1 | 84,3 | 84,0 | 84,3 |
-
-Estas filas corresponden al modelo base antes de entrenamiento por instrucciones, por lo que no reflejan el rendimiento del modelo de chat. Tencent advierte de que el modelo base a veces omite el formato de respuesta esperado, lo que puede distorsionar las puntuaciones. No hay resultados medidos de KL divergence, benchmarks, tool calling ni contexto largo para los ficheros cuantizados.
+| | OCW Courses | 64,0 | 66,7 | 62,6 | 63,3 | 68,2 |
+| Código | MBPP-plus | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- Memoria de GPU: 32 GB no es suficiente (los pesos solos ocupan 37,2 GiB); 40 GiB es ajustado; 48 GB (una tarjeta o 2× 24 GB) funciona con margen para más contexto.
-- Desglose de memoria: a 32k de contexto, 37,2 GiB de pesos más 0,6 GiB de caché suman 37,8 GiB; a 64k, 38,4 GiB. A esto se añaden búferes de cómputo de unos cientos de MB hasta aproximadamente 2 GB.
-- AMD Strix Halo con 64 GB: el caso para el que se diseñó el fichero, asignando unos 40 GiB a la GPU.
-- GPU recomendadas: no disponible; el autor no ha probado estas máquinas ni medido velocidad.
-- Fichero auxiliar: tabla n-gram compartida de 35,6 GB (NGRAM-IQ4_NL) que permanece en SSD.
-- Despliegue: requiere el parche de llama.cpp b13683 que añade el tipo trellis TQK7 (repositorio sakura-cloud-builds, rama tq-runtime, con instrucciones de compilación para CPU y Vulkan). No carga en llama.cpp upstream, LM Studio ni Ollama.
-- Llamada de referencia: `llama-server -m Sakura-Hy4.1-flash-TQK7-40GB.gguf --ple Sakura-Hy4.1-flash-NGRAM-IQ4_NL.gguf -ngl 999 -fa on --jinja -c 32768 -np 1 --temp 0.9 --top-p 1.0`.
-- Latencia y throughput: no medidos.
-- Alternativa: con más memoria, los ficheros estándar de Sakura-Hy4.1-flash-GGUF desde Q2_K (56,8 GB) son la opción recomendada.
+- VRAM/memoria de GPU estimada: 37,2 GiB solo en pesos, más 0,6 GiB de caché para 32k de contexto (37,8 GiB sin búferes de cómputo) o 1,3 GiB para 64k (38,4 GiB). Los búferes de cómputo suman desde unos cientos de MB hasta aproximadamente 2 GB.
+- 32 GB de GPU: no es suficiente, los pesos por sí solos ya lo superan.
+- 40 GiB: funciona al límite, con muy poco margen para contexto o búferes.
+- 48 GB (una tarjeta o 2× 24 GB): sí, con espacio para más contexto.
+- AMD Strix Halo con 64 GB: sí, asignando unos 40 GiB a la GPU; es el hardware para el que se creó el archivo.
+- GPU específicas (A100, H100, RTX 4090, etc.): no documentadas en la información disponible.
+- Latencia y throughput: no medidos por el autor; recomienda `-lzm on` para evitar que el runtime cargue la tabla de n-gramas entera en RAM, lo que en un equipo de 64 GB ralentiza notablemente la generación y alarga la carga.
+- Opciones de despliegue: exclusivamente el llama.cpp parcheado del directorio `runtime/` (binario precompilado Windows Vulkan de 25 MB; en Linux compilar desde el parche). No funciona en llama.cpp estándar, LM Studio ni Ollama.
+- Almacenamiento: 39,9 GB para el modelo en GPU y 35,6 GB de tabla de n-gramas en SSD, que debe permanecer en disco y leerse bajo demanda.
+- Comando de referencia: `llama-server -m hy41/Sakura-Hy4.1-flash-TQK7-40GB.gguf --ple hy41/Sakura-Hy4.1-flash-NGRAM-IQ4_NL.gguf -ngl 999 -fa on -lzm on --jinja -c 32768 -np 1 --temp 0.9 --top-p 1.0`
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---:|---|---|---|
-| Sakura Hy4.1-flash TQK7 (este) | 155,5B backbone / 11,3B activos | 32k-64k documentado (1M en el original) | Tencent Hy License | GGUF comunitario, requiere parche de llama.cpp |
-| Sakura Hy4.1-flash GGUF estándar (webmp3) | 155,5B backbone / 11,3B activos | No disponible en la información | Tencent Hy License | GGUF desde Q2_K (56,8 GB) en adelante |
-| Tencent Hy4.1-flash (original) | 155,5B backbone / 11,3B activos | Hasta 1M | Tencent Hy License | Pesos oficiales de Tencent; incluye visión y capas draft DFly2.1 |
-| DeepSeek-V4-flash-Base | No disponible | No disponible | No disponible | Solo datos de benchmark comparativo |
-| DeepSeek-V4-Pro-Base | No disponible | No disponible | No disponible | Solo datos de benchmark comparativo |
+| Modelo | Parámetros | Cuantización | Tamaño en disco | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Sakura Hy4.1-flash TQK7 (esta ficha) | 155,5B totales, ~11B activos | TQK7 trellis 1,875 bits + n-gramas IQ4_NL | 39,9 GB + 35,6 GB de tabla | Hasta 64k documentado | tencent-hy-license | Hugging Face, runtime parcheado obligatorio |
+| Sakura Hy4.1-flash GGUF estándar (mismo autor) | 155,5B totales, ~11B activos | Desde Q2_K | 56,8 GB (Q2_K) en adelante | No disponible | tencent-hy-license | Hugging Face, llama.cpp estándar |
+| Tencent Hy4.1-flash original | 155,5B totales, ~11B activos | Pesos sin cuantizar | No disponible | No disponible | tencent-hy-license | Hugging Face |
+| Hy4 flash Base (generación anterior) | No disponible | No disponible | No disponible | No disponible | No disponible | Referenciado en benchmarks de Tencent |
 
-En rendimiento, según los benchmarks del modelo base publicados por Tencent, Hy4.1-flash Base queda por detrás de Hy4 Base en casi todas las áreas salvo OCW Courses y MBPP-plus, y por detrás de DeepSeek-V4-Pro-Base en MMLU-Pro, SuperGPQA, SimpleQA, MBPP-plus, Belebele y OCW Courses; frente a DeepSeek-V4-flash-Base gana en MMLU (88,7 frente a 89,7 no; queda por debajo), SuperGPQA (57,8 frente a 52,5), SimpleQA (37,5 frente a 31,3) y U-MATH (69,8 frente a 57,4). En uso de ordenador, el instruct Hy4.1 flash anota 74,9 % en OSWorld 2.1 frente al 68,1 % de Hy4 flash.
+Frente a los archivos estándar del propio autor, esta cuantización reduce el requisito de memoria de 56,8 GB a 39,9 GB a costa de un runtime parcheado, una tabla auxiliar de 35,6 GB y calidad sin medir. Los resultados de benchmarks del modelo base muestran que Hy4.1-flash Base queda por detrás de Hy4 Base en la mayoría de las pruebas de conocimiento y razonamiento, pero supera a DeepSeek-V4-flash-Base en MMLU (88,7 frente a 89,7 es inferior) y está por delante de DeepSeek-V4-Pro-Base solo en SimpleQA no, en ARC-Challenge y algunas otras; en computer use mejora a su predecesor en 6,8 puntos (74,9 % frente a 68,1 %).
 
 ## Limitaciones y advertencias
 
-- La cuantización degrada la calidad: el autor advierte explícitamente de que a este tamaño se debe esperar una calidad claramente inferior a Q4 o superior; no ha medido cuánto.
-- No hay mediciones de benchmarks, KL divergence, tool calling, contexto largo ni inferencia en GPU real; solo se probaron 3 de 4 prompts cortos (inglés, alemán, conteo y Python) en CPU antes de subir el fichero.
-- El codificador trellis es propio y no el de producción de AgentionAI, por lo que la calidad puede diferir de los ficheros Gyro.
-- Solo texto: no hay proyector visual aunque el modelo original acepta imágenes.
-- No incluye las capas draft DFly2.1 del original para generación rápida.
-- No es un lanzamiento oficial de Tencent; es una publicación comunitaria independiente.
-- No carga en llama.cpp upstream, LM Studio ni Ollama: requiere un parche específico (b13683).
-- Necesita un fichero n-gram adicional de 35,6 GB en SSD, lo que complica despliegues y empaquetados.
-- Licencia Tencent Hy License: los pesos están modificados respecto al original; conviene revisar los términos para uso comercial.
-- Idiomas limitados a inglés y chino; el multilingüismo del modelo base (Belebele en 5 idiomas) no está verificado en esta cuantización.
-- Riesgo de alucinación no evaluado en este fichero; los benchmarks del modelo base muestran SimpleQA bajo (37,5), lo que sugiere fiabilidad limitada en conocimiento factual.
+- No es un lanzamiento oficial de Tencent: es una cuantización comunitaria independiente sujeta a la licencia tencent-hy-license, cuyos términos completos están en el archivo LICENSE del repositorio; revisar las restricciones de uso comercial antes de producción.
+- No carga en llama.cpp estándar, LM Studio ni Ollama: requiere el runtime parcheado con soporte TQK7 y la tabla de n-gramas de 35,6 GB en SSD junto al modelo; sin ambos archivos no arranca.
+- El script `start-hy41.bat` del zip actual no activa `-lzm on`; hay que añadirlo a la última línea o la carga y la generación se degradan en Windows con Vulkan.
+- La calidad tras la cuantización a 1,875 bits por peso no ha sido medida; se espera inferior a la del modelo original, que es el que reflejan los benchmarks publicados.
+- Solo inglés y chino: no hay soporte documentado de otros idiomas, incluido el español.
+- Solo texto: no hay visión ni audio.
+- Sesgos, riesgo de alucinación y comportamiento en dominios sensibles no documentados en la información disponible.
+- El autor no ha probado las máquinas objetivo ni medido velocidad; los requisitos de 40 y 48 GB son estimaciones del loader, no resultados medidos.
+- Con concurrencia superior a un usuario (`-np 1`) no hay datos de memoria ni de rendimiento; puede exceder los presupuestos indicados.
+- El modelo base obtiene 37,5 en SimpleQA frente a 57,2 de su predecesor, lo que sugiere mayor debilidad en conocimiento factual preciso.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/webmp3/Sakura-Hy4.1-flash-TQ-GGUF
-- Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Ficheros GGUF estándar de Sakura: https://huggingface.co/webmp3/Sakura-Hy4.1-flash-GGUF (incluye la tabla NGRAM-IQ4_NL)
-- Parche y compilación de llama.cpp (rama tq-runtime): https://github.com/gtotaro86-ai/sakura-cloud-builds/tree/tq-runtime/tq-runtime
-- Código de AgentionAI (formato trellis, MIT): https://github.com/agentionai/llama.cpp
-- Matriz de importancia de Xylolabs: https://huggingface.co/Xylolabs/Hy4-flash-GGUF
-- Licencia: LICENSE incluido en el repositorio del modelo
+- Runtime parcheado y pasos de compilación: https://huggingface.co/webmp3/Sakura-Hy4.1-flash-TQ-GGUF/tree/main/runtime
+- Repositorio principal con la tabla de n-gramas y archivos estándar: https://huggingface.co/webmp3/Sakura-Hy4.1-flash-GGUF/tree/main
+- Modelo base Tencent Hy4.1-flash: https://huggingface.co/tencent/Hy4.1-flash

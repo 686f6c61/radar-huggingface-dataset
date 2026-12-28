@@ -1,89 +1,89 @@
 # ThalisAI/solstice-cloud-lora
 
 ## Resumen
+Solstice Cloud Strife LoRA es un adaptador LoRA de bajo rango (rank 6) entrenado sobre el modelo base Solstice 62M, un modelo de difusion de pixel art de 62 millones de parametros desarrollado por ThalisAI. El adaptador introduce un concepto concreto de personaje, Cloud Strife de Final Fantasy VII, en la generacion text-to-image del modelo base, permitiendo solicitar al personaje en distintas poses, proporciones y ropa: uniforme signature, chandal (casual) o atuendo black zip-up, ademas de combinaciones nuevas.
 
-Solstice Cloud LoRA es un adaptador LoRA de bajo rango disenado para el modelo base ThalisAI/solstice-62m-pixel-art, un modelo de generacion de imagenes de pixel art de 62 millones de parametros desarrollado por ThalisAI (thalismind). El adaptador ensena al modelo base a generar representaciones en pixel art de Cloud Strife, el personaje de Final Fantasy VII, con distintos atuendos, proporciones (estilo videojuego o estilo cinematografico) y encuadres (cuerpo entero o retrato de busto).
+El adaptador se distribuye en safetensors y funciona con las variantes Regular (normal) y Turbo del modelo base release d62-1224. Su relevancia es importante para el ecosistema open source: muestra que un modelo generativo de pixel art ultracompacto (62M parametros, 0.0 GB en el repo, ~1 a 1.4 GB de VRAM con el text encoder Prism 60M) puede adaptarse a conceptos de personaje con un LoRA de pocos cientos de parametros efectivos, manteniendose en una licencia Apache 2.0 y siendo ejecutable en hardware de consumo.
 
-El LoRA tiene rango 16 y se distribuye en dos formatos: fp32 (cloud.safetensors) y bf16 (cloud.bf16.safetensors), ambos compatibles con el modelo base en sus variantes Regular y Turbo. Su relevancia practica radica en que demuestra un flujo completo de personalizacion de un modelo text-to-image pequeno (62M) mediante LoRA, ejecutable en GPUs de consumo con tan solo 1,0-1,4 GB de memoria cuando se usa el codificador de texto alternativo Solstice Prism 60M en lugar del codificador gated por defecto.
-
-La version del adaptador es d62-1211 (16 de diciembre de 2026), ligada especificamente a los pesos d62-1211 del modelo base. La licencia de los pesos es Apache 2.0, aunque los derechos sobre el personaje representado tienen consideraciones separadas que el autor documenta en la seccion de fuentes y derechos.
+La version actual es la d62-1224 (2026-12-27), compatible con d62-1224 (1.0), mientras que la version beta d62-1211 se mantiene en la carpeta `d62-1211/`. Nota: existen referencias externas en la model card a URLs con el identificador `solstice-cloud-strife-lora`, pero la ficha registrada es `solstice-cloud-lora`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango, rank 16) sobre modelo base text-to-image Solstice 62M |
-| Parametros totales | No disponible (adaptador LoRA rank 16; el modelo base tiene 62M) |
+| Arquitectura | LoRA sobre modelo base Solstice 62M (difusion text-to-image de pixel art); rango 6 |
+| Parametros totales | No disponibles de forma desagregada; modelo base de 62M; LoRA rank 6 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo text-to-image, no LLM) |
-| Tipos de cuantizacion | fp32 y bf16 (pesos del LoRA); el modelo base soporta ejecucion en 1,0-1,4 GB de VRAM |
-| Idiomas soportados | No disponible (prompts en ingles segun los ejemplos de la model card) |
-| Licencia | Apache 2.0 (pesos del LoRA; derechos del personaje con consideraciones aparte) |
-| Formato de pesos | safetensors (cloud.safetensors en fp32, cloud.bf16.safetensors en bf16) |
+| Longitud de contexto | No aplica (modelo text-to-image; no hay ventana de contexto textual) |
+| Tipos de cuantizacion | fp32 (cloud.safetensors) y bf16 (cloud.bf16.safetensors); el modelo base usa teacher.safetensors en pytorch/d62-1224 |
+| Idiomas soportados | No disponibles (prompts en ingles segun los ejemplos de la model card) |
+| Licencia | Apache 2.0 (pesos); el personaje Cloud Strife tiene consideraciones propias (ver Sources and rights) |
+| Formato de pesos | safetensors (fp32 y bf16) |
+| Modelo base | ThalisAI/solstice-62m-pixel-art (release d62-1224) |
+| Pipeline | text-to-image |
+| Compatibilidad | Regular (normal) y Turbo del base Solstice 62M 1.0 |
+| Fuerza recomendada | 1.0 (bajar si Turbo exagera el efecto) |
 
 ## Arquitectura y entrenamiento
+El adaptador es un LoRA de rango 6 entrenado sobre el modelo base Solstice 62M, un modelo de difusion de pixel art con 62 millones de parametros que trabaja a resolucion 32px (la model card indica que `generate.py` antepone automaticamente el prefijo `pixel art, 32px, `). El LoRA se suministra en dos formatos: fp32 (`cloud.safetensors`) y bf16 (`cloud.bf16.safetensors`), con la misma estructura de la release oficial de LoRAs del autor. El entrenamiento se realizo sobre captions estructuradas por tipo de plano y proporciones: cuerpo completo con `game proportions` (cabeza grande y cuerpo corto) o `film proportions` (figura esbelta con cabeza pequena), retratos de cabeza y hombros sin keyword de proporciones, y vistas frontales, tres cuartos, laterales y traseras.
 
-El adaptador es un LoRA de rango 16 que modifica los pesos del modelo base Solstice 62M d62-1211, un modelo de generacion de pixel art de 62 millones de parametros. El LoRA funciona tanto con la variante Regular (normal) como con la variante Turbo del modelo base; las imagenes de muestra se generaron con la variante Regular a fuerza 1.0. El autor recomienda reducir la fuerza si la variante Turbo exagera el efecto.
-
-El entrenamiento del adaptador se realizo sobre captions especificos que el autor documenta en la model card, organizados por atuendo (uniforme caracteristico, conjunto negro con cremallera, casual y de invierno) y por tipo de encuadre (cuerpo entero con palabras clave de proporciones, o retrato de busto sin palabra clave de proporciones). No se dispone de informacion sobre el numero de imagenes de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO. El adaptador incluye palabras clave de control como "game proportions" (cabeza grande y cuerpo corto) y "film proportions" (figura esbelta con cabeza pequena) para controlar las proporciones del personaje.
+Los datos de entrenamiento corresponden a captions con vocabulario especifico de atuendos (uniforme signature con cuello alto sin mangas azul oscuro, hombrera metalica, cinturon marron, pantalon bombacho y botas marrones; chandal gris con sudadera, vaqueros y zapatillas blancas; atuendo black zip-up con top sin mangas y falda-delantal negra). La model card no detalla el numero de imagenes de entrenamiento ni el proceso de optimizacion, y no se reportan tecnicas como RLHF/DPO (no aplicables a un difusion text-to-image). La innovacion practica reside en la extrema compacidad: el LoRA completo con el base puede ejecutarse en 1.0 a 1.4 GB de VRAM usando el text encoder abierto Prism 60M (T5Gemma2B/60M), evitando el encoder gated por defecto.
 
 ## Capacidades
-
-- Generacion de imagenes en pixel art de un personaje concreto (Cloud Strife) a partir de prompts de texto en ingles.
-- Control de proporciones mediante palabras clave: `game proportions` para estilo videojuego y `film proportions` para estilo cinematografico.
-- Control de encuadre: sprites de cuerpo entero y retratos de busto (hombros y cabeza).
-- Control de vistas y poses: vista frontal, tres cuartos, lateral y trasera; la direccion y la pose varian segun la semilla.
-- Generacion de atuendos entrenados (uniforme caracteristico, conjunto negro con cremallera, casual, invierno) y generalizacion a atuendos no vistos en entrenamiento (el autor muestra un ejemplo con chaqueta de chef blanca y pantalones negros).
-- Compatible con las variantes Regular y Turbo del modelo base.
-- Integracion en ComfyUI mediante el nodo LoRA del paquete Pixel Art Nodes del autor.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes, al ser un adaptador de un modelo text-to-image.
+- Generacion text-to-image de sprites pixel art de 32px con el personaje Cloud Strife mediante el prefijo `Cloud Strife` en el prompt.
+- Control de proporciones de cuerpo completo: `game proportions` (cabeza grande, cuerpo corto) y `film proportions` (figura esbelta, cabeza pequena).
+- Soporte de retratos de cabeza y hombros (sin keyword de proporciones, ya que se entrenaron sin ella).
+- Generacion de vistas frontales, tres cuartos, laterales y traseras, con variacion de direccion y pose segun la semilla.
+- Soporte de atuendos entrenados: uniforme signature, chandal gris casual y atuendo black zip-up, con vocabulario de captions especifico.
+- Generalizacion a atuendos no vistos en entrenamiento (la model card cita una chaqueta de chef blanca y pantalon negro como ejemplo).
+- Funcionamiento en pipeline de difusion compatible con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
+- Compatibilidad con el modo Regular y Turbo del modelo base; no aplica tool calling, function calling, agentes ni capacidades multilingues documentadas.
 
 ## Casos de uso
-
-- Generacion de sprites para videojuegos indie: el LoRA produce sprites de cuerpo entero en pixel art con proporciones de videojuego (`game proportions`), adecuados para prototipado rapido de personajes en proyectos de rol o aventura.
-- Creacion de retratos de personaje para fichas o dialogos: con retratos de busto y vistas de tres cuartos o lateral, se pueden generar avatares consistentes para menus de seleccion o cuadros de dialogo.
-- Ilustracion de fan art y contenido de comunidad: el adaptador permite generar escenas del personaje con atuendos variados (casual, invierno) sin necesidad de un pipeline de difusion de gran tamano.
-- Prototipado de variaciones de vestuario: el modelo generaliza a atuendos no presentes en el entrenamiento (el autor demuestra una chaqueta de chef), lo que sirve para explorar disenos antes de encargar arte final.
-- Pruebas de concepto en entornos con recursos limitados: al ejecutarse en 1,0-1,4 GB de VRAM con el codificador Solstice Prism 60M, es viable en portatiles con GPU de consumo para demostraciones o talleres.
-- Integracion en flujos de trabajo de ComfyUI: mediante Pixel Art Nodes, el LoRA se puede encadenar con otros nodos para generar hojas de personaje (turnarounds) o lotes de sprites con semillas fijas.
-- Educacion y experimentacion con LoRA: al ser un adaptador rank 16 sobre un modelo de 62M, sirve como ejemplo didactico de personalizacion de modelos text-to-image pequenos con coste computacional bajo.
+- Generacion de sprites para videojuegos indie: usar el modelo con `Cloud Strife` y `game proportions` para producir hojas de sprites 32px de cuerpo completo en vista frontal y trasera, listas para integrar en motores 2D con consistency de direccion por semilla.
+- Creacion de retratos de personaje para dialogos y pantallas de menu: prompts de head-and-shoulders con `film proportions` implicita (sin keyword) y vistas tres cuartos para generar retratos coherentes con el rostro e indumentaria caracteristica.
+- Prototipado rapido de concept art pixelado: barajar seeds fijas con `Cloud Strife` y descripciones de atuendos nuevos (chef jacket, uniformes alternativos) para validar variaciones de diseno antes de encargar arte final.
+- Demos interactivas en ComfyUI: cargar `cloud.safetensors` en el nodo LoRA de Pixel Art Nodes y construir grafos de difusion con muestreo Regular a fuerza 1.0 para experimentar con poses y direcciones en sesiones de diseno exploratorio.
+- Estudios de adaptacion de conceptos en modelos pequenos: reproducir el entrenamiento de LoRA rank 6 sobre un difusion de 62M ejecutable en 1-1.4 GB de VRAM para investigar eficiencia de adaptacion y generalizacion de personajes a atuendos no vistos.
+- Generacion de assets para fan art y prototipado de merchandising: producir ilustraciones 32px de cuerpo completo con vistas controladas, utiles como base para stickers, iconos o validacion de concepto con comunidades.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks cuantitativos en la informacion disponible. La model card muestra imagenes cualitativas (showcase de nueve prompts con seeds 0 y 1, fuerza 1.0) pero no valores numericos de FID, CLIP score u otras metricas.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 1,0 a 1,4 GB de GPU cuando se usa el codificador de texto alternativo Solstice Prism 60M (`--text-encoder prism-60m`) en lugar del codificador gated por defecto.
-- GPU recomendadas: no disponible. Dado el bajo requisito de memoria, cabe en cualquier GPU de consumo con al menos 2 GB de VRAM, aunque el autor no especifica modelos concretos.
-- Cabe en GPU de consumo: si, segun el dato de 1,0-1,4 GB de memoria indicado por el autor.
-- Opciones de despliegue: script `generate.py` del modelo base (PyTorch), nodo LoRA de ComfyUI mediante Pixel Art Nodes. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLM, no a este text-to-image).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: 1.0 a 1.4 GB con el text encoder abierto Prism 60M (`--text-encoder prism-60m`); mayor si se usa el encoder gated por defecto del release.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM; por la baja huella tambien es viable en RTX 3060, RTX 4060 y superiores; el modelo base corre en GPU de gama baja e incluso CPU (no confirmado numéricamente).
+- Cabe en GPU consumer: si, con 4 GB o mas de forma holgada; con Prism 60M el margen es amplio.
+- Opciones de despliegue: `generate.py` del repo base Solstice 62M; ComfyUI con Pixel Art Nodes; integracion via safetensors en difusion basada en PyTorch. No se documenta vLLM, llama.cpp, Ollama ni TGI (no aplican a un difusion de 62M orientado a image generation).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni referencias a otros adaptadores LoRA comparables para el mismo modelo base. Existen otros LoRA del mismo autor para Solstice 62M (enlazados en la model card mediante la consulta `base_model:adapter:ThalisAI/solstice-62m-pixel-art`), pero no se dispone de sus especificaciones en esta ficha.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Solstice Cloud Strife LoRA (este) | LoRA rank 6 sobre base 62M | no aplica | no disponibles | Apache 2.0 (pesos) | Hugging Face, repo 0.0 GB |
+| Solstice 62M (base) | 62M | no aplica | no disponibles | Apache 2.0 (release) | Hugging Face |
+| Otros LoRAs Solstice 62M | rank 6 sobre base 62M | no aplica | no disponibles | Apache 2.0 | Hugging Face (listado `base_model:adapter:ThalisAI/solstice-62m-pixel-art`) |
+| Modelos SD/SDXL-LoRA comparables | 860M-6.6B (base) | no aplica | ampliamente documentados, no citados aqui | segun base | Hugging Face |
+
+Comparativa limitada a alternativas de la misma familia; no se han proporcionado datos de modelos de pixel art de terceros para contrastar parametros y rendimiento.
 
 ## Limitaciones y advertencias
-
-- El adaptador solo es compatible con los pesos d62-1211 del modelo base Solstice 62M; no funciona con otras versiones.
-- Los prompts de la model card estan en ingles; no hay informacion sobre soporte de otros idiomas.
-- La direccion y la pose del personaje varian segun la semilla, por lo que no hay control determinista de la orientacion sin fijar la semilla.
-- Con la variante Turbo del modelo base el efecto del LoRA puede exagerarse; el autor recomienda reducir la fuerza.
-- El personaje representado (Cloud Strife, de Final Fantasy VII) esta sujeto a derechos de propiedad intelectual de terceros; la licencia Apache 2.0 cubre los pesos del adaptador, pero el autor remite a una seccion de fuentes y derechos para el personaje. Es necesario revisar esas consideraciones antes de un uso comercial del contenido generado.
-- Al ser un modelo de 62M de parametros, la fidelidad de los detalles y la variabilidad de las salidas estan limitadas por la capacidad del modelo base; no se dispone de datos cuantitativos de calidad.
-- No hay datos publicados sobre sesgos, tasa de alucinacion visual ni evaluaciones cuantitativas.
-- El codificador de texto por defecto del modelo base esta gated; para evitar la descarga restringida hay que usar el codificador alternativo Solstice Prism 60M.
+- Alucinacion y variabilidad: las direccion y pose varian por semilla; la model card recomienda fijar la seed y comparar para entender la consistencia, pero no garantiza resultados deterministas.
+- Sesgos: no disponibles en la informacion proporcionada; al ser un LoRA de un personaje concreto, las salidas estaran sesgadas hacia los atuendos y planos de entrenamiento.
+- Limitaciones de idioma: los prompts y vocabulario de captions estan en ingles; no hay documentacion sobre otros idiomas.
+- Restricciones de licencia: los pesos son Apache 2.0, pero el personaje Cloud Strife pertenece a Square Enix y su uso comercial puede estar sujeto a derechos de propiedad intelectual; la model card remite a "Sources and rights" para el personaje.
+- Caveats de produccion: el LoRA depende del release concreto del base (d62-1224; los archivos de `d62-1211/` solo funcionan con la beta). En Turbo puede amplificar el efecto y hay que bajar la fuerza por debajo de 1.0. El encoder por defecto es gated; usar Prism 60M para saltarlo.
+- Repositorio vacio en descargas y likes (0 en ambos), por lo que no hay senales de adopcion ni validacion comunitaria; el tamano reportado de 0.0 GB sugiere que los ficheros pueden no estar subidos al momento de la consulta.
 
 ## Enlaces
-
-- Repositorio Hugging Face del LoRA: https://huggingface.co/ThalisAI/solstice-cloud-lora
-- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Codificador de texto alternativo Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=cloud
-- Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Repositorio del autor: https://github.com/thalismind
-- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
-- Listado de todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
-- Pesos del LoRA (fp32): https://huggingface.co/ThalisAI/solstice-cloud-strife-lora/resolve/main/cloud.safetensors
-- Pesos del LoRA (bf16): https://huggingface.co/ThalisAI/solstice-cloud-strife-lora/resolve/main/cloud.bf16.safetensors
+- Hugging Face: https://huggingface.co/ThalisAI/solstice-cloud-lora
+- Modelo base: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- LoRA Atlas (demo): https://thalismind.github.io/solstice-lora-atlas/#lora=cloud
+- Embedding Atlas (demo): https://thalismind.github.io/solstice-embedding-atlas/
+- ComfyUI Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Perfil del autor: https://github.com/thalismind
+- Text encoder Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Listado de LoRAs para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Pesos LoRA (fp32): https://huggingface.co/ThalisAI/solstice-cloud-strife-lora/resolve/main/cloud.safetensors (referencia de la model card)
+- Pesos LoRA (bf16): https://huggingface.co/ThalisAI/solstice-cloud-strife-lora/resolve/main/cloud.bf16.safetensors (referencia de la model card)

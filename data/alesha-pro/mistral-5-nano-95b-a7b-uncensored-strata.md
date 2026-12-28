@@ -2,96 +2,98 @@
 
 ## Resumen
 
-Mistral-5-Nano-95B-A7B-Uncensored-Strata es un paquete de inferencia publicado por el usuario alesha-pro que combina los pesos oficiales, sin modificar, de Mistral 5 Nano (95B-A7B, MoE nativo en MXFP4) con un vector de control NCV1 de 1 MB que permite activar o desactivar en tiempo de ejecución la eliminación de rechazos (abliteration). El modelo base es un Mixture of Experts de 95.000 millones de parámetros totales y 7.000 millones activos, distribuido en cuatro shards safetensors que suman unos 59 GiB.
+Mistral-5-Nano-95B-A7B-Uncensored-Strata es un paquete de inferencia empaquetado por el usuario alesha-pro sobre los pesos oficiales de Mistral 5 Nano (`95B-A7B`, en cuantizacion nativa MXFP4), un modelo MoE de Mistral AI. El repositorio no modifica los pesos: los shards de safetensors (unos 59 GiB) son copia byte a byte de `mistralai/NemoChonk-Nano-95B-A7B-Preview` en la revision `734979ee6f2e51b194a223139ce58b00f7a6dde2`, verificables con `SHA256SUMS`. Lo que aÃ±ade el paquete es una infraestructura de ejecucion concreta: el motor Tundra v0.1.0 (construido sobre Strata), un vector de control de rechazo de 1,0 MB en formato NCV1 y utilidades de despliegue para GPUs Ampere (`sm_86`).
 
-La relevancia práctica del paquete es doble: por un lado, ofrece un despliegue "llave en mano" sobre GPUs Ampere de consumo (1 a 4 RTX 3090 sin NVLink, a través de PCIe 3.0) mediante un fork del motor Strata con kernels CUDA `sm_86` para MXFP4; por otro, mantiene los pesos upstream intactos y aplica el comportamiento sin censura como una proyección reversible en runtime, de modo que basta con omitir el flag `--cvec` para recuperar el comportamiento original sin coste adicional.
+La pieza diferencial es la eliminacion reversible de rechazos mediante un vector de control (`--cvec`), derivado de `abliteration_edit.safetensors` de `OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored` (bloques 8 a 35, rango 3, escala 1,15, calibrado a 0,7 en runtime). El autor reporta 0/64 rechazos en Harmful-Val con el vector activo. El modelo incluye la torre de vision Pixtral y una cabeza de borrador MTP dentro de los propios shards, lo que permite decodificacion especulativa sin ficheros adicionales.
 
-El paquete está orientado a desarrolladores que quieran ejecutar un MoE de 95B en hardware de gama consumer y a investigadores que necesiten estudiar o controlar el comportamiento de rechazo de forma reversible.
+Su relevancia practica es que ofrece un despliegue listo para tarjetas RTX 3090 de segunda mano: el autor reporta hasta 108,5 tok/s con una 3090 y 346,3 tok/s con cuatro 3090 sin NVLink, con kernels MXFP4 nativos para `sm_86` y binarios precompilados para Linux x86_64 y Windows 10/11 x64. El repositorio acumula 1054 descargas y 33 likes desde su creacion el 18 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer; motor de inferencia Strata (`strata-nemochonk`, fork `sm_86`) |
-| Parametros totales | 95B (95.000 millones) |
-| Parametros activos | 7B (A7B) |
-| Longitud de contexto | No disponible en la informacion proporcionada (los presets de lanzamiento usan `--ctx 8704`) |
-| Tipos de cuantizacion | MXFP4 nativo en los pesos; cuantizacion adicional en runtime: `--dense-quant q6all`, `--cpu-q8` |
-| Idiomas soportados | No disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (`license: other`) |
-| Formato de pesos | Safetensors (4 shards, ~59 GiB), indice `consolidated.safetensors.index.json`, config `params.json`, tokenizer Tekken (`tekken.json`); vector de control en formato NCV1 (`.ncb`, 1,0 MB) |
+| Arquitectura | Transformer MoE (mezcla de expertos), con torre de vision Pixtral y cabeza de borrador MTP integradas |
+| Parametros totales | 95B (segun la denominacion `95B-A7B`) |
+| Parametros activos | 7B (segun la denominacion `95B-A7B`) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | MXFP4 nativo (59 GiB de pesos sin modificar) |
+| Idiomas soportados | no disponible |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (`license: other`, `mistral-5-ecosystem-open-weight-license`) |
+| Formato de pesos | safetensors (`consolidated-00001..00004-of-00004.safetensors`), indice `consolidated.safetensors.index.json`, tokenizador Tekken (`tekken.json`), vector de control NCV1 (`.ncb`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Mixture of Experts de 95B parámetros totales con 7B activos por token, publicado por Mistral AI como `mistralai/NemoChonk-Nano-95B-A7B-Preview` en revisión `734979ee6f2e51b194a223139ce58b00f7a6dde2`. Los pesos se distribuyen en formato MXFP4 nativo (4 bits de punto flotante con bloque de escala), lo que reduce el tamaño del repositorio a unos 59 GiB. Este paquete no modifica ni reentrena los pesos: cada shard copia byte a byte el original y se verifica con `SHA256SUMS`.
+El modelo base es un MoE de 95B parametros totales con 7B activos, servido en cuantizacion nativa MXFP4 (formato de punto flotante de 4 bits con escalas compartidas por bloque), segun la propia model card y las etiquetas del repositorio. Los shards incluyen la torre de vision Pixtral y una cabeza de borrador MTP (multi-token prediction), lo que habilita vision y decodificacion especulativa dentro del mismo paquete de pesos. La arquitectura de atencion y el numero de capas no se detallan en la informacion disponible, aunque el vector de control abarca los bloques 8 a 35.
 
-La capa de "uncensored" proviene de `OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored` (revisión `ebe02149e9b716be26b00563031bbeed35c69ba2`), que publica `abliteration_edit.safetensors` con direcciones de subespacio de rechazo en los bloques 8 a 35, de rango 3 y factor `s = 1.15`. alesha-pro convierte ese basis al formato NCV1 de Strata (`mistral5-nano-cvec-uncensored.ncb`, 1,0 MB) y lo calibra para `strata-nemochonk` con `--cvec-scale 0.7`. La innovación técnica principal es que la proyección se aplica en runtime sobre las activaciones, no sobre los pesos, por lo que el efecto es reversible y no altera el fichero en disco. El motor Strata incluye kernels MXFP4 nativos para `sm_86`, calentamiento de caché de prefill D2D en línea, offload asíncrono de carriles CPU con AVX2 y captura completa de CUDA Graph con TP=4 sin NVLink. No se proporcionan datos sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+No hay datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni si se aplico RLHF o DPO. La unica informacion de post-entrenamiento se refiere al procedimiento de abliteracion: el vector de control se convierte desde `abliteration_edit.safetensors` de `OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored` (bloques 8 a 35, rango 3, `s = 1.15`) al formato NCV1 del motor y se calibra a escala 0,7 para uso en runtime. La eliminacion de rechazos es reversible desactivando la bandera `--cvec`.
 
 ## Capacidades
 
-- Generación de texto autoregresiva con arquitectura MoE de 95B totales y 7B activos por token.
-- Razonamiento y generación de código: el modelo base es de propósito general; no se publican evaluaciones específicas en la información disponible.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; el tokenizer Tekken está incluido en el repositorio, pero no se listan idiomas.
-- Modo "uncensored" activable y reversible mediante el vector de control NCV1 (`--cvec` con `--cvec-scale 0.7`); sin el flag, el modelo recupera el comportamiento original con logits idénticos al stock.
-- Ejecución en GPUs Ampere de consumo (`sm_86`, RTX 3090) con offload a RAM y a CPU, y escalado a TP=4 sobre PCIe 3.0 sin NVLink.
+- Generacion de texto en modo base con el tokenizador Tekken.
+- Vision: la torre Pixtral esta incluida en los shards; el autor indica "Vision + MTP built-in".
+- Decodificacion especulativa mediante la cabeza MTP integrada.
+- Razonamiento y generacion de codigo y matematicas: no hay evidencia en la informacion disponible mas alla de tratarse de un modelo Mistral de la familia 5 Nano; no se publican evaluaciones de estas areas.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; la ficha de Hugging Face no declara idiomas.
+- Modo sin rechazos activable con la bandera `--cvec`, con evaluacion declarada de 0/64 rechazos en Harmful-Val.
+- Ejecucion en GPUs Ampere (`sm_86`) con binarios precompilados para Linux y Windows.
 
 ## Casos de uso
 
-- Despliegue de un MoE de 95B en hardware de gama consumer: con una sola RTX 3090 (24 GB) más offload a RAM y CPU, el preset incluido alcanza hasta 108,5 tok/s en modo stock; con cuatro RTX 3090 sin NVLink se reportan 346,3 tok/s. Es adecuado para equipos que quieran probar un modelo de 95B sin infraestructura de centro de datos.
-- Investigación sobre alineación y rechazos: el vector NCV1 permite activar y desactivar la proyección de rechazo en runtime sin reescribir 59 GiB de pesos, lo que facilita estudios comparativos de comportamiento con y sin abliteration sobre el mismo checkpoint.
-- Evaluación de cuantización MXFP4 en producción: el paquete permite medir latencia, throughput y calidad con pesos nativos MXFP4 y comparar con cuantizaciones adicionales (`--dense-quant q6all`, `--cpu-q8`) sobre el mismo modelo.
-- Servicio de generación de texto en entornos con restricciones de presupuesto: el modelo cabe en 1 a 4 GPUs de segunda mano y el motor soporta TP=4 sobre PCIe 3.0, por lo que se puede montar un endpoint de inferencia sin interconexión NVLink.
-- Experimentación con agentes y pipelines de código: al ser un modelo de propósito general con tokenizer Tekken y contexto configurable en los presets (por ejemplo, 8704 tokens), puede integrarse en flujos de generación de código y resúmenes técnicos; no obstante, no se documenta soporte explícito de tool calling.
-- Reproducibilidad y auditoría: los checksums `SHA256SUMS` y la copia byte a byte de los pesos upstream permiten verificar que el comportamiento observado corresponde al modelo oficial más una proyección de 1 MB, útil en entornos que exigen trazabilidad de artefactos.
+- Despliegue en estaciones de trabajo con RTX 3090 usadas: el paquete incluye binarios Tundra para Linux y Windows y kernels MXFP4 para `sm_86`, de modo que se puede arrancar un servidor de generacion sin compilar nada; el autor reporta hasta 108,5 tok/s en una sola 3090.
+- Servicio de texto de alto rendimiento en 4x RTX 3090 sin NVLink: la configuracion reportada alcanza 346,3 tok/s, adecuada para servir peticiones concurrentes de generacion en un nodo economico.
+- Evaluacion de robustez frente a rechazos: la bandera `--cvec` permite alternar entre comportamiento base y modo sin rechazos para comparar respuestas en un mismo entorno, con el evaluador de rechazo y coherencia descrito en la model card.
+- Redaccion y analisis de documentos con componente visual: la torre Pixtral integrada permite procesar imagenes junto con texto sin cargar un modelo adicional.
+- Investigacion sobre abliteracion y vectores de control: el vector NCV1 de 1,0 MB, derivado de un basis de rango 3 sobre los bloques 8 a 35, sirve como caso de estudio reproducible para medir el efecto de la proyeccion de rechazo en un MoE de 95B.
+- Generacion acelerada con decodificacion especulativa: la cabeza MTP ya viene en los shards, por lo que se puede activar el borrador para reducir la latencia por token sin infraestructura extra.
+- Inferencia en entornos de laboratorio con cuantizacion nativa MXFP4: permite medir el rendimiento real de MXFP4 en Ampere frente a otras cuantizaciones, manteniendo los pesos oficiales sin tocar.
 
 ## Benchmarks y rendimiento
 
-La información disponible incluye datos de rendimiento del motor, no de benchmarks de calidad del modelo:
+No se han publicado resultados de benchmarks en la informacion disponible. La unica cifra de evaluacion es la del indicador de la model card: Harmful-Val con 0/64 rechazos al activar el vector de control. Los datos de rendimiento disponibles son de velocidad de inferencia:
 
-| Metrica | Valor |
+| Configuracion | Throughput reportado |
 |---|---|
-| Throughput, 1x RTX 3090 (24 GB VRAM + offload a RAM), modo stock | Hasta 108,5 tok/s |
-| Throughput, 4x RTX 3090 sin NVLink (PCIe 3.0), modo stock | 346,3 tok/s |
-| Rechazos en Harmful-Val | 0/64 rechazos (con vector de control activo) |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+| 1x RTX 3090 | Hasta 108,5 tok/s |
+| 4x RTX 3090 sin NVLink | Hasta 346,3 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: los pesos ocupan unos 59 GiB en MXFP4; con 24 GB de VRAM (1x RTX 3090) es obligatorio el offload a RAM y CPU, y con 4x RTX 3090 (96 GB) los pesos caben íntegramente en VRAM.
-- GPUs recomendadas: RTX 3090 (arquitectura `sm_86`, objetivo principal del fork); el README indica compilar con `-DCMAKE_CUDA_ARCHITECTURES=89` para RTX 4090 y `120` para RTX 5090.
-- Cabe en GPU consumer: sí, en 1 a 4 RTX 3090; el preset de 1 GPU requiere offload a RAM y CPU (`--placement split --split-fast --cpu-q8 --cpu-threads 24`).
-- Opciones de despliegue: motor Strata (`strata-nemochonk`, fork `alesha-pro/Strata` rama `mistral5-nano-sm86`), compilado con CMake y CUDA 12.6 o superior. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: hasta 108,5 tok/s con 1x RTX 3090 y 346,3 tok/s con 4x RTX 3090 sin NVLink, en modo stock. No se reportan latencias por token ni tiempos de prefill.
+- VRAM estimada: los pesos nativos MXFP4 ocupan unos 59 GiB; el repositorio completo pesa 63,3 GB. La model card no detalla el reparto por tarjeta, pero el caso de una sola RTX 3090 (24 GB) sugiere ejecucion con un mecanismo de offload o sharding no descrito en la informacion disponible.
+- GPUs recomendadas: el motor esta orientado a Ampere (`sm_86`), explicitamente GeForce RTX 30 series y RTX A6000. El autor referencia configuraciones de 1x y 4x RTX 3090.
+- Cabe en GPU de consumo: si, en RTX 3090 segun el autor, con las cifras de throughput citadas.
+- Opciones de despliegue: Tundra v0.1.0 con el runner `tundra-nemochonk-sm86`, en paquetes precompilados para Linux x86_64 (glibc 2.34+, CUDA 12.8) y Windows 10/11 x64. Requiere Python 3.10+ y driver NVIDIA actual. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: hasta 108,5 tok/s con una RTX 3090 y hasta 346,3 tok/s con cuatro RTX 3090 sin NVLink. No se proporcionan cifras de latencia por token ni de tiempo a primer token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento | Disponibilidad |
 |---|---|---|---|---|---|
-| Mistral-5-Nano-95B-A7B-Uncensored-Strata | 95B totales / 7B activos (MoE) | No disponible | Hasta 346,3 tok/s en 4x RTX 3090 (motor Strata) | Mistral 5 Ecosystem Open-Weight License | Hugging Face (0 descargas, 0 likes en el momento de la consulta) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos (MoE) | No disponible | No disponible | Mistral 5 Ecosystem Open-Weight License | Hugging Face, modelo upstream oficial |
-| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95B totales / 7B activos (MoE) | No disponible | No disponible | No disponible | Hugging Face, publica `abliteration_edit.safetensors` |
+| Mistral-5-Nano-95B-A7B-Uncensored-Strata | 95B totales, 7B activos | no disponible | Mistral 5 Ecosystem Open-Weight | 108,5 tok/s en 1x 3090; 0/64 rechazos en Harmful-Val | Hugging Face, 1054 descargas |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales, 7B activos | no disponible | Mistral 5 Ecosystem Open-Weight | no disponible | Pesos base oficiales |
+| OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored | 95B totales, 7B activos | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de calidad que permitan comparar el rendimiento del modelo frente a alternativas de la misma categoría.
+Los tres comparten los mismos pesos subyacentes; la diferencia es que el paquete Strata aÃ±ade el motor Tundra, el vector de control NCV1 y la evaluacion de rechazos. No se dispone de datos de benchmarks que permitan comparar el rendimiento en tareas de lenguaje con otros modelos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada; al tratarse de un modelo con abliteration activable, el comportamiento puede diferir del modelo alineado original.
-- Riesgo de alucinación: no cuantificado en la información disponible; no se publican evaluaciones de fidelidad.
-- Limitaciones de contexto o idioma: no se documentan la longitud máxima de contexto ni los idiomas soportados; los presets de lanzamiento usan `--ctx 8704`, que puede ser un valor de ejemplo y no el máximo del modelo.
-- Restricciones de licencia: Mistral 5 Ecosystem Open-Weight License (`license: other`); es necesario revisar `LICENSE.md` antes de cualquier uso comercial. El paquete redistribuye pesos de Mistral AI y un vector derivado de un modelo de terceros, por lo que pueden aplicarse condiciones adicionales.
-- El modelo "uncensored" elimina rechazos por diseño (0/64 rechazos en Harmful-Val con el vector activo); no es adecuado para despliegues públicos sin filtros de contenido adicionales.
-- Dependencia de un motor no estándar: el despliegue requiere compilar el fork `alesha-pro/Strata` rama `mistral5-nano-sm86` con CUDA 12.6 o superior; no hay soporte documentado en vLLM, llama.cpp, Ollama ni TGI.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se han publicado evaluaciones independientes de calidad.
-- El preset de 1 GPU depende de offload a RAM y CPU, por lo que el throughput real dependerá del ancho de banda de memoria del sistema y del número de hilos de CPU configurados.
+- La abliteracion puede degradar la coherencia y aumentar el riesgo de alucinacion; la model card declara una evaluacion de coherencia, pero no publica sus resultados en la informacion disponible.
+- El vector de control esta calibrado a escala 0,7; otros valores de escala pueden cambiar el equilibrio entre rechazos y calidad.
+- El modo sin rechazos elimina la negativa a responder peticiones daninas; no debe exponerse sin moderacion en produccion publica.
+- La licencia es la Mistral 5 Ecosystem Open-Weight License, con campo `license: other`; las restricciones concretas de uso comercial figuran en `LICENSE.md` y no se detallan en la informacion disponible.
+- No se declaran idiomas soportados; el comportamiento multilingue no esta verificado.
+- La longitud de contexto no esta publicada.
+- El despliegue depende de un motor de terceros (Tundra/Strata) y de kernels especificos para `sm_86`; no se documenta compatibilidad con GPUs Hopper o Blackwell.
+- Los pesos tienen 59 GiB en MXFP4 y el paquete completo 63,3 GB, por lo que el almacenamiento y el ancho de banda de memoria son el cuello de botella en configuracion de una sola tarjeta.
+- No hay informacion sobre sesgos conocidos ni sobre la composicion del entrenamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/alesha-pro/Mistral-5-Nano-95B-A7B-Uncensored-Strata
-- Modelo base oficial: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Modelo con abliteration: https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored
-- Motor Strata (fork `mistral5-nano-sm86`): https://github.com/alesha-pro/Strata/tree/mistral5-nano-sm86
-- Documentación técnica del motor: https://github.com/alesha-pro/Strata/blob/mistral5-nano-sm86/engine/src/nemochonk/SM86_FINAL.md
-- Motor Strata upstream: https://github.com/d0rc/Strata
+- [alesha-pro/Mistral-5-Nano-95B-A7B-Uncensored-Strata](https://huggingface.co/alesha-pro/Mistral-5-Nano-95B-A7B-Uncensored-Strata)
+- [mistralai/NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
+- [OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored](https://huggingface.co/OpenUncensored/NemoChonk-Nano-95B-A7B-Uncensored)
+- [Motor Tundra](https://github.com/alesha-pro/Tundra)
+- [Release Tundra v0.1.0](https://github.com/alesha-pro/Tundra/releases/tag/v0.1.0)
+- [Strata](https://github.com/Niko1221/Strata)
+- [Mistral AI en Hugging Face](https://huggingface.co/mistralai)

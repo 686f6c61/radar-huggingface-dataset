@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Mitroshenkov87/ru-narrator-voice-lora",
+  "slug": "mitroshenkov87-ru-narrator-voice-lora",
+  "author": "Mitroshenkov87",
+  "url": "https://huggingface.co/Mitroshenkov87/ru-narrator-voice-lora",
+  "created_at": "2026-12-28T05:54:29.000Z",
+  "updated_at": "2026-12-28T05:54:40.000Z",
+  "license": "apache-2.0-and-nocapture-1.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "safetensors",
+    "text-to-speech",
+    "lora",
+    "qwen3-tts",
+    "russian",
+    "ru",
+    "base_model:Mitroshenkov87/meais-mirror-qwen3-tts-12hz-1.7b-ru-stress-cf",
+    "base_model:adapter:Mitroshenkov87/meais-mirror-qwen3-tts-12hz-1.7b-ru-stress-cf",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 70143028,
+  "storage_human": "70 MB",
+  "context_length": null,
+  "base_model": "Mitroshenkov87/meais-mirror-qwen3-tts-12hz-1.7b-ru-stress-cf",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

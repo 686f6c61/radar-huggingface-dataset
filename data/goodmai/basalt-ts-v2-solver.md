@@ -2,56 +2,58 @@
 
 ## Resumen
 
-goodmai/basalt-ts-v2-solver es un modelo de investigación publicado por el usuario goodmai bajo licencia Apache 2.0. Se presenta como un "solver" unificado basado en una arquitectura denominada TS-LAJEPA-MoE v2, etiquetada por el autor como "world-model". El modelo se ha entrenado mediante un currículo de 12 checkpoints (ckpt-01 a ckpt-12) con una estrategia de replay anti-olvido en proporción 70/30, cubriendo tres dominios de resolución de problemas: cubo de Rubik (de 2x2 a 5x5), damas internacionales (Draughts100, tablero 10x10 según reglas FMJD) y ajedrez rápido 8x8 junto con Chess960 (posiciones Scharnagl 0 a 959).
+goodmai/basalt-ts-v2-solver es un modelo de tipo world-model y solver de proposito general desarrollado por el usuario goodmai dentro del ecosistema Basalt. Se entrenó con una currícula de 12 checkpoints (`ckpt-01` a `ckpt-12`) con replay anti-olvido en proporción 70/30 sobre tres dominios de resolución de problemas: cubo de Rubik de 2x2 a 5x5, Draughts100 (damas 10x10 según reglas FMJD) y ajedrez rápido 8x8 junto con Chess960 (posiciones Scharnagl 0..959).
 
-El modelo cuenta con 9.869.368 parámetros totales según los pesos en safetensors, lo que lo sitúa en la categoría de modelos muy pequeños, y el repositorio ocupa 0,8 GB. El entrenamiento se realizó en Google Colab sobre una GPU Tesla T4. La librería declarada es "basalt", no disponible en el ecosistema estándar de transformers, lo que limita su uso directo con herramientas convencionales de inferencia.
+El modelo emplea una arquitectura denominada TS-LAJEPA-MoE v2, una variante de mezcla de expertos orientada a planificación y búsqueda en espacio latente, con especialización por familia de juego (el model card reporta un MoE Family Specialization Gap de 0,3981). Los pesos ocupan 9.869.368 parámetros y el repositorio pesa 0,8 GB en formato safetensors.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de investigación con cero descargas y cero likes en el momento de la consulta, sin pipeline declarado ni idiomas especificados, y sin datos de benchmarks estándar de NLP. Su interés reside en la propuesta metodológica (currículo multi-dominio con replay anti-olvido y arquitectura MoE con especialización por familia de tareas) más que en su rendimiento como modelo de lenguaje general.
+Su relevancia radica en que unifica tres familias de problemas de búsqueda combinatoria en un único solver con currícula multi-etapa, y en que se distribuye con soporte para Apple Silicon mediante el runtime Basalt (Swift 6.4 / MLX), con endpoints compatibles con OpenAI, Anthropic y MCP. Es un modelo de nicho, con 0 descargas y 0 likes en el momento de la consulta, y con tasas de resolución todavía bajas (25,0 % en el checkpoint final).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TS-LAJEPA-MoE v2 (MoE, segun etiquetas del autor; detalles internos no disponibles) |
+| Arquitectura | TS-LAJEPA-MoE v2 (mezcla de expertos con búsqueda en espacio latente) |
 | Parametros totales | 9.869.368 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (librería basalt, PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se declara como TS-LAJEPA-MoE v2, una variante de mezcla de expertos (MoE) segun las etiquetas del autor. No se proporcionan detalles sobre el número de expertos, la estrategia de enrutamiento, el tipo de atención ni la dimensionalidad de las capas. El prefijo "TS" y el término "LAJEPA" no se explican en la model card, por lo que no es posible determinar si hacen referencia a un esquema de atención lineal, a un mecanismo de predicción en espacio latente o a otra innovación. Tampoco se especifica la longitud de contexto ni el tokenizador empleado.
+La arquitectura declarada es TS-LAJEPA-MoE v2, una mezcla de expertos con componentes de planificación y búsqueda en espacio latente. El model card menciona métricas específicas de este diseño: Search Policy Gain KL (0,9099), Latent Tree Drift Ratio (0,1825), MoE Family Specialization Gap (0,3981), Depth-Difficulty Correlation (-0,0362) y Dead Branch Prune Yield (0,4410), lo que indica que el modelo incorpora un árbol de búsqueda latente con poda de ramas muertas y una política de búsqueda entrenada. No se detalla el número de expertos, el mecanismo de enrutamiento ni la dimensionalidad de las capas.
 
-El entrenamiento se realizó sobre un currículo de 12 checkpoints con replay anti-olvido en proporción 70/30, es decir, el 70 por ciento de los datos de cada fase corresponde al dominio nuevo y el 30 por ciento a repetición de dominios previos para mitigar el olvido catastrófico. Los dominios cubiertos son Rubik 2x2 a 5x5, Draughts100 (10x10 FMJD), ajedrez rápido 8x8 y Chess960 (posiciones Scharnagl 0 a 959). El cómputo se ejecutó en una Tesla T4 de Google Colab. No se indica el número de tokens, la composición exacta del dataset, ni si se aplicaron RLHF o DPO.
+El entrenamiento se realizó en Google Colab sobre una GPU Tesla T4, con una currícula de 12 checkpoints y una estrategia de replay anti-olvido en proporción 70/30. Los dominios de entrenamiento son Rubik 2x2 a 5x5, Draughts100 (tablero 10x10, reglas FMJD) y ajedrez rápido 8x8 más Chess960 (índices Scharnagl 0 a 959). No se especifica el número de tokens, el volumen de episodios ni si hubo fases de RLHF o DPO; el pipeline parece ser de aprendizaje por refuerzo o búsqueda auto-supervisada dado el vocabulario de métricas (solve rate, verifier distance, policy gain).
 
 ## Capacidades
 
-- Resolución de cubos de Rubik de tamaños 2x2, 3x3, 4x4 y 5x5, según los dominios declarados de entrenamiento.
-- Resolución de damas internacionales en tablero 10x10 bajo reglas FMJD (Draughts100).
-- Resolución de ajedrez rápido 8x8 y ajedrez Chess960 en las 960 posiciones Scharnagl.
-- Razonamiento multi-paso orientado a búsqueda: la model card reporta métricas de "search policy gain", "dead branch prune yield" y "subgoal shift recovery rate", lo que sugiere planificación con poda de ramas.
-- Verificación de soluciones: se reportan métricas de distancia MAE y Brier score de un verificador interno.
-- Enrutamiento por familia de tareas: se reporta una "MoE Family Specialization Gap" de 0,3981, indicando especialización de expertos por dominio.
-- No se declaran capacidades de generación de texto general, código, matemáticas simbólicas fuera de los juegos, visión, audio ni tool calling.
+- Resolución de cubos de Rubik de 2x2 a 5x5 mediante planificación multi-paso.
+- Juego de damas 10x10 bajo reglas FMJD (Draughts100).
+- Ajedrez rápido 8x8 y ajedrez aleatorio de Fischer (Chess960, posiciones Scharnagl 0..959).
+- Verificación de estados: el modelo reporta Verifier Distance MAE de 1,3384 y Verifier Value Brier de 0,0075, lo que implica un módulo verificador interno de distancia al objetivo y de valor.
+- Política de búsqueda con poda de ramas muertas (Dead Branch Prune Yield de 0,4410).
+- Recuperación tras cambio de subobjetivo (Subgoal Shift Recovery Rate de 0,5490).
+- Enrutamiento por familia de juego (MoE Family Specialization Gap de 0,3981).
+- Servido local mediante Basalt con API compatible con OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP (`basalt serve --mcp`).
+- No se declaran capacidades de generación de texto general, visión, audio, tool calling ni multilingüismo.
 
 ## Casos de uso
 
-- Investigación en olvido catastrófico: el modelo sirve como banco de pruebas reproducible para estudiar el efecto del replay 70/30 en un currículo de 12 fases sobre tres dominios de juego distintos, comparando la retención entre checkpoints.
-- Estudio de especialización en MoE: la métrica de "Family Specialization Gap" permite analizar cómo se distribuyen las activaciones de expertos entre Rubik, damas y ajedrez, útil para trabajos sobre enrutamiento en mezclas de expertos de pequeño tamaño.
-- Benchmark de planificación con búsqueda: las métricas de "route optimality ratio" (0,9750) y "dead branch prune yield" (0,4410) permiten evaluar políticas de búsqueda en árbol frente a solvers clásicos en dominios de dificultad controlada.
-- Reproducción de currículos multi-dominio: dado que el entrenamiento cabe en una Tesla T4, el modelo es adecuado para replicar experimentos de currículo en entornos con recursos limitados (Colab, GPUs de consumo).
-- Evaluación de verificadores neuronales: el verificador interno con MAE de 1,3384 y Brier de 0,0075 puede estudiarse como componente de sistemas de verificación de soluciones en puzzles.
-- Docencia y divulgación: por su tamaño de 9,87 millones de parámetros y su licencia Apache 2.0, es apto para demostraciones en cursos sobre MoE, currículos de entrenamiento y resolución de juegos.
-- No se recomienda su uso en producción para atención al cliente, generación de código, agentes conversacionales ni ninguna tarea de NLP general, dado que no se declaran capacidades en esos ámbitos.
+- Entrenamiento de agentes de planificación combinatoria: el modelo sirve como banco de pruebas para políticas de búsqueda en espacio latente, con métricas de poda de ramas y drift del árbol latente que permiten evaluar la calidad de la planificación.
+- Investigación en currículas anti-olvido: la combinación de 12 checkpoints con replay 70/30 sobre tres dominios distintos permite estudiar transferencia entre tareas y olvido catastrófico en modelos pequeños.
+- Resolución asistida de cubos de Rubik en aplicaciones educativas o de demostración: el modelo puede generar secuencias de movimientos para cubos de 2x2 a 5x5, aunque con una tasa de resolución del 25 %.
+- Análisis de motores de damas 10x10: útil como componente de verificación de estados y de estimación de distancia al objetivo en experimentos con reglas FMJD.
+- Evaluación de Chess960: el soporte de las 960 posiciones Scharnagl permite probar políticas de ajedrez en variantes sin aperturas memorizadas.
+- Integración en pipelines locales de Apple Silicon: mediante `basalt serve --rest` se puede exponer el solver en un endpoint local compatible con OpenAI para prototipos en Mac con MLX.
+- Estudio de especialización de expertos: la métrica de gap entre familias (0,3981) permite analizar cómo se reparten los expertos entre Rubik, damas y ajedrez.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son las métricas internas del checkpoint final (ckpt-12) reportadas por el autor. No se han publicado resultados en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El model card sí reporta métricas propias del checkpoint final (`ckpt-12`):
 
-| Metrica (ckpt-12) | Valor |
+| Metrica | Valor |
 |---|---|
 | Solve Rate | 25,0 % |
 | Solve Speed | 626,52 ms/ep (0,40 sol/s) |
@@ -65,38 +67,42 @@ Los únicos datos publicados son las métricas internas del checkpoint final (ck
 | Depth-Difficulty Correlation | -0,0362 |
 | Dead Branch Prune Yield | 0,4410 |
 
-No se dispone de comparación con modelos similares en la información proporcionada.
+No se proporcionan resultados comparativos frente a otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión. Con 9,87 millones de parámetros en fp32, los pesos ocupan aproximadamente 39,5 MB; en fp16, unos 19,7 MB. El repositorio de 0,8 GB sugiere que incluye artefactos adicionales (checkpoints, imágenes, posiblemente estados de entrenamiento), no solo los pesos finales.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre debería poder alojar los pesos; el autor entrenó en una Tesla T4.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna (GTX 1050 en adelante) por el tamaño de los pesos, siempre que la librería "basalt" sea compatible con el entorno.
-- Opciones de despliegue: no se declaran integraciones con vLLM, llama.cpp, Ollama ni TGI. La librería requerida es "basalt", no estándar, por lo que el despliegue exigiría el código del autor.
-- Latencia y throughput: el autor reporta 626,52 ms por episodio (0,40 soluciones por segundo) en el entorno de evaluación, presumiblemente sobre Tesla T4.
+- VRAM estimada para inferencia: no disponible en el model card. Con 9.869.368 parámetros en safetensors y un repositorio de 0,8 GB, la huella en memoria es reducida, pero no se confirma el desglose entre pesos y estados del árbol latente.
+- GPU de entrenamiento declarada: Tesla T4 (Google Colab), lo que indica que el entrenamiento cabe en una GPU de 16 GB.
+- GPU recomendadas para inferencia: no disponible; el model card apunta a Apple Silicon (MLX) como plataforma principal.
+- Cabe en GPU de consumo: previsiblemente sí por tamaño de parámetros, pero no hay confirmación explícita de requisitos mínimos.
+- Opciones de despliegue: Basalt v0.23.0 con `basalt serve --model goodmai/basalt-ts-v2-solver --rest` y `basalt serve --mcp`; también hay un launcher de un clic.
+- Latencia y throughput: 626,52 ms por episodio y 0,40 soluciones por segundo según el checkpoint final; no se detalla el hardware de esa medición.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo no encaja en la categoría de LLM generales ni en la de solvers de ajedrez o Rubik convencionales publicados con benchmarks comparables, y la model card no ofrece referencias a trabajos previos ni líneas base.
+No se han identificado modelos comparables en la información proporcionada. El model card no cita alternativas de la misma categoría (solvers de Rubik, damas o ajedrez con arquitectura MoE), por lo que la comparativa se considera no disponible.
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| goodmai/basalt-ts-v2-solver | 9,87 M | no disponible | Solve Rate 25,0 % (metricas internas) | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| goodmai/basalt-ts-v2-solver | 9.869.368 | no disponible | Solve Rate 25,0 % (métrica propia) | Apache 2.0 | Hugging Face, 0 descargas |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Tasa de resolución baja: el propio autor reporta un Solve Rate del 25,0 % en el checkpoint final, lo que implica que falla en tres de cada cuatro episodios evaluados.
-- Correlación profundidad-dificultad negativa (-0,0362): sugiere que el modelo no escala su esfuerzo de búsqueda con la dificultad del problema, un comportamiento contrario al deseado en solvers.
-- Deriva del árbol latente (0,1825): indica desviación entre el árbol de búsqueda planificado y el ejecutado, con posible acumulación de error en horizontes largos.
-- Sin datos de sesgo: no se han publicado evaluaciones de sesgo, toxicidad ni comportamiento en dominios fuera de los juegos entrenados.
-- Riesgo de alucinación: no evaluado; el modelo no es un modelo de lenguaje conversacional, por lo que el concepto aplica de forma distinta, pero no hay garantías de corrección de soluciones fuera de la distribución de entrenamiento.
-- Idiomas: no se declaran idiomas soportados; no hay evidencia de capacidades multilingües.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la ausencia de garantías y la dependencia de la librería "basalt" (no estándar) complican su integración en producción.
-- Madurez: cero descargas y cero likes en el momento de la consulta; sin pipeline declarado; sin documentación sobre el tokenizador, el formato de entrada o el protocolo de evaluación.
-- Reproducibilidad: el entrenamiento se hizo en Colab con una T4, pero no se publican hiperparámetros, semillas ni scripts de evaluación, lo que dificulta la replicación.
+- Tasa de resolución baja: 25,0 % en el checkpoint final, lo que limita su uso en producción como solver autónomo.
+- Correlación profundidad-dificultad prácticamente nula (-0,0362), lo que sugiere que el modelo no escala su esfuerzo con la dificultad del problema.
+- El drift del árbol latente (0,1825) indica que la planificación puede desviarse de forma apreciable en episodios largos.
+- La recuperación tras cambio de subobjetivo es solo del 54,90 %, con casi la mitad de los cambios sin recuperación.
+- No se declaran idiomas soportados ni capacidades de lenguaje natural; no debe esperarse generación de texto conversacional.
+- Metadatos muy limitados: sin pipeline declarado, sin contexto, sin tipos de cuantización y sin parámetros activos.
+- Repositorio sin tracción (0 descargas, 0 likes) y librería `basalt` de nicho, lo que reduce el soporte comunitario y la documentación disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el model card advierte de que cada repositorio de modelo del ecosistema Basalt puede tener su propia licencia de pesos; conviene verificar la del repositorio concreto antes de desplegar.
+- El entrenamiento se realizó en una única T4, por lo que el volumen de datos y la generalización fuera de los tres dominios declarados no están garantizados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/goodmai/basalt-ts-v2-solver
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Hugging Face: https://huggingface.co/goodmai/basalt-ts-v2-solver
+- Basalt v0.23.0 (GitHub): https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Agent Index (`llms.txt`): https://bas-alt.vercel.app/llms.txt
+- ModelScope Index: https://www.modelscope.ai/models/goodmai/Basalt
+- 1-Click Launcher: https://goodmai-run-with-basalt.static.hf.space/

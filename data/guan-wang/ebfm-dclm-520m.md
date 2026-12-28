@@ -2,97 +2,92 @@
 
 ## Resumen
 
-EBFM-DCLM-520M es un modelo de lenguaje de 520 millones de parámetros desarrollado por el autor guan-wang dentro del proyecto OpenEBFM, una familia de modelos de lenguaje basados en energía (energy-based language models). Se distribuye como un checkpoint de preentrenamiento exportado al formato de Transformers, con pipeline declarado `fill-mask`. El modelo emplea una arquitectura propietaria denominada "OpenEBFM d20", con 20 bloques transformer, dimensión de embedding de 1280 y 10 cabezas de atención.
+EBFM-DCLM-520M (etiquetado internamente como EBFM-DCLM-477M y OpenEBFM 477M, variante d20) es un modelo de lenguaje basado en energia (energy-based language model, EBFM) desarrollado por el autor de Hugging Face guan-wang dentro del proyecto OpenEBFM. Se ha entrenado sobre el conjunto de datos DCLM en etapa de preentrenamiento y se distribuye como un export compatible con Hugging Face Transformers mediante codigo remoto propio.
 
-El modelo se ha entrenado sobre el dataset DCLM (DataComp-LM), un corpus de preentrenamiento a gran escala ampliamente utilizado en la comunidad. Su relevancia radica en explorar una formulación alternativa a los modelos autorregresivos convencionales: en lugar de predecir el siguiente token, el paradigma basado en energía asigna una puntuación de compatibilidad a secuencias completas, lo que abre vías de investigación en modelado de lenguaje, scoring de secuencias y tareas de relleno de máscaras.
+La arquitectura es una implementacion personalizada de OpenEBFM (no un transformer estandar de tipo encoder o decoder convencional), con 20 bloques, dimension de embedding de 1280, 10 cabezas de atencion y una longitud de contexto de 2048 tokens. El checkpoint contiene 477.519.360 parametros en pesos safetensors, aunque la ficha del Hub lo etiqueta como "520M" en el identificador y la model card lo denomina "477M". La tarea declarada en el pipeline es `fill-mask`, es decir, prediccion de tokens enmascarados.
 
-Con 519.462.400 parámetros reales (etiquetado comercial como 520M), una ventana de contexto de 2048 tokens y un vocabulario de 32768 entradas, se posiciona como un modelo de escala pequeña orientado a investigación y experimentación más que a despliegue productivo de alto rendimiento. La licencia MIT facilita su uso académico y comercial, aunque la dependencia de código remoto personalizado introduce cautelas técnicas.
+Su relevancia radica en que propone una familia de modelos de lenguaje formulados como modelos basados en energia, un enfoque alternativo a la prediccion autorregresiva clasica, materializado en un repositorio abierto con licencia MIT, codigo en GitHub y un informe tecnico asociado (OpenESM, arXiv:2610.33005). Es un modelo de investigacion mas que un modelo listo para produccion: no se han publicado resultados de benchmarks en la informacion disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | OpenEBFM (energy-based language model), transformer de 20 bloques, implementación personalizada |
-| Parámetros totales | 519.462.400 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Implementacion personalizada OpenEBFM (variante d20); modelo basado en energia con codigo remoto propio |
+| Parametros totales | 477.519.360 segun metadatos del Hub (etiquetado como 477M / 520M en el identificador) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | 2048 tokens |
-| Tipos de cuantización | no disponible (solo se publican pesos safetensors en fp32/bf16 según exportación estándar) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | No disponible (solo se distribuye model.safetensors en precision original) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`model.safetensors`), con código remoto `modeling_ebfm.py` y `configuration_ebfm.py` |
-| Dimensión de embedding | 1280 |
-| Cabezas de atención | 10 |
-| Tamaño de vocabulario | 32768 |
-| Pipeline declarado | fill-mask |
-| Etapa de entrenamiento | preentrenamiento |
-| Dataset de entrenamiento | DCLM |
+| Formato de pesos | Safetensors (model.safetensors), con codigo remoto `modeling_ebfm.py` y `configuration_ebfm.py` |
+| Bloques transformer | 20 |
+| Dimension de embedding | 1280 |
+| Cabezas de atencion | 10 |
+| Tamano de vocabulario | 32768 |
+| Tarea de pipeline | fill-mask |
+| Dataset de entrenamiento | DCLM (preentrenamiento) |
+| Tamano del repo | 6,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una implementación personalizada del paradigma OpenEBFM (energy-based foundation model), estructurada como una pila de 20 bloques transformer con dimensión de embedding 1280 y 10 cabezas de atención. A diferencia de un transformer autorregresivo estándar, el modelo se formula como un modelo de lenguaje basado en energía: asigna una función de energía a secuencias y se utiliza para tareas de scoring y relleno de máscaras (de ahí el pipeline `fill-mask`). El checkpoint exportado incluye el código remoto necesario (`modeling_ebfm.py`, `configuration_ebfm.py`) y un tokenizador serializado (`tokenizer.pkl`) junto con una tabla de bytes de tokens (`token_bytes.pt`) empleada por las métricas de OpenEBFM.
+El modelo sigue la implementacion OpenEBFM (variante d20), descrita en el repositorio github.com/datamllab/openebfm y en el informe tecnico OpenESM (arXiv:2610.33005). La configuracion del checkpoint exportado indica 20 bloques, dimension de embedding 1280, 10 cabezas de atencion, vocabulario de 32768 tokens y contexto de 2048. Al tratarse de un modelo basado en energia, la formulacion no es la prediccion autorregresiva estandar de un transformer causal; la model card no detalla la funcion de energia concreta, el esquema de atencion ni la innovacion exacta, por lo que estos puntos quedan como no disponibles.
 
-El entrenamiento se realizó en una única etapa de preentrenamiento sobre el dataset DCLM. No se especifican en la información disponible el número total de tokens procesados, la composición exacta del corpus, ni si se aplicaron fases de ajuste fino supervisado, RLHF o DPO. El informe técnico asociado (arXiv:2610.33005, "OpenESM: Energy-Steered Models Are Scalable Foundation Learners") es la referencia para detalles de metodología, pero sus contenidos no se han incluido en la información proporcionada.
+El entrenamiento se realizo en etapa de preentrenamiento sobre el dataset DCLM. No se detalla el numero de tokens, la composicion del dataset, ni si hubo fases de ajuste como SFT, RLHF o DPO. El repositorio incluye un fichero `token_bytes.pt` que contiene la tabla de bytes por token usada por las metricas de OpenEBFM, lo que sugiere que las evaluaciones internas se hacen en terminos de bytes por token o metricas derivadas de bytes.
 
 ## Capacidades
 
-- Modelado de lenguaje mediante formulación basada en energía, con salida de logits sobre el vocabulario para tareas de scoring y fill-mask.
-- Relleno de máscaras (masked language modeling): el pipeline declarado es `fill-mask`, lo que permite predecir tokens enmascarados en una secuencia.
-- Scoring de secuencias: la función de energía permite puntuar la compatibilidad de secuencias completas, útil para reranking y evaluación.
-- Procesamiento de contexto de hasta 2048 tokens.
-- Tokenizador propio basado en `tiktoken` con vocabulario de 32768 entradas.
-- Soporte de tool calling / function calling: no disponible.
+- Prediccion de tokens enmascarados (fill-mask) sobre secuencias de hasta 2048 tokens.
+- Modelado de lenguaje a nivel de token con vocabulario de 32768 entradas mediante tokenizador propio serializado en `tokenizer.pkl`.
+- Generacion de texto no esta documentada de forma explicita: el pipeline declarado es fill-mask, no text-generation.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Investigación en modelos basados en energía: el modelo sirve como banco de pruebas reproducible para estudiar formulaciones EBM en NLP, comparando su comportamiento con transformers autorregresivos de tamaño similar.
-- Relleno de máscaras en pipelines de NLP: uso directo del pipeline `fill-mask` para tareas de completado de huecos en textos, con contexto de hasta 2048 tokens.
-- Scoring y reranking de candidatos: la función de energía permite puntuar secuencias generadas por otros sistemas (por ejemplo, candidatos de traducción o resúmenes) y reordenarlos según compatibilidad.
-- Evaluación de representaciones lingüísticas: al ser un checkpoint de preentrenamiento, puede emplearse para extraer representaciones internas y analizar cómo codifica información sintáctica y semántica.
-- Experimentos de alineación y control: la formulación energética facilita introducir términos de control en la función objetivo, útil en investigación sobre generación guiada.
-- Docencia y formación: modelo pequeño (520M) que cabe en GPU de consumo y permite ilustrar arquitecturas alternativas a los transformers autorregresivos en cursos y talleres.
-- Reproducción de resultados del informe técnico OpenESM: el checkpoint permite replicar experimentos del paper arXiv:2610.33005 sobre el dataset DCLM.
+- Investigacion sobre modelos basados en energia: el modelo sirve como punto de partida reproducible para comparar la formulacion EBFM frente a transformers autorregresivos de tamano similar, usando DCLM como referencia comun de preentrenamiento.
+- Relleno de texto enmascarado en tareas academicas: dada su tarea de fill-mask y contexto de 2048 tokens, puede aplicarse a experimentos de prediccion de tokens ocultos en textos cortos de investigacion.
+- Evaluacion de infraestructura de codigo remoto en transformers: por requerir `trust_remote_code=True`, es un caso practico para auditar y validar pipelines de carga de modelos con implementaciones personalizadas.
+- Linea base en laboratorios academicos: con 477M parametros y licencia MIT, es util como referencia de bajo coste para experimentos de preentrenamiento y analisis de metricas de bytes, dado que el repo incluye `token_bytes.pt`.
+- Estudio de tokenizadores propios: el tokenizador serializado en `tokenizer.pkl` y `tokenizer_config.json` permite analizar el comportamiento de un vocabulario de 32768 tokens bajo el esquema de tokenizacion EBFM.
+- Pruebas de proseguimiento de la investigacion OpenESM: al ser un checkpoint abierto de la familia, sirve para reproducir y extender los experimentos del informe tecnico y del repositorio github.com/datamllab/openebfm.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: aproximadamente 2,1 GB de pesos (519M parámetros × 4 bytes), más overhead de activaciones y contexto; en la práctica, entre 3 y 5 GB según batch y longitud de secuencia.
-- VRAM estimada en bf16/fp16: aproximadamente 1,1 GB de pesos, con overhead adicional; viable en GPUs de 8 GB.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para inferencia en precisión reducida (RTX 3060, RTX 4060, RTX 4090); A100 o H100 para entrenamiento o evaluación a gran escala.
-- Cabe en GPU de consumo: sí, en modelos como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4090 (24 GB) y equivalentes.
-- Opciones de despliegue: al requerir `trust_remote_code=True` y código personalizado, el despliegue está limitado a Transformers con código remoto habilitado; no se garantiza compatibilidad con vLLM, llama.cpp, Ollama o TGI sin adaptación del código.
-- Latencia y throughput estimados: no disponible.
+- Con 477,5 millones de parametros en safetensors en precision completa (probablemente FP32, dado que el repo pesa 6,1 GB con un solo `model.safetensors`), la inferencia requiere aproximadamente 1,9 GB para pesos en FP32, en torno a 1 GB en FP16/BF16 y unos 0,5-0,6 GB en cuantizacion de 8 bits.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM en FP32 o 1 GB en FP16; modelos como RTX 3060, RTX 4090, A100 o H100 funcionan sin problema, pero no se dispone de mediciones especificas de latencia ni throughput.
+- Cabe holgadamente en GPU de consumo (GTX 1650, RTX 2060, RTX 3060 en adelante), e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: solo transformers con `trust_remote_code=True` segun la model card; no hay evidencias de soporte en vLLM, llama.cpp, Ollama ni TGI, al requerir codigo remoto propio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EBFM-DCLM-520M | 519M | 2048 | OpenEBFM (energy-based) | MIT | Hugging Face, código remoto |
-| GPT-2 medium | 355M | 1024 | Transformer autorregresivo | MIT | Hugging Face, ampliamente soportado |
-| BERT-base | 110M | 512 | Transformer encoder (MLM) | Apache 2.0 | Hugging Face, soporte nativo |
-| RoBERTa-base | 125M | 512 | Transformer encoder (MLM) | MIT | Hugging Face, soporte nativo |
+| EBFM-DCLM-520M (este modelo) | 477,5M | 2048 | fill-mask / modelo basado en energia | MIT | Hub + codigo remoto |
+| EBFM-DCLM-477M | 477M | 2048 | fill-mask | MIT | Mencionado en la model card |
+| OpenESM (familia) | No disponible | No disponible | Modelos basados en energia | No disponible | Repo GitHub datamllab/openebfm |
+| Alternativas transformer ~500M de proposito general | No disponible | No disponible | text-generation / encoders | Varias | No disponible |
 
-La comparación es aproximada: EBFM-DCLM-520M no es directamente equivalente a estos modelos en paradigma de entrenamiento ni en objetivos, pero se sitúa en el mismo rango de escala. Frente a BERT y RoBERTa, ofrece mayor contexto (2048 frente a 512) y un paradigma distinto de scoring; frente a GPT-2 medium, comparte escala pero difiere en objetivo (energy-based frente a autorregresivo). No se dispone de datos de rendimiento comparativo publicados.
+No se dispone de datos de rendimiento ni de modelos directamente comparables fuera de la propia familia OpenEBFM; el informe tecnico (arXiv:2610.33005) es la fuente indicada para comparaciones.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al entrenarse sobre DCLM, puede heredar sesgos presentes en corpus web a gran escala, pero no se documentan análisis específicos.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un checkpoint de preentrenamiento sin alineación documentada, la generación libre puede producir contenido incoherente o factualmente incorrecto.
-- Limitaciones de contexto: ventana de 2048 tokens, inferior a la de modelos contemporáneos de mayor escala.
-- Limitaciones de idioma: no se declaran idiomas soportados; el vocabulario de 32768 entradas y el corpus DCLM sugieren predominio del inglés, pero no está confirmado.
-- Restricciones de licencia: MIT permite uso comercial, pero la dependencia de código remoto (`trust_remote_code=True`) implica ejecutar código de terceros no auditado, lo que supone un riesgo de seguridad en producción.
-- Compatibilidad: no se garantiza funcionamiento con ecosistemas de inferencia estándar (vLLM, llama.cpp, TGI) sin adaptación del código personalizado.
-- Madurez: modelo con 69 descargas y 1 like en el momento de la consulta; ecosistema limitado y poca validación comunitaria.
-- Uso previsto: checkpoint de preentrenamiento orientado a investigación; no se han publicado instrucciones de ajuste fino ni evaluaciones de seguridad.
+- Es un checkpoint de preentrenamiento puro sobre DCLM, sin ajuste de instrucciones ni alineacion documentada, por lo que su comportamiento en tareas conversacionales o de seguimiento de instrucciones no esta garantizado.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo Python remoto del autor al cargar el modelo; debe revisarse `modeling_ebfm.py` y `configuration_ebfm.py` antes de usarlo en entorno de produccion.
+- El contexto maximo es de 2048 tokens, insuficiente para tareas de documentos largos.
+- No se documentan sesgos, idiomas soportados ni riesgos de alucinacion especificos; al no haber benchmarks publicados, no hay evidencia de calidad comparativa.
+- Existe una discrepancia de nomenclatura entre el identificador del repositorio (520M) y la model card y los metadatos (477M / 477.519.360 parametros); conviene usar los pesos reales como referencia.
+- La tarea declarada es fill-mask, no generacion de texto; usarlo como generador autorregresivo no esta respaldado por la documentacion.
+- No se han publicado resultados de benchmarks ni mediciones de latencia, lo que impide garantizar su idoneidad en produccion sin evaluacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/guan-wang/EBFM-DCLM-520M
+- Modelo en Hugging Face: https://huggingface.co/guan-wang/EBFM-DCLM-520M
 - Repositorio OpenEBFM: https://github.com/datamllab/openebfm
-- Informe técnico (arXiv:2610.33005): https://huggingface.co/papers/2610.33005
-- Paper en arXiv: https://arxiv.org/abs/2610.33005
+- Informe tecnico OpenESM (arXiv:2610.33005): https://huggingface.co/papers/2610.33005

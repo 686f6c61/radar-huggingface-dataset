@@ -2,105 +2,104 @@
 
 ## Resumen
 
-Altron 14B es un ajuste fino (LoRA) de Qwen3-14B desarrollado por el equipo del proyecto Altron, orientado a funcionar como el "cerebro" local de un asistente de voz personal para macOS. El modelo se entrenó íntegramente con MLX sobre hardware Apple y únicamente con datos abiertos, y está pensado para responder de forma breve y directa en ruso, uzbeko o inglés según el idioma de la pregunta.
+Altron 14B es un ajuste fino (LoRA) de Qwen3-14B, desarrollado por el equipo del proyecto Altron (usuario de Hugging Face `nzxt20`), pensado para actuar como el "cerebro" local de un asistente de voz personal para macOS. El modelo responde principalmente en ruso (en uzbeko si la pregunta esta en uzbeko y en ingles si se pregunta en ingles), con un estilo breve y directo propio de un asistente de voz. Cuenta con 14.768.307.200 parametros (14,77 B), una ventana de contexto heredada de Qwen3-14B (no detallada de forma explicita en la model card) y se distribuye en versiones cuantizadas en GGUF (Ollama) y MLX de 4 bits, orientadas a equipos Mac de 16 GB o mas de RAM unificada.
 
-Con 14,77 mil millones de parámetros y una ventana de contexto heredada de Qwen3-14B, el modelo se distribuye en cuantizaciones Q4 (GGUF para Ollama, ~11,6 GB) y MLX 4-bit (~8,3 GB), lo que permite ejecutarlo en Macs con 16 GB de RAM o más. Su relevancia radica en ser un ejemplo de ajuste fino reproducible y auditable (receta LoRA pública, dataset documentado con licencias) para asistentes de voz locales y multilingües, sin dependencia de APIs en la nube.
-
-La ficha se basa en la información pública disponible en Hugging Face; los datos no presentes en la model card se indican como "no disponible".
+El modelo se entrena unicamente con datos abiertos (BIG-bench, TruthfulQA, Wikipedia en ruso, Tatoeba, datasets de codigo abierto y salidas de modelos docentes abiertos), y excluye explicitamente datos personales o salidas de modelos propietarios. Su relevancia actual radica en que demuestra un flujo de trabajo de ajuste fino completamente local en Apple Silicon (con `mlx_lm lora`), distribuyendo pesos bajo licencia Apache-2.0 en formatos consumibles por Ollama y MLX. El repositorio ocupa 60,4 GB e incluye varias cuantizaciones y artefactos auxiliares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-14B, ajuste LoRA) |
+| Arquitectura | Transformer (derivado de Qwen3-14B, ajustado con LoRA) |
 | Parametros totales | 14.768.307.200 (14,77 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen3-14B; el entrenamiento usó max length 768) |
-| Tipos de cuantizacion | Q4_K_M (GGUF), MLX 4-bit, MLX 8-bit (variante q8 separada) |
-| Idiomas soportados | ruso (ru), uzbeko (uz), inglés (en) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (heredada de Qwen3-14B; no se especifica en la model card) |
+| Tipos de cuantizacion | GGUF (Q6_K en capas de atencion, Q4_K en `ffn_down` en el fichero de 9,2 GB; Q4_K_M en el fichero anterior de 11,6 GB), MLX 4 bits, y version Q8 en repositorio separado |
+| Idiomas soportados | Ruso, uzbeko, ingles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX), GGUF (Ollama) |
+| Formato de pesos | safetensors (MLX), GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-14B (Apache-2.0) y se ajusta mediante LoRA de rango 32, escala 2.0, aplicado a las proyecciones q/k/v/o y mlp.down_proj en las 40 capas del transformer. El entrenamiento se realizó con `mlx_lm lora` sobre Qwen3-14B en cuantización q8, con learning rate 1e-4 (cosine), batch 2 y longitud máxima 768 tokens; el mejor checkpoint por pérdida de validación se fusionó a mitad de fuerza (escala 1.0). El script de entrenamiento es público (`tools/own_brain_public.py` en el repositorio de Altron).
+El modelo parte de Qwen3-14B y aplica un ajuste fino LoRA de rango 32 y escala 2,0, aplicado a las proyecciones q/k/v/o y a `mlp.down_proj` en las 40 capas. El entrenamiento se realizo con `mlx_lm lora` sobre Qwen3-14B en cuantizacion Q8, con tasa de aprendizaje 1e-4, programacion coseno, tamano de lote 2 y longitud maxima de 768 tokens. El punto de control seleccionado por menor perdida de validacion se fusiono a la mitad de fuerza (escala 1,0). El script de entrenamiento (`tools/own_brain_public.py`) esta disponible en el repositorio del proyecto Altron.
 
-El dataset de entrenamiento (aproximadamente 4.450 filas) combina tareas de razonamiento de BIG-bench resueltas y verificadas por Qwen3-14B local (~700 filas), TruthfulQA (~260), pares de preguntas y respuestas de Wikipedia en ruso (~1800), pares de frases uzbeko-ruso de Tatoeba (~370), instrucciones de código de self-oss-instruct-sc2 y OpenCodeInstruct (~370), respuestas de modelos docentes abiertos (~300), Q&A general de Qwen3-8B (~100) e identidad y comandos de voz del proyecto Altron (~550). No se usaron datos personales ni salidas de modelos propietarios (Claude, GPT, Gemini, Grok). No se menciona RLHF ni DPO; el ajuste es supervisado.
+Los datos de entrenamiento son exclusivamente abiertos y rondan las 4500 filas: tareas de razonamiento derivadas de BIG-bench (~700 filas, resueltas y verificadas con Qwen3-14B local), TruthfulQA (~260), pares de preguntas y respuestas de Wikipedia en ruso (~1800, CC BY-SA 4.0), pares de frases uzbeko-ruso de Tatoeba (~370), instrucciones de codigo de `self-oss-instruct-sc2-exec-filter-50k` y `OpenCodeInstruct` (~370), respuestas de modelos docentes abiertos (~300), preguntas y respuestas generales generadas por Qwen3-8B (~100) y datos de identidad, comandos de voz y plantillas aritmeticas escritas por el proyecto (~550). No se emplearon datos personales ni salidas de Claude, GPT/ChatGPT/Codex, Gemini o Grok.
 
 ## Capacidades
 
-- Generación de texto conversacional en estilo de asistente de voz: respuestas breves y directas.
-- Razonamiento aritmético y lógico (el autor reporta 34/35 en aritmética y 26/28 en lógica en su benchmark interno).
-- Multilingüe limitado a ruso, uzbeko e inglés, con cambio de idioma según el idioma de la pregunta (uzbeko a preguntas en uzbeko, inglés a preguntas en inglés).
-- Instrucciones de código (entrenado con datasets de instrucciones de código).
-- Identidad y comandos de voz específicos del asistente Altron.
-- Conocimiento factual derivado de Wikipedia en ruso.
-- Tool calling / function calling: no disponible (no se menciona en la model card).
-- Modo de razonamiento extendido (thinking): no disponible.
-- Capacidades de visión o audio: no disponible (el modelo es solo de texto; el asistente de voz externo gestiona el audio).
+- Generacion de texto conversacional con estilo de asistente de voz: respuestas breves y directas.
+- Razonamiento logico, aritmetica y critica, evaluados mediante un banco de tareas propio.
+- Traduccion y conversacion uzbeko-ruso, con deteccion del idioma de la pregunta.
+- Conocimiento enciclopedico en ruso derivado de articulos de Wikipedia.
+- Capacidades basicas de codigo por instruccion.
+- Soporte de identidad propia del asistente Altron y comandos de voz (datos propios del proyecto).
+- Consumo en local mediante Ollama y MLX en macOS.
+- No se documenta soporte explicito de tool calling, function calling, agentes, vision, audio ni modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Asistente de voz local en macOS: el modelo actúa como cerebro de Altron, procesando transcripciones de voz y generando respuestas breves en ruso, uzbeko o inglés, ejecutándose en local con Ollama o MLX en Macs con 16 GB o más de RAM.
-- Atención al cliente en ruso o uzbeko: conversaciones multi-turno con respuestas concisas y cambio automático de idioma según el usuario, adecuado para mercados de Asia Central donde escasean modelos ajustados a esas lenguas.
-- Traducción y asistencia bilingüe uzbeko-ruso: el entrenamiento con pares de Tatoeba permite apoyar tareas de traducción o mediación lingüística entre ambos idiomas en entornos locales.
-- Automatización de tareas de razonamiento verificable: con entrenamiento específico en tareas de BIG-bench y TruthfulQA, es utilizable en flujos donde se necesita razonamiento aritmético y lógico con respuestas auditables, por ejemplo validación de cálculos sencillos en pipelines internos.
-- Generación de código asistida en local: las instrucciones de código de los datasets de BigCode y NVIDIA permiten usarlo como asistente de programación offline en entornos sin conexión, integrado vía Ollama.
-- Prototipado de asistentes personales con aprendizaje local: la variante MLX 4-bit está pensada para "aprendizaje nocturno" local en el proyecto Altron, sirviendo de base para experimentos de personalización continua en el dispositivo.
-- Educación y consulta factual en ruso: el conocimiento extraído de Wikipedia en ruso permite responder preguntas generales en ese idioma en entornos sin acceso a internet.
+- Asistente de voz personal en macOS: el modelo actua como cerebro local de Altron, gestionando conversaciones breves de comandos y preguntas en ruso, uzbeko o ingles con baja latencia en Apple Silicon (primer token en ~0,3 s en un Mac mini M4).
+- Traduccion uzbeko-ruso en tiempo real: los pares de frases de Tatoeba y los datos rusos permiten consultas de traduccion sencillas en contextos de asistencia verbal.
+- Consultas enciclopedicas en ruso: el conocimiento derivado de Wikipedia en ruso lo hace util para responder preguntas generales de cultura, geografia o historia en modo conversacional.
+- Operacion completamente offline en Mac de 16 GB: las cuantizaciones GGUF de 9,2 GB y MLX-4bit de 8,3 GB caben en la memoria unificada sin uso de swap, lo que permite privacidad total en entornos sin red.
+- Evaluacion de ajuste fino local con `mlx_lm lora`: el repositorio sirve como referencia reproducible para investigadores que quieran replicar ajustes finos con datos abiertos en Apple Silicon.
+- Respuestas en idioma del usuario en aplicaciones de escritorio: el modelo conmuta entre ruso, uzbeko e ingles segun el idioma de la pregunta, util para interfaces multilingues de escritorio.
+- Generacion de respuestas breves para sistemas de voz a texto y texto a voz: el estilo conciso reduce el tiempo de sintesis posterior.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor, medidos en el mismo Mac con juez local `qwen3:14b` (escala 0-10 por respuesta), sin preguntas de benchmark en el conjunto de entrenamiento:
+Los resultados publicados provienen de evaluaciones propias del autor con un juez local `qwen3:14b` (puntuacion de 0 a 10 por respuesta), sin incluir preguntas del conjunto de entrenamiento.
 
-| Modelo | Benchmark general (232 preguntas, /2320) | Benchmark de lógica (114 tareas, /1140) |
+| Modelo | Banco general (232 preguntas, /2320) | Banco de logica (114 tareas, /1140) |
 |---|---|---|
-| Qwen3-14B base (Ollama `qwen3:14b`) | no disponible | 968 (85%) |
-| altron-14b (build privada del autor, r2h) | 1742 | 969 (85%) |
-| altron-14b Q8 | no disponible | 982 (86%), 94/114 resueltas |
-| altron-14b Q4 | 1754 | 997 (87%) — aritmética 34/35, lógica 26/28, crítica 23/26, creativa 11/25 |
+| Qwen3-14B base (Ollama `qwen3:14b`) | — | 968 (85 %) |
+| altron-14b (compilacion privada del autor, r2h) | 1742 | 969 (85 %) |
+| altron-14b Q8 | — | 982 (86 %), 94/114 resueltas |
+| altron-14b Q4_K_M (fichero anterior de 11,6 GB) | 1754 | 997 (87 %) — aritmetica 34/35, logica 26/28, critica 23/26, creatividad 11/25 |
+| altron-14b-16gb.gguf (9,2 GB, Q6_K/Q4_K) | — | 1006/1140 en primera ejecucion; ~999 de media en repeticiones (contra ~978 del Q4_K_M en el mismo banco) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores son evaluaciones internas del autor con un juez LLM local y deben interpretarse con cautela.
+En un Mac mini M4 de 16 GB con Ollama (GPU): 9,05 GB en memoria GPU, sin crecimiento de swap, 0,3 s hasta el primer token y ~11,7 tokens/s.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: Q4_K_M GGUF ocupa aproximadamente 11,6 GB en disco y está optimizado para Macs con 16 GB de RAM o más; MLX 4-bit ocupa unos 8,3 GB; existe una variante Q8 (nzxt20/altron-14b-q8) para Macs con 32 GB o más.
-- GPU recomendadas: el desarrollo y la inferencia se orientan a Apple Silicon (MLX) y a Ollama en macOS; no se especifican GPUs NVIDIA en la model card.
-- ¿Cabe en GPU consumer? Por tamaño (14,77 B) y cuantización Q4 (~11,6 GB), encaja en GPUs con 16 GB o más de VRAM (por ejemplo RTX 4080/4090), aunque el autor no reporta pruebas en esas plataformas.
-- Opciones de despliegue: Ollama (con el `Modelfile` incluido), MLX (`mlx_lm`), y GGUF en general (llama.cpp). No se menciona vLLM ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM/RAM unificada: ~9,2 GB para `altron-14b-16gb.gguf`, ~8,3 GB para MLX-4bit y ~11,6 GB para el antiguo `altron-14b-Q4_K_M.gguf`.
+- Mac recomendados: equipos Apple Silicon con 16 GB o mas de RAM unificada (version Q4); 32 GB o mas para la version Q8 (repositorio separado).
+- Referencia medida: Mac mini M4 (16 GB) con Ollama consumiendo 9,05 GB de memoria GPU, 0,3 s de latencia hasta el primer token y ~11,7 tokens/s.
+- Referencia medida: Mac M2 Max ejecutando el banco de logica en CPU.
+- GPU NVIDIA: no hay requisitos documentados en la model card; el formato GGUF permite su uso con llama.cpp u Ollama en GPU compatibles, pero no se aportan cifras.
+- Opciones de despliegue: Ollama (via `Modelfile-16gb`), MLX (`mlx_lm`), y presumiblemente llama.cpp para GGUF; no se documenta vLLM ni TGI.
+- El autor indica que la version MLX-4bit tambien sirve para aprendizaje nocturno local.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
 |---|---|---|---|---|---|
-| Altron 14B | 14,77 B | no disponible | Lógica 87% (bench interno del autor) | Apache-2.0 | Hugging Face (GGUF Q4, MLX 4-bit, variante Q8) |
-| Qwen3-14B (base) | 14 B | no disponible | Lógica 85% (mismo bench interno) | Apache-2.0 | Hugging Face, Ollama |
-| Qwen3-8B | 8 B | no disponible | no disponible | Apache-2.0 | Hugging Face, Ollama |
-| Altron 14B Q8 | 14,77 B | no disponible | Lógica 86% (mismo bench interno) | Apache-2.0 | Hugging Face (repo separado) |
-
-La comparación se limita a la familia Qwen3 y a la variante Q8 del propio modelo, porque la model card no ofrece referencias a otros modelos ajustados para asistentes de voz multilingües.
+| altron-14b | 14,77 B | no disponible | Apache-2.0 | GGUF, MLX safetensors | Ajuste LoRA de Qwen3-14B orientado a asistente de voz ruso/uzbeko/ingles |
+| Qwen3-14B (base) | 14 B aprox. | no disponible | Apache-2.0 | safetensors, GGUF | Modelo base; en banco de logica propio obtiene 968/1140 (85 %) frente a los 997/1140 del altron Q4_K_M (87 %) |
+| Qwen3-8B | 8 B aprox. | no disponible | Apache-2.0 | safetensors, GGUF | Usado como generador de datos de entrenamiento; menor numero de parametros |
+| altron-14b Q8 | 14,77 B | no disponible | Apache-2.0 | GGUF | Misma familia, version de mayor precision en repositorio separado; 982/1140 (86 %) en banco de logica |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: el autor advierte que el modelo "puede equivocarse" y que, si se le pregunta por el usuario, puede inventar detalles (ciudad, teléfono); no tiene acceso a datos del usuario salvo que la memoria de Altron se los proporcione.
-- Conocimiento desactualizado: puede fallar especialmente en eventos recientes y cifras exactas.
-- Estilo de respuesta: es un modelo de estilo asistente de voz, por lo que las respuestas son cortas; no es adecuado para tareas que requieran desarrollos extensos.
-- Contexto e idiomas: solo ruso, uzbeko e inglés; no se documenta la longitud de contexto efectiva tras el ajuste.
-- Licencia: los pesos son Apache-2.0, pero el conocimiento derivado de Wikipedia en ruso es CC BY-SA 4.0; si se redistribuye el dataset hay que mantener atribución y la misma licencia.
-- Evaluación interna: los benchmarks publicados usan un juez LLM local y preguntas propias, no suites estándar; la comparabilidad con otros modelos es limitada.
-- Entrenamiento con datos generados por modelos abiertos (Qwen3, Nemotron): puede heredar sesgos de esos modelos docentes.
-- Uso en producción: el autor no reporta pruebas de latencia, throughput ni estabilidad en servidores; el foco es uso local en macOS.
+- Modelo de 14 B con riesgo claro de alucinacion: puede inventar detalles personales (ciudad, telefono) si se le pregunta sobre el usuario, ya que no tiene acceso a datos externos salvo que Altron aporte memoria.
+- Puede equivocarse especialmente en eventos recientes y cifras exactas.
+- El estilo de respuesta es breve por diseno (asistente de voz), lo que limita la profundidad en tareas que requieren explicaciones largas.
+- Cobertura idiomatica limitada a ruso, uzbeko e ingles; no hay garantia de rendimiento en otros idiomas.
+- Los datos de conocimiento derivados de Wikipedia estan bajo CC BY-SA 4.0: si se redistribuye el conjunto de datos, hay que mantener atribucion y la misma licencia; los pesos del modelo son Apache-2.0.
+- Las cifras de rendimiento provienen de evaluaciones propias con un juez local (`qwen3:14b`) y no de benchmarks estandar publicos (MMLU, HumanEval, GSM8K no aparecen en la model card).
+- Las cuantizaciones GGUF de 9,2 GB requieren al menos 16 GB de RAM unificada en Mac; para 32 GB se recomienda la version Q8.
+- No se documenta soporte de tool calling, function calling, agentes ni vision.
+- El repositorio ocupa 60,4 GB en total, incluyendo versiones antiguas y artefactos; conviene descargar solo los ficheros necesarios.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nzxt20/altron-14b
-- Variante Q8: https://huggingface.co/nzxt20/altron-14b-q8
+- Version Q8: https://huggingface.co/nzxt20/altron-14b-q8
 - Repositorio del proyecto Altron: https://github.com/Nzxt20/altron
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Dataset BIG-bench: https://github.com/google/BIG-bench
-- Dataset TruthfulQA: https://github.com/sylinrl/TruthfulQA
-- Dataset self-oss-instruct-sc2-exec-filter-50k: https://huggingface.co/datasets/bigcode/self-oss-instruct-sc2-exec-filter-50k
-- Dataset OpenCodeInstruct: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
+- google/BIG-bench: https://github.com/google/BIG-bench
+- sylinrl/TruthfulQA: https://github.com/sylinrl/TruthfulQA
 - Tatoeba: https://tatoeba.org
+- bigcode/self-oss-instruct-sc2-exec-filter-50k: https://huggingface.co/datasets/bigcode/self-oss-instruct-sc2-exec-filter-50k
+- nvidia/OpenCodeInstruct: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
 - Wikipedia en ruso: https://ru.wikipedia.org

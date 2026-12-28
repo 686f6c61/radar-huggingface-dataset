@@ -2,87 +2,100 @@
 
 ## Resumen
 
-ORCA-G4 es un ajuste fino del modelo Gemma 4 E2B mediante LoRA y cuantización de 4 bits, orientado a la clasificación offline de lesiones orales a partir de recortes de imagen. Lo desarrolla el usuario sach3v en el contexto del Gemma 4 Good Hackathon y se distribuye en el repositorio de Hugging Face `sach3v/Gemma-4-e2b-custom-oral_cancer`, con un tamaño de 3,2 GB.
+ORCA-G4 es un ajuste fino de Gemma 4 E2B (la variante instruct de 2.000 millones de parametros de la familia Gemma 4 de Google) desarrollado por el usuario sach3v para la clasificacion de lesiones orales en imagen. El modelo se ha entrenado mediante LoRA y cuantizacion de 4 bits, y se distribuye junto a un detector YOLO11n en formato TensorFlow Lite para ejecutar un pipeline completo de cribado de lesiones orales de forma totalmente offline en un telefono movil. Fue creado para la Gemma 4 Good Hackathon.
 
-El sistema combina dos modelos: un detector YOLO11n (archivo `yolo11n_lesion_best_640_int8.tflite`) que localiza la lesión en una foto y genera un recorte de 224 x 224 píxeles, y el modelo Gemma ajustado (archivo `model.litertlm`) que clasifica ese recorte. El objetivo es ejecutar todo el pipeline de forma completamente offline en un teléfono.
+El flujo de inferencia es encadenado: una fotografia pasa por un detector de objetos YOLO11n, que localiza la lesion; a continuacion se recorta a 224 x 224 píxeles y ese recorte se introduce en el modelo Gemma afinado, que realiza la clasificacion. El modelo base es google/gemma-4-E2B-it y el ajuste se ha realizado con un conjunto de datos muy reducido de imagenes orales.
 
-La relevancia actual radica en su enfoque de despliegue en dispositivo (formato LiteRT-LM y TFLite) y en el caso de uso sanitario de cribado, si bien el propio autor advierte de que no es un dispositivo médico y de que el conjunto de datos es muy reducido. El repositorio acumula 18 descargas y 0 likes en el momento de la consulta.
+Su relevancia radica en la demostracion de un caso de uso sanitario completo en el dispositivo (en el borde), sin conexion, lo que abre la puerta a herramientas de triaje y cribado en entornos con conectividad limitada. La licencia publicada es Apache 2.0 y el repositorio ocupa 3,2 GB, con los pesos del modelo en formato `.litertlm` y el detector en `.tflite` con cuantizacion int8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia Gemma 4 E2B, ajustada con LoRA; el deteccion usa YOLO11n) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer (Gemma 4 E2B, variante instruct), ajuste fino con LoRA |
+| Parametros totales | aproximadamente 2.000 millones (E2B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (cuantizacion del ajuste fino de Gemma); int8 en el detector YOLO11n |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | LiteRT-LM (`model.litertlm`) y TensorFlow Lite (`yolo11n_lesion_best_640_int8.tflite`) |
+| Tipos de cuantizacion | 4 bits (cuantizacion aplicada en el ajuste fino); detector en int8 |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.litertlm` (formato LiteRT de Google); el detector en `.tflite` |
+
+Otros datos tecnicos: el ajuste se ha realizado con LoRA sobre google/gemma-4-E2B-it, el tamano total del repositorio es de 3,2 GB, y los archivos incluidos son `model.litertlm` y `yolo11n_lesion_best_640_int8.tflite`.
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo Gemma 4 E2B utilizado como base. La model card indica que el modelo se ha ajustado con LoRA y cuantizacion de 4 bits, y que el resultado se empaqueta en formato LiteRT-LM para ejecucion en dispositivo. El componente de deteccion es una variante YOLO11n cuantizada a int8, entrenada para detectar lesiones a una resolucion de 640 y que entrega recortes de 224 x 224 al modelo de clasificacion.
+El modelo hereda la arquitectura transformer de Gemma 4 E2B-it (aproximadamente 2.000 millones de parametros) y se ha personalizado mediante ajuste fino con LoRA y cuantizacion de 4 bits, lo que reduce el peso en memoria para permitir la ejecucion en dispositivos moviles. El modelo resultante se empaqueta en formato `.litertlm`, el formato de LiteRT (antes TensorFlow Lite) de Google, disenado para inferencia en el dispositivo.
 
-En cuanto a los datos, el autor indica un conjunto de 273 imagenes fuente repartidas en 182 de entrenamiento, 44 de validacion y 47 de test, con un total de 362 recortes de lesion. No se informa del numero de tokens de entrenamiento, de la composicion del dataset, ni de si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla el procedimiento de ajuste LoRA (rango, capas afectadas, hiperparametros) ni la estrategia de cuantizacion de 4 bits.
+El componente de deteccion es YOLO11n (variante nano de YOLO11), recortado a 640 y cuantizado en int8 como `.tflite`. El detector y el clasificador se ejecutan en serie: el detector obtiene la region de la lesion y el recorte resultante de 224 x 224 se pasa a Gemma.
+
+Los datos de entrenamiento proceden de un conjunto muy pequeno: 273 imagenes fuente divididas en 182 de entrenamiento, 44 de validacion y 47 de prueba, a partir de las cuales se generaron 362 recortes de lesion. Las metricas declaradas en la model card son de precision y recall. No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion detallada del conjunto ni si hubo etapas de RLHF o DPO adicionales; el ajuste se presenta como LoRA y cuantizacion de 4 bits.
 
 ## Capacidades
 
-- Clasificacion de lesiones orales a partir de recortes de imagen de 224 x 224 generados por el detector.
-- Deteccion de lesiones en imagen completa mediante YOLO11n: mAP@50 de 0,553, precision de 0,856, recall de 0,479 y mAP@50-95 de 0,237 sobre 44 imagenes de validacion.
-- Ejecucion completamente offline en un telefono, gracias a los formatos LiteRT-LM y TFLite.
-- Pipeline de dos etapas: foto, deteccion con YOLO11n, recorte de 224 x 224 y clasificacion con Gemma.
-- Capacidades de generacion de texto, razonamiento, codigo o multilingues heredadas de Gemma 4 E2B: no documentadas en la model card.
-- Soporte de tool calling, agentes o modo de pensamiento: no disponible.
-- Resultados de clasificacion de Gemma sobre el conjunto de test: el autor deja un marcador `[ADD: Gemma classification results on the test set]`, por lo que no se han publicado.
+- Clasificacion de recortes de imagen de lesiones orales (entrada de 224 x 224 píxeles) obtenidos tras el recorte del detector YOLO11n.
+- Deteccion de lesiones orales sobre la imagen de entrada mediante el detector YOLO11n empaquetado como TensorFlow Lite int8.
+- Ejecucion completamente offline en un telefono movil, sin necesidad de conexion a red.
+- Procesamiento en el dispositivo con modelos de tamano reducido (Gemma 4 E2B en 4 bits mas detector nano).
+- Capacidades generales heredadas del modelo base Gemma 4 E2B-it: generacion de texto y comprension de imagen (no detalladas en la informacion disponible para el caso ajustado).
+- No se documentan de forma explicita soporte de tool calling, uso de agentes, modo de razonamiento extendido ni idiomas distintos del ingles para el ajuste; estos datos figuran como no disponibles.
 
 ## Casos de uso
 
-- Cribado preliminar de lesiones orales en entornos sin conectividad: el pipeline se ejecuta integramente en el telefono, por lo que un profesional sanitario o un agente comunitario puede fotografiar la cavidad oral y obtener una valoracion sin enviar datos a la nube.
-- Herramientas de triaje en campanas de salud dental en zonas rurales: el detector localiza la lesion y el modelo ajustado aporta una clasificacion orientativa que ayuda a priorizar que casos requieren derivacion a un especialista.
-- Aplicaciones de formacion para odontologos y estudiantes: el modelo puede usarse en un entorno controlado para practicar la identificacion de lesiones sobre imagenes anotadas, siempre que se trate como herramienta de apoyo y no diagnostica.
-- Prototipos de telemedicina con privacidad reforzada: al no requerir conexion ni subida de imagenes a servidores externos, el modelo encaja en escenarios donde los datos del paciente no deben salir del dispositivo.
-- Investigacion sobre ajuste fino de modelos pequenos con LoRA y cuantizacion de 4 bits: el repositorio sirve como referencia reproducible para experimentar con despliegue en dispositivo de un modelo Gemma E2B en tareas de clasificacion de imagenes medicas.
-- Integracion de un clasificador visual en una app Android mediante LiteRT-LM: sirve para validar el rendimiento y la latencia del formato LiteRT-LM en un caso de uso real de inferencia local.
+- Cribado de lesiones orales en zona rural o sin conectividad: el pipeline YOLO11n mas Gemma E2B se ejecuta integramente en el telefono, de modo que un agente sanitario puede fotografiar una lesion y obtener una clasificacion orientativa sin cobertura de red ni transmision de datos a la nube.
+- Triaje preliminar en programas de salud bucodental: el cliente captura una imagen, el detector localiza la lesion y el clasificador la categoriza para que el profesional decida el orden de revision, gracias a su ejecucion local y su reducida huella en memoria (modelo de 2.000 millones de parametros en 4 bits).
+- Herramienta de apoyo para personal de atencion primaria con formacion limitada: el modelo, afinado sobre recortes de lesion con metricas de precision y recall, ofrece una segunda opinion automatica antes de derivar al paciente a un especialista.
+- Telemedicina con privacidad reforzada: al no requerir salida de datos del dispositivo, el recorte de la lesion y la clasificacion permanecen en el telefono, lo que simplifica el cumplimiento de normativas de datos sanitarios.
+- Investigacion y recopilacion de casos en campo: el modelo y el detector pueden usarse para anotar de forma automatica imagenes capturadas en estudios piloto, siempre que se revise manualmente la salida dado el bajo recall del detector.
+- Integracion en aplicaciones moviles de empresa o ONG: el formato `.litertlm` y `.tflite` permite incrustar el modelo en aplicaciones Android sin infierencias en servidor, con el coste de almacenamiento del repositorio (3,2 GB completos).
+- Demostracion y docencia en el ambito de la IA aplicada a la salud: el proyecto, desarrollado para la Gemma 4 Good Hackathon, sirve como ejemplo reproducible de flujo detector mas clasificador en el dispositivo con un modelo de aproximadamente 2.000 millones de parametros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks del modelo Gemma ajustado en la informacion disponible. El unico dato de rendimiento publicado corresponde al detector YOLO11n sobre 44 imagenes de validacion:
+Se han publicado resultados para el detector YOLO11n (44 imagenes de validacion). No se han publicado resultados de benchmarks del clasificador Gemma ajustado en la informacion disponible.
 
-| Metrica | Valor |
+| Metrica (detector YOLO11n, 44 imagenes de validacion) | Valor |
 |---|---|
 | mAP@50 | 0,553 |
 | Precision | 0,856 |
 | Recall | 0,479 |
 | mAP@50-95 | 0,237 |
-| Imagenes de validacion | 44 |
+
+No hay comparativas publicadas con otros modelos para el clasificador ajustado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo se distribuye en formato LiteRT-LM y TFLite, orientado a ejecucion en dispositivo movil, pero no se publican requisitos minimos de RAM ni de memoria grafica.
-- GPU recomendadas: no disponibles. No se documentan requisitos de GPU de escritorio ni de servidor.
-- Ejecucion en GPU de consumo: no disponible. El diseno apunta a ejecucion en el propio telefono, no a tarjetas graficas de escritorio.
-- Opciones de despliegue: LiteRT-LM para el modelo Gemma ajustado y TensorFlow Lite para el detector YOLO11n. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Inferencia en telefono movil: el modelo se empaqueta en `.litertlm` (LiteRT) y el detector en `.tflite`, lo que confirma ejecucion en el dispositivo movil como objetivo principal. No se especifican modelos de telefono ni memoria RAM minimas.
+- VRAM estimada: no disponible; un modelo de aproximadamente 2.000 millones de parametros en 4 bits ronda los 1,1-1,3 GB de pesos, cifra no confirmada en la documentacion del autor.
+- GPU recomendadas: no disponible. Al distribuirse en formato `.litertlm`, no se documenta ejecucion en GPU de servidor (A100, H100) ni en RTX 4090.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: LiteRT/TensorFlow Lite en dispositivo (formatos `.litertlm` y `.tflite`). No se documenta vLLM, llama.cpp, Ollama ni TGI; la compatibilidad con estos runtimes es no disponible al no existir pesos en GGUF ni safetensors en el repositorio.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo ajustado ni de especificaciones suficientes para compararlo con alternativas de forma rigurosa. En terminos de la arquitectura base, el modelo parte de Gemma 4 E2B, una variante de la familia Gemma 4 orientada a dispositivos de bajo consumo, y el detector esta basado en YOLO11n, comparable a otros detectores de objetos de un solo estadio. No hay informacion en la model card que permita establecer cifras comparativas frente a estos u otros modelos. Tabla comparativa: no disponible.
+No se han publicado comparativas en la informacion disponible. Como referencia de categoria, el modelo base sobre el que se construye es google/gemma-4-E2B-it (familia Gemma 4, Google), del que hereda arquitectura y tamano; el dato de rendimiento comparativo frente a otros modelos no esta disponible.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ORCA-G4 (Gemma 4 E2B ajustado) | aproximadamente 2.000 millones | no disponible | Apache 2.0 | Hugging Face (21 descargas) |
+| google/gemma-4-E2B-it (modelo base) | aproximadamente 2.000 millones | no disponible | no disponible en la informacion | Hugging Face |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un dispositivo medico: el propio autor advierte de que el modelo no diagnostica cancer. Cualquier uso en un contexto clinico requiere validacion regulatoria y supervision profesional.
-- Conjunto de datos muy reducido: 273 imagenes fuente y 44 imagenes de validacion, lo que limita la generalizacion y la fiabilidad de las metricas.
-- El detector falla aproximadamente en la mitad de las lesiones: el recall de 0,479 sobre el conjunto de validacion implica que un porcentaje muy alto de lesiones no se detecta, lo que hace inviable el uso como herramienta de cribado sin revision humana.
-- Clasificacion de Gemma sin resultados publicados: el autor deja un marcador `[ADD: Gemma classification results on the test set]` en la model card, por lo que no existe evidencia empirica del rendimiento de la etapa de clasificacion.
-- Licencia no disponible: no se indica la licencia del repositorio ni las restricciones derivadas del modelo base Gemma 4 E2B, por lo que el uso comercial no esta documentado.
-- Idiomas no disponibles: la model card no especifica capacidades multilingues del modelo ajustado.
-- Riesgo de alucinacion: no se ha evaluado para el modelo ajustado, aunque se trata de un modelo generativo de la familia Gemma del que no se documentan calibraciones ni modos de reasoning.
-- Sesgos y dominio: el dataset es muy pequeno y de dominio concreto (lesiones orales), por lo que el modelo no debe extrapolarse a otras patologias ni a distribuciones de imagen no representadas.
-- Ausencia de contexto tecnico: no se documentan hiperparametros de LoRA, estrategia de cuantizacion ni datos de entrenamiento, lo que dificulta la reproducibilidad.
+- El propio autor indica que no es un dispositivo medico y que no diagnostica cancer; cualquier salida debe tratarse como apoyo orientativo, no como diagnostico clinico.
+- El conjunto de datos es muy pequeno: 273 imagenes fuente (182/44/47) y 362 recortes de lesion, lo que aumenta el riesgo de sobreajuste y de generalizacion pobre a nuevas imagenes, camaras o iluminaciones.
+- El detector falla aproximadamente en la mitad de las lesiones (recall 0,479 sobre 44 imagenes de validacion); un fallo del detector impide que el clasificador reciba el recorte, de modo que el pipeline completo hereda esa limitacion.
+- La mAP@50-95 del detector es baja (0,237), lo que indica localizaciones imprecisas en muchos casos.
+- Riesgo de alucinacion y de falsos positivos o negativos en el clasificador: no hay evaluacion publicada del clasificador Gemma ajustado en la informacion disponible.
+- Idioma: el modelo declara solo ingles (`en`); su comportamiento en castellano u otros idiomas no esta documentado.
+- Licencia Apache 2.0 declarada, favorable para uso comercial; aun asi, no se detallan las condiciones de uso del modelo base google/gemma-4-E2B-it en la informacion proporcionada.
+- La advertencia del proyecto (no es dispositivo medico) debe mantenerse visible en cualquier despliegue, especialmente en entornos sanitarios.
+- No se documentan sesgos demograficos ni estudios de equidad por tono de piel, sexo o grupo de edad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sach3v/Gemma-4-e2b-custom-oral_cancer
-- Codigo del proyecto: https://github.com/SACHokstack/orca-g4-lesion-detection
+- Modelo en Hugging Face: https://huggingface.co/sach3v/Gemma-4-e2b-custom-oral_cancer
+- Modelo base: https://huggingface.co/google/gemma-4-E2B-it
+- Repositorio de codigo: https://github.com/SACHokstack/orca-g4-lesion-detection

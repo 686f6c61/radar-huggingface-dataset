@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Sophon-Realtime-32B-Flash-GGUF",
   "created_at": "2026-11-29T10:16:55.000Z",
-  "updated_at": "2026-12-26T10:54:07.000Z",
+  "updated_at": "2026-12-28T02:23:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 15435,
+  "downloads_30d": 15768,
   "trending_score": 0,
   "parameters": 32762123264,
   "parameters_human": "32.76B",

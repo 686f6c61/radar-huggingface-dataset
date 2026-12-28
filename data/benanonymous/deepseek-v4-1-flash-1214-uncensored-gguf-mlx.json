@@ -35,12 +35,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 27369,
+  "downloads_30d": 42260,
   "trending_score": 0,
   "parameters": 748494643824,
   "parameters_human": "748.49B",
-  "storage_bytes": 2568327762445,
-  "storage_human": "2568.3 GB",
+  "storage_bytes": 1025565918237,
+  "storage_human": "1025.6 GB",
   "context_length": 1048576,
   "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214, heabsy/DeepSeek-V4.1-Flash-1214-Uncensored",
   "formats": [

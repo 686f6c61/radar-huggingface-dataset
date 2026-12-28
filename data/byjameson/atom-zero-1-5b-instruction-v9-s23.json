@@ -5,7 +5,7 @@
   "author": "byjameson",
   "url": "https://huggingface.co/byjameson/atom-zero-1.5b-instruction-v9-s23",
   "created_at": "2026-12-11T05:18:34.000Z",
-  "updated_at": "2026-12-11T06:08:37.000Z",
+  "updated_at": "2026-12-24T09:29:11.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

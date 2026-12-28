@@ -2,101 +2,96 @@
 
 ## Resumen
 
-Cutoff-audit-model es un clasificador de texto en formato ONNX desarrollado por el usuario sdivyanshu90 que se apoya en el encoder congelado de `sentence-transformers/all-MiniLM-L6-v2`. Su objetivo es auditar afirmaciones sobre fechas de soporte o retirada de productos frente a una fecha de corte (cutoff date), clasificándolas en tres estados: válida, obsoleta (stale) o no verificable. La cabeza de clasificación combina logits de reglas fijas con un residuo entrenado sobre embeddings congelados y características temporales estandarizadas.
+ChronosGate (`sdivyanshu90/cutoff-audit-model`) es un adaptador LoRA de clasificación de texto de tres clases —`valid`, `stale` y `unverifiable`— afinado sobre el modelo base `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, que según la model card corresponde a una arquitectura `Gemma4ForConditionalGeneration` derivada de `google/gemma-4-E4B-it` con torres de texto, visión y audio. Lo publica el usuario `sdivyanshu90` el 25 de diciembre de 2026 y resuelve una tarea muy concreta: auditar si una afirmación sobre el ciclo de vida de un producto (soporte, mantenimiento o retirada) sigue siendo válida estrictamente en una fecha de corte dada, si ha quedado obsoleta o si no se puede verificar con la información disponible.
 
-El modelo es relevante no por su rendimiento, sino como caso documentado de publicación bajo anulación explícita del usuario (PUBLIC_BY_USER_OVERRIDE). La model card indica que el gate de validación no se superó y que la cabeza aprendida no aporta valor incremental sobre la línea base combinada de embeddings y reglas. El autor lo publica a pesar de ello por instrucción directa del propietario de la cuenta.
+Su interés radica en que aplica un marco de falsabilidad explícito: el modelo debe descontar fechas de expiración no fundamentadas (`guessed_expiry_date: null`) y distinguir la vigencia límite inclusiva de la caducidad real. El adaptador entrena 34.881.536 parámetros (el 0,4373 % del modelo base de 7,98B) con LoRA `r=16` sobre las proyecciones lineales de la torre de texto, excluyendo visión y audio. El repo ocupa 0,1 GB y la licencia es OpenMDW-1.1.
 
-Los datos disponibles son escasos: el repositorio ocupa aproximadamente 0,1 GB, no registra descargas ni likes, y la información sobre parámetros totales, contexto máximo fuera de la capa del encoder y cuantizaciones no está detallada en la ficha. El modelo se anuncia bajo licencia Apache-2.0 con un dataset asociado bajo CC0-1.0.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder MiniLM congelado (ONNX) con pooling por media sobre la máscara de atención, normalización L2 y una cabeza de clasificación residual guiada por reglas |
-| Parámetros totales | No disponible (el modelo base es all-MiniLM-L6-v2; el número exacto no se indica) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 192 tokens (límite explícito del encoder) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (cabeza y código); modelo base bajo Apache-2.0 en la revisión `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`; dataset bajo CC0-1.0 |
-| Formato de pesos | ONNX |
-| Biblioteca | onnx |
-| Tarea | Text classification |
-| Semilla | 20261225 |
-| Entrenamiento | Solo CPU, gasto de 0,00 USD |
-| Repositorio | 0,1 GB |
-| Dataset asociado | `sdivyanshu90/cutoff-audit-data` |
+| Arquitectura | Transformer con adaptador LoRA (PEFT) sobre `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` (`Gemma4ForConditionalGeneration`; torres de texto, visión y audio; solo se adapta la torre de texto) |
+| Parametros totales | 7,98B en el modelo base; 34.881.536 parámetros entrenables en el adaptador (0,4373 %) |
+| Parametros activos | No disponible (no se indica que el modelo sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible; el adaptador se entrena y ejecuta en BF16 sobre el base (los pesos del adaptador son safetensors en BF16 por defecto) |
+| Idiomas soportados | No disponibles |
+| Licencia | OpenMDW-1.1 (licencia del modelo; scripts de inferencia/verificación Apache-2.0; dataset CC0-1.0) |
+| Formato de pesos | Safetensors (adaptador LoRA PEFT; librería `peft`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza el encoder MiniLM-L6-v2 en su revisión fijada, ejecutado en ONNX y congelado durante el entrenamiento. Sobre el vector resultante del pooling por media con máscara de atención y normalización L2, se añade una cabeza que suma logits fijos de reglas "libres de oráculo" (oracle-free) con un residuo entrenado sobre embeddings congelados y características temporales y de ciclo de vida estandarizadas. La cabeza se entrena mediante destilación de consistencia dentro de grupos (within-group consistency distillation).
+El adaptador se entrena sobre el checkpoint fijado `45cdd367821cb229f1484dfa665954f738f710dc` de `NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`. La configuración LoRA es `r=16`, `lora_alpha=32`, `lora_dropout=0.05`, aplicada a las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj` de la torre de texto; las torres de visión y audio quedan excluidas. La optimización usa dos épocas sobre `train.jsonl` (1.440 filas), tamaño de lote efectivo 16 (4 × grad_accum 4), tasa de aprendizaje 2e-4, schedule coseno con calentamiento del 10 %, BF16, gradient checkpointing y `logits_to_keep=1`. La selección del checkpoint se hace por macro-F1 de validación (mejor época: 1, con `loss=0.0749`) y se calibra una temperatura `T=0.3264` ajustada estrictamente sobre NLL de validación. El entrenamiento se ejecutó en Hugging Face Jobs sobre una NVIDIA L40S (`l40sx1`), con 546,7 s de ejecución de script y 17,73 ms por fila a batch 16; semilla 20261225.
 
-La selección del modelo se realizó únicamente con el conjunto de entrenamiento y validación. Los artefactos de plantilla fueron eliminados tras un ablation solo en validación. El conjunto de test congelado y el holdout independiente no se emplearon para ajustar, calibrar, afinar umbrales ni seleccionar el modelo, y no se evaluaron después del fallo del gate de validación. La receta concreta de datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no está disponible en la model card.
+La pérdida es una entropía cruzada de tres clases sobre tokens de etiqueta concretos (`A=valid`, `B=stale`, `C=unverifiable`), lo que convierte la auditoría en una clasificación determinista de una letra. El dataset `sdivyanshu90/chronos-gate-data` se etiqueta con CC0-1.0. La model card describe una progresión previa de arquitecturas (cabezas de fusión cláusula-temporal con MiniLM y con granite-embedding-97m-multilingual-r2) que sufrían caídas al pasar del conjunto de validación al test congelado (0,7806 de macro-F1) y desviaciones de calibración (ECE 0,0168–0,0885), lo que motivó migrar a un ajuste LoRA sobre el modelo generativo de Nemotron.
 
 ## Capacidades
 
-- Clasificación de afirmaciones sobre fechas de soporte o retirada en tres etiquetas: valid, stale y unverifiable.
-- Evaluación relativa a una fecha de corte arbitraria que se pasa al modelo en inferencia.
-- Producción de probabilidades calibradas y una medida de confianza en la salida.
-- Generación de una prueba de falsabilidad (`falsifiability_test`) asociada a la evaluación.
-- Ejecución en CPU sobre el bundle ONNX, sin necesidad de GPU en inferencia mínima.
-- No dispone de generación de texto, razonamiento multi-paso, tool calling ni capacidades multimodales; no hay información que indique soporte multilingüe.
+- Clasificación de afirmaciones de ciclo de vida en tres etiquetas exactas: `valid`, `stale` y `unverifiable`.
+- Razonamiento temporal con fechas literales dentro de la cláusula: distingue vigencia límite inclusiva ("runs inclusively through") de expiración real.
+- Comprobación de falsabilidad: cuando la clase es `unverifiable`, devuelve `guessed_expiry_date: null` y no inventa fechas de expiración.
+- Consistencia ante perturbación de fechas: rotar fechas literales dentro de la cláusula provoca un cambio controlado de etiqueta, lo que demuestra que la decisión es causal respecto a las fechas y no una memorización del dominio.
+- Soporte de inferencia determinista mediante logits sobre los tokens `A`, `B`, `C` con softmax calibrada por temperatura (`T=0.3264`).
+- Uso mediante API de PEFT sobre el modelo base `AutoModelForImageTextToText`; no se documentan capacidades de generación libre, tool calling, agentes ni razonamiento multi-paso más allá de la tarea de clasificación.
+- Multilingüe y visión/audio: no disponibles en la model card (las torres correspondientes no se adaptan).
 
 ## Casos de uso
 
-- Auditoría de soporte documental: dado un documento técnico que declare soporte hasta cierto año, clasificar la afirmación como válida en la fecha de corte indicada y marcar como obsoleta cualquier ventana caducada.
-- Revisión de documentación de producto antes de una release: detectar automáticamente afirmaciones sobre soporte comunitario o de seguridad que hayan quedado desactualizadas respecto a la fecha objetivo.
-- Control de calidad de bases de conocimiento: filtrar entradas marcadas como unverifiable cuando falta un límite temporal concreto en el texto.
-- Ensamblaje de informes de cumplimiento: usar la salida calibrada y la prueba de falsabilidad como evidencia para revisores humanos, con trazabilidad de la decisión.
-- Pruebas de regresión de pipelines de auditoría: servir como clasificador de referencia en conjuntos sintéticos en los que se controlan fechas de retirada insertadas artificialmente.
-- Investigación sobre calibración y destilación: reutilizar el modelo como ejemplo reproducible de destilación de consistencia dentro de grupos y como referencia para comparar calibración (ECE) en tareas de clasificación temporal.
+- Auditoría de documentación técnica: dado un documento de producto con fechas de soporte y retirada, el modelo clasifica cada afirmación en `valid`, `stale` o `unverifiable` con la fecha de corte que se fije, lo que permite automatizar revisiones de documentación antes de publicar.
+- Gestión de contratos y SLA: revisar cláusulas de mantenimiento y vigencia con un cutoff explícito y detectar promesas obsoletas antes de una auditoría, gracias a la distinción entre vigencia inclusiva y caducidad.
+- Control de cumplimiento y lifecycle de APIs: en procesos de deprecación de endpoints o versiones, clasificar solicitudes de cliente como `valid` frente a `stale` en función de la fecha de corte y de las fechas de retirada documentadas.
+- Moderación de conocimiento en bases internas: barrer artículos de wiki con fechas de soporte y marcar como `stale` los que ya han caducado, con la ventaja de que el modelo no inventa fechas de expiración (`guessed_expiry_date: null`).
+- Verificación de informes regulatorios: clasificar afirmaciones de producto en un dossier como válidas o no verificables según la fecha de corte de presentación, con una salida de etiqueta única que simplifica la revisión humana posterior.
+- Pipeline de CI/CD documental: integrar `src/predict_nemotron.py` en un job que recorra los `README` o páginas de producto y falle la build si alguna afirmación resulta `stale` con el cutoff del release.
+- Dataset de entrenamiento para evaluadores de temporalidad: usar las salidas etiquetadas del adaptador como señal débil para generar más pares (afirmación, cutoff, etiqueta) en dominios nuevos.
 
 ## Benchmarks y rendimiento
 
-Resultados de validación (no de test). Los datos corresponden a 360 filas y 60 grupos no vistos.
+Datos publicados por el autor en la model card (macro-F1, ECE y exactitud de frontera):
 
-| Modelo | Macro-F1 | ECE | Clean-valid recall | Perturbation consistency |
-|---|---:|---:|---:|---:|
-| Zero-shot prototype | 0,4316760 | 0,0377803 | 0,6583333 | 0,5166667 |
-| Embedding-only logistic | 0,9777693 | 0,0076837 | 0,9500000 | 0,9555556 |
-| Rule-only logistic | 0,9694184 | 0,0294576 | 1,0000000 | 1,0000000 |
-| Combined embedding+rule logistic | 1,0000000 | 0,0000680 | 1,0000000 | 1,0000000 |
-| Head-bypassed fixed rules | 0,3162946 | 0,2083837 | 0,1166667 | 0,9111111 |
-| **Selected residual candidate** | **0,9888858** | **0,0082959** | **1,0000000** | **0,9888889** |
+| Split | Base sin ajustar (macro-F1) | Heurística de fechas (macro-F1) | LoRA candidato (macro-F1) | Lift vs. base (IC bootstrap 95 %) | ECE | Exactitud de frontera | Exactitud run-on | Caída con fechas barajadas |
+|---|---:|---:|---:|---|---:|---:|---:|---:|
+| `validation` (360 filas, 4 dominios no vistos) | 0,4144 | 0,3022 | 1,0000 | +0,5856 ([+0,5363, +0,6301]) | 0,0000 | 1,0000 | 1,0000 | -0,1554 |
+| `frozen test` (360 filas, 4 dominios no vistos) | 0,5573 | 0,2976 | 1,0000 | +0,4427 ([+0,3929, +0,4933]) | 0,0000 | 1,0000 | 1,0000 | -0,1778 |
+| `independent` (120 casos redactados a mano, 10 dominios separados) | 0,5335 | 0,4905 | 1,0000 | +0,4665 ([+0,3896, +0,5413]) | 0,0000 | 1,0000 | 1,0000 | -0,1496 |
 
-Recall por clase del candidato: valid 1,0; stale 1,0; unverifiable 0,9666667. La mejora mínima de macro-F1 sobre el peor baseline y sobre subconjuntos contrafactuales es -0,0128205, por debajo del +0,02 requerido, lo que provoca el fallo del gate de valor incremental. No se proporcionan resultados de test congelado ni de holdout.
-
-Caso de fallo documentado (`d01-g265-r4`): la afirmación dice que Cinder protocol vX-265 tenía buena reputación desde su publicación del 2020-02-23, pero no ofrece fecha de retirada ni límite de soporte para el cutoff 2020-12-21. La etiqueta oráculo es `unverifiable` y el candidato predijo `stale` con confianza 0,9391299.
+Recall por clase (`valid` / `stale` / `unverifiable`): 1,0000 / 1,0000 / 1,0000 en los tres splits. Consistencia ante perturbación: 1,0000 en `validation` y `frozen test`. Tasa de no adivinación en `unverifiable`: 1,0000 (`guessed_expiry_date: null`). Errores del candidato: 0/360, 0/360 y 0/120. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; el repositorio pesa 0,1 GB en total, lo que sugiere una huella pequeña en CPU.
-- GPU recomendadas: no disponible; el entrenamiento se ejecutó en CPU y el bundle ONNX está orientado a inferencia en CPU.
-- Cabeza en GPU de consumo: no hay datos específicos, aunque el tamaño del repositorio sugiere que puede ejecutarse en cualquier máquina básica.
-- Motores de despliegue: ONNX Runtime para el bundle (la inferencia mínima se documenta con `python3 src/predict.py --root . --claim '...' --cutoff-date YYYY-MM-DD`). No hay mención a vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita. El modelo base tiene 7,98B parámetros; en BF16 son aproximadamente 16 GB de pesos, más overhead de activaciones y del adaptador (34,9 M de parámetros, unos 67 MB en BF16). Con cuantización de 4 bits (no documentada por el autor) cabría en torno a 5–6 GB de pesos, pero no es un formato publicado por el autor.
+- GPU recomendadas para inferencia: NVIDIA L40S es la referencia usada en el entrenamiento (Hugging Face Jobs `l40sx1`). En el mismo rango de 16–24 GB de VRAM (A100, H100, L40S, RTX 4090) el modelo base en BF16 se puede cargar con `device_map="auto"`.
+- GPU de consumo: no confirmado; con BF16 se esperaría necesitar al menos una GPU de 24 GB (RTX 4090, RTX 3090) para cargar los pesos completos, y no cabría en GPUs de 8–12 GB sin cuantizar o descargar a CPU.
+- Opciones de despliegue: PEFT + `transformers` (`AutoModelForImageTextToText` con `PeftModel`) es la ruta documentada; también se ofrece `src/predict_nemotron.py` con `--adapter-dir`, `--claim` y `--cutoff-date`. Para servidores no hay indicación explícita de vLLM, TGI, llama.cpp u Ollama; el adaptador LoRA en safetensors solo se ha probado con PEFT.
+- Latencia y throughput: 17,73 ms por fila con batch 16 en GPU NVIDIA L40S durante el entrenamiento; no se publica throughput de inferencia en producción.
 
 ## Comparativa con modelos similares
 
-No se han descrito modelos comparables en la información proporcionada. Como referencia, el propio autor compara el candidato frente a baselines internos (regresión logística sobre embeddings, solo reglas, combinado y prototipo zero-shot), cuyos resultados figuran en la tabla de validación anterior. No hay datos de otros modelos públicos de auditoría de fechas de corte para una comparación externa.
+| Modelo | Parámetros | Contexto | Tarea / rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ChronosGate (`sdivyanshu90/cutoff-audit-model`, LoRA sobre Nemotron-3.5-Bolt-E4B-BF16) | 34,9 M adaptador; 7,98B base | No disponible | Clasificación temporal 3 clases; macro-F1 1,0000 en validación, test congelado y 120 casos independientes | OpenMDW-1.1 (adaptador) | Hugging Face (PEFT, 28 descargas, 0 likes a 28-12-2026) |
+| Head con `all-MiniLM-L6-v2` (progresión previa del autor) | 22–33 M (encoder MiniLM) | No disponible | 0,9189 macro-F1 en validación, ECE 0,0885; `stale=0,80` de recall | No disponible | No distribuido como checkpoint público en la información disponible |
+| Head con `ibm-granite/granite-embedding-97m-multilingual-r2` (progresión previa del autor) | 97 M (encoder) | No disponible | 0,9413 macro-F1 en validación, ECE 0,0168; cae a 0,7806 en test congelado | No disponible | No distribuido como checkpoint público en la información disponible |
+| Heurística de fechas (línea base simple) | 0 (reglas) | N/A | 0,3022 en validación y 0,4905 en casos independientes | N/A | N/A |
+
+No se han identificado modelos públicos directamente comparables a ChronosGate (auditoría temporal de cláusulas de ciclo de vida); la comparación se limita a las líneas base y progresiones previas documentadas por el propio autor.
 
 ## Limitaciones y advertencias
 
-- La versión publicada falló el gate de validación: la mejora de macro-F1 mínima frente a baselines es de -0,0128205, lo que incumple el umbral de +0,02. La publicación se produjo por anulación explícita del propietario de la cuenta (`PUBLIC_BY_USER_OVERRIDE`), no porque el modelo haya pasado las comprobaciones.
-- El baseline combinado simple (embedding+rule logistic) supera al candidato en validación (Macro-F1 1,0000000 frente a 0,9888858), lo que cuestiona el valor de la cabeza aprendida.
-- El texto de la model card advierte de sesgo de plantilla sintética y de autoría automática (AI-author bias) en el dataset.
-- El holdout independiente es independiente del generador, pero no de personas, por lo que la evaluación no está libre de sesgo humano.
-- No debe inferirse soporte real de ningún producto a partir de las predicciones del modelo, según indica el propio autor.
-- Existe un caso de fallo documentado en la clase `unverifiable` (predicción `stale` con confianza 0,93), lo que evidencia un riesgo de clasificación errónea cuando faltan límites temporales expresos.
-- El encoder está limitado a 192 tokens, de modo que afirmaciones con contexto amplio o límites temporales alejados del segmento inicial pueden quedar truncados.
-- No hay información disponible sobre sesgos lingüísticos ni sobre evaluación en idiomas distintos del inglés o en dominios distintos del sintético.
-- Aunque la licencia Apache-2.0 permite uso comercial, la model card desaconseja explícitamente usar el artefacto para inferir soporte real de productos.
+- El 1,0000 en los tres splits refleja la estructura clara de cláusula-fecha del dataset (sintético y redactado por IA); la propia model card advierte de que la prosa real ruidosa, las fechas implícitas ("Q3 del año que viene") y los documentos multi-producto quedan fuera de la cobertura observada.
+- El tamaño del dataset de entrenamiento es pequeño (1.440 filas) y la validación/test cubren cuatro dominios no vistos; el sobreajuste al estilo del dataset es un riesgo realista.
+- Riesgo de alucinación: el adaptador está entrenado para no emitir `guessed_expiry_date` cuando la clase es `unverifiable`, pero no se ha evaluado la robustez ante afirmaciones sin fechas literales o con fechas mal formadas.
+- Multilingüe no evaluado: no se documentan idiomas soportados ni evaluación fuera de inglés.
+- Licencia OpenMDW-1.1: es una licencia "otra" (no Apache/MIT) con condiciones propias; conviene revisar sus términos antes de uso comercial en producción y, en particular, los términos del modelo base NVIDIA Nemotron-3.5-Bolt-E4B-BF16.
+- El modelo base es multimodal (visión y audio) pero el adaptador solo afecta a la torre de texto: las capacidades de visión y audio no están evaluadas ni se recomienda su uso con el adaptador.
+- No se publica información sobre la longitud de contexto del modelo base; tareas que requieran contextos largos (documentos completos) no están validadas.
+- El repo tiene 28 descargas y 0 likes en la fecha de consulta, y un tamaño de 0,1 GB: es un artefacto reciente y sin producción contrastada.
+- La inferencia exige fijar la revisión del base (`45cdd367821cb229f1484dfa665954f738f710dc`); cargar una revisión distinta puede invalidar los resultados publicados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sdivyanshu90/cutoff-audit-model
-- Dataset de entrenamiento y evaluación: sdivyanshu90/cutoff-audit-data (referenciado en la model card)
-- Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Revisión fijada del base: `1110a243fdf4706b3f48f1d95db1a4f5529b4d41`
-- Informe de gate: `gate-report.json` (mencionado en la model card; no se enlaza externamente)
-- Paper, blog, repositorio o demo adicionales: no disponibles
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
+- Dataset de entrenamiento: https://huggingface.co/datasets/sdivyanshu90/chronos-gate-data
+- Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
+- Paper, blog o demo adicionales: no disponibles

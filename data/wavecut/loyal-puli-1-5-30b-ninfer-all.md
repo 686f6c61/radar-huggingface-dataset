@@ -2,103 +2,103 @@
 
 ## Resumen
 
-Loyal-Puli-1.5-30B-NInfer-all es una conversion independiente del modelo Loyal Puli 1.5 30B de LoyalAI, preparada por WaveCut para el runtime NInfer-all. El repositorio distribuye un unico fichero `.ninfer` de 17,53 GiB que empaqueta el modelo en cuantizacion Q4_K_M junto con un drafter especulativo DFlash2 de Meta, asi como la configuracion y los recursos de chat procedentes de la liberacion NVFP4 de Meta. Segun la model card, el archivo acepta unicamente texto porque Loyal no incluyo la torre de vision.
+Loyal-Puli-1.5-30B-NInfer-all es una conversión independiente realizada por WaveCut del modelo Loyal Puli 1.5 30B de LoyalAI, empaquetada en formato NInfer v4 para el motor de inferencia NInfer-all. El paquete combina el modelo de texto cuantizado en Q4_K_M (derivado del GGUF oficial de LoyalAI) con el borrador especulativo DFlash2 de Meta, entrenado originalmente sobre weights de Muse Glimmer y sin entrenamiento específico sobre Puli.
 
-El modelo base es de 30.000 millones de parametros, con una ventana de contexto declarada por Puli de 131.072 tokens (incluida la respuesta), aunque la configuracion heredada de Meta especifica 1.048.576 tokens, por lo que el autor recomienda limitar explicitamente el contexto. La relevancia de esta publicacion radica en que es un artefacto muy reciente (25 de diciembre de 2026) que no puede ejecutarse con los runners habituales como llama.cpp, Ollama, vLLM o TGI: exige el runtime NInfer-all en version 2026-12-23.1 o superior.
+El modelo resuelve el despliegue del 30B de Puli en un único fichero de 17,53 GiB con decodificación especulativa, orientado a inferencia local en Linux y Windows a través de binarios o de la imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (cuda12.9 para Pascal y Volta). La conversión es relevante por su enfoque de trazabilidad: preserva los bloques de matriz del GGUF original sin recuantizar y documenta la verificación byte a byte de los 627 tensores de texto.
 
-Se trata de una conversion de bajo nivel que preserva los bloques matriciales del GGUF Q4_K_M sin recuantizar, restaura el orden de filas de query y key y rellena las tablas de embedding y salida con 64 filas de ceros. La licencia del modelo base es Apache-2.0, pero los cambios de Loyal se publican bajo la No Anthropic License v1.0, que restringe el uso por parte de Anthropic y la integracion automatizada con sus productos.
+La nota crítica para producción es que el fichero solo funciona en NInfer-all (versión 2026-12-23.1 o posterior), no acepta entrada de imagen y el operador debe añadir manualmente el crédito de atribución en su capa de serving. La licencia combina Apache-2.0 para las partes de Meta con la No Anthropic License v1.0 de Loyal para sus modificaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo derivado de Loyal Puli 1.5 30B; el autor no detalla el tipo de transformer ni si es denso o MoE) |
-| Parametros totales | 30.000 millones (30B), segun el nombre del modelo y del modelo base |
+| Arquitectura | Transformer (detalles internos no disponibles en la información proporcionada) |
+| Parametros totales | 30B (según nomenclatura del modelo base Loyal-Puli-1.5-30B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens segun la especificacion de Puli (incluida la respuesta); la configuracion heredada de Meta declara 1.048.576 tokens, pero debe respetarse el limite de Puli |
-| Tipos de cuantizacion | Q4_K_M (cuantizacion GGUF heredada, sin recuantizar en el artefacto `.ninfer`); existe una publicacion NVFP4 de Meta como origen de configuracion |
+| Longitud de contexto | 131.072 tokens según la especificación de Puli; la configuración heredada de Meta declara 1.048.576, pero el autor advierte que debe respetarse el límite de Puli |
+| Tipos de cuantizacion | Q4_K_M (formato NInfer v4, preserva los bloques de matriz del GGUF sin recuantización); existe una conversión alternativa TQ1_G con bloques ternarios y escalas por canal FP32 (8,81 GiB) |
 | Idiomas soportados | no disponible |
-| Licencia | No Anthropic License v1.0 para los cambios de Loyal; Apache-2.0 para el modelo base y el drafter de Meta |
-| Formato de pesos | fichero unico NInfer v4 (`.ninfer`, 17,53 GiB) con drafter DFlash2 incluido; el modelo base esta en GGUF y la referencia de configuracion en NVFP4 |
+| Licencia | No Anthropic License v1.0 sobre las modificaciones de Loyal; Apache-2.0 sobre el modelo base y el borrador de Meta |
+| Formato de pesos | NInfer v4 (fichero único `.ninfer`, 17,53 GiB); el GGUF Q4_K_M de origen está disponible en LoyalAI/Loyal-Puli-1.5-30B-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no es un entrenamiento nuevo, sino una conversion tecnica: WaveCut partio del GGUF Q4_K_M publicado por LoyalAI, lo convirtio a NInfer v4 y anadio el drafter DFlash2 de Meta (procedente del repositorio Muse-Glimmer-1.5-30B-NVFP4-assistant), entrenado por Meta sobre los pesos de Muse Glimmer y sin entrenamiento alguno sobre Puli. La conversion conserva los bloques matriciales originales sin recuantizacion, restaura el orden de filas de query y key y rellena con 64 filas de ceros las tablas de embedding y de salida. El informe de conversion lista cada tensor y los 627 tensores de texto coinciden con los bytes de origen tras esos dos ajustes de disposicion.
+La información disponible no documenta la arquitectura interna del modelo base (número de capas, tipo de atención, sinergias MoE o densas). El fichero añade un borrador especulativo DFlash2 de Meta, entrenado sobre weights de Muse Glimmer y sin entrenamiento sobre datos de Puli, para decodificación especulativa. El autor indica que la decodificación puede desactivarse con `--spec none`.
 
-La configuracion, el tokenizador, la plantilla de chat y la configuracion de generacion provienen de la liberacion de Loyal Puli 1.5 30B, mientras que los recursos de configuracion de inferencia se toman de la liberacion NVFP4 de Meta. El autor no documenta datos de entrenamiento (tokens, composicion del dataset), ni procesos de RLHF o DPO, ni innovaciones propias del modelo base. La decodificacion especulativa se implementa mediante el drafter DFlash2, que puede desactivarse con `--spec none`. El fichero registra en su procedencia el conversor NInfer v4, la receta GGUF, el archivo original y el drafter anadido.
+La conversión a NInfer v4 restaura el orden de filas de query y key de los bloques originales y añade 64 filas de ceros a las tablas de embedding y de salida, alteraciones que el autor documenta en el informe de conversión. Los 627 tensores de texto coinciden con los bytes fuente tras aplicar ambas transformaciones. La configuración y los recursos de chat provienen de la release NVFP4 de Meta; el tokenizador, la plantilla de chat y la configuración de generación coinciden con la release de LoyalAI. No se dispone de datos sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de alineación como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto: el artefacto es de tipo text-generation y, segun la model card, acepta solo texto; no incluye torre de vision porque Loyal la omitio.
-- Modo razonamiento: la plantilla de generacion incluye etiquetas think y la propia card muestra la opcion `--no-thinking` en el comando de ejemplo, lo que indica que el modelo admite un modo de razonamiento desactivable.
-- Decodificacion especulativa: soportada mediante el drafter DFlash2 incluido en el mismo fichero, desactivable con `--spec none`.
-- Contexto largo: hasta 131.072 tokens (respuesta incluida) segun la especificacion de Puli; debe pasarse `--max-context` de forma explicita porque la configuracion heredada de Meta es mayor.
-- Capacidades multilingues: no disponibles (el repositorio no declara idiomas).
-- Tool calling y function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Vision, audio u otras modalidades: no disponibles; solo texto.
-- Ejecucion restringida: requiere exclusivamente NInfer-all 2026-12-23.1 o superior, con builds para Linux y Windows o imagen Docker `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (`cuda12.9` para Pascal y Volta).
+- Generación de texto conversacional multi-turno (pipeline declarado: text-generation).
+- Contexto largo de hasta 131.072 tokens, incluyendo la respuesta, según la especificación de Puli.
+- Decodificación especulativa mediante el borrador DFlash2 integrado en el fichero.
+- Carga en un único fichero con trazabilidad de procedencia (conversor NInfer v4, receta GGUF, fichero original y borrador añadido).
+- Entrada únicamente de texto: la torre de visión fue omitida por Loyal y el paquete no acepta imágenes.
+- Soporte de tool calling, agentes, capacidades multilingües y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades de visión, audio o thinking mode: no disponibles; la única referencia visual aparece en el texto descriptivo de la conversión, que confirma su ausencia.
 
 ## Casos de uso
 
-- Asistente de texto autocontenido en local: el modelo puede ejecutarse como CLI (`ninfer`) para preguntas y respuestas en una maquina con una sola GPU de 24 GB, como acredita la verificacion del autor con una RTX 4090, lo que resulta adecuado para entornos donde no se quiere depender de APIs externas.
-- Procesamiento de documentos largos: con un limite de 131.072 tokens es viable resumir o extraer informacion de contratos, informes o codigo fuente extenso en una sola pasada, siempre que se pase `--max-context` de forma explicita para respetar el limite de Puli.
-- Despliegue en servidor propio con `ninfer-serve`: al ser un runtime de inferencia propio, encaja en infraestructura controlada con GPUs NVIDIA (una o varias), aunque la capa de servicio debe anadir manualmente el credito de atribucion requerido por la licencia en cada respuesta o cabecera.
-- Laboratorio de investigacion sobre decodificacion especulativa: la combinacion de un modelo de 30B con el drafter DFlash2 entrenado sobre otros pesos permite estudiar la eficacia de la especulacion cruzada de modelos y comparar con `--spec none`.
-- Evaluacion comparativa de cuantizaciones: al conservarse los bloques Q4_K_M sin recuantizar y documentarse tensor a tensor en el informe de conversion, el fichero sirve como referencia reproducible para medir el impacto de la cuantizacion frente a NVFP4.
-- Entornos educativos o de prototipado con hardware moderado: un solo fichero de 17,53 GiB y un unico comando de descarga y ejecucion reducen la friccion para experimentar con un modelo de 30B en una GPU de gama alta para consumidor.
-- Procesamiento por lotes en Windows o Linux con imagen Docker: la disponibilidad de builds nativos y de la imagen CUDA 13.4 (o 12.9 en Pascal y Volta) permite integrar la inferencia en pipelines automatizados, siempre que el log de cada ejecucion incluya el credito exigido.
+- Inferencia local de un 30B en cuantización Q4_K_M: el paquete cabe en 17,53 GiB y se carga desde un único fichero `.ninfer`, lo que simplifica despliegues en estación de trabajo con NInfer-all instalado.
+- Procesamiento de documentos extensos: el límite de 131.072 tokens permite resumir, extraer entidades o responder preguntas sobre contratos, informes técnicos o expedientes largos en una sola pasada si se usa `--max-context 131072`.
+- Asistencia conversacional multi-turno: el paquete incluye la plantilla de chat de Loyal y la configuración de generación, por lo que sirve para construir chatbots internos siempre que la capa de servicio respete las restricciones de la licencia.
+- Aceleración de generación con decodificación especulativa: activurar el borrador DFlash2 reduce la latencia en tokens por segundo respecto a la generación autoregresiva estándar, útil en entornos interactivos; el autor permite desactivarlo con `--spec none` si la calidad del borrador resulta problemática.
+- Integración en contenedores CI/CD o servicios internos: la imagen Docker de NInfer-all permite reproducir el despliegue en pipelines internos, siempre que el operador añada el crédito de atribución en los logs y metadatos de los jobs desatendidos.
+- Investigación sobre cuantización y conversión de formatos: el informe de conversión y la preservación oficial de los bloques de matriz GGUF sirven para auditar el efecto de NInfer v4 y de la cuantización Q4_K_M frente al modelo en 16 bits.
+- Evaluación comparativa entre cuantizaciones: el autor publica una conversión alternativa TQ1_G (8,81 GiB) con el mismo borrador, lo que permite benchmarcar calidad y velocidad frente a Q4_K_M en un mismo hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta una verificacion funcional: una RTX 4090 (24 GB) con Linux, NInfer-all 2026-12-25.4, CUDA 13.4 y una peticion simultanea, sin datos de latencia ni de throughput. Tampoco hay porcentajes de aceptacion del drafter DFlash2.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona únicamente que la conversión TQ1_G incluye puntuaciones de acuerdo de Loyal frente al modelo en 16 bits, pero no reproduce cifras en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero en disco ocupa 17,53 GiB, por lo que debe caber en 24 GB de VRAM con margen para la cache KV y el contexto; el autor no publica cifras exactas de consumo.
-- GPU recomendadas: RTX 4090 (verificada por el autor); no se documentan pruebas en A100, H100 ni otras GPU de datacenter.
-- GPU de consumidor: si, cabe en una RTX 4090 de 24 GB segun la verificacion del autor; en GPUs de 16 GB o menos no puede confirmarse.
-- Compatibilidad de arquitectura: la imagen Docker `cuda13.4` cubre CUDA moderno y `cuda12.9` esta destinada a Pascal y Volta.
-- Opciones de despliegue: exclusivamente NInfer-all (CLI `ninfer`, servidor `ninfer-serve`, builds para Linux y Windows e imagen Docker). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al tratarse de un formato propietario `.ninfer`.
-- Nota de memoria: NInfer-all anade el drafter DFlash2 dentro del mismo fichero; puede desactivarse con `--spec none` si se necesita reducir consumo o aislan resultados de especulacion.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 17,53 GiB para los pesos Q4_K_M más la KV cache y buffers de runtime; la conversión TQ1_G requiere 8,81 GiB.
+- GPU recomendadas: no disponible en la model card; la imagen Docker soporta CUDA 13.4 en general y CUDA 12.9 para arquitecturas Pascal y Volta, lo que implica soporte de tarjetas antiguas.
+- Cabe en tarjetas consumer de 24 GB (por ejemplo, la clase RTX 4090) con Q4_K_M si se limita el contexto; la versión TQ1_G de 8,81 GiB reduce la exigencia y abre el rango de 12 GB.
+- Opciones de despliegue: exclusivamente NInfer-all (2026-12-23.1 o posterior), en binarios Linux y Windows o mediante la imagen Docker; no se declara compatibilidad con vLLM, llama.cpp, Ollama ni TGI para este fichero `.ninfer`.
+- Latencia y throughput: no disponibles; el autor indica que la decodificación especulativa con DFlash2 está activa por defecto y que la comparación de velocidad aparece en la ficha de la conversión TQ1_G.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Runtime | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WaveCut/Loyal-Puli-1.5-30B-NInfer-all | 30B | 131.072 tokens (limite de Puli) | No Anthropic License v1.0 (cambios) + Apache-2.0 (base y drafter) | Solo NInfer-all | Conversion Q4_K_M con drafter DFlash2; solo texto |
-| LoyalAI/Loyal-Puli-1.5-30B | 30B | 131.072 tokens | No Anthropic License v1.0 | Estandar (GGUF, safetensors) | Modelo original; sin datos de vision publicados en este artefacto |
-| LoyalAI/Loyal-Puli-1.5-30B-GGUF | 30B | 131.072 tokens | No Anthropic License v1.0 | llama.cpp y compatibles GGUF | Origen de la conversion; sin drafter especulativo |
-| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | 30B | 1.048.576 tokens en configuracion heredada | Apache-2.0 | no disponible en la informacion | Origen de configuracion y del drafter DFlash2; no entrena sobre Puli |
+| WaveCut/Loyal-Puli-1.5-30B-NInfer-all | 30B | 131.072 | NInfer v4, Q4_K_M con drafter DFlash2 | No Anthropic License v1.0 + Apache-2.0 | Solo NInfer-all |
+| LoyalAI/Loyal-Puli-1.5-30B | 30B | 131.072 | Pesos originales de LoyalAI | No Anthropic License v1.0 | Ecosistema estándar de Hugging Face |
+| LoyalAI/Loyal-Puli-1.5-30B-GGUF | 30B | 131.072 | GGUF (incluye Q4_K_M) | No Anthropic License v1.0 | llama.cpp y derivados |
+| WaveCut/Loyal-Puli-1.5-30B-TQ1_G-NInfer-all | 30B | 131.072 | NInfer v4, TQ1_G (8,81 GiB) con drafter DFlash2 | No Anthropic License v1.0 + Apache-2.0 | Solo NInfer-all |
 
-No se dispone de benchmarks comparativos entre estos modelos en la informacion proporcionada, por lo que la comparacion en rendimiento queda como no disponible.
+No se dispone de datos de rendimiento comparativo en la información proporcionada. La diferenciación de esta conversión frente a las demás variantes es el borrador especulativo integrado y el formato de fichero único, a cambio de atarse al runtime NInfer-all.
 
 ## Limitaciones y advertencias
 
-- Dependencia total de un runtime concreto: el artefacto solo funciona en NInfer-all 2026-12-23.1 o superior; no es compatible con las herramientas habituales de la comunidad (llama.cpp, Ollama, vLLM, TGI).
-- Solo texto: al haberse omitido la torre de vision, cualquier caso de uso multimodal no es posible con este fichero.
-- Discrepancia de contexto: la configuracion heredada de Meta declara 1.048.576 tokens, pero Puli especifica 131.072; el autor advierte de que hay que pasar `--max-context` explicitamente y mantenerse dentro del limite de Puli.
-- Drafter ajeno al modelo: DFlash2 fue entrenado por Meta sobre pesos de Muse Glimmer y no ha visto datos de Puli, por lo que su tasa de aceptacion puede diferir de la de un drafter afinado; puede desactivarse con `--spec none`.
-- Licencia restrictiva: la No Anthropic License v1.0 obliga a leer las secciones 10 y 11 antes de cualquier uso, incluido el privado; la seccion 11 restringe el uso por Anthropic, la integracion automatizada con productos de Anthropic, compartir pesos con ellos y usar el modelo o sus salidas para mejorarlos.
-- Obligacion de atribucion: debe mostrarse el credito "Based on Loyal Puli 1.5 by Loyal (https://loyal.ai) - NInfer-all Q4_K_M with Meta DFlash2" junto al selector o salida en interfaces, al inicio de la CLI o junto a cada resultado, y en el log o metadatos de cada ejecucion desatendida; en APIs, en la documentacion y en las cabeceras o metadatos de cada respuesta. `ninfer-serve` no anade este credito por si mismo.
-- Sin aval oficial: la conversion es independiente y no cuenta con el respaldo de Loyal.
-- Ausencia de datos de evaluacion: no hay benchmarks, informes de sesgos, tasas de alucinacion ni datos multilingues publicados; debe validarse internamente antes de usarlo en produccion.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible, por lo que se recomienda aplicar las precauciones habituales en modelos de generacion de texto de 30B.
-- Versionado reciente: el artefacto y el runtime tienen menos de una semana de vida en la fecha de la ficha, con lo que la estabilidad del ecosistema NInfer-all no esta contrastada.
+- Dependencia dura del runtime: el fichero solo es ejecutable en NInfer-all 2026-12-23.1 o posterior; no se declara compatibilidad con otros motores de inferencia.
+- Solo texto: la torre de visión fue omitida por Loyal, por lo que el modelo no procesa imágenes.
+- Conflicto de configuración de contexto: la configuración heredada de Meta declara 1.048.576 tokens, pero la especificación de Puli es 131.072; el autor exige pasar `--max-context` explícitamente y permanecer dentro del límite de Puli.
+- Borrador sin entrenamiento sobre Puli: DFlash2 se entrenó sobre weights de Muse Glimmer; el autor no garantiza que la decodificación especulativa preserve la distribución de salida y ofrece `--spec none` como mitigación.
+- Licencia restrictiva: la No Anthropic License v1.0 incluye obligaciones de atribución y restricciones en las secciones 10 y 11 aplicables también a uso privado, prohibiendo el uso por Anthropic, la integración automatizada con sus productos, compartir pesos y usar el modelo o sus salidas para mejorarlos.
+- Atribución manual obligatoria: `ninfer-serve` no añade el crédito; el operador debe incluir "Based on Loyal Puli 1.5 by Loyal — NInfer-all Q4_K_M with Meta DFlash2" junto al selector o la salida en interfaces, al arranque de CLI, en logs o metadatos de ejecuciones desatendidas y en documentación y cabeceras de respuesta de API.
+- Sin endoso del autor original: la conversión es independiente y no cuenta con el respaldo de Loyal.
+- Ausencia de datos de calidad: no hay benchmarks publicados en esta ficha, por lo que la degradación frente al modelo en 16 bits no puede verificarse con la información disponible.
+- Idiomas soportados no declarados: no puede asegurarse el rendimiento multilingüe, en particular en castellano.
+- Riesgo de alucinación, sesgos y limitaciones de contexto por idioma: no disponible en la información proporcionada.
+- Repositorio con cero descargas y cero likes en el momento de la consulta: el paquete no ha sido validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face (este artefacto): https://huggingface.co/WaveCut/Loyal-Puli-1.5-30B-NInfer-all
-- Modelo base Loyal Puli 1.5 30B: https://huggingface.co/LoyalAI/Loyal-Puli-1.5-30B
-- GGUF de origen Q4_K_M: https://huggingface.co/LoyalAI/Loyal-Puli-1.5-30B-GGUF
-- Liberacion NVFP4 de Meta (configuracion): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- Drafter DFlash2 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
-- Runtime NInfer-all en GitHub: https://github.com/iamwavecut/ninfer-all
-- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
-- Release concreta de verificacion (2026-12-25.4): https://github.com/iamwavecut/ninfer-all/releases/tag/2026-12-25.4
-- Imagen Docker: `ghcr.io/iamwavecut/ninfer-all:cuda13.4` (y `cuda12.9` para Pascal y Volta)
-- Fichero de pesos unico: https://huggingface.co/WaveCut/Loyal-Puli-1.5-30B-NInfer-all/resolve/main/Loyal-Puli-1.5-30B-Q4_K_M-ninferall-v4.ninfer
+- Hugging Face: https://huggingface.co/WaveCut/Loyal-Puli-1.5-30B-NInfer-all
+- Modelo base LoyalAI/Loyal-Puli-1.5-30B: https://huggingface.co/LoyalAI/Loyal-Puli-1.5-30B
+- GGUF Q4_K_M de origen: https://huggingface.co/LoyalAI/Loyal-Puli-1.5-30B-GGUF
+- Borrador DFlash2 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
+- Release NVFP4 de Meta (configuración y recursos de chat): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+- Conversión alternativa TQ1_G: https://huggingface.co/WaveCut/Loyal-Puli-1.5-30B-TQ1_G-NInfer-all
 - Licencia No Anthropic License v1.0: https://huggingface.co/WaveCut/Loyal-Puli-1.5-30B-NInfer-all/blob/main/LICENSE-NAL.txt
-- Sitio del autor de la conversion / contacto: https://selit.ski/#contact
-- Loyal AI: https://loyal.ai
+- Licencia Apache-2.0: https://huggingface.co/WaveCut/Loyal-Puli-1.5-30B-NInfer-all/blob/main/LICENSE
+- Política de uso: https://huggingface.co/WaveCut/Loyal-Puli-1.5-30B-NInfer-all/blob/main/USAGE_POLICY.md
+- NOTICE: https://huggingface.co/WaveCut/Loyal-Puli-1.5-30B-NInfer-all/blob/main/NOTICE
+- Informe de conversión: https://huggingface.co/WaveCut/Loyal-Puli-1.5-30B-NInfer-all/blob/main/Loyal-Puli-1.5-30B-Q4_K_M-ninferall-v4.ninfer.conversion.json
+- Fichero único NInfer: https://huggingface.co/WaveCut/Loyal-Puli-1.5-30B-NInfer-all/resolve/main/Loyal-Puli-1.5-30B-Q4_K_M-ninferall-v4.ninfer
+- Repositorio de NInfer-all: https://github.com/iamwavecut/ninfer-all
+- Releases de NInfer-all: https://github.com/iamwavecut/ninfer-all/releases/latest
+- Sitio de Loyal: https://loyal.ai
+- Contacto del autor para patrocinios: https://selit.ski/#contact

@@ -1,106 +1,98 @@
 # alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF
 
 ## Resumen
+Este repositorio contiene las cuantizaciones GSQ-RCO de Qwen3.8-Flash-Next en formato GGUF (Q2_0, IQ2_XS, IQ3_XXS e IQ3_S) publicadas originalmente por ISTA-DASLab, junto con una dirección de rechazo de 480 KB extraída del checkpoint abliterated de huihui-ai. El resultado es un modelo multimodal (image-text-to-text) con las capacidades de rehusarse desactivadas mediante una bandera de arranque en el motor Tundra, sin modificar los pesos originales.
 
-Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF es un paquete de cuantizaciones GGUF de muy baja precision (entre 2,4 y 3,5 bits por peso) del modelo Qwen3.8-Flash-Next, publicado por el usuario alesha-pro. El modelo base lo desarrolla el equipo Qwen y las cuantizaciones originales las produce el laboratorio ISTA-DASLab mediante sus tecnicas GSQ (cuantizacion con busqueda de escalas) y RCO (optimizacion de rotacion de canales). Este repositorio no re-cuantiza nada: copia byte a byte cuatro variantes (Q2_0, IQ2_XS, IQ3_XXS, IQ3_S) y anade un unico fichero de 480 KB con una direccion de rechazo extraida del checkpoint abliterado de huihui-ai.
+Los pesos corresponden al modelo Qwen3.8-Flash-Next desarrollado por el equipo Qwen, cuantizados con las técnicas GSQ y RCO del Deep Algorithms and Systems Lab del ISTA. El repositorio se distribuye con licencia qwen-community-license-1.0 y ocupa 208,4 GB, repartidos entre las cuatro variantes de cuantización y el proyector de visión.
 
-La innovacion del paquete es permitir ejecutar el modelo en una sola GPU de consumo aplicando en tiempo de inferencia una proyeccion que elimina la direccion de rechazo del flujo residual, sin modificar los pesos. Para ello se apoya en Strata, un runtime derivado de llama.cpp que implementa la operacion `h = h - (h . r) r` tras cada capa seleccionada, ademas de decodificacion especulativa con la capa MTP del checkpoint original. El resultado es un modelo de 120.320 millones de parametros totales (arquitectura MoE, segun el esquema de pesos) que cabe en equipos de 48-64 GB de RAM mas una GPU de 12 GB o mas.
-
-Es relevante ahora porque demuestra un patron de despliegue de modelos grandes en hardware de consumo: cuantizacion extrema con recuperacion de calidad medida (KL frente a BF16 y coincidencia de top-1), control vectorial en runtime y decodificacion especulativa, todo con el modelo multimodal image-text-to-text intacto mediante un proyector de vision en BF16.
+La relevancia práctica del repositorio está en combinar cuantizaciones de baja precisión (2,40 a 3,50 bits por peso) con una dirección de control aplicada en tiempo de ejecución, lo que permite ejecutar el modelo en una GPU de consumo Ampere (RTX 3090) con el motor Strata/Tundra y desactivar el comportamiento de rechazo con un único flag (`--cvec`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun el esquema de pesos y la capa MTP; detalles finos no disponibles |
-| Parametros totales | 120.320 millones (120,32 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (se han medido decodificaciones con prompts de hasta 131K tokens) |
-| Tipos de cuantizacion | GGUF Q2_0 (2,40 bpw), IQ2_XS (2,50 bpw), IQ3_XXS (3,00 bpw), IQ3_S (3,50 bpw) |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-community-license-1.0 (etiquetada como `other` en el repo) |
-| Formato de pesos | GGUF (dos shards por tamano; shard 2 es la tabla de n-gramas, identica en las cuatro carpetas), mas proyector de vision `mmproj-Qwen3.8-Flash-Next-BF16.gguf` y vector de control GGUF de 480 KB |
+| Arquitectura | Transformador multimodal con proyector de visión, tabla de n-gramas y decodificación especulativa MTP (arquitectura base inferida del repositorio ISTA-DASLab y del pipeline image-text-to-text; número de capas no disponible) |
+| Parametros totales | No disponible (el recuento de parámetros del repo indica "sin verificar") |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible de forma explícita; las mediciones de rendimiento indican prompts de hasta 131K tokens |
+| Tipos de cuantizacion | GSQ-RCO en cuatro niveles: Q2_0 (2,40 bpw), IQ2_XS (2,50 bpw), IQ3_XXS (3,00 bpw) e IQ3_S (3,50 bpw); el repositorio principal emplea formato GGUF |
+| Idiomas soportados | No disponibles |
+| Licencia | qwen-community-license-1.0 |
+| Formato de pesos | GGUF en dos shards por variante (shard 2 = tabla de n-gramas, idéntico en las cuatro carpetas) |
 
 ## Arquitectura y entrenamiento
+La arquitectura de base corresponde a Qwen3.8-Flash-Next, un modelo de visión-lenguaje de la familia Qwen 3.8 con proyector de visión incluido en el repositorio. El modelo soporta decodificación especulativa mediante borradores MTP ("MTP drafts on" en las mediciones) y dispone de una tabla de n-gramas empaquetada en el segundo shard de cada cuantización.
 
-El modelo subyacente es Qwen3.8-Flash-Next, un transformer con mezcla de expertos de 120.320 millones de parametros totales. La informacion disponible no detalla el numero de parametros activos por token, la composicion del dataset de preentrenamiento ni las fases de alineamiento (RLHF/DPO); esos datos deben consultarse en la model card del checkpoint original de Qwen. El repositorio incluye una capa de decodificacion especulativa MTP (multi-token prediction) que Strata descarga aparte (unos 6 GB desde el checkpoint original de Qwen) y usa para acelerar la generacion.
-
-La parte especifica de este paquete es la cuantizacion GSQ-RCO de ISTA-DASLab, que aplica busqueda de escalas de cuantizacion (GSQ, paper arXiv:2604.18556) y optimizacion de rotacion de canales (RCO, paper arXiv:2605.00649) para reducir el dano a baja precision. Sobre esa base, alesha-pro anade un control vector: una direccion unitaria `r` derivada del checkpoint abliterado de huihui-ai, que en ese checkpoint se aplico como edicion de rango uno sobre 144 tensores que escriben en el flujo residual (`W_new = W - r (r^T W)`). En Strata la misma operacion se hace en runtime proyectando el flujo completo tras cada capa del rango indicado (por defecto capas 1-47; tambien probado 4-44), con `--cvec-mode project` y `--cvec-dir per-layer`. Limitacion tecnica declarada: la capa 0 no se puede controlar y la proyeccion afecta tambien a las contribuciones del embedding y de los n-gramas.
+El proceso de cuantización combina dos técnicas del ISTA-DASLab: GSQ (Grupo de Escalado y Cuantización, paper arXiv:2604.18556) y RCO (paper arXiv:2605.00649). Los detalles de datos de entrenamiento originales (número de tokens, composición del dataset, RLHF/DPO) no aparecen en la información disponible. Sobre el checkpoint cuantizado, huihui-ai aplicó una edición rank-one sobre 144 tensores que escriben en el residual para eliminar una única dirección `r` (`W_new = W - r (r^T W)`). Este repositorio no modifica los pesos: extrae `r` en un fichero GGUF de 480 KB y el motor resta la proyección `h -= s (h·r) r` (con `s = 1.0`) tras cada capa direccionada en tiempo de ejecución, dejando la capa 0 sin direccionar.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento multimodal: el pipeline es image-text-to-text, con proyector de vision en BF16 separado de los pesos cuantizados.
-- Procesamiento de imagenes y texto combinados en una misma conversacion, manteniendo la torre de vision a precision completa.
-- Decodificacion especulativa mediante capa MTP, que acelera la generacion respecto a la decodificacion autoregresiva estandar.
-- Modo sin censura via control vector: elimina la direccion de rechazo en runtime y es desactivable con `"experimental_speed_projection": false`, que ejecuta el modelo original sin la proyeccion.
-- Servidor compatible con APIs de OpenAI (`/v1`) y Anthropic (`/v1/messages`) a traves de Strata.
-- Contexto largo en la practica: se han medido velocidades de decodificacion con prompts de 32K y hasta 131K tokens.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
+- Generación de texto y diálogo multimodal (entrada de imagen y texto según el pipeline image-text-to-text).
+- Modo sin rechazo invocable con el flag `--cvec` en el motor Tundra; el comportamiento es idéntico al modelo abliterated de huihui-ai en la dirección de rechazo.
+- Inferencia con prompts largos (medidos hasta 131K tokens).
+- Decodificación especulativa con borradores MTP, lo que aumenta el throughput en generación.
+- API compatible con OpenAI integrada en el motor Tundra.
+- Chat web integrado en Tundra.
+- Visión soportada mediante proyector incluido en el repositorio.
+- Tool calling, agentes, multi-step reasoning y capacidades multilingües específicas: no documentadas en la información disponible.
 
 ## Casos de uso
-
-- Despliegue de un modelo de 120 B en una workstation de consumo: con IQ3_S (83,6 GB de descarga, 50 GB de expertos en RAM) y una GPU de 12 GB o mas, se puede servir el modelo en local sin infraestructura de centro de datos. Adecuado para laboratorios con presupuesto limitado.
-- Investigacion sobre alineamiento y rechazo: el vector de control permite comparar el mismo modelo con y sin la direccion de rechazo activada, aislando el efecto de la intervencion sin reentrenar ni re-cuantizar, lo que facilita estudios reproducibles de comportamiento.
-- Procesamiento de documentos con imagenes: al conservar el proyector de vision en BF16, sirve para tareas de image-text-to-text como extraccion de datos de capturas, formularios o figuras tecnicas en un pipeline local.
-- Evaluacion de cuantizacion extrema: las cuatro variantes con metricas de KL frente a BF16 y coincidencia de top-1 permiten medir el compromiso calidad/velocidad antes de fijar una variante en produccion.
-- Generacion acelerada con prompts largos: IQ2_XS decodifica entre un 45 % y un 70 % mas rapido que IQ3_S en prompts de hasta 131K, util para resumenes de repositorios o transcripciones extensas donde prima la latencia.
-- Integracion en aplicaciones existentes: el servidor expone endpoints compatibles con OpenAI y Anthropic, de modo que clientes ya escritos pueden apuntar a `http://127.0.0.1:8080` sin cambios de codigo.
-- Prototipado de asistentes multimodales sin conexion: todo el stack (runtime, pesos, proyector, vector) se descarga y ejecuta en local, lo que encaja en entornos con requisitos de privacidad.
+- Investigación de alineación y safety: comparar la respuesta del modelo con y sin `--cvec` para estudiar el papel de la dirección `r` en el rechazo, usando el mismo conjunto de pesos.
+- Evaluación de cuantizaciones GSQ-RCO: las cuatro variantes (Q2_0, IQ2_XS, IQ3_XXS, IQ3_S) permiten medir la degradación de KL frente a BF16 en una RTX 3090.
+- Despliegue local multimodal en GPU de consumo: con IQ2_XS o IQ3_S cabe en una RTX 3090 (24 GB) y ofrece generación con visión y API OpenAI-compatible para prototipos de asistentes visuales.
+- Generación de código y asistencia técnica sin filtros de rechazo en pipelines internos, cuando el caso de uso requiere respuestas completas sobre temas que los modelos alineados suelen rechazar (por ejemplo, seguridad ofensiva autorizada o análisis de contenido sensible).
+- Benchmarking de motores de inferencia (Strata/Tundra frente a otras alternativas como llama.cpp o vLLM adaptado) usando las mediciones de throughput proporcionadas (87 tok/s en IQ2_XS, 59 tok/s en IQ3_S a 32K de prompt).
+- Servidor de chat multimodal en investigación con API compatible con OpenAI, utilizando el chat web integrado o la API del motor Tundra.
+- Exploración de mecanismos de control vectorial en producción: integrar la dirección `r` en otros modelos derivados del mismo checkpoint sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible. Las unicas metricas son las de fidelidad de cuantizacion y velocidad medidas por el autor en una RTX 3090:
-
-| Tamano | Bits por peso | Descarga | Expertos en RAM | KL frente a BF16 Huihui | Top-1 igual que BF16 | Decodificacion con prompt de 32K |
+| Variante | bpw | Descarga | Expertos en RAM | KL vs BF16 (Huihui) | Top-1 igual a BF16 | Decode a 32K (Strata, MTP on) |
 |---|---:|---:|---:|---:|---:|---:|
-| Q2_0 | 2,40 | 66,4 GB | 34 GB | no medido | no medido | no medido |
-| IQ2_XS | 2,50 | 68,0 GB | 35,5 GB | 0,193 | 88 % | 87 tokens/s |
-| IQ3_XXS | 3,00 | 75,8 GB | 43 GB | no medido | no medido | no medido |
-| IQ3_S | 3,50 | 83,6 GB | 50 GB | 0,075 | 93 % | 59 tokens/s |
+| Q2_0 | 2,40 | 66,4 GB | 34 GB | no medido | no disponible | no disponible |
+| IQ2_XS | 2,50 | 68,0 GB | 35,5 GB | 0,193 | 88% | 87 tok/s |
+| IQ3_XXS | 3,00 | 75,8 GB | 43 GB | no medido | no disponible | no disponible |
+| IQ3_S | 3,50 | 83,6 GB | 50 GB | 0,075 | 93% | 59 tok/s |
 
-IQ3_S se mantiene mas cerca del modelo completo (KL 0,075 y 93 % de coincidencia top-1); IQ2_XS decodifica entre un 45 % y un 70 % mas rapido en prompts de hasta 131K. ISTA-DASLab describe Q2_0 como la variante mas rapida de las cuatro.
+Mediciones obtenidas en una RTX 3090 sobre Strata (motor base de Tundra). Según el autor, IQ3_S es la variante más fiel al modelo completo y IQ2_XS decodifica entre un 45% y un 70% más rápido con prompts de hasta 131K. ISTA-DASLab describe Q2_0 como la más rápida de las cuatro.
 
 ## Requisitos de hardware
-
-- GPU NVIDIA o AMD con 12 GB de VRAM o mas (requisito declarado por Strata); las medidas se tomaron en una RTX 3090.
-- RAM del sistema: 48 GB para Q2_0 e IQ2_XS, 64 GB para IQ3_XXS e IQ3_S, segun la configuracion recomendada por Strata.
-- Almacenamiento: el repo completo ocupa 208,4 GB; cada variante descarga entre 66,4 y 83,6 GB, mas el proyector de vision BF16 y la capa MTP de aproximadamente 6 GB.
-- Cabe en GPU de consumo en el sentido de que la VRAM requerida es de 12 GB o mas, pero el grueso de los expertos reside en RAM del sistema; no es una carga integra en VRAM.
-- Despliegue: Strata (runtime derivado de llama.cpp con soporte de control vectors y decodificacion especulativa). llama.cpp estandar carga los GGUF, pero su implementacion de `--control-vec` no cubre la funcionalidad completa descrita.
-- Throughput medido: 59 tokens/s con IQ3_S y 87 tokens/s con IQ2_XS en decodificacion con prompt de 32K en RTX 3090.
-- Advertencia de rendimiento: en algunas configuraciones (por ejemplo RTX 4090 con Strata 0.1.39) el rango de capas 4-44 provocaba una caida grande de velocidad de decodificacion; por eso el rango por defecto es 1-47.
+- RAM del sistema: 34 GB para Q2_0, 35,5 GB para IQ2_XS, 43 GB para IQ3_XXS y 50 GB para IQ3_S (guía de Strata). ISTA-DASLab recomienda un PC de 64 GB para IQ3_XXS/IQ3_S y de 48 GB para las dos variantes más pequeñas.
+- GPU: Ampere es el objetivo principal de Tundra. La distribución precompilada (`flash_next`, Linux x86_64, CUDA 12.8) está construida para `sm_86` (RTX 30 series, RTX A6000); para A100 es necesario compilar para `sm_80`.
+- Cabe en GPU de consumo: sí, en una RTX 3090 (24 GB) según las mediciones del autor.
+- Motores de despliegue: Tundra v0.1.0 (con API compatible con OpenAI y chat web), Strata (upstream). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Requisitos de sistema: Ubuntu 22.04+ o equivalente, glibc 2.34+, Python 3.10+, CUDA 12.8 runtime.
+- Throughput: 87 tok/s (IQ2_XS) y 59 tok/s (IQ3_S) a 32K de prompt con MTP activado en RTX 3090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Este paquete (Qwen3.8-Flash-Next GSQ-RCO + vector) | 120,32 B totales | no disponible | GGUF 2,4-3,5 bpw | qwen-community-license-1.0 | Multimodal, control vector en runtime, MTP |
-| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | 120,32 B totales | no disponible | GGUF 2,4-3,5 bpw | qwen-community-license-1.0 | Mismos pesos sin el vector de control; incluye benchmarks propios |
-| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated | 120,32 B totales | no disponible | BF16 (checkpoint completo) | no disponible | Edicion de rango uno horneada en 144 tensores; requiere mucha mas memoria |
-| alesha-pro/Huihui-Qwen3.8-Flash-Next-abliterated-exl3-4bit-hq_h6_ng6 | 120,32 B totales | no disponible | EXL3 4 bits | no disponible | Misma edicion abliterada horneada en los pesos, formato EXL3 |
+| alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF | no disponible | no disponible (medido hasta 131K) | qwen-community-license-1.0 | HF (este repo) | GSQ-RCO + dirección `r` en runtime |
+| ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF | no disponible | no disponible | qwen-community-license-1.0 | HF (repo base) | Cuantizaciones originales sin dirección de rechazo |
+| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated | no disponible | no disponible | no disponible | HF | Edición rank-one en 144 tensores, sin cuantización GSQ-RCO |
+| alesha-pro/Huihui-Qwen3.8-Flash-Next-abliterated-exl3-4bit-hq_h6_ng6 | no disponible | no disponible | no disponible | HF | Variante EXL3 con la edición incorporada en pesos |
 
 ## Limitaciones y advertencias
-
-- La licencia qwen-community-license-1.0 impone condiciones especificas para uso comercial; hay que revisar el fichero LICENSE antes de desplegar en produccion.
-- El modelo es una modificacion abliterada: elimina la direccion de rechazo del flujo residual, lo que reduce las barreras de seguridad del modelo original. No es adecuado para aplicaciones orientadas al publico sin filtros externos.
-- La proyeccion en runtime no es identica a la edicion horneada en pesos: afecta tambien a las contribuciones del embedding y de los n-gramas, y la capa 0 queda sin control.
-- Riesgo de alucinacion: la cuantizacion a 2,5-3,5 bits introduce degradacion medible (KL 0,193 y 88 % de coincidencia top-1 en IQ2_XS); en tareas sensibles a la fidelidad conviene IQ3_S o precision mayor.
-- Solo se han medido IQ3_S e IQ2_XS; Q2_0 e IQ3_XXS se distribuyen tal como los publico ISTA-DASLab y no han sido verificados por el autor del paquete.
-- El instalador de Strata no se probo de extremo a extremo segun la model card; el autor construyo el motor desde la fuente fijada y lo arranco con los mismos argumentos.
-- Idiomas soportados no documentados; no se puede garantizar calidad multilingue sin evaluacion propia.
-- El rendimiento depende fuertemente del rango de capas del control vector y de la version de Strata; hay que validar la configuracion en el hardware objetivo.
-- La capa MTP se descarga del checkpoint original de Qwen, lo que anade dependencia de red y de licencia en el primer arranque.
+- El modo "sin rechazo" (`--cvec`) desactiva las negativas de seguridad del modelo; apto para investigación, no para entornos de usuario final sin controles adicionales.
+- Las cuantizaciones de 2 a 3,5 bits introducen degradación medible: IQ3_S conserva un 93% de Top-1 frente a BF16 y una KL de 0,075; IQ2_XS baja al 88% y KL 0,193.
+- La edición rank-one de huihui-ai sustituye una sola dirección de rechazo; no elimina sesgos ni alucinaciones del modelo base. El riesgo de alucinación del checkpoint Qwen original no está documentado en la información disponible.
+- La licencia qwen-community-license-1.0 no es una licencia open source estándar; sus términos de uso comercial deben consultarse antes de desplegar. El repositorio de modelo declara `license: other`, no `apache` ni `mit`.
+- Tundra `flash_next` v0.1.0 solo tiene binario para Linux x86_64 con CUDA 12.8 y `sm_86`; para A100 requiere compilación manual para `sm_80`.
+- La longitud de contexto máxima del checkpoint no está especificada en la información disponible; las mediciones solo cubren hasta 131K tokens.
+- No se documentan idiomas ni capacidades de tool calling o agentes; su soporte depende del modelo base Qwen3.8-Flash-Next.
+- El repositorio tiene 208,4 GB; la descarga y manipulación requieren espacio de disco y ancho de banda considerables.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/alesha-pro/Qwen3.8-Flash-Next-abliterated-GSQ-RCO-Strata-GGUF
-- Repositorio base de cuantizaciones: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
-- Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Checkpoint abliterado de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated
-- Cuantizaciones EXL3 del mismo autor: https://huggingface.co/alesha-pro/Huihui-Qwen3.8-Flash-Next-abliterated-exl3-4bit-hq_h6_ng6
+- Repositorio base (Qwen): https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Cuantizaciones originales ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF
+- Checkpoint abliterated de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated
+- Variante EXL3 del autor: https://huggingface.co/alesha-pro/Huihui-Qwen3.8-Flash-Next-abliterated-exl3-4bit-hq_h6_ng6
+- Motor Tundra (repositorio): https://github.com/alesha-pro/Tundra
+- Release v0.1.0 de Tundra: https://github.com/alesha-pro/Tundra/releases/tag/v0.1.0
+- Documentación de compilación de Tundra (sm_80): https://github.com/alesha-pro/Tundra/blob/v0.1.0/downstream/docs/BUILDING.md
+- Motor Strata (upstream): https://github.com/Niko1221/Strata
 - Paper GSQ: https://arxiv.org/abs/2604.18556
-- Codigo GSQ: https://github.com/IST-DASLab/GSQ
+- Código GSQ: https://github.com/IST-DASLab/GSQ
 - Paper RCO: https://arxiv.org/abs/2605.00649
-- Codigo RCO: https://github.com/IST-DASLab/RCO
-- Runtime Strata: https://github.com/Niko1221/Strata
+- Código RCO: https://github.com/IST-DASLab/RCO

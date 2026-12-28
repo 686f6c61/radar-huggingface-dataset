@@ -5,7 +5,7 @@
   "author": "musashi2026",
   "url": "https://huggingface.co/musashi2026/Gemma-4-31B-JP-Vanilla-chan-v4-Slim",
   "created_at": "2026-12-27T01:22:02.000Z",
-  "updated_at": "2026-12-27T03:50:25.000Z",
+  "updated_at": "2026-12-28T10:05:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -51,7 +51,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 32,
   "trending_score": 0,
   "parameters": 24522549692,
   "parameters_human": "24.52B",

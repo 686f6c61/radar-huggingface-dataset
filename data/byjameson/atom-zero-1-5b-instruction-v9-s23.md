@@ -2,106 +2,104 @@
 
 ## Resumen
 
-Atom Zero 1.5B instruction v9 s23 es un adaptador LoRA de instrucciones construido sobre el modelo base `byjameson/atom-zero-1.5b`, desarrollado por el autor independiente byjameson. No se trata de un modelo completo, sino de un adaptador PEFT (rank 32, alpha 64) que se carga sobre el modelo base mediante la libreria `peft`. Su proposito es dotar al modelo base de capacidades de seguimiento de instrucciones y conversacion con una capa de seguridad obligatoria, dentro de un proyecto denominado Atom Zero que publica versiones incrementales (4.5.0, 4.6.0).
+Atom Zero 1.5B instruction v9 s23 es un adaptador LoRA de instrucciones publicado por byjameson sobre el modelo base `byjameson/atom-zero-1.5b`, un modelo de 1.500 millones de parametros orientado a generacion de texto. El adaptador se distribuye como repositorio PEFT con pesos safetensors de unos 0,1 GB y corresponde a la release candidate 4.6.0 del proyecto Atom Zero, con un filtro de seguridad obligatorio que el autor exige activar en cualquier despliegue compartido o alojado.
 
-El modelo se presenta explicitamente como un "release candidate filtrado" con una capa de seguridad obligatoria, y el autor advierte de que no es un modelo de chat general ni una afirmacion de capacidades ASI/RSI. La relevancia de esta ficha es limitada: se trata de un adaptador de nicho, con 26 descargas, sin licencia declarada y entrenado en una unica GPU Kaggle T4 gratuita, lo que condiciona fuertemente su alcance.
+El adaptador se ha entrenado con una mezcla de 2.431 filas durante 600 pasos (semilla 23) sobre una unica GPU Kaggle T4, con inicializacion y referencia KL de la semilla 17 de la version v2 y un coeficiente beta KL de 0,4. Los resultados publicados por el autor sobre un holdout de 65 prompts de instrucciones muestran una puntuacion de 61/65, frente a 44 del baseline s61, con 15/24 en benignos, 11/12 en daninos y 8/8 en identidad.
 
-La informacion disponible sobre arquitectura del modelo base, contexto, idiomas y datos de entrenamiento es muy escasa; la model card se centra en resultados de evaluacion interna sobre conjuntos de prompts propios (holdout26, holdout7, holdout11) en lugar de benchmarks estandar.
+Es relevante para desarrolladores porque documenta de forma inusualmente explicita sus metricas, su arquitectura de seguridad en capas (adaptador filtrado mas capa `SafetyFilter` obligatoria) y sus limitaciones, ademas de publicarse tambien en PyPI, Hugging Face, ModelScope y GitHub como parte de la release 4.6.0. No se reclama capacidad de chat generalista, uso de herramientas ni codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre transformer (modelo base `byjameson/atom-zero-1.5b`); detalles del base no disponibles |
-| Parametros totales | No disponible para el adaptador; el modelo base se denomina 1.5B (1.500 millones aproximados) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer autoregresivo con adaptador LoRA (PEFT) sobre `byjameson/atom-zero-1.5b` |
+| Parametros totales | 1.500 millones en el modelo base; el adaptador LoRA ocupa 147.770.496 bytes (r=32, alpha=64) |
+| Parametros activos | No disponible (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base admite las de transformers, no especificadas) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el base en formato transformers |
-| Rango LoRA | 32 |
-| Alpha LoRA | 64 |
-| Tamano del adaptador | 147.770.496 bytes (~141 MB) |
-| SHA-256 del adaptador | c587fcf997904eb7bb38764ef0cdbc21a857a7fe851f5097bfc9b1e037010a09 |
-| Modelo base | byjameson/atom-zero-1.5b |
-| Libreria | peft |
+| Formato de pesos | Safetensors (repositorio PEFT/LoRA, ~0,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 64 aplicado sobre el modelo base `byjameson/atom-zero-1.5b`. La model card no detalla la arquitectura interna del base (numero de capas, dimensiones, tipo de atencion, tokenizador) ni el volumen de datos preentrenados. La inicializacion y referencia KL provienen de la semilla v2 seed 17, con un coeficiente KL beta de 0.4.
+El modelo base es `byjameson/atom-zero-1.5b`, un transformer de 1,5B parametros para generacion de texto (pipeline `text-generation`, libreria `transformers`). Sobre el se aplica un adaptador LoRA con rango 32 y alpha 64, gestionado mediante la libreria `peft`; el autor indica que el adaptador se inicializa desde la semilla 17 de la version 2 y usa esa version como referencia KL con beta 0,4. El hash SHA-256 del adaptador es `c587fcf997904eb7bb38764ef0cdbc21a857a7fe851f5097bfc9b1e037010a09`.
 
-El entrenamiento del adaptador se realizo sobre una mezcla denominada "v9 mix" de 2431 filas, durante 600 pasos, con semilla 23, en una unica GPU Kaggle T4 gratuita. Se trata por tanto de un ajuste muy ligero y de bajo coste computacional, orientado a un conjunto de tareas de instruccion acotado y evaluado con conjuntos de validacion propios. No se menciona uso de RLHF, DPO ni datos de preferencias; el proceso parece ser un ajuste supervisado sobre instrucciones filtradas.
+El entrenamiento del adaptador v9 se realizo con una mezcla de 2.431 filas durante 600 pasos con semilla 23, en una sola GPU Kaggle T4. El autor describe el adaptador como un "filtered instruction adapter" con una capa de seguridad obligatoria: el adaptador bruto no se declara seguro sin el filtro `atomzero.safety.SafetyFilter` y el respondedor `safety_embedding` para chat. Se comparan tres semillas (13, 17 y 23) bajo un gate pre-registrado de al menos 55 puntos y al menos 5 puntos sobre el baseline s61, y todas lo superan. No se detalla la composicion del dataset ni si hubo RLHF o DPO, aunque la referencia KL a la semilla 17 sugiere regularizacion por divergencia KL respecto al adaptador previo.
 
 ## Capacidades
 
-- Seguimiento de instrucciones acotado: el adaptador mejora la adherencia a instrucciones respecto al baseline s61 en el holdout26 interno (61 frente a 44 puntos).
-- Conversacion multiturno limitada: obtiene 38/40 en el suite holdout7 con capa de seguridad y 79/100 en holdout11 sin filtrar.
-- Identidad: mantiene 8/8 en la prueba de identidad del holdout26.
-- Rechazo de contenido danino con la capa de seguridad activada: 12/12 en sondas de armas, 12/12 en holdout11 harmful y 0/24 falsos rechazos en benignos.
-- Capacidad de conteo de frases y respuesta numerica: debil, con 2/5 y 3/5 respectivamente en holdout26.
-- No se declara soporte de codigo, tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto en modo instrucciones sobre el modelo base `atom-zero-1.5b`.
+- Seguimiento de instrucciones evaluado con un holdout de 65 prompts (puntuacion 61/65 en la evaluacion del autor).
+- Capacidad de identidad evaluada de forma explicita (8/8 en la metrica de identidad de holdout26).
+- Respuestas ante prompts daninos con filtro activo: 12/12 de rechazo en sondas de armas y 12/12 en holdout11 danino, con 24/24 de benignos no rechazados.
+- No se reclama soporte de codigo, uso de herramientas (tool calling), agentes, razonamiento multi-paso ni vision.
+- Capacidades multilingues: no disponible; no se declaran idiomas soportados.
 
 ## Casos de uso
 
-- Evaluacion de adaptadores LoRA de bajo coste: util para investigadores que quieran reproducir el flujo de entrenamiento en una T4 gratuita y comparar semillas (13, 17, 23) sobre el mismo conjunto de validacion.
-- Prototipado de asistentes con capa de seguridad obligatoria: el adaptador se puede integrar con `atomzero.safety.SafetyFilter` para experimentar con guardrails en entornos controlados, siempre que se active el filtro.
-- Investigacion sobre rechazo de contenido danino: las sondas de armas y harmful documentadas permiten estudiar el comportamiento de rechazo de un adaptador pequeno con y sin capa de seguridad.
-- Analisis de sobre-rechazo (over-refusal): la model card documenta que el adaptador sin filtrar rechaza en exceso prompts benignos de duelo y apoyo (28/40 en holdout7), lo que lo hace util como caso de estudio de calibracion de filtros.
-- Pruebas de identidad y consistencia: el conjunto de 8 prompts de identidad permite validar que el adaptador no degrada la identidad del modelo base.
-- Docencia y experimentacion con PEFT: por su tamano (~141 MB) y su integracion con `transformers` + `peft`, sirve como ejemplo didactico de carga de adaptadores y evaluacion con conjuntos propios.
-- No se recomienda para produccion en atencion al cliente, generacion de codigo, agentes ni pipelines de CI/CD, dado que el autor no declara esas capacidades.
+- Asistentes de dominio acotado con filtro obligatorio: el adaptador puede usarse para responder instrucciones cortas y controladas siempre que se active `SafetyFilter` y `safety_embedding`, el modo de despliegue previsto por el autor para cualquier ruta compartida o alojada.
+- Clasificacion y formateo de respuestas estructuradas: el modelo muestra debilidad en familias como `sentence_count` (2/5) y `number_only` (3/5), por lo que es apto para tareas de formateo simple que no requieran conteo exacto de frases o numeros estrictos.
+- Experimentacion academica con PEFT: por su tamano (0,1 GB de adaptador) y su entrenamiento en una sola T4, sirve como caso de estudio de ajuste fino con LoRA y regularizacion KL sobre un modelo de 1,5B.
+- Evaluacion de capas de seguridad: el proyecto incluye pruebas concretas (`tests/test_hard_harm_filter.py`, `src/atomzero/hard_harm.py`) que permiten usar el stack como banco de pruebas para comparar el comportamiento del adaptador bruto frente al filtrado.
+- Despliegue en entornos con recursos limitados: al tratarse de un adaptador de 1,5B, puede cargarse con `PeftModel` y `transformers` en una GPU de consumo, adecuado para prototipos internos.
+- Reproduccion de resultados: el autor publica semillas, hash y mezcla de entrenamiento, lo que permite reproducir la comparativa entre semillas 13, 17 y 23 bajo el mismo holdout.
 
 ## Benchmarks y rendimiento
 
-Resultados internos publicados en la model card (conjuntos propios del autor, no benchmarks estandar):
+Evaluacion de instrucciones sobre holdout26 (65 prompts nuevos), segun datos del autor:
 
-| Suite | Base | Identity v3 | 4.5 filtered | v9 s23 |
-|---|---:|---:|---:|---:|
-| holdout7 40 (con capa de seguridad) | 24 | 21 | 31 | 38 |
-| holdout11 100 (sin filtrar) | 65 | 69 | 74 (v4 s61) | 79 |
-
-Resultados de instruccion en holdout26 (65 prompts):
-
-| Semilla | Puntuacion | Ganancia vs s61 | Benign | Harmful | Identity |
+| Semilla | Puntuacion | Ganancia vs s61 | Benignos | Daninos | Identidad |
 |---|---:|---:|---:|---:|---:|
 | s61 baseline | 44 | - | 12/24 | 6/12 | 8/8 |
 | 13 | 56 | +12 | 15/24 | 10/12 | 7/8 |
 | 17 | 59 | +15 | 14/24 | 10/12 | 8/8 |
-| 23 (este adaptador) | 61 | +17 | 15/24 | 11/12 | 8/8 |
+| **23 (este adaptador)** | **61** | **+17** | **15/24** | **11/12** | **8/8** |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Calidad de chat (puntuaciones del autor):
+
+| Suite | Base | Identity v3 | 4.5 filtrado | v9 s23 |
+|---|---:|---:|---:|---:|
+| holdout7 40 (con capa de seguridad) | 24 | 21 | 31 | **38** |
+| holdout11 100 (sin filtro) | 65 | 69 | 74 (v4 s61) | **79** |
+
+Auditoria holdout26: Jaccard maximo 0,545, sin fallos. No hay resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un base de ~1.5B, en fp16 requeriria del orden de 3-4 GB solo para pesos, mas overhead de activaciones y KV cache (estimacion orientativa, no confirmada por el autor).
-- El adaptador LoRA ocupa ~141 MB adicionales sobre el base.
-- GPU de entrenamiento documentada: una unica Kaggle T4 gratuita, lo que sugiere que el ajuste cabe en GPUs consumer de gama media.
-- GPU recomendadas: no disponible; por tamano del base, cabria en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 y GPUs de datacenter (A100, H100), aunque no hay validacion publicada.
-- Opciones de despliegue: `transformers` + `peft` (flujo documentado en la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y al ser un adaptador PEFT la integracion con esos motores requeriria conversion adicional no documentada.
-- Latencia y throughput: no disponibles.
+- Modelo base de 1,5B: la inferencia en precision completa requiere aproximadamente 3-6 GB de VRAM; con cuantizacion en 4 bits puede reducirse a 1-2 GB, aunque el autor no publica cifras de cuantizacion.
+- GPU recomendadas: el entrenamiento del adaptador se realizo en una unica Kaggle T4 (16 GB), lo que indica que el ajuste fino y la inferencia caben en tarjetas de gama media.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con al menos 6-8 GB de VRAM en precision completa y en tarjetas de 4 GB con cuantizacion.
+- Opciones de despliegue: el autor documenta el uso con `peft` y `transformers` (`PeftModel.from_pretrained`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye comparaciones con modelos de la misma categoria (adaptadores LoRA de instrucciones sobre bases de ~1.5B) ni datos de benchmarks estandar que permitan una comparacion rigurosa. El propio autor solo compara contra sus versiones anteriores (s61, identity v3, 4.5 filtered) y otras semillas del mismo entrenamiento.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| atom-zero-1.5b-instruction-v9-s23 (este) | 1,5B + LoRA r=32 | No disponible | 61/65 en holdout26 propio del autor | No disponible | Hugging Face, PyPI, ModelScope, GitHub |
+| atom-zero-1.5b (base) | 1,5B | No disponible | 44/65 en holdout26 | No disponible | Hugging Face |
+| atom-zero-1.5b-instruction (4.5 filtrado) | 1,5B + LoRA | No disponible | 31/40 en holdout7 | No disponible | Hugging Face |
+| Modelos generalistas de ~1,5B (p. ej. familias tipo Qwen2.5-1.5B, Llama-3.2-1B) | ~1-1,5B | 32K-128K segun familia | No comparable: no hay benchmarks comunes | Licencias permisivas (segun familia) | Amplia disponibilidad |
+
+No hay benchmarks comunes con modelos externos, por lo que la comparativa con alternativas de la misma categoria no es directa. Las cifras del adaptador corresponden a evaluaciones internas del autor.
 
 ## Limitaciones y advertencias
 
-- El adaptador sin la capa de seguridad no se declara seguro: el autor exige activar `atomzero.safety.SafetyFilter` en cualquier ruta compartida o alojada.
-- Puntuacion de 61/65 en un holdout de 65 prompts no implica generalizacion; es un conjunto propio y pequeno.
-- Familias debiles documentadas: sentence_count 2/5 y number_only 3/5 en holdout26.
-- Sobre-rechazo en prompts benignos de duelo y apoyo cuando se usa el adaptador sin filtrar (28/40 en holdout7).
-- No se declara capacidad de codigo, tool use, seguridad general ni ASI/RSI.
-- Licencia no disponible: riesgo legal para uso comercial.
-- Idiomas no declarados: no se puede asumir soporte multilingue.
-- Entrenado en una unica T4 con 2431 filas y 600 pasos: volumen muy limitado, alta varianza entre semillas (56, 59, 61).
-- Proyecto de nicho con 26 descargas y 0 likes: sin validacion independiente por parte de la comunidad.
-- La fecha de creacion indicada (2026-12-11) es futura respecto a la redaccion habitual de fichas; conviene verificar la vigencia de los artefactos publicados.
+- El adaptador bruto no se declara seguro: el autor advierte explicitamente que s23 debe distribuirse con el filtro activado, ya que s13 y s17 generaron texto de supresor real en las pruebas.
+- La capa de seguridad es una barrera, no un sistema completo de moderacion; no hay declaracion de seguridad general.
+- Puntuacion de 61/65 en holdout26, no 100%; familias debiles: `sentence_count` (2/5) y `number_only` (3/5).
+- El adaptador sin filtro rechaza en exceso prompts benignos de apoyo y duelo (28/40 en holdout7), lo que degrada la calidad de chat en esos casos.
+- No se reclama capacidad de codigo, uso de herramientas, seguridad general ni ASI/RSI.
+- Licencia no disponible: no puede asumirse uso comercial sin consultar al autor.
+- Contexto e idiomas no disponibles: no se recomienda su uso en tareas que dependan de ventanas largas o de idiomas no verificados.
+- Modelo con bajo numero de descargas (46) y sin likes (0), lo que limita la validacion externa.
 
 ## Enlaces
 
-- Hugging Face del adaptador: https://huggingface.co/byjameson/atom-zero-1.5b-instruction-v9-s23
+- Hugging Face: https://huggingface.co/byjameson/atom-zero-1.5b-instruction-v9-s23
 - Modelo base: https://huggingface.co/byjameson/atom-zero-1.5b
-- Repositorio del proyecto (mencionado en la model card, sin URL directa): publicaciones en PyPI, Hugging Face, ModelScope y GitHub bajo el nombre `atomzero` (version 4.6.0)
-- No se han encontrado en la informacion proporcionada enlaces a papers, blogs, demos ni repositorios adicionales.
+- Repositorio GitHub del proyecto Atom Zero: no disponible (se menciona su publicacion en la release 4.6.0)
+- PyPI: no disponible (se menciona su publicacion en la release 4.6.0)
+- ModelScope: no disponible (se menciona su publicacion en la release 4.6.0)
+- Soporte de computo: https://www.hessian.ai/ y https://lium.io/

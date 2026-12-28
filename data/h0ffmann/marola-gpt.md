@@ -2,90 +2,81 @@
 
 ## Resumen
 
-marola-gpt 0.2.0 es un adaptador LoRA de bajo rango publicado por el usuario h0ffmann bajo el paraguas del proyecto marola.dev. No se trata de un modelo completo, sino de un fine-tuning ligero (r=8, alpha=16) aplicado sobre las proyecciones q_proj y v_proj del checkpoint cuantizado a 4 bits unsloth/Inkling-2-Mini-unsloth-bnb-4bit, un modelo base desarrollado por Thinking Machines Lab y empaquetado por Unsloth. El adaptador anade 1.671.168 parametros entrenables sobre el modelo base congelado.
+marola-gpt 0.3.0 es un adaptador LoRA publicado por el usuario h0ffmann (marca marola.dev) sobre el checkpoint cuantizado en 4 bits `unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit`, del que hereda una base de 30.000 millones de parametros. Se trata de un proyecto educativo y experimental orientado a la continuacion de texto en portugues sobre notas de tematica oceanica y de seguridad marina, no de un asistente conversacional.
 
-El objetivo declarado es la continuacion de texto en portugues sobre notas oceanicas y de seguridad marina procedentes de un corpus propio y documentado (marola-corpus v0.1.0). El autor advierte explicitamente de que el modelo no es un asistente conversacional y de que su salida no constituye asesoramiento maritimo. Por su escala (7 notas, 3.794 tokens de entrenamiento) y su naturaleza experimental, se trata de una pieza educativa y de demostracion de pipeline de fine-tuning, no de un modelo de produccion.
+El adaptador anade 7.348.224 parametros entrenables (LoRA con r=8 y alpha=16 sobre las proyecciones `q_proj` y `v_proj`) y fue entrenado durante 200 pasos, con parada temprana en el paso 125, sobre un corpus minimo de 7 notas y 3.436 tokens en bloques de 128. La mejor perdida de validacion registrada es 1,5949 en el paso 50.
 
-Su relevancia actual es limitada como modelo de proposito general, pero resulta ilustrativa como ejemplo de adaptacion de un modelo base pequeno con recursos minimos: 200 pasos de entrenamiento (parada temprana en 150) y una mejor perdida de validacion de 2,6574 en el paso 75. Es, en la practica, un artefacto de investigacion reproducible dentro del ecosistema marola-ml.
+Su relevancia es limitada desde el punto de vista tecnico: el volumen de datos y el numero de parametros entrenados son demasiado pequenos para producir un modelo con capacidades generales fiables. Resulta util como ejemplo reproducible de flujo de ajuste fino con PEFT y Unsloth, y como caso de estudio de un pipeline de publicacion de adaptadores con licencia Apache 2.0. El repositorio ocupa 0,0 GB, lo que confirma que solo contiene los pesos del adaptador y no los del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer denso (modelo base Inkling 2 Mini); rango r=8, alpha=16, modulos q_proj y v_proj |
-| Parametros totales | 1.671.168 parametros entrenables en el adaptador; total del modelo base no disponible |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | modelo base en 4 bits (bnb-4bit); cuantizaciones del adaptador no disponibles |
-| Idiomas soportados | portugues (pt), segun la model card |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); modelo base en formato Unsloth/BNB 4-bit |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer denso Muse Glimmer 1.5 de 30B; r=8, alpha=16, modulos `q_proj` y `v_proj` |
+| Parametros totales | 7.348.224 parametros entrenables en el adaptador; modelo base de 30B (no incluido en el repositorio) |
+| Parametros activos | No aplica (el modelo base no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | El adaptador se distribuye en safetensors; el base de referencia esta cuantizado en 4 bits (bnb-4bit) |
+| Idiomas soportados | Portugues (`pt`) segun la model card y las etiquetas |
+| Licencia | Apache 2.0 (adaptador y base); codigo de entrenamiento MIT |
+| Formato de pesos | Safetensors (PEFT/LoRA); el base en formato de Unsloth 4-bit |
 
 ## Arquitectura y entrenamiento
 
-El adaptador emplea la tecnica LoRA con rango 8 y alpha 16, aplicada unicamente a las matrices de proyeccion de consulta (q_proj) y valor (v_proj) de la atencion del modelo base. El modelo base, Inkling-2-Mini en su revision 22035f8bf3fd71a588d78591f8b3ec45c0994524, permanece congelado y sin modificar; solo se entrenan los 1.671.168 parametros del adaptador. El checkpoint base esta cuantizado a 4 bits mediante bitsandbytes y distribuido por Unsloth.
+El modelo no es una arquitectura nueva, sino un adaptador de bajo rango acoplado a `unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit` en la revision `1ee83f74e681580bb37c6ceb1fc6b08369ca0a0c`. Se aplica LoRA con rango 8 y alpha 16 unicamente a las proyecciones de consulta y valor de la atencion, lo que da lugar a 7.348.224 parametros entrenables. El modelo base permanece sin cambios y se descarga por separado.
 
-El entrenamiento se realizo sobre marola-corpus v0.1.0 (revision f90a6094f713), compuesto por 7 notas y 3.794 tokens organizados en bloques de 128 tokens. Se ejecutaron 200 pasos con parada temprana en el 150, alcanzando la mejor perdida de validacion (2,6574) en el paso 75. El codigo de entrenamiento esta disponible en el repositorio marola-dev/marola-ml, revision 096c0e54d2e7, en el script sea/finetune_tucano.py, y se distribuye bajo licencia MIT. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales.
+El entrenamiento se realizo sobre marola-corpus v0.1.0 (revision `f90a6094f713`), compuesto por 7 notas y 3.436 tokens en bloques de 128, durante 200 pasos con parada temprana en el paso 125 y una mejor perdida de validacion de 1,5949 en el paso 50. El codigo de entrenamiento (`sea/finetune_tucano.py`, en el repositorio marola-dev/marola-ml, revision `06d6e713d151`) es MIT. No se documentan tecnicas de RLHF, DPO u optimizaciones de decodificacion, ni datos sobre composicion detallada del dataset mas alla de su tematica y tamano.
 
 ## Capacidades
 
-- Continuacion de texto en portugues, orientada a notas sobre oceanos y seguridad marina.
-- Generacion de texto de dominio restringido, condicionada por el corpus de entrenamiento.
-- No es un asistente conversacional: no se ha disenado para seguir instrucciones ni mantener dialogos multi-turno.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al portugues segun la model card; el resto de idiomas no esta garantizado.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
-- Capacidad de matematicas y codigo: no documentada.
+- Continuacion de texto a partir de una peticion breve, principalmente en portugues.
+- Ajuste estilistico sobre notas de tematica oceanica y de seguridad marina.
+- Uso educativo como referencia de un flujo de ajuste fino LoRA sobre un modelo de 30B cuantizado en 4 bits.
+- No es un asistente: la model card indica explicitamente que no esta disenado para responder como tal.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento.
+- No se documentan capacidades de vision, audio, codigo ni matematicas.
+- Idiomas: portugues, segun la model card; no se confirma multilingue.
 
 ## Casos de uso
 
-- Demostracion educativa de fine-tuning LoRA: el adaptador sirve como ejemplo reproducible de como ajustar un modelo base cuantizado a 4 bits con un corpus minimo, usando el script sea/finetune_tucano.py del repositorio marola-ml.
-- Generacion de texto de dominio marino en portugues: continuacion de notas sobre seguridad en el mar y temas oceanicos, adecuada para prototipos de contenido divulgativo siempre que se revise la salida.
-- Experimentacion con corpus pequenos: permite estudiar el efecto de un corpus de solo 3.794 tokens y 200 pasos sobre un modelo base, util para investigar sobreajuste y parada temprana.
-- Pruebas de pipeline PEFT: validacion de flujos de carga de adaptadores con la libreria peft y el checkpoint base de Unsloth en entornos CUDA.
-- Prototipado de asistentes de nicho (con cautela): como punto de partida para experimentar con generacion de texto tematico, siempre con supervision humana y sin uso como asesoramiento maritimo.
-- Benchmark de referencia para comparativas de adaptadores: util como linea base de bajo coste al evaluar otros adaptadores sobre el mismo modelo base.
+- Experimento de continuacion de texto en portugues: partiendo de una frase relacionada con el mar, el adaptador reproduce el estilo de las notas del corpus; adecuado porque el entrenamiento se ha limitado a ese dominio.
+- Docencia de ajuste fino con LoRA: sirve para ilustrar como se construye, entrena y publica un adaptador con PEFT y Unsloth sobre un modelo base de 30B en 4 bits, con un coste de entrenamiento extremadamente bajo.
+- Reproduccion de experimentos de PEFT: el repositorio y el codigo de entrenamiento permiten repetir el pipeline con marola-corpus y verificar las cifras de perdida.
+- Pruebas de integracion de adaptadores: util para validar un entorno CUDA de Muse Glimmer y el comando `just marola-gpt-ask "A água-viva" --version 0.3.0` antes de despliegues mayores.
+- Ejemplo de gobernanza de publicacion de modelos: el repositorio muestra el patron de etiquetar el base usado, la revision exacta, la licencia y los creditos.
+- Generacion de texto sobre tematica marina en entornos controlados: en escenarios experimentales donde se conozca el contenido y se filtre la salida, por la pequena huella de datos usada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento documentado es la perdida de validacion del entrenamiento: 2,6574 en el paso 75, con 200 pasos totales y parada temprana en el 150.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato numerico de rendimiento es la perdida de validacion de 1,5949 en el paso 50 durante el entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el modelo completo; el adaptador en si ocupa un espacio minimo (repo de 0,0 GB), pero requiere cargar el modelo base en 4 bits.
-- GPU recomendadas: no disponibles; la model card menciona que el entrenamiento se realizo en una GPU sin especificar el modelo.
-- Compatibilidad con GPU de consumo: no confirmada; depende del modelo base Inkling 2 Mini, cuyo tamano no se detalla en la informacion proporcionada.
-- Opciones de despliegue: la model card indica instalar el entorno CUDA de Inkling desde marola-ml y ejecutar `just marola-gpt-ask "A água-viva" --version 0.2.0`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible de forma explicita; el base de 30B en 4 bits requirio una GPU con suficiente memoria para entrenar el adaptador, pero la model card no especifica el modelo de GPU.
+- GPU recomendadas: no disponibles.
+- Cabe en GPU de consumo: no confirmado; el base de 30B en 4 bits excede la configuracion tipica de diagonales de consumo.
+- Opciones de despliegue: entorno CUDA de Muse Glimmer definido en marola-ml; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
+- Tamanos: el repositorio del adaptador ocupa 0,0 GB; los pesos del base se descargan aparte.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| marola-gpt 0.2.0 | 1.671.168 (adaptador LoRA) | no disponible | Apache-2.0 | Hugging Face (17 descargas) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No disponible. No se identifican en la informacion proporcionada modelos comparables de la misma categoria (adaptadores LoRA educativos sobre Muse Glimmer 1.5) ni se aportan benchmarks comparativos.
 
 ## Limitaciones y advertencias
 
-- Corpus de entrenamiento extremadamente reducido (7 notas, 3.794 tokens), lo que implica un riesgo alto de sobreajuste y de reproduccion literal del material de entrenamiento.
-- No es un asistente: no sigue instrucciones ni mantiene conversaciones; su uso como chatbot produciria resultados pobres.
-- El autor advierte explicitamente de que el texto generado no constituye asesoramiento sobre el mar ni sobre seguridad maritima.
-- Riesgo elevado de alucinacion fuera del dominio del corpus; no se han documentado evaluaciones de fidelidad.
-- Sesgos conocidos: no disponibles, aunque al derivarse de un corpus propio y minimo, los sesgos del modelo base y del corpus no estan caracterizados.
-- Limitaciones de idioma: el portugues es el unico idioma declarado; el rendimiento en otros idiomas no esta garantizado.
-- Restricciones de licencia: el adaptador es Apache-2.0 y el codigo de entrenamiento MIT, pero el uso comercial debe verificar tambien la licencia del modelo base (Apache-2.0 segun la model card) y las condiciones de la revision concreta.
-- Para produccion: no recomendado sin una evaluacion exhaustiva previa; el adaptador esta pensado como artefacto educativo.
-- Dependencia de un entorno CUDA especifico (Inkling) y de una revision concreta del modelo base.
+- El modelo no es un asistente; su salida no debe interpretarse como consejo ni informacion de seguridad sobre el mar, segun advierte la propia model card.
+- Corpus de entrenamiento muy pequeno (7 notas, 3.436 tokens), lo que limita severamente la generalizacion y aumenta el riesgo de alucinacion y de sobreajuste al estilo del corpus.
+- Riesgo de sesgo derivado de un corpus minimo de origen individual y tematica especifica.
+- Limitada al portugues; no se documenta soporte multilingue.
+- Longitud de contexto no especificada.
+- Requiere descargar el modelo base de 30B en 4 bits por separado; el repositorio del adaptador no es autosuficiente.
+- Licencia Apache 2.0 en el adaptador y en el base, compatible con uso comercial, pero el codigo de entrenamiento es MIT y el modelo debe seguir las condiciones del base.
+- En produccion, cualquier uso real exigiria evaluacion adicional, validacion de calidad y controles de contenido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/h0ffmann/marola-gpt
-- Modelo base: https://huggingface.co/unsloth/Inkling-2-Mini-unsloth-bnb-4bit
-- Codigo de entrenamiento (marola-ml): repositorio marola-dev/marola-ml, revision 096c0e54d2e7, script sea/finetune_tucano.py (no se proporciona URL directa)
-- Corpus marola-corpus v0.1.0: revision f90a6094f713 (no se proporciona URL directa)
-- Proyecto marola.dev: no se proporciona URL directa
-- Paper de Inkling 2 Mini: no disponible
-- Blog o demo: no disponible
+- Hugging Face: https://huggingface.co/h0ffmann/marola-gpt
+- Modelo base: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit
+- Repositorio de codigo: marola-dev/marola-ml en la revision `06d6e713d151` (archivo `sea/finetune_tucano.py`)
+- Corpus: marola-corpus v0.1.0 en la revision `f90a6094f713`

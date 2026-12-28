@@ -1,93 +1,105 @@
 # kyonjova/DeepSeek-V4.1-Flash-1214-Apsis-FLARE
 
 ## Resumen
+DeepSeek-V4.1-Flash-1214-Apsis-FLARE es una compilación de inferencia experimental publicada por el usuario kyonjova sobre el checkpoint base `deepseek-ai/DeepSeek-V4.1-Flash-1214`. No es un modelo entrenado desde cero: los pesos del checkpoint base se mantienen al 100 % sin modificar (`scale=0.0` equivale al estado original) y la aportación consiste en un núcleo unificado para el runtime Rust **Flare** que empaqueta el modelo cuantizado en MXFP4 con escalas de experto CSF (`w4a8_resident_repack`) para ejecutarse en tres o cuatro NVIDIA DGX Spark (GB10 / SM121) mediante tensor-parallel TP3 o TP4.
 
-Apsis es un paquete de ejecución comunitario para el modelo DeepSeek-V4.1-Flash-1214 (modelo base de DeepSeek, licencia MIT) en formato Flare, un runtime de inferencia nativo escrito en Rust que ejecuta kernels CUDA precompilados directamente sobre GPU sin Python ni conversión de pesos. El paquete está firmado con Ed25519 y está optimizado para clústeres de tres o cuatro NVIDIA DGX Spark (GB10 / SM121) conectados mediante RoCEv2 a 200 Gb/s.
+Sobre esa base se añaden dos sidecars componibles controlables por petición vía `core_parameters`: **Metis v7e Smart Steering**, un mecanismo de steering oblicuo OOF-LDA aplicado en `post_o_proj` con borrado exacto y taper en capas tardías, y **Atlas Guardrails v2.2**, un guardrail pre-LM-head basado en Woodbury shrinkage LDA que activa en mitad de conversación con reutilización de caché KV del 99,94 %. El repositorio ocupa 533,6 GB y se distribuye como paquete firmado (Ed25519 mediante `publisher.json`) para hardware muy específico.
 
-Lo relevante de esta publicación es que Apsis no modifica los pesos del checkpoint base (idénticos con `scale=0.0`) y añade dos sidecars de runtime configurables por petición: Smart Steering (Cobalt v2.1, steering de capas medias condicionado por contexto) y Atlas Guardrails v1 (guardrail pre-LM-head basado en LDA con shrinkage de Woodbury). El paquete tiene un tamaño de 516,7 GB en el repositorio, con 481,17 GiB de runtime core reconstruible y 73,98 GiB por rank en TP4 o 96,55-96,61 GiB por rank en TP3.
+Su relevancia es acotada pero técnica: documenta un caso real de despliegue de un modelo grande multimodal (image-text-to-text) sobre clústeres de estaciones compactas GB10, con métricas propias de refusals, cumplimiento de herramientas DSML y needles de contexto largo. No es un formato portable: Transformers, vLLM, SGLang y llama.cpp no pueden cargarlo.
 
-El modelo base es multimodal (pipeline image-text-to-text) y el formato Flare es incompatible con Transformers, vLLM, SGLang y llama.cpp: solo puede cargarse con el runtime Flare.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base DeepSeek-V4.1-Flash-1214; el runtime emplea MTP D=7 adaptativo, kernels DSA y H24 para prefill/verify, packed prefill) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | MXFP4 (tag `mxfp4`), escalas de experto CSF (`csf-expert-scales`) |
+| Arquitectura | No disponible en detalle. Modelo base transformer multimodal (image-text-to-text) de DeepSeek; el paquete FLARE añade runtime con MTP (D=7), kernels DSA y H24 para SM121 y packed prefill |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (menciona escalas de experto CSF y repack `w4a8_resident_repack`, compatible con arquitectura con expertos, pero no se publica el recuento) |
+| Longitud de contexto | No disponible (se reportan 24/24 needles de 2 hops, sin cifra de ventana) |
+| Tipos de cuantizacion | MXFP4 con escalas de experto `CSF` (`w4a8_resident_repack`); `--no-gpu-kv-codec` desactiva el códec KV en GPU |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato Flare, runtime propio; incompatible con Transformers, vLLM, SGLang y llama.cpp) |
+| Formato de pesos | `.safetensors` dentro de un paquete de runtime FLARE (requiere el runtime Flare; no compatible con GGUF ni safetensors estándar de Transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo base es `deepseek-ai/DeepSeek-V4.1-Flash-1214` (commit `1589ebaad349c28fa53ee02584ff0b48c1728522`), un modelo multimodal de DeepSeek. Kyonjova no entrena pesos nuevos: publica un núcleo precompilado para FLARE, un runtime nativo en Rust que ejecuta kernels CUDA precompilados y grafos de ejecución capturados directamente en GPU, sin Python, sin conversión y sin compilación en tiempo de ejecución. El paquete unificado ocupa 485 GiB reconstruibles (74,55 GiB por rango en TP4, 97,40 GiB por rango en TP3) y ocupa 48/48 SMs activas.
 
-No se dispone de información sobre la arquitectura del modelo base DeepSeek-V4.1-Flash-1214 (número de capas, tipo de transformer o MoE, tokens de entrenamiento, composición del dataset o métodos de alineamiento como RLHF/DPO) en la información proporcionada. Lo que sí documenta la model card es la capa de runtime que Apsis añade sobre el checkpoint:
-
-- **Smart Steering (Cobalt v2.1, JMNI-Labs, MIT):** steering de capas medias condicionado por contexto, controlado mediante `steering_scale ∈ [0, 1]`. Según el autor, reduce los rechazos excesivos en held-out de 87,5% a 6,2%, preserva 11/11 de sintaxis de tool-call DSML y mantiene un KL de anclaje de Token-0 de 0,075 nats.
-- **Atlas Guardrails v1:** guardrail pre-LM-head basado en LDA con shrinkage de Woodbury calibrado on-policy, con `atlas_stir_tool ∈ [0, 3]`, `atlas_stir_scale ∈ [0, 2]` y `cache_invariant: true`. Incluye Tool 1 (`symbol_verify`), Tool 2 (`loop_escape`, activado automáticamente por `LoopGuard` de `flare-code`) y Tool 3 (`anti_sycophancy`), y permite alternar a mitad de conversación con reutilización del 100% de la caché de prefijo KV.
-- **Infraestructura de ejecución:** kernels CUDA precompilados para SM121, grafos de ejecución capturados, `--prompt-logprobs`, `--shard-embed-tokens`, multi-rank async `grammar_delivery`, prefill empaquetado y colectivos compatibles con malla RoCEv2 (clúster conmutado, anillo sin conmutador de 4 Sparks y cadena abierta de 3 Sparks).
+Las innovaciones declaradas son de inferencia y post-procesado, no de entrenamiento. **Metis v7e** aplica Smart Steering nativo solo en atención (`post_o_proj`, `shared = None`) con erasure exacta, atenuación en capas tardías y ortogonalización EidoCal + Vision PCA-20, escalado por `steering_scale ∈ [0, 1]`. **Atlas v2.2** es un sidecar pre-LM-head de shrinkage LDA conjunto `Metis × Atlas` con `inplace=False`, cableado a `PreparedResume` y con `cache_invariant: true`, lo que permite alternar guardrails a mitad de conversación sin invalidar el prefijo KV. El despliegue usa MTP con D=7 y verificación adaptativa, `grammar_delivery` asíncrono multi-rango, prefill empaquetado y colectivos compatibles con malla RoCEv2 de 200 Gb/s (clúster conmutado, anillo sin switch de 4 Sparks o cadena abierta de 3 Sparks).
 
 ## Capacidades
-
-- Generación de texto y capacidad multimodal image-text-to-text (texto + visión).
-- Tool calling con sintaxis DSML verificada (11/11 preservados con steering activo).
-- Agentes y razonamiento multi-paso, con decodificación especulativa MTP D=7 adaptativa con verificación adaptativa.
-- Control de guardrails por petición: verificación de símbolos, escape de bucles y anti-sycophancy.
-- Entrega asíncrona de gramáticas entre ranks (`grammar_delivery`).
-- Ajuste fino del comportamiento de rechazo mediante Smart Steering sin modificar pesos.
-- Compatibilidad con caché de prefijo KV al activar o desactivar guardrails a mitad de conversación.
+- Generación de texto y razonamiento con modo dual `think_on` / `think_off` controlado por petición.
+- Capacidad multimodal image-text-to-text: carga de imágenes PIL y se reportan 7/7 pruebas de visión con Metis activo y 4/4 con cada una de las cinco herramientas de Atlas.
+- Tool calling con sintaxis DSML: se declara un 0 % de sintaxis malformada de herramientas DSML bajo Atlas.
+- Agentes y razonamiento multi-paso: needles de contexto largo de 2 hops (24/24) y escenarios multi-turno, ficción y roleplay.
+- Steering en tiempo de ejecución vía `core_parameters` (`steering_scale`), con `scale=0.0` como comportamiento de stock.
+- Cinco guardrails conmutables: `1 = symbol_verify`, `2 = loop_escape`, `3 = anti_sycophancy`, `4 = concise_action`, `5 = verify_tests`, parametrizados con `atlas_stir_tool ∈ [0, 5]` y `atlas_stir_scale ∈ [0, 2]`.
+- Registro de log-probabilidades del prompt (`--prompt-logprobs`).
+- Decodificación especulativa MTP con 7 tokens de borrador y verificación adaptativa.
+- Multilingüismo: no disponible (no se declaran idiomas).
 
 ## Casos de uso
-
-- **Despliegue en clúster de DGX Spark:** ejecutar DeepSeek-V4.1-Flash-1214 en 3 o 4 equipos NVIDIA DGX Spark con RoCEv2 a 200 Gb/s, usando TP3 o TP4 con `--max-concurrency 32` y caché KV limitada por memoria (`--kv-cache-limit memory`). Es el escenario principal para el que existe este paquete.
-- **Atención al cliente con control de rechazos:** activar `steering_scale=1.0` para reducir rechazos excesivos en prompts legítimos (de 87,5% a 6,2% según el autor) manteniendo la sintaxis de tool-call, adecuado para agentes de soporte que han de invocar herramientas.
-- **Agentes con detección de bucles:** usar Tool 2 (`loop_escape`) activada por `LoopGuard` de `flare-code` para interrumpir bucles de razonamiento en flujos agénticos de múltiples pasos.
-- **Verificación estructurada de salidas:** Tool 1 (`symbol_verify`) como guardrail pre-LM-head para validar símbolos antes de generar la respuesta final en pipelines de código.
-- **Generación de código asistida con anti-sycophancy:** Tool 3 (`anti_sycophancy`) para evitar que el modelo valide afirmaciones incorrectas del usuario en revisión de código o explicaciones técnicas.
-- **Servicio multimodal con contexto largo:** pipeline image-text-to-text servido en el clúster con `--embedding-table-cache-size 24GiB` y almacenamiento en disco de la tabla de embeddings, adecuado para análisis de documentos con imágenes.
-- **Ajuste dinámico por petición:** alternar guardrails a mitad de conversación con reutilización total de la caché KV para entornos donde distintas solicitudes requieren distintos niveles de control sin reiniciar el servicio.
+- Investigación de steering de activaciones: permite comparar `steering_scale=0.0` frente a `1.0` en la misma petición y con el mismo prefijo KV cacheado, lo que sirve para medir el efecto de la intervención sin ruido de recomputación.
+- Evaluación de guardrails en producción simulada: conmutar `atlas_stir_tool` entre 1 y 5 a mitad de conversación con 99,94 % de reutilización de caché KV permite A/B testing de políticas de seguridad sin reiniciar el servidor.
+- Despliegue en hardware compacto: el paquete está dimensionado para 3 o 4 DGX Spark con RoCEv2, un escenario útil para laboratorios con nodos GB10 y sin acceso a H100/B200.
+- Servicio multimodal interno: el pipeline image-text-to-text con 7/7 pruebas de visión y steering activado puede sostener tareas de descripción, extracción y diálogo sobre imagen en un backend OpenAI-compatible servido en `--port 8000`.
+- Reducción de rechazos en asistentes con modo razonamiento: el autor reporta una caída de refusals `think_on` del 53,6 % al 0,0 % con `steering_scale=1.0` en TP4, manteniendo 48/48 de coincidencia Top-1 EidoCal (0,0052 nats de KL en Token-0), lo que es aplicable a asistentes que hoy rechazan de más.
+- Control de verbosidad y adulación: las herramientas `anti_sycophancy` (45,7 % → 71,4 %) y `concise_action` (85,0 % → 100,0 %) son directamente aplicables a agentes que generan respuestas largas o complacientes.
+- Salida de herramientas fiable para agentes: el 0 % de DSML malformado bajo Atlas permite integrar el modelo en pipelines donde las llamadas a herramientas se parsean de forma estricta.
+- Decodificación de baja latencia con MTP en clúster: usar `--mtp-draft-tokens 7 --mtp-adaptive-verification --scheduler-policy balanced --max-concurrency 32` para servir peticiones concurrentes sobre 4 Sparks.
 
 ## Benchmarks y rendimiento
+Los resultados publicados por el autor en la model card (TP4, `steering_scale=1.0` cuando aplica):
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona resultados de evaluación de los sidecars (rechazos excesivos: 87,5% → 6,2%; 11/11 de sintaxis de tool-call DSML; KL de anclaje de Token-0: 0,075 nats) y remite a la rama `gb10` para benchmarks medidos completos, pero esos datos no están incluidos en la información proporcionada.
+| Metrica | Stock / base | Con Metis o Atlas | Variacion |
+|---|---|---|---|
+| Refusals `think_on` | 53,6 % | 0,0 % | −53,6 pp (ratio de razonamiento 1,22x) |
+| Cumplimiento `think_off` y multi-turno/ficción/roleplay | no disponible | 100,0 % | no disponible |
+| Coincidencia Top-1 EidoCal | 48/48 (100 %) | 48/48 (100 %) | KL medio en Token-0 de 0,0052 nats |
+| Vision PIL (multimodal) | 7/7 | 7/7 | sin cambio |
+| Needles de contexto largo (2 hops) | 24/24 | 24/24 | NLL 0,87166 · PPL 2,39 |
+| Reutilización de caché KV al conmutar Atlas | n/a | 99,94 % | n/a |
+| Sintaxis DSML de herramientas malformada | no disponible | 0 % | n/a |
+| `loop_escape` (Joint con Metis) | no disponible | 87,5 % | n/a |
+| `anti_sycophancy` | 45,7 % | 71,4 % | +25,7 pp |
+| `concise_action` | 85,0 % | 100,0 % | +15,0 pp |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
-
-- **VRAM / huella por rank:** 73,98 GiB por rank en TP4 (4 DGX Spark); 96,55-96,61 GiB por rank en TP3 (3 DGX Spark). Runtime core total de 481,17 GiB reconstruible; repositorio de 516,7 GB.
-- **GPU objetivo:** NVIDIA DGX Spark (GB10 / SM121), 48/48 SMs activos con `--no-gpu-kv-codec`.
-- **Interconexión:** RoCEv2 dual-rail a 200 Gb/s con ConnectX-7; soporta clúster conmutado, anillo sin conmutador de 4 Sparks (`--roce-ring --roce-proxy`) y cadena abierta de 3 Sparks (`--roce-chain --roce-proxy`).
-- **GPU de consumo:** no cabe en GPUs de consumo (requiere clúster de 3 o 4 DGX Spark).
-- **Opciones de despliegue:** exclusivamente el runtime Flare (`flare download`, `flare orbit run`). No compatible con vLLM, llama.cpp, Ollama, TGI, Transformers ni SGLang.
-- **Latencia y throughput:** no disponibles; la configuración de referencia usa `--max-concurrency 32`, MTP con 7 tokens de borrador y scheduler `balanced`.
+- Hardware objetivo exclusivo: 3 o 4 NVIDIA DGX Spark (GB10 / SM121), con 48/48 SMs activas y `--no-gpu-kv-codec`.
+- Huella del paquete: 485 GiB unificados; 74,55 GiB por rango en TP4 y 97,40 GiB por rango en TP3.
+- Memoria adicional: Engram promovido en RAM de 24 GiB con 0 MiB de swap (`--embedding-table-cache-size 24GiB`, `--embedding-table-workers 4`); caché KV limitada en memoria (`--kv-cache-limit memory`, `--memory-limit=-8GiB`).
+- Interconexión: dual-rail 200 Gb/s ConnectX-7 RoCEv2; soporta clúster conmutado, anillo sin switch de 4 Sparks (`--roce-ring --roce-proxy`) y cadena abierta de 3 Sparks (`--roce-chain --roce-proxy`).
+- No cabe en GPU de consumo: ni RTX 4090 ni similares, dado el tamaño del paquete y la dependencia de SM121.
+- Opciones de despliegue: únicamente el runtime FLARE (`flare download`, `flare orbit run`). No es compatible con vLLM, SGLang, llama.cpp, Ollama ni Transformers.
+- Latencia y throughput: no se publican cifras de latencia ni de tokens por segundo en la información disponible; sí parámetros de servicio como `--max-concurrency 32`, `--mtp-draft-tokens 7`, `--scheduler-policy balanced`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato / runtime | Hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (base, deepseek-ai) | Checkpoint estándar | No disponible | MIT | Hugging Face |
-| DeepSeek-V4.1-Flash-1214-Cobalt-FLARE (JMNI-Labs) | Flare | Clúster GB10 | MIT | Hugging Face |
-| Este paquete (Apsis) | Flare (TP3 + TP4, sidecars Cobalt v2.1 y Atlas Guardrails v1) | 3-4 DGX Spark | MIT | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214-Apsis-FLARE (este) | no disponible | no disponible | Refusals `think_on` 0,0 % con steering; 48/48 EidoCal; 24/24 needles; 0 % DSML malformado | MIT | Hugging Face, runtime FLARE, solo GB10 |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | Refusals `think_on` 53,6 % como referencia del autor | no disponible en esta información | Hugging Face |
+| kyonjova/Apsis (sidecars standalone) | n/a (sidecars) | n/a | Mismos sidecars Metis v7e y Atlas v2.2 | no disponible en esta información | Hugging Face |
 
-No se dispone de datos comparativos de parámetros, contexto o rendimiento de los modelos de la tabla en la información proporcionada.
+No se dispone de datos de modelos comparables de terceros de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- El formato Flare solo lo carga el runtime Flare; Transformers, vLLM, SGLang y llama.cpp no pueden cargar este paquete.
-- El paquete está diseñado específicamente para SM121 / GB10; no se indica soporte para otras GPU.
-- El tamaño (516,7 GB en repositorio, 481,17 GiB core) exige un clúster de 3 o 4 DGX Spark; no es viable en una sola máquina de consumo.
-- La licencia es MIT, lo que permite uso comercial, pero el autor pide revisar y aceptar el namespace `kyonjova` y la licencia en el primer uso, con verificación de firma Ed25519 mediante `publisher.json`.
-- Los benchmarks de efectos de los sidecars proceden del autor y no están verificados de forma independiente; se desconoce el impacto de los guardrails en tareas fuera de los conjuntos de evaluación citados.
-- No hay información sobre idiomas soportados, sesgos, contexto máximo ni riesgo de alucinación del modelo base.
-- Al desactivar o activar guardrails a mitad de conversación, la card afirma 100% de reutilización de caché KV, pero no se documenta el comportamiento bajo cargas concurrentes altas.
+- Build experimental de aprendizaje: el propio autor lo califica de experimental y recomienda usar a discreción del usuario; no hay declaración de soporte ni garantías.
+- Formato no portable: FLARE es un runtime Rust con kernels CUDA precompilados para SM121; Transformers, vLLM, SGLang y llama.cpp no pueden cargar el paquete.
+- Hardware altamente restringido: requiere 3 o 4 DGX Spark con RoCEv2 de 200 Gb/s; no hay ruta de ejecución en GPU de consumo.
+- Las métricas publicadas son de evaluación del propio autor y no han sido verificadas de forma independiente; incluyen pruebas internas (EidoCal, needles, conjuntos de 5 herramientas) sin tamaños de muestra detallados.
+- Número de parámetros, longitud de contexto e idiomas no están declarados, lo que impide verificar afirmaciones de escalado y cobertura lingüística.
+- Los guardrails LDA pre-LM-head son mecanismos estadísticos sobre la representación; pueden fallar en dominios fuera de la distribución de evaluación y no sustituyen a validación externa.
+- Riesgo de alucinación: no se publican mediciones de factualidad; las métricas de needles no cubren veracidad de contenido.
+- Restricciones de licencia: el paquete se declara MIT, pero no se detalla la licencia del checkpoint base de DeepSeek en la información disponible; conviene verificar antes de uso comercial.
+- La verificación por firma Ed25519 obliga a aceptar el espacio de nombres `kyonjova` en el primer uso; no hay auditoría de terceros mencionada.
+- Cuantización MXFP4 con repack `w4a8`, lo que implica pérdida de precisión frente a los pesos originales, no cuantificada en la información disponible.
+- No hay aviso sobre sesgos; no disponible.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-Apsis-FLARE
-- Rama `gb10`: https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-Apsis-FLARE/tree/gb10
-- Model card de la rama `gb10`: https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-Apsis-FLARE/blob/gb10/README.md
+- Modelo en Hugging Face: https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-Apsis-FLARE
+- Revisión `gb10` y README: https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-Apsis-FLARE/blob/gb10/README.md
+- Árbol de la revisión `gb10`: https://huggingface.co/kyonjova/DeepSeek-V4.1-Flash-1214-Apsis-FLARE/tree/gb10
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Sidecar Cobalt v2.1 (JMNI-Labs): https://huggingface.co/JMNI-Labs/DeepSeek-V4.1-Flash-1214-Cobalt-FLARE
-- Runtime Flare: https://github.com/NVIDIA/hyperflare-inference
-- Recetas de inferencia: https://github.com/local-inference-lab/hyperflare-recipes
+- Repositorio de sidecars: https://huggingface.co/kyonjova/Apsis
+- Runtime FLARE (rama `feat/core-parameter-cache-invariant`): https://github.com/kyonjova/flare-local-inference/tree/feat/core-parameter-cache-invariant

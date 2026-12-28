@@ -2,85 +2,96 @@
 
 ## Resumen
 
-feishengmt-v2-1.2B-ONNX es la exportación a formato ONNX, optimizada para WebGPU y con cuantización q4f16, del modelo de traducción feishengmt-v2-1.2B, publicado por el usuario hsilvosa. Se trata de un modelo derivado (podado, destilado y cuantizado) del modelo de traducción Hy-MT2-1.8B de Tencent, reentrenado y adaptado para traducción de textos de temática wuxia y xianxia (literatura china de artes marciales y fantasía). El objetivo declarado es ofrecer traducción rápida directamente en una pestaña del navegador mediante transformers.js y WebGPU, sin necesidad de servidor.
+feishengmt-v2-1.2B-ONNX es la exportación cuantizada en formato ONNX de feishengmt-v2-1.2B, un modelo de traducción automática multilingüe desarrollado por el usuario hsilvosa. Está pensado para ejecutarse íntegramente en el navegador mediante transformers.js y onnxruntime-web sobre WebGPU, con un peso de 614,61 MB en cuantización q4f16 (pesos int4, activaciones fp16). Deriva de tencent/Hy-MT2-1.8B (Apache-2.0) tras procesos de poda, destilación y cuantización, y no cuenta con el aval de Tencent.
 
-El modelo emplea la arquitectura hunyuan_v1_dense con 24 capas y dimensión de embedding de 4608, y está pensado especialmente para la dirección chino→inglés en portátiles, GPUs integradas o dispositivos con ancho de banda limitado. Los pesos cuantizados ocupan 614,61 MB (un 42,8 % menos que la versión v1.2 de 1.074,79 MB), lo que lo hace viable para ejecución en cliente.
+La arquitectura es un transformer denso de 24 capas (24L) con dimensión intermedia I=4608, con una ventana de contexto utilizable de 8192 tokens tras recortar las tablas de caché RoPE de 262144 a 8192 entradas (reducción de 65,02 MB, bit-exacta hasta 8192 tokens). El modelo cubre 12 idiomas (chino, inglés, español, francés, portugués, indonesio, japonés, coreano, alemán, ruso, tailandés, árabe y vietnamita) con un pipeline de traducción y un glosario v3 de 210 términos por idioma. Es relevante porque demuestra que un modelo de traducción de 1,2B puede desplegarse en el cliente sin servidor, con verificación en Chrome WebGPU sobre una RTX 3060 con `shader-f16` (carga en 2,93 s, sin errores de shader).
 
-Es relevante ahora porque demuestra un flujo completo de despliegue de traducción neuronal en el navegador con WebGPU, con licencia Apache-2.0 y soporte para ocho idiomas, aunque su calidad máxima se reserva a la dirección chino→inglés y a la versión insignia de 1.8B para idiomas secundarios europeos.
+La versión actual es la v2.6, que mejora los 11 idiomas secundarios respecto a v2.5 (MetricX-24-XL de 8,863 a 7,898, adherencia del 99,8 %) y reduce el leakage de `prev_context` a 0,0 %.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | hunyuan_v1_dense (transformer denso), 24 capas, dimension de embedding 4608 |
-| Parametros totales | 1,2B (modelo base feishengmt-v2-1.2B) |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | hasta 8k tokens (cache RoPE recortada a [8192, 64]; contexto mayor no verificado) |
-| Tipos de cuantizacion | q4f16 (pesos int4, activaciones fp16, block_size=128, algo k_quant) |
-| Idiomas soportados | zh, en, ja, ko, fr, pt, es, id |
+| Arquitectura | Transformer denso (familia hunyuan_v1_dense), 24 capas, I=4608 |
+| Parametros totales | 1.2B (según nombre del modelo; no se detalla desglose) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 8192 tokens (tablas RoPE recortadas a 8192) |
+| Tipos de cuantizacion | q4f16 (int4 pesos, fp16 activaciones, block_size=128, algo k_quant) |
+| Idiomas soportados | zh, en, es, fr, pt, id, ja, ko, de, ru, th, ar, vi (12 idiomas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (model_q4f16.onnx + model_q4f16.onnx_data), tokenizer PreTrainedTokenizerFast con chat_template |
+| Formato de pesos | ONNX (onnx/model_q4f16.onnx + onnx/model_q4f16.onnx_data) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base feishengmt-v2-1.2B emplea la arquitectura hunyuan_v1_dense, un transformer denso de 24 capas con dimensión de embedding 4608. Deriva de tencent/Hy-MT2-1.8B mediante un proceso de poda, destilación y ajuste orientado a traducción de literatura wuxia y xianxia, según declara el autor. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo es un transformer denso de 24 capas con dimensión intermedia 4608, exportado mediante `onnxruntime_genai.models.builder` con `-p int4 -e webgpu`. La cuantización usa bloque de 128 y algoritmo k_quant, produciendo pesos int4 (614,61 MB / 586,14 MiB) y activaciones fp16. El grafo ONNX ocupa 0,29 MB con 390 tensores externos y 0 referencias faltantes. La caché KV tiene dimensión de cabeza estática 128, con 96 tensores fp16 de entrada/salida.
 
-La exportación ONNX se realizó con onnxruntime_genai.models.builder usando `-p int4 -e webgpu`, con cuantización q4f16 (block_size=128, k_quant). Entre las optimizaciones destacadas figuran el recorte de las tablas de caché RoPE de [262144, 64] a [8192, 64] (ahorro de 65,02 MB, bit-exacto para contexto ≤8k), una dimensión de cabeza de KV cache estática de 128 (96 tensores KV de entrada/salida en fp16) y el uso de inicializadores lm_head atados. El grafo tiene 51 entradas y 49 salidas, con 16 operadores ONNX, y se verificó la decodificación greedy en vivo con onnxruntime 1.32.0.
+El modelo base hsilvosa/feishengmt-v2-1.2B se obtuvo mediante poda, destilación y cuantización a partir de tencent/Hy-MT2-1.8B (Apache-2.0). La versión 2.6 introdujo calibración equilibrada en los 12 idiomas (v2.5 estaba especializada en EN), el glosario v3 (210 términos × 12 idiomas) y la eliminación del leakage de `prev_context`. No se proporcionan detalles sobre el número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Traducción automática entre los ocho idiomas declarados (zh, en, ja, ko, fr, pt, es, id), con especial énfasis en chino→inglés.
-- Generación de texto condicionada por plantilla de chat (chat_template embebida en el tokenizer).
-- Traducción de textos de temática wuxia y xianxia, dominio para el que fue ajustado.
-- Ejecución en navegador mediante transformers.js y WebGPU, con soporte de shader-f16.
-- Decodificación greedy determinista (do_sample: false) verificada localmente.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Traducción automática entre 12 idiomas con pipeline `translation` y formato de chat con plantilla embebida.
+- Soporte de contexto previo (`prev_context`) para coherencia en traducciones multi-frase, con leakage verificado en 0,0 % en la v2.6.
+- Glosario v3 de 210 términos por idioma para terminología especializada.
+- Adherencia del 99,8 % a instrucciones de traducción según la model card.
+- Capacidad multilingüe verificada en Chrome WebGPU (EN y español con glosario v3).
+- Ejecución en cliente mediante transformers.js y WebGPU.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Traducción chino→inglés en el navegador: integrar el pipeline de transformers.js con device "webgpu" para traducir fragmentos de novelas wuxia directamente en una pestaña, sin backend, aprovechando los 614,61 MB de pesos y el contexto de hasta 8k tokens.
-- Extensión de navegador para lectura de literatura china: traducir párrafos seleccionados de webs de novelas xianxia en tiempo real, dado el ajuste específico del modelo a ese dominio y su tamaño reducido.
-- Aplicación de escritorio ligera: empaquetar el ONNX con onnxruntime para traducir documentos en equipos con GPU integrada o portátiles de gama media, donde un modelo de 1,2B cuantizado a int4 cabe en memoria.
-- Traducción offline en dispositivos con ancho de banda limitado: distribuir el modelo una sola vez (1,3 GB de repo) y ejecutar traducciones posteriores sin conexión.
-- Prototipado rápido de pipelines de traducción: usar la exportación ONNX como referencia para validar latencia y calidad (COMET) en una build concreta de onnxruntime-web antes de fijar producción.
-- Traducción multilingüe de apoyo (ja, ko, fr, pt, es, id): emplear el modelo para direcciones secundarias, asumiendo que el autor recomienda la versión insignia de 1.8B para máxima calidad en idiomas europeos secundarios.
+- Traducción en el navegador sin backend: el modelo se ejecuta en WebGPU del cliente con 614,61 MB de pesos, permitiendo traducir texto sin enviar datos a servidores externos.
+- Traducción de contenido editorial o literario de género wuxia/xianxia entre chino e inglés y otros idiomas, aprovechando el glosario v3 de terminología específica.
+- Extensión de navegador para traducción de páginas o selecciones en tiempo real, con carga verificada en 2,93 s en una RTX 3060.
+- Aplicaciones de mensajería o soporte multilingüe que requieran 12 idiomas en un único modelo compacto.
+- Traducción de documentación técnica con control terminológico mediante el glosario de 210 términos por idioma.
+- Prototipado y demos de traducción sin infraestructura de servidor, usando el tag de revisión `v2.6` y el dtype `q4f16`.
+- Traducción por lotes de contenido multilingüe en entornos con VRAM limitada (GPUs consumer con soporte de `shader-f16`).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta métricas de tamaño y verificación estructural (pesos de 614,61 MB, grafo de 0,29 MB, 390 tensores externos sin referencias faltantes, 51 entradas / 49 salidas, 16 operadores ONNX) y recomienda medir throughput y COMET en la build objetivo de onnxruntime-web.
+| Metrica | Valor (v2.6) |
+|---|---|
+| MetricX-24-XL (11 idiomas secundarios) | 7,898 (mejora desde 8,863 en v2.5) |
+| Adherencia a instrucciones | 99,8 % |
+| Leakage de `prev_context` | 0,0 % |
+| Carga en Chrome WebGPU (RTX 3060, `shader-f16`) | 2,93 s, 0 errores de shader |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la información disponible, ya que se trata de un modelo de traducción y no de propósito general.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos q4f16 ocupan 614,61 MB; con caché KV en fp16 y activaciones, el consumo total dependerá del contexto, pero el modelo está diseñado para caber en memoria de GPU integrada.
-- GPU recomendadas: cualquier GPU con soporte WebGPU y shader-f16 (GPUs integradas modernas, portátiles); no se especifican modelos discretos concretos.
-- Cabe en GPU de consumo: sí, por su tamaño reducido; el requisito real es un navegador con WebGPU y soporte de shader-f16.
-- Opciones de despliegue: transformers.js con WebGPU (dtype q4f16), onnxruntime (verificado con 1.32.0); no se documentan vLLM, llama.cpp, Ollama ni TGI para este export.
-- Latencia y throughput: no disponibles; el autor indica que deben medirse en la build de onnxruntime-web objetivo.
+- VRAM estimada: inferior a 1 GB para los pesos (614,61 MB) más caché KV en fp16.
+- GPU recomendadas: RTX 3060 o superior con soporte de `shader-f16` (verificado en RTX 3060); el despliegue objetivo son GPUs de baja VRAM en navegador.
+- Cabe en GPU consumer con WebGPU y `shader-f16`.
+- Opciones de despliegue: transformers.js + onnxruntime-web sobre WebGPU en navegador (verificado en Chrome); no se documentan despliegues con vLLM, llama.cpp u Ollama para este formato ONNX.
+- Latencia y throughput: no disponible salvo el tiempo de carga de 2,93 s en RTX 3060.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato / despliegue |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| feishengmt-v2-1.2B-ONNX | 1,2B | hasta 8k (verificado) | 8 | Apache-2.0 | ONNX q4f16, WebGPU / transformers.js |
-| hsilvosa/feishengmt-ONNX (insignia) | 1,8B (Hy-MT2) | no disponible | 8 (mejor en fr, es, pt, id) | Apache-2.0 | ONNX, 932,83 MB |
-| tencent/Hy-MT2-1.8B (original) | 1,8B | no disponible | no disponible | Apache-2.0 | pesos originales (safetensors presumiblemente) |
+| feishengmt-v2-1.2B-ONNX (v2.6) | 1.2B | 8192 | 12 | Apache-2.0 | ONNX q4f16 (614,61 MB) |
+| hsilvosa/feishengmt-ONNX (v2.6) | No disponible | No disponible | No disponible | Apache-2.0 | ONNX (932,83 MB) |
+| tencent/Hy-MT2-1.8B | 1.8B | No disponible | No disponible | Apache-2.0 | No disponible |
 
-El modelo se posiciona como la variante ultraligera de la familia feishengmt; frente a la versión insignia de 1,8B sacrifica calidad en idiomas europeos secundarios a cambio de un 34 % menos de peso (614,61 MB frente a 932,83 MB) y de un 42,8 % menos que la v1.2 previa.
+feishengmt-ONNX es la variante orientada a máxima fluidez no inglesa con 932,83 MB, mientras que feishengmt-v2-1.2B-ONNX prioriza un tamaño compacto para GPUs de baja VRAM en navegador. Hy-MT2-1.8B es el modelo base original de Tencent del que deriva este modelo.
 
 ## Limitaciones y advertencias
 
-- El propio autor indica que está optimizado para chino→inglés; para máxima calidad o idiomas europeos secundarios (fr, es, pt, id) recomienda la versión de 1,8B.
-- No está respaldado por Tencent, pese a derivar de Hy-MT2.
-- El recorte de la caché RoPE a [8192, 64] es bit-exacto solo para contexto ≤8k; no se garantiza comportamiento correcto más allá.
-- Requiere navegador con WebGPU y soporte de shader-f16; el rendimiento y la calidad (COMET) deben validarse en la build concreta de onnxruntime-web antes de producción.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero debe conservarse el aviso NOTICE y la atribución a Hy-MT2 de Tencent.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario no verificados.
+- Modelo derivado de Hy-MT2 sin aval de Tencent; el uso de la marca no está respaldado por el autor original.
+- El contexto efectivo está limitado a 8192 tokens por el recorte de tablas RoPE (las tablas originales llegaban a 262144).
+- Especializado en traducción; no es un modelo de propósito general para razonamiento, código o matemáticas.
+- La versión v2.6 está optimizada para los 12 idiomas, pero la model card recomienda feishengmt-ONNX para máxima fluidez no inglesa.
+- Riesgo de alucinación y errores terminológicos fuera del glosario de 210 términos.
+- Requiere navegador con WebGPU y soporte de `shader-f16`; en Chrome verificado, pero otros navegadores no están documentados.
+- Licencia Apache-2.0 permite uso comercial con atribución; debe consultarse el archivo NOTICE.
+- Dataset de entrenamiento y sesgos no documentados en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hsilvosa/feishengmt-v2-1.2B-ONNX
 - Modelo base: https://huggingface.co/hsilvosa/feishengmt-v2-1.2B
-- Versión insignia ONNX: https://huggingface.co/hsilvosa/feishengmt-ONNX
-- Modelo original de Tencent: https://huggingface.co/tencent/Hy-MT2-1.8B
+- Modelo original: https://huggingface.co/tencent/Hy-MT2-1.8B
+- Variante de alta fluidez: https://huggingface.co/hsilvosa/feishengmt-ONNX
 - transformers.js: https://github.com/huggingface/transformers.js
+- Artículo técnico: https://hsilvosa.com/projects/feishengmt/

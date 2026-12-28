@@ -2,95 +2,91 @@
 
 ## Resumen
 
-ZAYA1.5-8B-Diffusion (i1-GGUF) es una reedición cuantizada del modelo Zyphra/ZAYA1.5-8B-Diffusion, preparada por ggufvault. Se trata de una variante de 8.840 millones de parámetros publicados en el Hub (el autor indica 9,51B en su model card) que Zyphra distribuye con el identificador de arquitectura `ZayaForCausalLM` y una ventana de contexto de 131.072 tokens (128K). El nombre del modelo y las etiquetas de la model card lo asocian a técnicas de *diffusion* y *speculative decoding*, orientadas a reducir el coste computacional de la generación autoregresiva.
+ZAYA1.5-8B-Diffusion-i1-GGUF es la version cuantizada en formato GGUF de Zyphra/ZAYA1.5-8B-Diffusion, publicada por el usuario ggufvault el 15 de diciembre de 2026. Se trata de una conversion para inferencia local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI, generada con cuantizacion ponderada por matriz de importancia (imatrix) y tensor-locking `sota_protect` sobre el modelo original de 9.510 millones de parametros y arquitectura `ZayaForCausalLM`.
 
-Este repositorio no contiene el modelo original en float, sino pesos GGUF cuantizados mediante importancia de matriz (*imatrix*), pensados para ejecutarse localmente en llama.cpp, Ollama, LM Studio, Jan y Open WebUI. El paquete incluye el archivo `imatrix.dat` empleado durante la calibración y una plantilla de chat ChatML heredada del modelo base, compatible con *thinking* y con llamadas a herramientas (*tool calling*). Los formatos ofrecidos en esta edición concreta son IQ4_NL, IQ4_XS e IQ2_M; las variantes K-quants estáticas viven en un repositorio hermano.
+El modelo base es un modelo de lenguaje de 8B con nombre de difusion, etiquetado en el Hub con rasgos de mixture-of-experts y speculative decoding, y con una ventana de contexto de 131.072 tokens. La relevancia de esta ficha radica en que permite ejecutar un modelo de 128K de contexto en hardware de consumo mediante cuantizaciones de 4 y 2 bits, algo especialmente util para desarrolladores que quieren probar modelos de contexto extendido sin GPU de datacenter.
 
-El interés ahora mismo es doble: por un lado, Zyphra sitúa a ZAYA como una familia joven y activa (esta versión 1.5 añade *diffusion* sobre el lienzo de 8B) y, por otro, ggufvault ha puesto a disposición sus pesos en un formato que permite desplegarlos en una máquina de consumo a cambio de renunciar a algo de precisión. La licencia es Apache-2.0, lo que facilita su uso comercial.
+La distribucion incluye el fichero de calibracion `imatrix.dat` y emplea la plantilla de chat ChatML con soporte de tool calling y un modo de razonamiento hibrido (etiquetas think) heredado del modelo base. Su licencia es Apache 2.0 y el idioma declarado es exclusivamente ingles.
 
-## Especificaciones t\u00e9cnicas
+## Especificaciones tecnicas
 
-| Par\u00e1metro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | `ZayaForCausalLM` (familia ZAYA; etiquetas de la tarjeta: *diffusion*, *speculative-decoding*, *mixture-of-experts*) |
-| Par\u00e1metros totales | 8.840.069.624 (seg\u00fan metadatos del Hub) / 9,51B (seg\u00fan la model card del repositorio) |
-| Par\u00e1metros activos | no disponible |
+| Arquitectura | `ZayaForCausalLM` (etiquetado como mixture-of-experts y diffusion en los tags del Hub; no se detalla la arquitectura interna en la model card) |
+| Parametros totales | 8.840.069.624 segun metadatos del Hub; 9,51B segun la model card |
+| Parametros activos | no disponible |
 | Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizaci\u00f3n | IQ4_NL, IQ4_XS, IQ2_M (edici\u00f3n i1-GGUF con *imatrix*); Q8_0, Q6_K, Q5_K_M y Q4_K_M en el repositorio hermano static K-quants |
-| Idiomas soportados | ingl\u00e9s (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio, Jan, Open WebUI) |
-| Otros datos | Plantilla de chat ChatML (Qwen / Thinking-Ready), 11.392 caracteres, con soporte `--jinja`; tokens EOS: `<|im_end|>`, `<|im_start|>` |
+| Tipos de cuantizacion | IQ4_NL, IQ4_XS, IQ2_M (esta edicion i1-GGUF con imatrix); la edicion estandar ofrece Q8_0, Q6_K, Q5_K_M, Q4_K_M en otro repositorio |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp), con `imatrix.dat` incluido en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Zyphra/ZAYA1.5-8B-Diffusion, una familia de transformadores autoregresivos identificada internamente como `ZayaForCausalLM` y asociada por las etiquetas de la tarjeta a *diffusion*, *speculative-decoding* y *mixture-of-experts*. La información pública disponible no detalla la configuración interna (número de capas, cabezas, dimensión de embedding, ratio de expertos ni alimentación directa). Tampoco documenta el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO. Lo único que consta explícitamente es la etiqueta `mixture-of-experts` y la referencia a *diffusion* en el nombre, lo que sugiere un híbrido de transformador y difusión para físicamente repartir el cálculo de generación; la ingeniería exacta, sin embargo, no está explicada en la model card del repositorio cuantizado.
+La model card identifica la arquitectura como `ZayaForCausalLM` y los tags del Hub mencionan `diffusion`, `speculative-decoding` y `mixture-of-experts`, pero no se ofrecen detalles sobre el numero de expertos, la atencion empleada ni la composicion del preentrenamiento del modelo base. La informacion disponible tampoco indica si hubo RLHF, DPO u otra fase de alineamiento posterior.
 
-El trabajo técnico que sí está documentado es el proceso de cuantización del propio repositorio: ggufvault ha aplicado una cuantización ponderada por importancia de matriz (*imatrix*), con fijación selectiva y protección de tensores sensibles (`sota_protect`). La calibración se ha realizado con un corpus híbrido de 40 *chunks* de 512 tokens (~20.480 tokens) que mezcla `Bartowski calibration_datav5.txt`, conversaciones multiturno de `teknium/OpenHermes-2.5`, matemáticas de razonamiento en cadena de `openai/gsm8k` y código Python de `iamtarun/python_code_instructions_18k_alpaca`. Ese corpus está pensado para preservar en la cuantización de baja precisión la fiabilidad en chat, llamada a herramientas, cadena de pensamiento matemático y generación de código.
+Lo que si documenta la model card es el proceso de cuantizacion: se aplico cuantizacion ponderada por matriz de importancia (`--chunks 40 --chunk 512`, unos 20.480 tokens de calibracion) usando el corpus `bartowski_v6`, una mezcla estratificada de `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El objetivo declarado es cubrir chat multi-turno, function calling, razonamiento matematico y fragmentos de codigo. Esta calibracion multi-dominio es relevante porque las cuantizaciones de 4 y 2 bits preservan mejor el comportamiento en tool calling y matematicas cuando el imatrix incluye ejemplos de esas tareas.
 
 ## Capacidades
 
-- Generación de texto conversacional multilingüe con contexto largo de hasta 131.072 tokens, gestionada por la plantilla ChatML embebida en el GGUF.
-- Llamada a herramientas y funciones (*function calling*): la plantilla define secciones `<tools>` y `<tool_call>` con nombre y argumentos, e integra el JSON de herramientas en el mensaje de sistema.
-- Razonamiento extendido con modo *thinking* híbrido (`enable_thinking = 'hybrid'` en la plantilla Jinja2), pensado para respuestas de cadena de pensamiento cuando se activa.
-- Capacidades agénticas y de razonamiento en varios pasos: la combinación de *tool calling* y *thinking* permite encadenar planes de acción, siempre que el agente cliente lo orqueste.
-- Perfil orientado a código y matemáticas, reforzado por el corpus de calibración elegido (GSM8K y códigos Python).
-- Ligereza de despliegue: los GGUF de 4 y 2 bits están diseñados para caber en GPU de consumo o en CPU con RAM suficiente.
+- Generacion de texto en ingles con ventana de contexto de 128K tokens.
+- Razonamiento conversacional multi-turno, con plantilla ChatML y modo de pensamiento hibrido (`enable_thinking`, `preserve_thinking` en la plantilla Jinja2; etiquetas think del modelo base).
+- Tool calling / function calling: la plantilla embebe las herramientas en un bloque `<tools>` y el modelo emite respuestas en formato `<tool_call>` con `name` y `arguments` en JSON.
+- Uso potencial en agentes y encadenamiento multi-paso, apoyado en la ventana de 128K y el soporte de herramientas.
+- Cuantizacion IQ2_M de muy baja huella para ejecucion en hardware muy limitado.
+- Especificaciones de corner case de sampling no disponibles: la model card no documenta parametros recomendados.
 
 ## Casos de uso
 
-- Agentes locales con llamada a herramientas en estaciones de trabajo: el modelo puede emitir JSON de función siguiendo la plantilla ChatML y encadenar varias herramientas gracias a los 128K de contexto, ejecutándose en llama.cpp u Ollama sin salida a la nube.
-- Asistentes conversacionales multi-turno con memoria larga: la ventana de 131.072 tokens permite mantener historial extenso de soporte o documentación interna sin truncar, a cambio de una gestión de caché KV proporcional al contexto usado.
-- Generación y revisión de código en local: apropiado para repositorios privados que no pueden enviar código a servicios externos, con el matiz de que solo el inglés está declarado como idioma soportado.
-- Razonamiento matemático asistido: la combinación de cadena de pensamiento y el corpus GSM8K de calibración lo orientan a explicar paso a paso problemas de aritmética y álgebra escolares.
-- Investigación de técnicas de decodificación especulativa y *diffusion*: útil para ingenieros que quieran probar estas variantes de inferencia sobre un GGUF cuantizado antes de comprometerse con pesos completos.
-- Despliegue en entornos de escritorio con LM Studio, Jan u Open WebUI: la edición i1-GGUF está empaquetada expresamente para estas interfaces y no requiere compilar llama.cpp desde cero.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye `imatrix.dat` para que se pueda reproducir la calibración y estudiar el efecto de IQ2_M frente a IQ4_XS e IQ4_NL.
+- Asistentes conversacionales en local con historiales extensos: los 131.072 tokens de contexto permiten mantener conversaciones o sesiones de lectura de documentos largos sin truncar, y la cuantizacion IQ4_XS mantiene el uso de VRAM dentro de un rango razonable.
+- Integracion en aplicaciones de escritorio con Ollama o LM Studio: al existir ficheros GGUF listos para `ollama run` y para carga directa en LM Studio, se puede distribuir un asistente privado sin dependencias de nube.
+- Automatizacion con function calling: la plantilla ChatML con bloque `<tools>` y `<tool_call>` permite conectar el modelo a APIs internas (calendario, busqueda, bases de datos) y encadenar llamadas de herramientas.
+- Procesamiento de contexto largo en pipeline de documentos: resumir o extraer datos de documentos que superan el contexto habitual de 8K-32K tokens, aprovechando los 128K.
+- Prototipado de agentes multi-paso en hardware de consumo: con IQ2_M se puede iterar rapidamente en flujos de agentes con herramientas sin depender de un clúster GPU.
+- Evaluacion comparativa de cuantizaciones: el repositorio separa la edicion iMatrix de la edicion estandar de K-quants, lo que permite comparar IQ4_NL frente a Q4_K_M en tareas de codigo y matematicas dentro del mismo modelo.
+- Pruebas de razonamiento en local: la calibracion incluye GSM8K, de modo que la cuantizacion esta ajustada para tareas de cadena de pensamiento y evaluaciones matematicas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 8,84B de parámetros y cuantización IQ4_XS / IQ4_NL, se esperan del orden de 5-6 GB de pesos, más caché KV. El contexto de 128K completo es inviable en GPU de consumo: la KV caché de un transformador de este tamaño a 128K ocupa decenas de GB, por lo que en la práctica habrá que limitarse a unos miles de tokens de contexto.
-- Con IQ2_M el tamaño de los pesos baja de forma notable (aproximadamente 3 GB), pero la degradación de calidad será mayor y conviene medirla antes de usar en producción.
-- GPU de consumo: cabe en tarjetas con 8 GB o más de VRAM (RTX 3060 Ti, 3070, 4060 Ti 16 GB, 4070, 4080, 4090) usando IQ4_NL o IQ4_XS con contextos moderados. En 4090 y 4080 se puede aprovechar el modelo casi por completo en una sola GPU.
-- GPU profesional: A100/H100 permiten el modelo completo con márgenes holgados y admiten el contexto de 128K solo si se distribuye la KV caché; conviene combinarlo con ya sea FP8 o vLLM con paginación para exprimir contexto largo.
-- CPU: al ser GGUF, se puede ejecutar en CPU con suficiente RAM (8-16 GB para cuantizaciones de 4 y 2 bits), a costa de una velocidad mucho menor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y, fuera de GGUF, el modelo base en Hugging Face. vLLM y TGI no son el camino natural para un GGUF; para ellos se usaría el modelo original en safetensors.
-- Latencia y throughput: no disponible en la información proporcionada.
+- VRAM estimada: no se detalla el tamano de cada fichero GGUF, pero el repositorio completo ocupa 14,0 GB; con cuantizaciones IQ4_NL e IQ4_XS de 8-9,5B de parametros, la inferencia se situa aproximadamente en el rango de 5-6 GB de memoria para pesos, y en torno a 2,5-3,5 GB con IQ2_M (estimacion orientativa, no confirmada por la model card).
+- GPU recomendadas: no aparecen datos especificos en la documentacion; por tamano de cuantizacion, una RTX 4090 o una GPU de 12-24 GB permitiria ejecutar IQ4_* con margen de cache KV, mientras que IQ2_M podria caber en GPUs de 4-8 GB.
+- Consumer GPU: si, con IQ2_M e IQ4_XS la mayoria de GPUs consumer modernas de 8 GB o mas pueden cargar el modelo; el contexto de 128K exige mucha mas memoria para la cache KV, por lo que en consumer GPU conviene reducir la longitud efectiva de contexto.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y cualquier runtime compatible con GGUF.
+- Latencia y throughput: no disponibles; dependen del runtime, del backend y de la cuantizacion seleccionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad |
-|---|---|---|---|---|
-| ZAYA1.5-8B-Diffusion (esta edición i1-GGUF) | 8,84B (9,51B según tarjeta) | 128K | Apache-2.0 | GGUF, IQ2_M a IQ4_NL, imatrix |
-| ZAYA1.5-8B-Diffusion (original, Zyphra) | 8,84B | 128K | Apache-2.0 | safetensors en Hugging Face |
-| ZAYA1.5-8B-Diffusion (static K-quants) | 8,84B | 128K | Apache-2.0 | GGUF Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
-| Otras familias 8B Apache-2.0 (p. ej. Qwen2.5-7B, Llama 3.1 8B) | 7-8B | 32K-128K | Apache-2.0 / Llama Community | safetensors, GGUF, vLLM |
-
-No se dispone de métricas comparativas de calidad publicadas para esta edición, por lo que la comparativa se limita a parámetros, contexto, licencia y canales de distribución. Frente a las alternativas clásicas de 7-8B, ZAYA1.5-8B-Diffusion declara 128K de contexto y una arquitectura con etiquetas de *diffusion*/*MoE* que la distinguen; a favor tiene Apache-2.0 y la disponibilidad simultánea en safetensors y GGUF.
+| Modelo | Parametros | Contexto | Benchmark | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ZAYA1.5-8B-Diffusion-i1-GGUF (este) | 8,84B (9,51B segun card) | 131.072 | no disponible | Apache 2.0 | GGUF en HF, Ollama/LM Studio/llama.cpp |
+| Zyphra/ZAYA1.5-8B-Diffusion (base) | 9,51B | 131.072 | no disponible | Apache 2.0 | pesos originales en HF |
+| ggufvault/ZAYA1.5-8B-Diffusion-GGUF (K-quants) | 9,51B | 131.072 | no disponible | Apache 2.0 | GGUF Q4_K_M a Q8_0 |
+| Alternativas de otros modelos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idioma: solo inglés declarado en las etiquetas del repositorio, tanto del modelo base como de esta edición. No hay evidencia de rendimiento sólido en español ni en otros idiomas.
-- Riesgo de alucinación: como cualquier modelo de 8B sin *grounding* explícito, puede inventar hechos, citas o llamadas a funciones.
-- Calibración corta: solo ~20.480 tokens de calibración para 8,84B de parámetros. Las cuantizaciones IQ2_M (2 bits) degradan notablemente y deben validarse en la tarea concreta antes de producción.
-- Contexto efectivo: aunque la ventana nominal es de 131.072 tokens, la memoria KV lo hace inviable en GPU de consumo; habrá que limitar la longitud real de trabajo o recurrir a atención eficiente/FP8.
-- Información incompleta: la model card no detalla número de capas, dimensiones internas, número de expertos ni si hay RLHF/DPO, ni el pipeline de entrenamiento.
-- Arquitectura poco convencional: la asociación a *diffusion* y *speculative decoding* sugiere un modo de generación divergente del estándar; algunos runtimes pueden no soportarla por completo, por lo que conviene validar la salida en cada framework.
-- Licencia: Apache-2.0 permite uso comercial sin restricciones de atribución agresivas; aun así, revisar la licencia del modelo base por si hubiera términos adicionales condicionales.
-- Los pesos GGUF subidos por terceros no están verificados por Zyphra. La calidad de la cuantización depende del corpus de calibración y del proceso del autor; conviene reproducir `imatrix.dat` si se quiere rigor.
+- Idioma: el modelo declara exclusivamente ingles; no hay garantia de calidad en castellano ni en otros idiomas, y las cuantizaciones de 2 y 4 bits suelen degradar primero la calidad en idiomas no dominantes.
+- Alucinacion: no hay publicados estudios de fiabilidad ni benchmarks que cuantifiquen la tasa de alucinacion; en un modelo de 8B cabe esperar riesgo apreciable en tareas factuales y debe validarse en produccion.
+- Cuantizacion agresiva: IQ2_M introduce perdida notable de calidad frente a IQ4_XS o a las K-quants; para tareas de codigo o tool calling se recomienda IQ4_NL o IQ4_XS.
+- Cifras contradictorias: los metadatos del Hub indican 8.840.069.624 parametros mientras la card indica 9,51B; conviene verificar antes de dimensionar hardware.
+- Arquitectura no documentada en detalle: no hay informacion sobre numero de expertos ni sobre parametros activos; los tags `mixture-of-experts` y `diffusion` no se aclaran en la documentacion.
+- Memoria de contexto: aunque el contexto soportado es de 131.072 tokens, la cache KV correspondiente puede exceder la VRAM de GPUs consumer, por lo que en la practica habra que reducir el contexto o usar cuantizacion de cache.
+- Licencia Apache 2.0: permite uso comercial sin obligaciones de atribucion fuerte, pero al ser una cuantizacion de terceros conviene revisar la documentacion del modelo base por si el autor original anade terminos adicionales.
+- Repositorio de terceros: la cuantizacion la publica ggufvault, no Zyphra; no cuenta con validacion oficial del autor del modelo.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-i1-GGUF
+- Modelo cuantizado: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-i1-GGUF
+- Fichero de calibracion: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-i1-GGUF/resolve/main/imatrix.dat
 - Modelo base: https://huggingface.co/Zyphra/ZAYA1.5-8B-Diffusion
-- Repositorio hermano con K-quants estáticos: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-GGUF
-- Archivo `imatrix.dat` de calibración: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-i1-GGUF/resolve/main/imatrix.dat
+- Edicion con K-quants: https://huggingface.co/ggufvault/ZAYA1.5-8B-Diffusion-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Corpus de calibración OpenHermes-2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
-- Corpus de calibración GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Corpus de calibración Python Code Instructions 18k Alpaca: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Corpus de calibracion bartowski: https://huggingface.co/datasets/bartowski/calibration_datav5 (referenciado en la card como `Bartowski calibration_datav5.txt`)
+- Dataset OpenHermes 2.5: https://huggingface.co/datasets/teknium/OpenHermes-2.5
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Dataset Python code instructions: https://huggingface.co/datasets/iamtarun/python_code_instructions_18k_alpaca

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "sdivyanshu90/leak-hound-model",
+  "slug": "sdivyanshu90-leak-hound-model",
+  "author": "sdivyanshu90",
+  "url": "https://huggingface.co/sdivyanshu90/leak-hound-model",
+  "created_at": "2026-12-28T06:29:17.000Z",
+  "updated_at": "2026-12-28T07:15:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "evaluation-contamination",
+    "memorization-detection",
+    "lora",
+    "perturbation-invariance",
+    "qwen3",
+    "text-classification",
+    "en",
+    "dataset:sdivyanshu90/leak-hound-data",
+    "base_model:Qwen/Qwen3-4B-Base",
+    "base_model:adapter:Qwen/Qwen3-4B-Base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1718175024,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

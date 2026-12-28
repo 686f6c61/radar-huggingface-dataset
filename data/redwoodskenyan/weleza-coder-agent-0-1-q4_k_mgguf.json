@@ -5,20 +5,29 @@
   "author": "Redwoodskenyan",
   "url": "https://huggingface.co/Redwoodskenyan/Weleza-Coder-Agent-0.1-Q4_K_Mgguf",
   "created_at": "2026-11-11T16:26:33.000Z",
-  "updated_at": "2026-11-11T17:01:33.000Z",
+  "updated_at": "2026-12-23T10:32:58.000Z",
   "license": null,
   "license_family": "unknown",
-  "pipeline_tag": null,
-  "library": null,
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
   "languages": [],
   "tags": [
     "gguf",
+    "code",
+    "coding-agent",
+    "quantized",
+    "evalplus",
+    "humaneval",
+    "mbpp",
+    "text-generation",
+    "en",
+    "model-index",
     "endpoints_compatible",
     "region:us",
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 32,
+  "downloads_30d": 74,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
@@ -37,6 +46,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval",
+      "metric": "HumanEval (pass@1)",
+      "value": 76.2
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval",
+      "metric": "HumanEval+ (pass@1)",
+      "value": 71.3
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "MBPP+",
+      "metric": "MBPP (pass@1)",
+      "value": 0
+    },
+    {
+      "task": "Code Generation",
+      "dataset": "MBPP+",
+      "metric": "MBPP+ (pass@1)",
+      "value": 0
+    }
+  ],
   "sources": []
 }

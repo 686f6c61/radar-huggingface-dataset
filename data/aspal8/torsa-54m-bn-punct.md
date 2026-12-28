@@ -2,101 +2,104 @@
 
 ## Resumen
 
-torsa-54m-bn-punct es un modelo de generacion de texto en bengali especializado en restaurar puntuacion y formato sobre transcripciones crudas de reconocimiento automatico del habla (ASR). Lo desarrolla ASPal8 como ajuste fino del modelo base ASPal8/torsa-54m-base, un Qwen3 entrenado desde cero con 54,54 millones de parametros dentro de la serie Nadi. Su tarea concreta es anadir los signos `।`, `,`, `?`, `!`, `:`, `;`, `-`, `—` y `"` a salidas sin puntuar procedentes de sistemas como Whisper, IndicConformer o Google STT.
+torsa-54m-bn-punct es un modelo de lenguaje de 54,54 millones de parámetros desarrollado por ASPal8, diseñado específicamente para restaurar puntuación y formato en transcripciones de ASR (reconocimiento automático del habla) en bengalí. El modelo añade signos como el dari (`।`), coma, signos de interrogación y exclamación, dos puntos, punto y coma, guiones y comillas a texto sin puntuar procedente de sistemas como Whisper, IndicConformer o Google STT.
 
-El modelo resuelve un problema muy especifico de los pipelines de ASR en bengali: las transcripciones brutas carecen de delimitadores de frase y clausula, lo que degrada la legibilidad y complica tareas posteriores como la segmentacion, el subtitulado o el analisis sintactico. Al tratarse de un modelo de 54 millones de parametros, puede ejecutarse en CPU o incluso en navegador mediante su exportacion ONNX cuantizada en QUInt8, lo que lo hace adecuado para post-procesado de bajo coste y baja latencia en entornos de produccion.
+Se trata de un ajuste fino del modelo base ASPal8/torsa-54m-base, un Qwen3 entrenado desde cero para bengalí dentro de la serie Nadi. El ajuste se realizó sobre aproximadamente 90.000 pares autosupervisados de tipo `(raw_asr, punctuated)` con enmascaramiento de pérdida `-100` en la parte de respuesta, lo que enseña al modelo a generar únicamente la versión puntuada.
 
-Su relevancia actual radica en la combinacion de tamano reducido, licencia Apache 2.0 y un artefacto ONNX listo para Transformers.js. El modelo incorpora ademas una guarda de preservacion de palabras (Word-Preserving Guard) documentada por el autor que eleva la tasa de preservacion de palabras (WPR) hasta el 99,99 % y el exact word match hasta el 99,5 %.
+Su relevancia radica en que resuelve un problema concreto de postprocesado de ASR en un idioma con recursos limitados, con un tamaño lo suficientemente pequeño para ejecutarse en CPU o en el navegador mediante una exportación ONNX cuantizada en QUInt8 dinámico incluida en el repositorio.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen3 (modelo base ASPal8/torsa-54m-base, serie Nadi) |
-| Parametros totales | 54.540.288 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | QUInt8 dinamica (exportacion ONNX); bfloat16 en PyTorch |
-| Idiomas soportados | bengali (bn) |
+| Arquitectura | Qwen3 (transformer decoder-only), según el tag `qwen3` y el modelo base |
+| Parámetros totales | 54.540.288 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | QUInt8 dinámico (ONNX); pesos en bfloat16 para PyTorch |
+| Idiomas soportados | Bengalí (bn) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (model_quantized.onnx), tokenizador SentencePiece (spm.model) y tokenizer.json |
+| Formato de pesos | safetensors y ONNX (`onnx/model_quantized.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen3 con 54,54 millones de parametros, derivado del modelo base ASPal8/torsa-54m-base entrenado desde cero para bengali. El ajuste fino se realizo sobre aproximadamente 90.000 pares autosupervisados de tipo (raw_asr, punctuated) en bengali, con mascara de perdida `-100` aplicada solo a la respuesta (answer-only loss masking), de modo que el modelo aprende a generar unicamente la version puntuada sin penalizar la reproduccion del texto de entrada. Los datos de preentrenamiento del modelo base proceden de corpus bengalies como Wikimedia Wikipedia, Wikimedia Wikisource y HuggingFaceFW/fineweb-2.
+El modelo es un ajuste fino de ASPal8/torsa-54m-base, un Qwen3 de 54,54 millones de parámetros entrenado desde cero para bengalí. La arquitectura es la de un transformer decoder-only propio de la familia Qwen3, con tokenizador SentencePiece (`spm.model`) y una plantilla de conversación basada en etiquetas tipo ChatML (`<|im_start|>user`, `<|im_start|>assistant`).
 
-El modelo utiliza un formato de chat con etiquetas de tipo im_start e im_end y una instruccion en bengali ("বিরামচিহ্ন বসাও", es decir, colocar los signos de puntuacion). La generacion se realiza de forma determinista (do_sample=False) con un limite de tokens nuevos proporcional a la longitud de la entrada. El autor documenta ademas una guarda de preservacion de palabras y un fragmentador por ventanas deslizantes para transcripciones largas de mas de 120 palabras, orientados a garantizar la preservacion literal de las palabras del ASR original.
+El entrenamiento de ajuste se realizó sobre aproximadamente 90.000 pares autosupervisados de transcripción cruda de ASR y su versión puntuada, construidos a partir de corpus limpios en bengalí: Wikimedia Wikipedia, Wikimedia Wikisource y FineWeb-2. Se aplicó enmascaramiento de pérdida `-100` sobre la entrada para que el modelo aprenda únicamente a predecir la salida puntuada. El autor menciona además un componente opcional de "Word-Preserving Guard" combinado con un chunker de ventana deslizante para transcripciones largas (más de 120 palabras), que garantiza la preservación literal de las palabras del ASR original.
 
 ## Capacidades
 
-- Restauracion de puntuacion en bengali: inserta los signos `।`, `,`, `?`, `!`, `:`, `;`, `-`, `—` y `"` sobre texto sin puntuar.
-- Formateo de transcripciones ASR: convierte salidas brutas de Whisper, IndicConformer o Google STT en texto legible y estructurado.
-- Generacion de texto autoregresiva con formato de chat (etiquetas im_start / im_end).
-- Post-procesado de ASR en pipelines de voz a texto.
-- Ejecucion en CPU y en navegador mediante la exportacion ONNX QUInt8 y Transformers.js.
-- Capacidad de procesar transcripciones largas mediante fragmentacion por ventanas deslizantes (hasta mas de 120 palabras con la guarda de preservacion de palabras).
+- Restauración de puntuación en bengalí: dari (`।`), coma, signo de interrogación, signo de exclamación, dos puntos, punto y coma, guion, raya y comillas.
+- Postprocesado de salida de sistemas ASR como Whisper, IndicConformer o Google STT.
+- Generación de texto condicionada a una instrucción en bengalí ("বিরামচিহ্ন বসাও:").
+- Modo de evaluación con protección de palabras (Word-Preserving Guard) para mantener el texto original intacto.
+- Despliegue en CPU o en navegador mediante ONNX cuantizado y Transformers.js.
+- Compatibilidad con text-generation-inference y endpoints compatibles.
+- Soporte exclusivo de bengalí; no se documentan capacidades multilingües, de código, matemáticas, visión ni tool calling.
 
 ## Casos de uso
 
-- Post-procesado de transcripciones de Whisper: tras obtener la salida cruda del ASR en bengali, se pasa por torsa-54m-bn-punct para anadir puntuacion y signos de interrogacion, mejorando la legibilidad sin alterar las palabras originales gracias a la guarda de preservacion.
-- Subtitulado y transcripcion de video: la segmentacion en frases y clausulas que aporta la puntuacion restaurada permite dividir subtitulos en unidades coherentes para plataformas de video o television.
-- Atencion al cliente en bengali: transcripciones de llamadas o chats de voz pueden procesarse para obtener texto puntuado que alimente sistemas de analisis de sentimiento o busqueda.
-- Generacion de actas y notas de reunion: la puntuacion restaurada facilita la lectura y el resumen posterior de transcripciones largas mediante un fragmentador por ventanas.
-- Procesado en el navegador o en el edge: la exportacion ONNX QUInt8 permite ejecutar la restauracion de puntuacion en clientes web con Transformers.js, sin servidor GPU.
-- Limpieza de corpus para entrenamiento: transcripciones o textos ASR sin puntuar pueden normalizarse para construir datasets de calidad en bengali.
-- Accesibilidad: mejora la salida de lectores de pantalla y sistemas de texto a voz a partir de transcripciones de audio en bengali.
+- Postprocesado de subtítulos generados por ASR: el modelo recibe la salida cruda de Whisper o IndicConformer y devuelve la misma secuencia con puntuación bengalí, mejorando la legibilidad de subtítulos en vídeo o audio.
+- Transcripción de reuniones y entrevistas en bengalí: se aplica tras el ASR para segmentar frases con dari y comas, facilitando la lectura y el análisis posterior del texto.
+- Normalización de contenidos para publicación: textos dictados o transcritos que van a publicarse en web o blogs se pasan por el modelo para añadir puntuación y formato antes de la revisión editorial.
+- Integración en pipelines de accesibilidad: generación de transcripciones puntuadas para herramientas de lectura de pantalla o subtitulado en directo en bengalí.
+- Procesado en el navegador: gracias a la exportación ONNX QUInt8 y a Transformers.js, se puede ejecutar la restauración de puntuación en cliente sin enviar audio o texto a servidores.
+- Preparación de corpus para entrenamiento: conversión de transcripciones ASR sin puntuar en texto puntuado para construir datasets de entrenamiento de modelos de lenguaje en bengalí.
+- Limpieza previa a análisis lingüístico: separación de frases y cláusulas mediante puntuación para tareas de segmentación, resumen o traducción posteriores.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas de evaluacion del modelo en dos modos: generacion bruta y generacion con la guarda de preservacion de palabras (Word-Preserving Guard).
+El autor publica métricas de evaluación propias sobre el conjunto de validación:
 
-| Modo | Core-4 Macro-F1 (`।,? !`) | Full-9 Macro-F1 | WPR (%) | Exact Word Match (%) | Velocidad |
-|---|---:|---:|---:|---:|---:|
-| Raw Generation | 0.5292 | 0.4147 | 99,16 % | 90,0 % | 41,1 words/s |
-| + Word-Preserving Guard | 0.5313 | 0.4156 | 99,99 % | 99,5 % | 41,1 words/s |
+| Modo | Core-4 Macro-F1 (`। , ? !`) | Full-9 Macro-F1 | WPR (%) | Exact Word Match (%) | Velocidad |
+|---|---|---|---|---|---|
+| Generación cruda | 0,5772 | 0,4441 | 98,85 % | 84,5 % | 40,3 palabras/s |
+| Con Word-Preserving Guard | 0,5815 | 0,4494 | 99,99 % | 99,5 % | 40,3 palabras/s |
 
-Desglose de F1 por signo en modo con guarda:
+F1 por signo en modo con protección de palabras:
 
-| Signo | Tier | Precision | Recall | F1 |
-|---|---:|---:|---:|---:|
-| `।` | Core-4 | 0.8011 | 0.8358 | 0.8181 |
-| `,` | Core-4 | 0.6344 | 0.5130 | 0.5673 |
-| `?` | Core-4 | 0.7500 | 0.5581 | 0.6400 |
-| `!` | Core-4 | 0.2857 | 0.0606 | 0.1000 |
-| `:` | Rich-5 | 0.8235 | 0.8235 | 0.8235 |
-| `;` | Rich-5 | 0.0000 | 0.0000 | 0.0000 |
-| `-` | Rich-5 | 0.7396 | 0.5772 | 0.6484 |
-| `—` | Rich-5 | 0.3333 | 0.0909 | 0.1429 |
-| `"` | Rich-5 | 0.0000 | 0.0000 | 0.0000 |
+| Signo | Nivel | Precisión | Recuerdo | F1 |
+|---|---|---|---|---|
+| `।` | Core-4 | 0,7836 | 0,8537 | 0,8171 |
+| `,` | Core-4 | 0,6334 | 0,5710 | 0,6006 |
+| `?` | Core-4 | 0,6364 | 0,6512 | 0,6437 |
+| `!` | Core-4 | 0,2571 | 0,2727 | 0,2647 |
+| `:` | Rich-5 | 0,8235 | 0,8235 | 0,8235 |
+| `;` | Rich-5 | 0,0000 | 0,0000 | 0,0000 |
+| `-` | Rich-5 | 0,6122 | 0,7317 | 0,6667 |
+| `—` | Rich-5 | 0,1667 | 0,1818 | 0,1739 |
+| `"` | Rich-5 | 0,0333 | 0,1429 | 0,0541 |
 
-No se han publicado resultados de benchmarks comparativos frente a otros modelos en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al tratarse de un modelo de 54,54 millones de parametros, la inferencia en bfloat16 ocupa del orden de 110 MB de pesos, mas el overhead de activaciones y contexto.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo no requiere GPUs de datacenter como A100 o H100.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer, e incluso en CPU. La exportacion ONNX QUInt8 reduce aun mas el consumo para despliegues en edge.
-- Opciones de despliegue: transformers (PyTorch), ONNX Runtime, Transformers.js en navegador, y text-generation-inference segun los tags del repositorio. vLLM, llama.cpp u Ollama no estan documentados para este modelo.
-- Latencia y throughput: el autor reporta 41,1 words/s en la evaluacion publicada.
+- VRAM estimada para inferencia: el modelo tiene 54,54 millones de parámetros; en bfloat16 ocupa aproximadamente 110 MB de pesos, y en ONNX QUInt8 en torno a 55 MB. La memoria total dependerá del contexto y del runtime.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; no requiere A100 ni H100. Funciona en GPUs consumer como GTX 1650, RTX 3060 o superiores, y también en CPU.
+- Cabe en cualquier GPU consumer y en dispositivos de borde; el autor ofrece una exportación ONNX específica para CPU o navegador.
+- Opciones de despliegue: transformers (PyTorch + SentencePiece), ONNX Runtime, Transformers.js, text-generation-inference y endpoints compatibles.
+- Latencia y throughput: el autor reporta 40,3 palabras por segundo en el modo de evaluación; no se especifica el hardware empleado para esa medición.
 
 ## Comparativa con modelos similares
 
-No se han identificado en la informacion disponible modelos comparables de restauracion de puntuacion en bengali del mismo tamano o categoria.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ASPal8/torsa-54m-bn-punct | 54,54 M | No disponible | Apache 2.0 | Hugging Face, ONNX incluido |
+| ASPal8/torsa-54m-base | 54,54 M | No disponible | No disponible | Hugging Face |
+| Modelos de restauración de puntuación multilingües (p. ej. familia xlm-roberta punctuation) | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| torsa-54m-bn-punct | 54,54 M | no disponible | Core-4 Macro-F1 0.5313; WPR 99,99 % | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos comparativos de otros modelos de restauración de puntuación específicos para bengalí en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado sobre corpus bengalies limpios y autosupervisados; las transcripciones con disfluencias marcadas (por ejemplo, muletillas) o con code-mixing banglish ruidoso pueden requerir una limpieza previa.
-- El rendimiento en signos de puntuacion poco frecuentes es bajo o nulo: F1 de 0.0000 en `;` y `"`, 0.1000 en `!` y 0.1429 en `—`. La puntuacion de mayor calidad se concentra en `।`, `:`, `-`, `?` y `,`.
-- Para transcripciones de mas de 120 palabras conviene usar el fragmentador por ventanas deslizantes junto con la guarda de preservacion de palabras incluida en scripts/infer_punct.py para garantizar el 100 % de preservacion literal de las palabras del ASR.
-- El modelo solo soporta bengali (bn), por lo que no debe usarse con otros idiomas.
-- Aunque la compuerta de preservacion de palabras reduce el riesgo de alterar el texto original, se recomienda verificar la salida en produccion para evitar alucinaciones o cambios de palabras en entradas fuera de dominio.
-- La licencia Apache 2.0 permite uso comercial, pero se debe revisar tambien la licencia del modelo base (ASPal8/torsa-54m-base) y verificar su compatibilidad.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en produccion.
+- Entrenado sobre corpus limpios de bengalí (Wikipedia, Wikisource, FineWeb-2); las transcripciones con disfluencias marcadas (`উম`, `আহ`) o con código mezclado banglish pueden requerir una limpieza previa.
+- Riesgo de alucinación y de alteración de palabras en generación libre: sin la protección de palabras, el WPR baja al 98,85 % y el Exact Word Match al 84,5 %.
+- Para transcripciones de más de 120 palabras el autor recomienda usar el chunker de ventana deslizante y el Word-Preserving Guard del script `scripts/infer_punct.py` para garantizar la preservación literal del texto del ASR.
+- Rendimiento muy bajo en varios signos: F1 de 0,0000 en punto y coma, 0,0541 en comillas, 0,1739 en raya y 0,2647 en exclamación; el modelo es fiable sobre todo en dari, dos puntos, coma, interrogación y guion.
+- Solo soporta bengalí; no se documentan capacidades multilingües ni otros idiomas.
+- Licencia Apache 2.0: permite uso comercial con las condiciones habituales de atribución y aviso de licencia.
+- Modelo pequeño (54,54 M), por lo que su capacidad de razonamiento y de generalización fuera del dominio de puntuación es limitada.
+- No se documenta la longitud máxima de contexto soportada.
 
 ## Enlaces
 

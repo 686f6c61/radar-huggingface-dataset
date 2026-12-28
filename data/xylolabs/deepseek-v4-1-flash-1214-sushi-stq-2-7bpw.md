@@ -2,95 +2,111 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw es un empaquetado cuantizado del modelo multimodal DeepSeek-V4.1-Flash-1214 (deepseek-ai), publicado por Xylolabs el 15 de diciembre de 2026. Utiliza el formato propietario Sushi STQ con cuantización trellis a 2,7 bits por peso (por debajo de 4,5 bpw), pensado específicamente para Macs Apple Silicon de 256 GB de memoria unificada, donde el pack queda residente en RAM con 183,1 GiB y los pesos FP8 de Engram se transmiten en streaming desde el SSD.
+DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw es un empaquetado cuantizado del modelo multimodal deepseek-ai/DeepSeek-V4.1-Flash-1214, publicado por Xylolabs el 15 de diciembre de 2026. Se trata de una cuantización de tipo STQ (Sushi Trellis Quantization) a una tasa media de 2,7 bits por peso (bpw), pensada específicamente para ejecutarse con la herramienta sushi en Apple Silicon.
 
-El modelo base es un modelo de imagen-texto-a-texto conversacional de última generación de DeepSeek, con visión en BF16 y un mecanismo DSpark de 3 etapas. El pack ocupa 399,68 GB en total (196,6 GB en el repositorio, más dos shards Engram de 203,07 GB que se descargan del upstream). La relevancia práctica es que permite ejecutar localmente un modelo de esta escala en hardware de consumo de gama alta (Apple Silicon) con una degradación medida frente al FP8/MXFP4 de referencia.
+El modelo base es un modelo de DeepSeek del linaje V4.1-Flash, con pipeline image-text-to-text, es decir, capaz de procesar entradas de texto e imagen y generar texto. Su objetivo es permitir desplegar un modelo de gran tamaño en hardware de memoria unificada (Mac de 256 GB), reduciendo el peso total a 399,68 GB e incluyendo un componente Engram que debe residir en SSD.
 
-Su interés para desarrolladores e investigadores radica en la combinación de licencia MIT, disponibilidad de múltiples formatos (GGUF, NVFP4, MLX-4bit, MLX-3bit, Basalt) y métricas publicadas de fidelidad KL frente al modelo original.
+La relevancia de este empaquetado está en su equilibrio entre compresión y fidelidad: el autor reporta una divergencia KL media de 0,0748 y una tasa de coincidencia Top-1 del 90,3 % frente a la referencia FP8/MXFP4, mejorando ligeramente los 0,0792 de otro paquete público de la misma tasa. La licencia es MIT.
 
 ## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con cuantización trellis; incluye 3-stage DSpark y visión BF16; pesos Engram en FP8 con streaming |
-| Parametros totales | No disponible (recuento sin verificar; no se debe inferir del tamaño del repo) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | STQ 2,7 bits por peso (trellis); el ecosistema ofrece además GGUF, NVFP4, MLX-4bit, MLX-3bit, Sushi-STQ-1.75bpw y Basalt |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (modelo base DeepSeek-V4.1-Flash-1214; cuantización STQ/Trellis) |
+| Parametros totales | no disponible (recuento sin verificar; no inferir tamaño de pesos a partir de él) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | STQ (Sushi Trellis Quantization) a 2,7 bpw; referencia del autor: FP8/MXFP4 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato trellis/Sushi); pack de 399,68 GB incluyendo 203,07 GB de shards Engram del upstream |
+| Formato de pesos | safetensors (librería `trellis`); repositorio de 196,6 GB más los shards Engram descargados aparte (203,07 GB) |
+
+Datos adicionales del paquete: pipeline `image-text-to-text`, total del paquete 399,68 GB, RAM estimada 183,1 GiB, descargas 15.609, creado el 2026-12-15 y actualizado el 2026-12-28.
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash-1214 es una revisión sobre DeepSeek-V4.1-Flash y DeepSeek-V4.1-Flash-1017. La información disponible indica una arquitectura transformer multimodal, con visión en precisión BF16 y un componente "Engram" almacenado en FP8 que este empaquetado mantiene en streaming desde SSD en lugar de residente en memoria. No se detalla el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO en la información proporcionada.
+La arquitectura del modelo base no está documentada en la información disponible. El empaquetado de Xylolabs aplica una cuantización Trellis (STQ) a 2,7 bits por peso, ejecutable con la herramienta sushi. Incluye dos shards adicionales denominados Engram (model-00047 y model-00048 de 00048 del modelo base, con checksums SHA-256 publicados), que el autor indica deben mantenerse en SSD.
 
-La innovación técnica específica de este pack es la cuantización trellis STQ a 2,7 bpw (nota indicando "Below 4.5 bits per weight"), que reduce drásticamente el peso en disco y memoria a costa de una ligera pérdida de fidelidad. El despliegue se realiza mediante la herramienta Sushi sobre Apple Silicon, con la opción de empaquetar 3-stage DSpark y mantener el encoder de visión en BF16.
+No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni métodos de alineación (RLHF, DPO) del modelo base. Tampoco se detallan innovaciones técnicas de atención ni decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Comprensión de imágenes (pipeline image-text-to-text) con encoder de visión BF16.
-- Razonamiento y procesos de múltiples pasos (heredados del modelo base DeepSeek-V4.1-Flash-1214).
-- Soporte de contexto conversacional (longitud no disponible).
-- Ejecución local en Apple Silicon de 256 GB de RAM con pesos parcialmente en streaming desde SSD.
-- Compatibilidad con la librería trellis y el runner Sushi.
-- Idiomas admitidos: no disponible.
+- Generación de texto a partir de entradas de texto e imagen (pipeline image-text-to-text).
+- Conversación multirrondo (etiqueta `conversational` en el repositorio).
+- Capacidades multimodales de entrada: el pipeline declarado admite imágenes junto con texto; el alcance exacto no está detallado.
+- Capacidades de razonamiento, código, matemáticas o tool calling: no disponibles en la información proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponibles.
+- Soporte multilingüe: no disponible.
+- Modo de razonamiento especial (p. ej., etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac Studio de 256 GB: el pack está diseñado para quedar residente con 183,1 GiB y streaming de pesos Engram FP8, permitiendo ejecutar un modelo multimodal de gran escala sin GPU dedicada.
-- Automatización de escritorio asistida por visión: dado el pipeline image-text-to-text con encoder BF16, se puede integrar en asistentes que describen pantallas, capturas o gráficos en flujos locales.
-- Investigación sobre cuantización extrema: el pack sirve como caso de estudio reproducible de cuantización trellis a 2,7 bpw con métricas KL publicadas frente al FP8/MXFP4 de referencia.
-- Evaluación de despliegues sin conectividad: al ejecutarse localmente con licencia MIT, encaja en entornos con requisitos de privacidad o air-gap.
-- Comparación de formatos: al disponer de GGUF, NVFP4, MLX y Basalt, permite benchmarkear en el mismo host la trade-off tamaño/fidelidad.
-- Servido mediante el runner Sushi: el comando `sushi serve --model "$PWD"` expone el modelo como servicio local para agentes de código o scripts.
+- Prototipado multimodal en un Mac de 256 GB: permite ejecutar un modelo image-text-to-text de gran tamaño en memoria unificada, usando sushi para servir el paquete STQ-2.7bpw y dejando los shards Engram en SSD.
+- Evaluación de cuantizaciones en investigación: comparar la fidelidad del paquete STQ-2.7bpw con la referencia FP8/MXFP4 usando las métricas de divergencia KL y coincidencia Top-1 publicadas (WikiText-2, chat y texto held-out).
+- Reproducción de resultados: el autor publica checksums SHA-256 de los shards Engram y un run guide de Model Zoo para reproducir la ejecución paso a paso.
+- Desarrollo de pipelines de cuantización: servir como caso de estudio para implementar cuantización Trellis/STQ con la librería trellis y la herramienta sushi.
+- Análisis de conversaciones largas: el pipeline `conversational` indica soporte de diálogo; útil para experimentos de chat siempre que se conozca la ventana de contexto efectiva (no documentada).
+- Integración en flujos de desarrollo asistido por agentes: la model card propone un prompt para que un agente de código descargue y ejecute el paquete en sushi, lo que facilita la automatización de entornos de prueba.
 
 ## Benchmarks y rendimiento
 
-Medido en 2 GPU NVIDIA H200 contra la referencia upstream FP8/MXFP4, con 8.176 tokens predichos por split y 40 prompts greedy.
+El autor publica métricas de fidelidad de cuantización frente a la referencia FP8/MXFP4:
 
-| Pack | Tamaño | Resident | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 | Answer check |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs STQ-2.7bpw | 399,68 GB | 183,1 GiB | 0,095238 | 90,80 % | 0,053625 | 90,94 % | 0,075499 | 89,15 % | 40/40 |
+| Quant | Total (GB) | RAM (GiB) | WikiText-2 KL | Wiki Top-1 | Chat KL | Chat Top-1 | Held-out KL | Held-out Top-1 | Mean KL | Mean Top-1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Xylolabs STQ-2.7bpw | 399,68 | 183,1 | 0,0952 | 90,8 % | 0,0536 | 90,9 % | 0,0755 | 89,2 % | 0,0748 | 90,3 % |
 
-\*Por debajo de 4,5 bits por peso. Comparaciones entre formatos y competidores en BENCHMARKS.md y accuracy-by-size.csv (enlaces abajo). No se han publicado resultados de benchmarks estándar tipo MMLU/HumanEval/GSM8K en la información disponible.
+Según la model card, la KL media de este paquete (0,0748) mejora los 0,0792 de otro paquete público de la misma tasa. Las métricas se calculan sobre WikiText-2, chat y texto held-out; KL menor es mejor y Top-1 mide la coincidencia de token elegido.
+
+No se han publicado resultados de benchmarks de capacidades (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 183,1 GiB residentes en memoria unificada para el pack completo, más streaming desde SSD de los shards Engram FP8 (203,07 GB).
-- GPU recomendadas: Apple Silicon con 256 GB de memoria unificada (Mac Studio/equipos equivalentes); los benchmarks de fidelidad se midieron en 2 × NVIDIA H200 contra el reference FP8/MXFP4, no son requisito de ejecución.
-- ¿Cabe en consumer GPU? Sí, en Apple Silicon de 256 GB; no se indica compatibilidad con GPUs NVIDIA/AMD de consumo para este pack concreto (para esas plataformas hay formatos GGUF/NVFP4).
-- Opciones de despliegue: runner Sushi (`sushi serve`), librería trellis, descarga con `hf download`; variantes GGUF, NVFP4 y MLX disponibles para otros entornos.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Memoria: RAM estimada de 183,1 GiB para ejecución; el autor recomienda un Mac de 256 GB de memoria unificada.
+- Gráfica recomendada: Apple Silicon con 256 GB de memoria unificada (no se especifica el chip concreto).
+- Shards Engram: 203,07 GB que deben mantenerse en SSD; forman parte del proceso de carga descrito por el autor.
+- Tamaño total del paquete: 399,68 GB más los shards del modelo base; el repositorio ocupa 196,6 GB.
+- GPU NVIDIA/AMD: no disponible; el paquete está orientado a Apple Silicon (`apple-silicon` en las etiquetas). El autor publica alternativas GGUF, NVFP4 y MLX para otros formatos.
+- Opciones de despliegue: `sushi serve` sobre sushi (librería `trellis`); el autor referencia variantes GGUF, NVFP4 y MLX en repositorios separados.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (upstream FP8/MXFP4) | ~399 GB (referencia) | no disponible | Referencia base; KL 0 en tablas | MIT | Hugging Face (deepseek-ai) |
-| Xylolabs STQ-2.7bpw | 399,68 GB / 183,1 GiB resident | no disponible | WikiText-2 KL 0,0952, top-1 90,80 % | MIT | HF (librería trellis) |
-| Xylolabs Sushi-STQ-1.75bpw | Menor que 2,7bpw | no disponible | Comparativa en BENCHMARKS.md | MIT | HF (librería trellis) |
-| Xylolabs GGUF / NVFP4 / MLX / Basalt | Variados | no disponible | Comparativa en BENCHMARKS.md | MIT | HF (librería trellis / estándar) |
+| Paquete | Tasa | Mean KL | Mean Top-1 | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| Xylolabs Sushi-STQ-2.7bpw | 2,7 bpw | 0,0748 | 90,3 % | MIT | público en HF |
+| Otro paquete público de la misma tasa (no identificado) | 2,7 bpw | 0,0792 | no disponible | no disponible | público en HF |
+| Xylolabs Sushi-STQ-1.75bpw | 1,75 bpw | no disponible | no disponible | MIT | público en HF |
+| Xylolabs NVFP4 / GGUF / MLX-4bit / MLX-3bit / Basalt | varía | no disponible | no disponible | MIT | público en HF |
 
-No disponible comparación con modelos de otros autores en la información proporcionada.
+No se dispone de comparativas con modelos de otros autores fuera de los datos recogidos en la model card.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 2,7 bpw introduce pérdida de fidelidad frente al FP8/MXFP4 de referencia (KL WikiText-2 0,095), lo que puede afectar a tareas sensibles a precisión numérica.
-- Los parámetros activos y totales no están verificados; no se debe inferir el tamaño de pesos ni la VRAM a partir del recuento de parámetros del repositorio.
-- El streaming de Engram desde SSD requiere una unidad de almacenamiento rápida y puede ser un cuello de botella en latencia.
-- Licencia MIT: sin restricciones de uso comercial, pero hereda las condiciones del modelo base.
-- No hay datos sobre sesgos, riesgo de alucinación ni idiomas soportados en la información disponible.
-- Compatibilidad acotada: este pack está pensado específicamente para Apple Silicon 256 GB; el uso en otras plataformas requiere los formatos alternativos.
-- El proceso de descarga requiere obtener manualmente dos shards Engram del upstream y verificar SHA-256.
+- El recuento de parámetros del repositorio está sin verificar; no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- La cuantización a 2,7 bpw introduce degradación respecto a la referencia FP8/MXFP4 (KL media 0,0748, Top-1 medio 90,3 %); no es equivalente al modelo en precisión completa.
+- Requiere descargar los shards Engram del modelo base desde otro repositorio (revisión `8108c1f4...`) y verificar su SHA-256; un error en ese paso impide la carga.
+- Está orientado a Apple Silicon con 256 GB y a la herramienta sushi; su uso en otros entornos no está documentado en esta ficha.
+- No hay información sobre sesgos, idiomas soportados, longitud de contexto efectiva ni riesgo de alucinación en la documentación disponible.
+- La licencia MIT se aplica al paquete; las condiciones del modelo base deben verificarse en su repositorio (la model card reproduce la licencia MIT del base).
+- Los `ENG RAM`/Engram en SSD implican dependencia de almacenamiento local y de su velocidad de lectura.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214 (revisión 8108c1f477ea)
-- Model Zoo run guide: https://modelzoo.xylolabs.com/m/deepseek-v4.1-flash-1214-sushi-stq-2.7bpw/
-- Repositorio Sushi: https://github.com/beamivalice/sushi
-- Otros formatos: GGUF, NVFP4, MLX-4bit, MLX-3bit, Sushi-STQ-1.75bpw y Basalt (enlaces en la model card del repositorio)
-- Repositorio Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Referencias de fidelidad: BENCHMARKS.md y accuracy-by-size.csv dentro del repositorio del pack
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Sushi-STQ-2.7bpw
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- DeepSeek-V4.1-Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
+- DeepSeek-V4.1-Flash-1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Herramienta sushi: https://github.com/beamivalice/sushi
+- Guía de ejecución Model Zoo: https://modelzoo.xylolabs.com/m/deepseek-v4.1-flash-1214-sushi-stq-2.7bpw/
+- Variante GGUF: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-GGUF
+- Variante NVFP4: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-NVFP4
+- Variante MLX-4bit: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-MLX-4bit
+- Variante MLX-3bit: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-MLX-3bit
+- Variante Sushi-STQ-1.75bpw: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Sushi-STQ-1.75bpw
+- Variante Basalt: https://huggingface.co/Xylolabs/DeepSeek-V4.1-Flash-1214-Basalt
+- Repositorio de herramientas de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Web de DeepSeek: https://www.deepseek.com/
+- Chat de DeepSeek: https://chat.deepseek.com/
+- Organización DeepSeek en Hugging Face: https://huggingface.co/deepseek-ai
+- Twitter/X de DeepSeek: https://twitter.com/deepseek_ai

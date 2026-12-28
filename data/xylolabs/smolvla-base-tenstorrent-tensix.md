@@ -2,100 +2,104 @@
 
 ## Resumen
 
-SmolVLA para Tenstorrent Tensix es un paquete de componentes de inferencia extraidos de SmolVLA (`lerobot/smolvla_base`), un modelo de vision-lenguaje-accion (VLA) orientado a robotica, preparado por Xylolabs para ejecutarse sobre la arquitectura Tensix de Tenstorrent mediante el stack TT-NN. El modelo original lo desarrolla LeRobot (Hugging Face) y esta pensado para generar trayectorias de accion a partir de observaciones visuales e instrucciones en lenguaje natural.
+SmolVLA for Tenstorrent Tensix es un conjunto de componentes de inferencia extraidos de SmolVLA (`lerobot/smolvla_base`), preparados por Xylolabs para ejecutarse sobre la arquitectura Tensix de Tenstorrent. No es un modelo nuevo: es una distribucion de pesos y tensores auxiliares reorganizada en el directorio `components-bf16/` para encajar en la pila de software `tenstorrent/tt-metal` (TT-NN), con formatos FP32 y BF16 y un total de 0,81 GB de ficheros.
 
-Este repositorio no contiene un modelo completo ejecutable de forma autonoma: distribuye los componentes seleccionados de inferencia (vision mas conector, prefijo de texto de 16 capas, experto de accion de 16 capas con proyecciones de accion y tiempo, y tensores de estado y ensamblaje) en formatos FP32/BF16 dentro de la carpeta `components-bf16/`. El paquete pesa 0,81 GB y depende de LeRobot, su tokenizador y su preprocesado para construir la politica completa.
+El paquete incluye la vision mas el conector, un prefijo de texto de 16 capas, un expert de accion de 16 capas con proyecciones de accion y tiempo, y los tensores de estado y ensamblaje necesarios para reconstruir la politica completa con LeRobot. El modelo esta pensado para robotica de manipulacion (pipeline `robotics`) y hereda la arquitectura SmolVLA: un backbone VLM SmolVLM2 acoplado a un experto de acciones para control continuo.
 
-Su relevancia actual radica en que facilita el despliegue de politicas roboticas VLA sobre aceleradores Tensix (Wormhole, Blackhole) con precisiones bajas nativas (`bfloat8_b`, `bfloat4_b`) y demuestra, con evaluacion cerrada en los cuatro suites de LIBERO, que la cuantizacion de bloques BFP de Tenstorrent mantiene la tasa de exito del BF16 dentro de margenes medidos (86,5 % frente a 85,0 % en `bfloat8_b` RTN, y 78,5 % con `bfloat4_b` GPTQ).
+Su relevancia radica en que demuestra la cuantizacion de bajo bit en el formato nativo de Tensix (`bfloat8_b`, `bfloat4_b`), con evaluacion en bucle cerrado sobre LIBERO: de 173/200 episodios con BF16 se baja a 157/200 con `bfloat4_b` GPTQ, mientras que `bfloat4_b` con cuantizacion RTN colapsa a 88/200. Es un caso poco frecuente de datos publicados de cuantizacion agresiva en robotica embebida.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM (backbone SmolVLM2) con experto de accion: prefijo de texto de 16 capas y experto de accion de 16 capas; 297 capas lineales en la politica completa |
+| Arquitectura | Politica VLA SmolVLA: backbone VLM (SmolVLM2) + expert de accion; distribucion para Tenstorrent Tensix (TT-NN) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, FP32, `bfloat8_b` (RTN), `bfloat4_b` (GPTQ y RTN), y configuracion mixta VLM `bfloat8_b` + experto `bfloat4_b` |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | FP32, BF16, `bfloat8_b` (RTN), `bfloat4_b` (RTN y GPTQ), y mixta VLM `bfloat8_b` + expert `bfloat4_b` |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (componentes de modelo, `components-bf16/`, 0,81 GB), con cargador `load_components.py` |
+| Formato de pesos | safetensors en `components-bf16/` (0,81 GB), con `load_components.py` como cargador |
+| Modelo base | `lerobot/smolvla_base` (relacion: quantized) |
+| Tamano del repositorio | 0,8 GB |
+| Pipeline | robotics |
 
 ## Arquitectura y entrenamiento
 
-La politica sigue el diseno de SmolVLA: un modulo de vision mas conector, un prefijo de texto de 16 capas y un experto de accion de 16 capas con proyecciones de accion y tiempo, mas tensores de estado y ensamblaje. El backbone de lenguaje y vision es SmolVLM2. Los datos de entrenamiento del modelo original no se detallan en la informacion disponible; la model card solo cita que el modelo deriva de `lerobot/smolvla_base` y que la evaluacion se hizo sobre el checkpoint afinado `lerobot/smolvla_libero` (revision `1611e7bf8e07`), con arquitectura identica de 297 capas lineales.
+La arquitectura subyacente es SmolVLA, una vision-language-action policy que combina un backbone VLM pequeno (SmolVLM2) con un expert de accion transformador. Los componentes textuales y visuales tienen 16 capas cada uno en esta distribucion, con proyecciones separadas para la accion y el tiempo. Los datos de entrenamiento, el numero de tokens y la composicion del dataset no se detallan en la informacion proporcionada; el autor esta referenciado al paper arXiv:2506.01844 y a la model card original de `lerobot/smolvla_base`.
 
-La innovacion tecnica del paquete es el uso de la grilla BFP de bloques de 16 (`[in, out]`, block-16) nativa de TT-NN de Tenstorrent para ejecutar la politica en precisiones sub-BF16. Se publica una ablacion de 7 variantes de subsistema con paridad en lazo abierto por suite, que mide cuatro metricas: similitud coseno en lazo abierto (OL Cos), nRMSE en lazo abierto (OL nRMSE), desviacion del efector final (EEF drift) y tasa de exito en LIBERO. Con `bfloat4_b` (GPTQ) se conserva OL Cos de 0,9915 y nRMSE de 0,130, mientras que la misma precision con RTN cae a 44,0 % de exito combinado y 11,05 cm de deriva.
+La innovacion tecnica de esta publicacion no es la arquitectura, sino la re-cuantizacion para el formato BFP de TT-NN (bloque de 16 con exponente compartido, `bfloat8_b`/`bfloat4_b`). Se evalua un abanico de precisiones: desde BF16 hasta `bfloat4_b` con GPTQ, pasando por cuantizacion mixta (VLM en 8 bits y expert en 4 bits). Para GPTQ se dispone de los pesos resultantes; las variantes RTN aparecen en la evaluacion comparativa.
 
 ## Capacidades
 
-- Generacion de acciones roboticas a partir de observaciones visuales y contexto de estado, en bucle cerrado sobre entornos de manipulacion.
-- Comprension de instrucciones en lenguaje natural en ingles combinada con percepcion visual (vision-lenguaje-accion).
-- Codificacion de un prefijo de texto de 16 capas y un experto de accion de 16 capas, con proyecciones separadas de accion y tiempo.
-- Inferencia a precisiones nativas de Tensix: BF16, `bfloat8_b` y `bfloat4_b`, incluida la mezcla VLM en 8 bits y experto en 4 bits.
-- Ejecucion sobre el stack TT-NN (`tenstorrent/tt-metal`) y carga mediante un loader Python (`load_components.py`).
-- No se documentan capacidades de tool calling, agentes, vision general fuera del contexto de politica robotica, audio ni modo de razonamiento explicitos.
+- Generacion de trayectorias de accion continuas en tareas de manipulacion robotica (control bucle cerrado).
+- Percepcion visual: procesa imagenes del entorno y las combina con el prefijo de texto (instrucciones de tarea) y el estado del robot.
+- Politica condicionada por instruccion en lenguaje natural (en ingles).
+- Integracion con estados y tensor de ensamblaje para reconstruir la politica completa con LeRobot.
+- Ejecucion sobre placas Tenstorrent (Tensix, Blackhole/Wormhole segun las marcas registradas citadas), con kernels TT-NN.
+- No soporta tool calling, function calling, modo de razonamiento explicito («etiquetas think») ni capacidades de audio: es una politica robotica, no un modelo conversacional.
+- Soporte multilingue: no; el idioma declarado es solo ingles.
 
 ## Casos de uso
 
-- Manipulacion robotica en simulacion (LIBERO): el modelo genera acciones para tareas de los suites Spatial, Object, Goal y LIBERO-10, con tasas de exito medidas de 84,0 %, 90,0 %, 92,0 % y 80,0 % en BF16 sobre 200 episodios emparejados.
-- Despliegue en hardware Tenstorrent (Wormhole, Blackhole): los componentes estan preparados para la grilla BFP de bloques de 16 de TT-NN, lo que permite ejecutar la politica sin portar manualmente los pesos a otro runtime.
-- Investigacion en cuantizacion de modelos VLA: la ablacion de 7 brazos y las metricas OL Cos, OL nRMSE y EEF drift sirven para comparar estrategias de cuantizacion (RTN frente a GPTQ, 8 bits frente a 4 bits) en lazos cerrados de robotica.
-- Prototipado de pilas de control para brazos manipuladores: la politica consume observaciones e instrucciones y produce trayectorias de efector final, utilizable como bloque de una pila mayor basada en LeRobot.
-- Evaluacion reproducible de politicas roboticas en CI: al publicarse scripts de carga y una carpeta de componentes, se puede versionar el checkpoint y comparar tasas de exito entre revisiones con los mismos 50 episodios emparejados por suite.
-- Estudio de precision mixta VLM 8 bits mas experto 4 bits: esta variante reduce el coste de memoria del experto con una perdida de 3 puntos porcentuales de exito combinado (83,5 % frente a 86,5 %), lo que resulta util cuando el presupuesto de memoria es limitado.
+- **Manipulacion en bucle cerrado en simulacion LIBERO**: el paquete permite reproducir evaluaciones de las cuatro suites (Spatial, Object, Goal, LIBERO-10) con la politica `lerobot/smolvla_libero`, comparando precisiones BFP contra BF16.
+- **Investigacion en cuantizacion de politicas VLA**: el repositorio ofrece un estudio de 7-armas de ablacion y paridad en lazo abierto (`BENCHMARKS.md`), util para medir el impacto de `bfloat4_b` frente a `bfloat8_b` antes de desplegar.
+- **Prototipado en hardware Tenstorrent**: desarrolladores con acceso a TT-metal pueden ejecutar una politica robotica completa sobre silicio Tensix usando los kernels nativos, sin portar capas manualmente.
+- **Robotica de bajo presupuesto de memoria**: la reduccion a `bfloat8_b` (85,0% en combinado, EEF drift de 2,35 cm) frente a BF16 (86,5%, 0,00 cm) permite ajustar la precision segun el presupuesto de la placa.
+- **Actividades de benchmark y paridad numerica**: la metrica de paridad en lazo abierto (OL Cos y OL nRMSE) sirve como test de regresion para integraciones de Tensix en robots reales.
+- **Base para portes a otros aceleradores**: los componentes extraidos, en safetensors con FP32/BF16 y un cargador Python de referencia (`load_components.py`), son un punto de partida apto para validar portabilidad.
 
 ## Benchmarks y rendimiento
 
-Evaluacion en lazo cerrado sobre `lerobot/smolvla_libero` (50 episodios emparejados de MuJoCo por suite, 200 por brazo) en la grilla BFP block-16 nativa de TT-NN:
+Resultados reconstruidos de la model card, medidos sobre `lerobot/smolvla_libero` (`1611e7bf8e07`, arquitectura identica de 297 lineales) en 50 episodios MuJoCo emparejados por suite (200 por brazo) sobre la rejilla BFP de bloque 16 de TT-NN:
 
-| Precision | Spatial | Object | Goal | LIBERO-10 | Combined (200) | OL Cos | OL nRMSE | EEF drift |
+| Precision | Spatial | Object | Goal | LIBERO-10 | Combinado (200) | OL Cos | OL nRMSE | Deriva EEF |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| BF16 | 84,0 % | 90,0 % | 92,0 % | 80,0 % | 173/200 (86,5 %) | 1,0000 | 0,000 | 0,00 cm |
-| `bfloat8_b` (RTN) | 82,0 % | 94,0 % | 86,0 % | 78,0 % | 170/200 (85,0 %) | 0,9997 | 0,026 | 2,35 cm |
-| VLM `bfloat8_b` + Expert `bfloat4_b` | 90,0 % | 86,0 % | 82,0 % | 76,0 % | 167/200 (83,5 %) | 0,9980 | 0,066 | 3,52 cm |
-| `bfloat4_b` (GPTQ) | 78,0 % | 88,0 % | 80,0 % | 68,0 % | 157/200 (78,5 %) | 0,9915 | 0,130 | 4,16 cm |
-| `bfloat4_b` (RTN) | 44,0 % | 76,0 % | 20,0 % | 36,0 % | 88/200 (44,0 %) | 0,9682 | 0,251 | 11,05 cm |
-
-No se han publicado resultados de benchmarks de MMLU, HumanEval o GSM8K, ya que no corresponde a la tarea del modelo.
+| BF16 | 84,0% | 90,0% | 92,0% | 80,0% | 173/200 (86,5%) | 1,0000 | 0,000 | 0,00 cm |
+| `bfloat8_b` (RTN) | 82,0% | 94,0% | 86,0% | 78,0% | 170/200 (85,0%) | 0,9997 | 0,026 | 2,35 cm |
+| VLM `bfloat8_b` + Expert `bfloat4_b` | 90,0% | 86,0% | 82,0% | 76,0% | 167/200 (83,5%) | 0,9980 | 0,066 | 3,52 cm |
+| `bfloat4_b` (GPTQ) | 78,0% | 88,0% | 80,0% | 68,0% | 157/200 (78,5%) | 0,9915 | 0,130 | 4,16 cm |
+| `bfloat4_b` (RTN) | 44,0% | 76,0% | 20,0% | 36,0% | 88/200 (44,0%) | 0,9682 | 0,251 | 11,05 cm |
 
 ## Requisitos de hardware
 
-- Acelerador objetivo: Tenstorrent Tensix (Wormhole, Blackhole) mediante TT-NN de `tenstorrent/tt-metal`. No se indican requisitos para GPU convencionales en la informacion disponible.
-- VRAM estimada: no disponible; el repositorio ocupa 0,81 GB en disco para los componentes en FP32/BF16, y las variantes `bfloat8_b` y `bfloat4_b` reducen el espacio respecto al BF16.
-- GPU recomendadas: no disponibles; el paquete no esta preparado para CUDA.
-- Cabe en consumer GPU: no disponible; el formato BFP de bloques de 16 es especifico de Tensix.
-- Opciones de despliegue: descarga con `hf download` (patron `components-bf16/*`) y carga con `load_components.py`; la construccion de la politica completa requiere LeRobot, su tokenizador y el preprocesado correspondiente. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **VRAM**: el repo ocupa 0,8 GB en total; `components-bf16/` pesa 0,81 GB. La memoria exacta de ejecucion no esta disponible en la informacion proporcionada.
+- **GPU recomendadas**: el objetivo son aceleradores Tenstorrent Tensix (Blackhole/Wormhole, segun marcas registradas de Tenstorrent Inc. citadas en la card). No hay datos para GPU NVIDIA/AMD.
+- **Compatibilidad con consumidor**: la card no confirma ejecucion en tarjetas de consumo; el despliegue esta orientado a TT-NN, no a CUDA.
+- **Opciones de despliegue**: pila TT-metal/TT-NN mediante el Model Zoo de Xylolabs (`modelzoo.xylolabs.com`); carga de componentes con `load_components.py` y reconstruccion completa con LeRobot, su tokenizer y preprocesado. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: no disponibles. La evaluacion publicada es de exito de tarea, no de rendimiento temporal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento medido | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/smolvla-base-Tenstorrent-Tensix | no disponible (297 capas lineales, componentes de 0,81 GB) | no disponible | 86,5 % combinado en LIBERO-10 (BF16), 85,0 % en `bfloat8_b` | Apache 2.0 | Hugging Face, 24 descargas, 1 like |
-| lerobot/smolvla_base | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (modelo base) |
-| lerobot/smolvla_libero | identica arquitectura de 297 capas lineales | no disponible | referencia de la evaluacion cerrada del paquete | no disponible | Hugging Face (checkpoint afinado) |
+| Modelo | Tipo | Llama/parametros | Contexto | Rendimiento LIBERO | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Xylolabs/smolvla-base-Tenstorrent-Tensix | VLA para Tensix (componentes) | no disponible | no disponible | 86,5% combinado (BF16, sobre smolvla_libero) | Apache 2.0 | HF, 41 descargas |
+| lerobot/smolvla_base | VLA SmolVLA original | no disponible | no disponible | referencia arquitectonica | Apache 2.0 | HF, ampliamente usado |
+| lerobot/smolvla_libero | VLA SmolVLA fine-tuneado en LIBERO | identica arquitectura (297 lineales) | no disponible | base de la evaluacion | no disponible | HF |
+| SmolVLM2 (backbone) | VLM pequeno | no disponible | no disponible | no aplica (vision-lenguaje) | Apache 2.0 | HF |
 
-No se dispone de datos de otros modelos VLA comparables en la informacion proporcionada.
+Los datos de parametros y contexto de los modelos comparados no estan disponibles en la informacion proporcionada; se muestran los campos relevantes que si se conocen.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene solo componentes seleccionados de inferencia; no es una politica completa y requiere LeRobot, su tokenizador y el preprocesado para funcionar.
-- Los pesos estan preparados para la grilla BFP de bloques de 16 de TT-NN y para hardware Tensix; no hay rutas de despliegue documentadas para CUDA u otros aceleradores.
-- El entrenamiento, los datos utilizados y las capacidades fuera de robotica no estan documentados; no se puede asumir comportamiento generalista de VLM.
-- El unico idioma soportado es el ingles, lo que limita instrucciones en castellano u otros idiomas.
-- La cuantizacion agresiva tiene coste medido: `bfloat4_b` con RTN cae al 44,0 % de exito combinado y produce 11,05 cm de deriva del efector final, frente a 0,00 cm en BF16. En produccion conviene evitar RTN en 4 bits.
-- Las tasas de exito se han medido en simulacion MuJoCo (LIBERO) con 50 episodios por suite; no hay evidencia publicada de transferencia a robots reales.
-- La licencia es Apache 2.0, pero el uso de marcas de Tenstorrent esta restringido: el proyecto es comunitario y no esta afiliado ni respaldado por Tenstorrent Inc.
-- No se han publicado resultados de benchmarks de tareas generales de lenguaje.
+- **Deriva de control con baja precision**: `bfloat4_b` (RTN) cae a 44,0% de exito combinado con deriva EEF de 11,05 cm; no es apto para produccion.
+- **Idioma**: solo ingles; instrucciones de tarea en otros idiomas no estan declaradas como soportadas.
+- **Contexto y parametros no publicados**: no se puede estimar el presupuesto de atencion ni la huella exacta en ejecucion.
+- **Dependencia de LeRobot**: los componentes aislados no forman una politica operativa sin tokenizer, preprocesado y ensamblaje de LeRobot.
+- **Madurez**: 41 descargas y 1 like; proyecto comunitario independiente, sin afiliacion, respaldo ni patrocinio de Tenstorrent Inc.
+- **Marcas**: Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.; su uso aqui es descriptivo.
+- **Trazabilidad de benchmarks**: los resultados LIBERO se midieron sobre `lerobot/smolvla_libero`, no sobre el propio paquete BF16, aunque la arquitectura sea identica.
+- **Licencia**: Apache 2.0 compatible con uso comercial; el repo incluye `LICENSE`, `NOTICE` y `CODE_LICENSE` (cargador), que deben revisarse y respetarse.
+- **Riesgo de alucinacion**: al ser un modelo de accion y no textual, el riesgo no es de alucinacion linguistica sino de trayectorias erroneas derivadas de errores de percepcion o cuantizacion.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/smolvla-base-Tenstorrent-Tensix
-- Modelo base: https://huggingface.co/lerobot/smolvla_base
-- Checkpoint afinado para LIBERO: https://huggingface.co/lerobot/smolvla_libero
-- Guia de ejecucion del Model Zoo: https://modelzoo.xylolabs.com/m/smolvla-base-tenstorrent-tensix/
-- Stack TT-NN: https://github.com/tenstorrent/tt-metal
-- Repositorio de los assets y el cargador: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/smolvla-base-Tenstorrent-Tensix
+- Guia del Model Zoo: https://modelzoo.xylolabs.com/m/smolvla-base-tenstorrent-tensix/
+- tenstorrent/tt-metal: https://github.com/tenstorrent/tt-metal
+- Repositorio de cuantizacion BFP: https://github.com/XylolabsInc/tensix-bfp-gptq
+- SmolVLA base: https://huggingface.co/lerobot/smolvla_base
+- SmolVLA LIBERO: https://huggingface.co/lerobot/smolvla_libero
+- Paper SmolVLA: https://arxiv.org/abs/2506.01844
 - LeRobot: https://github.com/huggingface/lerobot
-- Paper de SmolVLA: https://arxiv.org/abs/2506.01844
+- Informe de benchmarks: `BENCHMARKS.md` en el repositorio del modelo

@@ -5,7 +5,7 @@
   "author": "SS-Labs",
   "url": "https://huggingface.co/SS-Labs/Synapse-2-35B-GGUF",
   "created_at": "2026-12-27T04:11:26.000Z",
-  "updated_at": "2026-12-27T04:54:59.000Z",
+  "updated_at": "2026-12-28T02:41:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

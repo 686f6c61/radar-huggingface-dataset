@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 71,
+  "downloads_30d": 72,
   "trending_score": 0,
   "parameters": 596049920,
   "parameters_human": "596.0M",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "memorized/calibrated-form-decision-qwen3-0.6b-8bit-mlx",
+  "renamed_at": "2026-12-28T09:51:01.972Z",
   "benchmarks": [],
   "sources": [
     {

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "jimmykis/meddroid-v9-format-repair-safety-v2",
+  "slug": "jimmykis-meddroid-v9-format-repair-safety-v2",
+  "author": "jimmykis",
+  "url": "https://huggingface.co/jimmykis/meddroid-v9-format-repair-safety-v2",
+  "created_at": "2026-12-28T07:31:54.000Z",
+  "updated_at": "2026-12-28T07:32:14.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3880263168,
+  "parameters_human": "3.88B",
+  "storage_bytes": 2489902656,
+  "storage_human": "2.5 GB",
+  "context_length": 131072,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "About Instagram: Features, Safety, Community & More",
+      "url": "https://about.instagram.com/",
+      "snippet": "Learn about Instagram: how the app works, key features, safety tools, teen accounts, parent resources, community programs, and …Read more"
+    }
+  ]
+}

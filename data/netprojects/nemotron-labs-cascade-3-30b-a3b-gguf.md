@@ -2,101 +2,123 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B-GGUF es la cuantización en formato GGUF del modelo Nemotron-Labs-Cascade-3-30B-A3B de NVIDIA, publicada por NetProjects (Paris Michalas) para su uso con llama.cpp y aplicaciones derivadas. Se trata de un modelo de mezcla de expertos (MoE) de 30.000 millones de parámetros totales con aproximadamente 3.000 millones activos por token, diseñado específicamente por NVIDIA para programación agéntica, uso de herramientas y razonamiento, con una ventana de contexto de hasta 1 millón de tokens.
+Nemotron-Labs-Cascade-3-30B-A3B-GGUF es la version cuantizada en formato GGUF del modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B, preparada por Paris Michalas (NetProjects) para su uso con llama.cpp y aplicaciones construidas sobre esta libreria. Se trata de una coleccion de archivos GGUF que reproducen el modelo original de NVIDIA con distintas profundidades de cuantizacion, desde Q8_0 hasta LayerFit-Q2_0, permitiendo ejecutar un modelo de 30B parametros en equipos de consumo.
 
-La relevancia de esta publicación reside en que permite ejecutar en hardware de consumo un modelo con arquitectura híbrida Mamba-2/MoE/atención: 52 capas compuestas por 23 bloques Mamba-2, 23 bloques MoE (128 expertos, 6 activos) y 6 capas de atención. NetProjects ofrece diez variantes de cuantización con distintos compromisos de tamaño y fidelidad, incluyendo la familia propietaria LayerFit, que reduce la divergencia KL manteniendo el mismo tamaño de archivo.
+El modelo base es un mixto de expertos (MoE) de aproximadamente 31,6 mil millones de parametros, con unos 3 mil millones activos por token, disenado por NVIDIA para programacion agentica, uso de herramientas y razonamiento. Su arquitectura combina capas Mamba-2 y capas de atencion en una estructura hibrida de 52 capas, con una longitud de contexto de hasta 1 millon de tokens.
 
-El repositorio acumula 74.354 descargas desde su publicación el 19 de diciembre de 2026, con una licencia OpenMDW 1.1 y soporte funcional de tool calling en llama.cpp. La variante recomendada por el autor es LayerFit-Q4_K_XL (22,8 GB), y la más ligera (LayerFit-Q2_0, 9,7 GB) está pensada para equipos Mac con 16 GB de memoria.
+La relevancia de esta ficha reside en que los archivos GGUF permiten desplegar dicho modelo en Macs y GPUs de consumo mediante llama.cpp, con un coste de memoria de aproximadamente 11 GB en su cuantizacion mas agresiva. El autor ha realizado un trabajo de calibracion con matriz de importancia (imatrix) y redondeo LayerFit para preservar la calidad del modelo original en cada nivel de compresion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 23 capas Mamba-2 + 23 capas MoE + 6 capas de atención (52 capas) |
-| Parámetros totales | 30B |
-| Parámetros activos | ~3B (128 expertos, 6 activos por token) |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantización | Q8_0, Q5_K_M, Q4_K_M, Q4_K_XL, LayerFit-Q4_K_XL, IQ4_NL, LayerFit-IQ4_NL, LayerFit-Q2_0_L, LayerFit-Q2_0_M, LayerFit-Q2_0 |
-| Idiomas soportados | No disponible |
-| Licencia | OpenMDW 1.1 (openmdw-1.1) |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | Hibrida: 52 capas (23 Mamba-2, 23 MoE, 6 de atencion); tipo nemotron_h_moe |
+| Parametros totales | 31.577.940.288 (aprox. 31,6 mil millones) |
+| Parametros activos | Aproximadamente 3 mil millones por token |
+| Longitud de contexto | Hasta 1.000.000 de tokens (1M) |
+| Tipos de cuantizacion | Q8_0, Q5_K_M, LayerFit-Q4_K_XL, LayerFit-IQ4_NL, LayerFit-Q2_0_L, LayerFit-Q2_0_M, LayerFit-Q2_0; Q4_K_M (archivo antiguo disponible) |
+| Idiomas soportados | No disponibles (la model card menciona "several languages" en la calibracion) |
+| Licencia | openmdw-1.1 (licencia "other") |
+| Formato de pesos | GGUF |
+
+Detalle de archivos disponibles y metricas de calidad respecto al modelo BF16 en llama.cpp:
+
+| Archivo | Tamano | KL (respuestas propias) | KL (documentos) | Mismo token top (respuestas) | Mismo token top (documentos) | Matematicas (de 50) |
+|---|---|---|---|---|---|---|
+| Q8_0 | 33,6 GB | 0,0063 | 0,0132 | 97,9% | 95,2% | 48 |
+| Q5_K_M | 26,0 GB | 0,0132 | 0,0312 | 96,9% | 92,5% | 49 |
+| LayerFit-Q4_K_XL (recomendado) | 22,8 GB | 0,0140 | 0,0321 | 96,7% | 92,2% | 47 |
+| LayerFit-IQ4_NL | 18,0 GB | 0,0250 | 0,0695 | 95,2% | 89,2% | 48 |
+| LayerFit-Q2_0_L | 16,0 GB | 0,0380 | 0,1047 | 94,4% | 86,9% | 48 |
+| LayerFit-Q2_0_M | 13,8 GB | 0,0611 | 0,1517 | 93,0% | 83,8% | 48 |
+| LayerFit-Q2_0 | 9,7 GB | 0,1036 | 0,2394 | 90,7% | 80,3% | 43 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura híbrida con 52 capas: 23 capas Mamba-2 (modelos de espacio de estados), 23 capas de mezcla de expertos con 128 expertos y 6 activos por token, y 6 capas de atención. Las anchuras de entrada de expertos y atención son 2688, 1856 y 3712, valores que no son múltiplos de 256 y que condicionan el formato de cuantización en llama.cpp. Este diseño busca combinar la eficiencia de inferencia de los SSM con la capacidad de recuperación de la atención y la escalabilidad de los MoE.
+El modelo base emplea una arquitectura hibrida de 52 capas compuesta por 23 capas Mamba-2 (modelos de espacio de estados), 23 capas de mezcla de expertos con 128 expertos y 6 activos por token, y 6 capas de atencion. Solo 6 de las 52 capas mantienen cache de atencion, lo que reduce drasticamente el coste de memoria en contextos largos: aproximadamente 0,4 GB para 64K tokens y 1,6 GB para 256K tokens. Esta combinacion de Mamba-2 y atencion es la que permite alcanzar un limite de contexto de 1 millon de tokens sin un crecimiento desproporcionado de la memoria.
 
-No se dispone de información detallada sobre el corpus de entrenamiento, el número de tokens, la composición del dataset ni sobre si hubo etapas de RLHF o DPO. Las cuantizaciones de NetProjects se generaron a partir de los pesos BF16 con una matriz de importancia (imatrix) calculada sobre las propias respuestas del modelo a consignas de programación, agentes, depuración y matemáticas. Las variantes LayerFit emplean además un conjunto de calibración con texto general, código y varios idiomas, incluyendo el conjunto de oMLX (Apache-2.0). El layout de tensores Q4_K_XL sigue el UD-Q4_K_XL de Unsloth para Nemotron 3 Nano, con pesos y matriz de importancia propios.
+En cuanto al entrenamiento del modelo base, la informacion disponible no detalla el numero de tokens, la composicion del dataset ni el uso de tecnicas como RLHF o DPO. Los archivos GGUF se generaron a partir de los pesos en BF16 mediante una matriz de importancia (imatrix) calculada sobre las propias respuestas del modelo a prompts de programacion, agentes, depuracion y matematicas. El redondeo LayerFit incorpora ademas texto general, codigo y varios idiomas, incluyendo el conjunto de calibracion de oMLX (Apache-2.0). El diseno de tensores de Q4_K_XL sigue el layout UD-Q4_K_XL de Unsloth para Nemotron 3.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation, etiqueta conversational).
-- Programación agéntica: el modelo está diseñado específicamente para tareas de coding agéntico.
-- Uso de herramientas y llamadas a funciones (tool calling); el autor confirma que funciona en llama.cpp.
-- Razonamiento en tareas de matemáticas y depuración.
-- Ventana de contexto de hasta 1M tokens, adecuada para repositorios completos o documentos muy extensos.
-- Soporte multilingüe: no disponible.
-- Capacidades de visión o audio: no disponible.
+- Generacion de texto conversacional (pipeline_tag: text-generation, tag "conversational").
+- Razonamiento de multiples pasos, segun los tags "reasoning" y "agentic-coding".
+- Programacion agentica y generacion de codigo.
+- Uso de herramientas y function calling: la model card indica explicitamente "Tool calls work".
+- Modo de razonamiento con etiquetas think: los tests de matematicas se realizaron con "thinking on".
+- Manejo de contextos extensos: la arquitectura hibrida mantiene un coste de cache reducido, con solo 6 capas de atencion.
+- Capacidad multilingue parcial, segun la mencion a "several languages" en la calibracion.
+- No consta soporte de vision ni de audio.
 
 ## Casos de uso
 
-- Asistentes de programación agéntica locales: con 1M tokens de contexto, el modelo puede mantener en memoria un repositorio completo y encadenar múltiples llamadas a herramientas para editar, compilar y depurar código sin salir del entorno local.
-- Integración en pipelines de CI/CD: el soporte de tool calling y su naturaleza conversacional permiten invocar al modelo desde scripts que analizan errores de compilación, proponen parches o revisan pull requests.
-- Automatización de depuración: entrenado con consignas de debugging, el modelo puede interpretar trazas y proponer correcciones en sesiones multi-turno.
-- Análisis de documentos técnicos extensos: la ventana de 1M tokens permite resumir o interrogar manuales, especificaciones o bases de código de gran tamaño en una sola pasada.
-- Despliegue en portátiles y equipos de consumo: las variantes Q2_0 y IQ4_NL permiten ejecutar un MoE de 30B en Mac de 16 GB o GPUs con 16-24 GB de VRAM, acercando el uso de un modelo de NVIDIA al desarrollo local sin dependencia de la nube.
-- Evaluación de cuantizaciones para investigación: las diez variantes con métricas de KL y GSM8K publicadas sirven para estudiar el impacto de distintos esquemas de cuantización en un modelo MoE híbrido.
-- Atención al cliente con contexto largo: aunque no es el foco del modelo, la ventana de 1M tokens y el formato conversacional permiten gestionar hilos multi-turno extensos con historial completo.
+- Asistente de programacion local: el modelo puede ejecutarse via llama.cpp en un Mac o una GPU de consumo (a partir de 12 GB con LayerFit-Q2_0) para tareas de generacion y depuracion de codigo con tool calling.
+- Agentes autonomos de codigo: la combinacion de arquitectura MoE (3B activos por token), contexto de 1M tokens y soporte de tool calls permite pipelines multi-paso que leen, editan y ejecutan codigo sin reentrenamiento.
+- Atencion al cliente automatizada: con 1M tokens de contexto y un coste de cache de solo 0,4 GB para 64K tokens, puede gestionar conversaciones multi-turno e historiales largos en hardware modesto.
+- Procesamiento de documentacion tecnica: la arquitectura Mamba-2/atencion y el bajo coste de cache facilitan tareas de resumen, busqueda semantica y extraccion sobre documentos extensos en 48 GB o mas (archivo Q8_0).
+- Analisis y resolucion de problemas matematicos: los archivos cuantizados mantienen entre 43 y 49 respuestas correctas de 50 en un test de GSM8K, lo que los hace utiles para tareas de razonamiento numerico con thinking activado.
+- Investigacion en modelos hibridos Mamba/MoE: los distintos niveles de cuantizacion y sus metricas KL permiten estudiar la degradacion de calidad de este tipo de arquitectura en entornos de bajos recursos.
+- Despliegue en entornos sin GPU: al ser archivos GGUF, pueden ejecutarse en CPU con llama.cpp, con omlx y con aplicaciones compatibles de macOS.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks generales del modelo base (MMLU, HumanEval, etc.) en la información disponible. El autor sí reporta métricas comparativas de las cuantizaciones LayerFit frente a su equivalente sin LayerFit:
+No se han publicado resultados de benchmarks en la informacion disponible para el modelo base. El autor proporciona unicamente metricas de fidelidad de cuantizacion comparando cada archivo GGUF con el modelo BF16 en llama.cpp (KL y porcentaje de mismo token top), ademas de un test reducido de matematicas de 50 preguntas fijas de GSM8K con thinking activado, decodificacion greedy, hasta 4.000 tokens por respuesta, en llama.cpp b12974 entre el 26 y el 28 de diciembre de 2026.
 
-| Variante | KL (respuestas propias) | KL (documentos) | Top token idéntico (propias / documentos) | GSM8K |
+| Metrica | Q8_0 | Q5_K_M | LayerFit-Q4_K_XL | LayerFit-Q2_0 |
 |---|---|---|---|---|
-| LayerFit-Q4_K_XL | -39% | -41% | 96,7% / 92,2% (vs 95,4% / 90,3%) | 48/50 |
-| LayerFit-IQ4_NL | -49% | -41% | 95,2% / 89,2% (vs 93,2% / 85,4%) | 48/50 |
-| LayerFit-Q2_0_L | -77% | -71% | 94,0% / 86,1% (vs 88,1% / 74,4%) | 47/50 |
-| LayerFit-Q2_0_M | -84% | -80% | 92,3% / 82,1% (vs 80,4% / 60,6%) | 46/50 |
-| LayerFit-Q2_0 | -83% | -80% | 88,4% / 75,7% (vs 72,3% / 47,6%) | 46/50 |
+| KL respuestas propias | 0,0063 | 0,0132 | 0,0140 | 0,1036 |
+| KL documentos | 0,0132 | 0,0312 | 0,0321 | 0,2394 |
+| Mismo token top, respuestas | 97,9% | 96,9% | 96,7% | 90,7% |
+| Mismo token top, documentos | 95,2% | 92,5% | 92,2% | 80,3% |
+| GSM8K (de 50) | 48 | 49 | 47 | 43 |
+
+El autor advierte de que la muestra de 50 preguntas es pequena y que una diferencia de una o dos respuestas no es significativa.
 
 ## Requisitos de hardware
 
-- VRAM estimada según archivo: entre 9,7 GB (LayerFit-Q2_0) y 33,6 GB (Q8_0); la recomendada LayerFit-Q4_K_XL ocupa 22,8 GB.
-- GPU de servidor: A100, H100 o GPUs con 48-80 GB para las variantes Q8_0 y Q5_K_M con contexto largo.
-- GPU de consumo: RTX 4090 (24 GB) puede alojar Q4_K_XL y Q4_K_M; GPUs de 16-18 GB admiten IQ4_NL y Variantes Q2_0_L; LayerFit-Q2_0 (9,7 GB) cabe en GPUs de 12 GB.
-- Macs: el autor indica que LayerFit-Q2_0 está pensado para Macs con 16 GB de memoria; donde quepa LayerFit-Q2_0_M (13,8 GB) se recomienda esta.
-- Despliegue: llama.cpp y aplicaciones construidas sobre él (por ejemplo Ollama). Las variantes Q2_0 requieren llama.cpp b11960 o superior (la release v1.2.0 funciona).
+- VRAM estimada (incluyendo el archivo, contexto de 64K y aproximadamente 1 GB de espacio de trabajo, segun estimaciones del autor):
+  - LayerFit-Q2_0: aproximadamente 11 GB (9,7 GB de archivo).
+  - LayerFit-Q2_0_M: aproximadamente 15 GB (13,8 GB de archivo).
+  - LayerFit-IQ4_NL: aproximadamente 19,5 GB (18,0 GB de archivo).
+  - LayerFit-Q4_K_XL recomentado: aproximadamente 24 GB (22,8 GB de archivo).
+  - Q8_0: aproximadamente 35 GB (33,6 GB de archivo).
+  - Q5_K_M: 26,0 GB de archivo.
+- GPU recomendadas segun la propia model card: tarjeta de 12 GB para Q2_0; 16 GB para Q2_0_M; 24 o 32 GB para LayerFit-Q4_K_XL; 48 GB o mas para Q8_0. No se mencionan modelos concretos como A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: si, desde tarjetas de 12 GB con LayerFit-Q2_0 y de 16 GB con LayerFit-Q2_0_M.
+- Mac: 16 GB para Q2_0, 24 GB para Q2_0_M, 32 GB para IQ4_NL, 36 GB para Q4_K_XL y 48 GB o mas para Q8_0. El autor senala que macOS limita por defecto la memoria de GPU a una parte, por lo que el Mac necesita mas memoria que la cifra mostrada.
+- Despliegue: llama.cpp (y aplicaciones basadas en el), omlx y cualquier runtime compatible con GGUF; telemetria endpoints_compatible y tag llama.cpp.
+- Contexto largo: el coste adicional es bajo; aproximadamente 0,4 GB para 64K tokens y 1,6 GB para 256K. Si falta memoria, reducir `-c`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Arquitectura | Licencia |
-|---|---|---|---|---|---|
-| Nemotron-Labs-Cascade-3-30B-A3B (esta ficha, GGUF) | 30B | ~3B | 1M | Híbrida Mamba-2/MoE/atención | OpenMDW 1.1 |
-| nvidia/Nemotron-Labs-Cascade-3-30B-A3B (BF16) | 30B | ~3B | 1M | Híbrida Mamba-2/MoE/atención | No disponible en la ficha |
-| Unsloth/Nemotron-3-Nano-30B-A3B-GGUF | 30B | ~3B | No disponible | MoE | No disponible |
-| Alternativas MoE 30B en GGUF (Qwen, Mixtral) | 30B | Variable | No disponible | MoE | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Nemotron-Labs-Cascade-3-30B-A3B-GGUF (esta ficha) | 31,6B totales, ~3B activos | 1M | openmdw-1.1 | GGUF en Hugging Face |
+| nvidia/Nemotron-Labs-Cascade-3-30B-A3B (base) | 31,6B totales, ~3B activos | 1M | No disponible en la informacion proporcionada | Hugging Face (pesos BF16) |
+| Nemotron 3 Nano (mencionado por el layout UD-Q4_K_XL de Unsloth) | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos alternativos en la informacion proporcionada, por lo que no es posible realizar una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Esta publicación no es oficial de NVIDIA: NetProjects no está afiliada a NVIDIA, por lo que conviene contrastar con el repositorio original nvidia/Nemotron-Labs-Cascade-3-30B-A3B.
-- Las cuantizaciones Q2_0 reducen notablemente la fidelidad: el propio autor reporta un 88,4% de coincidencia en token top para LayerFit-Q2_0 frente al 96,7% de Q4_K_XL, con mayor riesgo de alucinación y errores en tareas de razonamiento.
-- Las anchuras no múltiplos de 256 obligan a usar formatos de 32 elementos en llama.cpp, lo que degrada la eficiencia de algunas cuantizaciones.
-- Idiomas soportados: no disponibles; la calidad multilingüe no puede garantizarse.
-- Licencia OpenMDW 1.1: es necesario revisar sus términos para uso comercial, ya que se trata de una licencia "other" y los detalles no se incluyen en la información disponible.
-- No hay datos publicados de sesgos, tasa de alucinación ni evaluación general del modelo base.
-- Requiere llama.cpp b11960 o superior para los archivos Q2_0; versiones anteriores pueden fallar al cargarlos.
+- La cuantizacion introduce degradacion; la mayor perdida se observa en LayerFit-Q2_0 (KL de 0,1036 en respuestas propias y 80,3% de mismo token top en documentos). Para uso profesional se recomienda Q4_K_XL o superior.
+- El test de matematicas se basa en 50 preguntas de GSM8K; el autor advierte de que las diferencias de una o dos respuestas no son significativas, por lo que no debe usarse como evaluacion completa.
+- El modelo base fue creado por NVIDIA; estos archivos GGUF los prepara Paris Michalas (NetProjects), que no esta afiliado a NVIDIA.
+- La licencia es openmdw-1.1 (categoria "other"), por lo que conviene revisar los terminos en el enlace oficial antes de un uso comercial.
+- No hay informacion sobre sesgos del modelo, idiomas exactamente soportados ni riesgo de alucinacion mas alla de los datos de calibracion.
+- Los tamanos de memoria son estimaciones del autor, no mediciones reales.
+- Algunos archivos antiguos (como Q4_K_M) siguen disponibles pero el autor recomienda reemplazarlos por LayerFit-Q4_K_XL.
+- El tamano total del repositorio (450,2 GB) incluye todas las cuantizaciones y ramas; la descarga de un archivo individual varia segun la eleccion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- LayerFit (receta de cuantización): https://github.com/internet-projects/layerfit
-- NetProjects: https://netprojects.com
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Conjunto de calibración oMLX: https://github.com/jundot/omlx
-- Nemotron 3 Nano 30B-A3B GGUF de Unsloth: https://huggingface.co/unsloth/Nemotron-3-Nano-30B-A3B-GGUF
-- Local LLM Leaderboard (solicitud de inclusión): https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard/discussions/5
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- oMLX: https://github.com/jundot/omlx
+- Rama de archivos antiguos: https://huggingface.co/netprojects/Nemotron-Labs-Cascade-3-30B-A3B-GGUF/tree/older-files
+- Local LLM Leaderboard: https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard
+- Peticion en el leaderboard: https://huggingface.co/spaces/OpenEvals/local-llm-leaderboard/discussions/5
+- NetProjects: https://netprojects.com

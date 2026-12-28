@@ -1,92 +1,84 @@
 # ambitionmagician/drbrentallenjensen-genetics
 
 ## Resumen
-`drbrentallenjensen-genetics` es un modelo especializado en genetica distribuido en formato GGUF Q4_K_M por ambitionmagician (Dr. Brent Allen Jensen, investigador independiente de Radical Blueprinting Research). Se trata de un fine-tune del modelo base HuggingFaceTB/SmolLM3-3B, con un adaptador de especializacion en genetica fusionado y posteriormente cuantizado a 4 bits. El resultado es un checkpoint de aproximadamente 3.075 millones de parametros y 1,9 GB de tamano que puede ejecutarse de forma local y offline en hardware de consumo.
+Genetics Specialist (Demo) es un modelo de generacion de texto especializado en genetica, desarrollado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se construye a partir del modelo base HuggingFaceTB/SmolLM3-3B, al que se le ha fusionado un adaptador especializado en genetica y se ha cuantizado a GGUF Q4_K_M.
 
-El modelo esta pensado como herramienta de estudio y consulta rapida sobre genes, herencia y variacion: explicar conceptos, resolver problemas de herencia, comparar opciones o generar preguntas de repaso. Su propuesta de valor principal es el despliegue sin nube ni cuenta, integrandose directamente con Ollama y cualquier runner compatible con llama.cpp.
+El modelo resuelve la necesidad de un asistente de estudio y referencia offline para genetica: herencia, variacion genetica, biologia molecular y lectura de informes de ADN, sin depender de la nube. Con 3.075.098.624 parametros y un tamano de repositorio de 1.9 GB, esta pensado para ejecutarse en hardware de consumo cotidiano mediante llama.cpp u Ollama.
 
-Su relevancia actual es limitada pero representativa de una tendencia relevante: derivados especializados de modelos pequenos y abiertos que se empaquetan en cuantizaciones GGUF listas para consumo en entornos sin conectividad. Conviene tratarlo como una demo con licencia permisiva (Apache-2.0) y no como un sistema valido para uso clinico o profesional.
+Su relevancia radica en el enfoque de especializacion mediante adaptadores sobre un modelo pequeno (3B), lo que permite obtener un asistente de dominio acotado con un coste de inferencia muy bajo y sin requisitos de conectividad. El autor reporta una mejora de +0.7057 en F1 medio de token-set sobre el modelo base en un examen de genetica propio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de SmolLM3-3B); detalles internos no disponibles |
+| Arquitectura | Transformer (derivado de HuggingFaceTB/SmolLM3-3B) |
 | Parametros totales | 3.075.098.624 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | GGUF Q4_K_M |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache-2.0 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-El modelo parte de HuggingFaceTB/SmolLM3-3B, un transformer decoder-only de 3.075 millones de parametros, sobre el que el autor ha fusionado un adaptador de especializacion en genetica. Posteriormente el checkpoint fusionado se ha cuantizado a GGUF Q4_K_M. No se especifican en la informacion disponible la arquitectura interna detallada (tipo de atencion, capas, cabezas, uso de atencion por ventanas), la longitud de contexto nativa ni si el base model empleaba tecnicas como Grouped Query Attention o attention esparsa.
+El modelo parte de HuggingFaceTB/SmolLM3-3B, un transformer de 3.075.098.624 parametros. Sobre ese base se ha fusionado un adaptador especializado en genetica (adapter merged in) y el resultado se ha cuantizado a GGUF Q4_K_M, con un peso de repositorio de aproximadamente 1.9 GB.
 
-Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset de especializacion ni si hubo fases de RLHF, DPO o alineamiento posterior. El unico dato cuantitativo de entrenamiento publicado es una cifra de validacion: delta +0,7057 de F1 medio sobre conjuntos de tokens frente al modelo base en un examen de genetica propio del autor, con ejercicios plantillados dentro de la distribucion (in-distribution drills). El propio autor advierte que ese resultado de examen no equivale a garantia en uso real.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento del adaptador, la composicion del dataset de genetica utilizado, ni sobre si hubo etapas de RLHF o DPO. El autor reporta una evaluacion propia ("sealed exam receipt") con un delta de +0.7057 de F1 medio de token-set sobre el modelo base en un examen de genetica de su autoria, con ejercicios templados en distribucion; el propio autor advierte que una puntuacion de drill no garantiza rendimiento en campo.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles con foco en genetica, herencia y biologia molecular.
-- Explicacion de conceptos a distintos niveles de detalle: simplificar una idea, comparar alternativas o desarrollar un ejemplo guiado.
-- Resolucion guiada de problemas de herencia y variacion (ejercicios de estilo academico).
-- Generacion de material de estudio: preguntas de repaso, quizzes, redaccion de preguntas para consultar a un experto.
-- Uso offline en entornos sin conectividad: campo, aviones, zonas sin red.
-- Etiquetas de conversacion y compatibilidad con endpoints (la metadata del Hub incluye `conversational` y `endpoints_compatible`).
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes o razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun el modelo card.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto en ingles con enfoque en genetica.
+- Explicacion de conceptos de genetica, herencia y biologia molecular.
+- Resolucion de problemas de herencia y comparacion de opciones.
+- Ayuda para interpretar informes de ADN (como apoyo de estudio, no diagnostico).
+- Generacion de ejemplos resueltos y preguntas tipo examen.
+- Funcionamiento completamente offline, sin dependencia de nube ni registro.
+- Conversacional (tag `conversational` en el Hub).
+- Compatible con endpoints (tag `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades multimodales (vision, audio): no disponible.
+- Modo de razonamiento explicito (etiquetas think): no disponible.
 
 ## Casos de uso
-- Estudio de genetica basica: un estudiante carga el GGUF en Ollama y pide explicaciones de conceptos como dominancia incompleta, herencia ligada al sexo o ligamiento; el modelo responde offline sin cuota de gasolina de API.
-- Resolucion guiada de ejercicios de herencia: se plantea un problema de cruzamientos o probabilidades de genotipos y se solicita un desarrollo paso a paso; el modelo actua como acompanante de estudio.
-- Preparacion de examenes: generar preguntas tipo test y quizzes a partir de un tema concreto, aprovechando la especializacion del adaptador.
-- Interpretacion inicial de un informe genetico personal: para un lector sin formacion avanzada, el modelo puede explicar terminos tecnicos o conceptos de variacion; sirve como apoyo de lectura, no como diagnostico.
-- Redaccion de preguntas para un profesional: el usuario prepara una lista de dudas precisas para llevar a una consulta genetica, con terminologia correcta.
-- Uso en campo o en despliegues sin internet: investigadores o docentes en entornos aislados cargan el modelo en un portatil con llama.cpp y disponen de una referencia conversacional local.
-- Prototipado de aplicaciones conversacionales especializadas: al ser un GGUF pequeno con licencia Apache-2.0 y compatibilidad con endpoints, se puede integrar en una demo de asistente educativo sectorial.
+- Estudio de genetica offline: el modelo puede explicar conceptos de herencia y variacion genetica en sesiones conversacionales sin conexion, util en aulas, laboratorios de campo o vuelos donde no hay internet.
+- Preparacion de examenes: generar preguntas tipo test y ejercicios resueltos sobre patrones de herencia y biologia molecular, con la ventaja de ejecutarse en un portatil con llama.cpp u Ollama.
+- Apoyo en la lectura de informes de ADN: ayudar a un usuario a entender terminologia y conceptos presentes en un informe genetico, siempre como apoyo de estudio y no como sustituto de un profesional licenciado.
+- Comparacion de opciones geneticas: pedir al modelo que contraste dos hipotesis o dos mecanismos hereditarios y explique sus diferencias con ejemplos.
+- Redaccion de preguntas para un experto: el modelo puede ayudar a formular preguntas concretas y bien estructuradas para consultar a un genetista o asesor profesional.
+- Docencia y material didactico: generar borradores de explicaciones sencillas y ejemplos para clases introductorias de genetica en ingles.
+- Despliegue en entornos con restricciones de privacidad: al ser offline y con licencia Apache-2.0, puede integrarse en flujos locales donde no se permite enviar datos a servicios en la nube.
 
 ## Benchmarks y rendimiento
-El autor solo publica una cifra propia en el modelo card:
-
-| Evaluacion | Resultado |
-|---|---|
-| Examen de genetica del autor (ejercicios plantillados in-distribution) | Delta +0,7057 de F1 medio sobre conjuntos de tokens frente al modelo base |
-| MMLU, HumanEval, GSM8K u otros benchmarks publicos | No disponible |
-
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La cifra del autor procede de una evaluacion propia sobre ejercicios plantillados y no es directamente comparable con resultados de terceros.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de evaluacion reportado por el autor es un delta de +0.7057 de F1 medio de token-set sobre el modelo base en un examen de genetica propio, con ejercicios templados en distribucion; el autor indica explicitamente que esa puntuacion no constituye una garantia de rendimiento en campo.
 
 ## Requisitos de hardware
-- VRAM para inferencia: el archivo GGUF Q4_K_M ocupa aproximadamente 1,9 GB en disco; se recomienda reservar entre 2,5 y 4 GB de VRAM para seguridad, teniendo en cuenta el contexto y los buffers de llama.cpp.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (GTX 1650 4 GB, RTX 3060 6-12 GB, RTX 4090, A100 y H100 como opciones de gama alta); en A100 o H100 quedara muy infrautilizada.
-- Cabe en tarjetas de consumo: si, en la practica totalidad de GPU de los ultimos ocho-anos con 4 GB o mas; tambien puede ejecutarse en CPU.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-genetics`), llama.cpp o cualquier runner compatible con GGUF; teoricamente servible via vLLM o TGI si se convierte a otro formato, aunque no esta documentado.
-- Latencia y throughput: no disponibles; al ser un modelo de 3.000 millones en Q4, en GPU de consumo se espera una generacion interactiva fluida, pero el autor no publica cifras.
+- VRAM estimada para inferencia: aproximadamente 2-3 GB en cuantizacion Q4_K_M (peso del archivo ~1.9 GB mas overhead de contexto y runtime).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM; tambien valido en CPU.
+- Cabe en GPU consumer: si, en tarjetas como RTX 3050, RTX 3060, RTX 4060, RTX 4090 o superiores; tambien en Apple Silicon con memoria unificada.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-genetics`), llama.cpp y cualquier runner compatible con GGUF.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Comentario |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-genetics (este) | ~3.075 M (Q4_K_M) | no disponible | Genetica | Apache-2.0 | Demo offline; cifras de rendimiento propias no verificables |
-| HuggingFaceTB/SmolLM3-3B | ~3.075 M | no disponible en la fuente | Proposito general | Apache-2.0 | Modelo base del que deriva; mayor cobertura general, menor foco en genetica |
-| Otros derivados especializados de SmolLM3-3B | ~3.075 M | no disponible | Diversas | Apache-2.0 | no disponible en detalle |
+| Genetics Specialist (Demo) | 3.075.098.624 | no disponible | Delta +0.7057 F1 token-set vs base en examen propio | Apache-2.0 | GGUF en Hugging Face y Ollama |
+| HuggingFaceTB/SmolLM3-3B (base) | 3.075.098.624 | no disponible | Referencia base del delta reportado | no disponible en la informacion | Hugging Face |
+| Alternativas especializadas en genetica de 3B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Comparar con modelos de mayor tamano (7B-8B especializados en biomedicina) es posible pero no se dispone de datos concretos en la informacion proporcionada; el autor indica que existe una version "Pro kit" con un modelo mas grande pero no publica specs, licencias ni benchmarks.
+La comparativa con otros modelos especializados de genetica no esta disponible en la informacion proporcionada; el unico punto de referencia claro es el modelo base SmolLM3-3B, sobre el que el autor reporta la mejora del adaptador.
 
 ## Limitaciones y advertencias
-- Es una demo: el autor advierte explicitamente de que el modelo "puede ser fluido y equivocado" y que las afirmaciones criticas deben verificarse contra fuentes primarias.
-- Sesgos: no hay informacion disponible sobre evaluaciones de sesgo; al derivar de un modelo generalista de 3.000 millones en Q4, es previsible una cobertura sesgada y superficial de temas biomedicos.
-- Riesgo de alucinacion: alto, especialmente en terminologia tecnica, cifras geneticas o afirmaciones clinicas que el modelo puede emitir con seguridad injustificada.
-- Limitacion idiomatica: el modelo card declara solo ingles. Su uso en castellano no esta soportado ni validado.
-- Contexto y ventana: no disponibles; cualquier tarea que requiera contexto largo deberia tratarse con cautela.
-- Cuantizacion Q4_K_M: introduce degradacion en tareas sensibles a precision; no se han publicado comparativas con el modelo sin cuantizar.
-- Restricciones de licencia: Apache-2.0 permite uso comercial y modificacion; sin embargo, el modelo card describe el resultado como "estudio y ayuda de referencia, no sustituto de juicio profesional". Para uso clinico o sanitario se necesita revision y validacion adicional por parte del integrador.
-- Al ser un adaptador fusionado y cuantizado, no se publica la receta completa de entrenamiento, lo que dificulta la reproducibilidad.
-- La cifra delta +0,7057 F1 procede de ejercicios plantillados in-distribution del autor; no debe extrapolarse a problemas de genetica reales ni a dominios fuera de distribucion.
+- El propio autor advierte que es un modelo demo pequeno: "puede ser fluido y equivocado" (can be fluent and wrong).
+- Riesgo de alucinacion en contenido cientifico: el autor recomienda verificar cualquier dato critico contra fuentes primarias.
+- No es sustituto del juicio de un profesional licenciado, de normativa vigente ni de procedimientos de sitio.
+- Idiomas: solo ingles (`en`); no hay soporte multilingue declarado.
+- Longitud de contexto: no disponible en la informacion proporcionada.
+- La evaluacion reportada se basa en ejercicios templados en distribucion, no en una validacion de campo independiente.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo se distribuye como demo gratuita y el autor ofrece un "Pro kit" de pago con biblioteca de referencia offline.
+- No se declaran capacidades de tool calling, agentes multi-paso ni multimodalidad.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-genetics
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-genetics
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B (referencia del base_model en la metadata)
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Papers, blogs y repos adicionales: no disponibles en la informacion proporcionada.
+- Pro kit (Gumroad): https://drbrentallenjensen.gumroad.com/l/cijyru
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B

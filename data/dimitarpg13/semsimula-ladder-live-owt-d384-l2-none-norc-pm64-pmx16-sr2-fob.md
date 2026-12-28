@@ -1,117 +1,106 @@
 # dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-pm64-pmx16-sr2-fob
 
 ## Resumen
+`semsimula-ladder-live-owt-d384-l2-none-norc-pm64-pmx16-sr2-fob` (FO-b-PMX) es un modelo de lenguaje de investigación desarrollado por dimitarpg13 dentro de la familia SemSimula, un programa experimental de modelos de lenguaje "conservadores" basados en mecánica lagrangiana y potenciales escalares en lugar de la arquitectura transformer con atención. Este punto concreto entrena el núcleo conservador PMX (64 pozos de memoria en modo Poisson) como un flujo de gradiente de primer orden puro, sin velocidad ni inercia, y lo compara con su gemelo de segundo orden (SR2/PMX) para medir si la dinámica de segundo orden aporta algo cuando existen pozos de memoria.
 
-`semsimula-ladder-live-owt-d384-l2-none-norc-pm64-pmx16-sr2-fob` es un modelo de lenguaje de investigación desarrollado por el autor de Hugging Face `dimitarpg13`, perteneciente a la serie "Semantic Simulation" (generación 3). Se trata de un modelo de lenguaje conservativo basado en un potencial escalar y mecánica lagrangiana, sin bloques de atención (no-transformer), entrenado sobre OpenWebText con un presupuesto de 532,5 millones de tokens.
+El modelo se ha entrenado sobre OpenWebText con un presupuesto exacto de 532 480 000 tokens (32 500 pasos × 32 × 512), una dimensión d=384, L=2 y modo "none" en la etiqueta de configuración. Es relevante por su resultado negativo: la perplejidad de validación asentada es 54.02 frente a 54.63 del gemelo de segundo orden (una mejora del 1.1 %, dentro del margen de variación por semilla), mientras que sin pozos de memoria la segunda dinámica sí aportaba un 4.9 %. El autor propone la hipótesis de "sustitución de memoria": los pozos absorben la función que antes cumplía la inercia.
 
-La variante concreta es el gemelo de primer orden ("FO-b-PMX") del modelo PMX con 64 pozos de memoria en modo Poisson. El objetivo del experimento es determinar si el núcleo conservativo necesita dinámica de segundo orden (velocidad e inercia) o si un modelo de primer orden entrenado de la misma forma rinde igual. El resultado declarado es un empate estadístico: perplejidad de validación de 54,02 frente a 54,63 del gemelo de segundo orden (−1,1 %).
+Se trata de un artefacto de investigación reproducible, no de un modelo listo para producción: el repositorio pesa unos 0.3 GB, tiene 870 descargas, no tiene documentación de cuantización ni de formatos de despliegue estándar, y su licencia CC-BY-4.0 permite uso comercial con atribución.
 
-Es relevante como evidencia empírica en el estudio de arquitecturas alternativas a los transformers: sugiere que, con pozos de memoria de modo Poisson, la dinámica de segundo orden no aporta una ventaja medible, lo que respalda la hipótesis de sustitución de memoria propuesta por el autor.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No-transformer, modelo de lenguaje conservativo (potencial escalar, mecánica lagrangiana, flujo de gradiente de primer orden, pozos de memoria en modo Poisson, geometría riemanniana con métrica de Jacobi) |
-| Parámetros totales | no disponible (dimensión d384, 2 capas) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (evaluado a bloque de 512 tokens) |
-| Tipos de cuantización | no disponible |
+| Arquitectura | No transformer, sin bloque de atención; modelo conservador de lenguaje (parflm) con potencial gaussiano anisotrópico, pozos de memoria en modo Poisson (64), bordes de Riemann-Jacobi y dinámica de primer orden |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible de forma explícita; las evaluaciones se hacen con bloque de 512 tokens |
+| Tipos de cuantizacion | no disponible (solo pesos PyTorch en el repo) |
 | Idiomas soportados | inglés (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (librería pytorch); repo de 0,3 GB |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | PyTorch (library_name: pytorch); tamaño del repo 0.3 GB; no se publican GGUF ni safetensors |
+
+Otros datos de la etiqueta: dimensión d=384, L=2, "none" para recipiente Poisson, "norc", pm64 y pmx16, sr2 (referencia al gemelo de segundo orden), fob (flujo de grano de primer orden). Dataset: Skylion007/openwebtext. Tarea: text-generation.
 
 ## Arquitectura y entrenamiento
+El modelo pertenece a la línea "SemSimula" (Gen 3), que sustituye el bloque de atención por un sistema físico conservador: un potencial escalar con geometría de Riemann-Jacobi sobre el que se evoluciona el estado mediante integradores tipo BAOAB y campos CoF (corriente/fuerza). La variante PMX añade 64 "pozos" de memoria en modo Poisson (registros de modo Poisson), que actúan como atractores suaves del paisaje energético y se relajan de forma exacta. La configuración "none" indica que no se usa recipiente Poisson adicional; "pmx16" y "sr2" hacen referencia a los hiperparámetros de los pozos y a la arquitectura de referencia de segundo orden.
 
-El modelo pertenece a la familia "Semantic Simulation" y se describe como un modelo de lenguaje conservativo basado en un potencial escalar con formulación lagrangiana y geometría riemanniana (métrica de Jacobi, geodésicas riemannianas). No emplea bloques de atención ni arquitectura transformer. La variante concreta incorpora 64 pozos de memoria en modo Poisson (PMX) y se entrena como un flujo de gradiente de primer orden verdadero (FO-b): los pozos y los modos rígidos se relajan de forma exacta, sin velocidad en ninguna parte del sistema. El integrador asociado a la serie es BAOAB, con gradientes en vivo y potencial gaussiano anisotrópico.
-
-El entrenamiento se realizó sobre OpenWebText con exactamente 532.480.000 tokens (32.500 pasos × 32 × 512), siguiendo el presupuesto y el calendario de la escalera de generación 3. El estudio está pre-registrado en el repositorio del autor (`First_vs_Second_Order_Series.md`, §7), con hipótesis falsables sobre la comparación entre dinámica de primer y segundo orden. No se dispone de información sobre el uso de RLHF, DPO u otras fases de alineación.
+El entrenamiento es de primer orden puro ("FO-b"): se relajan los pozos y los modos rígidos exactamente sin introducir ninguna variable de velocidad, de modo que la única dinámica es el descenso por el gradiente del potencial escalar. Se usaron exactamente 532 480 000 tokens de OpenWebText (32 500 pasos × 32 × 512), el mismo presupuesto y calendario que el resto de la escalera Gen 3. No se documenta RLHF ni DPO; el objetivo es de modelado autorregresivo con métrica de perplejidad. La comparación entre pares de modelos (segundo orden frente a primer orden) está pre-registrada en el documento `First_vs_Second_Order_Series.md` del repositorio `dimitarpg13/semsimula-paper`, con predicciones explícitas (FBX1, FBX2, FBX3) que el resultado de este modelo incumple.
 
 ## Capacidades
-
-- Generación de texto en inglés mediante un modelo de lenguaje conservativo no-transformer.
-- Modelado de lenguaje autorregresivo evaluado con perplejidad sobre OpenWebText (bloque de 512 tokens).
-- Investigación en mecanismos de ablación: el modelo forma parte de un estudio controlado de pares primer/segundo orden con presupuesto de tokens emparejado.
-- Memoria a través de pozos de modo Poisson (64 pozos en esta variante), que actúan como memoria de primer orden según la hipótesis del autor.
-- No se declara soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento (etiquetas think).
-- Capacidades multilingües: no disponibles; el modelo está etiquetado únicamente para inglés.
+- Generación de texto autorregresiva en inglés, con calidad medida en perplejidad sobre OpenWebText (54.02 de validación asentada en bloque de 512).
+- Modelo de investigación: sirve para estudiar dinámicas físicas conservadoras (potencial escalar, pozos de memoria, primer vs segundo orden) y la hipótesis de sustitución de memoria.
+- Sin bloque de atención: no hay ventana de contexto recuperable en el sentido habitual de un transformer; la longitud de contexto efectiva depende del integrador y no está documentada.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modos de pensamiento (etiquetas think).
+- No se documentan capacidades multilingües: solo inglés.
+- No hay visión, audio ni otras modalidades.
+- El modelo puede usarse para generación condicionada en la pipeline `text-generation` de Hugging Face, pero el autor no proporciona scripts de inferencia listos para producción.
 
 ## Casos de uso
-
-- Investigación en arquitecturas alternativas a transformers: el modelo sirve como punto de comparación controlado para medir el efecto de la dinámica de primer frente a segundo orden en modelos conservativos, gracias a su diseño pre-registrado y a su presupuesto de tokens fijo (532,5 M).
-- Reproducción de experimentos de ablación: al compartir calendario y datos con el resto de la escalera de generación 3 (OpenWebText, d384, 2 capas), permite replicar comparativas de perplejidad entre variantes con y sin pozos de memoria.
-- Estudio de modelos de lenguaje basados en energía: su formulación con potencial escalar y mecánica lagrangiana lo hace adecuado para analizar cómo la memoria implícita en pozos de modo Poisson sustituye a la dinámica de segundo orden.
-- Evaluación de perplejidad en corpus de dominio general: puede usarse para medir perplejidad de validación en OpenWebText a bloque de 512 tokens como referencia de una arquitectura no-transformer.
-- Docencia y divulgación técnica: ilustra de forma concreta una implementación de modelo de lenguaje sin atención con integrador BAOAB y métrica de Jacobi, útil para explicar formulaciones físicas del modelado de lenguaje.
-- Línea base para experimentos de escalado: su tamaño de repo (0,3 GB) y su presupuesto de entrenamiento documentado permiten usarlo como referencia en estudios de escalado de modelos conservativos.
+- Reproducción de resultados de investigación: cargar el checkpoint y evaluar la perplejidad en el split de validación de OpenWebText con bloque 512 para verificar el valor 54.02 y el diferencial de −1.1 % frente al gemelo de segundo orden PMX.
+- Estudio de dinámicas conservadoras: analizar el comportamiento de los pozos de modo Poisson (64) como memoria de primer orden, comparando trayectorias de relajación con y sin pozos.
+- Ablación de mecanismos: reutilizar el chequeo como punto de partida para experimentos pre-registrados sobre número de pozos (pm2, pm16, pm64) a igual presupuesto de tokens.
+- Benchmarking de arquitecturas no transformer: servir como baseline de perplejidad (54.02) frente a modelos transformer del mismo tamaño (d=384, L=2) entrenados con el mismo presupuesto de 532.5 M de tokens.
+- Enseñanza y divulgación de modelos basados en energía: datos cuantitativos claros (54.02 vs 54.63; +4.9 % sin pozos y −1.1 % con pozos) para ilustrar cómo un mecanismo físico puede reemplazar a otro.
+- Validación de hipótesis pre-registradas: el propio repositorio incluye el doc de predicciones (FBX1/FBX2/FBX3) y los resultados, útil para entrenar buenas prácticas de registro previo en ML.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados) en el model-index de la model card:
+Resultados declarados por el autor (model-index, no verificados):
 
 | Tarea | Dataset | Métrica | Valor |
 |---|---|---|---|
-| text-generation | OpenWebText (validation) | Perplejidad (bloque 512, estabilizada: media de las tres últimas evaluaciones de 500 pasos) | 54,02 |
+| text-generation | Skylion007/openwebtext (validation, block 512) | Perplejidad asentada (media de las últimas tres evaluaciones de 500 pasos) | 54.02 |
 
-Datos adicionales declarados en la model card:
+Detalles aportados por la model card: las tres últimas evaluaciones fueron 53.95, 54.16 y 53.96; el mejor valor fue 52.18 en el paso 31 000. El presupuesto de entrenamiento fue exactamente 532 480 000 tokens (32 500 pasos × 32 × 512).
 
-| Dato | Valor |
-|---|---|
-| Mejor perplejidad | 52,18 (paso 31.000) |
-| Evaluaciones estabilizadas | 53,95 / 54,16 / 53,96 |
-| Gemelo de segundo orden (PMX) | 54,63 |
-| Diferencia frente al gemelo | −1,1 % |
+Tabla comparativa del estudio (mismo autor, mismo presupuesto y calendario; datos de la model card):
 
-Comparativas declaradas por el autor en la tabla de pares del estudio (perplejidad de validación):
+| Par | Corpus / tokens | Segundo orden | Primer orden | Diferencia |
+|---|---:|---:|---:|---:|
+| OpenWebText, sin pozos | 532.5 M | 58.32 (SR2) | 61.16 (FO-b-OWT) | +4.9 % |
+| TinyStories, entre capas (FO-a) | 315 M | 5.16 (SO-TS) | 5.13 (FO-TS) | −0.6 % |
+| OpenWebText, 64 pozos Poisson (este modelo) | 532.5 M | 54.63 (PMX) | 54.02 (FO-b-PMX) | −1.1 % |
+| OpenWebText, 16 pozos Poisson | 532.5 M | 54.24 (PMX-K16) | 53.73 (FO-b-PMX-K16) | −0.9 % |
+| OpenWebText, 2 pozos Poisson | 532.5 M | 54.71 (PM2-PMX16) | 53.81 (FO-b-PM2-PMX16) | −1.6 % |
+| Python code, sin pozos | 315 M | 6.00 (SO-CODE) | 6.55 (FO-b-CODE) | +9.2 % |
+| Python code, 2 pozos | 315 M | 5.71 (PM2-CODE) | 5.62 (FO-b-PM2-CODE) | −1.6 % |
 
-| Par | Corpus, tokens | Segundo orden | Primer orden | Primer orden frente a segundo |
-|---|---|---|---|---|
-| OpenWebText | 532,5 M | SR2: 58,32 | FO-b-OWT: 61,16 | +4,9 % |
-| OpenWebText, 64 pozos Poisson | 532,5 M | PMX: 54,63 | FO-b-PMX: 54,02 | −1,1 % |
-| OpenWebText, 16 pozos Poisson | 532,5 M | PMX-K16: 54,24 | FO-b-PMX-K16: 53,73 | −0,9 % |
-| OpenWebText, 2 pozos Poisson | 532,5 M | PM2-PMX16: 54,71 | FO-b-PM2-PMX16: 53,81 | −1,6 % |
-| TinyStories, sin pozos | 315 M | SO-TS: 5,16 | FO-b-TS: 5,28 | +2,3 % |
-| TinyStories, 2 pozos Poisson | 315 M | PM2-TS: 4,99 | FO-b-PM2-TS: 4,96 | −0,5 % |
-| Código Python, sin pozos | 315 M | SO-CODE: 6,00 | FO-b-CODE: 6,55 | +9,2 % |
-| Código Python, 2 pozos Poisson | 315 M | PM2-CODE: 5,71 | FO-b-PM2-CODE: 5,62 | −1,6 % |
+No hay resultados de MMLU, HumanEval, GSM8K ni otras tareas de razonamiento o código en la información disponible. La model card declara explícitamente que las predicciones pre-registradas FBX1 (diferencia de al menos 3 % a favor del segundo orden con pozos) fueron un fallo (MISS, −1.1 %) y FBX2 (que la diferencia con pozos superara en 2 puntos a la diferencia sin pozos) también un fallo.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio es de 0,3 GB en pesos PyTorch, lo que sugiere que el modelo cabe holgadamente en GPU de consumo, aunque no se declara el número exacto de parámetros.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no confirmada explícitamente; por el tamaño del repo (0,3 GB) es plausible que quepa en tarjetas de consumo con 8-16 GB de VRAM, pero no hay dato verificado.
-- Opciones de despliegue: no se declaran integraciones con vLLM, llama.cpp, Ollama ni TGI. La librería declarada es PyTorch, por lo que el despliegue se realizaría con código PyTorch propio del autor.
+- VRAM estimada para inferencia: no disponible de forma directa. Con un repo de 0.3 GB en PyTorch y una dimensión d=384, L=2, la huella de pesos es de unos cientos de MB; el estado de los pozos y de los integradores (BAOAB) añade memoria no cuantificada en la model card.
+- GPU recomendadas: no se indica ninguna. El tamaño sugiere que debería caber en cualquier GPU consumer (GTX 1660, RTX 3060, RTX 4090) en precisión nativa; no se han publicado pruebas.
+- ¿Cabe en GPU consumer? Muy probablemente sí por tamaño (0.3 GB), aunque no está verificado ni se documenta el consumo real durante la generación.
+- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI porque los pesos no están en GGUF/safetensors estándar y la arquitectura no es Transformer. Solo se ofrece library_name: pytorch; se requeriría código propio del autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (perplejidad OWT) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (OpenWebText, block 512) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| semsimula PMX FO-b (este modelo) | no disponible (d384, 2 capas) | no disponible (eval. a 512) | 54,02 | CC-BY-4.0 | Hugging Face |
-| semsimula PMX (segundo orden) | no disponible (d384, 2 capas) | no disponible (eval. a 512) | 54,63 | no disponible | Hugging Face |
-| semsimula SR2 (sin pozos) | no disponible (d384, 2 capas) | no disponible (eval. a 512) | 58,32 | no disponible | Hugging Face |
-| Modelos transformer de tamaño comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
+| semsimula-ladder-live-owt-d384-l2-none-norc-pm64-pmx16-sr2-fob (este modelo) | no disponible (repo 0.3 GB, d=384, L=2) | no disponible | 54.02 PPL | cc-by-4.0 | Hugging Face, 870 descargas |
+| semsimula-ladder-live-owt-d384-l2-none-norc-pm64-pmx16-sr2 (gemelo de segundo orden) | no disponible (d=384, L=2) | no disponible | 54.63 PPL | cc-by-4.0 | Hugging Face |
+| semsimula-ladder-live-owt-d384-l2-none-norc-sr2 (sin pozos, segundo orden) | no disponible (d=384, L=2) | no disponible | 58.32 PPL | cc-by-4.0 | Hugging Face |
+| semsimula-ladder-live-owt-d384-l2-none-norc-sr2-fob (sin pozos, primer orden) | no disponible (d=384, L=2) | no disponible | 61.16 PPL | cc-by-4.0 | Hugging Face |
 
-La comparativa se limita a los gemelos de la misma escalera de experimentos del autor, ya que no se proporcionan datos de modelos transformer de referencia ni de parámetros totales.
+No se dispone de comparativas frente a transformers de tamaño equivalente en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Modelo de investigación: no está pensado para uso en producción ni para aplicaciones de usuario final.
-- Solo inglés: la model card declara únicamente el idioma `en`; no hay evidencia de capacidades multilingües.
-- Sin datos de alineación: no se menciona RLHF, DPO ni instrucción; el modelo es un modelo de lenguaje base, no un asistente conversacional.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo base de 532,5 M de tokens de entrenamiento, la generación puede ser incoherente fuera de dominios similares a OpenWebText.
-- Contexto limitado: no se declara longitud de contexto; las evaluaciones se realizan a bloque de 512 tokens, lo que sugiere un contexto corto.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo no incluye garantías ni soporte.
-- Sesgos conocidos: no disponibles; el entrenamiento sobre OpenWebText hereda los sesgos del corpus web.
-- Resultados no verificados: el model-index marca la métrica de perplejidad como `verified: false`; los números proceden del autor.
-- Hipótesis del estudio no confirmadas: las predicciones pre-registradas FBX1 y FBX2 se declararon como "MISS" según la model card; la interpretación de los resultados (hipótesis de sustitución de memoria) es una propuesta del autor, no un consenso establecido.
-- Integración limitada: no hay soporte declarado para frameworks de inferencia estándar (vLLM, llama.cpp, Ollama, TGI); requiere código PyTorch específico.
+- Resultado de investigación con perplejidad alta (54.02 en OpenWebText): la calidad de generación de texto libre no está demostrada con muestras, evaluaciones humanas ni benchmarks de tareas.
+- Solo inglés y sin ventana de contexto documentada: no es apto para conversaciones multi-turno ni documentos largos sin trabajo de ingeniería previo.
+- Sesgos conocidos: no se documentan; el corpus (OpenWebText) arrastra los sesgos habituales de contenido web en inglés.
+- Riesgo de alucinación: alto, por diseño experimental y sin alineamiento documentado (no hay RLHF ni DPO).
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial, modificación y redistribución con atribución; no hay cláusulas de uso responsable documentadas.
+- Producción: no hay soporte de cuantización (GGUF/GPTQ/AWQ), ni recetas de despliegue, ni formatos estándar (safetensors/GGUF); usar vLLM, llama.cpp u Ollama requeriría portar la arquitectura.
+- Advertencia metodológica: el propio autor señala que el resultado contradice dos de sus predicciones pre-registradas (FBX1 y FBX2); el diff de −1.1 % vs el gemelo está dentro de la variación esperada entre semillas y no debe interpretarse como superioridad del primer orden.
+- El model-index marca las métricas como `verified: false`: los valores son declaraciones del autor, no verificadas de forma independiente.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-pm64-pmx16-sr2-fob
-- Gemelo de segundo orden (PMX): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-pm64-pmx16-sr2
-- Colección primer vs segundo orden: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
-- Colección generación 3 (CFC, BAOAB, gradientes en vivo): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
-- Notas del estudio pre-registrado: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/First_vs_Second_Order_Series.md
-- Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext
+- Gemelo de segundo orden (referencia): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-pm64-pmx16-sr2
+- Colección First vs Second Order: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-first-vs-second-order-6ad7681596d9a670c268b524
+- Colección Gen 3 (escalera OpenWebText): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Notas de pre-registro: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/First_vs_Second_Order_Series.md
+- Repositorio del paper: https://github.com/dimitarpg13/semsimula-paper
+- Dataset: https://huggingface.co/datasets/Skylion007/openwebtext

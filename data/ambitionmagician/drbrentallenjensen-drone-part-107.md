@@ -2,101 +2,89 @@
 
 ## Resumen
 
-El modelo `ambitionmagician/drbrentallenjensen-drone-part-107` es un ajuste fino especializado del modelo base HuggingFaceTB/SmolLM3-3B, orientado a responder consultas sobre el material de estudio de la certificación FAA Part 107 (drone pilot certification) para operadores de drones en Estados Unidos. Lo publica ambitionmagician, atribuido en la model card a Dr. Brent Allen Jensen (Radical Blueprinting Research), y se distribuye como cuantización GGUF Q4_K_M de aproximadamente 1,9 GB.
+`ambitionmagician/drbrentallenjensen-drone-part-107` es un modelo de lenguaje especializado en la normativa FAA Part 107 (operación comercial de drones en Estados Unidos), publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se trata de una adaptación del modelo base `HuggingFaceTB/SmolLM3-3B` con un adaptador especializado fusionado y cuantizado en GGUF Q4_K_M (1,9 GB), pensado para ejecutarse en hardware de consumo sin conexión a internet.
 
-Se trata de un modelo pequeño (3.075.098.624 parámetros) pensado para ejecutarse en hardware de consumo, de forma offline, sin depender de la nube. Su función es servir como asistente de estudio para examen aeronáutico: explicar conceptos de espacio aéreo, meteorología y normativa, comparar opciones, resolver ejemplos y generar preguntas de repaso.
+El modelo responde consultas sobre clasificaciones de espacio aéreo, certificación de pilotos, limitaciones operativas y preparación de exámenes de la Parte 107. Su relevancia práctica radica en que permite estudiar en campo (sin conectividad) y en que el autor publica una métrica de mejora sobre el modelo base en su propio conjunto de evaluación, aunque se trata de un modelo de demostración con advertencias explícitas sobre su fiabilidad.
 
-Su relevancia es limitada pero concreta: demuestra un patrón de especialización mediante adaptador fusionado (merged adapter) sobre un modelo base pequeño, con una única métrica declarada por el autor (delta de F1 de conjunto de tokens sobre un conjunto de examen propio). No hay resultados de benchmarks estándar publicados.
+Arquitectura y tamaño corresponden al modelo base SmolLM3-3B (aproximadamente 3.075 millones de parámetros), del que no se dispone de más detalles arquitectónicos en la información proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer, derivada de HuggingFaceTB/SmolLM3-3B (no se detallan innovaciones adicionales) |
-| Parametros totales | 3.075.098.624 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | GGUF Q4_K_M (única cuantización distribuida) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | no disponible (heredada del modelo base SmolLM3-3B) |
+| Parametros totales | 3.075.098.624 (~3,08 mil millones) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (librería gguf); modelo base original presumiblemente safetensors |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de HuggingFaceTB.SmolLM3-3B, un transformer denso de 3.075.098.624 parámetros. Sobre ese base se ha fusionado un adaptador especializado (adapter merged in) entrenado para la temática FAA Part 107, y posteriormente el resultado se ha cuantizado a GGUF Q4_K_M. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO o supervisión supervisada únicamente.
+La ficha no documenta la arquitectura interna del modelo base `HuggingFaceTB/SmolLM3-3B`. Según la model card, el modelo se obtuvo fusionando un adaptador especializado en la Parte 107 de la FAA sobre el modelo base y cuantizándolo posteriormente a GGUF Q4_K_M. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO.
 
-La única evidencia de entrenamiento declarada por el autor es una "sealed exam receipt": un delta de +0,7762 de F1 medio sobre conjunto de tokens frente al modelo base, medido sobre un examen propio de Drone Part 107 (ejercicios templados en distribución). El propio autor advierte que esta métrica de drill no constituye garantía de rendimiento en campo. No hay información sobre técnicas de decodificación especulativa, atención lineal ni otras innovaciones.
+El autor reporta una mejora de +0,7762 en F1 de conjunto de tokens (mean token-set F1) sobre el modelo base en su examen retenido de Drone Part 107, compuesto por ejercicios plantillados dentro de la distribución. El propio autor advierte que esta puntuación de ejercicios no garantiza el comportamiento en campo. No se detalla la metodología de evaluación ni el tamaño del conjunto de prueba.
 
 ## Capacidades
 
-- Generación de texto en inglés.
-- Respuesta a preguntas sobre el temario FAA Part 107: espacio aéreo, meteorología, normativa y procedimientos de vuelo.
-- Explicaciones simplificadas de conceptos (pedir "explain an idea simply").
-- Comparación entre opciones (por ejemplo, tipos de espacio aéreo o requisitos).
-- Resolución paso a paso de ejercicios (worked examples).
-- Generación de preguntas tipo examen y quizzes de repaso.
-- Redacción de preguntas para consultar a un experto real.
-- Uso offline en llama.cpp, Ollama o cualquier runner compatible con GGUF.
-- Compatible con endpoints (tag `endpoints_compatible`).
-- Tag "conversational": admite diálogo multi-turno básico.
-
-No se documentan capacidades de visión, audio, tool calling, function calling, agentes ni razonamiento multi-paso explícito.
+- Generación de texto conversacional en inglés sobre normativa FAA Part 107.
+- Explicación de conceptos de espacio aéreo, meteorología y reglas de vuelo.
+- Comparación de opciones y resolución de ejemplos prácticos guiados.
+- Generación de preguntas tipo test y simulacros de examen.
+- Redacción de preguntas para consultar a un experto humano.
+- Ejecución offline en hardware de consumo mediante llama.cpp u Ollama.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Preparación de examen FAA Part 107: el modelo actúa como tutor de estudio offline, respondiendo preguntas del temario de espacio aéreo, meteorología y operaciones, ideal para repasar sin conexión.
-- Simulación de examen: generar baterías de preguntas y corregir respuestas, aprovechando el ajuste específico sobre material de la certificación.
-- Explicación de conceptos aeronáuticos: pedir explicaciones simplificadas de regulaciones (por ejemplo, clasificación de espacios aéreos Clase B/C/D/G) para estudiantes que preparan la certificación.
-- Comparación de requisitos regulatorios: consultar diferencias entre categorías de operación (Part 107 frente a operaciones recreativas) como material de repaso.
-- Estudio en contexto sin conectividad: pilotos o candidatos en campo (talleres, hangares, viajes) pueden ejecutar el modelo en un portátil con Ollama y consultar dudas sin red.
-- Generación de preguntas para instructores o examinadores: ayuda a redactar baterías de preguntas de repaso y casos prácticos para un instructor real.
-- Complemento documental en investigación ("Radical Blueprinting"): según la model card, el demo es la versión básica de un kit Pro con biblioteca de referencia; el demo sirve como punto de entrada gratuito.
+- Preparación de exámenes de la Parte 107: el modelo actúa como compañero de estudio para repasar espacio aéreo, meteorología y reglas, generando preguntas tipo test y explicando conceptos con ejemplos.
+- Estudio en campo sin conectividad: al ejecutarse en local vía Ollama o llama.cpp, permite consultar dudas normativas en ubicaciones sin cobertura, como operaciones en zonas remotas.
+- Simulacros de examen a demanda: el modelo puede generar baterías de preguntas para autoevaluación antes de presentarse al examen oficial.
+- Formación de pilotos noveles: explicación de conceptos básicos de certificación y limitaciones operativas en lenguaje sencillo.
+- Apoyo en la redacción de consultas a expertos: el modelo ayuda a formular preguntas concretas para consultar con un instructor o asesor certificado.
+- Referencia rápida de study prep: consulta de definiciones y comparativas entre opciones normativas durante sesiones de repaso.
+- No es adecuado como sustituto de asesoramiento profesional certificado ni como fuente autoritativa de la normativa vigente.
 
 ## Benchmarks y rendimiento
 
-Única métrica declarada por el autor (no es un benchmark estándar):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato reportado por el autor es:
 
-| Metrica | Modelo | Base (SmolLM3-3B) | Delta |
-|---|---|---|---|
-| F1 medio sobre conjunto de tokens (examen propio Drone Part 107, drills templados) | Drone Part 107 Specialist | Referencia | +0,7762 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. No se han encontrado resultados comparativos independientes.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Mean token-set F1 sobre modelo base | +0,7762 | Examen retenido de Drone Part 107 del autor (ejercicios plantillados in-distribution) |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~1,9 GB de peso GGUF Q4_K_M, más overhead de contexto y KV cache; en la práctica cabe cómodamente en 4-8 GB de VRAM/RAM con contextos moderados.
-- GPU recomendadas: cualquier GPU consumer moderna; RTX 3060 12 GB, RTX 4070, RTX 4090 ejecutan este modelo sin problema. En GPUs de datacenter (A100, H100) es enormemente sobreaprovisionado, pero ejecuta.
-- Cabe en consumer GPU: sí, en cualquier GPU con al menos ~4 GB de VRAM libre, y también en CPU (llama.cpp) gracias a la cuantización Q4_K_M.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-drone-part-107`), llama.cpp y cualquier runner compatible con GGUF; tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints.
-- Latencia y throughput: no disponibles en la información proporcionada; para un modelo 3B en Q4_K_M en GPUs consumer son típicamente decenas de tokens por segundo, pero no hay cifras oficiales publicadas.
+- VRAM estimada para inferencia: el archivo GGUF Q4_K_M ocupa aproximadamente 1,9 GB, por lo que se estima un uso de VRAM en torno a 2-3 GB con overhead de contexto (estimación propia, no documentada por el autor).
+- GPU recomendadas: no disponible en la documentación del autor; por tamaño, cualquier GPU de consumo con al menos 4 GB de VRAM debería poder ejecutarlo.
+- Cabe en GPU de consumo: sí, previsiblemente en modelos como RTX 3060, RTX 4060, RTX 4090 o incluso GPUs con 4 GB de VRAM.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-drone-part-107`), llama.cpp y cualquier runner compatible con GGUF.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-drone-part-107 | 3,075 B | No disponible | FAA Part 107 study | Apache-2.0 | HF + Ollama |
-| HuggingFaceTB/SmolLM3-3B (base) | 3,075 B | No disponible | Generalista multilingüe | Apache-2.0 | HF |
-| Qwen2.5-3B-Instruct | ~3 B | 32k (referencia pública) | Generalista | Apache-2.0 | HF + Ollama |
-| Llama 3.2 3B Instruct | ~3,2 B | 128k (referencia pública) | Generalista | Llama 3.2 community | HF + Ollama |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| drbrentallenjensen-drone-part-107 | ~3,08 mil millones | no disponible | Apache-2.0 | GGUF (HF, Ollama) |
+| HuggingFaceTB/SmolLM3-3B (base) | ~3,08 mil millones | no disponible | Apache-2.0 | safetensors, GGUF |
+| Otros especialistas en normativa FAA | no disponible | no disponible | no disponible | no disponible |
 
-El modelo solo aporta ventaja específica en la especialización dominial Part 107; en capacidades generales es equivalente o inferior a su base y a otros modelos 3B generalistas. La ventaja práctica es el tamaño reducido y la disponibilidad en GGUF para ejecución offline.
+No se dispone de información sobre otros modelos especializados en la Parte 107 de la FAA para establecer una comparativa de rendimiento. Frente a su modelo base, la única ventaja documentada es la mejora reportada en el examen propio del autor (+0,7762 F1 de conjunto de tokens), sin verificación independiente.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte que "puede ser fluido y equivocado"; es un modelo pequeño de 3B parámetros, con riesgo alto de alucinación en detalles regulatorios.
-- No es un sustituto de juicio profesional: el contenido debe verificarse contra fuentes primarias de la FAA (reglamentos actuales, AC, manual de estudio oficial).
-- Idiomas: solo inglés; no está entrenado para castellano.
-- Licencia Apache-2.0: uso comercial permitido con atribución; sin embargo, dada la temática regulatoria, el riesgo recae sobre el usuario.
-- Métrica de evaluación única y propia (+0,7762 F1 sobre drills templados), sin validación externa ni benchmarks públicos.
-- El contexto máximo no está documentado; asumir ventanas cortas o moderadas heredadas de SmolLM3.
-- No hay soporte documentado de tool calling, agentes ni multimodalidad.
-- La model card menciona una versión "Pro" de pago con biblioteca de referencia; el demo gratuito está claramente acotado.
-- Descargas muy bajas (143) y 0 likes a la fecha: ecosistema de uso mínimo, sin feedback comunitario verificable.
+- El autor advierte explícitamente de que es un modelo pequeño de demostración que "puede ser fluido y estar equivocado"; recomienda verificar cualquier dato crítico contra fuentes primarias.
+- Riesgo de alucinación relevante en un dominio normativo regulado: no debe usarse como sustituto de la normativa vigente de la FAA ni del juicio de un profesional certificado.
+- Solo soporta inglés; no hay soporte documentado para otros idiomas.
+- La evaluación reportada emplea ejercicios plantillados dentro de la distribución, por lo que no garantiza el rendimiento en consultas reales fuera de ese patrón.
+- No se documenta la longitud de contexto, lo que limita la planificación de conversaciones largas.
+- Licencia Apache-2.0: permite uso comercial, pero el propio contenido del modelo no exime de la responsabilidad de verificar la normativa aplicable.
+- Uso previsto como ayuda de estudio y referencia, no como procedimiento operativo de vuelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-drone-part-107
-- Ollama (demo): https://ollama.com/ambitionmagician/drbrentallenjensen-drone-part-107
-- Modelo base SmolLM3-3B: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- Repositorio de SmolLM3: no disponible en la información proporcionada
-- Papers / blogs adicionales: no disponibles en la información proporcionada
+- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-drone-part-107
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B

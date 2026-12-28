@@ -1,83 +1,88 @@
 # IcPick/Hindsight-Memory-4B-GGUF
 
 ## Resumen
-Hindsight-Memory-4B-GGUF es una cuantización GGUF de Hindsight-Memory-4B v3, un modelo de 4.205.751.296 parámetros derivado mediante fine-tuning de Qwen/Qwen3.5-4B y desarrollado por IcPick. Su propósito es actuar como motor de memoria local para las fases de fondo Retain y Consolidation de Hindsight, sustituyendo el gasto recurrente en tokens de servicios en la nube por un único archivo Q4_K_M de 2,55 GiB ejecutable en GPU o en CPU sin VRAM.
 
-El modelo está orientado a tareas de agente: generación de texto con etiquetas think para razonamiento, salida JSON estricta y estructuración de recuerdos, según la model card. Se distribuye con licencia Apache-2.0, con soporte declarado para chino e inglés, y está empaquetado para llama.cpp con scripts de lanzamiento y archivo .env incluidos en el repositorio.
+Hindsight-Memory-4B es un modelo de 4.205.751.296 parametros derivado por ajuste fino (finetune) de Qwen/Qwen3.5-4B, publicado por el usuario IcPick en Hugging Face el 25 de diciembre de 2026. Su proposito es actuar como motor de memoria local para las operaciones de fondo Retain y Consolidation de Hindsight, versiones v1.3.3 a v1.4.1, sustituyendo llamadas recurrentes a API en la nube por inferencia local.
 
-Su relevancia práctica radica en que ofrece un componente de memoria persistente de bajo coste y con un footprint de 2,55 GiB que cabe en cualquier portátil, lo que facilita despliegues de agentes con memoria a largo plazo sin depender de API externas.
+La distribucion publicada es exclusivamente en formato GGUF para llama.cpp, con una cuantizacion Q4_K_M de 2,55 GiB que permite ejecucion tanto en GPU como en CPU sin VRAM. El modelo incorpora razonamiento nativo mediante etiquetas think y salida JSON estricta, dos requisitos habituales en pipelines de memoria estructurada de agentes.
+
+Su relevancia actual reside en que cubre un nicho concreto, la memoria persistente de agentes, con un coste de despliegue muy bajo: 2,55 GiB de pesos, salida estructurada verificable y licencia Apache-2.0. El repositorio acumula 524 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen/Qwen3.5-4B (fine-tune); no se detalla estructura interna |
-| Parametros totales | 4.205.751.296 (4,2 mil millones) |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B; detalles internos no disponibles) |
+| Parametros totales | 4.205.751.296 |
 | Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (2,55 GiB); el repositorio GGUF puede incluir otras, no especificadas |
-| Idiomas soportados | chino (zh) e ingles (en) |
+| Tipos de cuantizacion | Q4_K_M (2,55 GiB); otras variantes no disponibles en la informacion |
+| Idiomas soportados | zh (chino), en (ingles) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); tamano del repo 2,7 GB |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
-Hindsight-Memory-4B parte del modelo base Qwen/Qwen3.5-4B, indicado en los metadatos como finetune. La model card no detalla la arquitectura interna (número de capas, heads, uso de atención lineal, GQA, etc.), pero sí declara que el resultado está especializado en las etapas de Retain y Consolidation del sistema Hindsight, con soporte nativo de etiquetas think y de salida JSON estricta.
 
-En cuanto al entrenamiento, las etiquetas del repositorio mencionan RLVR (reinforcement learning con recompensas verificables) y DPO, lo que sugiere un proceso de post-entrenamiento con preferencias y recompensas programáticas para forzar formatos válidos y fidelidad en la extracción de recuerdos. No se publican cifras de tokens de entrenamiento, composición del dataset ni hiperparámetros. Tampoco se documentan innovaciones técnicas adicionales más allá de la cuantización GGUF para ejecución local.
+El modelo parte de Qwen/Qwen3.5-4B con relacion de ajuste fino (base_model_relation: finetune). La arquitectura subyacente es transformer, aunque la model card no detalla numero de capas, dimensiones ocultas, mecanismo de atencion ni configuracion de cabezas. Los 4.205.751.296 parametros corresponden a los metadatos del Hub para los pesos completos, no a la cuantizacion Q4_K_M publicada.
+
+Los tags del repositorio indican que el ajuste empleo RLVR (reinforcement learning with verifiable rewards) y DPO (Direct Preference Optimization) sobre la base, orientados a reforzar el razonamiento con etiquetas think y la generacion de JSON estricto. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de SFT. Tampoco se documentan innovaciones tecnicas propias mas alla del ajuste para memoria estructurada.
 
 ## Capacidades
-- Generación de texto conversacional (pipeline: text-generation).
-- Razonamiento con etiquetas think, según la model card, útil para separar análisis interno de salida final.
-- Salida JSON estricta y structured output, requisito del modo de memoria estructurada.
-- Extracción y consolidación de recuerdos para agentes (fase Retain y fase Consolidation).
-- Soporte de flujo multi-turno en el contexto de conversaciones de agente.
-- Capacidad multilingüe limitada a chino e inglés.
-- Integración con llama.cpp, y compatibilidad declarada con endpoints OpenAI (tag endpoints_compatible).
-- Scripts de lanzamiento y configuración (.env) incluidos en el repositorio.
+
+- Generacion de texto conversacional (etiqueta conversational) con soporte de razonamiento nativo mediante etiquetas think.
+- Salida JSON estricta y estructurada, requisito explicito de las tareas Retain y Consolidation de Hindsight.
+- Tareas de memoria de agentes: retencion de informacion y consolidacion de recuerdos.
+- Razonamiento reforzado mediante RLVR y alineacion con DPO segun los tags del modelo.
+- Multilingue limitado a chino e ingles.
+- Compatibilidad con llama.cpp y con endpoints compatibles (etiqueta endpoints_compatible).
+- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
-- Motor de memoria local para agentes: sustituye llamadas a modelos en la nube en las fases Retain (extraer recuerdos de interacciones) y Consolidation (fusionar y resumir recuerdos) con un Q4_K_M de 2,55 GiB ejecutado en local.
-- Reducción de costes en producción: al no depender de API, elimina el gasto recurrente en tokens en pipelines de memoria de alta frecuencia, manteniendo una calidad específica para la tarea.
-- Despliegue en portátil o patata de CI: con 2,55 GiB el modelo puede correr por CPU sin GPU, lo que facilita pruebas locales de agentes con memoria persistente.
-- Generación de estructuras JSON validadas para bases de datos de recuerdos: la salida estricta permite escribir directamente en SQLite, PostgreSQL u otros almacenes sin post-procesado manual.
-- Chatbot de soporte con memoria a largo plazo: el modelo extrae entidades y hechos de cada conversación y los consolida para que el asistente recuerde clientes entre sesiones.
-- Investigación en memoria de agentes: permite experimentar con RLVR y DPO en tareas de consolidación de memoria sin costes de API.
-- Ejecución offline en entornos sanitarios o regulados: 2,55 GiB y llama.cpp permiten un despliegue 100 % local con trazabilidad.
+
+- Motor de memoria local para agentes: sustituye las llamadas a modelos en la nube en las fases Retain y Consolidation de Hindsight, reduciendo el coste por token al ejecutar un modelo de 2,55 GiB en local.
+- Despliegue en servidores sin GPU: la cuantizacion Q4_K_M permite inferencia en CPU con cero VRAM, adecuada para entornos donde no hay acelerador disponible.
+- Pipelines de memoria estructurada: la salida JSON estricta permite parsear directamente los registros de memoria generados sin postprocesado fragil.
+- Prototipado de agentes con memoria persistente: util para desarrolladores que quieren validar arquitecturas de memoria a largo plazo antes de escalar a modelos mayores.
+- Extraccion y consolidacion de hechos en conversaciones: el modelo puede resumir y fusionar recuerdos de sesiones previas en formato estructurado.
+- Integracion en aplicaciones de escritorio o edge: el tamano de 2,55 GiB y la ausencia de dependencia de nube facilitan el empaquetado en clientes locales.
+- Evaluacion de tecnicas de alineacion (RLVR + DPO) en modelos pequenos: util como referencia reproducible para investigacion sobre razonamiento con recompensas verificables.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una métrica interna "SCHEMA 45/45", que parece indicar 45 de 45 pruebas de validación de esquema superadas, pero no se aporta contexto, conjunto de evaluación ni comparación con modelos de referencia.
+
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una cifra de rendimiento: 241 t/s en decodificacion (decode), sin especificar el hardware empleado.
 
 ## Requisitos de hardware
-- VRAM para inferencia: ~2,55 GiB con Q4_K_M (archivo) más overhead de KV cache; en práctica 3-4 GiB son suficientes para contextos moderados.
-- Cabe en GPU consumer: sí, en RTX 3060, RTX 4060, RTX 4070, RTX 4090 y otras con 6 GiB o más; también en Apple Silicon.
-- Opción CPU (zero-VRAM): la model card declara explícitamente ejecución en CPU sin VRAM; sin datos de latencia en CPU.
-- GPU recomendadas: RTX 4090, L4, A10G o superiores si se necesita throughput alto; A100/H100 no son necesarias por el tamaño.
-- Opciones de despliegue: llama.cpp (principal, según librería gguf y tag llama-cpp), endpoints compatibles con la API de OpenAI; scripts de lanzamiento incluidos en el repositorio. No se mencionan vLLM, TGI ni Ollama de forma explícita, aunque el formato GGUF encaja con Ollama.
-- Latencia y throughput: la cabecera del model card reporta 241 tokens/s en decode (no se especifica la GPU usada). El resto de mediciones no está disponible.
+
+- VRAM estimada: 2,55 GiB de pesos en Q4_K_M; el consumo total depende del contexto y del backend, no disponible.
+- Ejecucion en CPU: soportada explicitamente (zero-VRAM CPU segun la model card).
+- GPU recomendadas: no disponible; al tratarse de un modelo de 4,2B en Q4_K_M cabe en cualquier GPU consumer con mas de 3 GB de VRAM, aunque no se documentan pruebas concretas.
+- Opciones de despliegue: llama.cpp (libreria declarada), endpoints compatibles con la API de Hugging Face; no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: 241 t/s en decodificacion segun la model card, sin hardware de referencia.
+- Rendimiento en GPU o CPU de gama concreta: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Hindsight-Memory-4B-GGUF | 4,2 B | No disponible | SCHEMA 45/45 (auto-reportado); 241 t/s decode | Apache-2.0 | GGUF | Hub HF; repo 2,7 GB |
-| Qwen3.5-4B (base) | ~4 B | No disponible en la ficha | No disponible | Apache-2.0 (según base) | Safetensors/GGUF | Hub HF |
-| Modelos de memoria de agentes (MemGPT, Zep) | No disponible | No disponible | No disponible | Varía | No disponible | No disponible como GGUF comparativo |
-
-La comparativa directa con otros "memory engines" cuantizados no está disponible en la información proporcionada; el único punto de comparación firme es el modelo base Qwen3.5-4B, del que Hindsight-Memory-4B hereda el tamaño y la licencia.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Hindsight-Memory-4B v3 | 4.205.751.296 | No disponible | Apache-2.0 | GGUF (Q4_K_M, 2,55 GiB) | Ajuste de Qwen3.5-4B para memoria de agentes; razonamiento think y JSON estricto |
+| Qwen/Qwen3.5-4B | 4B (aprox.) | No disponible | No disponible en la informacion | No disponible | Modelo base sin ajuste para memoria estructurada |
+| Alternativas de memoria de agentes | No disponible | No disponible | No disponible | No disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-- Sesgos: al derivar de Qwen3.5-4B hereda los sesgos del modelo base; no se publican evaluaciones de sesgo.
-- Alucinación: al ser un modelo de 4 B especializado en extracción y consolidación de memoria, puede generar recuerdos inexistentes si el prompt no acota el contexto; las salidas JSON no garantizan veracidad.
-- Idiomas: solo chino e inglés; el castellano no está soportado según la model card.
-- Contexto: la longitud de contexto no está publicada, lo que dificulta dimensionar la ventana de memoria en producción.
-- Licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B (normalmente Apache-2.0 también).
-- Reputación del repositorio: 0 descargas y 0 likes en el momento de la ficha; conviene validar la calidad de las cuantizaciones y de los scripts antes de llevar a producción.
-- Etiquetas think: requieren un parser que separe razonamiento de respuesta final si se expone a usuarios.
-- Métrica SCHEMA 45/45 auto-reportada sin metodología; debe tratarse como indicio, no como benchmark verificado.
+
+- Cobertura linguistica limitada a chino e ingles; el rendimiento en castellano no esta documentado.
+- Longitud de contexto no especificada, lo que impide planificar tareas que requieran ventanas largas.
+- Modelo de 4,2B ajustado para una tarea concreta (memoria estructurada); su rendimiento en tareas generales de razonamiento o codigo no esta medido y previsiblemente sera inferior al de modelos de mayor tamano.
+- Riesgo de alucinacion en la consolidacion de recuerdos: no se documentan mecanismos de verificacion ni tasas de error en la model card.
+- La salida JSON estricta depende de prompts y formatos concretos; no se detalla el esquema exacto esperado ni la tasa de cumplimiento.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones heredadas del modelo base Qwen3.5-4B, no detalladas en la informacion.
+- El repositorio es muy reciente (creado el 25 de diciembre de 2026) y con poca traccion (524 descargas, 1 like); no hay evidencia de validacion por terceros.
+- La unica cifra de rendimiento (241 t/s) carece de hardware de referencia, por lo que no es directamente comparable.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/IcPick/Hindsight-Memory-4B-GGUF
-- Descarga directa Q4_K_M: https://huggingface.co/IcPick/Hindsight-Memory-4B-GGUF/resolve/main/Hindsight-Memory-4B-v3-Q4_K_M.gguf
+
+- Hugging Face: https://huggingface.co/IcPick/Hindsight-Memory-4B-GGUF
+- Descarga Q4_K_M: https://huggingface.co/IcPick/Hindsight-Memory-4B-GGUF/resolve/main/Hindsight-Memory-4B-v3-Q4_K_M.gguf
 - Scripts de lanzamiento: https://huggingface.co/IcPick/Hindsight-Memory-4B-GGUF/tree/main/launch-scripts
 - README en chino: https://huggingface.co/IcPick/Hindsight-Memory-4B-GGUF/blob/main/README_ZH.md
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

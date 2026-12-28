@@ -2,95 +2,91 @@
 
 ## Resumen
 
-Biochemistry Specialist (Demo) es un modelo de lenguaje especializado en bioquímica, publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador `ambitionmagician/drbrentallenjensen-biochemistry`. Se construye a partir de SmolLM3-3B de Hugging Face, al que se le ha fusionado (merge) un adaptador especializado en bioquímica y después se ha cuantizado a GGUF Q4_K_M. El objetivo declarado es ofrecer un asistente de estudio offline sobre moléculas de la vida, metabolismo y enzimas, ejecutable en hardware de consumo sin depender de la nube ni de cuentas de usuario.
+`ambitionmagician/drbrentallenjensen-biochemistry` es un modelo de lenguaje especializado en bioquímica, publicado por el investigador independiente Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador de Hub `ambitionmagician`. Se construye sobre HuggingFaceTB.SmolLM3-3B, un modelo base de 3.075.098.624 parámetros (3,08B), al que se le ha fusionado un adaptador especializado en bioquímica y posteriormente se ha cuantizado a GGUF Q4_K_M (unos 1,9 GB de pesos). El resultado es un modelo conversacional orientado a explicaciones de estructuras moleculares, rutas enzimáticas, ciclos metabólicos y química de la vida, con un enfoque declarado de estudio y apoyo formativo.
 
-El modelo tiene 3.075.098.624 parámetros en los metadatos del Hub y ocupa aproximadamente 1,9 GB en el repositorio, lo que lo hace apto para portátiles y equipos de gama media. Su relevancia radica en que es un ejemplo de especialización mediante adaptadores fusionados sobre un modelo base pequeño y abierto, distribuido en un formato directamente ejecutable con Ollama y llama.cpp.
+El modelo está diseñado para ejecutarse totalmente en local en hardware convencional (compatible con Ollama y cualquier runner basado en llama.cpp), sin dependencia de nube ni registro. Su relevancia actual reside en la aparición de especializaciones de bajo coste sobre modelos pequeños de 3B: permiten obtener respuestas ajustadas a un dominio concreto (bioquímica) desplegadas en un portátil o en un entorno sin conexión, a cambio de una ventana de conocimiento y una robustez reducidas frente a modelos generalistas de mayor tamaño.
 
-La ficha se basa exclusivamente en los datos públicos del repositorio de Hugging Face y la model card; no se dispone de información sobre arquitectura interna detallada, datos de entrenamiento del adaptador ni benchmarks externos independientes.
+La información disponible sobre el contexto nativo, la tokenización y los datos de entrenamiento del adaptador es limitada; esta ficha se limita a lo declarado en la model card y en los metadatos del Hub, marcando explícitamente como "no disponible" cualquier dato no publicado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (hereda la del modelo base SmolLM3-3B; la model card no detalla capas ni atención) |
-| Parametros totales | 3.075.098.624 |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (la model card no la especifica) |
-| Tipos de cuantizacion | GGUF Q4_K_M (única variante publicada) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
-| Modelo base | HuggingFaceTB/SmolLM3-3B |
-| Libreria | gguf |
-| Pipeline | text-generation |
-| Tarea / etiqueta | Specialist: biochemistry, conversational |
-| Tamano del repositorio | 1,9 GB |
-| Descargas / likes | 142 / 0 |
-| Fecha de creacion | 2026-12-19 |
-| Ultima actualizacion | 2026-12-25 |
+| Arquitectura | Transformer (base HuggingFaceTB.SmolLM3-3B) con adaptador de especialización en bioquímica fusionado |
+| Parámetros totales | 3.075.098.624 (≈3,08B, según metadatos del Hub) |
+| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | GGUF Q4_K_M (única cuantización publicada en el Hub) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (Q4_K_M, ~1,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura concreta no está documentada en la model card. El modelo se describe como SmolLM3-3B con un adaptador especializado en bioquímica fusionado y cuantizado posteriormente a GGUF Q4_K_M. No se detallan el número de capas, el tipo de atención, la función de activación ni la longitud de contexto nativa del base. SmolLM3-3B es un modelo de la familia SmolLM3 de Hugging Face, pero los datos de arquitectura de esa familia no se han trasladado a esta ficha porque provienen de conocimiento externo y no de la información proporcionada.
+El modelo parte de HuggingFaceTB.SmolLM3-3B, un transformer de 3,08B parámetros, y aplica encima un adaptador especializado en bioquímica que, según la model card, se ha fusionado con los pesos base antes de cuantizar a GGUF Q4_K_M. No se detalla en la información disponible el método de ajuste (por ejemplo, si fue LoRA o QLoRA), la composición exacta del dataset de bioquímica, el número de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
 
-Sobre el entrenamiento, la model card indica únicamente que se ha fusionado un adaptador de bioquímica sobre el base y que se ha cuantizado a Q4_K_M. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO u otra fase de alineamiento. El autor menciona una "sealed exam receipt" con una mejora de +0,7282 en F1 por conjunto de tokens (mean token-set F1) sobre el modelo base en su examen retenido de bioquímica, con ejercicios plantilla en distribución; el propio autor advierte que esta métrica es de entrenamiento/demostración y no una garantía de campo.
+El autor declara una métrica propia de validación: un incremento de +0,7282 en F1 de conjunto de tokens (token-set F1) sobre el modelo base en un examen de bioquímica retenido, formulado con ejercicios plantillados dentro de la distribución de entrenamiento. El propio autor advierte que esta puntuación no constituye una garantía fuera de ese entorno. No se informa de especificaciones técnicas adicional como atención lineal, decodificación especulativa u optimizaciones del stack de inferencia.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con foco en temas de bioquímica, metabolismo y enzimas.
-- Explicación de conceptos: pedir explicaciones simples, comparar opciones, recorrer ejemplos resueltos.
-- Apoyo al estudio: repreguntas tipo examen, elaboración de preguntas para un experto real.
-- Seguimiento de rutas metabólicas y descripción de enzimas y moléculas de la vida (según la model card).
-- Uso offline: no requiere conectividad ni cuenta, pensando para entornos de campo o sin internet.
-- Compatible con endpoints y con runners tipo llama.cpp/Ollama según la model card y la etiqueta `endpoints_compatible`.
-- No se mencionan capacidades de tool calling, function calling, visión, audio, ni modo de razonamiento explícito.
+- Generación de texto conversacional en inglés orientada al dominio de la bioquímica.
+- Explicación de conceptos: estructuras moleculares, rutas enzimáticas, ciclos metabólicos y química relacionada con procesos biológicos.
+- Formulación de respuestas "simplificadas" orientadas a aprendizaje y estudio.
+- Capacidad de comparar opciones y desarrollar ejemplos trabajados, según la descripción del autor.
+- Generación de cuestionarios y preguntas de repaso (función declarada en la model card).
+- Ejecución 100 % offline en hardware convencional vía Ollama o llama.cpp.
+- No se declara soporte explícito de tool calling, function calling, agentes, razonamiento en varios pasos con modo "thinking", visión, audio ni modos de pensamiento estructurado.
+- Soporte multilingüe limitado al inglés (idioma declarado en los metadatos).
 
 ## Casos de uso
 
-- Estudio autónomo de bioquímica: el modelo responde preguntas conceptuales sobre metabolismo y moléculas en inglés y funciona sin conexión, apropiado para estudiantes que repasan en portátil o en movilidad.
-- Repaso de rutas metabólicas: pedir recorridos paso a paso de vías metabólicas y comprender el papel de enzimas específicas, útil como material de repaso antes de un examen.
-- Generación de baterías de preguntas: el modelo elabora preguntas de examen y ejercicios de práctica, aprovechando la etiqueta `conversational` para turnos de pregunta-respuesta.
-- Flashcards y explicaciones simples: usar el modelo para obtener explicaciones en lenguaje llano de conceptos difíciles, comparando dos alternativas (por ejemplo, dos rutas o dos enzimas).
-- Asistencia en trabajo de campo sin internet: consultas sobre conceptos de bioquímica en aviones, zonas rurales o laboratorios con redes restringidas, dado que se distribuye como GGUF ejecutable localmente.
-- Punto de partida para especialización: como demo y plantilla para desarrolladores que quieran fusionar adaptadores sobre modelos pequeños de 3B y evaluar el proceso de cuantización GGUF.
-- Integración en pipelines locales de texto: uso como generador de texto en aplicaciones offline mediante Ollama o llama.cpp, con la ventaja de bajo huella de memoria (Q4_K_M ~1,9 GB).
+- Estudio de rutas metabólicas: el modelo puede explicar paso a paso un ciclo (por ejemplo, el ciclo de Krebs) y describir el papel de cada enzima, útil para estudiantes que preparan asignaturas de bioquímica o ciencias de la salud.
+- Repaso para exámenes: generar preguntas de práctica y preguntas tipo test sobre enzimas, metabolismo o estructuras moleculares a partir de las cuales el usuario puede autoevaluarse, aprovechando la función declarada de generación de cuestionarios.
+- Apoyo en trabajo de campo o en entornos aislados: al ejecutarse completamente offline en un portátil con Ollama, permite consultar conceptos bioquímicos sin conexión, por ejemplo en laboratorios con red restringida o en desplazamientos.
+- Comparación conceptual entre dos vías o dos enzimas: pedir al modelo una comparativa estructurada (sustrato, cofactor, producto, regulación) como borrador inicial que el usuario verifica después.
+- Material docente preliminar: redactar explicaciones introductorias o glosarios simplificados para clases de iniciación, siempre que se revise contra fuentes primarias.
+- Asistente de formulación de preguntas para expertos: el modelo puede generar una batería de dudas concretas que el usuario lleve a un tutor o investigador, aprovechando la advertencia del autor de no usar el modelo como sustituto del juicio profesional.
+- Integración en prototipos de chat local: al estar empaquetado como GGUF y ser compatible con el endpoint de Ollama, permite desplegar un asistente de bioquímica de demostración sin infraestructura de nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única métrica facilitada por el autor es un "sealed exam receipt" que reporta una mejora de +0,7282 en F1 por conjunto de tokens sobre el modelo base en un examen retenido de bioquímica con ejercicios plantilla en distribución; el autor aclara que esta cifra de entrenamiento no garantiza rendimiento en campo.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El único dato cuantitativo reportado por el autor es la métrica interna de "sealed exam receipt": delta +0,7282 en mean token-set F1 sobre el modelo base en un examen de bioquímica retenido, con ejercicios plantillados dentro de la distribución de entrenamiento. Este dato no equivale a benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) ni se ha comparado contra modelos públicos de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no se indica explícitamente; el archivo GGUF Q4_K_M ocupa ~1,9 GB, por lo que la memoria de inferencia rondará ese orden de magnitud más buffers de contexto.
-- GPU recomendadas: no disponible. Por tamaño, cabría plantear su uso en GPU de consumo con al menos 4 GB de VRAM, pero la model card no da recomendaciones específicas.
-- Cabida en consumer GPU: por el tamaño del archivo (~1,9 GB) y el patrón habitual de GGUF Q4_K_M, es compatible en principio con GPUs de consumo y con ejecución CPU; la información no especifica modelos concretos.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-biochemistry`), llama.cpp y runners compatibles con GGUF; la etiqueta `endpoints_compatible` sugiere soporte en Hugging Face Endpoints.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el archivo publicado es un GGUF Q4_K_M de ~1,9 GB; una estimación habitual de VRAM para un modelo 3B en Q4_K_M ronda los 2–3 GB incluyendo contexto y overhead, aunque la cifra exacta no está publicada.
+- GPU recomendadas: al tratarse de un modelo de 3B cuantizado, funciona en GPUs de consumo. Modelos como RTX 3060 12 GB, RTX 4060 8 GB, RTX 4070 o superiores son suficientes; en GPUs de datacenter (A100, H100) funciona con holgura pero resulta sobredimensionado.
+- Comportamiento en GPU de consumo: cabe en GPUs de gama media con 6–8 GB de VRAM (por ejemplo, RTX 2060 6 GB o RTX 3060 8 GB) y también en Apple Silicon con 8 GB o más de memoria unificada.
+- Ejecución en CPU: viable en llama.cpp/Ollama en CPU moderna, con velocidad inferior a la de GPU.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-biochemistry`) y cualquier runner compatible con llama.cpp; el autor no menciona vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles; el autor no publica mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Biochemistry Specialist (Demo) | 3,08B | No disponible | Apache-2.0 | HF + Ollama (GGUF Q4_K_M) |
-| HuggingFaceTB/SmolLM3-3B (base) | 3B aprox. | No disponible en esta ficha | Apache-2.0 (según ficha del base) | Hugging Face |
-| Otros especialistas pequeños sobre modelos 3B | No disponible | No disponible | Variable | Variable |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ambitionmagician/drbrentallenjensen-biochemistry | 3,08B | no disponible | Bioquímica (adaptador fusionado) | Apache-2.0 | GGUF vía HF y Ollama |
+| HuggingFaceTB.SmolLM3-3B (base) | 3,08B | no disponible en la información disponible | Generalista | Apache-2.0 | HF |
+| Otros modelos especializados en bioquímica de tamaño comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables especializados en bioquímica en la misma categoría; las cifras del base se incluyen solo como referencia y sin datos de benchmark. La comparativa con alternativas especializadas queda como "no disponible".
+La comparación más directa disponible es con su modelo base SmolLM3-3B: mismo tamaño y arquitectura, pero sin la especialización en bioquímica ni la cuantización GGUF preempaquetada. La ventaja declarada del modelo especializado es la mejora en F1 sobre ejercicios de bioquímica de su propio examen; la contrapartida es la pérdida potencial de generalidad fuera del dominio. No se han localizado en la información disponible modelos comparables de la misma categoría y tamaño para una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación explícitamente reconocido por el autor: el modelo es pequeño y puede ser fluido pero incorrecto; el propio autor recomienda verificar cualquier dato crítico contra fuentes primarias.
-- Sesgos: no se documentan sesgos concretos, pero al derivar de un modelo base pequeño en inglés, hereda las limitaciones del base.
-- Idioma: solo inglés; no se garantiza calidad en castellano u otros idiomas aunque la etiqueta declara únicamente `en`.
-- Contexto: la longitud de contexto no está documentada, lo que dificulta planificar tareas de ventana larga.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero conviene conservar atribuciones y avisos de licencia del modelo base y del autor.
-- Uso responsable: el autor la describe como ayuda de estudio y referencia, no sustituto de criterio profesional, normativa vigente ni procedimientos de laboratorio o campo.
-- Métrica de rendimiento: la mejora reportada (+0,7282 F1) proviene de un examen interno en distribución, no de benchmarks públicos ni de una evaluación externa independiente.
-- Repositorio con 0 likes y 142 descargas: proyecto de demostración con poca validación comunitaria.
+- El propio autor advierte de que es un "modelo de demostración pequeño" que "puede ser fluido e incorrecto"; cualquier dato crítico debe verificarse contra fuentes primarias.
+- Riesgo de alucinación: alto en un dominio técnico como la bioquímica, donde una explicación gramaticalmente coherente puede contener cifras, rutas o nombres de enzimas erróneos.
+- No sustituye el juicio profesional cualificado, la normativa vigente ni procedimientos de laboratorio; el uso clínico, regulatorio o de seguridad no está respaldado.
+- El delta reportado (+0,7282 en token-set F1) proviene de un examen personal con ejercicios plantillados dentro de la distribución; no es una garantía de generalización a preguntas reales fuera de ese formato.
+- Limitación de idioma: los metadatos declaran únicamente inglés; el castellano no está soportado formalmente.
+- La longitud de contexto no está publicada; no conviene asumir ventanas largas en producción.
+- Cuantización Q4_K_M: introduce pérdida de precisión frente a pesos en punto flotante; para tareas sensibles convendría reutilizar la versión base en precisión completa si estuviera disponible.
+- Licencia Apache-2.0: permite uso comercial y modificación siempre que se respeten las condiciones de atribución y avisos; el material derivado debe incluir la licencia. Aun así, las limitaciones de fiabilidad del modelo siguen siendo aplicables en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-biochemistry
-- Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-biochemistry
+- Ollama (demo): https://ollama.com/ambitionmagician/drbrentallenjensen-biochemistry
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
-- No se han proporcionado enlaces adicionales a papers, blogs, repositorios ni demos en la información disponible.
+- Paper, repositorio o demo adicionales sobre el adaptador de bioquímica: no disponibles.

@@ -2,95 +2,98 @@
 
 ## Resumen
 
-Solstice Black and White LoRA es un adaptador de estilo LoRA (rank 16, 2,5 millones de parametros en fp32) desarrollado por ThalisAI para el modelo de generacion de imagenes Solstice 62M, un modelo de difusion text-to-image especializado en pixel art de 32 px. Su funcion es convertir en blanco y negro cualquier sprite generado: anteponiendo el disparador `black and white` a la descripcion, el modelo dibuja una forma blanca con contornos negros y unas pocas lineas interiores oscuras, independientemente de los colores que mencione el texto.
+Solstice black and white LoRA es un adaptador de bajo rango (LoRA) de tipo estilo para el modelo de generacion de imagenes Solstice 62M, desarrollado por ThalisAI (thalismind). Su funcion es convertir en blanco y negro cualquier sprite generado por el modelo base: basta anteponer la expresion "black and white" al prompt para que el resultado se dibuje en dos tonos, con formas blancas, contornos negros y unas pocas lineas interiores negras, independientemente de los colores que mencione la descripcion.
 
-El adaptador se publica bajo licencia Apache 2.0 y se distribuye en safetensors, en dos variantes (fp32 y bf16). Es relevante porque demuestra un caso de uso muy concreto y bien resuelto: control de estilo monocromo en un modelo pequeno (62M de parametros) que puede ejecutarse en 1,0-1,4 GB de VRAM con el codificador de texto ligero Solstice Prism 60M, lo que lo hace viable en GPUs de consumo y en pipelines de generacion de assets pixel art.
+El adaptador tiene rango 4 y 0,63 millones de parametros, se distribuye en formato safetensors (fp32 y bf16) y se publica bajo licencia Apache 2.0. Requiere los pesos de la version 1.0 del modelo base (release d62-1224) y esta pensado para integrarse en flujos de pixel art mediante el nodo LoRA de Pixel Art Nodes para ComfyUI o mediante el script `generate.py` del repositorio base.
 
-La version publicada es d62-1211 (14 de diciembre de 2026) y solo es compatible con los pesos d62-1211 del modelo base. El repositorio tiene un tamano de 0,0 GB y no registra descargas ni likes en el momento de la consulta.
+Su relevancia es practica: aporta un control de estilo monocromo sin reentrenar el modelo base, con un adaptador muy pequeno (menos de 1 MB en bf16) que puede permanecer cargado sin afectar a los prompts que no incluyen la palabra clave.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion text-to-image Solstice 62M |
-| Parametros totales | 2,5 millones (rank 16, fp32) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion text-to-image de pixel art |
+| Parametros totales | 0,63 M (rango 4) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; se ofrecen pesos fp32 y bf16 |
-| Idiomas soportados | no disponible (prompts en ingles segun los ejemplos de la model card) |
+| Tipos de cuantizacion | no disponible (pesos en fp32 y bf16) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`black-and-white.safetensors` en fp32 y `black-and-white.bf16.safetensors` en bf16) |
+| Formato de pesos | safetensors (`black-and-white.safetensors` en fp32; `black-and-white.bf16.safetensors` en bf16) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 aplicado a todas las capas lineales de atencion y MLP del modelo base, ademas de las capas de pixel. El modelo base, Solstice 62M (release d62-1211, variante Regular), es un modelo de difusion text-to-image para sprites pixel art de 32 px; el LoRA tambien funciona sobre las variantes Turbo, donde el efecto puede ser mas intenso y conviene reducir la fuerza.
+Se trata de un adaptador LoRA de rango 4 acoplado a Solstice 62M, un modelo de generacion de imagenes de pixel art de 62 millones de parametros. El adaptador se aplica en inferencia sobre los pesos del modelo base (release d62-1224, version 1.0, modelo Regular), con la misma estructura de LoRA que los adaptadores propios de la release. La version beta para el release d62-1211 se conserva en el subdirectorio `d62-1211/`.
 
-Los datos de entrenamiento proceden de los propios sprites del modelo base: 253 sujetos dibujados a partir de captions simples, a los que se aplico una edicion de imagen exacta que conserva el contorno y las lineas oscuras mas fuertes como tinta negra y convierte el resto de pixeles en blanco. Se retuvieron 239 pares, de los cuales 24 se reservaron para validacion. El conjunto prior consta de 375 sprites sin disparador (los 239 pares mas 136 adicionales). La receta usa AdamW con learning rate 2e-4, batch 16, 1.500 pasos y mirroring activado; la mitad de cada batch es el conjunto prior. La perdida de validacion en los pares reservados bajo de 0,1736 (modelo base) a 0,1266 a los 1.500 pasos. Un entrenamiento anterior con un prior mas pequeno blanqueaba sprites sin disparador a los 750 pasos; con el prior ampliado y el checkpoint de 1.500 pasos, ninguno de 32 sprites de test sin disparador cambio.
+Los datos de entrenamiento son los propios sprites del modelo base, a los que se anadio el estilo mediante una edicion de imagen exacta. Esta version (d62-1224, 2026-12-27) parte del conjunto de datos publico de la release 1.0 (`ThalisAI/solstice-prior-d62-1224-dataset`). El numero de tokens, la composicion del dataset y si se empleo RLHF o DPO no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de sprites pixel art en blanco y negro (dos tonos: blanco con contornos y lineas interiores negras) mediante el disparador `black and white`.
-- Sobrescritura de los terminos de color del caption: aunque el prompt mencione "brown trunk" o "green crown", el resultado es monocromo.
-- Fuerza ajustable entre 0,25 y 1,0; a 0,75-1,0 el efecto es completo, mientras que entre 0,25 y 0,75 los sujetos viran uno a uno y producen mezclas de color y blanco.
-- Los prompts sin el disparador quedan practicamente inalterados, por lo que el LoRA puede permanecer cargado para generar otros sprites a color.
-- Compatibilidad con el modelo base Solstice 62M en variantes Regular y Turbo (en Turbo el efecto puede ser mas fuerte).
-- Integracion con ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- Carga con `generate.py` del repositorio base y opcion `--text-encoder prism-60m` para evitar el codificador gated.
-- No dispone de capacidades de texto, razonamiento, codigo, tool calling, agentes ni vision: es exclusivamente un adaptador text-to-image.
+- Generacion de imagenes de pixel art en estilo monocromo (blanco y negro) mediante texto.
+- Aplicacion selectiva por palabra clave: los prompts que incluyen "black and white" activan el estilo; los que no la incluyen permanecen mayoritariamente iguales al modelo base.
+- Control de intensidad del estilo mediante `--lora-strength` o el parametro equivalente en ComfyUI, recomendado entre 0.75 y 1.0.
+- Compatibilidad con los modelos Regular y Turbo de Solstice 62M (en Turbo el efecto puede ser mas intenso, por lo que se sugiere reducir la fuerza).
+- Conservacion de la forma y la pose del sprite del modelo base con la misma semilla, con pequenos desplazamientos de pose.
+- Preservacion de lineas interiores (barbas, capuchas, placas de armadura, cordones de botas) en figuras, aunque los objetos tienden a quedar como formas blancas planas.
+- Soporte de generacion orientada a sprites de 32 px (el prefijo `pixel art, 32px, ` lo anade `generate.py`).
+- Capacidad de prompt negativo y de seleccion de semilla, heredadas del pipeline base.
+- No se dispone de datos sobre soporte multilingue, tool calling, agentes, vision o audio.
 
 ## Casos de uso
 
-- Generacion de assets monocromos para juegos retro: anteponiendo `black and white` al caption se obtienen sprites de 32 px en dos tonos listos para integrar en tilesets o interfaces de estilo 1-bit, con la ventaja de que el LoRA puede quedar cargado y solo afecta a los prompts que llevan el disparador.
-- Prototipado rapido de personajes y objetos en blanco y negro: util para validar siluetas y legibilidad antes de decidir la paleta final, ya que la forma se mantiene con la misma semilla aunque la pose pueda variar ligeramente.
-- Produccion de iconografia y elementos de HUD monocromos: objetos como manzanas, teteras o calaveras se leen mejor que figuras humanas (caballero, arquero, mago), por lo que el caso encaja en objetos e iconos.
-- Pipelines de generacion por lotes en ComfyUI: el nodo LoRA de Pixel Art Nodes permite encadenar el adaptador en grafos de generacion masiva de sprites monocromos con fuerza configurable.
-- Experimentacion en investigacion de control de estilo: el caso documenta un metodo reproducible de edicion exacta de imagen para crear pares de entrenamiento y un esquema de prior set para evitar el blanqueado de prompts no disparados, replicable en otros estilos.
-- Despliegue en entornos con VRAM limitada: con el codificador Prism 60M el conjunto cabe en 1,0-1,4 GB de GPU, lo que permite generar sprites monocromos en portatiles o GPUs de gama de entrada.
-- Generacion de variantes monocromas de un catalogo existente: al mantener la misma semilla y cambiar solo la presencia del disparador, se pueden obtener versiones en blanco y negro de sprites ya generados con cambios minimos en la forma.
+- Generacion de sprites monocromos para juegos con estetica retro: anteponiendo "black and white" al prompt se obtienen sprites de 32 px con contornos negros y formas blancas, utiles para prototipado de assets o para estilos de alto contraste.
+- Integracion en pipelines de pixel art con ComfyUI: el nodo LoRA de Pixel Art Nodes permite cargar el adaptador y controlar la fuerza sin modificar la configuracion del modelo base, indicado para flujos de trabajo con variantes de estilo encadenadas.
+- Prototipado rapido en entornos con VRAM limitada: el modelo base, usando el codificador de texto Prism 60M, puede ejecutarse en 1,0 a 1,4 GB de memoria GPU, por lo que cabe en tarjetas de consumo y permite iterar sobre assets monocromos sin infraestructura dedicada.
+- Produccion de variantes de assets por semilla: con la misma semilla y distinta fuerza (0.25, 0.5, 0.75, 1.0) se obtienen grados intermedios de conversion, util para generar hojas de estilo de un mismo sprite.
+- Generacion de iconografia monocroma para interfaces y mapas tiles: los objetos (manzanas, setas, teteras, peces) se convierten en formas blancas planas con contorno negro, adecuadas para pictogramas de bajo detalle.
+- Investigacion sobre adaptadores de bajo rango para modelos generativos pequenos: el adaptador de 0,63 M de parametros sobre un base de 62 M es un caso de estudio manejable para analizar como una palabra clave condiciona el espacio latente (el atlas de embeddings del autor permite explorar esta relacion).
+- Control de estilo en produccion sin reentrenar: el adaptador puede permanecer cargado porque los prompts sin la palabra clave apenas cambian, lo que permite alternar sprites monocromos y a color en la misma sesion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la perdida de validacion: 0,1736 para el modelo base y 0,1266 a los 1.500 pasos en los 24 pares reservados. Ademas, se indica que los 16 sujetos de las imagenes de muestra salen en blanco y negro con fuerza 1,0 en las semillas 42 y 43, y que ninguno de los 32 sprites de test sin disparador cambio tras el entrenamiento.
+No se han publicado resultados de benchmarks en la informacion disponible. Las unicas evaluaciones cualitativas descritas son hojas de muestra con semillas fijas (semillas 0, 1, 42 y 43) sobre 16 prompts de sujetos, que muestran conversion total a blanco y negro a fuerza 1.0 en todos los sujetos en las semillas 42 y 43, con excepcion de detalles pequenos (por ejemplo, pico naranja de un pato en la semilla 43).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,0-1,4 GB de GPU con el codificador de texto ligero Solstice Prism 60M (`--text-encoder prism-60m`); con el codificador por defecto (gated) el requisito es mayor, aunque no se especifica la cifra.
-- GPU recomendadas: no se indica una lista concreta; el rango de 1,0-1,4 GB permite GPUs de consumo como RTX 3060, RTX 4060 o superiores, y tambien A100/H100 para despliegues en servidor.
-- Cabe en GPU de consumo: si, con el codificador Prism 60M.
-- Opciones de despliegue: script `generate.py` del repositorio de Solstice 62M, y ComfyUI mediante el nodo LoRA de Pixel Art Nodes.
-- Latencia y throughput: no disponibles. La model card indica los ajustes de muestreo usados para las imagenes de muestra: 30 pasos Heun, guidance 4,0, semillas 42 y 43.
+- VRAM estimada: 1,0 a 1,4 GB de memoria GPU para el modelo base usando el codificador de texto Prism 60M (sin descargar el codificador gated por defecto). El adaptador LoRA en si ocupa menos de 1 MB en bf16.
+- GPU recomendadas: no se indican modelos concretos; por el rango de memoria, cabe en cualquier GPU de consumo con al menos 2 GB de VRAM.
+- Cabe en GPU de consumo: si, en tarjetas con 2 GB o mas de VRAM (por ejemplo, GTX 1650, RTX 3050, RTX 4060).
+- Opciones de despliegue: script `generate.py` del repositorio Solstice 62M; nodo LoRA en ComfyUI via Pixel Art Nodes. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de imagen).
+- Latencia y throughput: no disponible.
+- Requisito adicional: el codificador de texto por defecto esta gated; la alternativa Prism 60M (`ThalisAI/solstice-prism-60m-t5gemma2b`) evita esa descarga gated.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia interna, el propio autor publica otros LoRA para el mismo modelo base (listados en Hugging Face bajo `base_model:adapter:ThalisAI/solstice-62m-pixel-art`), pero no se incluyen sus especificaciones ni resultados.
+| Modelo | Tipo | Parametros | Contexto/Resolucion | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Solstice black and white LoRA (ThalisAI) | LoRA de estilo sobre modelo de difusion de pixel art | 0,63 M (rango 4) | no disponible (sprites de 32 px) | cualitativo, 16 sujetos en semillas 42 y 43 | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
+| Solstice 62M (base) | Modelo text-to-image de pixel art | 62 M | no disponible | no disponible | no disponible | Hugging Face |
+| Otros LoRA de estilo para Solstice 62M | Adaptadores LoRA | no disponible | no disponible | no disponible | no disponible | listados en Hugging Face bajo `base_model:adapter:ThalisAI/solstice-62m-pixel-art` |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Solstice Black and White LoRA | 2,5M (LoRA rank 16) | no disponible | perdida de validacion 0,1266 | Apache 2.0 | Hugging Face (ThalisAI) |
-| Otros LoRA de Solstice 62M | no disponible | no disponible | no disponible | no disponible | Hugging Face (ThalisAI) |
-| Alternativas externas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo es compatible con los pesos d62-1211 del modelo base Solstice 62M; no funciona con otras versiones.
-- Los objetos se leen mejor que las figuras: solo sobreviven como detalle interior las lineas oscuras fuertes, por lo que caballero, arquero y mago son mas dificiles de interpretar que manzana, tetera o calavera.
-- A fuerza 0,75 puede quedar algo de color (por ejemplo, el pico naranja del pato o la capa verde del arquero); para monocromo completo se recomienda 1,0.
-- Entre 0,25 y 0,75 los sujetos viran uno a uno, produciendo mezclas de color y blanco.
-- En las variantes Turbo el efecto puede ser mas fuerte y conviene bajar la fuerza para evitar que se pase.
-- La pose puede variar ligeramente respecto a la generacion sin LoRA, aunque la forma se mantiene con la misma semilla.
-- El modelo base hace poco con las palabras `black and white` por si solas: sin el LoRA, la silla vira a negro o blanco pero la mayoria de sujetos no cambian.
-- Los prompts de ejemplo estan en ingles; no hay informacion sobre soporte de otros idiomas.
-- No hay datos publicados de sesgos, tasas de alucinacion ni evaluaciones de calidad fuera de las 16 captions de muestra.
-- La licencia Apache 2.0 permite uso comercial, pero el codificador de texto por defecto es gated y requiere aceptar sus condiciones; la alternativa Prism 60M evita esa descarga.
-- El repositorio figura con 0,0 GB de tamano y sin descargas ni likes, lo que sugiere que la informacion de despliegue y validacion por terceros es practicamente inexistente.
+- Dependencia estricta de version: los archivos de este repositorio solo funcionan con los pesos d62-1224 (1.0) del modelo base; para la version beta d62-1211 deben usarse los archivos de `d62-1211/`.
+- El estilo puede sobresalir en los modelos Turbo, donde el efecto es mas fuerte; se recomienda bajar la fuerza.
+- Con fuerza 0.25 o 0.5 la conversion es parcial: algunos sujetos conservan color (capa verde del arquero, tunica azul del mago, pez, sombrero rojo de la seta en la semilla 42; hoja verde de la manzana a 0.75).
+- Con fuerza 1.0 los objetos pierden casi todas las lineas interiores (manzana, seta, tetera, pez) y pasan a ser formas blancas planas, lo que puede eliminar detalle util para ciertos usos.
+- Pequenos detalles de color pueden persistir en algunas semillas (cereza roja, jardinera, manchas de color).
+- Los prompts sin la palabra clave "black and white" no quedan completamente intactos: se observan cambios pequenos en algunos sujetos (escudo de caballero, empunadura de espada).
+- La pose puede variar ligeramente respecto al modelo base aunque se conserve la semilla.
+- No hay datos publicados sobre sesgos, idiomas soportados ni evaluaciones cuantitativas de calidad o fidelidad.
+- El repositorio figura con 0 descargas y 0 likes y un tamano de 0.0 GB, lo que sugiere un lanzamiento muy reciente (creado el 2026-12-14, actualizado el 2026-12-27) sin validacion comunitaria.
+- El codificador de texto por defecto del modelo base esta gated, lo que puede complicar el despliegue automatizado si no se usa la alternativa Prism 60M.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ThalisAI/solstice-black-and-white-lora
+- Repositorio Hugging Face: https://huggingface.co/ThalisAI/solstice-black-and-white-lora
 - Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Codificador de texto Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
-- Repositorio del autor en GitHub: https://github.com/thalismind
-- Nodos de ComfyUI para pixel art: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Codificador de texto alternativo Solstice Prism 60M: https://huggingface.co/ThalisAI/solstice-prism-60m-t5gemma2b
+- Dataset de la release 1.0: https://huggingface.co/ThalisAI/solstice-prior-d62-1224-dataset
+- Todos los LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
 - Solstice LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=black-and-white
 - Solstice Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
-- Listado de LoRA para Solstice 62M: https://huggingface.co/models?other=base_model:adapter:ThalisAI/solstice-62m-pixel-art
+- Nodos LoRA para ComfyUI: https://github.com/thalismind/comfyui-pixel-art-nodes
+- Perfil del autor: https://github.com/thalismind
+- Licencia Apache 2.0: se incluye en el repositorio como `LICENSE`

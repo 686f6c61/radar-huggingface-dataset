@@ -5,7 +5,7 @@
   "author": "ProprietaryLegal",
   "url": "https://huggingface.co/ProprietaryLegal/swift-1.5-27b-v100-serving",
   "created_at": "2026-10-23T14:22:03.000Z",
-  "updated_at": "2026-12-25T07:10:48.000Z",
+  "updated_at": "2026-12-26T16:35:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

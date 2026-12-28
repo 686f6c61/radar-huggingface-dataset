@@ -2,50 +2,52 @@
 
 ## Resumen
 
-kai-nano-v0 es un modelo de generacion de texto de muy pequeno tamano (60.310.016 parametros, aproximadamente 60 millones) desarrollado por KOHENOOR-AI y publicado en Hugging Face bajo licencia Apache 2.0. El modelo esta orientado a su uso como chatbot en dispositivos locales, con enfasis explicito en inferencia offline sobre CPU, segun las etiquetas de su model card (small-language-model, on-device, offline, cpu). El repositorio ocupa apenas 0,1 GB, lo que lo situa en la categoria de modelos ligeros aptos para entornos con recursos muy limitados.
+KAI-Nano v0 (Testnet) es un modelo de lenguaje experimental de 60.310.016 parámetros desarrollado por Kohenoor Labs (Kohenoor Technologies), entrenado desde pesos inicializados aleatoriamente sobre la infraestructura Alpha de la compañía y sometido después a varias rondas de ajuste supervisado (SFT). Se publica como hito histórico y de ingeniería que marca el inicio del desarrollo de modelos de lenguaje soberanos en Kohenoor, no como un modelo listo para producción.
 
-Su relevancia radica precisamente en esa restriccion: un modelo de ~60M de parametros distribuido en formato GGUF y con soporte para Ollama permite desplegar un asistente conversacional basico sin acceso a red ni GPU dedicada, algo poco habitual en modelos medianos o grandes. El acceso al repositorio es restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+El modelo está orientado a inferencia local y offline en CPU, con cuantizaciones GGUF muy pequeñas (Q4_K_M de 39,9 MB y Q8_0 de 64,3 MB), y se distribuye bajo licencia Apache 2.0. Forma parte de una hoja de ruta de doce generaciones (v0 a v11) que culmina en un modelo de 6.000 millones de parámetros; la v0 valida las etapas iniciales del pipeline: preentrenamiento, SFT, evaluación, cuantización y despliegue local.
 
-La informacion publicada sobre el modelo es escasa en cuanto a arquitectura interna, datos de entrenamiento y resultados de evaluacion, por lo que la mayoria de las especificaciones tecnicas detalladas aparecen como "no disponible" en esta ficha.
+Es relevante ahora porque representa el punto de partida público de una familia de modelos compactos centrada en reducir requisitos de infraestructura (CPU primero, operación sin GPU, sin conexión) frente a la tendencia de escalar el tamaño de los modelos. Sus capacidades son deliberadamente limitadas: solo inglés, solo texto, interacciones cortas y propensión a repeticiones y errores factuales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de lenguaje de tipo transformer segun la pipeline text-generation; detalles no publicados) |
-| Parametros totales | 60.310.016 (aproximadamente 60 M) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (artefactos publicados en GGUF; niveles concretos no especificados) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (etiqueta gguf); otros formatos no disponibles |
+| Arquitectura | Transformer (familia de modelos de lenguaje; detalles internos no disponibles) |
+| Parametros totales | 60.310.016 (aproximadamente 60M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible ("short context" segun la hoja de ruta) |
+| Tipos de cuantizacion | GGUF: Q4_K_M (39,9 MB) y Q8_0 (64,3 MB) |
+| Idiomas soportados | Ingles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (orientado a Ollama y despliegue local) |
+
+Datos adicionales del repositorio: tamano del repo de 0,1 GB, pipeline `text-generation`, modelo base `Kohenoor/KAI`, DOI `10.57967/hf/12800`, checksums SHA-256 en `CHECKSUMS.sha256` y fuentes de datos de entrenamiento documentadas en `NOTICE`.
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna mas alla de su etiquetado como small-language-model y su pipeline de text-generation, por lo que no se puede confirmar si emplea un transformer estandar, mecanismos de atencion lineal u otra variante. Con 60.310.016 parametros totales, el modelo se situa en el rango de los modelos ultraligeros y encaja en la categoria de generacion de texto para dispositivos (on-device) y ejecucion en CPU.
+La model card no detalla la arquitectura interna (numero de capas, dimensiones de embeddings, tipo de atención ni tokenizador); solo se indica que es un modelo de lenguaje de 60.310.016 parámetros. El entrenamiento consta de dos fases descritas: un preentrenamiento desde inicialización aleatoria sobre la infraestructura Alpha de Kohenoor y, a continuación, múltiples rondas de ajuste supervisado (SFT) para evaluar la receptividad, la capacidad de aprendizaje y la adaptabilidad del modelo.
 
-Tampoco se han publicado datos sobre el corpus de entrenamiento: numero de tokens, composicion del dataset, proceso de alineamiento (RLHF, DPO u otros) o tecnicas de optimizacion como decodificacion especulativa. El modelo se distribuye en formato GGUF, lo que sugiere un flujo de trabajo orientado a llama.cpp y Ollama para inferencia quantizada, aunque los niveles concretos no se especifican.
+No se especifica el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de alineamiento como RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. La hoja de ruta pública (v0 a v11) indica objetivos planificados de contexto (de contexto corto en v0 hasta 256K en versiones posteriores) y de cuantización máxima, pero no describe mecanismos de arquitectura para versiones futuras.
 
 ## Capacidades
 
-- Generacion de texto en ingles, segun el unico idioma declarado en los metadatos del Hub.
-- Orientacion a chatbot conversacional, segun las etiquetas chatbot y text-generation.
-- Diseno para ejecucion local y sin conexion (offline) sobre CPU, segun las etiquetas on-device, offline y cpu.
-- Compatibilidad con APIs estilo endpoints, segun la etiqueta endpoints_compatible.
-- Soporte de tool calling / function calling: no disponible en la informacion publicada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el modelo declara unicamente ingles.
-- Modo de razonamiento explicito (etiquetas think), vision o audio: no disponible.
+- Generación de texto en inglés con calidad de chatterbot ligero, orientada a interacciones cortas.
+- Ajuste a instrucciones mediante SFT, con capacidad limitada de seguimiento de instrucciones.
+- Comprensión lectora limitada, según la propia model card.
+- Aritmética muy limitada; el autor recomienda usar su calculador auxiliar ("calculator helper") para operaciones numéricas.
+- Diseñado para inferencia en CPU, sin conexión y en dispositivo.
+- Capacidad de ejecución vía Ollama y GGUF (etiquetas `ollama`, `gguf`, `on-device`, `cpu`, `offline`).
+- No se declara soporte de tool calling, function calling, agentes, razonamiento en varios pasos, visión, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Asistente conversacional sin conexion en equipos de bajos recursos: con ~60M de parametros y artefactos GGUF, el modelo puede ejecutarse en CPU sin red, lo que permite integrar un chatbot en portatiles, puestos de trabajo aislados o entornos con conectividad intermitente.
-- Prototipado rapido de aplicaciones de chat en local: la compatibilidad con Ollama y el reducido tamano del repositorio (0,1 GB) facilitan levantar un endpoint de generacion de texto para pruebas de integracion antes de migrar a modelos mayores.
-- Filtro o preprocesado textual en pipelines ligeros: su coste de inferencia bajo lo hace apto para tareas de generacion de etiquetas breves, reformulacion o resumenes cortos en sistemas donde no es viable cargar modelos de varios miles de millones de parametros.
-- Educacion y aprendizaje de despliegue de LLM: al ser ejecutable en CPU y estar licenciado bajo Apache 2.0, sirve como caso practico para estudiar cuantizacion GGUF, tokenizacion e inferencia local en un entorno controlado.
-- Aplicaciones embebidas o edge computing: equipos sin GPU dedicada pueden ejecutar inferencia de texto con un modelo de 60M de parametros para respuestas basicas o completado de texto en interfaces locales.
-- Evaluacion de seguridad y reproducibilidad: el acceso restringido (gated) y la licencia permisiva permiten auditar el comportamiento de un modelo pequeno en escenarios de generacion de texto antes de incorporarlo a un flujo mayor.
+- Prototipado de pipelines de despliegue local: sirve como banco de pruebas para validar la cadena completa GGUF/Ollama en CPU antes de migrar a versiones mayores de la familia (v1 en adelante).
+- Aplicaciones educativas de demostración: permite a estudiantes e investigadores inspeccionar el comportamiento de un LLM de 60M parámetros, sus límites y su cuantización en hardware modesto.
+- Experimentación en cuantización: sus pesos Q4_K_M (39,9 MB) y Q8_0 (64,3 MB) permiten medir el impacto de la precisión reducida sobre el tamaño y la naturaleza de las salidas.
+- Chatbots de respuestas cortas sin conexión: su diseño para interacciones breves y operación offline encaja en demostraciones de asistentes conversacionales básicos en entornos sin red.
+- Investigación en procesos de SFT: el autor lo describe como vehículo para evaluar la receptividad y adaptabilidad ante rondas sucesivas de ajuste supervisado.
+- Pruebas de integración con la infraestructura de Kohenoor: verificaciones de carga de pesos, checksums (`CHECKSUMS.sha256`) y compatibilidad con Ollama en entornos de desarrollo.
+- Generación de texto exploratoria en entornos con recursos extremadamente limitados (dispositivos de gama baja, contenedores mínimos), siempre que se tolere la baja fiabilidad factual y las repeticiones.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +55,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 60.310.016 parametros, la inferencia en FP16 requeriria aproximadamente 120 MB solo de pesos, y en cuantizaciones GGUF de 4 bits alrededor de 30-40 MB, valores estimados a partir del numero de parametros y no publicados por el autor.
-- GPU recomendadas: no disponibles; el modelo esta orientado a CPU segun sus etiquetas.
-- Compatibilidad con GPU de consumo: no declarada. Por tamano, cualquier GPU de consumo seria suficiente en terminos de memoria, pero no hay datos de rendimiento que lo confirmen.
-- Opciones de despliegue: GGUF y Ollama son los formatos y herramientas sugeridos por las etiquetas del Hub; llama.cpp es el ejecutor natural para GGUF; soporte en vLLM o TGI: no disponible.
+- VRAM estimada: no requiere GPU; con cuantización Q4_K_M ocupa 39,9 MB y con Q8_0 64,3 MB en memoria o disco, según las cifras de la model card.
+- GPU recomendadas: innecesarias; el modelo está diseñado para inferencia en CPU ("CPU-first").
+- Cabe en cualquier GPU de consumo, y en la mayoría de microcontroladores y equipos domésticos; no se listan requisitos mínimos de RAM en la información disponible.
+- Opciones de despliegue: Ollama (etiqueta oficial) y archivos GGUF; no se documenta soporte para vLLM, TGI o llama.cpp aunque el formato GGUF es compatible habitualmente con este último.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| kai-nano-v0 (KOHENOOR-AI) | 60.310.016 | no disponible | no disponible | Apache 2.0 | Hugging Face, acceso restringido (gated), formato GGUF |
-| Alternativas comparables de ~60M-100M para on-device | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| KAI-Nano v0 (Kohenoor Labs) | 60,3M | No disponible | Ingles | Apache 2.0 | GGUF | Experimental, testnet, CPU-first |
+| Modelos comparables de la misma categoria (el propio autor menciona su serie KAIPAL/KAI-Lite y SuperKAI en KENOS) | No disponible | No disponible | No disponible | No disponible | No disponible | Referenciados en la model card, sin especificaciones publicadas en la informacion disponible |
+| Otros modelos compactos de ~60M | No disponible | No disponible | No disponible | No disponible | No disponible | No se proporcionan datos de comparacion |
 
-No se dispone en la informacion proporcionada de modelos comparables con datos verificables para establecer una comparativa cuantitativa.
+La informacion disponible no incluye datos de benchmarks ni especificaciones de modelos comparables, por lo que no es posible establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; un modelo de 60M de parametros entrenado en ingles tiende a presentar sesgos y conocimientos limitados, pero no hay documentacion al respecto en la ficha.
-- Riesgo de alucinacion: alto por su reducido tamano y por la ausencia de evaluaciones publicadas; no se recomienda su uso en tareas que exijan exactitud factual sin supervision.
-- Limitaciones de idioma: solo ingles; no hay soporte declarado de castellano ni de otros idiomas.
-- Longitud de contexto: no disponible, lo que impide planificar conversaciones multi-turno largas con garantias.
-- Restriccion de acceso: el repositorio es gated; es obligatorio aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que afecta a la automatizacion de pipelines de descarga.
-- Licencia: Apache 2.0, permisiva para uso comercial y modificacion, con obligacion de conservar avisos de licencia y atribucion.
-- Caveat de produccion: la ausencia de benchmarks publicados y de documentacion sobre contexto y cuantizacion hace recomendable una evaluacion propia antes de usar el modelo en cualquier entorno productivo.
+- Modelo experimental declarado explícitamente "not intended for production use"; orientado solo a investigación, experimentación y desarrollo.
+- Puede repetirse con frecuencia y generar respuestas incorrectas.
+- Comprensión lectora y seguimiento de instrucciones limitados.
+- Aritmética limitada; el autor recomienda un calculador auxiliar para cálculos numéricos.
+- Solo inglés y solo texto; diseñado para interacciones cortas.
+- No adecuado para razonamiento avanzado, recuperación de conocimiento ni decisiones consecuentes.
+- No sustituye a las series KAIPAL (KAI-Lite) ni a Premium SuperKAI según la model card.
+- Riesgo de alucinación y sesgos no cuantificados en la informacion disponible.
+- Licencia Apache 2.0 permisiva para uso comercial, pero los términos de productos y servicios de Kohenoor son separados y no restringen los derechos concedidos por la licencia del modelo.
+- Fuentes y licencias de los datos de entrenamiento documentadas en `NOTICE` (no incluidas en la información disponible).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KOHENOOR-AI/kai-nano-v0
-- DOI asociado: doi:10.57967/hf/12800 (https://doi.org/10.57967/hf/12800)
-- Repositorio o paper adicional, blog o demo: no disponible en la informacion proporcionada.
+- Hugging Face: https://huggingface.co/KOHENOOR-AI/kai-nano-v0
+- DOI: https://doi.org/10.57967/hf/12800
+- Sitio del autor: www.kohenoor.net
+- Contacto: info@kohenoor.tech

@@ -2,108 +2,98 @@
 
 ## Resumen
 
-Agent-Venus-35BA3B-GGUF es la version cuantizada en formato GGUF del modelo Arun63/Agent-Venus-35BA3B, un modelo de tipo MoE orientado a casos de uso agenticos, razonamiento, tool calling, function calling y computer use sobre interfaces graficas (GUI), publicado bajo licencia Apache 2.0. La cuantizacion la firma mradermacher, un conocido generador de quants GGUF de la comunidad, y esta pensada para permitir la ejecucion del modelo en entornos con llama.cpp y derivados (Ollama, LM Studio, etc.), algo inviable con los pesos originales de 56.376.690.560 parametros.
+Agent-Venus-35BA3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) orientado a casos de uso agente: razonamiento, uso de herramientas (tool use), function calling y computer use/GUI. El modelo original (Arun63/Agent-Venus-35BA3B) sirve como base y mradermacher publica esta variante cuantizada en formato GGUF para su ejecución local con llama.cpp y runtimes compatibles.
 
-El modelo se presenta como multimodal (incluye archivos mmproj para el proyector de vision en GGUF) y declara soporte para ingles y chino, ademas de etiquetas relacionadas con seguridad y agentes de navegacion por GUI. La relevancia actual radica en que combina un formato MoE con una oferta amplia de cuantizaciones estaticas (desde Q2_K hasta Q8_0) en un unico repositorio de 413 GB, lo que facilita desplegar un modelo de decenas de miles de millones de parametros en hardware modesto siempre que se acepte cierta perdida de calidad.
+La ficha que nos ocupa corresponde a la colección de cuantizaciones estáticas en GGUF, que incluye desde Q2_K (25,7 GB) hasta Q8_0 (60,4 GB), más ficheros mmproj (0,7-1,0 GB) para el componente multimodal. Los metadatos del Hub reportan 56.376.690.560 parámetros en los pesos completos y un tamaño de repositorio total de 413,0 GB (todas las cuantizaciones juntas). El soporte de idiomas declarado es inglés y chino (en, zh).
 
-El repositorio se creo y actualizo el 25 de diciembre de 2026 y, en el momento de esta ficha, no presenta descargas ni apenas interacciones, lo que indica que es un lanzamiento muy reciente o poco difundido.
+Su relevancia actual está en que ofrece una alternativa abierta, con licencia Apache-2.0 y disponibilidad en cuantizaciones aptas para GPUs de consumo, a modelos propietarios para tareas de agentes y control de interfaz gráfica. La cuantización de mradermacher permite desplegar este modelo de ~56B en máquinas con entre 24 y 64 GB de VRAM o memoria unificada, según el nivel de calidad elegido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) segun las etiquetas de la model card; detalles internos no disponibles |
-| Parametros totales | 56.376.690.560 |
-| Parametros activos | No disponible |
+| Arquitectura | Mixture of Experts (MoE), según etiqueta del repositorio; detalles finos no disponibles |
+| Parametros totales | 56.376.690.560 (según metadatos del Hub); el nombre comercial indica ~35B activos |
+| Parametros activos | No disponible (el nombre sugiere 3B activos en la notación "35BA3B", pero no confirmado en la información) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 y mmproj en f16 y Q8_0 |
-| Idiomas soportados | ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (y safetensors en el modelo base Arun63/Agent-Venus-35BA3B) |
-
-Tabla de artefactos GGUF disponibles:
-
-| Fichero | Tipo | Tamano (GB) |
-|---|---|---|
-| Agent-Venus-35BA3B.mmproj-Q8_0.gguf | mmproj-Q8_0 | 0.7 |
-| Agent-Venus-35BA3B.mmproj-f16.gguf | mmproj-f16 | 1.0 |
-| Agent-Venus-35BA3B.Q2_K.gguf | Q2_K | 25.7 |
-| Agent-Venus-35BA3B.Q3_K_S.gguf | Q3_K_S | 27.9 |
-| Agent-Venus-35BA3B.Q3_K_M.gguf | Q3_K_M | 29.6 |
-| Agent-Venus-35BA3B.Q3_K_L.gguf | Q3_K_L | 31.0 |
-| Agent-Venus-35BA3B.Q4_K_S.gguf | Q4_K_S | 35.3 |
-| Agent-Venus-35BA3B.Q4_K_M.gguf | Q4_K_M | 36.7 |
-| Agent-Venus-35BA3B.Q5_K_S.gguf | Q5_K_S | 40.8 |
-| Agent-Venus-35BA3B.Q5_K_M.gguf | Q5_K_M | 41.6 |
-| Agent-Venus-35BA3B.Q6_K.gguf | Q6_K | 51.8 |
-| Agent-Venus-35BA3B.Q8_0.gguf | Q8_0 | 60.4 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, además de mmproj en Q8_0 y f16 (variantes i1/imatrix en repo separado) |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estáticas); pesos completos en formato Hugging Face del modelo base |
 
 ## Arquitectura y entrenamiento
 
-La model card etiqueta el modelo como MoE y multimodal, e incluye ficheros mmproj en GGUF para el proyector visual, lo que confirma que el modelo base incorpora componentes de vision. No obstante, no se detallan el numero de expertos, el numero de expertos activos por token, la dimension oculta ni la ventana de contexto; toda esa informacion figura como no disponible en el repositorio de la cuantizacion.
+La información disponible indica únicamente que se trata de un modelo MoE (etiqueta "moe" en el repositorio) con cuantización estática del modelo base Arun63/Agent-Venus-35BA3B. Los campos de arquitectura concreta (número de capas, cabezas de atención, tipo de atención, tamaño de la capa MoE) no están publicados en la model card de la cuantización.
 
-Tampoco se publican en la informacion disponible datos sobre el corpus de entrenamiento, el numero de tokens, si se aplico RLHF, DPO u otras tecnicas de alineacion, ni innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.). La cuantizacion de mradermacher es estatica, y el propio autor advierte que las cuantizaciones ponderadas o con imatrix no estan disponibles en el momento de publicar este repositorio.
+Respecto al entrenamiento, la model card no detalla número de tokens, composición del dataset, uso de RLHF/DPO ni otras técnicas de alineación. Las etiquetas del repositorio ("reasoning", "tool-use", "function-calling", "computer-use", "gui", "safety") indican que el modelo ha sido entrenado o ajustado específicamente para tareas de agentes y control de interfaces, pero no se proporcionan detalles sobre el procedimiento. La cuantización de mradermacher emplea cuantización estática con conversión a GGUF; no se indica si el modelo base soporta decodificación especulativa u optimizaciones similares.
 
 ## Capacidades
 
-- Generacion de texto conversacional (etiqueta "conversational").
-- Razonamiento y capacidades de agente segun las etiquetas de la model card.
-- Tool calling y function calling declarados por el autor.
-- Computer use y control de interfaz grafica (etiqueta "gui").
-- Capacidades multimodales parciales: el repositorio incluye proyector mmproj para vision.
-- Etiqueta "safety" que sugiere alineacion o evaluacion en materia de seguridad.
-- Soporte multilingue limitado a ingles y chino.
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento multi-paso ("reasoning" según etiquetas del repositorio).
+- Uso de herramientas (tool use) y function calling.
+- Comportamiento de agente: etiquetado con "agent" y "agent-venus".
+- Computer use y control de interfaz gráfica (GUI).
+- Multimodal: el repositorio incluye ficheros mmproj, lo que confirma soporte de entrada multimodal (típicamente visión) en su versión GGUF.
+- Enfoque en seguridad ("safety" etiqueta).
+- Compatible con endpoints (etiqueta "endpoints_compatible").
+- Capacidad conversacional multi-turno (etiqueta "conversational").
 
 ## Casos de uso
 
-- Automatizacion de agentes con tool calling: el modelo puede integrarse en frameworks tipo LangChain o LlamaIndex usando los ficheros GGUF con llama.cpp para ejecutar llamadas a funciones y encadenar razonamiento multi-paso.
-- Asistentes de navegacion por GUI: gracias a la etiqueta "computer-use" y "gui" y al soporte mmproj, puede utilizarse como cerebro de un agente que interpreta capturas de pantalla y decide acciones sobre la interfaz.
-- Chat conversacional bilingue en ingles y chino: util para atencion al cliente o soporte interno en escenarios con usuarios de ambos idiomas.
-- Evaluacion de cuantizaciones en laboratorio: el rango de quants disponibles (desde Q2_K de 25.7 GB hasta Q8_0 de 60.4 GB) permite comparar calidad frente a huella de memoria en una misma infraestructura.
-- Prototipado en estaciones de trabajo con una sola GPU: la version Q4_K_S (35.3 GB) es la recomendada por el autor y encaja en GPUs de 40-48 GB con cuantizacion de cache, ideal para pruebas de concepto.
-- Pipelines de seguridad y moderacion: la etiqueta "safety" sugiere uso como componente de evaluacion o filtrado en flujos donde se requiere clasificar interacciones en funcion de politicas.
-- Despliegue en entornos sin salida a internet: los GGUF pueden empaquetarse junto a llama.cpp u Ollama para ejecucion offline en infraestructura controlada.
+- **Automatización de tareas GUI (computer use)**: el modelo está etiquetado como "computer-use" y "gui", lo que lo hace apto para agentes que interpretan pantallas y generan acciones de ratón/teclado en escritorios o aplicaciones. Usar la cuantización Q4_K_M o Q5_K_M minimiza pérdida de calidad manteniendo la huella de memoria manejable.
+- **Agentes de function calling en orquestadores**: su soporte de tool calling permite integrarlo en frameworks de agentes tipo LangGraph, AutoGen o Semantic Kernel para resolver tareas que requieren invocar APIs (consulta de bases de datos, envío de correos, ejecución de scripts) de forma estructurada.
+- **Atención al cliente multi-turno**: con soporte conversation y multilingüe (en/zh), puede usarse en cadenas de atención que requieren gestionar diálogos largos y derivar acciones a herramientas. Adecuado por su licencia Apache-2.0, sin restricciones de uso comercial.
+- **Despliegue local con llama.cpp u Ollama**: las cuantizaciones Q2_K a Q8_0 están pensadas para ser cargadas en runtimes locales con GPUs de consumo; puede usarse como agente de escritorio personal en un Mac con memoria unificada o en una RTX 4090 (con Q4_K_S o Q3_K_M).
+- **Razonamiento en pipelines con salida estructurada**: para tareas como extracción de entidades, resolución de problemas con pasos intermedios o generación de código asistida por herramientas, usando el modo de razonamiento del modelo.
+- **Agentes de investigación con tool use**: combinar el modelo con un navegador headless y buscadores como herramientas externas para investigar o resumir información; su etiqueta "agent-venus" sugiere afinidad por razonamiento agéntico.
+- **Evaluación y banco de pruebas local de agentes**: por su tamaño (56B parámetros totales) y disponibilidad de cuantizaciones, es útil como comparador en experimentos de evaluación de agentes con licencia Apache-2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card de la cuantización no incluye métricas (MMLU, HumanEval, GSM8K, BFCL, OSWorld, etc.) y el modelo base Arun63/Agent-Venus-35BA3B tampoco aparece con resultados en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 26 GB para Q2_K, 30-32 GB para Q3, 35-37 GB para Q4, 41-42 GB para Q5, 52 GB para Q6 y 60-62 GB para Q8_0, sin contar la cache KV.
-- GPU recomendadas: A100 80 GB y H100 para las cuantizaciones superiores (Q5-Q8_0); A100 40 GB, L40S 48 GB o RTX A6000 48 GB para Q4_K_M; RTX 4090 24 GB solo con Q2_K/Q3_K_S muy ajustado y offloading parcial.
-- Cabe en consumer GPU: si, en GPUs con 24 GB o mas, aunque con cuantizaciones bajas (Q2_K o Q3_K_S) y contexto reducido; en 48 GB (RTX A6000) o 32 GB (RTX 5090) se puede usar Q4_K_S con comodidad.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y otros clientes compatibles con GGUF; no se recomienda vLLM ni TGI con este formato.
-- Latencia y throughput estimados: no disponibles.
+- **VRAM estimada para inferencia** (según cuantización, fichero GGUF):
+  - Q2_K: ~25,7 GB
+  - Q3_K_S: ~27,9 GB; Q3_K_M: ~29,6 GB; Q3_K_L: ~31,0 GB
+  - IQ4_XS: ~31,8 GB
+  - Q4_K_S: ~35,3 GB; Q4_K_M: ~36,7 GB
+  - Q5_K_S: ~40,8 GB; Q5_K_M: ~41,6 GB
+  - Q6_K: ~51,8 GB
+  - Q8_0: ~60,4 GB
+  - Más 0,7-1,0 GB adicionales para el mmproj si se usa la entrada multimodal.
+- **GPU recomendadas**: A100 40/80 GB, H100 80 GB para las cuantizaciones altas (Q5, Q6, Q8); RTX A6000 48 GB o L40S 48 GB para Q4/Q5; RTX 4090 24 GB puede cargar Q2_K parcialmente o en modo offload (con RAM del sistema), pero queda por debajo de los 25,7 GB del Q2_K en solitario, por lo que habrá que usar memoria compartida o un runtime con offload.
+- **Cabe en GPU de consumo**: con RTX 4090 24 GB/RTX 5090 32 GB, la configuración práctica es Q3_K_M o Q4_K_S con offload parcial; en Mac Studio/Ultra con memoria unificada de 64-128 GB, se pueden usar cuantizaciones Q5, Q6 y Q8 con buen rendimiento.
+- **Opciones de despliegue**: llama.cpp (el formato GGUF está soportado), Ollama, LM Studio, ktransformers (para MoE en GPU+RAM), y runtimes que soporten GGUF. El etiquetado "endpoints_compatible" sugiere compatibilidad con endpoints tipo OpenAI.
+- **Latencia y throughput**: no disponibles. En general, al ser MoE, la latencia depende de cuántos parámetros activos por token tenga el modelo; no se ha publicado esta cifra.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Agent-Venus-35BA3B-GGUF | 56.376.690.560 totales, activos no disponibles | No disponible | Apache 2.0 | GGUF en HF, base en Arun63/Agent-Venus-35BA3B |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
-
-En la informacion proporcionada no se mencionan modelos directamente comparables de la misma familia o categoria; para una comparativa rigurosa seria necesario consultar el repositorio del modelo base o benchmarks externos.
+No se han publicado comparativas en la información proporcionada. Se han listado únicamente los datos del propio modelo; no se dispone de especificaciones ni benchmarks verificables de modelos alternativos de la misma categoría en este material, por lo que no se puede establecer una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor en la informacion disponible; al ser un modelo entrenado principalmente en ingles y chino, es previsible un sesgo hacia practicas culturales y linguoespecificas de esas comunidades.
-- Riesgo de alucinacion: inherente a modelos de lenguaj e grandes; no se han publicado evaluaciones especificas de tasas de alucinacion.
-- Limitaciones de idioma: soporte declarado solo para ingles y chino; el castellano no figura en la lista de idiomas soportados.
-- Limitaciones de contexto: la longitud de contexto no se ha publicado, por lo que no puede garantizarse un uso fiable en ventanas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin regalias, pero el autor del modelo base debe ser verificada por si hubiera requisitos adicionales en la model card original.
-- Cuantizaciones: las cuantizaciones bajas (Q2_K, Q3_K_S) degradan notablemente la calidad; el autor recomienda Q4_K_S o Q4_K_M para un equilibrio razonable.
-- No hay cuantizaciones ponderadas ni con imatrix en el momento de la publicacion.
-- El repo tiene 413 GB totales y no incluye ficheros shardeados de manera trivial de consumir; es necesario seleccionar el quant concreto.
-- La ficha se basa exclusivamente en la informacion disponible en el repositorio de la cuantizacion; muchos parametros tecnicos del modelo base no se han publicado.
+- **Idiomas limitados**: solo inglés y chino están declarados; no hay soporte explícito de castellano, por lo que el rendimiento en este idioma no está garantizado y será subóptimo.
+- **Arquitectura MoE sin detalles**: no se han publicado hiperparámetros del MoE (número de expertos, top-k, capas); esto complica el ajuste fino o la planificación de la inferencia.
+- **Contexto no documentado**: no se indica la longitud de contexto máxima, un dato crítico para casos de uso agénticos con historial largo.
+- **Multimodalidad confirmada por mmproj pero no detallada**: no se indica qué modalidades concretas (probablemente visión) ni la resolución soportada.
+- **Riesgo de alucinación**: como todo LLM, especialmente en tareas de uso de herramientas y control GUI donde las acciones erróneas pueden tener consecuencias; conviene combinarlo con salvaguardas.
+- **Cuantización con pérdida**: las cuantizaciones Q2/Q3 pueden degradar notablemente el rendimiento en tareas de razonamiento y agentes; el autor recomienda Q4_K_S/Q4_K_M como "fast, recommended".
+- **Tamaño del repositorio**: 413 GB en total, por lo que es necesario descargar solo el fichero que corresponda a la cuantización deseada (no clonar el repositorio completo).
+- **Licencia Apache-2.0**: permisiva para uso comercial, pero conviene verificar los términos del modelo base Arun63/Agent-Venus-35BA3B y el cumplimiento de la atribución correspondiente.
+- **Sin benchmarks publicados**: cualquier decisión en producción debería ir precedida de una evaluación propia (por ejemplo, BFCL para function calling, OSWorld para computer use).
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Agent-Venus-35BA3B-GGUF
+- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/Agent-Venus-35BA3B-GGUF
 - Modelo base: https://huggingface.co/Arun63/Agent-Venus-35BA3B
-- Pagina de descarga rapida de mradermacher: https://hf.tst.eu/model#Agent-Venus-35BA3B-GGUF
-- Guia de uso de ficheros GGUF de TheBloke: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- FAQ de peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Analisis sobre tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa patrocinadora de mradermacher: https://www.nethype.de/
-- Perfil de @nicoboss: https://huggingface.co/nicoboss
+- Cuantizaciones i1/imatrix: https://huggingface.co/mradermacher/Agent-Venus-35BA3B-i1-GGUF
+- Vista general de cuantizaciones: https://hf.tst.eu/model#Agent-Venus-35BA3B-GGUF
+- Guía sobre GGUFs: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de perplejidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Reflexiones sobre tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Empresa patrocinadora (nethype): https://www.nethype.de/
+- Perfil de nicoboss (proveedor de cómputo para imatrix): https://huggingface.co/nicoboss

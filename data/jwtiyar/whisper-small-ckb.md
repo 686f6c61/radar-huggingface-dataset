@@ -1,93 +1,91 @@
 # jwtiyar/whisper-small-ckb
 
 ## Resumen
+`jwtiyar/whisper-small-ckb` es un ajuste fino de Whisper-small (arquitectura transformer encoder-decoder de OpenAI) especializado en reconocimiento automático de voz en kurdo central o sorani (`ckb`). Lo publica el desarrollador jwtiyar el 25 de diciembre de 2026, partiendo de `razhan/whisper-small-ckb`, y entrena durante 3 épocas sobre unos 113.000 clips depurados de Mozilla Common Voice 28.0 en kurdo central con una partición 95/5 disjunta por hablante.
 
-`jwtiyar/whisper-small-ckb` es un ajuste fino (*fine-tuning*) de Whisper-small para reconocimiento automático del habla (ASR) en kurdo central, tambien conocido como sorani (codigo de idioma `ckb`). Lo publica el usuario jwtiyar el 25 de diciembre de 2026 y parte del checkpoint `razhan/whisper-small-ckb`, que a su vez deriva de `openai/whisper-small`. El problema que aborda es la baja calidad del ASR en un idioma de bajos recursos: el modelo base de referencia obtenia un WER del 62,90 % sobre hablantes no vistos, mientras que esta version reporta un 20,15 % de WER y un 7,59 % de CER en el mismo conjunto de evaluacion.
+Su relevancia práctica está en que reduce el WER del modelo base de 62,90 % a 20,15 % sobre 500 clips de desarrollo de hablantes no vistos, con un CER del 7,59 %, y normaliza las etiquetas a ortografía formal sorani (`ھ` U+06BE, `ە` U+06D5). Se distribuye en tres formatos listos para producción: checkpoint de `transformers` (~922 MB), paquete CTranslate2 `int8` para `faster-whisper` (~238 MB) y GGUF `Q8_0` (~258 MB) para `transcribe.cpp` y Hex.
 
-La relevancia practica es doble: por un lado mejora sustancialmente la transcripcion en kurdo central con un modelo pequeno de 241,7 millones de parametros que puede ejecutarse en CPU; por otro, normaliza las etiquetas de entrenamiento a Unicode formal de sorani (uso de `ھ` U+06BE y `ە` U+06D5, y sustitucion de `ي` por `ی` y `ك` por `ک`), de modo que la salida es textualmente coherente con la ortografia normativa. El repositorio incluye tanto el checkpoint estandar de `transformers` en `safetensors` como un paquete cuantizado en CTranslate2 `int8` para `faster-whisper`.
-
-Whisper-small tiene una ventana de contexto de audio de 30 segundos y una arquitectura encoder-decoder tipo transformer; al no existir un token de idioma nativo para kurdo en Whisper, la decodificacion debe forzarse con `language="fa"` y `task="transcribe"`. La licencia es Apache 2.0.
+Un detalle operativo crítico: Whisper no tiene token de idioma nativo para `ckb`, por lo que debe decodificarse siempre con `language="fa"` y `task="transcribe"`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper-small (encoder-decoder transformer) |
-| Parametros totales | 241.734.912 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 30 segundos de audio (ventana estandar de Whisper) |
-| Tipos de cuantizacion | CTranslate2 `int8` incluido en `ct2/`; el checkpoint `safetensors` se sirve en precision nativa (pesos ~922 MB) |
-| Idiomas soportados | Kurdo central / sorani (`ckb`) |
+| Arquitectura | Whisper-small (transformer encoder-decoder con atención seq2seq) |
+| Parametros totales | no disponible (etiqueta `whisper-small`; el autor no declara el recuento exacto) |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | CTranslate2 `int8`; GGUF `Q8_0`; safetensors en precisión original |
+| Idiomas soportados | kurdo central / sorani (`ckb`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (raiz) y CTranslate2 `int8` (`ct2/`) |
+| Formato de pesos | safetensors, CTranslate2 (`ct2/`), GGUF (`Q8_0`) |
+
+Tamaño del repositorio en Hugging Face: 1,5 GB. Peso del archivo `model.safetensors`: ~922 MB. Paquete `ct2/`: ~238 MB. GGUF `Q8_0`: ~258 MB.
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura Whisper-small de OpenAI (encoder-decoder con ruido de audio de 16 kHz mono como entrada) y se inicia a partir de los pesos de `razhan/whisper-small-ckb`, que a su vez parten de `openai/whisper-small`. El ajuste se ejecutó durante 3 épocas sobre Mozilla Common Voice 28.0 en kurdo central, con aproximadamente 113.000 clips de entrenamiento limpios y una división disjunta por hablante del 95/5.
 
-El modelo emplea la arquitectura Whisper-small original de OpenAI, un transformer encoder-decoder con 241,7 millones de parametros y una ventana de audio fija de 30 segundos, sin cambios estructurales. El ajuste se realizo durante 3 epocas sobre Mozilla Common Voice 28.0 para kurdo central, con aproximadamente 113 000 clips de entrenamiento limpios y una particion estricta 95/5 por hablante (*speaker-disjoint*) para evitar fuga de datos entre entrenamiento y evaluacion. No se menciona el uso de RLHF ni DPO; se trata de un ajuste supervisado clasico con transcripciones de referencia.
-
-La innovacion principal esta en la normalizacion de etiquetas a Unicode formal de sorani: consonantica `/h/` con `ھ` (U+06BE), vocalia `/æ/` con `ە` (U+06D5), sustitucion de `ي` por `ی` y de `ك` por `ک`, y eliminacion de tatweel y diacriticos arabigos. Ademas se filtraron 2 566 filas corruptas (el 2,22 % del total) generadas por teclado arabigo que escribian `ه` donde correspondia `ە`, manteniendo intacta la particion de desarrollo para una comparacion justa. Como Whisper carece de token nativo de kurdo, toda la decodificacion debe invocarse con `language="fa"`.
+Las etiquetas de entrenamiento siguen ortografía formal sorani: consonante `/h/` como `ھ` (U+06BE), vocal `/æ/` como `ە` (U+06D5), `ي` → `ی`, `ك` → `ک`, sin tatweel ni diacríticos árabes. Se eliminaron 2.566 filas (2,22 %) con el error de teclado árabe `ه` en lugar de `ە`, manteniendo el conjunto de desarrollo sin cambios para que la comparación con el modelo base sea directa. No se declara el uso de RLHF, DPO ni otra técnica de alineación.
 
 ## Capacidades
-
-- Reconocimiento automatico del habla para audio en kurdo central (sorani) a 16 kHz mono.
-- Transcripcion con normalizacion ortografica formal de sorani en la salida.
-- Evaluacion reportada de WER y CER sobre 500 clips de desarrollo de Common Voice 28 de hablantes disjuntos.
-- Ejecucion en CPU mediante `faster-whisper` con cuantizacion `int8` y `beam_size=5`.
-- Ejecucion en GPU mediante `transformers` con `WhisperForConditionalGeneration`.
-- Soporte de procesamiento por lotes a traves de `WhisperProcessor`.
-- No se documentan capacidades de traduccion, tool calling, agentes ni razonamiento multi-paso; el modelo es exclusivamente ASR.
+- Reconocimiento automático de voz en kurdo central (sorani) sobre audio de 16 kHz mono, orientado a voz leída de Common Voice.
+- Transcripción con normalización ortográfica formal sorani, emitiendo `ھ` (U+06BE) y `ە` (U+06D5).
+- Compatible con `transformers` (`WhisperForConditionalGeneration`), `faster-whisper` vía CTranslate2 `int8` y con las herramientas `transcribe.cpp` y Hex mediante GGUF.
+- Soporte de filtrado por VAD en `faster-whisper` (`vad_filter=True`) y de modo sin marcas de tiempo en `transcribe-cli` (`--timestamps none`), necesario porque las etiquetas de entrenamiento no incluían tokens de timestamp ni clips de silencio.
+- No se declaran capacidades de traducción, tool calling, agentes, visión ni audio además de ASR.
+- Capacidad multilingüe limitada: el modelo está especializado en `ckb` y el propio autor advierte de que los términos técnicos en inglés mezclados en el habla pueden transcribirse fonéticamente en escritura kurda.
 
 ## Casos de uso
-
-- Subtitulado y transcripcion de contenidos audiovisuales en kurdo central: el modelo convierte audio de 16 kHz en texto con normalizacion ortografica formal, util para plataformas de video y medios de comunicacion kurdo-sorani.
-- Digitacion de entrevistas y materiales orales para investigacion linguistica: con un CER del 7,59 % sobre hablantes no vistos, la revision manual del texto resultante es considerablemente menor que con el modelo base de referencia.
-- Servicios de atencion telefonica o asistencia vocal en sorani: el modelo puede ejecutarse en CPU en `int8`, lo que permite transcripciones en tiempo real sin depender de GPUs dedicadas.
-- Generacion de conjuntos de datos etiquetados para entrenar modelos posteriores: transcribir audios sin etiqueta y reutilizar las salidas como pseudoetiquetas para ampliar corpus de habla kurdo central.
-- Accesibilidad para personas sordas y con discapacidad auditiva en comunidades sorani: transcripcion de reuniones y charlas en tiempo real con un modelo ligero de 238 MB en `int8`.
-- Indexacion y busqueda de archivos de audio historicos o noticiarios: convertir horas de grabacion en texto buscable con un modelo que cabe en servidores modestos o incluso en portatiles.
-- Integracion en aplicaciones moviles o sistemas embebidos con restricciones de memoria: el paquete CTranslate2 `int8` de ~238 MB es viable en entornos con poca RAM y sin acelerador grafico.
+- Transcripción de medios en kurdo central: subtitulado de entrevistas, radio y televisión en sorani usando `faster-whisper` con `int8`, donde el WER del 20,15 % sobre hablantes no vistos es aceptable como primera pasada con revisión humana.
+- Dictado de escritorio offline: integración con Hex o `transcribe.cpp` usando el GGUF `Q8_0` de ~258 MB, ejecutable en CPU sin GPU y con VAD integrado para eliminar silencios.
+- Archivado de patrimonio oral: digitalización de grabaciones de campo o entrevistas históricas en kurdo central, aprovechando el formato CTranslate2 para procesado por lotes en CPU.
+- Sistemas de accesibilidad: generación de subtítulos automáticos para contenidos audiovisuales comunitarios en sorani, con normalización ortográfica formal ya integrada en las salidas.
+- Pipeline de evaluación lingüística: uso del checkpoint safetensors en `transformers` como línea base reproducible (semilla 42, fracción de desarrollo 0,05) para comparar futuros ajustes de ASR en kurdo central.
+- Preprocesado para entrenamiento de TTS o análisis de datos: transcripción masiva de corpus de Common Voice y otros conjuntos para generar pares audio-texto normalizados ortográficamente.
+- Transcripción de reuniones con largas pausas: `faster-whisper` con `vad_filter=True` o `transcribe-cli --timestamps none`, ya que el modelo no fue entrenado con clips de silencio ni tokens de timestamp.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre 500 clips de desarrollo de Common Voice 28.0 en kurdo central, particion *speaker-disjoint* con `SEED = 42` y `DEV_SPEAKER_FRACTION = 0.05`:
+Resultados declarados por el autor en el model-index, medidos sobre 500 clips de desarrollo disjuntos por hablante de Common Voice 28 (kurdo central), con normalización formal sorani y plegado de `ھ` a `ه` solo durante la puntuación:
 
-| Modelo | WER (dev) | CER (dev) | Notas |
+| Modelo | WER dev | CER dev | Notas |
 |---|---:|---:|---|
-| `razhan/whisper-small-ckb` | 62,90 % | — | Baseline evaluado sobre hablantes no vistos de CV28 |
-| `jwtiyar/whisper-small-ckb` | 20,15 % | 7,59 % | Mejora de 42,75 puntos de WER; salida nativa con `ھ` (U+06BE) y `ە` (U+06D5) |
+| `razhan/whisper-small-ckb` | 62,90 % | no disponible | Línea base evaluada sobre hablantes no vistos de CV28 |
+| `jwtiyar/whisper-small-ckb` | 20,15 % | 7,59 % | 42,75 puntos de WER por debajo de la línea base; emite `ھ` (U+06BE) y `ە` (U+06D5) |
 
-No se han publicado resultados de benchmarks en la informacion disponible fuera de los anteriores. Las metricas del model-index figuran con `verified: false`, es decir, son declaradas por el autor y no verificadas de forma independiente.
+Los valores están marcados como `verified: false` en el model-index: son resultados declarados por el autor, no verificados de forma independiente.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: ~1,0-1,5 GB en `safetensors` con precision nativa en fp16/fp32 (los pesos ocupan ~922 MB); ~0,3-0,5 GB con el paquete CTranslate2 `int8`.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; en la practica funcionan RTX 3050, RTX 4060, RTX 4090, A100 o H100, pero las GPU de gama alta no son necesarias dado el tamano del modelo.
-- Cabe en GPU consumer: si, practicamente cualquier GPU consumer moderna e incluso GPU integradas; tambien se ejecuta en CPU sin acelerador dedicado mediante `faster-whisper` con `compute_type="int8"`.
-- Opciones de despliegue: `transformers` (PyTorch, checkpoint raiz `model.safetensors`) y `faster-whisper` (CTranslate2, subcarpeta `ct2/`). No se indica soporte explicito para vLLM, TGI, Ollama ni llama.cpp.
-- Latencia y throughput estimados: no disponible.
+- VRAM en FP16: no declarada por el autor; el repo pesa 1,5 GB y `model.safetensors` ~922 MB, por lo que cabe holgadamente en cualquier GPU consumer con 8 GB o más (el autor no detalla cifras de VRAM).
+- GPU recomendadas: no disponible (el autor no publica recomendaciones de GPU).
+- Consumer GPU: sí, el formato `ct2/` `int8` (~238 MB) y el GGUF `Q8_0` (~258 MB) se ejecutan incluso en CPU; el autor muestra ejemplos con `device="cpu", compute_type="int8"`.
+- Opciones de despliegue: `transformers` (safetensors), `faster-whisper` con CTranslate2 `int8`, `transcribe.cpp` (`transcribe-cli`) y Hex con el GGUF `Q8_0`. No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponible (el autor no publica mediciones de latencia ni throughput).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Rendimiento (WER dev CV28 ckb) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER (CV28 dev) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `jwtiyar/whisper-small-ckb` | 241,7 M | 30 s | 20,15 % (CER 7,59 %) | Apache 2.0 | Hugging Face (rade: 0 descargas, 0 likes; creado 2026-12-25) |
-| `razhan/whisper-small-ckb` | 241,7 M (estimado, misma familia Whisper-small) | 30 s | 62,90 % | Apache 2.0 (segun model card) | Hugging Face |
-| `openai/whisper-small` | 244 M | 30 s | no disponible para `ckb` (sin token nativo de kurdo) | MIT | Hugging Face / OpenAI |
+| `jwtiyar/whisper-small-ckb` | whisper-small (no disponible exacto) | no disponible | 20,15 % (CER 7,59 %) | Apache 2.0 | Hugging Face (safetensors, CT2, GGUF) |
+| `razhan/whisper-small-ckb` | whisper-small (no disponible exacto) | no disponible | 62,90 % | Apache 2.0 | Hugging Face (safetensors) |
+| `openai/whisper-small` | whisper-small (no disponible exacto) | no disponible | no disponible en `ckb` | MIT | Hugging Face |
 
-Los tres modelos comparten la misma arquitectura Whisper-small y la misma ventana de audio. La diferencia principal es el ajuste al dominio de kurdo central: el checkpoint de `jwtiyar` reduce el WER en 42,75 puntos respecto al baseline `razhan` sobre el mismo conjunto. Se desconoce el rendimiento de `openai/whisper-small` sin ajuste en `ckb`, porque el modelo no dispone de token de idioma kurdo y no se proporciona metrica.
+No se dispone de datos de otros modelos ASR en kurdo central en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: el modelo se entreno exclusivamente con habla leida de Mozilla Common Voice 28.0, por lo que puede degradarse con habla espontanea, dialectos o registros informales no representados en el corpus.
-- Riesgo de alucinacion: como todo Whisper, puede generar texto plausible en segmentos sin voz o con audio de baja calidad; se recomienda usar decodificacion con VAD u opciones de supresion de no-voz.
-- Limitaciones de contexto e idioma: la ventana de audio es de 30 segundos, y es obligatorio especificar `language="fa"` y `task="transcribe"` al decodificar, ya que Whisper no tiene token nativo de kurdo.
-- Debilidad con terminos tecnicos en ingles: los prestamos tecnicos en ingles mezclados en el habla a menudo se transcriben de forma fonetica en alfabeto kurdo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin obligaciones de copyleft; el corpus Common Voice 28.0 es CC0.
-- Caveat importante para produccion: los benchmarks estan declarados por el autor con `verified: false`, y el modelo no ha sido validado de forma independiente; ademas, el repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere una adopcion incipiente.
+- Sesgos: entrenado solo con voz leída de Common Voice 28.0, por lo que el rendimiento en habla espontánea o con acento marcado puede degradarse; no hay medición publicada de ese caso.
+- Riesgo de alucinación en ASR: los términos técnicos en inglés mezclados en la conversación pueden transcribirse fonéticamente en escritura kurda, generando texto incorrecto.
+- Requisito obligatorio de decodificación: Whisper no tiene token de idioma para `ckb`; hay que usar siempre `language="fa"` y `task="transcribe"`. Omitirlo produce salidas inutilizables.
+- Silencio y marcas de tiempo: las etiquetas de entrenamiento no incluyeron tokens de timestamp ni clips de silencio. En archivos con pausas largas debe activarse VAD (`vad_filter=True` en `faster-whisper` o el VAD integrado de Hex) o pasar `--timestamps none` en `transcribe-cli`.
+- Licencia: pesos bajo Apache 2.0; el código de entrenamiento y evaluación está bajo MIT. No se declaran restricciones adicionales de uso comercial, pero la licencia no cubre datos de terceros fuera de Common Voice.
+- Datos: el WER y el CER del 20,15 % y 7,59 % están marcados como no verificados en el model-index.
+- Fecha de creación muy reciente (25 de diciembre de 2026), con 432 descargas y 0 likes: no existe validación comunitaria amplia todavía.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/jwtiyar/whisper-small-ckb
-- Modelo base en Hugging Face: https://huggingface.co/razhan/whisper-small-ckb
-- Modelo original de OpenAI: https://huggingface.co/openai/whisper-small
-- Repositorio de scripts de entrenamiento y evaluacion: https://github.com/jwtiyar/kurdish-asr
+- Modelo en Hugging Face: https://huggingface.co/jwtiyar/whisper-small-ckb
+- GGUF standalone: https://huggingface.co/jwtiyar/whisper-small-ckb-gguf
+- Modelo base: https://huggingface.co/razhan/whisper-small-ckb
+- Whisper-small original: https://huggingface.co/openai/whisper-small
+- Código de entrenamiento y evaluación: https://github.com/jwtiyar/kurdish-asr
+- `transcribe.cpp`: https://github.com/handy-computer/transcribe.cpp
+- Hex: https://github.com/anomalyco/hex

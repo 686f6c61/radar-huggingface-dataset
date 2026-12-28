@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "arnab825/mission-control-aero-agent-lora",
+  "slug": "arnab825-mission-control-aero-agent-lora",
+  "author": "arnab825",
+  "url": "https://huggingface.co/arnab825/mission-control-aero-agent-lora",
+  "created_at": "2026-12-28T12:26:04.000Z",
+  "updated_at": "2026-12-28T12:40:02.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "base_model:adapter:Qwen/Qwen2.5-0.5B-Instruct",
+    "dpo",
+    "lora",
+    "transformers",
+    "trl",
+    "text-generation",
+    "conversational",
+    "arxiv:1910.09700",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 15765861,
+  "storage_human": "16 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Baise – Vidéos Porno | Pornhub.com",
+      "url": "https://fr.pornhub.com/video/search?search=baise",
+      "snippet": "Baise – Vidéos Porno Les Plus Récentes belle mere missionnaire baise sauvage 18 year cute girl baise africaine baise en public …Read more"
+    }
+  ]
+}

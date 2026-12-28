@@ -2,102 +2,104 @@
 
 ## Resumen
 
-BuddhaWM (denominado SunyaWM en la model card) es un modelo de mundo (*world model*) orientado a robótica y planificación visual desarrollado por investigadores de la Universidad Nacional de Pusan y la Universidad Nacional de Changwon (Corea del Sur). A diferencia de los modelos de lenguaje, no genera texto: aprende directamente de píxeles RGB en bruto y planifica mediante la completación conjunta de trayectorias de estado y acción, sin búsqueda tipo CEM ni retropropagación en tiempo de inferencia.
+SunyaWM es un modelo mundial y de accion relacional (*world-action model*) de extremo a extremo desarrollado por investigadores de la Universidad Nacional de Pusan y la Universidad Nacional de Changwon (Corea del Sur). Aprende directamente de pixeles RGB sin procesar y planifica mediante completado conjunto de trayectorias, en lugar de recurrir a busqueda con CEM o retropropagacion en tiempo de inferencia.
 
-La propuesta central es un transformer Rectified Flow bidireccional que unifica modelado del mundo y planificación en una sola red. El modelo codifica cada fotograma con un ViT-Tiny Siamesa en un latente isotrópico de 192 dimensiones (regularizado hacia una normal estándar mediante SIGReg) y lo empareja con bloques de acción estandarizados sobre una rejilla compartida de 2×T. Un DiT bidireccional de 6 capas denoisa de forma conjunta estados y acciones enmascarados bajo cuatro modos de entrenamiento.
+El modelo unifica el modelado del mundo y la planificacion en un unico transformer de flujo rectificado (*rectified flow*) bidireccional. Combina un codificador Siamese ViT-Tiny que proyecta cada fotograma en un latente isotropico de 192 dimensiones (regularizado hacia una normal estandar) con un DiT de 6 capas que desruida conjuntamente estados y acciones enmascaradas.
 
-Su relevancia radica en los resultados de control "zero-hint": con una media del 90,8 % de éxito en siete entornos de benchmark, supera a alternativas basadas en DINOv2 (UWM, Diffuser) y a LeWM/LeWAM, manteniendo un coste de planificación bajo (una única resolución ODE por lotes y verificación con el propio modelo). El repositorio ocupa 1,1 GB e incluye checkpoints preentrenados por tarea en formato PyTorch (`.pt`).
+Su relevancia actual radica en que propone y documenta la llamada "paradoja rango-control": cuestiona la premisa de que la calidad estatica de la representacion determine el rendimiento de control, y ofrece planificacion sin pistas (*zero-hint*), sin busqueda y sin retropropagacion en inferencia, con una tasa media de exito del 90,8 % en siete entornos de control robotico. El repositorio de Hugging Face ocupa 1,1 GB e incluye checkpoints preentrenados para tareas como PushT, TwoRoom, Reacher, OGBench Cube, OGBench Puzzle 3x3 y DexMimicGen DrawerCleanup.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Rectified Flow bidireccional: codificador ViT-Tiny Siamesa + DiT de 6 capas |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (rejilla temporal 2×T; T=6 en la mayoria de tareas, T=11 en DrawerCleanup) |
-| Tipos de cuantizacion | no disponible (checkpoints en punto flotante PyTorch `.pt`) |
-| Idiomas soportados | no disponible (modelo visomotor, no linguistico) |
+| Arquitectura | Transformer de flujo rectificado bidireccional (ViT-Tiny Siamese + DiT de 6 capas) |
+| Parametros totales | No disponible (el repositorio pesa 1,1 GB con varios checkpoints) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (rejilla temporal de 2 x T; T = 6 en la mayoria de tareas, T = 11 en DrawerCleanup) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No aplica (modelo de vision y accion robotica, sin entrada de texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`, `best.pt` por tarea) |
+| Formato de pesos | PyTorch (`.pt`, checkpoints `best.pt` por tarea) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina tres componentes. Primero, un codificador visual ViT-Tiny Siamesa que proyecta cada fotograma a un latente de 192 dimensiones regularizado hacia N(0, I) mediante SIGReg (*Isotropic Gauge*), evitando que la calidad de la representación estática determine el rendimiento de control (el artículo describe esto como la "Rank–Control Paradox"). Segundo, un DiT bidireccional de 6 capas que denoisa conjuntamente estados y acciones enmascarados bajo una mezcla de cuatro modos: *goal-conditioned bridging* (30 %), *forward dynamics* (25 %), *inverse dynamics* (15 %) y huecos aleatorios (30 %). Tercero, una atención de fase mutua acoplada (*Mutual Phase-Coupled Attention*) en la que las fases rotatorias acumulan las acciones ejecutadas entre tokens del mundo, vinculando la geometría de atención a las transiciones de control.
+SunyaWM se articula en tres componentes. Primero, un codificador Siamese ViT-Tiny que transforma cada fotograma RGB en un latente compacto de 192 dimensiones, regularizado con el llamado *Isotropic Gauge* (SIGReg) hacia una distribucion normal estandar N(0, I); las acciones se estandarizan en bloques sobre una rejilla compartida de 2 x T. Segundo, un DiT bidireccional de 6 capas que desruida de forma conjunta estados y acciones enmascaradas mediante flujo rectificado con cuatro modos de enmascarado: *bridging* condicionado por objetivo (30 %), dinamica directa (25 %), dinamica inversa (15 %) y huecos aleatorios (30 %). Tercero, una atencion de fase mutua acoplada (*Mutual Phase-Coupled Attention*) en la que las fases rotatorias acumulan las acciones ejecutadas entre tokens del mundo, acoplando la geometria de la atencion a las transiciones de control.
 
-La planificación es "zero-hint" y sin retropropagación: se fijan el estado inicial W₀ y el estado objetivo W_goal, se muestrean S puentes candidatos en una única resolución ODE por lotes y se ordenan mediante autoverificación hacia adelante con el mismo modelo. No se emplea búsqueda CEM, ni BPTT en tiempo de inferencia, ni un contador de horizonte oráculo. Los checkpoints publicados se entrenaron entre 20k y 40k pasos (25k para DrawerCleanup), con T=6 en la mayoría de tareas y T=11 en DrawerCleanup. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta de los datasets ni si hubo etapas de RLHF o DPO (no aplicables a un modelo visomotor de este tipo).
+El entrenamiento se realiza por tarea con presupuestos de entre 20.000 y 40.000 pasos (25.000 en DrawerCleanup; 20.000 en TwoRoom; 40.000 en PushT, Reacher, Cube y Puzzle 3x3). No se especifican en la informacion disponible el numero total de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO; se trata de un modelo de control robotico que no emplea alineacion por preferencias humanas. La innovacion destacada es la planificacion sin pistas ni retropropagacion: se fijan el estado inicial W0 y el objetivo W_goal, se muestrean S trayectorias candidatas en una unica resolucion por ODE en lote y se clasifican mediante autoverificacion con el mismo modelo, sin busqueda CEM, sin BPTT en inferencia y sin conocimiento previo del horizonte. Los checkpoints cubren tareas como PushT, TwoRoom, Reacher, OGBench Cube, OGBench Puzzle 3x3 y DexMimicGen DrawerCleanup, ademas de variantes extendidas (Cube-Double/Triple, Puzzle 4x4, AntMaze, Hanoi).
 
 ## Capacidades
 
-- Planificación visomotora de trayectorias estado-acción a partir de píxeles RGB en bruto.
-- Control *goal-conditioned*: dado un estado inicial y un objetivo visual, genera una secuencia de acciones para alcanzarlo.
-- Modelado de dinámica directa (*forward dynamics*) e inversa (*inverse dynamics*) en el mismo transformer.
-- Completación de trayectorias con huecos aleatorios (*inpainting* de estados y acciones).
-- Planificación sin búsqueda ni retropropagación en tiempo de inferencia (una sola resolución ODE por lotes).
-- Autoverificación de candidatos con el propio modelo (*forward self-verification*).
-- Soporte multitarea mediante checkpoints especializados por entorno (PushT, TwoRoom, Reacher, Cube, Puzzle 3×3, DrawerCleanup y extensiones).
-- No dispone de generación de texto, tool calling, capacidades multilingües ni modo de razonamiento explícito.
+- Modelado de dinamica del mundo a partir de pixeles RGB sin procesar.
+- Planificacion de trayectorias por completado conjunto de flujo estado-accion.
+- Planificacion sin pistas (*zero-hint*) y sin retropropagacion en tiempo de inferencia.
+- Prediccion de dinamicas directas (estado a accion), inversas (objetivo a accion) y *bridging* condicionado por objetivo en un mismo modelo.
+- Autoverificacion de trayectorias candidatas con el mismo modelo.
+- Generacion de acciones de control continuo estandarizadas para entornos de manipulacion y navegacion.
+- Visualizacion interactiva de despliegues y patrones de atencion (segun el repositorio de GitHub).
+- No soporta tool calling, agentes conversacionales, texto ni vision generativa de proposito general.
 
 ## Casos de uso
 
-- Manipulación robótica de precisión en simulación: en entornos como PushT o Cube, el modelo genera trayectorias de acción que alcanzan el objetivo con tasas de éxito del 95,3 % y 100 % respectivamente, útil para prototipar políticas antes de transferir a hardware real.
-- Planificación de alcance y posicionamiento (*Reacher*): con un 99,3 % de éxito, es adecuado para tareas de control continuo donde el efector debe alcanzar una posición objetivo a partir de observaciones visuales.
-- Resolución de tareas combinatorias de tipo rompecabezas: en Puzzle 3×3 alcanza un 96,0 %, lo que lo hace apto para planificación de secuencias largas con estados discretos visuales.
-- Navegación en entornos con dos habitaciones (*TwoRoom*): con un 98-100 % de éxito, sirve para planificación a horizonte largo (offset 100 / presupuesto 150) en espacios con obstáculos.
-- Limpieza de cajones en escenarios de destreza (*DrawerCleanup*, DexMimicGen): aunque su rendimiento es más moderado (47,3 %), es aplicable a tareas multiobjeto donde se requiere coordinación de varios pasos.
-- Investigación en modelos de mundo: al ser un modelo pequeño (ViT-Tiny + DiT de 6 capas) y con código abierto, es adecuado como banco de pruebas para estudiar representaciones latentes, atención acoplada a fases y planificación sin búsqueda.
-- Evaluación comparativa de algoritmos de planificación visual: los checkpoints por tarea y las métricas zero-hint publicadas permiten reproducir comparativas frente a LeWM, LeWAM, UWM y Diffuser.
+- Planificacion de manipulacion en PushT: fijar el estado inicial y el estado objetivo y resolver la trayectoria conjunta mediante el ODE bidireccional; adecuado por su 95,3 % de exito frente al 88,7 % del siguiente mejor modelo en este entorno.
+- Navegacion en TwoRoom: aprovecha el modo de *bridging* condicionado por objetivo para conectar regiones inicial y meta con horizontes de 50 y 150 pasos, donde obtiene 100 % y 98 % de exito respectivamente.
+- Control de robot Reacher: el acoplamiento de fase en la atencion alinea las acciones ejecutadas con los tokens del mundo, permitiendo trayectorias precisas con un 99,3 % de exito.
+- Resolucion de tareas de composicion en OGBench Cube y Puzzle 3x3: la combinacion de modos de enmascarado (dinamica directa, inversa y *bridging*) permite razonar sobre estados intermedios; alcanza 100 % en Cube y 96 % en Puzzle 3x3.
+- Planificacion de tareas largas en DexMimicGen DrawerCleanup: con T = 11 y 25.000 pasos de entrenamiento, aborda secuencias de mayor horizonte (47,3 % de exito en el entorno mas dificil del conjunto).
+- Generacion de datos sinteticos y evaluacion de politicas: el modelo puede usarse para simular transiciones estado-accion y verificar politicas candidatas sin entorno real, gracias a su capacidad de autoverificacion.
+- Investigacion sobre representaciones latentes: la regularizacion SIGReg y la paradoja rango-control permiten estudiar la relacion entre rango efectivo del latente y calidad de control.
 
 ## Benchmarks y rendimiento
 
-Tasa media de éxito zero-hint (%) sobre 3 semillas de evaluación (150 episodios por configuración):
+Tasas medias de exito *zero-hint* (%) sobre 3 semillas de evaluacion (150 episodios por configuracion), con conjuntos de datos, particiones sin fuga y presupuestos de fotogramas emparejados:
 
-| Benchmark (offset / presupuesto) | LeWM (CEM) | Fu's LeWAM (Plan) | Hegde's LeWAM | DINOv2 UWM | DINOv2 Diffuser | SunyaWM |
+| Benchmark (offset / budget) | LeWM (CEM) | Fu's LeWAM (Plan) | Hegde's LeWAM | DINOv2 UWM | DINOv2 Diffuser | SunyaWM |
 |---|---:|---:|---:|---:|---:|---:|
-| PushT (25 / 50) | 79,3 | 78,7 | 59,3 | 81,3 | 88,7 | **95,3** |
-| TwoRoom (25 / 50) | 84,0 | **100,0** | 94,0 | 98,0 | **100,0** | **100,0** |
-| TwoRoom (100 / 150) | 8,0 | **98,7** | 93,3 | 85,3 | 93,3 | 98,0 |
-| Cube (25 / 50) | 40,7 | 54,7 | 62,7 | 98,0 | 99,3 | **100,0** |
-| Puzzle 3×3 (25 / 50) | 16,0 | 46,0 | 64,7 | 70,7 | 80,7 | **96,0** |
-| Reacher (25 / 50) | 76,7 | 24,0 | 97,3 | 64,0 | 83,3 | **99,3** |
-| DrawerCleanup (50 / 100) | 6,7 | 35,3 | 14,7 | 41,3 | **50,7** | 47,3 |
-| **Media de 7 configuraciones** | 44,5 | 62,5 | 69,4 | 76,9 | 85,1 | **90,8** |
+| PushT (25 / 50) | 79,3 | 78,7 | 59,3 | 81,3 | 88,7 | 95,3 |
+| TwoRoom (25 / 50) | 84,0 | 100,0 | 94,0 | 98,0 | 100,0 | 100,0 |
+| TwoRoom (100 / 150) | 8,0 | 98,7 | 93,3 | 85,3 | 93,3 | 98,0 |
+| Cube (25 / 50) | 40,7 | 54,7 | 62,7 | 98,0 | 99,3 | 100,0 |
+| Puzzle 3x3 (25 / 50) | 16,0 | 46,0 | 64,7 | 70,7 | 80,7 | 96,0 |
+| Reacher (25 / 50) | 76,7 | 24,0 | 97,3 | 64,0 | 83,3 | 99,3 |
+| DrawerCleanup (50 / 100) | 6,7 | 35,3 | 14,7 | 41,3 | 50,7 | 47,3 |
+| Media en 7 configuraciones | 44,5 | 62,5 | 69,4 | 76,9 | 85,1 | 90,8 |
+
+No se publican metricas de idioma, generacion de texto ni codigo porque el modelo no cubre esas tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio completo ocupa 1,1 GB, por lo que un checkpoint individual (ViT-Tiny + DiT de 6 capas) es previsiblemente inferior a 1 GB en precisión completa.
-- GPU recomendadas: no se especifican en la información disponible. La carga del checkpoint en el ejemplo oficial usa `device="cuda"`.
-- Compatibilidad con GPU de consumo: por el tamaño del backbone (ViT-Tiny + DiT de 6 capas) es razonable esperar que quepa en GPU de consumo (RTX 3060, RTX 4090), aunque no hay cifras oficiales publicadas.
-- Opciones de despliegue: el flujo oficial es PyTorch con `huggingface_hub.hf_hub_download` y `load_sunyawm_checkpoint` del repositorio de GitHub. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo visomotor).
-- Latencia y throughput: no disponibles. La planificación se realiza en una única resolución ODE por lotes con S candidatos, pero no se publican tiempos medidos.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio de Hugging Face ocupa 1,1 GB con todos los checkpoints, el mayor de ellos con ViT-Tiny y DiT de 6 capas y T = 11.
+- GPU recomendadas: no disponibles; el codigo de ejemplo carga en `device="cuda"`.
+- Compatibilidad con GPU de consumo: probable en tarjetas con 8 GB o mas por el tamano del backbone, aunque no hay datos confirmados.
+- Opciones de despliegue: unicamente se documenta el flujo PyTorch (`hf_hub_download` + `load_sunyawm_checkpoint`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; la planificacion requiere una resolucion ODE en lote para S trayectorias candidatas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parámetros | Contexto / rejilla | Rendimiento (media 7 config.) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| **SunyaWM (BuddhaWM)** | Rectified Flow bidireccional + ViT-Tiny | no disponible | 2×T (T=6 / T=11) | **90,8 %** | Apache 2.0 | Hugging Face + GitHub |
-| LeWM (CEM) | World model con búsqueda CEM | no disponible | no disponible | 44,5 % | no disponible | referencia en paper |
-| Fu's LeWAM (Plan) | World model con planificación | no disponible | no disponible | 62,5 % | no disponible | referencia en paper |
-| Hegde's LeWAM | World model con planificación | no disponible | no disponible | 69,4 % | no disponible | referencia en paper |
-| DINOv2 UWM | Representación DINOv2 + world model | no disponible | no disponible | 76,9 % | no disponible | referencia en paper |
-| DINOv2 Diffuser | Representación DINOv2 + difusión | no disponible | no disponible | 85,1 % | no disponible | referencia en paper |
+| Modelo | Enfoque | Contexto / horizonte | Rendimiento (media 7 configs) | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| SunyaWM | Flujo rectificado bidireccional, sin retropropagacion | T = 6 a 11 (rejilla 2 x T) | 90,8 % | Apache 2.0 | Hugging Face y GitHub |
+| DINOv2 Diffuser | Difusion sobre latentes DINOv2 | no disponible | 85,1 % | no disponible en la info | referenciado en el paper |
+| DINOv2 UWM | Modelo mundial DINOv2 | no disponible | 76,9 % | no disponible en la info | referenciado en el paper |
+| Hegde's LeWAM | Planificacion sobre modelo mundial | no disponible | 69,4 % | no disponible en la info | referenciado en el paper |
+| Fu's LeWAM (Plan) | Planificacion sobre modelo mundial | no disponible | 62,5 % | no disponible en la info | referenciado en el paper |
+| LeWM (CEM) | Modelo mundial con busqueda CEM | no disponible | 44,5 % | no disponible en la info | referenciado en el paper |
 
 ## Limitaciones y advertencias
 
-- Los checkpoints están especializados por tarea: no existe un único modelo generalista que cubra todos los entornos; es necesario seleccionar el `best.pt` correspondiente.
-- El rendimiento en DrawerCleanup (47,3 %) es inferior al de DINOv2 Diffuser (50,7 %), lo que indica que las tareas de destreza multiobjeto siguen siendo un punto débil.
-- El modelo opera exclusivamente sobre observaciones visuales y acciones; no procesa lenguaje ni instrucciones textuales.
-- No se dispone de información sobre sesgos, robustez ante distribución fuera de dominio ni comportamiento con ruido visual.
-- La planificación requiere fijar un estado objetivo W_goal; no se describe mecanismo alguno para objetivos especificados de forma abstracta o lingüística.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere que se trata de un lanzamiento reciente con validación externa limitada.
-- Aunque la licencia es Apache 2.0 (permisiva para uso comercial), la información disponible no detalla restricciones adicionales sobre los datasets de entrenamiento subyacentes.
-- El nombre del repositorio (BuddhaWM) difiere del nombre del modelo en la model card (SunyaWM); conviene verificar la correspondencia al descargar checkpoints.
+- Los checkpoints son especificos por tarea y por entorno (PushT, TwoRoom, Reacher, Cube, Puzzle, DrawerCleanup); no se documenta un modelo generalista de cero disparos para entornos no vistos.
+- El rendimiento en DrawerCleanup (47,3 %) es inferior al de DINOv2 Diffuser (50,7 %), lo que indica limites en tareas de horizonte largo.
+- Requiere recalcular la solucion del ODE en inferencia; el coste depende de S, el numero de trayectorias candidatas, y no se documenta latencia.
+- No dispone de interfaz de texto ni de linguistica; no es apropiado para tareas de lenguaje o agentes conversacionales.
+- Riesgo de alucinacion de estados o trayectorias invalidas: la autoverificacion mitiga pero no elimina este riesgo.
+- Licencia Apache 2.0: permite uso comercial y modificacion, pero exige atribucion y no incluye garantias.
+- El repositorio tiene 0 descargas y un unico *like* en la fecha de actualizacion, con lo que la validacion externa y la documentacion de produccion son minimas.
+- Los datos proceden de un unico conjunto de autores; no hay replicaciones independientes documentadas.
+- Los identificadores de benchmark y los modelos comparados provienen del propio paper; conviene revisar las conditions de evaluacion originales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Thrillcrazyer/BuddhaWM
-- Hugging Face (modelo referenciado en la card): https://huggingface.co/Thrillcrazyer/SunyaWM
-- GitHub: https://github.com/Thrillcrazyer/SunyaWM
-- Página del proyecto: https://thrillcrazyer.github.io/SunyaWM
-- Página del proyecto (alias): https://thrillcrazyer.github.io/BuddhaWM
-- Página del autor: https://thrillcrazyer.github.io
+- Modelo en Hugging Face: https://huggingface.co/Thrillcrazyer/BuddhaWM
+- Pagina del proyecto: https://thrillcrazyer.github.io/SunyaWM
+- Repositorio de codigo: https://github.com/Thrillcrazyer/SunyaWM
+- Paper (arXiv:2612.38982): https://arxiv.org/abs/2612.38982
+- Perfil del autor: https://thrillcrazyer.github.io

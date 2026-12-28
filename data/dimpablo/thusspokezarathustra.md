@@ -2,89 +2,95 @@
 
 ## Resumen
 
-ThusSpokeZarathustra es un modelo de lenguaje compacto de 12,3 millones de parametros publicado por el usuario dimpablo en Hugging Face. Se presenta como un modelo destilado de un profesor de difusion discreta (`DLMForMD`, basado en MiniMind-Diffusion) hacia una arquitectura causal Qwen3 en formato GGUF, orientado a la generacion de texto en avestan (transliteracion latina estandar) y en osetio (cirilico), con el ruso como tercer idioma declarado.
+ThusSpokeZarathustra es un modelo de lenguaje compacto de 12,3 millones de parametros desarrollado por dimpablo, orientado a la linguistica historica del avestan y su relacion con el osetio. Se construye destilando un profesor de difusion discreta (`DLMForMD`, basado en MiniMind-Diffusion) en un esqueleto causal de arquitectura Qwen3, produciendo pesos GGUF compatibles con llama.cpp.
 
-El modelo forma parte de un paquete mas amplio que incluye una base de datos relacional de la Avesta (`avesta.db`), diccionarios de paralelismos avestan-osetio, un checkpoint del profesor de difusion y una demo web interactiva sobre la Yasna 44. Su proposito declarado es la investigacion de paralelismos linguisticos historicos entre el avestan y el osetio, incluyendo la generacion de continuaciones de versos canonicos y de una variante simplificada denominada "Simple Avestan".
+El modelo genera texto en avestan con transliteracion latina estandar, tanto en continuacion de versos canonicos como en una variante simplificada ("Simple Avestan") apoyada en cognados osetios, ademas de espejos foneticos en osetio cirilico. Su relevancia radica en que aborda un nicho practicamente sin cobertura en modelos abiertos: la generacion y el estudio asistido de lenguas iranias antiguas con recursos muy limitados, en un regimen de baja disponibilidad de datos.
 
-Es relevante por su enfoque poco habitual: modelos de difusion discreta destilados a arquitecturas causales para lenguas historicas de muy bajos recursos, con un tamano lo suficientemente pequeno (12,3 M de parametros, repositorio de 0,1 GB) para ejecutarse en CPU a velocidades declaradas de 220-270 tokens por segundo. No obstante, el modelo tiene 0 descargas y 0 likes en el momento de la consulta, y no se han publicado benchmarks.
+El repositorio incluye tambien la base de datos relacional de la Avesta (`avesta.db`), el checkpoint del profesor de difusion, tablas de paralelos fonetico-semanticos avestan-osetio y una demo web de la Yasna 44, lo que convierte el lanzamiento en un paquete completo de investigacion mas que en un modelo aislado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal Qwen3 (`Qwen3ForCausalLM`) obtenido por transferencia isomorfa de pesos desde un transformer de difusion enmascarada bidireccional (`MiniMind-Diffusion` / `DLMForMD`) y posterior destilacion (`CrossDLM`) |
-| Parametros totales | 12.342.912 (aproximadamente 12,3 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | F16 y Q8_0 (archivos GGUF publicados) |
-| Idiomas soportados | Avestan (`ae`), osetio (`os`), ruso (`ru`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`ThusSpokeZarathustra-F16.gguf`, `ThusSpokeZarathustra-Q8_0.gguf`); checkpoint del profesor en PyTorch (`avesta_dlm_ft_final.pth`) y tokenizador BPE propio (`tokenizer.json`) |
+| Arquitectura | Transformer causal Qwen3 (`Qwen3ForCausalLM`), derivado por destilacion de un transformer de difusion enmascarada (`DLMForMD` / MiniMind-Diffusion) |
+| Parametros totales | 12.342.912 (12,3 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F16 y Q8_0 (GGUF) |
+| Idiomas soportados | Avestan (ae), osetio (os), ruso (ru) |
+| Licencia | BUSL-1.1 (Business Source License 1.1), con cambio a Apache-2.0 el 2030-12-27 |
+| Formato de pesos | GGUF (F16 y Q8_0); checkpoint del profesor en PyTorch (`.pth`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de un transformer de difusion enmascarada bidireccional (`DLMForMD`, de la familia MiniMind-Diffusion) y realiza una transferencia isomorfa de pesos a un esqueleto causal Qwen3 (`Qwen3ForCausalLM`), seguida de un proceso de destilacion denominado `CrossDLM`. El resultado es un modelo causal convencional en formato GGUF, compatible con `llama.cpp`, que conserva el comportamiento generativo aprendido por el profesor de difusion. El tokenizador es un BPE propio entrenado sobre el corpus, no el tokenizador estandar de Qwen3.
+El modelo parte de un transformer de difusion enmascarada bidireccional (`DLMForMD`, arquitectura MiniMind-Diffusion de Jingyao Gong) que actua como profesor. Mediante una transferencia isomorfa de pesos, el profesor se traslada a un esqueleto causal Qwen3 y se somete a un proceso de destilacion denominado CrossDLM. El resultado es un modelo autoregresivo de 12,3 M de parametros que hereda el conocimiento del espacio de difusion pero se ejecuta con decodificacion causal estandar, lo que permite usarlo en llama.cpp.
 
-El entrenamiento se describe como realizado en regimen de datos limitados ("data-constrained regime") sobre un corpus pequeno de textos avesticos y paralelismos con el osetio. Las fuentes citadas son el Corpus Avesticum Berolinense (CAB) para morfologia y textos, y MiniMind / MiniMind-Diffusion (Jingyao Gong) para la arquitectura del profesor y la transferencia de pesos. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card tambien menciona una base de datos relacional (`avesta.db`) con textos canonicos, analisis morfologico CAB, diccionarios bilingues y una tabla de cognados iranios, asi como ficheros TSV de paralelismos fonetico-semanticos avestan-osetio (PMI e IPA).
+El entrenamiento se ha realizado en regimen de datos limitados (data-constrained regime) sobre un corpus de texto avestan, con tokenizador BPE propio entrenado para este dominio y almacenado junto al checkpoint del profesor (`tokenizer.json`). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. La parte de datos incluye textos canonicos de la Avesta, analisis morfologico del Corpus Avesticum Berolinense (CAB), diccionarios bilingues y una tabla de cognados iranios.
 
 ## Capacidades
 
-- Generacion de texto en avestan con transliteracion latina estandar, incluyendo continuacion de versos canonicos.
-- Generacion de "Simple Avestan", una variante simplificada puenteada mediante cognados del osetio.
-- Generacion de espejos foneticos en osetio cirilico.
-- Aceptacion de texto avestan sin diacriticos en la entrada (por ejemplo, `tat thwa peresa ahura mazda`).
-- Conversacion basica (etiqueta `conversational` en el Hub) y compatibilidad con endpoints.
-- Capacidad multilingue limitada a los tres idiomas declarados: avestan, osetio y ruso.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
+- Generacion de texto en avestan con transliteracion latina estandar, incluyendo continuacion de versos del canon.
+- Generacion de "Simple Avestan", una variante simplificada puente entre avestan y osetio mediante cognados.
+- Generacion de espejos foneticos en osetio cirilico a partir de texto avestan.
+- Aceptacion de texto de entrada en avestan sin diacriticos (por ejemplo, `tat thwa peresa ahura mazda`).
+- Capacidad conversacional basica y seguimiento de instrucciones en ruso (segun los ejemplos de prompts de la model card).
+- Reescritura y parafrasis controlada de pasajes de la Avesta (Yasna 44, Yasna 27).
+- No dispone de soporte documentado de tool calling, function calling ni de modo de razonamiento o etiquetas think.
+- No dispone de capacidades de vision, audio ni agentes multi-paso.
+- Capacidades multilingues limitadas a los tres idiomas indicados (ae, os, ru).
 
 ## Casos de uso
 
-- Investigacion en linguistica historica: generacion de hipotesis de continuacion de versos avesticos para comparar con el corpus CAB y estudiar patrones morfologicos y formulaicos.
-- Estudio de paralelismos avestan-osetio: el modelo puede producir espejos foneticos en osetio cirilico que se contrastan con los ficheros `avesta_to_oss_pmi.tsv` e `avesta_to_oss_ipa.tsv` para validar o refutar cognados.
-- Docencia y divulgacion: generacion de glosas en "Simple Avestan" para explicar pasajes de la Avesta a hablantes de osetio, aprovechando el puente de cognados.
-- Demos interactivas ligeras: su tamano (12,3 M de parametros, Q8_0) permite ejecutarlo en CPU a 220-270 tokens por segundo, lo que lo hace adecuado para paginas web o talleres sin GPU, como la demo `yasna44_for_friend.html`.
-- Procesamiento de texto avestan sin diacriticos: normalizacion y generacion de variantes con transliteracion completa a partir de entradas simplificadas.
-- Experimentacion con destilacion de difusion a causal: el paquete incluye el profesor `DLMForMD` y el tokenizador, por lo que sirve como caso de estudio reproducible de transferencia isomorfa de pesos y destilacion `CrossDLM`.
-- Generacion de material de referencia para diccionarios: produccion de formas osetias candidatas para ampliar tablas de cognados, siempre con revision humana.
+- Investigacion en linguistica historica: generar hipotesis de continuacion de versos avesticos para compararlas con el corpus canonico y evaluar la coherencia morfologica del modelo en un contexto academico.
+- Docencia y divulgacion de las lenguas iranias: producir explicaciones en Simple Avestan o traducciones aproximadas al osetio cirilico para ilustrar paralelismos entre las dos lenguas.
+- Analisis de cognados avestan-osetio: usar las tablas `avesta_to_oss_pmi.tsv` y `avesta_to_oss_ipa.tsv` junto con el modelo para generar y revisar pares lexicos candidatos en un flujo de trabajo linguistico.
+- Simulacion de vocalizacion o recitacion arcaica: generar cadenas en transliteracion latina coherentes con la metrica de la Avesta para proyectos de literatura experimental o reconstruccion historica.
+- Experimentacion con destilacion de difusion a causal: el repositorio incluye tanto el profesor (`avesta_dlm_ft_final.pth`) como el alumno GGUF, lo que permite reproducir y estudiar la transferencia de pesos en un caso de 12 M de parametros, asequible en una sola maquina.
+- Prototipado rapido en CPU: con ~220-270 tokens/s en CPU y pesos de decenas de MB, sirve para probar pipelines de generacion en entornos sin GPU en tareas de demostracion o evaluacion.
+- Generacion de datos sinteticos de bajo coste: producir pares avestan-osetio para augmentar corpus pequenos en proyectos de traduccion automatica de lenguas historicas.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-El unico dato de rendimiento declarado es la velocidad de inferencia en CPU: aproximadamente 220-270 tokens por segundo con los GGUF publicados.
+El unico dato de rendimiento explicito en la model card es la velocidad de inferencia en CPU: aproximadamente 220-270 tokens por segundo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en Q8_0 y F16, dado que el modelo tiene 12,3 M de parametros (el repositorio completo ocupa 0,1 GB).
-- GPU recomendadas: no es necesario GPU; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) lo ejecuta con holgura. No se requieren A100 ni H100.
-- Cabe en cualquier GPU consumer y tambien en CPU, que es el escenario declarado por el autor.
-- Opciones de despliegue: `llama.cpp` (`llama-completion` con `-no-cnv` en los ejemplos de la model card); el Hub marca compatibilidad con endpoints. No se documenta soporte explicito de vLLM, Ollama ni TGI.
-- Latencia y throughput: 220-270 tokens por segundo en CPU segun el autor; no se proporcionan datos de latencia ni de throughput en GPU.
+- VRAM estimada para inferencia: por debajo de 100 MB en F16 (12,3 M de parametros, ~25 MB de pesos) y aun menor en Q8_0; en la practica el cuello de botella no es memoria sino el proceso de muestreo.
+- GPU recomendadas: cualquier GPU, incluso integrada; no requiere aceleracion para funcionar.
+- Cabe ampliamente en GPU de consumo (RTX 4090, RTX 3060, portatiles con GPU integrada) y se ejecuta tambien en CPU sin problemas.
+- Opciones de despliegue: llama.cpp (`llama-completion`, `llama-cli`) con pesos GGUF; compilacion para CPU o CUDA. Tamano del repositorio: aproximadamente 0,1 GB.
+- Latencia y throughput estimados: 220-270 tokens/s en CPU, segun la model card. No se han publicado cifras para GPU.
+- Almacenamiento: el repositorio completo ocupa ~0,1 GB, incluyendo GGUF, checkpoint del profesor (`.pth`), base de datos `avesta.db` y tablas TSV.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones publicadas con modelos de la misma categoria. Como referencia estructural, el modelo se apoya en MiniMind-Diffusion y en Qwen3 como esqueleto causal, pero no se han publicado metricas comparativas frente a ellos ni frente a otros modelos especializados en lenguas historicas.
+No hay modelos directamente comparables dentro de la misma categoria (traduccion/generacion de lenguas iranias antiguas con destilacion de difusion en 12 M de parametros) en la informacion proporcionada. A modo de referencia estructural:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ThusSpokeZarathustra | 12,3 M | No disponible | Apache 2.0 | GGUF en Hugging Face |
-| MiniMind-Diffusion (profesor) | No disponible | No disponible | No disponible | Citado como fuente |
-| Qwen3 (esqueleto causal) | No disponible en la informacion | No disponible | No disponible | Citado como arquitectura base |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Enfoque |
+|---|---|---|---|---|---|
+| ThusSpokeZarathustra | 12,3 M | no disponible | ae, os, ru | BUSL-1.1 (-> Apache-2.0 en 2030) | Generacion avestan-osetio, destilacion difusion->causal |
+| Qwen3 (modelos abiertos) | desde ~0,6 B | varios | multiples | Apache-2.0 (segun variante) | Proposito general, base arquitectonica del esqueleto |
+| MiniMind / MiniMind-Diffusion | del orden de millones | no disponible | chino/ingles principalmente | no disponible | Arquitectura base del profesor de difusion |
+
+No se dispone de datos de rendimiento del actual modelo para comparar cuantitativamente con alternativas.
 
 ## Limitaciones y advertencias
 
-- Riesgo alto de alucinacion: el entrenamiento se realizo en regimen de datos limitados y el modelo puede generar formas avesticas o setias gramaticalmente plausibles pero inexistentes; toda salida debe contrastarse con el corpus CAB.
-- Sesgos y calidad linguistica: al ser un modelo de 12,3 M de parametros, su competencia se limita a los patrones del corpus pequeno de entrenamiento; no debe usarse como autoridad filologica.
-- Contexto limitado: no se especifica la longitud de contexto, y el entrenamiento en regimen de datos limitados sugiere ventanas cortas; no es adecuado para documentos largos.
-- Cobertura idiomatica restringida a avestan, osetio y ruso; no hay soporte multilingue general.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la exactitud de las salidas ni sobre derechos de terceros en los textos fuente (CAB).
-- Madurez del proyecto: 0 descargas y 0 likes en el Hub, creado y actualizado el 20 de diciembre de 2026; no hay evidencia de uso en produccion ni de mantenimiento continuado.
-- El tokenizador es un BPE propio, por lo que no es intercambiable con el de Qwen3 y puede requerir configuracion especifica en herramientas de despliegue.
-- No se documentan soporte de tool calling, agentes ni modo de razonamiento; no es apto para pipelines que dependan de esas capacidades.
+- Tamano muy reducido (12,3 M de parametros): la coherencia gramatical y semantica sera limitada fuera de los patrones del corpus de entrenamiento, con alto riesgo de alucinacion de formas verbales y terminos.
+- Riesgo de alucinacion: al tratarse de un dominio filologico, cualquier texto generado debe validarse contra el corpus canonico (Avesta, CAB); no debe usarse como fuente de traduccion sin revision humana.
+- Sesgos: el modelo esta entrenado sobre un corpus historico parcial (textos canonicos, diccionarios, paralelos con el osetio), lo que introduce sesgo hacia la variante representada y hacia el puente lexico avestan-osetio.
+- Limitaciones de contexto: la longitud de contexto no esta especificada; los ejemplos de la model card trabajan con fragmentos de pocas lineas (Yasna 44.10, Yasna 27.13), lo que sugiere un contexto efectivo corto.
+- Cobertura linguistica restringida: solo avestan (ae), osetio (os) y ruso (ru). No hay garantias de calidad en otras lenguas.
+- Sin soporte documentado de tool calling, agentes ni razonamiento multi-paso, lo que descarta usos como asistente general en produccion.
+- Licencia BUSL-1.1: restringe el uso comercial durante el periodo previo al 2030-12-27; quien necesite uso comercial debe contactar con el autor (@pigeondoves en Telegram o dimpablo@yandex.ru). El cambio a Apache-2.0 esta programado para esa fecha.
+- Los datos auxiliares (`avesta.db`, tablas PMI/IPA) proceden de fuentes academicas (CAB, MiniMind); conviene revisar sus propias condiciones antes de redistribuirlos.
+- Las cuantizaciones publicadas se limitan a F16 y Q8_0; no se ofrecen variantes de menor precision, aunque por tamano no son necesarias en la practica.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dimpablo/ThusSpokeZarathustra
-- Corpus Avesticum Berolinense (CAB): no disponible (citado en la model card sin URL)
-- MiniMind / MiniMind-Diffusion (Jingyao Gong): no disponible (citado en la model card sin URL)
-- Demo web `yasna44_for_friend.html`: incluida en el repositorio del modelo, sin URL publica independiente
+- Hugging Face: https://huggingface.co/dimpablo/ThusSpokeZarathustra
+- Corpus Avesticum Berolinense (CAB): fuente citada en la model card (sin enlace directo en la informacion disponible)
+- MiniMind / MiniMind-Diffusion (Jingyao Gong): fuente citada en la model card (sin enlace directo en la informacion disponible)
+- Contacto con el autor: https://t.me/pigeondoves y mailto:dimpablo@yandex.ru

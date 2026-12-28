@@ -2,85 +2,89 @@
 
 ## Resumen
 
-SuperShot Real-ESRGAN Core ML es un espejo del modelo Real-ESRGAN x4 convertido a formato Core ML para su ejecución en dispositivos Apple. El modelo original fue desarrollado por Xintao Wang y colaboradores, y la conversión a Core ML la realizó Daisuke Majima (john-rocky). El repositorio, publicado por el usuario massimoYao, replica byte a byte el archivo ZIP fuente para uso en el dispositivo dentro de la aplicación SuperShot.
+`supershot-realesrgan-coreml` es un paquete de artefactos Core ML que empaqueta el modelo Real-ESRGAN x4 de Xintao Wang y coautores para su ejecución en el dispositivo (iOS/macOS). Lo publica el usuario massimoYao como soporte del proyecto SuperShot y consiste en una conversión a Core ML realizada por Daisuke Majima (john-rocky), con dos variantes: una versión estándar que toma imágenes de 512 × 512 y devuelve 2048 × 2048, y una versión "tile256" que toma 256 × 256 y devuelve 1024 × 1024 para dispositivos con menos memoria.
 
-Se trata de un modelo de superresolución de imagen (image-to-image) que aplica un factor de escalado 4x, pensado para mejorar la calidad de imágenes directamente en el dispositivo (on-device) en iOS y macOS mediante el framework Core ML. Su relevancia radica en que permite ejecutar una mejora de imagen de calidad sin depender de servicios en la nube, lo que reduce la latencia y evita enviar datos del usuario a servidores externos.
+El problema que resuelve es el reescalado 4× de imágenes generadas o capturadas en dispositivos Apple sin recurrir a la nube. Al ser un `.mlpackage` en formato Core ML, se ejecuta con la Neural Engine o con GPU/CPU del dispositivo, lo que permite integrarlo en apps iOS para mejorar la calidad percibida de miniaturas, fotos o renders generados. Es relevante ahora porque los modelos de generación de imagen en dispositivo suelen producir resoluciones bajas, y un upscaler local de este tamaño (unos 62 MB comprimidos) cabe cómodamente en el paquete de una app.
 
-El repositorio es de pequeño tamaño (0,1 GB) y contiene el paquete `.mlpackage` comprimido, de 62.076.106 bytes. No se dispone de información sobre arquitectura interna, número de parámetros ni datos de entrenamiento en la información proporcionada, por lo que esos campos se indican como no disponibles.
+No dispone de model card con datos de entrenamiento del autor del reempaquetado; la información técnica proviene de la conversión original de Real-ESRGAN, de la que este repositorio es un espejo byte a byte del ZIP fuente para el caso estándar, y una copia con descripciones de entrada/salida modificadas para el caso tile256.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de superresolución basado en Real-ESRGAN) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | no disponible (pesos empaquetados en `.mlpackage` Core ML) |
-| Idiomas soportados | no aplica (modelo de imagen) |
+| Arquitectura | Red generativa de superresolución Real-ESRGAN con módulos RRDB (conversión a Core ML) |
+| Parametros totales | no disponible (pesos idénticos entre ambas variantes; el ZIP pesa 62 076 106 y 62 075 926 bytes respectivamente) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión) |
+| Tipos de cuantizacion | no disponible (paquetes Core ML precompilados, sin cuantizaciones anunciadas) |
+| Idiomas soportados | no disponible |
 | Licencia | BSD-3-Clause |
-| Formato de pesos | Core ML (`.mlpackage`, distribuido como ZIP) |
+| Formato de pesos | Core ML `.mlpackage` dentro de archivo `.zip` |
+| Entrada / salida | Estándar: 512 × 512 → 2048 × 2048. Tile256: 256 × 256 → 1024 × 1024 |
+| Tamaño del repositorio | 0,1 GB |
+| Librería | coreml |
 
 ## Arquitectura y entrenamiento
 
-La información proporcionada no detalla la arquitectura interna del modelo. Por la naturaleza del proyecto original (Real-ESRGAN), se trata de una red de superresolución de imágenes con factor 4x, pero no se confirman en esta ficha detalles como el tipo de bloque, la profundidad de la red o el número de parámetros, ya que no aparecen en la model card ni en los metadatos del repositorio.
+El modelo subyacente es Real-ESRGAN, una red generativa de superresolución construida sobre bloques RRDB (residual in residual dense blocks) con una trayectoria de mejora adversarial. La conversión a Core ML conserva los pesos y adapta el grafo para su ejecución nativa en el ecosistema Apple (Neural Engine, GPU o CPU). En este repositorio no se incluye información sobre el número de parámetros, la composición del dataset de entrenamiento, el número de tokens de imagen procesados ni si hubo etapas de entrenamiento con pérdidas perceptuales o adversariales específicas; todo ello debe consultarse en el proyecto original de Real-ESRGAN.
 
-Tampoco se dispone de datos sobre el conjunto de entrenamiento, el número de tokens o imágenes utilizadas, ni sobre si hubo etapas de ajuste fino. La conversión a Core ML la realizó Daisuke Majima y el repositorio se limita a replicar el ZIP fuente byte a byte, con SHA-256 `5fd9d7ea7e6187ffb53a1125d5b20f3e76503e89f994aebf189d965977afdda5`.
+La variante `tile256` no cambia los pesos: según la model card, únicamente se alteran las dimensiones de imagen declaradas en la descripción del modelo, lo que reduce la memoria pico durante la inferencia a costa de procesar una ventana de entrada cuatro veces menor en área.
 
 ## Capacidades
 
-- Superresolución de imágenes con factor de escalado 4x (upscaling).
-- Mejora de calidad de imagen (image enhancement) orientada a fotografía.
-- Ejecución on-device en plataformas Apple mediante Core ML.
-- Integración en aplicaciones iOS y macOS a través del framework Core ML.
-- Procesamiento image-to-image (entrada de imagen, salida de imagen).
-- No soporta generación de texto, código, matemáticas, tool calling, agentes ni capacidades multilingües, al no ser un modelo de lenguaje.
+- Superresolución de imagen con factor 4× en una sola pasada.
+- Procesamiento íntegramente en dispositivo mediante Core ML, sin dependencia de servicios en la nube.
+- Dos configuraciones de entrada/salida: 512 × 512 → 2048 × 2048 y 256 × 256 → 1024 × 1024 para dispositivos con memoria limitada.
+- Integración en pipelines de imagen‑a‑imagen de Core ML (pipeline `image-to-image`).
+- Aplicable a imagen fotográfica, renders y contenido generado, siempre que la ventana de entrada respete las dimensiones fijadas.
+- No se documentan capacidades de texto, razonamiento, código, audio, vídeo, tool calling ni agentes.
 
 ## Casos de uso
 
-- Mejora de fotos en aplicaciones iOS: la app puede aplicar el modelo sobre imágenes capturadas por el usuario para aumentar su resolución 4x antes de guardarlas o compartirlas, sin enviar la imagen a un servidor.
-- Restauración de imágenes antiguas o de baja resolución: el modelo permite ampliar fotografías históricas o escaneos de baja calidad directamente en el dispositivo, preservando la privacidad del contenido.
-- Previsualización de imágenes en editores móviles: integrado en un editor, permite generar una versión de alta resolución para zoom o recorte sin salir de la app.
-- Procesamiento por lotes en macOS: un script o app de escritorio puede recorrer una carpeta de imágenes y aplicar el upscaling 4x de forma local mediante Core ML.
-- Optimización de miniaturas y assets: útil para generar versiones de mayor resolución de imágenes de catálogo o portafolio antes de publicarlas.
-- Funcionalidad offline en entornos sin conectividad: al ejecutarse on-device, el modelo funciona sin red, adecuado para aplicaciones de campo o zonas con cobertura limitada.
+- Mejora de miniaturas y fotos en apps iOS: insertar el `.mlpackage` en un pipeline de Core ML que reciba recortes de 512 × 512 y devuelva 2048 × 2048, útil para ampliar sin pérdida aparente al visualizar en pantallas Retina.
+- Restauración de contenido generado en dispositivo: los modelos de difusión ligeros para iPhone suelen producir imágenes de 256 × 256 o 512 × 512; el upscaler eleva la resolución antes de mostrarlas o guardarlas.
+- Gestión de memoria en dispositivos antiguos: con la variante `tile256`, una app puede aplicar el mismo modelo en iPhones/iPads con menor RAM procesando mosaicos de 256 × 256 y recomponiendo la salida a 1024 × 1024.
+- Procesado por lotes offline: en apps de edición de fotos, aplicar el upscaler a múltiples recortes al exportar, aprovechando la aceleración de la Neural Engine.
+- Integración en flujos de captura: mejorar la vista previa o el recorte seleccionado por el usuario antes de subirlo a una red social o compartirlo.
+- Evaluación y benchmarking de Core ML en iOS: usar el `.mlpackage` como referencia reproducible (SHA-256 publicado para ambos ZIP) en pruebas de latencia y consumo energético de dispositivos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas PSNR/SSIM, latencias ni comparativas con otros upscalers.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al ejecutarse en Core ML sobre hardware Apple, el consumo depende del chip (Neural Engine, GPU o CPU) y del tamaño de la imagen de entrada.
-- GPU recomendadas: no aplica en el sentido de GPU de escritorio; el modelo está pensado para Apple Silicon y dispositivos iOS con Neural Engine o GPU integrada.
-- ¿Cabe en consumer GPU? No aplica: el formato Core ML está orientado a hardware Apple, no a GPU NVIDIA o AMD de consumo.
-- Opciones de despliegue: Core ML (framework nativo de Apple), integración en apps iOS/iPadOS/macOS; no se indica soporte para vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán del chip y de la resolución de entrada.
+- VRAM/RAM: no disponible de forma explícita; con entrada de 512 × 512 la ventana de activaciones es mayor que con 256 × 256, de ahí la variante `tile256` para equipos con menos memoria.
+- GPU/dispositivos recomendados: dispositivos Apple con soporte Core ML (iPhone, iPad y Mac con Neural Engine o GPU compatible); no se especifica modelo mínimo.
+- Dispositivos no Apple: no compatibles directamente con el formato `.mlpackage`; requerirían reconversión.
+- Opciones de despliegue: ejecución nativa con Core ML (Core ML Tools, Xcode), integración en apps iOS/macOS o en pipelines de macOS. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de imagen Core ML.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Factor de escalado | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SuperShot Real-ESRGAN Core ML (este) | Superresolución de imagen | 4x | Core ML (`.mlpackage`) | BSD-3-Clause | Hugging Face, espejo de ZIP |
-| Real-ESRGAN original (xinntao) | Superresolución de imagen | 4x (y otras variantes) | PyTorch | BSD-3-Clause | GitHub oficial |
-| Real-ESRGAN x4 Core ML (mlboydaisuke) | Superresolución de imagen | 4x | Core ML | no disponible en esta ficha | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo (PSNR, SSIM, latencia) en la información proporcionada para establecer una comparación cuantitativa.
+| Modelo | Tipo | Entrada/salida | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `supershot-realesrgan-coreml` | Core ML (iOS) | 512→2048 / 256→1024 | BSD-3-Clause | Hugging Face, ZIP Core ML |
+| `mlboydaisuke/Real-ESRGAN-x4-CoreML` | Core ML (origen de la conversión) | 512→2048 | no disponible en este documento | Hugging Face |
+| Real-ESRGAN original (xinntao) | PyTorch | configurable | no disponible en este documento | GitHub |
+| Otros upscalers Core ML del zoo de mlboydaisuke | Core ML | variable | no disponible en este documento | Hugging Face (`coreml-zoo`) |
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos del modelo; al ser un modelo de imagen, los riesgos se relacionan con artefactos visuales más que con sesgos textuales.
-- Riesgo de artefactos o alucinaciones visuales: los modelos de superresolución pueden inventar detalles inexistentes al ampliar imágenes, especialmente en zonas con poco detalle.
-- El repositorio es un espejo byte a byte de un ZIP de terceros; la responsabilidad de mantenimiento y soporte recae en las fuentes originales citadas.
-- Licencia BSD-3-Clause: permite uso comercial, pero exige conservar el aviso de copyright y la cláusula de exención de responsabilidad; conviene revisar el archivo LICENSE incluido.
-- El modelo está limitado al ecosistema Core ML y a hardware Apple; no es portable a otras plataformas sin reconversión.
-- No se especifican límites de resolución de entrada ni requisitos mínimos de versión de iOS/macOS en la información disponible.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en 2026-11-24; no hay evidencia de uso o validación comunitaria.
+- Es un reempaquetado de terceros: no hay model card propia con detalles de entrenamiento, evaluación ni sesgos.
+- Las dimensiones de entrada son fijas (512 × 512 o 256 × 256); imágenes mayores deben dividirse en mosaicos, lo que puede introducir artefactos en las costuras.
+- Riesgo de halucinación visual: los upscalers generativos pueden añadir texturas inexistentes, especialmente en texto o rostros de baja resolución.
+- Licencia BSD-3-Clause permite uso comercial, pero requiere conservar el aviso de copyright y la atribución a los autores originales (Xintao Wang y coautores) y a la conversión (Daisuke Majima).
+- No se documentan idiomas ni datos multilingües; no aplica a tareas de lenguaje.
+- Solo útil en el ecosistema Apple: requiere Core ML y no se ejecuta en entornos Linux/Windows sin reconversión.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la ficha; conviene verificar la integridad de los ZIP mediante los SHA-256 publicados.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/massimoYao/supershot-realesrgan-coreml
+- Hugging Face: https://huggingface.co/massimoYao/supershot-realesrgan-coreml
 - Proyecto original Real-ESRGAN: https://github.com/xinntao/Real-ESRGAN
-- Model card de la conversión Core ML (mlboydaisuke): https://huggingface.co/mlboydaisuke/Real-ESRGAN-x4-CoreML
-- ZIP fuente: https://huggingface.co/mlboydaisuke/coreml-zoo/resolve/8a2d84e9da809e64aec488d6b0ced42d0197a5ee/realesrgan/RealESRGAN_x4.mlpackage.zip
+- Model card de la conversión Core ML: https://huggingface.co/mlboydaisuke/Real-ESRGAN-x4-CoreML
+- ZIP fuente en coreml-zoo: https://huggingface.co/mlboydaisuke/coreml-zoo/resolve/8a2d84e9da809e64aec488d6b0ced42d0197a5ee/realesrgan/RealESRGAN_x4.mlpackage.zip
 - Licencia: https://huggingface.co/massimoYao/supershot-realesrgan-coreml/blob/main/LICENSE
+- SHA-256 estándar: 5fd9d7ea7e6187ffb53a1125d5b20f3e76503e89f994aebf189d965977afdda5
+- SHA-256 tile256: 38a376267a22739017ec25b7c694c45e03aeb0e34dcb5c21d47098f28b5de9be

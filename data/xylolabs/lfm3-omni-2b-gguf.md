@@ -2,117 +2,115 @@
 
 ## Resumen
 
-LFM3-Omni-2B-GGUF es la cuantizacion en formato GGUF del modelo multimodal LiquidAI/LFM3-Omni-2B, publicada por Xylolabs. El modelo original lo desarrolla Liquid AI, y esta version lo adapta para su uso con llama.cpp, permitiendo inferencia local de texto, imagen, audio y video en hardware de consumo. El repositorio ofrece 18 variantes de cuantizacion (desde IQ1_S de 0.487 GB hasta Q8_0 de 1.846 GB) junto con sidecars auxiliares (`imatrix.gguf` y `mmproj-LFM3-Omni-2B-Q8_0.gguf`).
+LFM3-Omni-2B-GGUF es la version cuantizada en formato GGUF del modelo multimodal LiquidAI/LFM3-Omni-2B, publicada por el usuario Xylolabs. Se trata de una compilacion de pesos en distintos niveles de cuantizacion (desde IQ1_S de 0,487 GB hasta Q8_0 de 1,846 GB) junto con proyectores multimodales (`mmproj`) para procesar texto, imagenes, audio y video mediante `llama.cpp`.
 
-La relevancia inmediata esta en que un modelo multimodal "omni" de 1.73 mil millones de parametros pueda ejecutarse en GPU de 6 GB o superior y en Apple Silicon con contextos de hasta 32K tokens, algo poco habitual en la categoria omni. La model card publica tablas detalladas de degradacion por cuantizacion (KL divergence y top-1 agreement frente a BF16 en WikiText-2, chat y held-out).
+El modelo resuelve el problema de ejecutar un modelo omnimodal de aproximadamente 1.728 millones de parametros en hardware de consumo, algo inviable con los pesos en BF16. La ficha proporciona metricas de divergencia KL y acuerdo top-1 frente a BF16 sobre WikiText-2, conversacion y texto reservado, lo que permite elegir el nivel de cuantizacion segun el compromiso entre tamano y fidelidad.
 
-El modelo base emplea la arquitectura LFM3 de Liquid AI y se distribuye bajo la LFM Open License v1.0, con requisitos de atribucion y declaracion de modificaciones.
+Su relevancia actual radica en que `Q8_0` cabe en una GPU de 8 GB con 32K de contexto, y las variantes de 1 a 2 bits permiten inferencia multimodal en equipos muy limitados. El repositorio acumula 29.341 descargas y usa la licencia LFM Open License v1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM3 (familia Liquid Foundation Models, arquitectura del modelo base no detallada en la informacion disponible) |
-| Parametros totales | 1.728.801.600 (1.73B) |
+| Arquitectura | no disponible (hereda la del modelo base LiquidAI/LFM3-Omni-2B) |
+| Parametros totales | 1.728.801.600 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | Hasta 32K tokens (segun notas de hardware de la model card) |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, MIX-Q2_K, IQ3_S, IQ3_M, MIX-Q3_K_M, MIX-IQ4_XS, IQ4_NL, Q4_K_S, MIX-Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (LFM Open License v1.0) |
-| Formato de pesos | GGUF (llama.cpp), con sidecar `mmproj-LFM3-Omni-2B-Q8_0.gguf` para entradas multimodales |
+| Longitud de contexto | 32K (segun la seccion de hardware para Q8_0; no se detalla si es el maximo) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, MIX-Q2_K, IQ3_S, IQ3_M, MIX-Q3_K_M, MIX-IQ4_XS, IQ4_NL, Q4_K_S, MIX-Q4_K_M, Q5_K_M, Q6_K, Q8_0; proyectores mmproj en Q8_0 y BF16 |
+| Idiomas soportados | no disponibles |
+| Licencia | LFM Open License v1.0 (etiquetada como "other") |
+| Formato de pesos | GGUF (incluye proyectores mmproj en GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `LiquidAI/LFM3-Omni-2B`, de la familia LFM3 de Liquid AI. La informacion disponible no detalla la arquitectura interna (transformer denso, MoE, hibrida o SSM), el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Tampoco se especifica si el modelo tiene pesos recurrentes o de atencion pura. Se conoce unicamente el identificador de arquitectura "lfm3" en las etiquetas y el paper asociado `arxiv:2612.00514`, citado en los tags del repositorio.
+La ficha corresponde a una cuantizacion, no a un entrenamiento propio: los pesos derivan de LiquidAI/LFM3-Omni-2B, del que no se documentan la arquitectura concreta, el volumen de tokens, la composicion del dataset ni si hubo RLHF o DPO. La etiqueta `lfm3` y la referencia al paper arXiv:2612.00514 son los unicos indicios sobre el linaje tecnico.
 
-Esta publicacion es una cuantizacion, no un entrenamiento nuevo. Xylolabs aplica cuantizacion por importancia (imatrix) y metodologias propias (etiquetadas como "MIX") a las matrices de pesos del modelo base para producir las 18 variantes GGUF. La model card compara cada variante frente a los pesos BF16 originales midiendo KL divergence y top-1 agreement en tres conjuntos (WikiText-2, chat y held-out). Por ejemplo, Q8_0 alcanza un KL de 0.002278 (top-1 97.8%) en WikiText-2, mientras IQ1_S cae a un KL de 2.051563 (top-1 40.3%). Los sidecars incluyen `imatrix.gguf` (3.66 MB) para reimportar la matriz de importancia y `mmproj-...` (0.507 GB) para el proyector multimodal.
+El aporte especifico de esta publicacion es el proceso de cuantizacion: se emplea `imatrix` (matrices de importancia) y una familia de variantes "MIX" (MIX-Q2_K, MIX-Q3_K_M, MIX-IQ4_XS, MIX-Q4_K_M) junto con las cuantizaciones estandar de `llama.cpp`. La model card documenta la perdida de fidelidad frente a BF16 con dos metricas (KL y acuerdo top-1) en tres conjuntos: WikiText-2, conversacion y texto reservado. Por ejemplo, `MIX-Q4_K_M` alcanza 0,049 de KL en WikiText-2 y 89,750 % de top-1, mientras que `Q8_0` baja a 0,002278 de KL y 97,799 % de top-1. Tambien se distribuyen proyectores multimodales separados (`mmproj-LFM3-Omni-2B-Q8_0.gguf` y `mmproj-LFM3-Omni-2B-BF16.gguf`) necesarios para el procesamiento de imagen, audio y video.
 
 ## Capacidades
 
-- Generacion de texto condicionada por entrada de texto, imagen, video o audio (la salida es siempre texto).
-- Descripcion de imagenes mediante `llama-mtmd-cli` con `--image`.
-- Transcripcion y razonamiento sobre audio mediante `llama-mtmd-cli` con `--audio`.
-- Procesamiento de video (requiere llama.cpp b11960 o superior).
-- Conversacion multi-turno (etiqueta "conversational").
-- Compatible con endpoints (tag `endpoints_compatible`).
-- Idiomas soportados: no disponible en la informacion proporcionada.
-- Tool calling / function calling / capacidades de agente: no disponible en la informacion proporcionada.
-- Modo de razonamiento explicito o thinking mode: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en formato GGUF compatible con `llama.cpp`.
+- Comprension de imagenes mediante `llama-mtmd-cli --image` y el proyector mmproj.
+- Comprension y transcripcion de audio mediante `llama-mtmd-cli --audio`.
+- Procesamiento de video (requiere `llama.cpp` b11960 o superior).
+- Capacidad omnimodal en un unico paquete de pesos y proyectores.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Modo texto puro con `--no-mmproj` para evitar cargar el proyector.
+- Soporte de tool calling, agentes, razonamiento multi-paso, matematicas y codigo: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- **Asistente de escritorio local con vision**: ejecutar `llama-mtmd-cli` sobre GPU de 6 GB o Mac Apple Silicon para responder preguntas sobre capturas de pantalla o fotos, algo adecuado por el tamano reducido del Q4_K_M (1.07 GB) y el sidecar mmproj.
-- **Transcripcion local de audio**: usar el modelo con `--audio audio.wav` para generar transcripciones y resumenes de reuniones sin enviar datos a la nube, aprovechando que el Q5_K_M pesa 1.26 GB.
-- **Analisis de video offline**: procesar clips con `llama-mtmd-cli` en llama.cpp b11960+ para generar descripciones o etiquetas de contenido, util en flujos de catalogacion que requieren ejecucion local.
-- **Prototipado multimodal en portatiles**: IQ3_M (0.87 GB) o MIX-Q4_K_M (1.07 GB) permiten experimentar con un modelo omni en equipos sin GPU dedicada, manteniendo KL divergence por debajo de 0.25 en los conjuntos medidos.
-- **Servidor de inferencia compatible con la API de endpoints**: el tag `endpoints_compatible` facilita integrar el GGUF en infraestructura existente tipo llama-server sin reentrenar.
-- **Tareas de chat conversacional con presupuesto de memoria ajustado**: Q4_K_S (1.06 GB, top-1 91.2% en chat) ofrece un equilibrio entre calidad y tamano para asistentes conversacionales multi-turno.
-- **Evaluacion comparativa de cuantizaciones**: la tabla publicada de KL/top-1 sirve como base para elegir variante segun el presupuesto de VRAM en pipelines de investigacion.
+- Descripcion de imagenes en local: con `llama-mtmd-cli --image` y el proyector `mmproj-LFM3-Omni-2B-Q8_0.gguf`, el modelo permite generar descripciones de fotografias en una GPU de 8 GB, sin depender de APIs externas.
+- Transcripcion de audio en equipos modestos: la variante `Q4_K_M` (1,071 GB) permite transcribir ficheros de audio con `llama-mtmd-cli --audio` en hardware de consumo, util para pipelines de actas o subtitulado.
+- Analisis de video en entornos sin nube: con `llama.cpp` b11960 es posible procesar clips cortos localmente, lo que resulta adecuado para revision de contenido en entornos con requisitos de privacidad.
+- Chat conversacional con contexto largo: con 32K de contexto y `Q8_0` en una GPU de 8 GB, se pueden mantener conversaciones multi-turno con historial extenso.
+- Prototipado rapido de aplicaciones multimodales: los 18 niveles de cuantizacion permiten empezar con `IQ2_M` (0,671 GB) en CPU y escalar a `Q8_0` cuando se dispone de GPU, sin cambiar de codigo.
+- Inferencia en CPU o portatiles sin GPU: las variantes IQ1_S (0,487 GB) e IQ1_M (0,519 GB) permiten ejecutar el modelo en memoria de sistema, a costa de una fidelidad de solo 40,333 % y 47,132 % de top-1 en WikiText-2 respectivamente.
+- Evaluacion comparativa de cuantizaciones: las metricas KL y top-1 publicadas por el autor sirven para elegir el nivel de cuantizacion optimo para un caso concreto antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks academicos (MMLU, HumanEval, GSM8K, etc.). Lo que si publica es la fidelidad de cada cuantizacion frente a BF16:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La ficha solo aporta metricas de fidelidad de la cuantizacion frente a BF16:
 
 | Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Chat KL | Chat top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| IQ1_S | 0.487 GB | 2.052 | 40.33% | 1.830 | 49.20% | 2.499 | 33.03% |
-| IQ1_M | 0.519 GB | 1.555 | 47.13% | 1.386 | 54.95% | 1.871 | 41.78% |
-| IQ2_XXS | 0.572 GB | 1.120 | 55.04% | 0.807 | 66.50% | 1.117 | 54.59% |
-| IQ2_XS | 0.616 GB | 0.836 | 60.30% | 0.610 | 70.45% | 0.788 | 61.28% |
-| IQ2_S | 0.628 GB | 0.722 | 63.47% | 0.521 | 73.30% | 0.659 | 64.10% |
-| IQ2_M | 0.671 GB | 0.558 | 67.52% | 0.416 | 75.72% | 0.504 | 67.89% |
-| IQ3_XXS | 0.750 GB | 0.419 | 71.52% | 0.269 | 80.40% | 0.349 | 72.76% |
-| MIX-Q2_K | 0.750 GB | 0.417 | 71.57% | 0.267 | 79.16% | 0.349 | 72.82% |
-| IQ3_S | 0.855 GB | 0.271 | 76.70% | 0.178 | 83.59% | 0.221 | 78.41% |
-| IQ3_M | 0.869 GB | 0.240 | 77.93% | 0.144 | 85.26% | 0.196 | 79.97% |
-| MIX-Q3_K_M | 0.873 GB | 0.152 | 81.78% | 0.091 | 86.95% | 0.131 | 82.96% |
-| MIX-IQ4_XS | 0.972 GB | 0.076 | 86.79% | 0.052 | 90.32% | 0.066 | 87.29% |
-| IQ4_NL | 1.049 GB | 0.103 | 85.13% | 0.062 | 90.38% | 0.077 | 86.81% |
-| Q4_K_S | 1.056 GB | 0.072 | 87.49% | 0.044 | 91.23% | 0.060 | 88.03% |
-| MIX-Q4_K_M | 1.071 GB | 0.049 | 89.75% | 0.031 | 92.67% | 0.041 | 90.33% |
-| Q5_K_M | 1.259 GB | 0.022 | 92.90% | 0.014 | 95.24% | 0.016 | 93.95% |
-| Q6_K | 1.428 GB | 0.008 | 95.86% | 0.005 | 96.97% | 0.008 | 95.94% |
-| Q8_0 | 1.846 GB | 0.002 | 97.80% | 0.002 | 98.43% | 0.002 | 97.83% |
-
-No se han publicado resultados de benchmarks en la informacion disponible mas alla de estas metricas de fidelidad de cuantizacion.
+| IQ1_S | 0,487 GB | 2,051563 | 40,333 % | 1,829930 | 49,196 % | 2,498844 | 33,029 % |
+| IQ1_M | 0,519 GB | 1,554722 | 47,132 % | 1,385596 | 54,951 % | 1,870710 | 41,784 % |
+| IQ2_XXS | 0,572 GB | 1,119619 | 55,039 % | 0,806592 | 66,500 % | 1,116875 | 54,588 % |
+| IQ2_XS | 0,616 GB | 0,836131 | 60,299 % | 0,610352 | 70,451 % | 0,787551 | 61,275 % |
+| IQ2_S | 0,628 GB | 0,722354 | 63,471 % | 0,520628 | 73,304 % | 0,659169 | 64,098 % |
+| IQ2_M | 0,671 GB | 0,557730 | 67,515 % | 0,416430 | 75,716 % | 0,503604 | 67,892 % |
+| IQ3_XXS | 0,750 GB | 0,418847 | 71,515 % | 0,269015 | 80,402 % | 0,348792 | 72,755 % |
+| MIX-Q2_K | 0,750 GB | 0,416730 | 71,574 % | 0,266619 | 79,157 % | 0,348904 | 72,824 % |
+| IQ3_S | 0,855 GB | 0,271185 | 76,701 % | 0,177828 | 83,588 % | 0,221168 | 78,412 % |
+| IQ3_M | 0,869 GB | 0,239733 | 77,926 % | 0,144214 | 85,255 % | 0,195874 | 79,971 % |
+| MIX-Q3_K_M | 0,873 GB | 0,151519 | 81,779 % | 0,091064 | 86,951 % | 0,130535 | 82,961 % |
+| MIX-IQ4_XS | 0,972 GB | 0,075819 | 86,794 % | 0,051856 | 90,324 % | 0,066053 | 87,294 % |
+| IQ4_NL | 1,049 GB | 0,102971 | 85,132 % | 0,061573 | 90,382 % | 0,076592 | 86,814 % |
+| Q4_K_S | 1,056 GB | 0,072354 | 87,490 % | 0,043615 | 91,225 % | 0,060388 | 88,029 % |
+| MIX-Q4_K_M | 1,071 GB | 0,049280 | 89,750 % | 0,031278 | 92,667 % | 0,041281 | 90,333 % |
+| Q5_K_M | 1,259 GB | 0,021820 | 92,902 % | 0,013519 | 95,235 % | 0,015880 | 93,951 % |
+| Q6_K | 1,428 GB | 0,008062 | 95,863 % | 0,005255 | 96,971 % | 0,007575 | 95,941 % |
+| Q8_0 | 1,846 GB | 0,002278 | 97,799 % | 0,001543 | 98,431 % | 0,002056 | 97,833 % |
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: entre ~0.5 GB (IQ1_S) y ~1.85 GB (Q8_0) solo para los pesos. Sumar ~0.51 GB del sidecar `mmproj-LFM3-Omni-2B-Q8_0.gguf` cuando se usen entradas multimodales. Con contexto de 32K, la KV cache anade memoria adicional no cuantificada en la model card.
-- **GPU recomendadas**: la model card indica que cabe en GPU de 6 GB o superiores; tambien funciona en Apple Silicon. GPU como RTX 3060 6 GB, RTX 4060, RTX 4090, A100 o H100 pueden ejecutarlo, aunque para este tamano las consumer son suficientes.
-- **Consumer GPU**: si, cabe en cualquier GPU de 6 GB o superior con cuantizaciones Q4 a Q8; variantes IQ1/IQ2 caben incluso en GPUs de 4 GB.
-- **Opciones de despliegue**: llama.cpp (versiones b11941+ para texto/imagen/audio y b11960+ para video) mediante `llama-cli` y `llama-mtmd-cli`. La informacion disponible no confirma soporte de Ollama, vLLM o TGI para este GGUF concreto.
-- **Latencia y throughput**: no disponibles en la informacion proporcionada.
+- VRAM estimada: los pesos van de 0,487 GB (IQ1_S) a 1,846 GB (Q8_0); hay que sumar la memoria del proyector multimodal y la cache KV para el contexto deseado.
+- La model card indica explicitamente que `Q8_0` cabe en una GPU de 8 GB con contexto de 32K.
+- Las variantes de 1 a 2 bits permiten ejecucion en CPU o en portatiles sin GPU dedicada, a cambio de una degradacion significativa de la fidelidad (KL de 2,05 en IQ1_S frente a BF16).
+- Despliegue: `llama.cpp` b11941 para texto, imagen y audio; b11960 para video. Se distribuyen `mmproj` en Q8_0 y BF16.
+- vLLM, Ollama, TGI, latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodalidad | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| LFM3-Omni-2B-GGUF (Xylolabs) | 1.73B | 32K (segun model card) | Texto, imagen, audio, video | LFM Open License v1.0 | GGUF |
-| LiquidAI/LFM3-Omni-2B (base) | 1.73B | 32K (segun model card) | Texto, imagen, audio, video | LFM Open License v1.0 | Pesos originales del autor |
-| LFM3-1.7B (LiquidAI) | 1.7B | no disponible | Solo texto (segun nombre) | LFM Open License v1.0 | Pesos del autor |
+| Xylolabs/LFM3-Omni-2B-GGUF | 1,7288 mil millones | 32K | GGUF + mmproj | LFM Open License v1.0 | 18 niveles de cuantizacion, multimodal (texto, imagen, audio, video) |
+| LiquidAI/LFM3-Omni-2B | no disponible | no disponible | safetensors (no disponible como dato) | no disponible | Modelo base en BF16 del que deriva esta cuantizacion |
+| Otras alternativas de ~2B multimodales | no disponible | no disponible | no disponible | no disponible | No hay datos comparativos en la informacion proporcionada |
 
-Rendimiento comparativo entre estos modelos: no disponible en la informacion proporcionada. Otros modelos "omni" de tamano similar no se referencian en el material aportado.
+No se dispone de resultados de benchmarks de tareas para comparar el rendimiento frente a otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- **Degradacion fuerte en cuantizaciones bajas**: IQ1_S e IQ1_M pierden mas de la mitad de la fidelidad top-1 en WikiText-2 (40.33% y 47.13% respectivamente), por lo que no son recomendables para uso en produccion.
-- **Riesgo de alucinacion**: no evaluado en la informacion disponible; como modelo de 1.73B, es esperable un riesgo superior al de modelos mayores, pero no hay datos que lo cuantifiquen.
-- **Idiomas soportados**: no esta documentado; no conviene asumir cobertura multilingue amplia.
-- **Licencia LFM Open License v1.0**: requiere atribucion y declarar modificaciones (ver NOTICE); las condiciones concretas de uso comercial deben consultarse en el fichero LICENSE del repositorio.
-- **Dependencia de versiones recientes de llama.cpp**: para video es necesario b11960+ y para texto/imagen/audio b11941+. Con versiones anteriores la multimodalidad puede no funcionar.
-- **Sesgos**: no documentados en la informacion proporcionada.
-- **Uso de sidecars obligatorio para multimodal**: sin cargar `mmproj-LFM3-Omni-2B-Q8_0.gguf`, las entradas de imagen, audio y video no estan disponibles.
-- **Tamano del repositorio (17.7 GB)**: incluye todas las cuantizaciones; hay que descargar solo la variante y los sidecars necesarios.
+- Las cuantizaciones de 1 a 3 bits presentan una perdida de fidelidad notable: IQ1_S solo alcanza 40,333 % de top-1 en WikiText-2 y 33,029 % en texto reservado frente a BF16.
+- El modelo base presenta las limitaciones propias de un modelo de ~1,7B parametros; no hay evaluaciones de tareas publicadas en esta ficha para dimensionarlas.
+- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponibles; no se garantiza el comportamiento en castellano.
+- La licencia es LFM Open License v1.0 (etiquetada como "other"), con ficheros LICENSE y NOTICE; las restricciones concretas de uso comercial no se detallan en la informacion proporcionada y deben consultarse en esos ficheros.
+- El repo ocupa 17,7 GB porque contiene los 18 niveles de cuantizacion y los dos proyectores; conviene descargar solo la variante necesaria.
+- El soporte de video exige una version especifica de `llama.cpp` (b11960), superior a la requerida para texto, imagen y audio (b11941).
+- La ficha no indica datos sobre seguridad, contenido danino o moderacion.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Xylolabs/LFM3-Omni-2B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/LFM3-Omni-2B-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-Omni-2B
-- Paper asociado: https://arxiv.org/abs/2612.00514
-- llama.cpp release b11941 (texto, imagen, audio): https://github.com/ggml-org/llama.cpp/releases/tag/b11941
-- llama.cpp release b11960 (video): https://github.com/ggml-org/llama.cpp/releases/tag/b11960
-- Repositorio Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/lfm3-omni-2b-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Release de llama.cpp b11960: https://github.com/ggml-org/llama.cpp/releases/tag/b11960
+- Paper referenciado en los tags: arXiv:2612.00514
+- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
 - API de Liquid AI: https://console.liquid.ai/dashboard
 - Playground de Liquid AI: https://playground.liquid.ai/talk
-- Documentacion de Liquid AI: https://docs.liquid.ai/lfm/getting-started/welcome
+- Documentacion de LFM: https://docs.liquid.ai/lfm/getting-started/welcome

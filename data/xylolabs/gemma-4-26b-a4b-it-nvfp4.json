@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/gemma-4-26B-A4B-it-NVFP4",
   "created_at": "2026-12-13T00:27:23.000Z",
-  "updated_at": "2026-12-26T20:53:42.000Z",
+  "updated_at": "2026-12-28T01:05:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 380,
+  "downloads_30d": 415,
   "trending_score": 0,
   "parameters": 14386943566,
   "parameters_human": "14.39B",

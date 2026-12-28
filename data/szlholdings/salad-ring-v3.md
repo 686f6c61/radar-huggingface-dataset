@@ -2,84 +2,86 @@
 
 ## Resumen
 
-`salad-ring-v3` es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3-1.7B, orientado a generación de texto en el pipeline `text-generation`. El repositorio contiene únicamente los pesos del adaptador, no el modelo completo, y se distribuye bajo licencia Apache 2.0. El tamaño del repositorio es de 1,2 GB, con 153 ficheros y 41 ficheros de pesos según la auditoría interna del autor.
+salad-ring-v3 es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen3-1.7B, un transformer causal de 1.700 millones de parametros con soporte nativo de modo de razonamiento. El adaptador se distribuye en formato safetensors dentro de subcarpetas (`final/` y `checkpoint-200/`) y esta etiquetado como artefacto historico o reemplazado dentro de la linea de modelos del "estate" de SZL Holdings, con auditoria de fecha 2026-12-21.
 
-El propio autor lo etiqueta como un "artefacto histórico/superado" dentro de su línea interna ("estate"), con cero descargas en el momento de la auditoría (2026-12-06) y sin uso público documentado. La model card indica que el adaptador se verificó operativo en CPU mediante un quickstart ejecutado literalmente (recibo 2026-12-08T03:08:42Z), cargando el adaptador desde el subdirectorio `final/` y generando texto. La generación de muestra registrada es trivial ("Operational.").
+Su relevancia practica es limitada: el repositorio registra cero descargas y cero likes, no publica datos de entrenamiento ni resultados de benchmarks, y la propia model card lo describe como un artefacto interno de linaje con verificación de ejecucion en CPU. Aun asi, incluye receta de carga reproducible con `transformers` + `peft` y trazabilidad de procedencia (escaneo de secretos sin hallazgos, recibos de auditoria en SZLHOLDINGS/wave-logs).
 
-Por su naturaleza de adaptador LoRA sobre un modelo de 1.700 millones de parámetros, su relevancia práctica es limitada fuera del contexto del "estate" del autor: no hay documentación sobre datos de entrenamiento, idiomas, benchmarks ni casos de uso declarados. Se describe aquí como ficha técnica por completitud, dejando explícito qué datos no están disponibles.
+El modelo resuelve el caso de uso de adaptar el comportamiento de Qwen3-1.7B mediante pesos adicionales de bajo rango sin reentrenar la base completa, lo que reduce el almacenamiento y permite intercambiar adaptadores sobre la misma copia de los pesos base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador PEFT (LoRA) sobre transformer Qwen3-1.7B |
-| Parametros totales | No disponible (adaptador; el modelo base tiene 1,7 mil millones) |
+| Arquitectura | Transformer causal (modelo base Qwen3-1.7B) con adaptador PEFT/LoRA |
+| Parametros totales | No disponible (adaptador PEFT; el base tiene 1,7 mil millones) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la model card (heredada del modelo base Qwen3-1.7B) |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada del base) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT), subcarpeta `final/` |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptador PEFT, subcarpetas `final/` y `checkpoint-200/`) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador PEFT entrenado sobre Qwen/Qwen3-1.7B, un transformer causal de 1.700 millones de parámetros de la familia Qwen3. La model card no documenta el método de ajuste (LoRA, QLoRA u otro), el rango, los módulos objetivo, el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se describe ninguna innovación técnica propia del adaptador.
+El repositorio no contiene un modelo completo, sino un adaptador de parametros eficientes (PEFT) que se monta sobre Qwen/Qwen3-1.7B. La model card indica que los ficheros del adaptador residen en subcarpetas (`final/` y `checkpoint-200/`) y que una carga sobre la raiz del repo falla; es necesario especificar `subfolder` en `PeftModel.from_pretrained`. El repositorio ocupa 1,2 GB, con 153 ficheros y 41 ficheros de pesos segun la auditoria interna del 2026-12-06.
 
-La única evidencia de entrenamiento y verificación es la auditoría interna del autor (LAP105, 2026-12-06) y la verificación de carga en CPU (lap108, 2026-12-08), que confirman que el adaptador carga y genera texto, pero no aportan información sobre calidad, dominio de especialización ni comportamiento esperado. El autor declara que el artefacto está "superseded" por su línea frontera actual, sin especificar cuál es.
+No se publica informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de los datos ni si se aplico RLHF o DPO. Tampoco se detalla la configuracion del adaptador (rango, alpha, modulos objetivo). La verificacion registrada en la model card (recibo del 2026-12-08) consistio en cargar el adaptador y el tokenizador desde el repo y ejecutar una generacion en CPU, que produjo la salida "Operational." con etiquetas think vacias. Existe una incoherencia documental: la seccion de carga anadida el 2026-12-21 muestra un ejemplo con el modelo base "Qwen/Qwen3.5-9B", mientras que la metadata y el quickstart verifican Qwen/Qwen3-1.7B; conviene leer `adapter_config.json` antes de cargar.
 
 ## Capacidades
 
-- Generación de texto autoregresiva heredada del modelo base Qwen3-1.7B.
-- Carga mediante `peft.PeftModel.from_pretrained` sobre el modelo base en `bfloat16`.
-- La model card menciona etiquetas think en la generación de muestra, lo que sugiere que el modelo base emplea modo de razonamiento; no se detalla si el adaptador lo preserva o lo modifica.
-- No hay evidencia documentada de soporte de tool calling, function calling, agentes, multi-step reasoning, visión, audio ni capacidades multilingües específicas del adaptador.
-- No se documentan capacidades adicionales más allá de la generación de texto básica verificada en el quickstart.
+- Generacion de texto autoregresiva heredada del modelo base Qwen3-1.7B.
+- Modo de razonamiento con etiquetas think, presente en la generacion de ejemplo de la model card (aunque la salida registrada las deja vacias).
+- Carga mediante `transformers`, `peft` y `AutoTokenizer` con identificacion de subcarpeta.
+- Ejecucion verificada en CPU con pesos en bfloat16.
+- Soporte de tool calling, agentes, vision, audio o multilingue: no disponible en la informacion proporcionada para este adaptador.
 
 ## Casos de uso
 
-- Evaluación de adaptadores PEFT en pipelines internos: el adaptador puede cargarse con `PeftModel.from_pretrained` sobre Qwen3-1.7B para probar flujos de ajuste fino sobre un modelo pequeño, útil como plantilla de integración en entornos de investigación.
-- Reproducción de la verificación del autor: el quickstart de la model card permite reproducir la carga y generación en CPU, sirviendo como test de humo de la cadena `transformers` + `peft`.
-- Experimentación con modelos de 1,7B en hardware limitado: al ser un adaptador sobre un modelo pequeño, puede ejecutarse en CPU o en GPU consumer para pruebas de concepto de generación de texto.
-- Auditoría de procedencia y gobernanza: el repositorio incluye referencias a recibos de auditoría (`SZLHOLDINGS/wave-logs`), lo que lo hace útil como ejemplo de trazabilidad de artefactos en un "estate" interno.
-- Base para comparativas de adaptadores: puede emplearse como referencia en estudios sobre el efecto de adaptadores LoRA en modelos Qwen3 pequeños.
-- Docencia y formación en PEFT: el ejemplo de carga con subcarpeta `final/` ilustra el uso de adaptadores distribuidos por separado del modelo base.
+- Evaluacion de adaptadores LoRA: cargar el adaptador sobre Qwen3-1.7B con `PeftModel.from_pretrained(..., subfolder="final")` para comparar su comportamiento frente a la base en tareas de generacion de texto.
+- Investigacion de linaje y procedencia de artefactos: usar el repositorio como ejemplo auditado (escaneo de secretos, recibos en wave-logs, auditoria de arbol de ficheros) para estudiar trazabilidad de modelos.
+- Pruebas de integracion en pipelines de PEFT: validar rutas de carga con subcarpetas (`final/` y `checkpoint-200/`) en entornos de CI que verifican compatibilidad de adaptadores.
+- Reproduccion de recibos minimos en CPU: ejecutar el quickstart en maquinas sin GPU para comprobar que la carga y la generacion funcionan con bfloat16.
+- Monitorizacion de lineas de modelos internas: emplear las etiquetas `szl-kind:adapter` y `szl-audit:2026-12-21` para catalogar y filtrar artefactos dentro de un registro interno.
+- Base para experimentos de ajuste posterior: partir de un adaptador ya entrenado (aunque sea historico) para continuar el ajuste con datos propios en lugar de entrenar desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base Qwen3-1.7B en `bfloat16` requiere aproximadamente 3,4 GB de pesos, más overhead de activaciones y KV cache. El adaptador añade una cantidad marginal de memoria.
-- GPU recomendadas: no especificadas por el autor. Por tamaño del modelo base, cabe en GPU consumer como RTX 3060 12 GB, RTX 4070, RTX 4090, y en GPUs de datacenter como A100 o H100 sin problemas.
-- Cabe en GPU consumer: sí, el modelo base de 1,7B en `bfloat16` o cuantizado en 8/4 bits es apto para GPUs consumer de 8 GB o más.
-- Opciones de despliegue: `transformers` + `peft` (verificado en CPU por el autor). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; al ser un adaptador PEFT, requeriría fusión previa con el modelo base para muchos de esos motores.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para el adaptador sobre el base de 1,7 mil millones en bfloat16: aproximadamente 3,5-4 GB para pesos mas overhead de activaciones y KV cache; no hay cifras oficiales para este adaptador.
+- GPU recomendadas: cualquier GPU de 8 GB o mas (RTX 3060, RTX 4060, RTX 4090, A100, H100) es suficiente para inferencia del base de 1,7B en bfloat16; el adaptador anade un consumo marginal.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB o mas en bfloat16; en cuantizacion de 4 bits del base cabria en 4-6 GB, aunque no se documentan cuantizaciones para el adaptador.
+- Opciones de despliegue: `transformers` + `peft` (verificado en CPU en la model card). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con este adaptador.
+- Latencia y throughput: no disponible. La unica ejecucion registrada es una generacion en CPU sin metricas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| salad-ring-v3 (adaptador sobre Qwen3-1.7B) | Adaptador sobre 1,7B | No disponible | Apache 2.0 | Hugging Face, 0 descargas | Artefacto interno del autor, sin benchmarks |
-| Qwen/Qwen3-1.7B (modelo base) | 1,7B | No disponible en esta ficha | Apache 2.0 | Hugging Face, ampliamente usado | Modelo base del adaptador |
-| Adaptadores PEFT genéricos sobre Qwen3-1.7B | Variables | Heredado del base | Según autor | Hugging Face | No hay comparativa directa publicada |
+| salad-ring-v3 (adaptador sobre Qwen3-1.7B) | Adaptador PEFT sobre base de 1,7B | No disponible | Sin benchmarks publicados; 0 descargas | apache-2.0 | Hugging Face, subcarpetas `final/` y `checkpoint-200/` |
+| Qwen/Qwen3-1.7B (base) | 1,7B | No disponible en la informacion proporcionada | Sin datos en la informacion proporcionada | apache-2.0 | Hugging Face |
+| Qwen/Qwen3.5-9B (base alternativo citado en la card) | 9B nominales | No disponible | Sin datos en la informacion proporcionada | no disponible en la informacion proporcionada | Hugging Face |
 
-No se dispone de datos de rendimiento del adaptador que permitan una comparativa cuantitativa con alternativas.
+La comparativa con otros adaptadores LoRA publicos no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor marca el artefacto como "historical/superseded", lo que desaconseja su uso en producción frente a la línea actual del propio autor.
-- Cero descargas y ausencia de documentación sobre datos de entrenamiento, dominio o calidad: no hay evidencia de utilidad más allá del test de humo en CPU.
-- No se documentan sesgos conocidos, pero al heredar el comportamiento del modelo base Qwen3-1.7B, arrastra los sesgos de este.
-- Riesgo de alucinación no evaluado; la única generación documentada es trivial ("Operational.").
-- Idiomas soportados no disponibles; no se garantiza cobertura multilingüe específica del adaptador.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de benchmarks y de documentación de entrenamiento hace arriesgado su despliegue en producción.
-- El adaptador requiere cargar el modelo base Qwen3-1.7B por separado; no es un modelo autónomo.
-- La model card incluye referencias a auditorías internas del autor que no son verificables externamente.
+- Artefacto marcado explicitamente como "historical/superseded": su linea ha sido reemplazada por una generacion posterior del autor.
+- Cero descargas y cero likes en el momento de la consulta; no hay evidencia publica de uso ni validacion externa.
+- No se documentan datos de entrenamiento, hiperparametros del adaptador ni evaluaciones de calidad; el riesgo de alucinacion del base Qwen3-1.7B no esta cuantificado para este adaptador.
+- Incoherencia en la model card: el quickstart verificado usa Qwen/Qwen3-1.7B, pero un ejemplo posterior referencia Qwen/Qwen3.5-9B. Cargar con el base equivocado producira errores o pesos no alineados; comprobar `adapter_config.json`.
+- La carga desde la raiz del repositorio falla; es obligatorio indicar `subfolder` (`final` o `checkpoint-200`).
+- Idiomas soportados no disponibles; no asumir cobertura multilingue sin evaluar el adaptador sobre el base.
+- Licencia apache-2.0 declarada, pero la procedencia es un "estate" interno con gobernanza propia; revisar terminos del modelo base Qwen3-1.7B antes de uso comercial.
+- La salida de ejemplo registrada contiene etiquetas think vacias, lo que sugiere que el adaptador puede no ejercitar el modo de razonamiento del base.
+- Sin soporte documentado en servidores de inferencia (vLLM, TGI, llama.cpp, Ollama), lo que limita su despliegue en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-ring-v3
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Índice del estate: https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
-- Repositorio del autor: https://github.com/szl-holdings
+- Indice del estate (dataset): https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Organizacion en GitHub: https://github.com/szl-holdings
+- Registro de auditoria citado: SZLHOLDINGS/wave-logs (laps 105 y 108), no disponible como enlace directo en la informacion proporcionada

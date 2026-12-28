@@ -27,12 +27,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 60,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 641513764,
-  "storage_human": "642 MB",
+  "storage_bytes": 1050837564,
+  "storage_human": "1.1 GB",
   "context_length": null,
   "base_model": "openai/gpt-oss-120b",
   "formats": [

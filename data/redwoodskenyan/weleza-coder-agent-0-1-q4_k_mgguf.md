@@ -2,81 +2,100 @@
 
 ## Resumen
 
-Weleza-Coder-Agent-0.1 es un modelo orientado a tareas de codigo y uso como agente, publicado por el usuario Redwoodskenyan en Hugging Face. El repositorio distribuido bajo el identificador `Redwoodskenyan/Weleza-Coder-Agent-0.1-Q4_K_Mgguf` contiene una unica version cuantizada en formato GGUF con el metodo Q4_K_M, lo que lo hace directamente consumible por runtimes de inferencia local como llama.cpp u Ollama. El modelo cuenta con 4.022.468.096 parametros totales, es decir, aproximadamente 4.000 millones, un tamano que lo situa en la categoria de modelos pequenos y desplegables en hardware de consumo.
+Weleza-Coder-Agent-0.1-Q4_K_Mgguf es una cuantizacion GGUF en formato Q4_K_M (4 bits, variante medium) de Weleza-Coder-Agent-0.1, un modelo orientado a generacion de codigo y tareas de agente de programacion, desarrollado por Redwoodskenyan (Simwa Mideva) y publicado en Hugging Face en noviembre de 2026. Segun la model card, el modelo base es Qwen2.5-Coder, lo que sitúa la arquitectura en la familia Qwen2.5 (transformer decoder-only) con aproximadamente 4.022 millones de parametros totales segun los metadatos del Hub.
 
-La relevancia del artefacto es limitada pero practica: se trata de un checkpoint en cuantizacion de 4 bits pensado para inferencia eficiente en CPU o GPU modestas, con un tamano de repositorio de 2,5 GB, coherente con esa cuantizacion. El sufijo "Coder-Agent" sugiere un ajuste fino orientado a generacion de codigo y a flujos de trabajo con herramientas, aunque no se dispone de documentacion publica que confirme la composicion del dataset, el proceso de entrenamiento ni los benchmarks obtenidos.
+El modelo resuelve el problema de disponer de un asistente de codigo cuantizado para inferencia local rapida mediante llama.cpp, Ollama, LM Studio o servidores compatibles con la API de OpenAI. Su relevancia actual radica en que el empaquetado GGUF Q4_K_M reduce el tamano del repositorio a 2,5 GB, lo que permite ejecutarlo en GPU de consumo, manteniendo resultados declarados de 76,2 % en HumanEval (pass@1) y 71,3 % en HumanEval+ con decodificacion greedy.
 
-No hay informacion disponible sobre la arquitectura exacta (transformer denso o MoE), la longitud de contexto nativa, los idiomas soportados, la licencia o los formatos de pesos originales antes de la cuantizacion. El repositorio registra cero descargas y un unico "like" en el momento de la consulta, lo que indica una publicacion muy reciente (creada y actualizada el 11 de noviembre de 2026) y sin validacion por parte de la comunidad.
+La ficha se basa exclusivamente en los metadatos del Hub y en la model card del autor; los datos no declarados se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer decoder-only (familia Qwen2.5-Coder, segun la model card) |
+| Parametros totales | 4.022.468.096 (4,02 mil millones, segun metadatos del Hub) |
+| Parametros activos | no disponible (no se declara que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unica version publicada) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Tipos de cuantizacion | Q4_K_M (4 bits, variante medium, formato GGUF) |
+| Idiomas soportados | en (ingles, segun la model card; no se declaran otros idiomas) |
+| Licencia | Apache-2.0 / MIT segun la model card; el campo de licencia del Hub aparece como no disponible |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo. El unico dato estructural verificable es el numero de parametros (4.022.468.096), compatible con un transformer denso de escala ~4B, pero no se confirma ni el tipo de atencion, ni la presencia de capas MoE, ni el uso de tecnicas hibridas. Tampoco se detalla la longitud de contexto nativa ni la tokenizacion empleada.
+La model card indica que el modelo base es Qwen2.5-Coder y que el artefacto publicado es una cuantizacion Q4_K_M en GGUF. No se detalla el proceso de ajuste (fine-tuning) que convierte el modelo base en "Weleza-Coder-Agent-0.1", ni el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas como RLHF, DPO o entrenamiento especifico para agentes.
 
-Respecto al entrenamiento, el nombre del modelo indica un ajuste orientado a codigo y comportamiento de agente, pero no hay datos sobre el volumen de tokens de preentrenamiento, la composicion del dataset, la existencia de fases de RLHF, DPO o ajuste supervisado, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta informacion debe considerarse no disponible.
+La cuantizacion Q4_K_M es una cuantizacion de 4 bits con mezclas de precisión (k-quants) que reduce el peso del modelo a aproximadamente 2,5 GB en disco, permitiendo inferencia local con llama.cpp y motores derivados (Ollama, LM Studio). No se declara ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, modos de razonamiento, etc.) en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` del repositorio sugiere un formato de dialogo multi-turno, aunque no se detalla la plantilla de chat.
-- Generacion de codigo: el sufijo "Coder" indica un ajuste especifico para tareas de programacion, sin datos verificables sobre lenguajes cubiertos.
-- Comportamiento de agente: el sufijo "Agent" sugiere soporte para flujos multi-paso, pero no se confirma tool calling ni function calling.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que el artefacto puede servirse a traves de infraestructura compatible con la API de Hugging Face.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Generacion de codigo en Python y otros lenguajes, evaluada con EvalPlus (HumanEval/HumanEval+).
+- Orientacion a agentes de programacion ("coding-agent" en los tags): la model card la describe como modelo de generacion de codigo y agentic coding.
+- Conversacion multi-turno: el tag "conversational" esta presente en el Hub.
+- Compatibilidad con endpoints: el tag "endpoints_compatible" indica uso a traves de servidores compatibles con OpenAI.
+- Inferencia local mediante llama.cpp, Ollama y LM Studio, segun los ejemplos de la model card.
+- Idiomas: ingles (en).
+- Tool calling / function calling: no disponible (no se declara).
+- Capacidades de vision o audio: no disponibles (no se declaran).
+- Modo "thinking" o etiquetas think: no disponible (no se menciona).
 
 ## Casos de uso
 
-- Inferencia local en equipos de desarrollo: al ser un GGUF Q4_K_M de ~2,5 GB, el modelo puede cargarse en llama.cpp u Ollama en un portatil con 8 GB de RAM, permitiendo autocompletado y generacion de codigo sin conexion a servicios externos.
-- Asistente de programacion integrado en el IDE: el ajuste orientado a codigo permite usarlo como backend de extensiones tipo Continue o similares que consumen un endpoint local compatible con la API de chat.
-- Prototipado de agentes de codigo: el sufijo "Agent" sugiere experimentacion con bucles de razonamiento multi-paso y ejecucion de herramientas, siempre que se valide empiricamente el soporte real de tool calling.
-- Despliegue en entornos con restricciones de red: al distribuirse como pesos locales, encaja en entornos air-gapped donde no se permite llamar a APIs de terceros.
-- Generacion de tests y documentacion tecnica: un modelo de 4B especializado en codigo puede producir docstrings, comentarios y casos de prueba sobre fragmentos de codigo existentes, con coste computacional bajo.
-- Filtrado y revision preliminar de codigo: uso como primera pasada de linting semantico o deteccion de patrones sospechosos antes de la revision humana, aprovechando la baja latencia esperada en hardware de consumo.
+- Asistente de codigo local en portatil o estacion de trabajo: con 2,5 GB en disco y cuantizacion Q4_K_M, se puede ejecutar con llama.cpp u Ollama sin GPU dedicada y generar funciones y fragmentos de codigo en Python para tareas de desarrollo diario.
+- Autocompletado y generacion de funciones en scripts de analisis de datos: el modelo declara 76,2 % pass@1 en HumanEval, lo que lo hace adecuado para generar funciones auxiliares (ordenacion, fusion de listas, parsing) con poca latencia en local.
+- Integracion en pipelines de CI/CD como generador de parches o codigo de pruebas: al ser compatible con endpoints OpenAI, puede conectarse a un servidor local (vLLM con backend GGUF o llama-server) y usarse mediante la API de chat completions.
+- Prototipado de agentes de programacion en entornos aislados: el tag "coding-agent" sugiere uso como backend de codigo para agentes que ejecutan pasos de edicion o generacion de archivos, aunque no se declara soporte formal de tool calling.
+- Evaluacion comparativa de cuantizaciones: el modelo incluye resultados EvalPlus con decodificacion greedy, por lo que es un punto de referencia para comparar la perdida de precision entre Q4_K_M y otras cuantizaciones del mismo modelo base.
+- Docencia y experimentacion con modelos de codigo open weights: permite a estudiantes e investigadores ejecutar un modelo de 4.000 millones de parametros en hardware limitado y reproducir las evaluaciones HumanEval/HumanEval+ con el comando indicado en la model card.
+- Despliegue en entornos sin conectividad: al ser un GGUF local, puede usarse en maquinas aisladas para generar codigo sin enviar datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en el model-index (no verificados), con decodificacion greedy (`temperature=0.0`, `n_samples=1`) segun la model card:
+
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| HumanEval | pass@1 | 76,2 % |
+| HumanEval+ | pass@1 | 71,3 % |
+| MBPP | pass@1 | 0,0 % (marcado como `[TBD]` en la model card) |
+| MBPP+ | pass@1 | 0,0 % (marcado como `[TBD]` en la model card) |
+
+No hay resultados de MMLU, GSM8K, LiveCodeBench ni de ninguna otra tarea en la informacion disponible. Los valores de MBPP y MBPP+ aparecen como 0,0 en el model-index, pero la model card los etiqueta explicitamente como `[TBD]` (pendientes de rellenar), por lo que no deben interpretarse como rendimiento real.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3 GB con la cuantizacion Q4_K_M publicada, considerando pesos (~2,5 GB) mas overhead de contexto KV cache.
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060); en GPU de datacenter como A100 o H100 el modelo estaria severamente infrautilizado.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU dedicada moderna, y tambien en CPU con 8 GB de RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con la API de Hugging Face (`endpoints_compatible`). vLLM y TGI no soportan GGUF de forma nativa en todos los casos, por lo que requeririan conversion a safetensors.
-- Latencia y throughput estimados: no disponibles; al no conocerse la arquitectura ni el contexto, no es posible estimar tokens por segundo de forma fiable.
+- VRAM estimada: el archivo GGUF Q4_K_M ocupa 2,5 GB; en inferencia con llama.cpp el uso de VRAM tipico es del orden de 3-4 GB si se descargan todos los tensores a la GPU, incluyendo la cache KV, aunque la cantidad exacta depende de la longitud de contexto (no declarada).
+- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM (por ejemplo RTX 3060, RTX 4060, RTX 4070, RTX 4090) para descarga completa en GPU; en A100 o H100 cabe con gran margen, aunque el modelo es pequeno para esas GPU y puede ejecutarse en la CPU con mayor latencia.
+- Opcion en CPU: al ser un modelo de 4.000 millones de parametros con cuantizacion de 4 bits, es viable en CPU mediante llama.cpp u Ollama, con latencia mayor que en GPU.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf Redwoodskenyan/Weleza-Coder-Agent-0.1-Q4_K_Mgguf`), Ollama (con `Modelfile`), LM Studio y servidores locales compatibles con la API de OpenAI, segun la model card.
+- Latencia y throughput: no disponibles (no se declaran mediciones). La model card recomienda `temperature=0.2` para el uso en Ollama.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento declarado |
 |---|---|---|---|---|---|
-| Weleza-Coder-Agent-0.1 Q4_K_M | ~4B | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-Coder-3B-Instruct | 3B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Hugging Face, Ollama |
-| Llama-3.2-3B-Instruct | 3B | 128.000 tokens | Llama 3.2 Community | safetensors, GGUF | Hugging Face, Ollama |
+| Weleza-Coder-Agent-0.1-Q4_K_M | 4,02 mil millones | no disponible | GGUF Q4_K_M | Apache-2.0 / MIT (segun model card) | HumanEval 76,2 % pass@1; HumanEval+ 71,3 % pass@1 |
+| Qwen2.5-Coder (modelo base) | no disponible en la informacion | no disponible | safetensors / GGUF (segun familia) | no disponible | no disponible |
+| Qwen2.5-Coder-3B / 7B | 3 y 7 mil millones segun tamano de la familia | no disponible | safetensors / GGUF | Apache-2.0 segun familia | no disponible en la informacion suministrada |
+| MBPP-comparable (otros modelos 4B) | 0,0 % (TBD) para Weleza en MBPP; no hay datos de los comparadores | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se ofrece a titulo orientativo por escala de parametros; no se dispone de datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa con las alternativas citadas.
+No hay datos suficientes en la informacion proporcionada para construir una comparativa cuantitativa con modelos concretos de la misma categoria; los datos de Qwen2.5-Coder se mencionan solo como referencia de modelo base y sin metricas verificadas en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no es posible determinar si el uso comercial esta permitido; debe contactarse con el autor antes de cualquier despliegue en produccion.
-- Sin documentacion de arquitectura ni de entrenamiento: no se puede verificar la calidad del ajuste, la composicion del dataset ni posibles contaminaciones.
-- Riesgo de alucinacion: inherente a modelos de ~4B sin evaluacion publicada; la generacion de codigo puede producir APIs inexistentes o dependencias erroneas.
-- Idiomas no declarados: no se garantiza soporte del castellano ni de otros idiomas distintos del ingles.
-- Contexto desconocido: no es posible planificar aplicaciones que dependan de ventanas largas.
-- Traccion nula: cero descargas y un unico "like" implican ausencia de validacion comunitaria; tratar el artefacto como experimental.
-- Unica cuantizacion disponible: solo Q4_K_M, sin versiones de mayor precision (Q8, F16) para evaluar el impacto de la cuantizacion en tareas de codigo.
+- Licencia: la model card declara "Apache-2.0 / MIT", pero el campo de licencia del Hub aparece como no disponible; es necesario verificarlo en el repositorio antes de uso comercial.
+- Idiomas: solo se declara ingles (en); el rendimiento en castellano u otros idiomas no esta documentado.
+- Longitud de contexto: no se declara; puede afectar a tareas con ventanas largas y a la memoria de inferencia.
+- Benchmarks sin verificar: el model-index marca `verified: false`; los resultados los declara el autor.
+- MBPP y MBPP+: los valores 0,0 % estan pendientes (`[TBD]`), por lo que no hay evidencia de rendimiento fuera de HumanEval/HumanEval+.
+- Riesgo de alucinacion: no hay documentacion sobre tasas de alucinacion ni sobre evaluaciones de robustez.
+- Tool calling y agentes: aunque el tag "coding-agent" esta presente, no se declara soporte de function calling ni de protocolos de agente; su uso como agente requiere validacion propia.
+- Sesgos: no hay informacion sobre sesgos conocidos ni sobre la composicion del dataset de ajuste.
+- Trazabilidad del fine-tuning: la model card no describe el proceso de ajuste sobre Qwen2.5-Coder, lo que dificulta evaluar datos de entrenamiento y posibles contaminaciones.
+- Uso en produccion: no se declara soporte, SLA ni evaluaciones de seguridad; conviene validar la calidad del codigo generado antes de integrarlo en sistemas automaticos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Redwoodskenyan/Weleza-Coder-Agent-0.1-Q4_K_Mgguf
+- Hugging Face: https://huggingface.co/Redwoodskenyan/Weleza-Coder-Agent-0.1-Q4_K_Mgguf
+- EvalPlus (repositorio de evaluacion): https://github.com/evalplus/evalplus
+- Modelo base mencionado en la model card: Qwen2.5-Coder (no se proporciona enlace en la informacion disponible)

@@ -2,96 +2,97 @@
 
 ## Resumen
 
-Soncino_Mini es un modelo de OCR especializado en libros hebreos impresos antiguos, desarrollado por el usuario de Hugging Face moshe-kraft como un fine-tune de Surya OCR 2.5 de Datalab. Con 689 millones de parametros, el modelo esta disenado para transcribir paginas escaneadas en escritura hebrea cuadrada y en escritura Rashi (la tipografia cursiva utilizada en textos rabinicos clasicos), un nicho que los modelos OCR generalistas cubren con una tasa de error notablemente mayor.
+Soncino_Mini es un modelo de OCR especializado en libros hebreos impresos antiguos, tanto en escritura cuadrada como en escritura Rashi. Lo desarrolla moshe-kraft como un ajuste fino (finetune) de Surya OCR 2.5 de Datalab y se distribuye con 689 millones de parámetros en formato safetensors dentro del ecosistema transformers. El nombre rinde homenaje a la familia Soncino, que imprimió la primera Biblia hebrea completa en 1488.
 
-El modelo toma como entrada una imagen de pagina y devuelve texto estructurado en bloques con etiquetas, coordenadas (en escala 0-1000) y contenido textual, lo que facilita la reconstruccion del orden de lectura en paginas de doble columna. Su nombre homenajea a la familia Soncino, que imprimio la primera Biblia hebrea completa en 1488.
+El modelo resuelve un problema concreto: la digitalización fiable de impresos rabínicos históricos, un dominio donde los OCR generalistas cometen numerosos errores por la tipografía, el desgaste del papel y la mezcla de escrituras cuadrada y Rashi. Frente a su modelo base, reduce el error de caracteres (CER) del 15,80 % al 11,42 % en el conjunto de evaluación del autor. Su arquitectura es image-text-to-text con etiquetas think, y devuelve bloques con etiqueta, caja delimitadora (escala 0-1000) y texto, lo que facilita la reconstrucción del orden de lectura en páginas a dos columnas.
 
-Es relevante porque aborda un problema poco atendido: la digitalizacion de corpus rabinicos historicos impresos, donde la variabilidad tipografica, el desgaste del papel y la mezcla de escrituras cuadrada y Rashi degradan gravemente el rendimiento de los OCR convencionales. El modelo se distribuye bajo licencia OpenRAIL-M modificada de AI Pubs, con restricciones comerciales especificas.
+Es relevante ahora porque demuestra que un ajuste fino selectivo (solo el modelo de lenguaje, con el codificador visual congelado) sobre unas 3.400 páginas escaneadas puede mejorar de forma sustancial la transcripción de patrimonio hebreo impreso, con despliegue directo en vLLM o transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language (image-text-to-text) basada en Surya OCR 2.5; solo el modelo de lenguaje fue fine-tuneado, el codificador visual permanece sin cambios |
+| Arquitectura | Image-text-to-text multimodal (codificador visual + modelo de lenguaje tipo Qwen 3.5, según tag `qwen3_5`) |
 | Parametros totales | 689.356.864 (~689 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 24.576 tokens en despliegue con vLLM (`--max-model-len 24576`); `max_new_tokens` recomendado de 12.288 |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el autor no documenta cuantizaciones GGUF o AWQ) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 24.576 tokens en la configuración vLLM recomendada (`--max-model-len 24576`); no se declara la ventana nativa |
+| Tipos de cuantizacion | No disponible (pesos publicados en safetensors; vLLM lo sirve sin cuantizar por defecto) |
 | Idiomas soportados | Hebreo (`he`) |
-| Licencia | OpenRAIL-M modificada de AI Pubs (misma que Surya OCR 2.5) |
-| Formato de pesos | safetensors (libreria `transformers`) |
+| Licencia | OpenRAIL (AI Pubs OpenRAIL-M modificada, la misma de Surya OCR 2.5) |
+| Formato de pesos | safetensors (repo de 1,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-Soncino_Mini hereda la arquitectura de Surya OCR 2.5: un modelo multimodal de tipo image-text-to-text que combina un codificador visual con un modelo de lenguaje que genera la transcripcion estructurada. El fine-tuning se aplico unicamente al modelo de lenguaje; el codificador visual no fue modificado respecto al modelo base. La generacion se realiza con decodificacion determinista (`do_sample=False`, temperatura 0 en vLLM) y un prompt especifico incluido en `soncino.py`.
+Soncino_Mini es un fine-tune de Surya OCR 2.5. Solo se entrenó el modelo de lenguaje; el codificador visual quedó sin cambios. El modelo base pertenece a la familia multimodal de Qwen 3.5 (tag `qwen3_5`), con 689 millones de parámetros en los pesos. La entrada es una imagen de página más un prompt fijado en `soncino.py`; la salida son bloques con etiqueta (por ejemplo `<|Text|>` o `<|Page-Header|>`), caja en escala 0-1000 y texto entre etiquetas `<p>`, con etiquetas think propias del modelo.
 
-El entrenamiento utilizo aproximadamente 3.400 escaneos de paginas procedentes de 176 libros rabinicos, con 375 paginas de 20 libros adicionales reservadas para validacion. El texto objetivo proviene de ediciones digitales revisadas de la Dicta Library, alineadas con los escaneos. El modelo base es `datalab-to/surya-ocr-2.5`. No se documenta el uso de RLHF, DPO ni datos sinteticos. Los cambios respecto al modelo base se limitan a los pesos del modelo de lenguaje en `model.safetensors` y a la incorporacion de `soncino.py` y la model card.
+El ajuste fino se realizó sobre unas 3.400 páginas escaneadas de 176 libros rabínicos, con 375 páginas de 20 libros distintos reservadas para validación. El texto objetivo procede de ediciones digitales corregidas de la Biblioteca Dicta, alineadas con los escaneos. No se menciona uso de RLHF, DPO ni otros métodos de alineación. La inferencia de referencia se ejecutó con vLLM 0.25.1 a temperatura 0.
 
 ## Capacidades
 
 - OCR de libros hebreos impresos antiguos en escritura cuadrada y en escritura Rashi.
-- Salida estructurada por bloques: cada bloque incluye etiqueta (por ejemplo `<|Page-Header|>` o `<|Text|>`), caja delimitadora en escala 0-1000 y texto en HTML (`<p>...</p>`).
-- Reconstruccion del orden de lectura en paginas de doble columna mediante la funcion `to_text` de `soncino.py`, que coloca la columna derecha antes de la izquierda.
-- Extraccion de texto plano sin titulos de pagina ni numeracion mediante `to_text(raw)`.
-- Acceso a etiquetas, cajas y textos por separado mediante `blocks(raw)`.
-- Procesamiento de imagenes con redimensionado controlado (`fit`) y rango de pixeles configurable (min_pixels 3136, max_pixels 6.291.456).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un modelo de OCR, no un asistente conversacional general.
-- Capacidad multilingue limitada al hebreo; no se han probado otros idiomas.
+- Salida estructurada por bloques: etiqueta de tipo de bloque, caja delimitadora en escala 0-1000 y texto.
+- Reconstrucción del orden de lectura mediante `to_text`, que coloca la columna derecha antes de la izquierda.
+- Filtrado de títulos corrientes y números de página al usar `to_text`.
+- Conversión a texto plano y extracción de bloques con etiquetas y cajas mediante `blocks`.
+- Procesamiento de una página por petición con imágenes redimensionadas mediante `fit` (min_pixels 3136, max_pixels 6.291.456).
+- Soporte de despliegue en transformers (`AutoModelForImageTextToText`) y en vLLM.
+- Sin soporte declarado de tool calling, agentes, matemáticas, código ni otros idiomas distintos del hebreo.
 
 ## Casos de uso
 
-- Digitalizacion de corpus rabinicos historicos: el modelo transcribe paginas escaneadas de libros impresos antiguos en escritura cuadrada y Rashi con un CER medio del 11,44 %, frente al 15,81 % del modelo base, lo que lo hace adecuado para proyectos de preservacion digital de bibliotecas judaicas.
-- Construccion de bibliotecas digitales de texto completo: procesando lotes de paginas con vLLM y `to_text`, se obtiene texto plano indexable para motores de busqueda academica sobre literatura rabinica.
-- Investigacion academica en estudios judaicos: investigadores pueden obtener transcripciones de ediciones historicas para analisis textual, busqueda de citas y comparacion de variantes entre ediciones.
-- Reconstruccion de paginas de doble columna: la combinacion de cajas delimitadoras y `to_text` permite reordenar columnas correctamente, reduciendo el CER del 11,44 % al 7,53 % en el benchmark del autor.
-- Control de calidad de ediciones digitales existentes: comparando la salida del OCR con ediciones revisadas de la Dicta Library se pueden detectar discrepancias y priorizar paginas para revision humana.
-- Extraccion de regiones especificas: la salida etiquetada por bloques (cabeceras, texto) permite filtrar titulos de pagina y numeracion, o aislar unicamente el cuerpo de texto para pipelines posteriores.
-- Procesamiento por lotes con vLLM: el autor documenta el despliegue con vLLM 0.25.1 y temperatura 0 para procesar muchas paginas con mayor velocidad que la inferencia con Transformers.
+- Digitalización de bibliotecas rabínicas históricas: el modelo transcribe páginas escaneadas de impresos con escritura cuadrada y Rashi con un CER del 11,42 % en el conjunto de evaluación, adecuado como primera pasada antes de corrección humana.
+- Reconstrucción de ediciones del siglo XV-XIX: al devolver etiquetas de bloque y cajas, permite separar encabezados, texto y comentarios, útil para publicar transcripciones estructuradas de incunables hebreos.
+- Procesamiento por lotes con vLLM: para digitalizaciones masivas, se sirve con `--max-model-len 24576` y una página por petición, reduciendo el coste respecto a una transcripción manual.
+- Extracción de texto para motores de búsqueda interno: la salida plana de `to_text` sin títulos corrientes ni números de página alimenta índices de búsqueda sobre fondos hebreos antiguos.
+- Investigación filológica: el formato de bloques con etiquetas y cajas facilita localizar comentarios frente al texto principal en maquetas a dos columnas.
+- Prototipos de investigación sobre OCR histórico: al ser un modelo de 689 M parámetros y 1,4 GB, cabe en una sola GPU de consumo para pruebas y experimentos de ajuste adicional.
+- Validación de calidad de escaneos: la comparación entre CER cuadrada (7,19 %) y Rashi (13,38 %) sirve para priorizar qué páginas requieren revisión manual.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el benchmark Historical Hebrew Print OCR (31 paginas, conjunto de test; CER sobre letras hebreas, menor es mejor). Ningun libro del benchmark esta en los datos de entrenamiento. Los resultados no estan verificados de forma independiente (`verified: false`).
+Resultados declarados por el autor en el benchmark Historical Hebrew Print OCR (31 páginas, config `pages`, split `test`). No verificados (`verified: false`). CER sobre letras hebreas; menor es mejor.
 
 | Metrica | Surya OCR 2.5 | Soncino_Mini |
 |---|---:|---:|
-| CER, todas las paginas | 15,81 % | 11,44 % |
-| CER, escritura Rashi (16 paginas) | 19,30 % | 13,40 % |
-| CER, escritura cuadrada (15 paginas) | 8,29 % | 7,20 % |
-| CER, pagina mediana | 6,02 % | 3,64 % |
-| CER, todas las paginas con columnas ordenadas por las cajas del modelo | – | 7,53 % |
+| Todas las páginas | 15,80 % | **11,42 %** |
+| Escritura Rashi (16 páginas) | 19,28 % | **13,38 %** |
+| Escritura cuadrada (15 páginas) | 8,27 % | **7,19 %** |
+| Mediana de página | 6,02 % | **3,64 %** |
+| Todas las páginas con columnas ordenadas por las cajas | – | **7,51 %** |
 
-Nota del autor: el resultado de una pagina puede variar entre ejecuciones. Una segunda ejecucion de los archivos publicados dio 10,00 % en todas las paginas y 6,09 % con las columnas ordenadas; la tabla y el leaderboard conservan la primera ejecucion.
+El benchmark fue creado por el autor del modelo y ninguno de sus libros está en los datos de entrenamiento. El resultado de una página puede variar entre ejecuciones: una segunda pasada de los archivos publicados dio 9,98 % en todas las páginas y 6,08 % con columnas ordenadas; la tabla y el leaderboard mantienen la primera ejecución.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 689 M de parametros en bfloat16, los pesos ocupan aproximadamente 1,4 GB; sumando el codificador visual, el procesador de imagenes y las cache KV para 24.576 tokens de contexto, se estima un rango de 3-6 GB de VRAM (estimacion propia, no documentada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM; el autor ejecuta el ejemplo con `cuda` sin especificar modelo de GPU.
-- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4090 y similares.
-- Opciones de despliegue: Transformers (con `transformers>=5.12,<5.18`, `accelerate`, `torchvision` y `pillow`) y vLLM 0.25.1 (documentado por el autor con `--max-model-len 24576` y `--mm-processor-kwargs`). No se documentan despliegues con llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor indica que vLLM es mas rapido para procesar muchas paginas, pero no publica cifras concretas.
+- VRAM estimada: 689 M parámetros en bfloat16 suponen del orden de 1,4 GB de pesos; con caché KV para 24.576 tokens y procesamiento de imágenes, se recomienda reservar entre 4 y 8 GB según los límites de píxeles (hasta 6.291.456 por imagen).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM; el modelo cabe en GPUs de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090 y similares. A100, H100 o L40S para despliegues con muchas páginas concurrentes.
+- vLLM: `vllm serve moshe-kraft/Soncino_Mini --max-model-len 24576 --mm-processor-kwargs '{"min_pixels": 3136, "max_pixels": 6291456}'`; fue la configuración usada para evaluar el modelo (vLLM 0.25.1, temperatura 0).
+- transformers: requiere `transformers>=5.12,<5.18` (versiones 5.18 o posteriores cargan mal el tokenizador), además de `accelerate`, `torchvision` y `pillow`.
+- Latencia y throughput: no disponibles de forma numérica. El autor indica que vLLM es más rápido para muchas páginas, sin cifras concretas.
+- Límite de generación recomendado: `max_new_tokens=12288` con `do_sample=False` en el ejemplo oficial, para evitar bucles de repetición en páginas largas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER (todas las paginas) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | CER (páginas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Soncino_Mini | 689 M | hasta 24.576 tokens (vLLM) | 11,44 % | OpenRAIL-M modificada | Hugging Face |
-| Surya OCR 2.5 (modelo base) | no disponible | no disponible | 15,81 % | OpenRAIL-M modificada | Hugging Face |
-| Otros OCR generalistas multilingues | no disponible | no disponible | no disponible | variable | no disponible |
+| Soncino_Mini | 689 M | 24.576 tokens (config vLLM) | 11,42 % | OpenRAIL (AI Pubs) | Hugging Face, transformers y vLLM |
+| Surya OCR 2.5 | No disponible en la información | No disponible | 15,80 % | OpenRAIL (AI Pubs) | Hugging Face |
+| Otros modelos comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La unica comparativa con datos publicados es frente a su modelo base Surya OCR 2.5, sobre el que mejora en todas las metricas del benchmark del autor (CER global de 15,81 % a 11,44 %; Rashi de 19,30 % a 13,40 %; cuadrada de 8,29 % a 7,20 %). No se dispone de resultados de otros modelos OCR en el mismo benchmark.
+La comparativa se limita al modelo base, ya que no hay en la información proporcionada otros modelos de OCR histórico hebreo ni sus resultados.
 
 ## Limitaciones y advertencias
 
-- En paginas de dos columnas el modelo a veces lee primero la columna izquierda; `to_text` corrige este problema a partir de las cajas delimitadoras.
-- Las cajas delimitadoras son menos fiables que el texto: en 6 de las 31 paginas del benchmark dos bloques recibieron la misma caja.
-- Los errores mas frecuentes son letras visualmente similares: ב/כ, ח/ת, ד/ר, ו/י, ט/ע. El resultado suele ser una palabra hebrea valida, por lo que un corrector ortografico no lo detectara.
-- Las paginas densas en baja resolucion degradan mucho el rendimiento: las peores paginas del benchmark tienen un CER del 20-28 %.
-- El modelo puede entrar en bucles de repeticion en paginas largas; es necesario limitar la longitud de salida (`max_new_tokens`).
-- Entrenado solo con libros rabinicos impresos: no se han probado manuscritos, texto vocalizado, documentos modernos ni otros idiomas.
-- Restricciones de licencia: uso libre para investigacion y uso personal, y para empresas con menos de 5 millones de dolares de ingresos y financiacion. No puede ser usado por quien ofrezca un producto que compita con Datalab. Las restricciones de uso del Anexo A se aplican al usuario y a sus usuarios finales.
-- El benchmark fue creado por el autor del modelo y los resultados no estan verificados de forma independiente.
-- Requiere `transformers` en version inferior a 5.18; versiones posteriores cargan el tokenizador de forma incorrecta.
-- El modelo no esta hecho ni respaldado por Datalab.
+- En páginas a dos columnas el modelo a veces lee primero la columna izquierda; `to_text` corrige el orden usando las cajas.
+- Las cajas son menos fiables que el texto: en 6 de las 31 páginas del benchmark, dos bloques recibieron la misma caja.
+- Errores frecuentes por letras visualmente parecidas: ב/כ, ח/ת, ד/ר, ו/י, ט/ע. El resultado suele ser una palabra hebrea válida, de modo que un corrector ortográfico no lo detectará.
+- Páginas densas y de baja resolución degradan la calidad: las peores páginas del benchmark tienen un CER del 20-28 %.
+- Puede entrar en bucles de repetición en páginas largas; hay que fijar un límite de longitud de salida.
+- Solo se entrenó y evaluó en libros rabínicos impresos: manuscritos, texto vocalizado, documentos modernos y otros idiomas no fueron probados.
+- Los resultados varían entre ejecuciones (11,42 % y 9,98 % en dos pasadas sobre las mismas páginas).
+- Licencia: gratuita para investigación, uso personal y empresas con menos de 5 millones de dólares de ingresos y de financiación. Prohibido su uso por quien ofrezca un producto que compita con Datalab. Las restricciones del apéndice A se aplican al usuario y a sus clientes.
+- El modelo no está hecho ni respaldado por Datalab.
+- Requiere `transformers` anterior a 5.18: versiones posteriores cargan mal el tokenizador.
 
 ## Enlaces
 
@@ -99,7 +100,7 @@ La unica comparativa con datos publicados es frente a su modelo base Surya OCR 2
 - Demo (Space): https://huggingface.co/spaces/moshe-kraft/Soncino_Mini
 - Leaderboard del benchmark: https://huggingface.co/spaces/moshe-kraft/historical-hebrew-print-ocr
 - Dataset del benchmark: https://huggingface.co/datasets/moshe-kraft/historical-hebrew-print-ocr
-- Modelo base Surya OCR 2.5: https://huggingface.co/datalab-to/surya-ocr-2.5
-- Dicta Library (fuente de los textos objetivo): https://library.dicta.org.il
-- Script de inferencia `soncino.py`: https://huggingface.co/moshe-kraft/Soncino_Mini/blob/main/soncino.py
-- Licencia: https://huggingface.co/moshe-kraft/Soncino_Mini/blob/main/LICENSE
+- Modelo base (Surya OCR 2.5): https://huggingface.co/datalab-to/surya-ocr-2.5
+- Script de soporte: `soncino.py` en el repositorio del modelo
+- Biblioteca Dicta (fuente del texto objetivo): https://library.dicta.org.il
+- Licencia: `LICENSE` en el repositorio del modelo (AI Pubs OpenRAIL-M modificada)

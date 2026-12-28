@@ -2,110 +2,93 @@
 
 ## Resumen
 
-`aion-analytics-india/aion-indian-market-calendar-docs` no es un modelo de inteligencia artificial, sino el repositorio de documentacion y descubrimiento en Hugging Face de un paquete Python llamado `aion-indian-market-calendar`, publicado por la organizacion AION Analytics India. El propio README indica de forma explicita que el repositorio "no aloja un modelo, pesos de modelo ni un servicio de inferencia". Su funcion es servir de superficie de documentacion para el software distribuido en PyPI y GitHub.
+`aion-indian-market-calendar-docs` no es un modelo de inteligencia artificial: es un repositorio de documentación espejo en Hugging Face para el paquete Python `aion-indian-market-calendar`, publicado por la organización aion-analytics-india. El paquete implementa una librería MIT para consultar días de negociación programados, festivos de liquidación (settlement holidays), fases intradía y vencimientos seleccionados de derivados en los mercados indios (NSE, NSE Clearing, BSE y MCX). La model card indica explícitamente que este repositorio no aloja pesos, modelos ni servicio de inferencia: es una superficie de documentación y descubrimiento sincronizada desde GitHub con cada release.
 
-El paquete resuelve un problema de dominio financiero concreto: determinar dias de negociacion programados, festivos de liquidacion soportados, fases intradiarias y vencimientos selectos de derivados en los mercados indios, sin necesidad de clave de API. La version documentada es la 1.8.1 (publicada en PyPI el 3 de diciembre de 2026), con datos de calendario empaquetados que cubren hasta el 31 de diciembre de 2026 (dataset 2026.12.03.1). La licencia MIT cubre el paquete y esta documentacion, pero no ningun modelo alojado ni metodologia asociada.
-
-Es relevante ahora porque la version 1.8.0 corrigio defectos de correccion reproducibles en la 1.7.1 (fechas no cubiertas que devolvian respuestas de negociacion asumidas, helpers de fecha con zona horaria que podian seleccionar el dia IST incorrecto y respuestas erroneas en sesiones continuas/Muhurat y refresco de datos cargados), y porque la 1.8.1 amplio el rango de datos empaquetados del 25 al 31 de diciembre de 2026.
+La versión documentada es la 1.8.3 (publicada en PyPI el 26 de diciembre de 2026, sincronizada con la revisión `0fb30a13ae94` del repositorio canónico) y cubre el rango 1 de enero de 2026 a 31 de diciembre de 2027, con datos de los circulares de festivos 2027 de NSE, NSE Clearing, BSE y MCX fechados el 22 y 23 de diciembre de 2026. El proyecto es relevante para desarrolladores fintech y de infraestructura de trading en India porque ofrece una fuente de datos de calendario determinista y sin dependencias de red, con refresco automático verificado por hash en instalaciones online y funcionamiento offline mediante datos empaquetados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de IA; es un paquete Python) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (no aplica) |
-| Idiomas soportados | ingles (en) |
-| Licencia | MIT (limitada al paquete en GitHub/PyPI y a esta documentacion; no cubre modelos ni pesos) |
-| Formato de pesos | no disponible (no aloja pesos; distribucion como wheel y sdist de Python en PyPI) |
+| Arquitectura | No aplica: es un paquete de software Python, no un modelo de red neuronal |
+| Parametros totales | No aplica (no contiene pesos ni parametros entrenados) |
+| Parametros activos | No aplica |
+| Longitud de contexto | No aplica |
+| Tipos de cuantizacion | No aplica |
+| Idiomas soportados | Ingles (`en`, segun metadata de Hugging Face); la salida son fechas, fases y estados de mercado, no texto libre |
+| Licencia | MIT (cubre el paquete en GitHub y PyPI y esta documentacion; no cubre modelos alojados, pesos ni metodologia de AION, que no estan incluidos) |
+| Formato de pesos | No aplica: distribucion como paquete Python instalable via PyPI (`python -m pip install aion-indian-market-calendar`) con datos de calendario empaquetados |
 
-Datos adicionales del repositorio:
-
-| Campo | Valor |
-|---|---|
-| ID en Hugging Face | aion-analytics-india/aion-indian-market-calendar-docs |
-| Autor | aion-analytics-india |
-| Tags | python, market-calendar, india, en, license:mit, region:us |
-| Descargas | 0 |
-| Likes | 0 |
-| Pipeline | no disponible |
-| Creado | 2026-07-02T06:01:19.000Z |
-| Actualizado | 2026-12-06T05:29:18.000Z |
-| Version documentada | 1.8.1 (release 1.8.0 el 15 de noviembre de 2026; 1.8.1 en PyPI el 3 de diciembre de 2026) |
-| Revision canonica sincronizada | 46f401e176362dba4824961131b1ada71a541cc6 |
+Datos adicionales: Python 3.10 o superior (probado en 3.10 a 3.15); release actual 1.8.3; cobertura temporal 2026-01-01 a 2027-12-31; sin API key, cuenta ni conexion de red obligatoria; refresco de datos online verificado por hash, como maximo una vez al dia. Fechas fuera del rango cubierto lanzan `ValueError`.
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual de una ficha de modelo: no hay arquitectura de red neuronal, ni dataset de entrenamiento, ni fases de RLHF o DPO. El artefacto es software determinista escrito en Python que encapsula reglas de calendario de mercado. Su "fuente de verdad" son los avisos de las bolsas, que el README declara autoritativos frente a los datos empaquetados.
+No procede: `aion-indian-market-calendar-docs` no es un modelo entrenado ni contiene una arquitectura de red neuronal, pesos ni dataset de aprendizaje. El repositorio recoge documentacion sincronizada con cada release del paquete Python homonimo, cuyo codigo canonico reside en `https://github.com/AION-Analytics-India/aion-indian-market-calendar`. La "arquitectura" tecnica del paquete es una libreria de utilidades con API publica de funciones (`IndiaMarketCalendar`, `get_market_phase`, `is_trading_day`, `is_settlement_day`, `get_expiry_day`) y datos de calendario embebidos en el propio paquete.
 
-Tecnicamente, el diseno relevante es el siguiente: el paquete incluye un dataset de calendario versionado (2026.12.03.1 en la 1.8.1) con festivos, sesiones y eventos; expone helpers de fecha conscientes de zona horaria que normalizan a IST antes de seleccionar el dia de negociacion; y aplica una politica de fallo cerrado (fail closed) que lanza `ValueError` ante fechas no soportadas en lugar de asumir que el mercado esta abierto. Distingue sesiones de negociacion continua, subastas de cierre y ventanas Muhurat confirmadas de NSE, y separa los horarios y festivos del segmento NSE CDS INR (pares `USDINR`, `EURINR`, `GBPINR` y `JPYINR`, con horario 09:00-17:00 IST en las sesiones aplicables) del segmento de renta variable de NSE. La actualizacion de datos verificada es visible para lectores de calendario ya cargados, de modo que una actualizacion aceptada de la bolsa no requiere reinstalar el wheel. La version 1.8.0 incorpora componentes de actualizacion opt-in probados pero no activados en produccion.
+El mecanismo de actualizacion es distinto del control de versiones del software: los datos de calendario pueden refrescarse automaticamente en instalaciones online (chequeo diario con verificacion por hash) sin ejecutar `pip` ni instalar codigo Python, y el modo offline (`AION_IN_CALENDAR_OFFLINE=1`) nunca refresca. Las notas de la release 1.8.3 indican que versiones anteriores a 1.8.0 (retiradas de PyPI) pueden dar respuestas incorrectas para 2027 y deben actualizarse; 1.8.0 y 1.8.1 reciben los datos de 2027 pero sus funciones `IndiaMarketCalendar()`, `is_market_open` y `next_trading_day` rechazan fechas de 2027 con `ValueError`.
 
 ## Capacidades
 
-- Consulta de dias de negociacion programados en India y de festivos de liquidacion soportados.
-- Determinacion de fases intradiarias (negociacion continua, subasta de cierre, ventanas Muhurat confirmadas de NSE).
-- Calculo de vencimientos selectos de derivados.
-- Normalizacion de timestamps con zona horaria a IST antes de resolver la fecha de calendario.
-- Fallo cerrado ante fechas desconocidas o fuera de cobertura, en lugar de devolver una respuesta de mercado abierto asumida.
-- Separacion de calendarios y horarios entre NSE equity y NSE CDS INR.
-- Refresco de datos verificable sin reinstalar el paquete.
-- No requiere clave de API.
-- No es un feed de estado de bolsa en vivo, ni una interfaz de broker, ni un servicio de ejecucion de ordenes, ni una garantia de cumplimiento normativo.
+- Consulta de dias de negociacion programados por segmento (`is_trading_day`) para NSE y BSE equity cash, NSE y BSE equity derivatives, NSE currency derivatives, interest rate derivatives, corporate bonds y NSE Clearing.
+- Consulta de festivos de liquidacion (`is_settlement_day`, `settlement_holidays`).
+- Determinacion de fases intradia (`get_market_phase`, `is_market_open`) con soporte de horario de verano e invierno de EE. UU. en MCX (cierre a las 23:30 en verano y 23:55 en invierno).
+- Calculo de vencimientos de derivados (`get_expiry_day`), con vencimientos semanales y diarios de indice como NIFTY.
+- Modelado de sesiones especiales: Muhurat Trading, sesiones solo de manana o solo de tarde en MCX/NSE commodity derivatives, y cierres totales en festivos de intercambio.
+- Funcionamiento offline sin API key ni red mediante datos embebidos en el paquete.
+- Refresco automatico de datos online con verificacion por hash, como maximo una vez al dia, desacoplado de la actualizacion del software.
+- No incluye: generacion de texto, razonamiento, generacion de codigo, matematica generativa, vision, audio, tool calling de LLM, agentes ni capacidades multilingues de lenguaje natural.
 
 ## Casos de uso
 
-- Planificacion de jobs de liquidacion y cierre contable: el paquete permite saber si una fecha concreta es dia de negociacion o festivo de liquidacion en India antes de programar procesos batch, evitando ejecuciones en dias cerrados.
-- Validacion de fechas en pipelines de datos de mercado: al fallar cerrado con `ValueError` ante fechas fuera de cobertura (por ejemplo, 2027-01-26), evita que un ETL ingiera datos etiquetados como sesion abierta cuando el calendario no lo confirma.
-- Enrutado de ordenes y alertas por fase de sesion: distinguir negociacion continua de subasta de cierre y de ventana Muhurat permite decidir si una orden puede enviarse o debe encolarse, sin asumir que "sesion activa" implica emparejamiento continuo normal.
-- Sistemas multi-zona horaria: la normalizacion a IST de timestamps conscientes de zona evita seleccionar el dia de negociacion indio equivocado en servicios desplegados en UTC u otras zonas.
-- Tratamiento diferenciado de divisas: el calendario separado de NSE CDS INR con horario 09:00-17:00 IST para `USDINR`, `EURINR`, `GBPINR` y `JPYINR` sirve para programar coberturas y valoraciones de pares de divisas sin mezclarlas con el calendario de renta variable.
-- Generacion de informes regulatorios y auditoria: disponer de un calendario versionado y determinista con historial de correcciones (advisory de nueve casos de la 1.8.0) facilita reproducir por que una fecha se considero habil o inhabil en un informe pasado.
-- Integracion en herramientas de desarrollo asistido por LLM: el repositorio publica un indice de descubrimiento `llms.txt` para que agentes y asistentes localicen la documentacion y la API del paquete.
+- Planificacion de jobs batch de liquidacion: utilidades de contabilidad o back-office pueden llamar a `is_settlement_day` antes de programar ejecuciones para evitar procesar en festivos de liquidacion de NSE Clearing.
+- Backtesting de estrategias intradia: `get_market_phase` permite segmentar velas y filtrar fases validas (pre-open, continuo, cierre) por mercado y dia, con deteccion correcta de cambios de horario estacional en MCX.
+- Enrutado de ordenes por segmento: un gateway interno puede usar `is_market_open` para rechazar o encolar peticiones en funcion del mercado objetivo (CDS, NSE, BSE, MCX) sin depender de una API externa.
+- Gestion de vencimientos de derivados: `get_expiry_day` facilita el calculo de fechas de expiracion semanales de NIFTY y otros indices para generacion de contratos, alertas de rollover y reportes regulatorios.
+- Monitorizacion operativa de infraestructura de trading: procesos de healthcheck que distinguen entre cierre programado y caida anomala de un feed, usando un calendario determinista sin coste de red.
+- Entornos aislados o air-gapped: la instalacion offline (`AION_IN_CALENDAR_OFFLINE=1`) permite a entidades reguladas operar sin salida a Internet con los datos de 2026-2027 empaquetados.
+- Aplicaciones de cumplimiento y auditoria: registro de por que una fecha concreta se considero habil o festiva, con datos trazables a circulares de intercambio (NSE, NSE Clearing, BSE, MCX) de diciembre de 2026.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No aplica: el artefacto no es un modelo de IA y no hay metricas de MMLU, HumanEval, GSM8K ni similares. El unico dato de calidad mencionado es la correccion de defectos de la 1.7.1 en la 1.8.0, documentada en un advisory de nueve casos, sin cifras de rendimiento asociadas.
+No se han publicado resultados de benchmarks en la informacion disponible. AION Indian Market Calendar es una libreria de datos y utilidades, no un modelo evaluable con MMLU, HumanEval, GSM8K u otros benchmarks publicados.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; es un paquete Python sin inferencia ni pesos.
-- GPU: no requiere GPU. Funciona en CPU.
-- Cabe en cualquier entorno con interprete de Python; el README no especifica version minima de Python en la informacion disponible.
-- Despliegue: instalacion mediante `python -m pip install --upgrade aion-indian-market-calendar` en el interprete que ejecuta la aplicacion; reinicio y revalidacion bajo el procedimiento de despliegue propio del usuario.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Actualizaciones: la 1.8.0 incluye componentes de actualizacion opt-in probados pero no activados en produccion; `pip install` normal no activa actualizaciones de codigo desatendidas y PyPI/pip no puede notificar a instalaciones previas.
+- VRAM: no aplica (no hay inferencia de modelo ni pesos). Consumo de memoria tipico de un proceso Python con datos de calendario embebidos; no se ha publicado una cifra concreta en la informacion disponible.
+- GPU: no requiere GPU. Cualquier CPU capaz de ejecutar Python 3.10-3.15 es suficiente.
+- Fit en consumer GPU: no aplica; no es un modelo de IA.
+- Opciones de despliegue: distribucion via PyPI (`python -m pip install aion-indian-market-calendar`); sin servidores de inferencia, sin vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se han publicado mediciones; las operaciones son consultas de estructuras de datos en memoria.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado alternativas comparables en la informacion recibida. Los resultados de la busqueda web devuelven contenido no relacionado (el videojuego AION de Gameforge, AION 2 de NCSoft y la entrada "Aion" de Wikipedia), que no constituye una comparativa valida con este paquete.
+| Elemento | aion-indian-market-calendar | Librerias de calendario bursatil genericas (p. ej. exchange_calendars) | pandas_market_calendars |
+|---|---|---|---|
+| Tipo | Paquete Python con datos de mercado indios por segmento y fase | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada |
+| Parametros / pesos | No aplica | No aplica | No aplica |
+| Cobertura temporal conocida | 2026-01-01 a 2027-12-31 | No disponible | No disponible |
+| Licencia | MIT | No disponible | No disponible |
+| Disponibilidad | PyPI, GitHub y mirror en Hugging Face | No disponible | No disponible |
+
+Advertencia: la comparativa se limita a elementos verificables de la model card; no se dispone de datos de rendimiento ni de licencia de las alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de IA: no genera texto, codigo ni razonamiento; cualquier evaluacion como modelo seria un error de categoria.
-- No es un feed de estado de bolsa en vivo, ni una interfaz de broker, ni un servicio de ejecucion de ordenes, ni una garantia de cumplimiento; los avisos de las bolsas siguen siendo la fuente autoritativa.
-- Cobertura de datos limitada: los datos empaquetados de la 1.8.1 llegan hasta el 31 de diciembre de 2026; no se incluyen datos de 2027 y las fechas fuera de rango se rechazan con `ValueError`.
-- Riesgo de version desactualizada: instalaciones de la 1.7.1 o anteriores contienen defectos de correccion reproducidos (fechas no cubiertas devueltas como habiles, seleccion incorrecta de fecha IST con helpers conscientes de zona, respuestas erroneas en sesiones continuas/Muhurat y refresco de datos cargados); es necesario actualizar y repetir las comprobaciones criticas de calendario.
-- Las instalaciones que nunca refrescan datos no reciben la ampliacion de rango de la 1.8.1 sin actualizar el paquete.
-- No hay notificacion push a instaladores previos: solo suscriptores de releases de GitHub y del feed RSS de PyPI reciben avisos.
-- Ambito de la licencia MIT restringido al paquete en GitHub/PyPI y a esta documentacion; no cubre ningun modelo alojado, pesos ni metodologia de AION.
-- Idioma de la documentacion: solo ingles.
-- Repositorio en Hugging Face con 0 descargas y 0 likes en el momento de la consulta; la sincronizacion con la fuente canonica se realizo el 6 de diciembre de 2026 sobre la revision 46f401e176362dba4824961131b1ada71a541cc6.
+- No es un modelo de lenguaje ni un servicio de inferencia; el repositorio en Hugging Face es solo documentacion y no contiene pesos.
+- El paquete no es un feed de estado de intercambio en vivo, ni una interfaz de broker, ni un servicio de ejecucion de ordenes, ni garantia de cumplimiento; los circulares de los intercambios siguen siendo la fuente autoritativa.
+- Cobertura temporal acotada a 2026-2027; cualquier fecha fuera del rango lanza `ValueError` en lugar de estimar.
+- En 1.8.3 falta el horario del Muhurat Trading del 29 de octubre de 2027 (anunciado por NSE, BSE y MCX pero sin timings notificados): `muhurat_session`, `is_muhurat_trading` y las preguntas de dia de negociacion de NSE F&O para esa fecha lanzan `ValueError`.
+- Las sesiones especiales del 1 de febrero de 2027 (Union Budget) no estan cargadas todavia; se anadiran a los datos compartidos cuando los intercambios las notifiquen.
+- Las versiones anteriores a 1.8.0, retiradas de PyPI, pueden devolver respuestas incorrectas para 2027; las 1.8.0 y 1.8.1 reciben los datos pero ciertas funciones rechazan 2027 con `ValueError`. Es necesario estar en 1.8.3.
+- Las instalaciones con `AION_IN_CALENDAR_OFFLINE=1` no reciben refrescos automaticos y requieren actualizacion manual.
+- El licenciamiento MIT cubre el paquete y esta documentacion; no cubre modelos, pesos ni metodologia de AION, que no se distribuyen aqui.
+- Los resultados de busqueda web sobre "AION" se refieren a videojuegos (Gameforge, NCSoft, AION 2) y no guardan relacion con este paquete; no deben tomarse como referencias del proyecto.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/aion-analytics-india/aion-indian-market-calendar-docs
+- Hugging Face (este repositorio): https://huggingface.co/aion-analytics-india/aion-indian-market-calendar-docs
+- Hugging Face (pagina principal del paquete): https://huggingface.co/aion-analytics-india/aion-indian-market-calendar
 - Organizacion en Hugging Face: https://huggingface.co/aion-analytics-india
-- Codigo fuente canonico en GitHub: https://github.com/AION-Analytics-India/aion-indian-market-calendar
-- Commit sincronizado (46f401e17636): https://github.com/AION-Analytics-India/aion-indian-market-calendar/commit/46f401e176362dba4824961131b1ada71a541cc6
-- Release 1.8.0 en GitHub: https://github.com/AION-Analytics-India/aion-indian-market-calendar/releases/tag/v1.8.0
-- Paquete en PyPI (1.8.0): https://pypi.org/project/aion-indian-market-calendar/1.8.0/
-- Feed RSS de releases en PyPI: https://pypi.org/rss/project/aion-indian-market-calendar/releases.xml
-- Pagina de producto: https://aionanalytics.in/open-source/indian-market-calendar
-- Datos compartidos de calendario: https://github.com/AION-Analytics-India/aion-market-calendar-data
-- Issues del proyecto: https://github.com/AION-Analytics-India/aion-indian-market-calendar/issues
-- Seguimiento de notificaciones de actualizacion (issue 7): https://github.com/AION-Analytics-India/aion-indian-market-calendar/issues/7
-- Advisory de correccion 1.8.0 (relativo al repositorio): docs/CORRECTNESS_ADVISORY_1_8_0.md
-- Historial de cambios (relativo al repositorio): CHANGELOG.md
-- Indice de descubrimiento para LLM (relativo al repositorio): llms.txt
+- Repositorio GitHub canonico: https://github.com/AION-Analytics-India/aion-indian-market-calendar
+- Revision sincronizada (commit): https://github.com/AION-Analytics-India/aion-indian-market-calendar/commit/0fb30a13ae94f8e5776d5d8cbeacce6b9b7af7a0
+- PyPI: https://pypi.org/project/aion-indian-market-calendar/

@@ -2,118 +2,122 @@
 
 ## Resumen
 
-GigaAM-v4-Tenstorrent-Tensix es una versión cuantizada y empaquetada en tiles para la arquitectura Tensix de Tenstorrent del modelo de reconocimiento automático del habla ai-sage/GigaAM-v4. Lo publica Xylolabs, un proyecto comunitario independiente no afiliado a Tenstorrent Inc., y está pensado para ejecutar inferencia ASR sobre aceleradores Tensix (Wormhole/Blackhole) usando formatos propietarios `bfloat8_b` (bfp8) y `bfloat4_b` (bfp4) en lugar de FP16/BF16 estándar.
+GigaAM-v4-Tenstorrent-Tensix es una exportación cuantizada para aceleradores Tenstorrent Tensix del modelo de reconocimiento automático del habla GigaAM-v4, desarrollado originalmente por ai-sage. El modelo base emplea una arquitectura Conformer (Zapformer) y está disponible en dos variantes de cabezales: RNN-T y CTC, con un encoder compartido. Esta versión concreta es una conversión de los pesos a formatos empaquetados por tiles `bfloat8_b` (bfp8) y `bfloat4_b` (bfp4), pensada para ejecutarse sobre hardware Tensix de Tenstorrent.
 
-El modelo original es un ASR Conformer/Zapformer de 238 M de parámetros para ruso e inglés, con cabeceras RNN-T y CTC, y capacidad de operar en modo full-context y en streaming con ventanas de 160 ms, 320 ms y 640 ms. Esta variante empaqueta los 134 matrices lineales alineadas a tiles del encoder Conformer y de las cabeceras del joint RNNT, mientras que embeddings, convoluciones depthwise, normalizaciones, sesgos y `vad.safetensors` permanecen sin cuantizar.
+La relevancia de esta ficha radica en que permite desplegar un modelo ASR de 238 millones de parámetros (versión RNN-T) en hardware especializado de bajo consumo, manteniendo una paridad de pesos muy alta respecto al checkpoint original (PCC medio de 0,999973 en BFP8 y 0,993528 en BFP4). El modelo está orientado a transcripción de ruso e inglés, con soporte para contexto completo y modos de streaming de 160, 320 y 640 ms.
 
-Su relevancia radica en que permite desplegar un ASR de baja latencia y tamaño reducido (271 MB en bfp8, 154 MB en bfp4) directamente sobre hardware Tenstorrent, con paridad de pesos verificada frente al checkpoint original (PCC medio de 0,999973 en bfp8). La licencia MIT heredada del modelo base simplifica su uso comercial.
+La cuantización afecta únicamente a 134 matrices lineales alineadas con tiles del encoder Conformer y de los cabezales conjuntos; embeddings, convoluciones depthwise, normalizaciones y sesgos permanecen sin cuantizar. La licencia es MIT, lo que facilita su integración comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer / Zapformer (encoder compartido) con cabeceras duales RNN-T y CTC |
-| Parámetros totales | aproximadamente 238 M (revisión RNN-T del modelo base) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | full-context y streaming (160 ms, 320 ms, 640 ms) |
-| Tipos de cuantización | `bfloat8_b` (bfp8, empaquetado en tiles) y `bfloat4_b` (bfp4, 4,5 bits empaquetados) |
-| Idiomas soportados | ruso e inglés |
+| Arquitectura | Conformer (Zapformer) con cabezales duales RNN-T y CTC |
+| Parametros totales | 238M (variante RNN-T); 234M (variante CTC) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (modelo ASR; soporta contexto completo y streaming de 160/320/640 ms) |
+| Tipos de cuantizacion | BFP8 (bfloat8_b empaquetado por tiles) y BFP4 (bfloat4_b empaquetado por tiles); pesos sin cuantizar en embeddings, convoluciones depthwise, normas y sesgos |
+| Idiomas soportados | Ruso e inglés |
 | Licencia | MIT |
-| Formato de pesos | safetensors empaquetados en tiles (`bfp8-packed/`, `bfp4-packed/`) |
+| Formato de pesos | safetensors (empaquetado por tiles en carpetas `bfp8-packed/` y `bfp4-packed/`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GigaAM-v4 es un modelo fundacional de voz basado en Zapformer (familia Conformer) compartido para tareas ASR. Se preentrenó de forma auto-supervisada con 7 millones de horas de audio sin etiquetar y se afinó con 58 000 horas de voz supervisada. La revisión RNN-T emplea dos cabeceras de decodificación (RNN-T y CTC) sobre un mismo encoder, con tokenizadores SentencePiece emparejados, y admite inferencia full-context y en streaming con latencias de 160, 320 y 640 ms.
+El modelo base GigaAM-v4 es un modelo fundacional de voz basado en Conformer (denominado Zapformer por el autor) pretrenado con 7 millones de horas de audio sin etiquetar y entrenado con 58.000 horas de voz supervisada. La arquitectura combina un encoder compartido con dos cabezales de decodificación: RNN-T (transductor recurrente neuronal) y CTC. Esta revisión concreta corresponde a la variante RNN-T, que incluye tokenizadores SentencePiece emparejados.
 
-Esta versión de Xylolabs no modifica el entrenamiento del modelo base (que ya viene dado), sino que aplica una cuantización post-entrenamiento específica para Tensix: 134 matrices lineales se empaquetan en tiles y se convierten a `bfloat8_b` o `bfloat4_b`, mientras que el resto de los tensores se conserva sin cuantizar. No se informa de RLHF ni de técnicas de alineación adicionales en la información disponible.
+La versión publicada por Xylolabs no entrena el modelo, sino que aplica una cuantización GPTQ por bloques con formato de tiles Tensix (`bfloat8_b` y `bfloat4_b`). Se cuantizan 134 matrices lineales alineadas con tiles, mientras que el resto de componentes (embeddings, convoluciones depthwise, normas, sesgos y el archivo `vad.safetensors`) se mantienen en precisión original. El proceso de verificación y desempaquetado se realiza mediante la herramienta `tensix-bfp-gptq`.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en ruso e inglés con salida end-to-end.
-- Doble decodificación RNN-T y CTC sobre el mismo encoder, lo que permite elegir entre precisión y simplicidad de decodificación.
-- Decodificación en streaming con latencias de 160 ms, 320 ms y 640 ms para aplicaciones en tiempo real.
-- Detección de actividad de voz (VAD) mediante `vad.safetensors` (no cuantizado).
-- Manejo de audio farfield, voz telefónica y habla con trastornos (datos de evaluación incluidos).
-- Ejecución sobre aceleradores Tenstorrent Tensix (Wormhole/Blackhole) mediante el toolkit `tensix-bfp-gptq`.
+- Reconocimiento automático del habla (ASR) en ruso e inglés.
+- Transcripción en modo de contexto completo y en modo streaming con ventanas de 160 ms, 320 ms y 640 ms.
+- Salidas duales: transcripción cruda y transcripción end-to-end (E2E) mediante cabezales RNN-T y CTC.
+- Detección de actividad de voz (VAD) incluida en `vad.safetensors`.
+- Soporte de tokenización SentencePiece emparejada.
+- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de ASR.
 
 ## Casos de uso
 
-- Transcripción de llamadas telefónicas para contact centers: el modelo RNN-T obtiene un WER de 6,71 en el conjunto Callcenter, lo que lo hace competitivo frente a Whisper large-v3 (25,96) y Qwen3-ASR (23,95), con un tamaño inferior a 300 MB.
-- Subtitulado y transcripción en tiempo real con streaming de 160–640 ms: la inferencia en streaming a 640 ms mantiene 8,49 de WER medio en inglés, adecuado para captions en directo sobre hardware Tenstorrent.
-- Sistemas de asistencia a personas con trastornos del habla: el modelo obtiene 12,78–12,88 de WER frente a 33,69 de Whisper large-v3 en el conjunto Disordered Speech, gracias a los 58 000 h de datos supervisados variados.
-- Dictado por voz en aplicaciones rusas o bilingües ruso/inglés: el modelo rinde mejor que Nemotron 30B-A4B en el conjunto ruso promedio (5,99 frente a 14,48) con dos órdenes de magnitud menos de parámetros.
-- Procesamiento de audio farfield para dispositivos domésticos o conferencias: el WER de 3,62 en Golos Farfield situa al modelo como referencia para audio a distancia.
-- Transcripción de contenido educativo con terminología técnica: el WER de 6,80 en Education y 5,07 en Synth IT Terms indica buen manejo de vocabulario especializado.
-- Despliegue en entornos edge sobre Tenstorrent Wormhole/Blackhole con cuantización de 4,5 bits: reduce el uso de memoria y ancho de banda de pesos al 57 % respecto a bfp8 (154 MB frente a 271 MB) con una caída controlada de PCC (0,991957 mínimo).
+- Transcripción de llamadas de centro de contacto: el modelo está entrenado con datos de callcenter y obtiene un WER medio de 6,71% en RNN-T sobre ruso, lo que lo hace adecuado para transcripción de conversaciones telefónicas con ruido y habla espontánea.
+- Subtitulado y transcripción en streaming: los modos de 160, 320 y 640 ms permiten generar subtítulos en tiempo real para vídeo o retransmisiones en ruso e inglés.
+- Asistentes de voz en dispositivos con aceleradores Tenstorrent: al estar empaquetado en formato Tensix, puede desplegarse en hardware Wormhole o Blackhole para inferencia local de bajo consumo.
+- Análisis de grabaciones de entornos educativos: el modelo reporta un WER de 6,80% en el conjunto Education, adecuado para transcribir clases y material formativo.
+- Procesamiento de habla con trastornos del lenguaje: con un WER de 12,88% en Disordered Speech, puede emplearse en aplicaciones de accesibilidad y transcripción clínica.
+- Transcripción de vocabulario técnico de TI: el conjunto Synth IT Terms obtiene un WER de 5,07%, útil para documentación técnica y soporte especializado.
+- Evaluación de calidad de audio y transcripción en pipelines de datos: la combinación de VAD y ASR permite segmentar y transcribir grandes volúmenes de audio en inglés y ruso.
 
 ## Benchmarks y rendimiento
 
-WER en ruso (menor es mejor, salida full-context end-to-end):
+Resultados de WER (%) en ruso para GigaAM-v4 (contexto completo, E2E):
 
-| Conjunto | GigaAM-v4 RNN-T | GigaAM-v4 CTC | Whisper large-v3 | Parakeet Ultra | Qwen3-ASR 1.7B |
+| Conjunto | GigaAM-v4 RNN-T | GigaAM-v4 CTC | GigaAM-v3 RNN-T | Whisper large-v3 (auto) | Nemotron 30B-A4B (auto) | Parakeet Ultra | Qwen3-ASR 1.7B (auto) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Golos Crowd | 4,56 | 5,05 | 7,43 | 12,22 | 4,36 | 2,86 | 13,14 |
+| Golos Farfield | 3,62 | 4,07 | 4,97 | 16,11 | 8,25 | 6,47 | 20,22 |
+| Russian LibriSpeech | 3,69 | 4,06 | 5,77 | 8,61 | 9,16 | 9,19 | 15,16 |
+| Mozilla Common Voice 27 | 2,29 | 2,68 | 2,24 | 5,88 | 4,81 | 5,41 | 7,55 |
+| Disordered Speech | 12,88 | 12,78 | 18,68 | 33,69 | 35,45 | 32,13 | 44,29 |
+| Callcenter | 6,71 | 7,20 | 11,04 | 25,96 | 26,70 | 20,77 | 23,95 |
+| Natural Speech | 8,32 | 8,43 | 10,37 | 16,22 | 14,26 | 13,99 | 17,53 |
+| Synth IT Terms | 5,07 | 5,61 | 15,27 | 9,63 | 14,63 | 12,57 | 15,31 |
+| Education | 6,80 | 7,04 | 9,83 | 15,72 | 12,71 | 12,19 | 15,65 |
+| Promedio | 5,99 | 6,33 | 9,51 | 16,01 | 14,48 | 12,84 | 19,20 |
+
+Resultados de WER (%) en inglés (subconjunto público de Open ASR):
+
+| Conjunto | GigaAM-v4 RNN-T | GigaAM-v4 CTC | Whisper large-v3 | Qwen3-ASR | Canary Flash 1B | Parakeet TDT-CTC | GigaAM-v4 RNN-T (640 ms) | Nemotron 3.5 ASR (1120 ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Promedio | 7,28 | 7,83 | 7,70 | 6,67 | 7,96 | 7,85 | 8,49 | 9,51 |
+| AMI-Cleaned | 7,47 | 11,34 | 13,66 | 9,47 | 11,76 | 12,19 | 8,47 | 12,19 |
+| Earnings22-Cleaned-AA-chunked | 7,91 | 7,71 | 7,81 | 8,07 | 6,99 | 8,36 | 8,66 | 13,54 |
+| Gigaspeech-Cleaned | 8,38 | 9,78 | 8,37 | 7,62 | 8,65 | 8,43 | 8,98 | 9,36 |
+| SPGISpeech | 2,00 | 2,15 | 2,69 | 2,74 | 1,69 | 1,99 | 2,36 | 3,03 |
+| URGENT24 | 15,57 | 14,84 | 13,65 | 11,59 | 17,66 | 14,96 | 19 | No disponible |
+
+Paridad de pesos de la cuantización respecto al checkpoint original:
+
+| Carpeta | Tamano | Matrices empaquetadas | Min weight PCC | Mean weight PCC | Mean rel-L2 |
 |---|---:|---:|---:|---:|---:|
-| Golos Crowd | 4,56 | 5,05 | 12,22 | 2,86 | 13,14 |
-| Golos Farfield | 3,62 | 4,07 | 16,11 | 6,47 | 20,22 |
-| Russian LibriSpeech | 3,69 | 4,06 | 8,61 | 9,19 | 15,16 |
-| Mozilla Common Voice 27 | 2,29 | 2,68 | 5,88 | 5,41 | 7,55 |
-| Disordered Speech | 12,88 | 12,78 | 33,69 | 32,13 | 44,29 |
-| Callcenter | 6,71 | 7,20 | 25,96 | 20,77 | 23,95 |
-| Natural Speech | 8,32 | 8,43 | 16,22 | 13,99 | 17,53 |
-| Synth IT Terms | 5,07 | 5,61 | 9,63 | 12,57 | 15,31 |
-| Education | 6,80 | 7,04 | 15,72 | 12,19 | 15,65 |
-| Promedio | 5,99 | 6,33 | 16,01 | 12,84 | 19,20 |
-
-WER en inglés (subconjunto público de Open ASR, salida end-to-end):
-
-| Conjunto | GigaAM-v4 RNN-T | GigaAM-v4 CTC | Whisper large-v3 | Canary Flash 1B | Parakeet TDT-CTC | GigaAM-v4 RNN-T (640 ms) |
-|---|---:|---:|---:|---:|---:|---:|
-| Promedio | 7,28 | 7,83 | 7,70 | 7,96 | 7,85 | 8,49 |
-| AMI-Cleaned | 7,47 | 11,34 | 13,66 | 11,76 | 12,19 | 8,47 |
-| Earnings22-Cleaned-AA-chunked | 7,91 | 7,71 | 7,81 | 6,99 | 8,36 | 8,66 |
-| Gigaspeech-Cleaned | 8,38 | 9,78 | 8,37 | 8,65 | 8,43 | 8,98 |
-| SPGISpeech | 2,00 | 2,15 | 2,69 | 1,69 | 1,99 | 2,36 |
-| URGENT24 | 15,57 | 14,84 | 13,65 | 17,66 | 14,96 | 19,11 |
-| Voice Arena Monsoon | 4,88 | 4,44 | 3,95 | 4,58 | 5,10 | 7,06 |
-
-Paridad de pesos (PCC sobre las 134 matrices empaquetadas frente al checkpoint `180301a192bb`):
-
-| Carpeta | Tamaño | Matrices | PCC mínimo | PCC medio | Rel-L2 medio |
-|---|---:|---:|---:|---:|---:|
-| `bfp8-packed/` | 271,0 MB | 134 | 0,999961 | 0,999973 | 0,00740 |
-| `bfp4-packed/` | 154,0 MB | 134 | 0,991957 | 0,993528 | 0,11356 |
+| BFP8 (`bfp8-packed/`) | 271,0 MB | 134 | 0,999961 | 0,999973 | 0,00740 |
+| BFP4 (`bfp4-packed/`) | 154,0 MB | 134 | 0,991957 | 0,993528 | 0,11356 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo completo en bfp8 ocupa 271 MB y en bfp4 154 MB, por lo que cabe cómodamente en cualquier acelerador Tensix actual (Wormhole, Blackhole).
-- GPU recomendadas: el modelo está empaquetado para Tensix de Tenstorrent; ejecución sobre GPU NVIDIA/AMD no está documentada en la información disponible.
-- Cabida en GPU consumer: no aplica — el formato `bfloat8_b`/`bfloat4_b` empaquetado en tiles es específico de Tensix, aunque puede desempaquetarse a BF16 en CPU para verificación.
-- Opciones de despliegue: herramienta `tensix-bfp-gptq` (comandos `verify` y `unpack`), carga mediante `transformers`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles; la latencia de streaming (160/320/640 ms) es del modelo base, no un dato de rendimiento sobre hardware concreto.
+- VRAM estimada para inferencia: no disponible; el modelo está orientado a aceleradores Tenstorrent Tensix, no a GPU convencional.
+- GPU recomendadas: no aplica; el formato de pesos empaquetado por tiles Tensix requiere hardware Tenstorrent (Wormhole, Blackhole).
+- Cabe en consumer GPU: no disponible; la ejecución sobre GPU requiere desempaquetar los pesos a BF16 y usar el checkpoint original.
+- Opciones de despliegue: el repositorio incluye instrucciones para verificar y desempaquetar pesos con la herramienta `tensix-bfp-gptq`; no se documenta soporte directo en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / streaming | WER promedio ruso | Licencia | Formatos |
-|---|---|---|---|---|---|
-| GigaAM-v4-Tenstorrent-Tensix (este) | ~238 M (bfp8/bfp4) | full-context, 160/320/640 ms | 5,99 (RNN-T) | MIT | safetensors tiles |
-| ai-sage/GigaAM-v4 (base) | 238 M / 234 M | full-context, 160/320/640 ms | 5,99 (RNN-T) | MIT | safetensors BF16 |
-| Whisper large-v3 | 1,55 B | 30 s ventana, no streaming nativo | 16,01 | MIT | safetensors, GGUF |
-| Parakeet Ultra (NVIDIA) | 627 M | no informado | 12,84 | no disponible | no disponible |
-| Qwen3-ASR 1.7B | ~1,7 B | no informado | 19,20 | no disponible | no disponible |
+| Modelo | Parametros | Idiomas | WER promedio ruso | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| GigaAM-v4 RNN-T (base) | 238M | Ruso, ingles | 5,99 | MIT | Hugging Face |
+| GigaAM-v4 CTC (base) | 234M | Ruso, ingles | 6,33 | MIT | Hugging Face |
+| Whisper large-v3 | 1,5B | Multilingue | 16,01 | MIT | Hugging Face |
+| Parakeet Ultra | 627M | Ingles | 12,84 | No disponible | No disponible |
+| Qwen3-ASR 1.7B | 2B | Multilingue | 19,20 | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo cubre ruso e inglés; el resto de idiomas no está soportado.
-- La cuantización `bfp4` reduce el tamaño a casi la mitad pero degrada el Rel-L2 medio a 0,11356 y el PCC mínimo a 0,991957; para aplicaciones sensibles conviene usar `bfp8`.
-- Algunos tensores (embeddings, convoluciones depthwise, normas, sesgos y VAD) no están cuantizados, por lo que no es un modelo completamente empaquetado.
-- El modelo está empaquetado específicamente para Tenstorrent Tensix; ejecutar en otros aceleradores requiere desempaquetar a BF16 primero.
-- Proyecto comunitario independiente: no hay garantía de soporte ni compatibilidad con versiones futuras de firmware o toolkits de Tenstorrent.
-- No se han publicado evaluaciones end-to-end en hardware Tensix; los benchmarks de WER son del modelo base y la paridad medida es solo en espacio de pesos sobre CPU.
-- Riesgo de alucinación en segmentos de audio ruidosos o sin habla; conviene integrar el VAD proporcionado.
-- La licencia MIT heredada permite uso comercial sin restricciones adicionales documentadas.
+- Los pesos están empaquetados en formato Tensix y no son directamente cargables por transformers sin desempaquetar a BF16.
+- La cuantización BFP4 introduce una pérdida mayor (rel-L2 medio de 0,11356) que BFP8 (0,00740), lo que puede degradar la precisión en producción.
+- El modelo está especializado en ruso e inglés; no se documentan otros idiomas.
+- Riesgo de alucinación y errores en audio con ruido, solapamiento de hablantes o vocabulario muy especializado, aunque no se han publicado tasas específicas.
+- El entrenamiento emplea 7 millones de horas de audio sin etiquetar y 58.000 horas supervisadas; pueden existir sesgos derivados de la distribución de esos datos.
+- La licencia MIT permite uso comercial, pero es necesario revisar el archivo NOTICE para conocer las modificaciones respecto al modelo original.
+- Proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/GigaAM-v4-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/GigaAM-v4-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/ai-sage/GigaAM-v4
-- Repositorio del toolkit: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Revisión concreta del checkpoint base: https://huggingface.co/ai-sage/GigaAM-v4/tree/180301a192bb45bc2b2ca122e0d4aab24ffe7a96
+- Revisión concreta del modelo base: https://huggingface.co/ai-sage/GigaAM-v4/tree/180301a192bb45bc2b2ca122e0d4aab24ffe7a96
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/gigaam-v4-tenstorrent-tensix/
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/GigaAM-v4-Tenstorrent-Tensix/blob/main/BENCHMARKS.md
+- quant_report.json: https://huggingface.co/Xylolabs/GigaAM-v4-Tenstorrent-Tensix/blob/main/quant_report.json
+- MANIFEST: https://huggingface.co/Xylolabs/GigaAM-v4-Tenstorrent-Tensix/blob/main/MANIFEST
+- LICENSE: https://huggingface.co/Xylolabs/GigaAM-v4-Tenstorrent-Tensix/blob/main/LICENSE
+- NOTICE: https://huggingface.co/Xylolabs/GigaAM-v4-Tenstorrent-Tensix/blob/main/NOTICE

@@ -1,112 +1,101 @@
 # infosave/Looped-Qwen4-35B-A3B-cmf
 
 ## Resumen
+Looped-Qwen4-35B-A3B-cmf es un adaptador de profundidad recurrente (recurrent-depth) empaquetado en formato CMF para el motor de inferencia cortiq, publicado por el usuario infosave. Se monta sobre el modelo base Qwen4-35B-A3B (MoE de ~35B parámetros totales y ~3B activos, según la nomenclatura A3B) y su variante ya adaptada sliderforthewin/Looped-Qwen4-35B-A3B. El adaptador no modifica los pesos del modelo original: hace que las capas 12 a 27 se ejecuten dos o tres veces por token, inyectando estado entre pasadas mediante proyecciones de rango 128.
 
-Looped-Qwen4-35B-A3B-cmf es un adaptador de profundidad recurrente (recurrent-depth adapter) para el modelo Qwen4-35B-A3B, empaquetado en formato CMF para el motor de inferencia cortiq, escrito en Rust y sin dependencias de Python ni de frameworks de ML. El adaptador hace que las dieciséis capas centrales del transformer (capas 12 a 27 de 40) se ejecuten dos o tres veces por token, mientras un módulo entrenado de pequeñas dimensiones transporta el estado de una pasada a la siguiente. Los pesos originales del modelo base no se modifican.
+El problema que resuelve es el de mejorar el rendimiento en razonamiento sin reentrenar el modelo completo, con un fichero de tan solo 54 MB. Según las mediciones del autor en una NVIDIA L4 de 24 GB, una segunda pasada reduce la log-verosimilitud negativa por token un 5,9 % sobre 156 trazas de razonamiento propias. Es relevante ahora porque permite aplicar inferencia con profundidad variable a un MoE grande en tarjetas de gama media-alta, con dos backends (CUDA y Vulkan) desde un runtime escrito en Rust sin dependencias de Python.
 
-El repositorio contiene un único archivo `.loop.cmf` de 54 MB con los tensores del adaptador en f32, independiente de la cuantización del modelo. Se coloca junto al archivo CMF del modelo base (`qwen4-35b-a3b-q4tp.cmf`) y se activa con el flag `--loops 2` o `--loops 3`. El modelo base Qwen4-35B-A3B es un MoE de 35 000 millones de parámetros totales y 3 000 millones activos, con soporte para inglés, ruso y chino.
+La ficha se centra en lo que está publicado: no hay datos de benchmarks de tarea (MMLU, HumanEval, GSM8K accuracy) en la información disponible, solo métricas de log-verosimilitud y velocidades de decodificación.
 
-La relevancia de esta variante reside en que mejora la verosimilitud de las trazas de razonamiento sin reentrenar el modelo completo: según las mediciones del autor en una NVIDIA L4 (24 GB), una segunda pasada reduce la log-verosimilitud negativa por token un 5,9 % en 156 trazas de razonamiento (GSM8K y HumanEvalFix, 73 939 tokens), con una mejora del 16,6 % en las trazas de GSM8K. La licencia es MIT.
-
-## Especificaciones tecnicas
-
+## Especificaciones técnicas
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con adaptador de profundidad recurrente (looped transformer); capas 0-11 una vez, 12-27 por pasada, 28-39 una vez |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B); adaptador: 54 MB en f32 |
-| Parametros activos | 3B (modelo base MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | q4tp, q8_2f, q2tp (archivos CMF del modelo base); el adaptador se mantiene siempre en f32 |
+| Arquitectura | Transformer MoE con adaptador de profundidad recurrente (looped-transformer); capas 12–27 repetidas 2 o 3 veces por token |
+| Parametros totales | 35B (según nomenclatura Qwen4-35B-A3B; no se detalla desglose) |
+| Parametros activos | ~3B (nomenclatura A3B del modelo base) |
+| Longitud de contexto | No disponible en la model card (el modelo base no publica ventana aquí) |
+| Tipos de cuantizacion | CMF en q2tp, q4tp y q8_2f (el adaptador se guarda siempre en f32) |
 | Idiomas soportados | en, ru, zh |
 | Licencia | MIT |
-| Formato de pesos | CMF (archivo `.loop.cmf` de 54 415 360 bytes); el checkpoint original del adaptador es `ckpt_best.safetensors` |
-| Motor de inferencia | cortiq 0.9.32 o superior (Rust; CUDA, Vulkan, DX12, Metal) |
-| Modo de bucle | `--loops 1` (modelo plano), `--loops 2` (medido), `--loops 3` (profundidad de entrenamiento, por defecto) |
+| Formato de pesos | CMF (.loop.cmf, sidecar de 54,4 MB) sobre el fichero CMF del modelo base; pesos originales Qwen4 en formato nativo del modelo base |
+
+Otros datos del repositorio: tamaño total 0,1 GB, 507 descargas, 4 me gusta, creado el 2026-12-05 y actualizado el 2026-12-27. Librería: cortiq. Pipeline: text-generation.
 
 ## Arquitectura y entrenamiento
+El adaptador implementa un esquema de profundidad recurrente sobre Qwen4-35B-A3B: las capas 0–11 se ejecutan una vez, las capas 12–27 una vez por pasada (dos o tres pasadas) y las capas 28–39 una vez, para cada token. Al entrar en la segunda o tercera pasada (antes de la capa 12) se combina el estado de entrada a la primera pasada con la salida de la pasada anterior mediante una proyección de rango 128. Antes de las capas 15, 19, 23 y 27 de esas pasadas se añade otra proyección de rango 128 de la salida previa al estado. Los pesos de cada capa son los del modelo original: los factores LoRA del checkpoint publicado están a cero.
 
-El adaptador implementa un esquema de profundidad recurrente sobre el modelo base: las capas 0 a 11 se ejecutan una sola vez, las capas 12 a 27 se ejecutan una vez por pasada (dos o tres pasadas por token) y las capas 28 a 39 se ejecutan una vez. En cada pasada adicional, antes de la capa 12, el estado que entró en la primera pasada se desplaza hacia la salida de la pasada anterior y se corrige mediante una proyección de rango 128 de ambos. Además, antes de las capas 15, 19, 23 y 27 de las pasadas adicionales se suma al estado una proyección de rango 128 de la salida de la pasada previa. Los pesos de las capas son siempre los del modelo original; los factores LoRA del checkpoint publicado están a cero.
-
-El adaptador se entrenó para tres pasadas (`--loops 3`), aunque las mediciones publicadas se realizaron con dos pasadas (`--loops 2`), que obtiene la misma verosimilitud con un cuarto menos de velocidad de decodificación. Cada pasada mantiene su propia caché de atención y su propio estado DeltaNet (`--kv-cache per_loop`), tal como se entrenó el adaptador; la opción `--kv-cache last_loop` mantiene un único conjunto. El adaptador también interactúa con la cabeza de borrador del modelo (`.mtp.cmf`): una pasada en bucle verifica los borradores generados por decodificación especulativa. El adaptador fue generado con `cortiq convert --loop-sidecar` a partir del checkpoint `ckpt_best.safetensors` de la revisión `7b08957d` del repositorio `sliderforthewin/Looped-Qwen4-35B-A3B`.
+Cada pasada mantiene su propia caché de atención y estado DeltaNet (controlado con `--kv-cache per_loop`; existe la opción `--kv-cache last_loop` para compartir un único conjunto). El adaptador original fue entrenado con PyTorch y su variante en bf16 reduce la log-verosimilitud un 5,7 % sobre los mismos textos, según se cita. No se detallan la composición del conjunto de entrenamiento, el número de tokens ni si hubo fases de RLHF o DPO. El adaptador se ha convertido al formato CMF con `cortiq convert --loop-sidecar` a partir de `ckpt_best.safetensors` (revisión `7b08957d` de sliderforthewin/Looped-Qwen4-35B-A3B).
 
 ## Capacidades
-
-- Generación de texto y razonamiento multi-paso, con modo de pensamiento activado por defecto.
-- Razonamiento matemático (evaluado en tareas GSM8K) y corrección de código (evaluado en HumanEvalFix).
-- Profundidad de cómputo configurable por token: 1, 2 o 3 pasadas sobre las capas centrales.
-- Decodificación especulativa mediante la cabeza `.mtp.cmf` del modelo base, con verificación en cada pasada en bucle.
-- API compatible con OpenAI a través de `cortiq serve`, con el número de pasadas fijado al arrancar el servidor.
-- Capacidades multilingües en inglés, ruso y chino.
-- Ejecución en CUDA, Vulkan, DX12 y Metal sin Python ni frameworks de ML.
+- Generación de texto y razonamiento multi-paso con "thinking mode" activado por defecto (la ganancia del adaptador se mide con el razonamiento activado).
+- Profundidad de cálculo configurable mediante el flag `--loops` (1 = modelo plano, 2 = valor medido, 3 = profundidad de entrenamiento).
+- Mejora de la verosimilitud en trazas de razonamiento (GSM8K y HumanEvalFix), medido en cortiq sobre 73 939 tokens.
+- Soporte de decodificación especulativa con la cabeza `.mtp.cmf` del modelo base: una pasada en bucle verifica sus propios borradores.
+- Multilingüe limitado a inglés, ruso y chino.
+- Compatible con API OpenAI en modo servidor (`cortiq serve`), heredada de la integración del modelo base.
+- Capacidad de ejecución en CUDA y en Vulkan/DX12/Metal (sin CUDA) desde el mismo runtime.
 
 ## Casos de uso
-
-- Razonamiento matemático de varios pasos: el adaptador reduce la log-verosimilitud negativa un 16,6 % en las trazas de GSM8K con dos pasadas, lo que se traduce en cadenas de razonamiento más coherentes para problemas aritméticos con múltiples operaciones.
-- Corrección y depuración de código: con dos pasadas se obtiene una mejora del 4,5 % en la verosimilitud de las trazas de HumanEvalFix, útil para tareas de reparación de funciones con errores.
-- Servicio de generación de texto con API compatible con OpenAI: `cortiq serve` expone los endpoints estándar y permite fijar el número de pasadas al arrancar, integrándose en aplicaciones existentes que ya consumen la API de OpenAI.
-- Despliegue en entornos sin Python: al ser un binario Rust con soporte CUDA, Vulkan, DX12 y Metal, encaja en contenedores mínimos o sistemas donde no se quiere instalar PyTorch.
-- Evaluación de arquitecturas recurrentes en investigación: el adaptador permite comparar directamente `--loops 1`, `--loops 2` y `--loops 3` sobre el mismo modelo base y los mismos prompts, con la métrica `cortiq loglik`.
-- Generación con decodificación especulativa: la cabeza `.mtp.cmf` del modelo base genera borradores que cada pasada en bucle verifica, manteniendo la corrección de la salida.
-- Procesamiento de prompts largos en GPU de 24 GB: con `q4tp` y dos pasadas, el modelo lee un prompt de 5 288 tokens en 3,7 s por CUDA y decodifica a 62-85 tok/s, ocupando 21,3 GB de VRAM.
+- Resolución de problemas matemáticos con razonamiento en producción: el adaptador reduce la log-verosimilitud en trazas GSM8K un 16,6 % frente al modelo sin bucle, lo que se traduce en razonamientos más coherentes en tareas aritméticas con varios pasos.
+- Depuración y reparación de código dentro de pipelines CI/CD: el aumento del 4,5 % en verosimilitud sobre tareas HumanEvalFix sugiere respuestas más consistentes al generar parches, útil cuando se integra como paso de revisión automática.
+- Despliegue en tarjetas de gama media (L4 de 24 GB, también RTX 4090 con al menos 24 GB de VRAM): el modelo completo con adaptador ocupa 21,3 GB según la medición del autor, lo que permite servir en una única GPU no de centro de datos.
+- Servidores privados sin Python ni framework de ML: cortiq es un binario Rust con endpoint OpenAI-compatible; el caso encaja en entornos regulados o con contenedores mínimos donde no se quiere instalar PyTorch.
+- Evaluación e investigación de profundidad recurrente: comparar `--loops 1`, `--loops 2` y `--loops 3` sobre un mismo modelo base es un experimento directo sobre la relación coste/calidad en inferencia.
+- Ejecución en portátiles o máquinas sin CUDA mediante Vulkan: el autor mide 43–53 tok/s con dos pasadas en la misma L4 usando la ruta Vulkan, lo que da una alternativa viable para escritorio.
+- Atención o asistencia multilingüe en inglés, ruso y chino para tareas técnicas, aprovechando el modo razonamiento y la API OpenAI para integrarlo en un backend conversacional.
 
 ## Benchmarks y rendimiento
+No hay resultados de benchmarks de tarea (MMLU, GSM8K accuracy, HumanEval pass@1) publicados en la información disponible. Se presentan en su lugar las métricas de log-verosimilitud y velocidad medidas por el autor en NVIDIA L4 (24 GB) con el fichero `q4tp`.
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Log-verosimilitud negativa por token (1 pasada) | 0,272 | 156 trazas, 73 939 tokens, L4 24 GB, q4tp |
-| Log-verosimilitud negativa por token (2 pasadas) | 0,256 | misma configuración |
-| Mejora relativa en GSM8K | 16,6 % | 2 pasadas frente a 1 |
-| Mejora relativa en HumanEvalFix | 4,5 % | 2 pasadas frente a 1 |
-| Mejora relativa global | 5,9 % | 155 de 156 textos mejoran |
-| Referencia en PyTorch (bf16) | 5,7 % | código del adaptador sobre pesos bf16 originales |
-| Decodificación CUDA, 2 pasadas | 62-85 tok/s | L4 24 GB, 21,3 GB de VRAM |
-| Decodificación CUDA, 1 pasada | 80-110 tok/s | misma tarjeta |
-| Lectura de prompt de 5 288 tokens, CUDA, 2 pasadas | 3,7 s | misma tarjeta |
-| Decodificación Vulkan, 2 pasadas | 43-53 tok/s | L4 24 GB |
-| Decodificación Vulkan, 1 pasada | 52-74 tok/s | misma tarjeta |
-| Lectura de prompt de 5 288 tokens, Vulkan, 2 pasadas | 12,0 s | misma tarjeta |
-| Mejora con q2tp, 2 pasadas | 1,4 % | cuantización q2tp |
+| Medida | Con 1 pasada | Con 2 pasadas | Notas |
+|---|---:|---:|---|
+| Log-verosimilitud negativa por token (156 textos, 73 939 tokens) | 0,272 | 0,256 | −5,9 %; en 155 de 156 textos |
+| Log-verosimilitud en trazas GSM8K | — | — | −16,6 % |
+| Log-verosimilitud en trazas HumanEvalFix | — | — | −4,5 % |
+| Decodificación (CUDA, L4) | 80–110 tok/s | 62–85 tok/s | 21,3 GB de VRAM en ambos |
+| Lectura de prompt de 5 288 tokens (CUDA) | 2,6 s | 3,7 s | — |
+| Decodificación (Vulkan, L4) | 52–74 tok/s | 43–53 tok/s | — |
+| Lectura de prompt de 5 288 tokens (Vulkan) | 8,4 s | 12,0 s | — |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K en precisión) en la información disponible. El autor remite a la página del adaptador original (`sliderforthewin/Looped-Qwen4-35B-A3B`) para esas puntuaciones.
+Con `--loops 3` (la profundidad de entrenamiento), el autor indica que la verosimilitud es la misma que con dos pasadas pero la velocidad de decodificación es un 25 % menor. Con `--loops 3` se ejecuta sin especificar flag. En la variante `q2tp`, la segunda pasada reduce la pérdida un 1,4 % únicamente, por lo que el autor desaconseja su uso para este adaptador.
 
 ## Requisitos de hardware
-
-- VRAM estimada: 21,3 GB con el archivo `q4tp` en una NVIDIA L4 de 24 GB, tanto con una como con dos pasadas.
-- El archivo `q8_2f` no cabe en una tarjeta de 24 GB según el autor.
-- GPU recomendadas: NVIDIA L4 (24 GB) es la tarjeta de referencia medida; cualquier GPU con al menos 24 GB de VRAM debería poder ejecutar `q4tp`.
-- Cabe en GPU de consumo de gama alta con 24 GB (por ejemplo, RTX 4090), aunque no se han publicado mediciones en esas tarjetas.
-- Opciones de despliegue: `cortiq run` y `cortiq serve` (API compatible con OpenAI), con backend CUDA (`CMF_GPU=cuda`) o Vulkan, DX12 y Metal. No hay soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 62-85 tok/s en CUDA con dos pasadas y 43-53 tok/s en Vulkan con dos pasadas sobre L4; la lectura de un prompt de 5 288 tokens tarda 3,7 s en CUDA y 12,0 s en Vulkan con dos pasadas.
-- El adaptador se activa con `--loops 2` o `--loops 3`; sin flag se ejecuta a tres pasadas, la profundidad de entrenamiento.
+- VRAM estimada: 21,3 GB en la cuantización q4tp con el modelo completo y el adaptador cargados (dato medido en L4 de 24 GB).
+- GPU recomendadas según las pruebas: NVIDIA L4 (gama de centro de datos económica) y tarjetas con al menos 24 GB de VRAM para la variante q4tp. No se han publicado pruebas con A100, H100 u otras.
+- Cabe en GPU de consumo tipo RTX 4090 (24 GB) siempre que el fichero q4tp quepa en la memoria del dispositivo; el q8_2f no cabe en la L4 de 24 GB según el autor.
+- Opciones de despliegue: `cortiq` 0.9.32 o superior; `cargo install cortiq-cli --features cuda` para CUDA o `cargo install cortiq-cli` para Vulkan/DX12/Metal. Modo servidor con `cortiq serve`, compatible con la API OpenAI.
+- Latencia y throughput medidos: decodificación de 62–85 tok/s con dos pasadas en CUDA y 43–53 tok/s en Vulkan; lectura de prompt de 5 288 tokens en 3,7 s (CUDA) o 12,0 s (Vulkan).
 
 ## Comparativa con modelos similares
+| Modelo | Parámetros | Contexto | Profundidad | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---:|---|---|
+| Looped-Qwen4-35B-A3B-cmf | ~35B totales / ~3B activos | No disponible | 2–3 pasadas sobre capas 12–27 | Log-verosimilitud −5,9 % vs 1 pasada | MIT | HF (adaptador CMF 54 MB) |
+| Qwen/Qwen4-35B-A3B | ~35B / ~3B activos | No disponible | 1 pasada | Base de referencia | No disponible | HF |
+| sliderforthewin/Looped-Qwen4-35B-A3B | ~35B / ~3B activos | No disponible | 2–3 pasadas | Benchmark del autor (no reproducido aquí) | No disponible | HF |
+| infosave/Qwen4-35B-A3B-cmf | ~35B / ~3B activos | No disponible | 1 pasada | Log-verosimilitud de referencia 0,272 | MIT (empaquetado) | HF (ficheros q2tp, q4tp, q8_2f y .mtp) |
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Looped-Qwen4-35B-A3B-cmf | 35B totales, 3B activos + adaptador de 54 MB | no disponible | Mejora de log-verosimilitud del 5,9 % con 2 pasadas (medido en L4) | MIT | CMF para cortiq |
-| Qwen4-35B-A3B (base) | 35B totales, 3B activos | no disponible | Línea base sin bucle | no disponible | CMF y pesos originales |
-| Looped-Qwen4-35B-A3B (adaptador original) | 35B totales, 3B activos + adaptador | no disponible | 5,7 % de mejora en PyTorch bf16 | no disponible | safetensors en Hugging Face |
-
-La diferencia principal entre el adaptador CMF y el original es el formato y el motor: el CMF se ejecuta en cortiq (Rust, sin Python) y el original en PyTorch sobre pesos bf16. El rendimiento medido en ambos es muy cercano (5,9 % frente a 5,7 %).
+La comparativa no incluye números de MMLU, HumanEval o GSM8K del modelo base ni de los adaptadores, porque no se han publicado en la información disponible.
 
 ## Limitaciones y advertencias
-
-- La ganancia del adaptador se midió únicamente en trazas de razonamiento (GSM8K y HumanEvalFix); no hay datos de mejora en otras tareas.
-- Con la cuantización `q2tp` la segunda pasada solo reduce la pérdida un 1,4 %, por lo que el beneficio del bucle es marginal en esa configuración.
-- La mejora en HumanEvalFix (4,5 %) es notablemente menor que en GSM8K (16,6 %).
-- El adaptador está entrenado para tres pasadas; usar dos pasadas obtiene la misma verosimilitud con mejor velocidad, pero no es la profundidad de entrenamiento.
-- Cada pasada mantiene su propia caché de atención y estado DeltaNet (`--kv-cache per_loop`), lo que incrementa el consumo de memoria frente a `--kv-cache last_loop`.
-- La licencia MIT permite uso comercial, pero el modelo base Qwen4-35B-A3B tiene su propia licencia, no detallada en la información disponible.
-- Solo se han publicado mediciones en una NVIDIA L4 de 24 GB; el rendimiento en otras GPU no está verificado.
-- El adaptador requiere cortiq 0.9.32 o superior y no es compatible con motores de inferencia convencionales como vLLM o llama.cpp.
-- No hay datos de sesgos, tasas de alucinación ni de calidad en idiomas distintos de inglés, ruso y chino.
+- Sin resultados de benchmarks de tarea publicados: el autor no ha medido MMLU, HumanEval pass@1 ni accuracy en GSM8K; solo log-verosimilitud sobre trazas autocreadas y velocidades.
+- El conjunto de evaluación (156 trazas) lo generó el propio modelo, por lo que está sesgado hacia su distribución y no equivale a una evaluación independiente.
+- Ganancia dependiente de la cuantización: en q4tp la mejora es del 5,9 %, pero en q2tp baja al 1,4 %; el adaptador no aporta mejoras apreciables con `--loops 3` sobre `--loops 2` salvo mayor log-verosimilitud de la reportada.
+- Idiomas soportados solo en inglés, ruso y chino; el rendimiento en español no está evaluado.
+- Experimento restringido a GPU NVIDIA L4: no hay pruebas de latencia ni estabilidad en A100, H100, RTX 4090 u otros dispositivos; Vulkan funciona pero es considerablemente más lento (lectura de prompt de 5 288 tokens: 12,0 s frente a 3,7 s en CUDA).
+- Tamaño de la ventana de contexto no documentado en la model card; no se puede asegurar cuánto estado por pasada soporta en contextos muy largos.
+- La versión mínima de cortiq exigida es 0.9.32; versiones anteriores no cargarán el adaptador.
+- La licencia MIT cubre el adaptador y el repackaging; los pesos originales de Qwen4-35B-A3B pueden tener condiciones propias no detalladas en la información disponible.
+- Alucinación: el modelo base es un MoE grande con razonamiento; no hay mediciones de tasa de alucinación específicas para este adaptador.
+- Sesgos conocidos no documentados en la model card.
+- Recomendación operativa: el modo de razonamiento debe dejarse activo, ya que las mediciones de mejora se realizaron con él encendido.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/infosave/Looped-Qwen4-35B-A3B-cmf
-- Modelo base CMF: https://huggingface.co/infosave/Qwen4-35B-A3B-cmf
-- Adaptador original: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio Hugging Face del adaptador: https://huggingface.co/infosave/Looped-Qwen4-35B-A3B-cmf
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Adaptador original (PyTorch): https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B
+- Revisión concreta del adaptador usada en la conversión: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B/tree/7b08957d6bf36562a825e3c248285c37f6c361b6
+- Empaquetado CMF del modelo base: https://huggingface.co/infosave/Qwen4-35B-A3B-cmf
+- Documentación del servidor del modelo base CMF: https://huggingface.co/infosave/Qwen4-35B-A3B-cmf#server
+- Repositorio GitHub del proyecto cortiq/cmf: https://github.com/infosave2007/cmf
 - Crate cortiq-core: https://crates.io/crates/cortiq-core
-- Repositorio del motor cortiq: https://github.com/infosave2007/cmf
-- Revisión del checkpoint del adaptador: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B/tree/7b08957d6bf36562a825e3c248285c37f6c361b6
+- Página del autor en Hugging Face: https://huggingface.co/infosave

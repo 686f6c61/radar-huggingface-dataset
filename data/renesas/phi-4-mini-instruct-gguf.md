@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Repositorio de cuantización en formato GGUF del modelo Phi-4-mini-instruct de Microsoft, publicado por Renesas para ejecutar el modelo sobre la NPU NPX6 del System-on-Chip R-Car X5H. Se trata de una conversión directa de los pesos originales mediante `convert_hf_to_gguf.py` de llama.cpp, sin modificaciones adicionales, que sirve como artefacto de referencia para el SDK propietario NPX_Toolkit (una variante de llama.cpp con backend NPU).
+Renesas/Phi-4-mini-instruct-GGUF es una conversión a formato GGUF del modelo Microsoft Phi-4-mini-instruct (3.836 millones de parámetros) optimizada por Renesas para ejecutarse en la NPU NPX6 del SoC automotriz R-Car X5H mediante el SDK NPX_Toolkit, que extiende llama.cpp con un backend de NPU. El repositorio distribuye dos ficheros: un GGUF en FP16 (conversión directa de los pesos originales sin modificaciones) y un GGUF W8A8 con cuantización Q8_0 por fila y una divergencia KL de 0,03 frente a CPU FP32.
 
-El modelo base, Phi-4-mini-instruct, es un transformer denso de 3.836.021.856 parámetros (aproximadamente 3,8 mil millones) orientado a generación de texto conversacional. Este repositorio no aporta pesos nuevos: su interés es que Renesas publica aquí el fichero exacto (FP16 GGUF) con el que se han medido los rendimientos en el R-Car X5H, junto con los hashes SHA-256 y los comandos de reproducción.
+El interés de esta ficha es que sirve como referencia para la inferencia de LLM en NPUs embebidas de tipo automotriz: los datos publicados son mediciones reales sobre un NPU NPX6 (12 núcleos, 1066 MHz) con rendimientos de 7,66 tok/s (FP16) y 11,1 tok/s (W8A8) en decodificación y aproximadamente 436-441 tok/s en prefill de una ventana de 512 tokens. El modelo base es un transformer pequeño orientado a razonamiento, código y tareas conversacionales, con contexto de 128K tokens según la ficha de Microsoft, adecuado para despliegues en vehículo o en borde.
 
-La relevancia es industrial y de borde: el repositorio documenta la ejecución de un LLM de 3,8B en una NPU embebida de 12 núcleos a 1066 MHz con 7,66 tok/s en FP16 y 11,1 tok/s en W8A8, con una divergencia KL frente a CPU FP32 de 0,00024 (FP16) y 0,03 (W8A8). La licencia MIT del modelo original permite uso comercial.
+La relevancia actual es poder evaluar si un modelo de ~4B parámetros es viable en un NPU de bajo consumo con SDK propietario y compatibilidad OpenAI, con cifras de precisión cuantizada suficientemente buenas para producción en tareas de chat y asistencia en cabina.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base: Phi-4-mini-instruct), formato de pesos GGUF para llama.cpp / NPX_Toolkit |
-| Parametros totales | 3.836.021.856 (~3,8 mil millones) |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
-| Longitud de contexto | No disponible en los metadatos del repositorio; los scripts de ejemplo del SDK usan `-c 4096` (4.096 tokens) |
-| Tipos de cuantizacion | FP16 (fichero publicado `fp16/Phi-4-mini-instruct-F16.gguf`) y W8A8 (sin fichero: NPX_Toolkit la genera al cargar con `NPX_W8A8=1`) |
-| Idiomas soportados | No disponible en los metadatos del repositorio (heredados del modelo base no documentados aquí) |
-| Licencia | MIT (la del modelo base microsoft/Phi-4-mini-instruct) |
-| Formato de pesos | GGUF (mmap, float16) |
+| Arquitectura | Transformer decoder-only (modelo base Microsoft Phi-4-mini-instruct) |
+| Parametros totales | 3.836.021.856 |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 4096 en las pruebas NPX_Toolkit publicadas; según la model card de Microsoft el modelo base soporta 128K (no confirmado en este repo) |
+| Tipos de cuantizacion | FP16 y W8A8 (Q8_0 con escala por fila, `ffn_down` en FP16) |
+| Idiomas soportados | no disponible |
+| Licencia | MIT |
+| Formato de pesos | GGUF (llama.cpp) |
+| Modelo base | microsoft/Phi-4-mini-instruct |
+| Tamano del repositorio | 12,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Phi-4-mini-instruct, un transformer denso de 3,8 mil millones de parámetros cuyo pipeline declarado es `text-generation` y con `endpoints_compatible` en los metadatos. Esta conversión de Renesas no introduce cambios de arquitectura: el GGUF se genera a partir de los pesos originales con `convert_hf_to_gguf.py` y el autor indica explícitamente que no se han efectuado otras alteraciones sobre el modelo. No se detalla en el repositorio el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; esos detalles corresponden a la model card de Microsoft, no a esta.
+El modelo es una conversión directa a GGUF de Microsoft Phi-4-mini-instruct: un transformer decoder-only de 3.836 millones de parámetros, con los pesos originales en FP16 sin modificar, convertidos mediante `convert_hf_to_gguf.py` de llama.cpp. Renesas distribuye además un fichero W8A8 generado con `llama-quantize --q8-0-row-scale --tensor-type ffn_down=f16`, que cuantiza los pesos a enteros de 8 bits con una escala por fila, manteniendo `ffn_down` en FP16 para preservar precisión.
 
-La capa técnica específica de este repositorio es la integración con la NPU: NPX_Toolkit añade un backend NPU a llama.cpp y expone las mismas herramientas (`llama-cli`, `llama-server` con API compatible con OpenAI, `llama-bench`). Soporta atención flash (`-fa on`), reserva de memoria configurable (`NPX_MEMORY_MB`, con 18432 MB en los ejemplos) y un modo de cuantización en carga (`NPX_W8A8=1`) que genera W8A8 a partir del FP16. Los resultados se midieron en una instancia NPX6 de 12 núcleos a 1066 MHz con batch 1.
+No se dispone en la información proporcionada de detalles sobre datos de entrenamiento del modelo base (composición del dataset, número de tokens, uso de RLHF/DPO). Lo relevante aquí es la adaptación al hardware: NPX_Toolkit añade a llama.cpp un backend de NPU para el NPX6 del R-Car X5H, con soporte de llama-cli, llama-server (API compatible con OpenAI), llama-bench y llama-perplexity.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado es `text-generation` y el modelo base es una variante `-instruct`, orientada a seguir instrucciones en formato de chat.
-- Integración con llama.cpp: admite `llama-cli`, `llama-server` (API compatible con OpenAI, marcado `endpoints_compatible`) y `llama-bench`.
-- Ejecución en NPU: backend NPX para la NPU NPX6 del R-Car X5H, con comprobación de dispositivos mediante `./start-llama-cli.sh --list-devices`.
-- Atención flash y contexto largo en placa: los ejemplos del SDK habilitan `-fa on` y `-c 4096`, y se han medido escenarios con 2048 tokens ya en caché.
-- Cuantización al cargar: modo W8A8 opcional solo para NPX_Toolkit, sin fichero adicional en el repositorio.
-- Tool calling y function calling: no documentado en la información disponible de este repositorio.
-- Modo de razonamiento explícito (etiquetas think), visión o audio: no documentado en la información disponible de este repositorio.
+- Generación de texto en modo conversacional (pipeline tag: text-generation, tag conversational).
+- Razonamiento, código y matemáticas heredadas del modelo base Phi-4-mini-instruct (no verificadas en este repositorio).
+- Inferencia en NPU NPX6 mediante NPX_Toolkit, con modo de cuantización dinámica al cargar (`NPX_W8A8=1`).
+- Compatible con endpoints (tag `endpoints_compatible`) y con el servidor de llama-server, que expone una API compatible con OpenAI.
+- Precisión numérica retardada: la versión W8A8 conserva el mismo token top en el 93,3% de los casos y una divergencia KL de 0,03 frente a CPU F32.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en vehículo (cabin-like): el modelo puede ejecutarse localmente en la NPU del R-Car X5H sirviendo una API compatible con OpenAI mediante `llama-server`, por lo que un head unit con xOS podría atender turnos de diálogo sin salida a la nube. Los 7,66–11,1 tok/s son suficientes para respuestas breves en un contexto de voz a texto.
-- Generación de texto en sistemas empotrados con NPU dedicada: con 3,8B de parámetros en FP16 y una instancia NPX6 de 12 núcleos, el modelo cabe en la memoria del SoC reservada con `NPX_MEMORY_MB=18432`, lo que permite prototipar funciones de texto (resúmenes, reescritura, extracción de campos) sin GPU.
-- Ingeniería de evaluación de precisión en hardware asimétrico: el repositorio publica la divergencia KL frente a CPU FP32 (0,00024 en FP16 y 0,03 en W8A8) y el porcentaje de mismo top token (99,7% y 93,3%), lo que permite validar si una cuantización concreta es aceptable antes de desplegarla en producción.
-- Reproducción de benchmarks en plataforma: los comandos de `llama-bench` publicados (pp512 y tg64, además del escenario con `-d 2048`) sirven como test de regresión al actualizar el SDK o el firmware de la NPU; con caché de 2048 tokens, las cifras caen a 332 tok/s de prefill y 5,19 tok/s de decodificación en FP16.
-- Integración en pipelines llama.cpp existentes: al ser un GGUF estándar derivado de los pesos originales, el fichero FP16 puede ser cargado por herramientas de llama.cpp convencionales además de NPX_Toolkit, lo que permite contrastar el comportamiento entre CPU y NPU.
-- Aplicaciones offline de baja concurrencia: con batch 1 y una única instancia de NPU, el modelo encaja en tareas de un solo usuario (redacción de borradores, clasificación de texto, resumen de documentos cortos) donde no se requiere throughput alto.
-- Servicio de demostración en dispositivo: la API compatible con OpenAI habilita conectar el modelo a clientes existentes, útil para demos en ferias o entornos aislados sin conectividad.
+- Asistente conversacional en cabina (HMI de vehículo): el modelo de ~4B puede ejecutar chat multi-turno local en la NPU sin depender de la nube, con prefill de 512 tokens a ~436-441 tok/s y decodificación de 7,66-11,1 tok/s, suficiente para respuestas cortas.
+- Generación de código en herramientas de desarrollo embebido: Phi-4-mini conserva capacidades de código y puede integrarse en un pipeline de edición asistida en un host con R-Car X5H.
+- Razonamiento ligero en borde con contexto de 4K tokens: tareas de resumen de documentos cortos, extracción estructurada o clasificación en el propio vehículo.
+- APIs internas con formato OpenAI: desplegando `llama-server` en la NPU del R-Car, se puede exponer un endpoint compatible con los clientes existentes (SDKs de OpenAI, LangChain) sin reescribir el frontend.
+- Búsqueda y respuesta aumentada (RAG) en el vehículo: con la ventana de 4K configurada y el prefill a 441 tok/s, es viable inyectar fragmentos cortos de manual del propietario o documentación para responder consultas.
+- Benchmarking y caracterización de hardware: libres vía `llama-bench` y `llama-perplexity` con las cargas de prueba documentadas (pp512, tg64, 2048 tokens en caché).
+- Prototipado de agentes multi-paso de bajo coste en automoción, usando el modo conversacional y la API OpenAI del servidor.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas por Renesas en una instancia NPX6 (12 núcleos, 1066 MHz), batch 1, con el FP16 GGUF de este repositorio. `llama-bench` pp512 (prefill) y tg64 (decode). La divergencia KL se calcula con `llama-perplexity --kl-divergence` frente a CPU F32 (6 x 256 tokens).
+Datos publicados por Renesas en un NPU NPX6 (12 núcleos, 1066 MHz), batch 1:
 
-| SDK y precision | Decode (tok/s) | Prefill 512 tokens (tok/s) | KL vs CPU F32 | Mismo top token |
-|---|---:|---:|---:|---:|
-| NPX_Toolkit 1.0-rc5, FP16 | 7,66 | 441 | 0,00024 | 99,7% |
-| NPX_Toolkit 1.0-rc5, W8A8 | 11,1 | 436 | 0,03 | 93,3% |
-| FP16 con 2048 tokens en caché | 5,19 | 332 | no disponible | no disponible |
-| W8A8 con 2048 tokens en caché | 6,56 | 330 | no disponible | no disponible |
+| SDK | Precision | Decode (tok/s) | Prefill 512 tokens (tok/s) | KL vs CPU F32 | Mismo token top |
+|---|---|---:|---:|---:|---:|
+| NPX_Toolkit 1.0-rc5 | FP16 | 7,66 | 441 | 0,00024 | 99,7% |
+| NPX_Toolkit 1.0-rc5 | W8A8 | 11,1 | 436 | 0,03 | 93,3% |
 
-No se han publicado resultados de benchmarks de calidad de tarea (MMLU, HumanEval, GSM8K) en la información disponible; las cifras anteriores miden rendimiento y fidelidad respecto a CPU FP32, no capacidades del modelo.
+Con 2048 tokens ya en la caché: FP16 prefill 332 tok/s y decode 5,19 tok/s; W8A8 prefill 330 tok/s y decode 6,56 tok/s. La métrica de precisión se midió con `llama-perplexity --kl-divergence` frente a CPU en F32 (6 x 256 tokens). No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- NPU de destino: una instancia NPX6 de la NPU del Renesas R-Car X5H (12 núcleos, 1066 MHz), con xOS v4.32 y el controlador de la NPU cargado; los ejemplos usan `NPX_MEMORY_MB=18432` (18,4 GB reservados).
-- VRAM/RAM estimada para el FP16: el fichero F16 completo ocupa en torno a los 7,7 GB que referencia el tamaño del repo; no hay cifras de consumo exacto publicadas para otras cuantizaciones.
-- GPU recomendadas: no disponible en la información del repositorio; el destino documentado es NPU, no GPU.
-- Consumer GPU: no disponible. El autor no publica cifras para RTX u otras GPU de consumo, aunque al ser un GGUF estándar de 3,8B en FP16 podría ejecutarse con llama.cpp en hardware compatible, extremo que no está verificado en este repositorio.
-- Opciones de despliegue: NPX_Toolkit 1.0-rc5 (`npx-llm-b001-1.0-rc5.tgz`, disponible en el portal seguro de Renesas con login myRenesas) sobre llama.cpp; se incluyen `llama-cli`, `llama-server` (API compatible con OpenAI) y `llama-bench`.
-- Latencia y throughput medidos: véase la tabla de benchmarks (7,66 tok/s decode FP16; 11,1 tok/s W8A8; 441 y 436 tok/s de prefill respectivamente; con 2048 tokens en caché, 5,19 y 6,56 tok/s).
-- Nota de acceso: el SDK no se distribuye en Hugging Face; requiere cuenta myRenesas y acceso al portal Gen5 R-Car X5x SW AI.
+- Hardware de referencia: SoC Renesas R-Car X5H con NPU NPX6 (12 núcleos a 1066 MHz) y xOS v4.32; NPX_MEMORY_MB=18432 recomendado en los comandos de ejemplo.
+- VRAM/DRAM estimada: no disponible explícitamente; el repositorio ocupa 12,5 GB (ambos ficheros GGUF) y el ejemplo de ejecución reserva 18.432 MB.
+- GPU recomendadas: no aplica para el NPU; para llama.cpp estándar en GPU, según el tamaño del modelo (~4B) cabe con holgura en RTX 3060/4060 12-16 GB, RTX 4090 y A100/H100 (no verificado por el autor).
+- Cabe en consumer GPU: sí (GPU de 8 GB en cuantización Q8_0 con margen reducido; en FP16 se recomienda al menos 12-16 GB de VRAM o memoria compartida).
+- Opciones de despliegue: NPX_Toolkit (llama-cli, llama-server con API OpenAI, llama-bench, llama-perplexity); llama.cpp estándar; vLLM/Ollama/TGI no están documentados para esta NPU.
+- Latencia y throughput estimados: los medidos en la tabla (7,66-11,1 tok/s decode; 330-441 tok/s prefill, dependiendo de la cuantización y de si hay tokens en caché).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento comparativo |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Renesas/Phi-4-mini-instruct-GGUF (este repo) | 3,836B | no disponible (ejemplos a 4096) | MIT | GGUF F16 público; SDK restringido a portal Renesas | 7,66 tok/s FP16 y 11,1 tok/s W8A8 en NPX6 de 12 núcleos |
-| microsoft/Phi-4-mini-instruct (modelo base) | 3,836B | no disponible en esta ficha | MIT | Pesos originales en Hugging Face | Sin mediciones en NPX6; es el origen de la conversión |
-| Otras cuantizaciones GGUF de Phi-4-mini | 3,836B | no disponible | MIT | Repositorios de terceros en GGUF | No disponible para NPX6; al ser conversiones del mismo modelo, la precisión de referencia es la misma |
+| Renesas/Phi-4-mini-instruct-GGUF (W8A8) | 3,84B | 4K configurados en pruebas (128K base según Microsoft) | 11,1 tok/s decode, 436 tok/s prefill en NPX6 | MIT | GGUF en HF |
+| microsoft/Phi-4-mini-instruct (original) | 3,84B | 128K | no disponible en esta ficha | MIT | FP16 safetensors en HF |
+| Llama 3.2 3B Instruct | 3,21B | 128K (según ficha del fabricante) | no disponible en esta ficha | Licencia Llama | safetensors/GGUF |
+| Qwen2.5-3B-Instruct | 3,09B | 32K (según ficha del fabricante) | no disponible en esta ficha | Apache 2.0 | safetensors/GGUF |
+
+La comparativa se limita a datos de parámetros, contexto y licencia; no hay benchmarks cruzados publicados en la información disponible que permitan una comparación de rendimiento tasada.
 
 ## Limitaciones y advertencias
 
-- Este repositorio no añade información sobre sesgos, idiomas ni límites de contexto del modelo base; para decisiones de producción hay que consultar la model card de microsoft/Phi-4-mini-instruct.
-- Riesgo de alucinación: inherente al modelo base; no se publican evaluaciones de fidelidad factual en este repositorio.
-- Throughput bajo: 7,66 tok/s en FP16 y 11,1 tok/s en W8A8 con batch 1 implican respuestas de varios segundos; con 2048 tokens en caché la decodificación cae a 5,19 y 6,56 tok/s. No es apto para escenarios de alta concurrencia en esta plataforma.
-- Pérdida de precisión con W8A8: KL de 0,03 y 93,3% de mismo top token frente a 0,00024 y 99,7% en FP16; hay que validar por caso si la aceleración (de 7,66 a 11,1 tok/s) compensa la degradación.
-- Licencia: MIT (permite uso comercial), pero la del modelo base prevalece; el SDK NPX_Toolkit se obtiene bajo registro en el portal de Renesas. No hay indicación en el repositorio sobre términos de redistribución del SDK.
-- Dependencia de plataforma: la ejecución optimizada requiere el controlador de NPU y xOS v4.32 en R-Car X5H; los números publicados solo son válidos para NPX_Toolkit 1.0-rc5 en esa configuración.
-- Fichero F16 único: no se ofrecen cuantizaciones alternativas precompiladas (Q4, Q8) en el repositorio; la W8A8 se genera al cargar y solo existe en NPX_Toolkit.
-- Verificación obligatoria de integridad: el autor recomienda descargar en una revisión concreta (`3a6ba12bc9009cbadd7ab30bc5bcea566d8adc68`) y comprobar el SHA-256 `8c61a6508269df3163fbc7baf2771567f42abfd0727cb113aeefaab5e52b03d2` del GGUF y `f098788c5e6cfa8076497356e06d0c4ed2c8cf7bcec59f427416ca1a096d7d3c` del SDK.
-- Historial de uso mínimo: 158 descargas y 0 likes en el momento de redactar la ficha, con actualización el 2026-12-25, lo que refleja una adopción muy limitada y escasa validación comunitaria.
+- Es un modelo de ~3,8B; la calidad de razonamiento y de código es inferior a la de modelos de 7B+ y puede alucinar en tareas abiertas.
+- La versión W8A8 pierde precisión: KL 0,03 y 93,3% de coincidencia en el token top frente a FP16; para tareas sensibles se recomienda FP16.
+- El contexto usado en las pruebas es 4096 tokens; aunque el modelo base admite más, no hay medición de rendimiento más allá de 2048 tokens en caché.
+- La NPU del R-Car X5H y el SDK NPX_Toolkit son propietarios: la descarga requiere cuenta myRenesas y el fichero `npx-llm-b001-1.0-rc5.tgz` se distribuye fuera de Hugging Face.
+- La licencia MIT aplica al modelo upstream; hay que revisar `LICENSE` y `NOTICE.md` del repositorio para condiciones de redistribución.
+- Idiomas soportados no disponibles; no asumir buen rendimiento en castellano sin evaluarlo.
+- No hay benchmarks de calidad (MMLU, HumanEval, GSM8K) publicados en la información disponible; el repositorio se centra en métricas de rendimiento hardware y divergencia numérica.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Renesas/Phi-4-mini-instruct-GGUF
-- Modelo base (Microsoft): https://huggingface.co/microsoft/Phi-4-mini-instruct
+- Repositorio Hugging Face: https://huggingface.co/Renesas/Phi-4-mini-instruct-GGUF
+- Modelo base: https://huggingface.co/microsoft/Phi-4-mini-instruct
+- NPX_Toolkit (Space): https://huggingface.co/spaces/Renesas/NPX_Toolkit
+- Renesas AI Dashboard: https://huggingface.co/spaces/Renesas/AI-Dashboard
+- Guía de inicio de NPX_Toolkit: https://renesas-npx-toolkit.static.hf.space/getting-started.html
+- Portal seguro Renesas (descarga del SDK, requiere myRenesas): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
 - Licencia MIT: https://opensource.org/license/mit
-- Renesas AI Dashboard (comparativa de modelos): https://huggingface.co/spaces/Renesas/AI-Dashboard
-- Portal seguro Gen5 R-Car X5x SW AI (descarga del SDK NPX_Toolkit, requiere login myRenesas): https://www.renesas.com/en/myrenesas/secure-portals/gen5-r-car-x5x-sw-ai
-- Fichero FP16 GGUF: https://huggingface.co/Renesas/Phi-4-mini-instruct-GGUF/blob/main/fp16/Phi-4-mini-instruct-F16.gguf

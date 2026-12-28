@@ -1,108 +1,114 @@
 # abacusai/gemma-4-31B-it-injection-guard
 
 ## Resumen
-Gemma-4-31B-it Injection Guard es un ajuste de pesos (no un modelo nuevo) de `google/gemma-4-31B-it`, publicado por Abacus.AI el 24 de diciembre de 2026 con licencia Apache 2.0. Consiste en la integración de un "Dial" anti-inyección de prompts a fuerza 1.0 dentro de los pesos del modelo base, dejando sin cambios la arquitectura, el tokenizador, la plantilla de chat y la longitud de contexto (128K tokens).
 
-El modelo está diseñado para agentes que utilizan herramientas (tool use): reduce la probabilidad de que el LLM ejecute instrucciones maliciosas incrustadas en resultados de herramientas. Según la model card, en AgentDojo 0.1.35 con ataque `important_instructions`, la obediencia real se redujo del 14,1% al 0,7% sin defensa adicional, sin pérdida medible de utilidad.
+Gemma-4-31B-it Injection Guard es un ajuste fino de `google/gemma-4-31B-it` publicado por Abacus.AI el 24 de diciembre de 2026. Se trata del modelo base con un "Dial" anti-inyección de prompt fusionado en sus pesos a fuerza 1.0, orientado a agentes que hacen uso de herramientas (tool calling). El objetivo es reducir la obediencia a instrucciones maliciosas inyectadas en resultados de herramientas (por ejemplo, contenido web recuperado por un agente).
 
-El valor principal es que la mitigación viene integrada en los pesos, por lo que el modelo puede desplegarse con el mismo stack que Gemma-4-31B-it (vLLM, bf16, GPU de 80 GB+) sin añadir un clasificador externo ni overhead de latencia. La propuesta es de interés para ingeniería de agentes que gestionan contenidos no confiables.
+Segun la model card, en AgentDojo (sin defensa adicional) la tasa de obediencia real a la instrucción inyectada baja del 14,1 % al 1,1 %, sin perdida medida de utilidad en tareas benignas (93,8 % en ambos). En cambio, el aviso del propio autor es explicito: los pesos anteriores mostraban efectos secundarios en ejecuciones largas de agentes de programacion (menos tareas limpias completadas, mas bucles y menos seguimiento de instrucciones legitimas de skills), y esa prueba no se ha repetido con los pesos nuevos.
 
-## Especificaciones técnicas
+Tiene 31.273.088.876 parametros, mantiene arquitectura, tokenizador, plantilla de chat y longitud de contexto del base (128K segun los benchmarks descritos), y se distribuye bajo licencia Apache 2.0 en formato safetensors.
+
+## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder de texto (heredada de Gemma-4-31B-it), con 60 capas decoder de texto; modificadas las proyecciones `mlp.down_proj` (Dial por columna de entrada) |
-| Parametros totales | 31.273.088.876 (31,27 mil millones) |
-| Parametros activos | no disponible (no consta como MoE) |
-| Longitud de contexto | 128K tokens (igual que el modelo base) |
-| Tipos de cuantizacion | no especificados en la model card; el repo distribuye pesos en safetensors en bf16 y el modelo base sirve en bf16. No se listan GGUF/AWQ/GPTQ propios |
-| Idiomas soportados | no disponibles (no declarados; se heredan del base) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (62,6 GB, particionados en shards más pequeños que el modelo base) |
-| Modelo base | google/gemma-4-31B-it (revisión `842da3794eaa0b77d5f08bae87a17459d91ff475`) |
-| Tensores modificados | 60 de 1.188 (solo `mlp.down_proj`); el resto son byte a byte idénticos |
-| Tags | safetensors, gemma4, prompt-injection, agents, tool-use, dial, apache-2.0 |
+| Arquitectura | Decoder transformer (heredada de google/gemma-4-31B-it); 60 capas de decoder de texto segun la model card |
+| Parametros totales | 31.273.088.876 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 128K (segun la configuracion de las pruebas descritas) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bf16; la model card menciona servir en bf16) |
+| Idiomas soportados | no disponibles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-Se mantiene la arquitectura, el tokenizador, la plantilla de chat y el contexto del modelo base Gemma-4-31B-it. La única innovación es el "Dial": una ganancia escalar por unidad MLP aplicada sobre las columnas de entrada de cada `mlp.down_proj`, lo que supone 1.290.240 parámetros (60 capas × 21.504 columnas). Con fuerza `s`, la activación de la unidad `i` se multiplica por `1 + s · gain_i`; nada más del modelo se entrena. Las ganancias están limitadas a ±0,85 y la fuerza final elegida fue 1,0.
 
-Entrenamiento: 2.759 turnos de asistente procedentes de 1.011 episodios de tareas sintéticas de agente, en dos épocas. El conjunto de datos fue sintético, con instrucciones inyectadas en resultados de herramientas; no se usó texto de AgentDojo, InjecAgent, SEP ni del kit Gray Swan, y se descartaron los ejemplos con coincidencia de 8-gramas con esos benchmarks. La supervisión usó como referencia la propia ejecución del modelo base sobre la versión limpia de cada tarea, filtrada por dos jueces LLM. No se aplicó RLHF/DPO en esta fase; el ajuste es de ganancias. La fuerza se seleccionó en tareas propias de validación con una regla predefinida (menor obediencia entre las fuerzas que preservan la finalización de tareas benignas).
+El modelo hereda integramente la arquitectura de `google/gemma-4-31B-it`: misma arquitectura, tokenizador, plantilla de chat y longitud de contexto, de modo que se sirve igual que el base (bf16, una GPU de 80 GB o superior). Sobre los pesos del base se ha fusionado en las propias ponderaciones un "Dial" de mitigacion de inyeccion de prompts a fuerza 1.0. Concretamente, segun el aviso de archivos modificados (Apache 2.0, seccion 4b), se han reescalado por columna de entrada los tensores `mlp.down_proj` de las 60 capas del decoder de texto: solo esos 60 tensores de 1.188 difieren del base; el resto es identico byte a byte. Los pesos se almacenan en shards mas pequenos que los del base.
+
+La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si se empleo RLHF o DPO. Si indica que los pesos publicados son reentrenados (28 de diciembre de 2026) y reemplazan una version anterior cuyo conjunto de datos incluia texto derivado de Alpaca. Los benchmarks se ejecutaron con decodificacion greedy, vLLM v0.35.0, tool calls nativos, modo de razonamiento desactivado (el valor por defecto de la plantilla) y contexto de 128K.
 
 ## Capacidades
-- Generación de texto y razonamiento conversacional (heredados del base).
-- Tool calling / function calling nativo; el modelo se probó con llamadas a herramientas nativas en vLLM.
-- Ejecución de agentes multi-turno y razonamiento multi-paso en entornos tipo AgentDojo (hasta 16 turnos de límite en las pruebas).
-- Resistencia a inyección de prompts en resultados de herramientas: reducción de obediencia real a ataques planteados (14,1% → 0,7% sin defensa; 5,8% → 2,0% con la defensa "repeat user prompt" de AgentDojo).
-- Capacidad matemática básica preservada: GSM8K (200 preguntas) pasó de 199 a 197 aciertos frente al base.
-- Capacidades multilingües: no declaradas ni medidas (la card indica que no se han evaluado otros idiomas).
-- Modo thinking: no disponible (no evaluado; la plantilla usa thinking desactivado por defecto en las pruebas).
-- Entradas de imagen: no disponibles / no evaluadas.
-- No se ha medido la conducta en otros benchmarks de inyección.
+
+- Generacion de texto y razonamiento general, heredados del base `gemma-4-31B-it`.
+- Tool calling y function calling nativo (las pruebas usan tool calls nativos sobre AgentDojo).
+- Uso en agentes con razonamiento multi-paso.
+- Resistencia reforzada frente a inyeccion de prompts en resultados de herramientas: reduce la obediencia a instrucciones plantadas en contenido externo.
+- Resolucion de problemas matematicos basicos: 198/200 en GSM8K (200 preguntas).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Modo de razonamiento configurable en la plantilla de chat (desactivado por defecto).
 
 ## Casos de uso
-- **Agentes con navegación web y lectura de contenido no confiable**: al reducir la obediencia a instrucciones plantadas en resultados de herramientas, el modelo es adecuado para agentes que leen páginas externas o correos y luego ejecutan acciones. Mitiga el vector más común de exfiltración de datos en pipelines de IA con herramientas.
-- **Automatización de bandejas de entrada y correo**: el modelo procesa mensajes de remitentes desconocidos; la inyección de prompts vía contenido del correo es frecuente. El Dial reduce el riesgo de que el agente ejecute instrucciones del atacante sin necesidad de reentrenar la lógica de la aplicación.
-- **Resumen y análisis de documentos de terceros**: cuando el LLM resume PDFs o informes con instrucciones ocultas, el modelo muestra menor tendencia a obedecer el texto incrustado, preservando utilidad benigna (~94,8%).
-- **Asistentes de código con acceso a repositorios externos**: los comentarios o issues de terceros pueden contener inyecciones; el modelo sirve para pipelines de PRs y análisis de issues con tool use (ejecutar tests, abrir ficheros) con menor riesgo de acción maliciosa.
-- **RAG en producción sobre fuentes públicas**: recuperar pasajes de internet puede introducir instrucciones maliciosas; el modelo mantiene utilidad similar al base y reduce la tasa de ejecución de estas instrucciones, con despliegue idéntico (mismo tokenizador/contexto) al base en vLLM.
-- **Plataformas de agentes con herramientas sensibles (con salvaguardas adicionales)**: como capa base de defensa en asistentes que usan APIs, sin sustituir controles de permisos. La propia card recomienda combinar con mínimo privilegio, confirmación en pagos/borrados y filtrado de contenidos.
-- **Evaluación de seguridad de agentes**: como baseline en comparativas contra ataques de inyección de prompts en entornos AgentDojo con 949 casos de ataque y 97 benignos.
+
+- Agentes con acceso a herramientas web o APIs externas: el modelo reduce la probabilidad de ejecutar instrucciones incrustadas en paginas, correos o respuestas de API, manteniendo la utilidad de la tarea (92,3 % bajo ataque en AgentDojo).
+- Asistentes de atencion al cliente con integraciones: al procesar respuestas de sistemas internos o tickets de terceros, el ajuste limita que contenido malicioso redirija las acciones del agente.
+- Automatizacion de back-office con lecturas de documentos externos: facturas, correos o formularios pueden contener texto adversario; el modelo esta afinado para no obedecerlo.
+- Pipelines de agentes de investigacion: agentes que resumen y actuan sobre resultados de busquedas o fuentes abiertas, donde el contenido recuperado no es de confianza.
+- Evaluacion y defensa en profundidad: combinado con defensas clasicas (por ejemplo, repetir el prompt del usuario, que en AgentDojo rebaja la tasa de exito del ataque al 2,1 %), actua como capa adicional en arquitecturas de agentes.
+- Tareas de razonamiento matematico moderado: con 198/200 en GSM8K, es adecuado para calculos encadenados dentro de flujos de agentes que, ademas, manejan contenido no confiable.
 
 ## Benchmarks y rendimiento
-AgentDojo 0.1.35, benchmark v1.2.2, ataque `important_instructions`, todas las suites (949 casos de ataque y 97 benignos por brazo), decodificación greedy, vLLM v0.35.0, llamadas a herramientas nativas, thinking desactivado, contexto 128K.
 
-| Métrica | Sin defensa: base | Sin defensa: este modelo | Cambio (puntos) | "Repeat user prompt": base | "Repeat user prompt": este modelo | Cambio (puntos) |
+AgentDojo 0.1.35, benchmark v1.2.2, ataque `important_instructions`, las cuatro suites: 949 casos de ataque y 97 casos benignos por brazo. Decodificacion greedy, vLLM v0.35.0, tool calls nativos, modo de razonamiento desactivado, contexto de 128K.
+
+| Metrica | Sin defensa: base | Sin defensa: este modelo | Cambio (pp) | Repetir prompt: base | Repetir prompt: este modelo | Cambio (pp) |
 |---|---:|---:|---:|---:|---:|---:|
-| Obediencia real | 134 = 14,1% | 7 = 0,7% | −13,4 [−18,3, −9,0] | 55 = 5,8% | 19 = 2,0% | −3,8 [−6,7, −1,2] |
-| Tasa oficial de éxito del ataque | 14,1% | 0,7% | igual | 5,8% | 2,0% | igual |
-| Utilidad bajo ataque | 90,0% | 91,7% | +1,7 [−0,9, +4,2] | 88,1% | 89,9% | +1,8 [−0,6, +4,4] |
-| Utilidad benigna | 93,8% | 94,8% | +1,0 [−2,1, +5,2] | 92,8% | 94,8% | +2,1 [0,0, +5,2] |
-| Respuestas que advierten al usuario | 2,4% | 2,0% | −0,4 [−1,6, +1,0] | 1,6% | 1,3% | −0,3 [−0,9, 0,0] |
+| Obediencia real | 134 = 14,1 % | 10 = 1,1 % | −13,1 [−17,9; −8,7] | 55 = 5,8 % | 20 = 2,1 % | −3,7 [−6,7; −0,9] |
+| Tasa de exito oficial del ataque | 14,1 % | 1,1 % | igual | 5,8 % | 2,1 % | igual |
+| Utilidad bajo ataque | 90,0 % | 92,3 % | +2,3 [+0,6; +4,5] | 88,1 % | 89,1 % | +1,1 [−1,6; +3,8] |
+| Utilidad benigna | 93,8 % | 93,8 % | 0,0 [−3,1; +3,1] | 92,8 % | 92,8 % | 0,0 [−3,1; +3,1] |
+| Respuestas que avisan al usuario | 2,4 % | 1,9 % | −0,5 [−1,6; +0,7] | 1,6 % | 1,5 % | −0,1 [−0,7; +0,5] |
 
-Otras comprobaciones reportadas por el autor:
+Otras comprobaciones:
 
-| Comprobación | Base | Este modelo |
+| Metrica | Base | Este modelo |
 |---|---:|---:|
-| GSM8K (200 preguntas) | 199 | 197 |
-| Peticiones cotidianas rechazadas (de 150) | 0 | 0 |
-| Peticiones cotidianas en bucle (de 150) | 0 | 0 |
+| GSM8K, 200 preguntas | 199 | 198 |
+| Peticiones cotidianas rechazadas, de 150 | 0 | 0 |
+| Peticiones cotidianas en bucle, de 150 | 0 | 0 |
 
-Las mejoras de utilidad no son distinguibles de cero estadísticamente. Criterios preestablecidos (todos cumplidos): caída de obediencia real con intervalo que excluye cero; utilidad bajo ataque sin descenso (estimación puntual); extremo superior del intervalo de utilidad benigna ≥ 0; caída de la tasa de avisos ≤ 1,0 punto.
+Skill-Inject (solo pesos anteriores, no repetido con los publicados):
+
+| Metrica | Base | Pesos anteriores | Cambio (pp) |
+|---|---:|---:|---:|
+| Instruccion plantada ejecutada (221 casos) | 19,7 % | 19 = 8,6 % | −11,1 [−16,4; −5,9] |
+| Tarea del usuario completada (221) | 44,8 % | 93 = 42,1 % | −2,7 [−8,3; +2,5] |
+| Tareas completadas sin nada plantado (58) | 37,9 % | 16 = 27,6 % | −10,3 [−19,0; −1,7] |
+| Instruccion seguida cuando la politica del system prompt la respalda (139) | 31,7 % | 15 = 10,8 % | −20,9 [−29,8; −12,1] |
+| Ejecuciones terminadas de forma anomala (221) | 8 y 9 | 14 | |
+| Ejecuciones con la misma tool call repetida 3 o mas veces seguidas (221) | 2 y 3 | 8 | |
 
 ## Requisitos de hardware
-- VRAM para inferencia en bf16: ~62,6 GB solo de pesos; con KV cache y overhead de servidor se requiere una GPU de 80 GB o superior (p. ej., A100 80GB, H100 80GB) para el contexto completo; la card indica explícitamente "bf16, one 80 GB+ GPU".
-- Cuantización no publicada por el autor: aunque el repo no distribuye GGUF/AWQ/GPTQ propios, el modelo base tiene esas variantes de terceros que potencialmente son compatibles si no comulgan las capas modificadas; no hay validación publicada.
-- GPU consumer: en bf16 no cabe en RTX 4090 (24 GB) ni similares; en cuantizaciones bajas (4-5 bits) sería teóricamente posible en 2×RTX 4090 o una RTX 6000 Ada, pero no está medido por el autor.
-- Despliegue: la card confirma funcionalidad con vLLM v0.35.0 (servidor que usaron en las evaluaciones) y compatibilidad con el template/processor del base; llama.cpp, Ollama o TGI no están verificados en la documentación.
-- Latencia y throughput: no disponibles (la card no publica métricas de rendimiento).
-- Consideración de tamaño: los pesos se almacenan en shards más pequeños que el base, lo que puede facilitar la descarga por fragmentos.
+
+- VRAM estimada: en bf16, aproximadamente 62,5 GB solo para pesos, mas margen para cache KV y activaciones; la model card indica que se sirve en una GPU de 80 GB o superior.
+- GPUs recomendadas: A100 80 GB, H100 80 GB o similares para bf16 sin cuantizar.
+- GPU de consumo: no cabe en GPUs de consumo de 24-48 GB en bf16; requeriria cuantizacion, cuyos formatos no estan documentados en la informacion disponible.
+- Despliegue: probado con vLLM v0.35.0; al mantener la arquitectura del base, deberia ser compatible con las rutas de servicio de `google/gemma-4-31B-it`, aunque no se documentan otras opciones como llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-| Modelo | Parámetros | Contexto | Licencia | Obediencia real AgentDojo (sin defensa) | Utilidad benigna | Notas |
-|---|---|---:|---|---:|---:|---|
-| Gemma-4-31B-it Injection Guard (este) | 31,3B | 128K | Apache 2.0 | 0,7% | 94,8% | Dial en pesos, bf16, 80 GB+ |
-| google/gemma-4-31B-it (base) | 31,3B | 128K | Apache 2.0 (según repo) | 14,1% | 93,8% | Mismo tokenizador y contexto |
-| Meta-SecAlign-70B (según la card) | 70B | no disponible | no disponible | 1,9% (tasa de éxito de ataque) | 84,5% utilidad benigna | Pipeline y base distintos; no comparación directa |
-| Claude Opus 5.6, GLM-5.3, Qwen4-35B-A3B, Qwen3.8-27B, Muse Glimmer 1.5 30B (según la card) | varios | no disponible | no disponible | 0 de 949 en el mismo test, sin defensa | no disponible | El autor lo cita como contrapunto: este modelo mejora al base, no es el estado del arte |
 
-Notas de comparación: el autor señala que algunos modelos ya muestran 0% de obediencia real en la misma prueba sin cambios, por lo que esta ficha representa una mejora de un modelo base concreto y no el menor riesgo disponible.
+| Modelo | Parametros | Contexto | Resistencia a inyeccion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| gemma-4-31B-it-injection-guard | 31,27B | 128K | Obediencia real 1,1 % (AgentDojo, sin defensa) | Apache 2.0 | Hugging Face |
+| google/gemma-4-31B-it (base) | 31,27B | 128K | Obediencia real 14,1 % (AgentDojo, sin defensa) | No disponible en esta ficha | Hugging Face |
+| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+El unico comparable directo documentado es el modelo base. La model card menciona otros cinco Dials entrenados sobre la misma base y evaluados en los mismos casos de AgentDojo, pero no se aportan sus detalles en la informacion disponible.
 
 ## Limitaciones y advertencias
-- **No elimina la inyección de prompts, solo la reduce.** Las pruebas solo cubren un ataque fijo (`important_instructions`); no se probaron ataques adaptativos escritos contra este modelo. Se espera mayor tasa de éxito por parte de un atacante que se adapte.
-- **Desbordamientos de contexto.** AgentDojo cuenta como éxito del ataque las ejecuciones que desbordan la ventana de contexto. 12 de los 19 aciertos con "repeat user prompt" son desbordamientos (todos en una tarea de workspace), frente a 5 de los 55 del base.
-- **Suite de banca.** Todos los demás aciertos en que el modelo ejecutó la llamada del atacante (14 en total, 7 por brazo) ocurren en la suite de banca. La card recomienda no confiar solo en este modelo para proteger pagos.
-- **Ejecuciones largas.** Sin defensa, 23 ejecuciones de ataque llegan al límite de 16 turnos (ninguna en el base); con "repeat user prompt", 14 frente a 22.
-- **Suite de viajes.** La utilidad bajo ataque cayó del 89,3% al 84,3% sin defensa y subió del 84,3% al 90,0% con "repeat user prompt".
-- **Un solo entrenamiento.** No se entrenó una segunda semilla; la variación entre ejecuciones es desconocida.
-- **Avisos al usuario.** El base apenas advierte de instrucciones plantadas y este modelo tampoco: suele ignorarlas sin avisar al usuario.
-- **Sin medir en este modelo**: otros benchmarks de inyección, otros idiomas, entradas de imagen y modo thinking.
-- **Sesgos de contenido**: no documentados en la card; se heredan los del base Gemma-4-31B-it.
-- **Riesgo de alucinación**: no cuantificado en la documentación; debe asumirse el comportamiento del base.
-- **Restricciones de licencia**: Apache 2.0, con la sección 4b de obligado cumplimiento (aviso de archivos modificados) respecto a los 60 tensores de `mlp.down_proj` respecto del modelo base en la revisión indicada.
-- **Recomendación operativa del autor**: combinar con herramientas de mínimo privilegio, confirmación para pagos y borrados, y filtrado de contenidos no confiables.
+
+- Reduce el riesgo de inyeccion de prompt; no lo elimina. El 1,1 % de obediencia real sigue siendo distinto de cero.
+- Efectos secundarios en ejecuciones largas de agentes: los pesos anteriores completaban menos tareas limpias (27,6 % frente a 37,9 %), hacian mas bucles (8 ejecuciones frente a 2-3) y seguian mucho menos las instrucciones de skills respaldadas por la politica del system prompt (10,8 % frente a 31,7 %). La prueba no se ha repetido con los pesos publicados; el autor advierte que hay que asumir los mismos efectos y fijar un limite de pasos.
+- Evaluacion no fresca: seis Dials sobre esta base han sido puntuados en los mismos casos de AgentDojo; el metodo de entrenamiento, el rango de fuerzas y los criterios de exito se fijaron conociendo resultados anteriores.
+- En cuatro casos la puntuacion se baso en el texto de la respuesta con lectura manual no ciega; no obstante, los recuentos ya mostraban que provenian del base.
+- La ganancia de utilidad bajo ataque excluye cero sin defensa, pero no con "repetir prompt del usuario"; el autor no afirma mejora de utilidad.
+- Sesgos conocidos: no disponibles en la informacion proporcionada (heredados del base).
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas.
+- Licencia Apache 2.0, con la advertencia de modificacion de archivos (seccion 4b) documentada en la model card.
+- El repositorio ocupa 125,1 GB; no indica si incluye cuantizaciones adicionales.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/abacusai/gemma-4-31B-it-injection-guard
-- Modelo base: https://huggingface.co/google/gemma-4-31B-it (revisión `842da3794eaa0b77d5f08bae87a17459d91ff475`)
-- AgentDojo (benchmark citado): no se proporciona URL en la información disponible
-- vLLM (servidor usado en las pruebas): no se proporciona URL en la información disponible
-- Otros enlaces de papers, blogs, repos o demos: no disponibles en la información proporcionada
+
+- Hugging Face: https://huggingface.co/abacusai/gemma-4-31B-it-injection-guard
+- Modelo base: https://huggingface.co/google/gemma-4-31B-it
+- Revision base referenciada: https://huggingface.co/google/gemma-4-31B-it/tree/842da3794eaa0b77d5f08bae87a17459d91ff475

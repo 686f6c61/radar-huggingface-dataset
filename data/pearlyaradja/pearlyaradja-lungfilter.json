@@ -5,7 +5,7 @@
   "author": "Pearlyaradja",
   "url": "https://huggingface.co/Pearlyaradja/Pearlyaradja-LungFilter",
   "created_at": "2026-12-25T12:41:27.000Z",
-  "updated_at": "2026-12-26T07:45:07.000Z",
+  "updated_at": "2026-12-28T04:03:39.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Pearlyaradja/HistoPearl-Filter",
+  "renamed_at": "2026-12-28T05:10:50.998Z",
   "benchmarks": [],
   "sources": []
 }

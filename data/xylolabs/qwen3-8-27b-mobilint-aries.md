@@ -2,104 +2,108 @@
 
 ## Resumen
 
-Qwen3.8-27B-Mobilint-ARIES es una version cuantizada y empaquetada del modelo Qwen/Qwen3.8-27B, publicada por Xylolabs para ejecutarse en la NPU Mobilint ARIES (MLA100). El artefacto emplea el formato propietario `.mxqpack` con pesos de 4 y 6 bits y activaciones de 16 bits, y contiene unicamente la parte de texto del modelo base: no procesa imagenes ni otras modalidades. El repo pesa 18,6 GB y esta etiquetado como text-generation.
+Qwen3.8-27B-Mobilint-ARIES es una cuantizacion en formato `.mxqpack` del modelo Qwen/Qwen3.8-27B, empaquetada por Xylolabs Inc. (Jiyong Youn, hletrd) para aceleradores NPU Mobilint ARIES (MLA100). El paquete contiene unicamente la parte de texto del modelo base, con pesos en 4 y 6 bits y activaciones en 16 bits, y se ejecuta mediante el stack de runtime y driver abiertos de Xylolabs (`aries-rt`, `aries-open-driver`).
 
-El modelo base es de tipo transformer con mecanismo de atencion lineal (la etiqueta `gdn` del repo apunta a Gated DeltaNet), disenado para generacion de texto con ventana de contexto larga. Esta build no es una ejecucion generica de GPU: esta pensada especificamente para el hardware NPU de Mobilint, con un runtime propio (`aries-rt`) y un driver abierto (`aries-open-driver`), y declara unas cifras de rendimiento concretas en la model card.
+El modelo base pertenece a la familia Qwen3.8, con 27.000 millones de parametros y un componente GDN (Gated Delta Network) segun las etiquetas de la model card. La relevancia de este paquete reside en que ofrece una via de despliegue en hardware NPU de bajo consumo (24,8 W en decodificacion, 3,60 tok/s) en lugar de GPU, lo que permite ejecutar un modelo de 27.000 millones de parametros en un entorno eficiente energeticamente.
 
-El interes practico es acotado y muy especifico: el modelo solo tiene sentido si se dispone de una NPU MLA100 o de un entorno compatible con `aries-rt` >= 0.4.1. En esas condiciones ofrece 3,60 tokens/s en decodificacion, 3,12 s hasta el primer token y un consumo de 24,8 W. Es un proyecto comunitario independiente, sin afiliacion con Mobilint, Inc., y se distribuye bajo licencia Apache 2.0.
+El repositorio ocupa 18,6 GB y se distribuye bajo licencia Apache 2.0. Es un proyecto comunitario independiente, no afiliado ni respaldado por Mobilint, Inc. La model card no documenta idiomas soportados ni resultados de benchmarks estandar, solo metricas de fidelidad (KL frente al FP32) y de velocidad del paquete cuantizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con atencion lineal (etiqueta `gdn` en el repo; no se detalla mas) |
-| Parametros totales | 27B (segun el identificador del modelo base Qwen3.8-27B; no se publica desglose) |
-| Parametros activos | No aplica / no disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (el repo no la declara) |
-| Tipos de cuantizacion | Pesos de 4 y 6 bits, activaciones de 16 bits (`w4w6a16o16`) en `.mxqpack` |
+| Arquitectura | Transformer derivada de Qwen3.8, con componente GDN (Gated Delta Network) segun etiquetas del repositorio |
+| Parametros totales | 27.000 millones (modelo base Qwen3.8-27B; parametros activos no disponibles, se desconoce si es MoE) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos en 4 y 6 bits, activaciones en 16 bits (`w4w6a16o16`), empaquetado en `.mxqpack` |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.mxqpack` (formato propietario para NPU Mobilint ARIES, MLA100); no se distribuyen safetensors ni GGUF |
+| Formato de pesos | `.mxqpack` (formato propietario de Xylolabs para NPU Mobilint ARIES); no incluye safetensors ni GGUF |
+
+Datos adicionales del paquete: tamano del repo 18,6 GB; fichero principal `qwen38_27b_w4w6a16o16_global8.mxqpack` de 18,61 GB; memoria DRAM de la NPU requerida 14,81 GiB.
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura del modelo base ni su entrenamiento: solo indica que es una build cuantizada de Qwen/Qwen3.8-27B (revision `37561816e6`) para la NPU Mobilint ARIES (MLA100). La etiqueta `gdn` del repositorio sugiere un mecanismo de atencion lineal de tipo Gated DeltaNet, coherente con la familia Qwen3, pero el autor no proporciona especificaciones detalladas. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+El modelo base es Qwen/Qwen3.8-27B, una variante de la serie Qwen3.8 con 27.000 millones de parametros. Las etiquetas del repositorio indican la presencia de un componente GDN (Gated Delta Network), una arquitectura de atencion lineal o recurrent coincide con las tendencias hibrindas recientes de la familia Qwen. No se proporciona informacion sobre el numero de capas, dimensiones de atencion, numero de cabezas ni detalles del bloque recurrentes. La model card no detalla el procedimiento de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO, fases de preentrenamiento o postentrenamiento).
 
-Lo unico propio de esta build es el proceso de cuantizacion y empaquetado: pesos en 4 y 6 bits con activaciones de 16 bits, empaquetados en `.mxqpack`, con un grupo global de cuantizacion (el nombre del fichero indica `global8`). La model card reporta la fidelidad frente al original FP32: una divergencia KL de 0,0209 en WikiText-2 y 0,0385 en conversacion, medidas sobre 256 tokens (menor es mejor). El repo conserva ademas los ficheros `BENCHMARKS.md`, `accuracy-by-size.csv` y `MANIFEST`.
+La aportacion de esta ficha es la cuantizacion realizada por Xylolabs: un empaquetado en `.mxqpack` con precision mixta de pesos (4 y 6 bits segun el grupo) y activaciones en 16 bits, orientado a la NPU MLA100. La model card reporta fidelidad frente al original en FP32 mediante KL-divergence en 256 tokens sobre WikiText-2 y un split de chat. No se documenta tecnica de entrenamiento posterior a la cuantizacion ni decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva para aplicaciones conversacionales y de instrucciones.
-- Formato de chat tipo Qwen, con etiquetas de rol `<|im_start|>` y `<|im_end|>` y etiquetas think para el bloque de razonamiento.
-- Razonamiento en modo thinking: la plantilla de prompt ejemplificada incluye un bloque de pensamiento antes de la respuesta.
-- Cuantizacion optimizada para NPU: inferencia de baja potencia (24,8 W en decodificacion) en el acelerador MLA100.
-- No incluye vision: la model card indica expresamente que solo contiene la parte de texto y que no procesa imagenes.
-- No se documentan capacidades de tool calling, function calling, agentes o multimodalidad en la informacion disponible.
+- Generacion de texto: el paquete solo contiene la parte de texto del modelo base; no incluye vision ni procesamiento de imagen ("takes no pictures").
+- Razonamiento: la plantilla de chat de la model card incluye etiquetas think para modo de razonamiento explicito, con bloque vacio en el ejemplo de uso.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Agentes y razonamiento multi-paso: no disponible en la informacion proporcionada; el ejemplo de quickstart muestra un flujo de agente que interpreta instrucciones sobre el repositorio, pero no documenta capacidad agentica del modelo en si.
+- Capacidades multilingues: no disponible; el repo no lista idiomas.
+- Capacidades especiales: no disponibles; no se menciona vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Asistente conversacional sobre NPU dedicada: el modelo permite sostener conversaciones de texto en el acelerador MLA100 con un consumo de 24,8 W, adecuado para dispositivos o servidores con restricciones termicas y de potencia.
-- Inferencia en el borde o entornos sin GPU: al ejecutarse en `aries-rt` con un driver abierto, encaja en despliegues donde no hay GPU y donde la eficiencia energetica importa mas que el throughput.
-- Evaluacion de cuantizacion en produccion: las cifras de KL (0,0209 / 0,0385) permiten comparar la perdida de calidad frente al modelo FP32 antes de adoptar la build en una aplicacion real.
-- Prototipado de agentes con modo thinking: la plantilla de chat con etiquetas think y roles estandar `<|im_start|>` facilita integrar el modelo en frameworks que esperan prompts estilo Qwen.
-- Sustituicion de un modelo 27B en pipelines existentes: si el pipeline ya usa Qwen3.8-27B y el backend migra a NPU, esta build declara un tamanho de repo de 18,61 GB y un consumo de DRAM NPU de 14,81 GiB, lo que permite planificar el presupuesto de memoria.
-- Validacion de un runtime propietario: sirve como ejemplo reproducible de empaquetado `.mxqpack` para quien quiera evaluar el flujo `hf download` mas `aries-rt pack-llm` antes de aplicar el mismo procedimiento a otros modelos.
+- Inferencia en NPU de bajo consumo: despliegue en el acelerador Mobilint ARIES (MLA100) con 14,81 GiB de DRAM y 24,8 W en decodificacion, adecuado para entornos donde el consumo energetico es una restriccion (edge, servidores con presupuesto termico limitado).
+- Prototipado y evaluacion de modelos cuantizados: el paquete permite medir fidelidad (KL 0,0209 en WikiText-2 y 0,0385 en chat) frente al FP32 original y comparar con otras precisiones de cuantizacion publicadas por el autor (`accuracy-by-size.csv`).
+- Documentacion y generacion de texto en local: con una ventana de 128 tokens de prompt y 128 tokens generados en los benchmarks, resulta apto para tareas de respuesta corta o generacion acotada; el throughput de 3,60 tok/s limita aplicaciones interactivas en tiempo real.
+- Flujos automatizados por lotes: la latencia de primer token de 3120 ms y el throughput de 3,60 tok/s lo hacen adecuado para tareas por lotes sin requisitos de baja latencia, como clasificacion, resumen o extraccion de informacion.
+- Integracion en pipelines de agentes que gestionen el runtime: la model card ofrece un prompt de quickstart para agentes de codigo que ejecutan el modelo con `aries-open-runtime` y el driver `aries-open-driver`, lo que permite automatizar el despliegue en entornos de desarrollo.
+- Evaluacion y benchmarking de hardware NPU: el repositorio incluye metricas de velocidad, potencia y fidelidad, y ficheros `BENCHMARKS.md`, `accuracy-by-size.csv` y `MANIFEST`, utiles para comparar la NPU MLA100 con GPU en tareas de generacion de texto.
+- Maquetas de investigacion sobre arquitecturas hibrindas: al ser un paquete de Qwen3.8-27B con componente GDN segun las etiquetas, puede servir como punto de partida para experimentos con arquitecturas de atencion lineal, siempre que se disponga del hardware y las herramientas citadas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Fichero | `qwen38_27b_w4w6a16o16_global8.mxqpack` |
-| Tamano | 18,61 GB |
-| DRAM NPU | 14,81 GiB |
-| KL WikiText-2 | 0,0209 |
-| KL chat | 0,0385 |
-| Top-1 WikiText-2 | 93,0 % |
-| Top-1 chat | 91,0 % |
-| Decodificacion | 3,60 tok/s |
-| Primer token | 3120 ms |
-| Consumo | 24,8 W (solo decodificacion) |
+Datos publicados en la model card para el fichero `qwen38_27b_w4w6a16o16_global8.mxqpack` (128 tokens generados tras prompt de 128 tokens; potencia solo en decodificacion):
 
-Las metricas KL y Top-1 se miden contra el original en FP32 sobre 256 tokens (menor KL es mejor). Las cifras de velocidad corresponden a 128 tokens generados tras un prompt de 128 tokens. No se publican resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metric | Value |
+|---|---|
+| Tamano del fichero | 18,61 GB |
+| DRAM de la NPU | 14,81 GiB |
+| KL vs FP32 (WikiText-2) | 0,0209 |
+| KL vs FP32 (chat) | 0,0385 |
+| Top-1 (WikiText-2 / chat) | 93,0% / 91,0% |
+| Velocidad de decodificacion | 3,60 tok/s |
+| Primer token | 3120 ms |
+| Potencia (decodificacion) | 24,8 W |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Las metricas KL y Top-1 se calculan frente al original FP32 en 256 tokens.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU Mobilint ARIES (MLA100); no es una build para GPU generica.
-- Memoria: 14,81 GiB de DRAM en la NPU para el fichero de 18,61 GB.
-- Software: `aries-open-driver` (repositorio de GitHub) y `aries-rt` de `aries-open-runtime` version >= 0.4.1.
-- GPU recomendada: no aplica; no se documenta ejecucion en A100, H100 ni RTX 4090.
-- Compatibilidad con GPU consumer: no disponible.
-- Opciones de despliegue: `aries-rt` (comando `pack-llm`), descarga via `hf download`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento medido: 3,60 tok/s en generacion y 3120 ms hasta el primer token, con 24,8 W de consumo en decodificacion.
+- NPU requerida: Mobilint ARIES (MLA100), con 14,81 GiB de DRAM para este paquete.
+- GPU recomendadas: no disponible; el paquete esta pensado para NPU, no para GPU.
+- Cabe en consumer GPU: no disponible; el formato `.mxqpack` y el runtime `aries-rt` no estan documentados para GPU de consumo.
+- Opciones de despliegue: `aries-open-runtime` (`aries-rt` v0.4.1 o posterior) y `aries-open-driver`, ambos repositorios de XylolabsInc. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: primer token 3120 ms, decodificacion 3,60 tok/s, potencia 24,8 W en decodificacion (128 tokens de prompt y 128 generados).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Hardware | Licencia |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-Mobilint-ARIES | 27B | No disponible | `.mxqpack` (4/6 bits) | NPU MLA100 | Apache 2.0 |
-| Qwen/Qwen3.8-27B (base) | 27B | No disponible | Safetensors FP32/BF16 | GPU/CPU estandar | No disponible |
-| Otras builds de 27B cuantizadas a GGUF | 27B | No disponible | GGUF Q4/Q8 | GPU consumer y CPU | Segun autor |
+No se han proporcionado datos de otros modelos en la informacion disponible que permitan una comparativa numerica de rendimiento. Se puede comparar a nivel de formato y destino:
 
-Nota: no se dispone de datos comparativos de rendimiento del modelo base en la información proporcionada; las cifras KL y Top-1 de la tabla de benchmarks son relativas al original FP32, no una comparacion entre modelos distintos.
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-Mobilint-ARIES | 27.000 M (base) | No disponible | `.mxqpack` (w4w6a16) | Apache 2.0 | NPU Mobilint ARIES (MLA100) |
+| Qwen/Qwen3.8-27B (base) | 27.000 M | No disponible | No disponible (repo original) | No disponible en esta ficha | GPU o CPU convencionales |
+| Otros paquetes cuantizados de Qwen3.8-27B | 27.000 M | No disponible | No disponible | Apache 2.0 en este repo | No disponible |
+
+La model card referencia un fichero `accuracy-by-size.csv` con comparativas por tamano de cuantizacion, pero su contenido no se incluye en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware propietario: sin una NPU Mobilint ARIES (MLA100) y `aries-rt` >= 0.4.1 el artefacto no es utilizable; no hay formatos alternativos en el repo.
-- Modelo solo texto: no procesa imagenes ni tiene componentes multimodales.
-- Fidelidad medida en ventanas pequenas: las cifras KL se calculan sobre 256 tokens, por lo que no cubren comportamientos de contexto largo.
-- Rendimiento bajo en terminos absolutos: 3,60 tok/s y 3,12 s al primer token limitan usos interactivos de alta demanda.
-- Sin resultados de benchmarks estandar publicados: no hay evidencia de calidad en tareas como codigo, matematicas o MMLU.
-- Sesgos y alucinaciones: no se documentan analisis de sesgos ni tasas de alucinacion; al ser una cuantizacion de 4 y 6 bits, la fidelidad frente al modelo original es limitada (KL 0,0209 / 0,0385).
-- Contexto e idiomas no declarados: el repositorio no publica longitud de contexto ni cobertura linguistica, lo que dificulta el dimensionamiento en produccion.
-- Marcas y afiliacion: proyecto comunitario independiente, no afiliado a Mobilint, Inc.; Mobilint y ARIES son marcas de dicha empresa.
-- Licencia: Apache 2.0 para el empaquetado y el modelo base (segun la model card), aunque la informacion sobre la licencia del modelo original en el repo base no se detalla.
-- El repositorio no tiene descargas ni likes y fue publicado el 24 de diciembre de 2026, por lo que la validacion de la comunidad es nula.
+- Paquete solo de texto: no procesa imagenes; el modelo base podria tener componente multimodal, pero este empaquetado excluye cualquier capacidad de vision.
+- Fidelidad no exacta: KL de 0,0209 (WikiText-2) y 0,0385 (chat), con Top-1 de 93,0% y 91,0%; la cuantizacion w4w6 introduce divergencia frente al FP32 original.
+- Rendimiento limitado: 3,60 tok/s y 3120 ms de primer token; no es apto para aplicaciones interactivas en tiempo real sin tunelado o caching agresivo.
+- Hardware especifico: requiere NPU Mobilint ARIES (MLA100), driver `aries-open-driver` y `aries-rt` v0.4.1+; sin ese hardware el paquete no es utilizable.
+- Falta de informacion: no se documentan contexto maximo, idiomas, parametros activos (MoE o denso), detalles de entrenamiento ni sesgos conocidos.
+- Licencia: Apache 2.0 con fichero NOTICE; el empaquetado es de Xylolabs, pero las restricciones aplicables al modelo base Qwen3.8-27B deben verificarse en su repositorio original.
+- Marcas: Mobilint y ARIES son marcas registradas de Mobilint, Inc.; el proyecto es comunitario y no afiliado ni respaldado por Mobilint.
+- Advertencia general: la model card no reporta evaluaciones de sesgo, toxicidad ni riesgo de alucinacion para este paquete.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Qwen3.8-27B-Mobilint-ARIES
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B/tree/37561816e66b5b9153b1b64c10968c18c1e6f4a0
-- Driver: https://github.com/XylolabsInc/aries-open-driver
-- Runtime: https://github.com/XylolabsInc/aries-open-runtime
-- Repositorio de apoyo (assets/imagenes): https://github.com/XylolabsInc/tensix-bfp-gptq
-- Ficheros de referencia en el repo: `BENCHMARKS.md`, `accuracy-by-size.csv`, `MANIFEST`, `LICENSE`, `NOTICE`
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3.8-27B-Mobilint-ARIES
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Run guide (Model Zoo): https://modelzoo.xylolabs.com/m/qwen3.8-27b-mobilint-aries/
+- Repositorio de runtime y suite abierta: https://github.com/XylolabsInc/aries-open-suite
+- Runtime `aries-open-runtime`: https://github.com/XylolabsInc/aries-open-runtime
+- Driver `aries-open-driver`: https://github.com/XylolabsInc/aries-open-driver
+- Repositorio de cuantizacion tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Ficheros de benchmark referenciados en la model card: `BENCHMARKS.md`, `accuracy-by-size.csv`, `MANIFEST`, `NOTICE`, `LICENSE` (dentro del repositorio de Hugging Face)
+- Resultado de busqueda no relacionado con el modelo: https://github.com/0xOsiris/Mev_Book

@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "memorized/inkling-2-mini-grounded-writer-lora",
+  "renamed_at": "2026-12-28T09:51:03.749Z",
   "benchmarks": [],
   "sources": []
 }

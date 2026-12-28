@@ -9,11 +9,11 @@
   "license": "vidu-s3-community-model-license",
   "license_family": "non-commercial",
   "pipeline_tag": null,
-  "library": null,
+  "library": "vidu-s3",
   "languages": [],
   "tags": [
-    "safetensors",
     "vidu-s3",
+    "safetensors",
     "nvfp4",
     "fp4",
     "blackwell",

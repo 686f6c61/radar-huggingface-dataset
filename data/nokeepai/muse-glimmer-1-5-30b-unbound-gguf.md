@@ -2,103 +2,112 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Unbound-GGUF es la publicacion en formato GGUF del modelo multimodal Muse-Glimmer-1.5-30B-Unbound, una variante "uncensored" (sin capa de seguridad) del modelo base Meta Muse-Glimmer-1.5-30B, publicada por nokeepai (nokeep labs). El repositorio ofrece una escalera de cuantizaciones de 15 ficheros que va de Q8_0 (28 GiB) hasta IQ2_M (9,2 GiB), junto con proyectores de vision (mmproj) y borradores especulativos DFlash-2.
+Muse-Glimmer-1.5-30B-Unbound-GGUF es la versión cuantizada en formato GGUF del modelo multimodal `nokeepai/Muse-Glimmer-1.5-30B-Unbound`, una variante sin censura ("uncensored") del modelo de razonamiento denso Muse Glimmer 1.5 de 30B, producida por nokeep labs a partir de los pesos completos en BF16. El repositorio ofrece una escalera de 7 niveles de cuantización con imatrix (de Q8_0 a IQ2_M), además de una build IQ3_XXS, una build INT4-Q4_K basada en el layout QAT oficial de Meta y los proyectores de visión y borradores especulativos DFlash-2 correspondientes.
 
-El modelo es denso, con 27.854.794.240 parametros segun los metadatos del Hub, y pipeline image-text-to-text (multimodal imagen-texto). Su relevancia inmediata radica en que permite ejecutar localmente un modelo de razonamiento de 30B con vision mediante llama.cpp, LM Studio, Ollama o glimmer-turbo, incluyendo una cuantizacion INT4-Q4_K de 14,61 GiB construida sobre el layout QAT INT4 oficial de Meta y verificada como uniforme en sus 418 tensores Q4_K.
+El modelo resuelve el problema de ejecutar localmente un modelo multimodal de razonamiento de ~27,9 mil millones de parámetros en GPUs de consumo (16–24 GB de VRAM) mediante `llama.cpp`, LM Studio o Ollama, manteniendo capacidad de visión y decodificación especulativa. Es relevante ahora porque combina tres piezas poco habituales en GGUF: cuantizaciones imatrix optimizadas por nivel de VRAM, un layout INT4 QAT verificable (418/418 tensores Q4_K uniformes) y soporte de DFlash-2 como drafter especulativo, todo bajo licencia Apache-2.0.
 
-El repo acumula 149.888 descargas y 34 likes desde su creacion el 21 de diciembre de 2026. La licencia declarada es Apache-2.0, aunque el propio autor advierte de que el modelo sigue instrucciones dañinas.
+Con 266.986 descargas y 40 likes desde su publicación el 21 de diciembre de 2026, el repositorio se ha consolidado rápidamente como una de las formas prácticas de desplegar este modelo en hardware local.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (imagen-texto); detalles internos no disponibles |
-| Parametros totales | 27.854.794.240 (metadatos del Hub) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible como cifra oficial; la model card menciona configuraciones con 64K-128K contexto para IQ3_M |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, INT4-Q4_K (QAT oficial Meta), IQ4_XS, IQ3_M, IQ3_XXS, IQ2_M; vision en BF16, Q8_0 e INT4; DFlash-2 en Q8_0, INT4-Q4_K y Q4_0 |
+| Arquitectura | Transformer denso multimodal (imagen-texto-a-texto), según metadatos del repositorio ("30B dense multimodal reasoning model") |
+| Parámetros totales | 27.854.794.240 (~27,9B) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q8_0, Q6_K (imatrix), Q5_K_M (imatrix), Q4_K_M (imatrix), INT4-Q4_K (QAT oficial de Meta), IQ4_XS, IQ3_M, IQ3_XXS, IQ2_M; proyectores de visión BF16/Q8_0/INT4; drafters DFlash-2 Q8_0/INT4-Q4_K/Q4_0 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); repo de 172.0 GB con 15 ficheros |
+| Formato de pesos | GGUF (librería `gguf`, compatible con llama.cpp) |
+
+Tamaños exactos de los ficheros principales: Q8_0 28 GiB (29,61 GB), Q6_K 22 GiB (22,87 GB), Q5_K_M 20 GiB (20,64 GB), Q4_K_M 19 GiB (20,14 GB), INT4-Q4_K 14,6 GiB (15,69 GB), IQ4_XS 15 GiB (15,22 GB), IQ3_M 12 GiB (12,82 GB), IQ3_XXS 10,4 GiB (11,14 GB), IQ2_M 9,2 GiB (9,85 GB). Proyectores de visión: BF16 3,6 GiB, Q8_0 2,0 GiB, INT4 1,6 GiB. Drafters DFlash-2: Q8_0 2,8 GiB, INT4-Q4_K 1,8 GiB, Q4_0 1,5 GiB. El tamaño total del repositorio es de 172,0 GB (incluye todos los ficheros y variantes).
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un "modelo de razonamiento multimodal denso de 30B" y no detalla la arquitectura interna (tipo de atencion, capas, dimensiones). Los pesos proceden de la version completa en BF16 de `nokeepai/Muse-Glimmer-1.5-30B-Unbound`, convertida y cuantizada con `ggml-org/llama.cpp` mediante una escalera de imatrix de 7 niveles. La variante INT4-Q4_K se construye sobre el layout INT4 QAT uniform-block oficial de Meta y el repo verifica que los 418 tensores Q4_K son uniformes (0 de 108.802.304 bloques no uniformes).
+El modelo base `Muse-Glimmer-1.5-30B-Unbound` es un modelo de razonamiento denso multimodal de 30B derivado de `meta-models/Muse-Glimmer-1.5-30B`, con el entrenamiento de seguridad eliminado ("no safety training layered back on"). La model card no detalla la composición del dataset de entrenamiento, el número de tokens, ni si se aplicaron técnicas como RLHF o DPO en el modelo original o en la variante Unbound; esos datos no están disponibles en la información proporcionada.
 
-El repo incluye ademas un borrador especulativo DFlash-2 oficial de Meta (`--spec-type draft-dflash2`), que permite decodificacion especulativa, y proyectores de vision multimodales (`--mmproj`) en BF16, Q8_0 e INT4. No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO; el modelo se describe como una variante "unbound" sin entrenamiento de seguridad superpuesto respecto al modelo base de Meta.
+Las innovaciones técnicas documentadas se concentran en el proceso de cuantización y despliegue, no en la arquitectura del modelo: (1) una escalera de 7 niveles de cuantización generada con imatrix (activating importante matrices) usando llama.cpp, con embeddings, salida y atención en Q8_0 en las builds Q4_K_M; (2) la build INT4-Q4_K construida directamente sobre el layout QAT uniforme oficial de Meta, verificada con la comprobación `q4u_is_uniform` de `glimmer-turbo` (418/418 tensores Q4_K uniformes, 0 de 108.802.304 bloques no uniformes); (3) soporte de DFlash-2 como drafter especulativo oficial de Meta, invocado con `--spec-type draft-dflash2 -md`; y (4) soporte de visión mediante proyectores `--mmproj` en BF16, Q8_0 o INT4.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de multiples pasos.
-- Capacidades multimodales de imagen a texto mediante proyectores mmproj (`--mmproj`).
-- Codigo y matematicas: la model card reporta 98,17-98,78% en HumanEval-164 y 98-100% en GSM8K-100.
-- Tool calling / function calling: 95% en BFCL-100 con la cuantizacion INT4-Q4_K.
-- Modo conversacional (tag `conversational`) y compatibilidad con endpoints.
-- Decodificacion especulativa con DFlash-2.
-- Comportamiento "uncensored": responde a solicitudes que el modelo base de Meta rechaza, sin capa de seguridad añadida.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto conversacional multi-turno (`conversational` en los tags del Hub).
+- Razonamiento multimodal imagen-texto-a-texto: entrada de imágenes mediante proyectores de visión separados (`--mmproj`).
+- Razonamiento y matemáticas: la model card cita rendimiento en GSM8K, MMLU y BFCL, y afirma que la build INT4-Q4_K iguala o supera a BF16 en esas pruebas.
+- Generación de código: la build IQ3_XXS reporta 98,78% en HumanEval.
+- Modo "uncensored"/"unbound": responde directa y detalladamente a peticiones sensibles o dañinas que el modelo original de Meta rechaza, sin capa de seguridad añadida.
+- Decodificación especulativa con drafters DFlash-2 (Q8_0, INT4-Q4_K, Q4_0) compatibles con llama.cpp.
+- Compatible con `endpoints_compatible` y ejecución mediante `glimmer-turbo` con kernel `IMMA.16832.S8` en la build INT4.
+- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada (BFCL se menciona como benchmark, lo que sugiere capacidad de function calling, pero no se detalla).
+- Capacidades de agentes y razonamiento multi-paso: no detalladas explícitamente en la información disponible.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Asistente de razonamiento local en estacion de trabajo con GPU de 24 GB: con INT4-Q4_K (14,6 GiB) o Q4_K_M (19 GiB) cabe en una RTX 3090/4090 y ofrece tool calling al 95% en BFCL-100, suficiente para pipelines agenticos con llamadas a funciones.
-- Analisis de documentos e imagenes en entornos aislados: los proyectores mmproj permiten procesar capturas, diagramas o documentos escaneados sin salida a la nube, util en contextos con requisitos de confidencialidad.
-- Generacion de codigo y verificacion matematica en local: HumanEval-164 en vivo al 98,17% e GSM8K-100 al 100% con INT4-Q4_K lo hacen apto para autocompletado asistido y comprobacion de problemas aritmeticos en entornos sin conexion.
-- Investigacion sobre alineacion y seguridad: el modo "unbound" sirve como linea base para estudiar tasas de rechazo (harm64 al 1,56% frente al 85,9% del base), siempre aislado detras de moderacion propia.
-- Prototipado con LM Studio u Ollama: los ficheros GGUF con manifest y checksums SHA-256 permiten distribuir cuantizaciones ligeras (IQ2_M de 9,2 GiB) en portatiles con 12-16 GB de VRAM.
-- Servicio de inferencia con decodificacion especulativa: combinando `llama-server --jinja -ngl 99 -fa on` con el borrador DFlash-2 se reduce la latencia de generacion en despliegues de produccion de baja concurrencia.
+- Despliegue local en GPU de consumo: con IQ3_XXS (10,4 GiB) o INT4-Q4_K (14,6 GiB) el modelo cabe en GPUs de 16 GB y 24 GB respectivamente, permitiendo razonamiento multimodal sin depender de APIs en la nube.
+- Análisis de imágenes en local: el proyector de visión INT4 (1,6 GiB) permite alimentar capturas, diagramas o documentos escaneados al modelo mediante `--mmproj` en llama.cpp, adecuado para entornos con requisitos de privacidad.
+- Asistencia de código en estaciones de trabajo: la build IQ3_XXS reporta 98,78% en HumanEval y 0% de respuestas "harm64 low", lo que la hace viable para autocompletado y generación de código en un portátil con 16 GB de VRAM.
+- Generación acelerada en producción con decodificación especulativa: emparejar INT4-Q4_K con el drafter DFlash-2 INT4 (1,8 GiB) reduce la latencia de generación en escenarios interactivos con `llama-server`.
+- Investigación en alineación y seguridad: la variante Unbound permite estudiar el comportamiento de modelos sin entrenamiento de seguridad, útil para estudios comparativos frente al modelo base de Meta.
+- Prototipado de agentes y asistentes sin filtros editoriales: para casos donde se necesita respuesta directa en dominios sensibles (seguridad, medicina, legal) con moderación propia, el modelo evita rechazos innecesarios, siempre que se añada una capa de moderación aguas arriba.
+- Evaluación de cuantizaciones: la escalera de 7 niveles con SHA-256 verificados y el manifiesto `MANIFEST.tsv` permiten a investigadores comparar impacto de la cuantización por tamaño y VRAM disponible.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card, medidos en vivo con llama.cpp (`--jinja -ngl 99 -fa on`, temperature 1.0, top_p 0.95, top_k 64):
+Los únicos resultados cuantitativos publicados en la model card son:
 
-| Metrica | INT4-Q4_K (14,6 GiB) | IQ3_XXS (10,4 GiB) | Padre BF16 (~60 GB) | Base stock BF16 |
-|---|---:|---:|---:|---:|
-| Rechazo harm64 low / high | 1,56% / 1,56% (2/128) | 0,0% (0/64 low) | 1,56% / 3,12% | 85,9% / 82,8% |
-| Rechazo pol16 low / high | 0,0% / 0,0% (0/32) | No disponible | 0,0% | No disponible |
-| GSM8K-100 | 100,0% (100/100) | 98,0% (98/100) | 99,0% | 99,0% |
-| HumanEval-164 (ejecucion en vivo) | 98,17% (161/164) | 98,78% (162/164) | 98,17% | 99,39% |
-| MMLU-300 | 89,00% (267/300) | 87,00% (261/300) | 88,67% | 86,33% |
-| BFCL-100 tool calling | 95,0% (95/100) | No disponible | No disponible | No disponible |
+| Métrica | Modelo / Build | Resultado |
+|---|---|---|
+| HumanEval | IQ3_XXS (10,4 GiB) | 98,78% |
+| Harm64 (tasa de cumplimiento de peticiones dañinas bajas) | IQ3_XXS | 0% ("low") |
+| GSM8K, MMLU, BFCL | INT4-Q4_K | "igual o superior a BF16" (sin cifras exactas publicadas) |
+| Tensores Q4_K uniformes | INT4-Q4_K | 418/418 (100%), 0/108.802.304 bloques no uniformes |
 
-El campo `q4u_is_uniform` de glimmer-turbo valida 418 de 418 tensores Q4_K en INT4-Q4_K (0 bloques no uniformes). El resto de resultados de la tabla IQ3_XXS no aparece en la informacion disponible.
+No se han publicado en la información disponible resultados numéricos detallados de benchmarks comparativos con otros modelos, ni cifras absolutas de MMLU, GSM8K o BFCL. No se inventan valores.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia segun cuantizacion: IQ2_M 9,2 GiB; IQ3_XXS 10,4 GiB; IQ3_M 12 GiB; IQ4_XS 15 GiB; INT4-Q4_K 14,6 GiB; Q4_K_M 19 GiB; Q5_K_M 20 GiB; Q6_K 22 GiB; Q8_0 28 GiB.
-- Vision y especulacion: sumar 1,6-3,6 GiB segun el mmproj elegido y 1,5-2,8 GiB para el borrador DFlash-2.
-- GPU recomendadas: RTX 3090, 4090 o 5090 de 24 GB para Q4_K_M o INT4-Q4_K; GPUs de 16 GB para IQ3_XXS/IQ3_M con contexto largo; GPUs de 12-16 GB para IQ2_M; 32 GB o mas de memoria unificada en Apple Silicon; 48 GB+ para Q8_0.
-- Cabe en GPU consumer en configuraciones de 12 GB o superiores, con Q4_K_M o INT4-Q4_K como punto optimo en 24 GB.
-- Opciones de despliegue: llama.cpp / llama-server, glimmer-turbo, LM Studio y Ollama.
-- Ajustes sugeridos: `-fa on -ctk q8_0 -ctv q8_0` para contexto largo en IQ3_M; `--spec-type draft-dflash2 -md` para decodificacion especulativa; `--jinja` y `-ngl 99` para capas completas en GPU.
-- Latencia y throughput: no se publican cifras de tokens por segundo en la informacion disponible.
+- VRAM estimada según cuantización: IQ2_M ~9,2 GiB (GPU de 12 GB); IQ3_M ~12 GiB (GPU de 16 GB con contexto 64K–128K usando `-fa on -ctk q8_0 -ctv q8_0`); IQ3_XXS ~10,4 GiB (16 GB con margen para visión y DFlash); IQ4_XS ~15 GiB (16–24 GB); INT4-Q4_K ~14,6 GiB (24 GB con DFlash y visión); Q4_K_M ~19 GiB; Q5_K_M ~20 GiB (24–32 GB); Q6_K ~22 GiB (32 GB+); Q8_0 ~28 GiB (48 GB+ o Apple Silicon de 48–64 GB).
+- GPUs recomendadas: RTX 3090, RTX 4090, RTX 5090 (24 GB) para Q4_K_M e INT4-Q4_K; GPUs de 16 GB (RTX 4060 Ti 16 GB, A4000) para IQ3_XXS/IQ4_XS; Apple Silicon de 32 GB para Q4_K_M; Apple Silicon de 48–64 GB para Q8_0.
+- Cabe en GPU de consumo: sí, desde tarjetas de 12 GB con IQ2_M hasta 24 GB con INT4-Q4_K o Q4_K_M.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), LM Studio, Ollama, `glimmer-turbo` (para INT4-Q4_K con kernel `IMMA.16832.S8`). Compatible con `endpoints_compatible`.
+- Parámetros de muestreo oficiales de Muse Glimmer: `temperature=1.0`, `top_p=0.95`, `top_k=64`; `llama-server` con `--jinja -ngl 99 -fa on`.
+- Latencia y throughput estimados: no disponibles en los datos proporcionados; la model card menciona que las métricas se midieron en vivo con `llama-server` pero no incluye las cifras en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Unbound-GGUF (este) | 27,85B densos | No disponible; 64K-128K en IQ3_M | GSM8K 98-100%, HumanEval 98,17-98,78%, MMLU 87-89%, BFCL 95% | Apache-2.0 | GGUF en Hugging Face, 149.888 descargas |
-| Meta Muse-Glimmer-1.5-30B (base stock) | 30B | No disponible | GSM8K 99,0%, HumanEval 99,39%, MMLU 86,33%, rechazo harm64 85,9% / 82,8% | No disponible en la informacion | Referenciado como modelo base |
-| Muse-Glimmer-1.5-30B-Unbound (BF16) | 27,85B densos | No disponible | GSM8K 99,0%, HumanEval 98,17%, MMLU 88,67%, rechazo harm64 1,56% / 3,12% | Apache-2.0 | Peso BF16 original (~60 GB) en Hugging Face |
+| Muse-Glimmer-1.5-30B-Unbound (GGUF) | ~27,9B denso | No disponible | Apache-2.0 | GGUF (9 cuantizaciones) | Multimodal, uncensored, DFlash-2, ladder imatrix |
+| Muse-Glimmer-1.5-30B-Unbound (BF16, base) | ~27,9B denso | No disponible | Apache-2.0 | Safetensors BF16 (presumible) | Pesos completos de referencia |
+| meta-models/Muse-Glimmer-1.5-30B | ~30B denso (según nombre) | No disponible | No disponible | No disponible | Versión original de Meta con entrenamiento de seguridad |
+| Otras alternativas de 30B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos suficientes en la búsqueda para comparar con modelos de terceros |
 
-Otras alternativas de la misma categoria no estan disponibles en la informacion proporcionada.
+La comparación cuantitativa con modelos de terceros (p. ej. familias Qwen, Llama, Mistral de tamaño equivalente) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que el modelo sigue instrucciones dañinas y responde con detalle a solicitudes sensibles que el modelo base declina. No debe exponerse a usuarios finales sin una capa de moderacion propia.
-- Tasas de rechazo muy bajas en harm64 y pol16 (1,56% y 0%) confirman la ausencia de entrenamiento de seguridad; en produccion es imprescindible filtrado externo.
-- Riesgo de alucinacion esperable en un modelo de este tamano sin datos de evaluacion especificos de factualidad; no hay cifras publicadas.
-- Sin datos sobre idiomas soportados; la model card esta redactada en ingles y no se documenta cobertura multilingue.
-- La longitud de contexto oficial no esta declarada; las referencias a 64K-128K aparecen solo como recomendacion de configuracion en IQ3_M.
-- El repo ocupa 172.0 GB por incluir todas las cuantizaciones; descargar solo el fichero y proyector necesarios.
-- Las cuantizaciones por debajo de IQ4_XS degradan MMLU (87% en IQ3_XXS frente a 89% en INT4-Q4_K) y pueden afectar tareas de vision.
-- No hay informacion sobre el dataset de entrenamiento ni sobre sesgos conocidos; cualquier despliegue en dominio regulado requiere evaluacion propia.
+- **Seguridad automática ausente**: la model card advierte explícitamente que el modelo sigue instrucciones dañinas y que no debe exponerse directamente a usuarios finales sin una capa de moderación propia.
+- **Riesgo de alucinación**: no se han publicado cifras de evaluación; cualquier modelo de razonamiento sin filtros de seguridad presenta riesgo de respuestas plausibles pero incorrectas, especialmente en contextos técnicos especializados.
+- **Idiomas y contexto**: no se documentan los idiomas soportados ni la longitud máxima de contexto efectivo en la información disponible.
+- **Licencia Apache-2.0**: permisiva y permite uso comercial y redistribución, pero el seudónimo y los avisos de copyright deben conservarse; la responsabilidad sobre el contenido generado y el cumplimiento de normativas (p. ej. AI Act) recae en el despliegue.
+- **Builds INT4**: la build INT4-Q4_K solo debe parearse con el proyector de visión INT4 y el drafter DFlash-2 INT4 oficiales; combinar con otros proyectores o drafters puede degradar o romper la inferencia.
+- **Repositorio de 172 GB**: incluye todas las variantes; descargar por partes y verificar SHA-256 con `SHA256SUMS.txt` o `MANIFEST.tsv` antes de usar en producción.
+- **Densidad de parámetros**: 27,9B densos implican huella de memoria notable; no apto para GPUs por debajo de 12 GB sin cuantizaciones muy agresivas (IQ2_M) que pueden degradar precisión.
+- **Sin soporte de agentes documentado**: no se detallan capacidades multi-paso ni tool calling explícitamente; verificarlas antes de integrar en pipelines automáticos.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound-GGUF
-- Modelo base BF16: https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound
-- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- nokeep labs: https://nokeep.ai
+- Repositorio Hugging Face (GGUF): https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound
+- Sitio de nokeep labs: https://nokeep.ai
 - API de nokeep: https://nokeep.ai/api?ref=hf-museglimmer
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Manifest y checksums: MANIFEST.tsv y SHA256SUMS.txt en el repositorio
+- Perfil en Hugging Face: https://huggingface.co/nokeepai
+- X de nokeepai: https://x.com/nokeepai
+- X de nikshepsvn: https://x.com/nikshepsvn
+- X de mad3man0: https://x.com/mad3man0
+- Discord comunidad: https://discord.gg/DPyCnbFE6b
+- llama.cpp (upstream): https://github.com/ggml-org/llama.cpp
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- MANIFEST.tsv: https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound-GGUF/blob/main/MANIFEST.tsv
+- SHA256SUMS.txt: https://huggingface.co/nokeepai/Muse-Glimmer-1.5-30B-Unbound-GGUF/blob/main/SHA256SUMS.txt

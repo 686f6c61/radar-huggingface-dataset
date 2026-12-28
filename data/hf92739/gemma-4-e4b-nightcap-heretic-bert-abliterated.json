@@ -5,7 +5,7 @@
   "author": "hf92739",
   "url": "https://huggingface.co/hf92739/Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated",
   "created_at": "2026-12-25T02:07:45.000Z",
-  "updated_at": "2026-12-25T02:29:32.000Z",
+  "updated_at": "2026-12-28T04:30:27.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 37,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": 7941100832,
   "parameters_human": "7.94B",

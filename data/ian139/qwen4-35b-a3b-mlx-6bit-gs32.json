@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 386,
+  "downloads_30d": 390,
   "trending_score": 0,
   "parameters": 55964637075,
   "parameters_human": "55.96B",
@@ -56,8 +56,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "memorized/Qwen4-35B-A3B-MLX-6bit-gs32",
+  "renamed_at": "2026-12-28T09:51:00.946Z",
   "benchmarks": [],
   "sources": []
 }

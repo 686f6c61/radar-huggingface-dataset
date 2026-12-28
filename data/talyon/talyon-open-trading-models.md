@@ -2,83 +2,81 @@
 
 ## Resumen
 
-Talyon Open Trading Models es una familia de modelos financieros de pesos abiertos publicada por el usuario talyon en Hugging Face. El repositorio agrupa cuatro componentes orientados a trading algorítmico y ejecución de baja latencia: Nexus-Nano (un especialista de decisión tipo "System 1"), Nexus-MoE Router (un meta-router sensible al régimen de mercado), TradeLM INT8 (un modelo compacto de razonamiento financiero y de riesgo) y varios especialistas no decisionales como MacroRegime, TiltGuard, TailRisk, ExecCost y NewsPulse v2.
+Talyon Open Trading Models es una familia de modelos de pesos abiertos orientada a finanzas y trading, publicada por el usuario talyon en Hugging Face bajo licencia MIT. El repositorio agrupa cuatro componentes diferenciados: un especialista de decisión (Nexus-Nano), un meta-router consciente de regimenes (Nexus-MoE Router), un modelo de razonamiento financiero compacto (TradeLM INT8) y varios especialistas no decisionales (MacroRegime, TiltGuard, TailRisk, ExecCost y NewsPulse v2). La propuesta se centra en inferencia de latencia muy baja (del orden de microsegundos por barra en Nexus-Nano) y despliegue en entornos edge: Rust nativo, WebAssembly, Android/iOS y CPU en la nube.
 
-La propuesta técnica se centra en dos ideas: entrenamiento con "cero fuga de futuro" (validación walk-forward con años anteriores al año de test y evaluación con tickers no vistos) y despliegue en el borde con latencias de microsegundos en Rust puro, WebAssembly, móvil o CPU en la nube. Los modelos se distribuyen en tres formatos abiertos (safetensors, GGUF v3 y ONNX Opset 17) bajo licencia MIT.
+Los modelos se distribuyen en tres formatos: safetensors para PyTorch y Candle, GGUF v3 con vocabulario BPE embebido y metadatos `talyon.*`, y grafos ONNX Opset 17 para DirectML, CoreML, NNAPI, TensorRT y WebGPU. El autor indica que el entrenamiento se realizó desde cero con validación walk-forward anual.
 
-Es relevante ahora porque combina formatos estándar de la comunidad (GGUF, ONNX, safetensors) con un enfoque de ejecución local extremadamente ligero (el GGUF de Nexus-Nano ocupa unos 19 KB y TradeLM unos 2 MB), lo que permite integrar inferencia financiera en dispositivos sin GPU. No obstante, el repositorio no publica información verificable sobre arquitectura detallada de todos los componentes, parámetros ni resultados de benchmarks.
+Es relevante ahora por su enfoque poco habitual (modelos financieros de tamano extremadamente reducido, con formatos orientados a edge) y, sobre todo, por la corrección publicada el 27 de diciembre de 2026: el autor retira sus resultados de TradeBench v1.0 y v1.1 y advierte de que ninguno de los modelos tiene una ventaja de trading demostrada. La ficha refleja esa advertencia como caveat central.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Familia heterogénea: Nexus-Nano (ChebyKAN destilado + Temporal GDP + Engram + Oblivious GBDT + sign-equivariant), Nexus-MoE Router (MoE enrutado por régimen), TradeLM INT8 (Dory-2.0 looped attention + memoria N-gram Engram); resto de especialistas no disponible |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible (Nexus-MoE Router se describe como router MoE, sin cifras) |
+| Arquitectura | Familia heterogenea: ChebyKAN + Temporal GDP + Engram + Oblivious GBDT (Nexus-Nano); meta-router MoE (Nexus-MoE Router); Dory-2.0 looped attention + Engram N-gram memory (TradeLM INT8) |
+| Parametros totales | No disponible (el autor no publica recuento de parametros; el repo figura con 0.0 GB) |
+| Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 (TradeLM); GGUF v3 cuantizado (Nexus-Nano ~19 KB); resto no disponible |
+| Tipos de cuantizacion | INT8 (TradeLM INT8); GGUF v3 cuantizado; ONNX Opset 17 |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors, GGUF v3, ONNX (Opset 17) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe una arquitectura modular poco convencional. Nexus-Nano se presenta como un especialista de decisión destilado que combina ChebyKAN, una capa Temporal GDP, memoria Engram, un GBDT "oblivious" y simetría exacta sign-equivariant entre compra y venta (BUY <-> SELL). TradeLM INT8 emplea Dory-2.0 con atención en bucle (looped attention) y memoria N-gram Engram, con paridad bit-exacta declarada entre implementaciones en Rust y PyTorch. Nexus-MoE Router añade enrutado por régimen de mercado con gating causal de spread y un mecanismo autorreparable denominado LiveDriftGuard.
+La familia combina enfoques no estandar. Nexus-Nano es un especialista de decisión descrito como ChebyKAN destilado con componentes Temporal GDP, Engram, Oblivious GBDT y simetria exacta BUY/SELL (sign-equivariant). Nexus-MoE Router actúa como meta-router consciente de regimenes que combina senales de especialistas con gating causal de spread y un mecanismo de auto-reparacion denominado LiveDriftGuard. TradeLM INT8 emplea atención looped Dory-2.0 junto con memoria N-gram Engram para razonamiento financiero y de riesgo. Los especialistas no decisionales cubren regimen macro (FRED), control de sesgo (TiltGuard), riesgo de cola (TailRisk), coste de ejecución (ExecCost) y senal de noticias (NewsPulse v2).
 
-El entrenamiento se declara "from scratch" y estrictamente sin fuga de futuro: validación walk-forward con pliegues en los que los años de entrenamiento son anteriores al año de test, y evaluación con tickers no vistos seleccionados aleatoriamente. No se especifican en la información disponible el número de tokens, la composición del dataset, ni el uso de RLHF o DPO. Tampoco hay detalle sobre hiperparámetros, presupuesto de cómputo ni tamaño real de los conjuntos de entrenamiento.
+El entrenamiento se realizó desde cero con folds walk-forward anuales. No se especifica el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Como innovacion destacable, el autor reporta paridad bit-exacta entre Rust y PyTorch en INT8 para TradeLM, y una latencia de aproximadamente 26 µs por barra en Nexus-Nano sobre un solo nucleo de CPU.
 
 ## Capacidades
 
-- Generación de decisiones de trading (compra/venta) mediante Nexus-Nano, con simetría exacta entre las señales BUY y SELL.
-- Enrutado de señales por régimen de mercado mediante Nexus-MoE Router, con gating causal de spread y mecanismo LiveDriftGuard.
-- Razonamiento financiero y de riesgo en formato LLM compacto mediante TradeLM INT8, con velocidades declaradas de 270–720 tok/s en un núcleo de CPU.
-- Especialistas no decisionales: MacroRegime (FRED), TiltGuard, TailRisk, ExecCost y NewsPulse v2.
-- Ejecución en el borde: Rust puro, WebAssembly, Android/iOS y CPU en la nube.
-- Inferencia local con coste declarado de 0 USD frente a aproximadamente 0,10 USD / 1M en hosting.
-- Compatibilidad de despliegue multiplataforma vía ONNX (DirectML, CoreML, NNAPI, TensorRT, WebGPU) y GGUF.
-- No se documentan capacidades de tool calling, agentes multi-paso, visión, audio ni multilingüismo en la información disponible.
+- Decision de trading de baja latencia (Nexus-Nano), con simetria exacta entre senales BUY y SELL.
+- Enrutado consciente de regimenes que combina senales de multiples especialistas (Nexus-MoE Router).
+- Razonamiento financiero y de riesgo en lenguaje natural (TradeLM INT8), con generacion de texto a unos 272 tok/s en un nucleo de CPU.
+- Deteccion de regimen macroeconomico a partir de datos FRED (MacroRegime).
+- Control de sesgo direccional (TiltGuard), estimacion de riesgo de cola (TailRisk) y modelado de coste de ejecucion (ExecCost).
+- Procesamiento de senal de noticias (NewsPulse v2).
+- Ejecucion en Rust nativo, WebAssembly, Android/iOS y CPU en la nube.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Ejecución de decisiones en el borde: desplegar Nexus-Nano (~19 KB) en un dispositivo Android, iOS o en un navegador vía WASM para generar señales BUY/SELL en el rango de 12–25 µs por consulta en un solo núcleo de CPU, evitando el coste y la latencia de un servicio remoto.
-- Gestión del régimen de mercado en tiempo real: usar Nexus-MoE Router para enrutar las señales de especialistas según el régimen detectado y aplicar el gating causal de spread antes de ejecutar órdenes.
-- Evaluación de riesgo en cartera local: invocar TailRisk y TiltGuard desde un proceso en Rust para estimar exposición y recortar posiciones en bucle sin dependencias cloud.
-- Control de coste de ejecución: consultar ExecCost antes de enviar una orden para estimar el coste real de ejecución según spread y condiciones de mercado y descartar operaciones no rentables.
-- Análisis macroeconómico automatizado: emplear MacroRegime con datos de FRED para etiquetar el entorno macro y condicionar las decisiones del resto de especialistas.
-- Procesado de titulares financieros: usar NewsPulse v2 en un pipeline de noticias para extraer señales a partir de titulares y pasarlas al router.
-- Razonamiento financiero asistido en local: ejecutar TradeLM INT8 sobre una CPU para generar explicaciones o análisis textuales de riesgo sin enviar datos a un tercero.
-- Backtesting reproducible: aprovechar los formatos safetensors/ONNX y la paridad Rust-PyTorch para reproducir validaciones walk-forward sin fuga de futuro en un entorno de investigación propio.
+- Investigacion academica sobre modelos financieros compactos: los pesos en safetensors y ONNX permiten reproducir experimentos de decision y razonamiento con requisitos de computo minimos, adecuado para estudiar arquitecturas como ChebyKAN o atención looped en dominios financieros.
+- Prototipado de pipelines de senales en edge: Nexus-Nano (~19 KB en GGUF) puede ejecutarse en microcontroladores o dispositivos moviles con latencia de decenas de microsegundos, util para validar ideas de ejecucion de baja latencia antes de escalar.
+- Simulacion y backtesting de estrategias: los especialistas MacroRegime, TailRisk y ExecCost permiten construir entornos de simulacion que modelan regimen, riesgo de cola y costes, sin usar los pesos para operar en real.
+- Monitorizacion de deriva de modelos en produccion: el componente LiveDriftGuard del meta-router sirve como referencia para disenar mecanismos de auto-reparacion y deteccion de cambios de regimen en sistemas de ML financiero.
+- Analisis de noticias financieras: NewsPulse v2 puede emplearse en tareas de extraccion y clasificacion de senal informativa, integrado en pipelines de investigacion sobre impacto de noticias.
+- Educacion y formacion en IA financiera: TradeLM INT8 (~2 MB) permite ejecutar un modelo de razonamiento financiero en portatiles o navegadores via WebAssembly, util para demostraciones docentes y talleres.
+- Evaluacion de formatos de despliegue: el repositorio sirve como caso practico para comparar safetensors, GGUF v3 y ONNX en terminos de portabilidad y rendimiento en distintos runtimes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card enumera únicamente métricas de latencia y tamaño de artefacto (12–25 µs por consulta para Nexus-Nano en 1 núcleo de CPU, 270–720 tok/s para TradeLM INT8 en 1 núcleo, ~19 KB y ~2,0 MB respectivamente); no se han incluido MMLU, HumanEval, GSM8K ni resultados financieros comparables.
+El autor retira expresamente los resultados de TradeBench v1.0 y v1.1 por contener fallos. No se han publicado resultados de benchmarks validos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; los artefactos son muy pequeños (~19 KB Nexus-Nano, ~2 MB TradeLM INT8), por lo que la inferencia declarada es en CPU o en el borde.
-- GPU recomendadas: no se recomienda ninguna en concreto. La model card menciona DirectML, CoreML, NNAPI, TensorRT y WebGPU como backends ONNX compatibles.
-- Cabe en GPU de consumo: sí, por tamaño de los artefactos, aunque no se aportan cifras de VRAM.
-- Opciones de despliegue: Rust puro (crates/talyon-ai), WebAssembly, Android/iOS y CPU en la nube; los pesos GGUF v3 y ONNX Opset 17 son compatibles con runners GGUF y de ONNX Runtime (no se menciona vLLM, llama.cpp ni Ollama explícitamente).
-- Latencia y throughput declarados: 12–25 µs por consulta para Nexus-Nano en 1 núcleo de CPU; 270–720 tok/s para TradeLM INT8 en 1 núcleo de CPU; coste 0 USD en local o ~0,10 USD por 1M en hosting.
+- VRAM estimada: no disponible. El autor no publica recuento de parametros y el repo figura con 0.0 GB; no debe inferirse tamano de pesos ni VRAM a partir de ese dato.
+- GPU recomendadas: no disponible. El enfoque declarado es CPU y edge (Rust, WebAssembly, Android/iOS, DirectML, CoreML, NNAPI, TensorRT, WebGPU).
+- Cabe en GPU consumer: no disponible; el diseno apunta a ejecucion en CPU y dispositivos moviles.
+- Opciones de despliegue: Rust nativo (`crates/talyon-ai`), WebAssembly en navegador, Android/iOS, ONNX Runtime (DirectML, CoreML, NNAPI, TensorRT, WebGPU), PyTorch y Candle via safetensors, y GGUF v3.
+- Latencia y throughput reportados por el autor: Nexus-Nano ~26 µs por barra en un nucleo de CPU; TradeLM INT8 ~272 tok/s en un nucleo de CPU; coste declarado de $0 en local o ~$0,10 por 1M en hosting.
 
 ## Comparativa con modelos similares
 
-No disponible. En la información proporcionada no se incluyen modelos comparables de la misma categoría ni cifras de rendimiento que permitan una comparación cuantitativa con alternativas.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (modelos financieros de pesos abiertos o especialistas de decision de baja latencia).
 
 ## Limitaciones y advertencias
 
-- Advertencia explícita de riesgo: la model card indica que el trading conlleva riesgo sustancial de pérdida y que los resultados simulados, de backtesting y out-of-sample nunca garantizan beneficios futuros.
-- Riesgo de alucinación y fallos en cambios de régimen reconocido por el autor: "cualquier modelo de IA puede equivocarse, alucinar o fallar durante cambios de régimen".
-- Duración/alcance de la ventana de contexto: no disponible.
-- Idiomas soportados: no disponibles.
-- Licencia MIT: permite uso comercial, modificación y redistribución con atribución; no se documentan restricciones adicionales.
-- Tamaño de los artefactos muy reducido (19 KB y 2 MB): la capacidad de razonamiento y generalización queda limitada a lo que el autor documenta y no se respalda en benchmarks públicos.
-- Ausencia de benchmarks verificables y de detalles de entrenamiento (tokens, dataset, RLHF/DPO) limita la evaluación independiente.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: sin validación comunitaria.
-- El alcance del recuento de parámetros se declara sin verificar; no se debe inferir tamaño de pesos ni VRAM a partir de él.
-- Reproducibilidad parcial: la paridad bit-exacta Rust ↔ PyTorch se declara, pero no se aportan scripts de verificación en la información disponible.
+- El autor retira los resultados de TradeBench v1.0 y v1.1 y afirma que ninguno de los modelos tiene una ventaja de trading demostrada; en todas las barras horarias de cuatro pares de divisas entre 2021 y 2026, un modelo entrenado igual que el modelo intradia perdio dinero.
+- Uso declarado solo para investigacion, no para operar.
+- Riesgo de alucinacion y de fallo en cambios de regimen, segun la propia advertencia del autor.
+- Sesgos conocidos: no disponible.
+- Limitaciones de contexto e idioma: no disponible.
+- Licencia MIT: permite uso comercial, pero el autor desaconseja explicitamente el uso para trading real.
+- El recuento de parametros no esta verificado y el tamano del repo es 0.0 GB; no deben inferirse requisitos de memoria a partir de esos datos.
+- El pipeline de Hugging Face figura como no disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/talyon/Talyon-Open-Trading-Models
-- No se han encontrado otros enlaces (papers, blogs, repositorios ni demos) en la información disponible.
+- Pagina de benchmarks y explicacion de la correccion: https://talyontrading.com/benchmarks

@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Krea-2-Sint-Pixel-Sprites-LoRA es un adaptador LoRA para el modelo de difusion de imagenes Krea 2 Turbo, desarrollado por Sapiensinteticos. Su proposito es forzar la salida del modelo base a una rejilla de pixeles fija de 8 px, de modo que los resultados sean pixel art autentico y no una ilustracion con estetica retro. Esta orientado a la generacion de sprites, objetos, props, tiles y mapas cenitales para videojuegos de estilo 16 bits.
+Krea 2 Sint Pixel Sprites LoRA es un adaptador LoRA de tipo text-to-image desarrollado por Sapiensinteticos que se acopla al modelo base krea/Krea-2-Turbo para la generación de sprites, iconos de objetos, props y mapas cenitales en estética de pixel art retro de 16 bits. El adaptador fija la generación de imágenes sobre una rejilla de píxeles de 8 px, de modo que la salida es directamente pixel art y no una ilustración que imita ese estilo.
 
-El adaptador se distribuye como un unico archivo safetensors de 218 MB (repositorio de 0,2 GB) y se integra en pipelines de `diffusers` o en ComfyUI sobre Krea 2 Turbo. La model card indica que, al reducir el render de 1024x1024 por un factor de 8 con interpolacion nearest neighbor, se obtiene un sprite real de 128x128, y que en personajes y objetos menos de 1 de cada 100 pixeles cambia en ese proceso de reduccion.
+La relevancia técnica reside en esa restricción de rejilla: al reducir una renderización de 1024x1024 por un factor de 8 con interpolación de vecino más cercano, se obtiene un sprite real de 128x128 píxeles y, según la model card, en personajes e ítems menos de 1 de cada 100 píxeles cambian durante la reducción. El adaptador ocupa 218 MB (repositorio de 0,2 GB) y se distribuye como archivo safetensors para diffusers y ComfyUI, lo que lo hace ligero y desplegable sobre el modelo base sin infraestructura adicional más allá de la que necesita Krea 2 Turbo.
 
-Su relevancia practica esta en el flujo de trabajo: no requiere postprocesado de pixelado ni herramientas externas de reduccion de paleta, y ofrece una API de pago por uso (0,05 USD por imagen) ademas del uso local. La licencia es propietaria (`sint-fyi-model-license`), lo que condiciona su adopcion en produccion comercial.
+Su uso previsto es la generación de assets para videojuegos con un único token disparador (`sintpixel`). Se probó sobre Krea 2 Turbo con 10 pasos, sampler euler, CFG 1 y resolución cuadrada de 1024x1024, con fuerza del LoRA de 1.0. La licencia es propietaria (`sint-fyi-model-license`), con acceso también mediante API de pago por imagen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion Krea 2 Turbo |
-| Parametros totales | no disponible (adaptador de 218 MB en safetensors) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (text-to-image; no hay contexto de tokens documentado) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (prompts en ingles en los ejemplos de la model card) |
-| Licencia | sint-fyi-model-license (propietaria, `license: other`) |
-| Formato de pesos | safetensors (`krea-2-sint-pixel-sprites_krea-1-0.safetensors`) |
-| Palabra de activacion | `sintpixel` |
-| Modelo base | krea/Krea-2-Turbo |
-| Resolucion de entrenamiento | 1024x1024, rejilla de 8 px |
-| Fuerza recomendada | 1.0 |
-| Muestreo probado | 10 pasos, sampler euler, CFG 1 |
-| Tamano del repositorio | 0,2 GB |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base de difusión krea/Krea-2-Turbo; arquitectura del modelo base no disponible |
+| Parametros totales | No disponible (archivo de pesos de 218 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo de imagen; resolución de entrenamiento y prueba de 1024x1024) |
+| Tipos de cuantizacion | No disponible (adaptador en safetensors; cuantizaciones del modelo base no disponibles) |
+| Idiomas soportados | No disponible (prompts en inglés en los ejemplos de la model card) |
+| Licencia | sint-fyi-model-license (licencia propietaria, etiquetada como "other") |
+| Formato de pesos | safetensors (`krea-2-sint-pixel-sprites_krea-1-0.safetensors`, 218 MB) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA convencional aplicado sobre Krea 2 Turbo, un modelo de difusion texto-a-imagen. No se documenta en la informacion disponible ni el numero de pasos de entrenamiento, ni el dataset utilizado, ni si hubo tecnicas de alineacion como RLHF o DPO. La innovacion declarada por el autor no esta en la arquitectura del adaptador, sino en el efecto sobre la salida: el LoRA impone una rejilla de pixeles de 8 px sobre el render de 1024x1024, de forma que cada celda de la rejilla corresponde a un pixel logico del sprite final.
+El artefacto es un adaptador LoRA, no un modelo completo: se carga sobre Krea 2 Turbo (relación `adapter` respecto al base `krea/Krea-2-Turbo`) y se aplica con fuerza 1.0. La model card no documenta la arquitectura interna del modelo base, el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de ajuste con RLHF o DPO. Tampoco se especifican el rango del LoRA ni los hiperparámetros de entrenamiento.
 
-La model card cuantifica la fidelidad de esa rejilla: al reducir el render 8x con nearest neighbor, en personajes y objetos menos del 1 % de los pixeles cambia, mientras que en mapas cenitales, al ser escenas mas densas, se conservan algunos pixeles sueltos ("strays"). El entrenamiento y las pruebas se hicieron con Krea 2 Turbo a 10 pasos, sampler euler y CFG 1, en formato cuadrado de 1024x1024, que es donde se midio la rejilla.
+La innovación técnica que sí se documenta es la cuantización de la salida a una rejilla de píxeles fija de 8 px en renderizaciones cuadradas de 1024x1024, medida en esa configuración. La decodificación recomendada del LoRA es por reducción 8x con vecino más cercano, lo que da sprites de 128x128. La model card indica que en personajes e ítems la tasa de píxeles alterados es inferior al 1 por ciento, mientras que en mapas cenitales aparecen algunos píxeles sueltos. El token disparador es `sintpixel` y las recetas de ejemplo usan 10 pasos, sampler euler, CFG 1, semillas 101 y 202.
 
 ## Capacidades
 
-- Generacion de sprites de personajes en pixel art con rejilla de 8 px, incluida indicacion de pose, orientacion y colores de equipo.
-- Generacion de iconos de objetos e inventario (pociones, cofres, props) sobre fondo plano.
-- Generacion de tiles y mapas cenitales de estilo RPG 16 bits (pueblos, caminos, casas, arboles, estanques).
-- Control de orientacion del sprite (izquierda/derecha) y de vista (frontal, tres cuartos, cenital) mediante prompt.
-- Fondo plano controlable por prompt (por ejemplo, "flat sage green background"), util para recorte posterior.
-- Reduccion directa a 128x128 con nearest neighbor sin perdida apreciable en personajes y objetos.
-- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento; es un modelo exclusivamente texto-a-imagen.
-- Capacidades multilingues: no disponibles; los ejemplos de la model card estan en ingles.
+- Generación de sprites de personaje (por ejemplo, caballero con casco con penacho, espada y escudo) en pose, dirección y paleta especificadas por prompt.
+- Generación de iconos de ítems (poción de salud en frasco de vidrio) centrados sobre fondo plano.
+- Generación de props y objetos de escenario (cofre de madera con herrajes de hierro y cerradura dorada) en vista tres cuartos.
+- Generación de mapas cenitales de tipo overworld RPG (aldea con caminos de tierra, casas de tejado rojo, árboles y estanque).
+- Control de paleta mediante descripción textual ("blue team colors", "flat sage green background").
+- Fondo plano de color sólido, útil para extracción posterior del sprite.
+- Estética retro de 16 bits con rejilla de píxeles de 8 px, orientada a producción de assets.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no aplica (modelo de imagen).
+- Capacidades multilingües: no disponibles; los ejemplos de la model card están en inglés.
+- No se documentan capacidades de visión, audio ni modos de pensamiento.
 
 ## Casos de uso
 
-- Produccion de sprites para prototipos de videojuego: generar un set de personajes (caballero, slime, NPC) con la misma rejilla y fondo plano permite integrarlos en un motor 2D tras reducir a 128x128, sin retoques manuales en la mayoria de los pixeles.
-- Creacion de hojas de assets para game jams: con 10 pasos por imagen y CFG 1, el coste por asset es bajo, lo que encaja en plazos cortos donde se necesita volumen de iconos y props coherentes.
-- Diseno de mapas cenitales para RPG: el adaptador genera overworlds con caminos, edificios y vegetacion en estilo 16 bits, utiles como base de nivel o como referencia de arte para el equipo de diseno.
-- Generacion de iconos de inventario: pociones, cofres y objetos con vista controlada y fondo plano se pueden producir en lote y recortar de forma automatizada para una UI de juego.
-- Iteracion de direccion artistica: al fijar la rejilla de pixeles, el equipo puede comparar variantes de color, pose y orientacion manteniendo la coherencia tecnica del pixel art, algo que un modelo generico no garantiza.
-- Integracion via API en pipelines de contenido: la API de Sapiensinteticos a 0,05 USD por imagen, con pago por llamada en USDC mediante x402, permite generar assets bajo demanda desde herramientas internas o agentes sin disponer de GPU.
-- Uso en ComfyUI dentro de un flujo de postprocesado: cargar el LoRA sobre Krea 2, generar a 1024x1024 y encadenar un nodo de reduccion nearest neighbor a 128x128 para producir el asset final de forma reproducible con semilla fija.
+- Producción de sprites para prototipos de videojuego: un desarrollador genera un sprite de 1024x1024 con `sintpixel` y lo reduce 8x con vecino más cercano para obtener un asset de 128x128 alineado a la rejilla, reduciendo el tiempo de iteración artística en fases de preproducción.
+- Generación de hojas de ítems para inventarios de RPG: con prompts como `pixel art game item icon` y fondo plano se obtienen iconos consistentes en paleta y escala, directamente recortables sobre fondo transparente.
+- Creación de mapas cenitales para juegos de rol retro: la variante de `top-down game map` produce escenarios de overworld con caminos, edificios y vegetación, útiles como bocetos de nivel o fondos de mapa.
+- Generación de props y elementos de escenario: cofres, barriles o mobiliario en vista tres cuartos con rejilla coherente, para poblar tilesets.
+- Herramientas de autoría para artistas independientes: el LoRA se integra en ComfyUI colocando el archivo en `models/loras` y cargándolo sobre Krea 2, permitiendo iterar semillas y prompts sin infraestructura de servidor.
+- Integración en pipelines de generación de assets por API: el modelo está expuesto como `krea-2-sint-pixel` en la API de Sapiens Sintéticos a 0,05 USD por imagen, con el token disparador aplicado automáticamente, lo que permite automatizar la producción de variaciones de un asset.
+- Uso por parte de agentes con pago por llamada: el endpoint x402 (`POST https://www.sapiensinteticos.com/api/x402/v1/styles/krea-2-sint-pixel`) permite que agentes con monedero paguen en USDC sobre Base por cada generación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta una metrica cualitativa de fidelidad de rejilla: en personajes y objetos, menos de 1 de cada 100 pixeles cambia al reducir el render 8x con nearest neighbor; en mapas se conservan algunos pixeles sueltos.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card solo aporta una métrica de fidelidad a la rejilla: tras reducir 8x con vecino más cercano, menos de 1 de cada 100 píxeles cambian en personajes e ítems, y en mapas cenitales quedan algunos píxeles sueltos. No hay comparativas cuantitativas con otros LoRA de pixel art.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base Krea 2 Turbo, no del adaptador, que solo anade 218 MB.
-- El adaptador en si ocupa 218 MB en disco y se carga junto con el modelo base en memoria.
-- GPU recomendadas: no disponibles en la informacion proporcionada; al operar a 1024x1024 sobre un modelo de difusion, se requiere una GPU con VRAM suficiente para el modelo base completo.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
-- Opciones de despliegue: `diffusers`, ComfyUI (carpeta `models/loras`), API gestionada de Sapiensinteticos y endpoint x402 para agentes.
-- Latencia y throughput: no disponibles; la configuracion probada es de 10 pasos con sampler euler y CFG 1, lo que reduce el coste frente a configuraciones de mas pasos.
+- El adaptador pesa 218 MB en safetensors; los requisitos de VRAM vienen determinados por el modelo base Krea 2 Turbo, cuyas especificaciones no están disponibles en la información proporcionada.
+- No se dispone de datos de VRAM estimada ni de GPU recomendadas (A100, H100, RTX 4090 u otras) para el modelo base.
+- Compatibilidad con GPU de consumo: no disponible, al depender del modelo base.
+- Opciones de despliegue documentadas: ComfyUI (archivo en `models/loras`), la librería diffusers, la API de Sapiens Sintéticos y el servicio AItag Connect en navegador sin GPU.
+- Latencia y throughput: no disponibles. Como referencia de coste, la API cobra 0,05 USD por imagen y AItag Connect 0,05 USD por imagen.
+- Configuración de inferencia probada: 10 pasos, euler, CFG 1, 1024x1024, fuerza LoRA 1.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Enfoque | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Krea-2-Sint-Pixel-Sprites-LoRA | LoRA text-to-image | Krea 2 Turbo | Pixel art con rejilla de 8 px para assets de juego | sint-fyi-model-license (propietaria) | Hugging Face, Civitai, API de pago |
-| Krea 2 Turbo (modelo base) | Modelo de difusion completo | no aplica | Generacion de imagenes generalista | no disponible en esta ficha | Hugging Face |
-| Alternativas de LoRA de pixel art para otros modelos base | LoRA text-to-image | Distintos modelos de difusion | Pixel art y sprites | variable segun autor | Hugging Face, Civitai |
+| Krea 2 Sint Pixel Sprites LoRA | LoRA sobre Krea 2 Turbo | no disponible (218 MB) | 1024x1024, rejilla de 8 px | sint-fyi-model-license | Hugging Face, ComfyUI, API, AItag Connect, Civitai |
+| krea/Krea-2-Turbo (base) | Modelo de difusion text-to-image | no disponible | no disponible | no disponible | Hugging Face |
+| Otros LoRA de pixel art | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de especificaciones comparables de alternativas concretas en la informacion proporcionada, por lo que la comparativa se limita a categoria, base y licencia.
+No se dispone de información sobre modelos comparables de la misma categoría (LoRA de pixel art para sprites) en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- Licencia propietaria `sint-fyi-model-license`: es necesario revisar `LICENSE.md` antes de cualquier uso comercial; no es una licencia open source.
-- El adaptador depende del modelo base Krea 2 Turbo; no funciona de forma autonoma y hereda las limitaciones de este.
-- La rejilla de 8 px se midio en formato cuadrado de 1024x1024; otros tamanos o relaciones de aspecto pueden romper la alineacion de pixeles.
-- En mapas cenitales se conservan pixeles sueltos tras la reduccion, por lo que requieren revision manual; en personajes y objetos el autor reporta menos del 1 % de pixeles alterados, no cero.
-- La fuerza recomendada es 1.0; valores distintos no estan documentados y pueden degradar la rejilla.
-- No hay informacion sobre sesgos del modelo, riesgo de alucinacion visual, idiomas soportados ni comportamiento con prompts fuera del dominio de pixel art.
-- El uso via API tiene coste por imagen (0,05 USD) y el pago con agentes se realiza en USDC sobre Base mediante x402, lo que introduce dependencia de un proveedor externo.
-- No se documentan requisitos de hardware ni latencias, lo que dificulta planificar el despliegue en produccion.
-- El modelo esta orientado exclusivamente a generacion de imagenes; no ofrece texto, codigo, razonamiento ni tool calling.
+- Sesgos conocidos: no disponibles; la model card no documenta evaluación de sesgos.
+- Riesgo de alucinación: no aplica en el sentido textual, pero sí existe riesgo de artefactos visuales; en mapas cenitales la model card advierte de píxeles sueltos tras la reducción 8x.
+- La rejilla de 8 px se midió en resolución cuadrada de 1024x1024; no hay garantía de alineación en otras resoluciones o relaciones de aspecto.
+- El LoRA está entrenado y probado sobre Krea 2 Turbo con 10 pasos, euler, CFG 1 y fuerza 1.0; otros valores no están verificados.
+- Idiomas: no hay datos de soporte multilingüe; los ejemplos y el token disparador están en inglés.
+- Licencia propietaria `sint-fyi-model-license`: las restricciones concretas de uso comercial deben consultarse en el archivo LICENSE.md del repositorio; no se detallan en la información disponible.
+- Dependencia obligatoria del modelo base krea/Krea-2-Turbo, cuyas condiciones de licencia y requisitos de hardware no se especifican aquí.
+- El uso mediante API tiene coste por imagen (0,05 USD) y requiere cuenta o monedero con USDC sobre Base para el endpoint x402.
+- Repositorio con solo 2 likes y 1139 descargas en el momento de la consulta: ecosistema de usuario reducido y poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Sapiensinteticos/Krea-2-Sint-Pixel-Sprites-LoRA
+- Hugging Face: https://huggingface.co/Sapiensinteticos/Krea-2-Sint-Pixel-Sprites-LoRA
 - Modelo base: https://huggingface.co/krea/Krea-2-Turbo
-- Pagina en Civitai: https://civitai.com/models/3050706
-- API y precios: https://www.sapiensinteticos.com/en/api-pricing
+- AItag Connect (demo en navegador): https://www.aitag.app/connect/krea-2-sint-pixel
+- Civitai: https://civitai.com/models/3050706
+- API de Sapiens Sintéticos (precios): https://www.sapiensinteticos.com/en/api-pricing
 - Endpoint x402: https://www.sapiensinteticos.com/api/x402/v1/styles/krea-2-sint-pixel
+- Licencia: LICENSE.md en el repositorio de Hugging Face

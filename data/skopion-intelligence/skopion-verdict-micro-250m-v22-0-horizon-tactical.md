@@ -2,106 +2,113 @@
 
 ## Resumen
 
-SKOPION Verdict Micro-250M v22.0 ABSOLUTE-HORIZON Tactical es un modelo de clasificación de texto de 250 millones de parámetros desarrollado por SKOPION-Intelligence, un programa europeo de I+D centrado en IA de decisión soberana, ciberseguridad KRITIS y criptografía post-cuántica. El modelo se presenta como un "decision model" táctico orientado a entornos de borde (UAV táctico, radio SDR, BMC air-gap, Raspberry Pi 5), con un consumo energético declarado de 0,08 julios por decisión y un peso de 0,48 GB.
+skopion-verdict-micro-250m-v22.0-horizon-tactical es un modelo de clasificación de texto de 250 millones de parámetros desarrollado por SKOPION-Intelligence. Pertenece a la generación v22.0 ABSOLUTE-HORIZON del programa SKOPION Verdict, orientada a la emisión de veredictos y evaluaciones de decisión en dominios de verificación formal (TLA+, Coq, Lean 4), zkML (EZKL Halo2, RISC Zero zkVM), criptografía post-cuántica (FIPS 203/204/205) y cumplimiento normativo europeo (KRITIS, NIS2, DORA, EU AI Act).
 
-La propuesta del autor gira en torno a tres ejes: verificación formal (síntesis en TLA+, Coq y Lean 4), pruebas criptográficas zkML (EZKL Halo2, RISC Zero zkVM) y cumplimiento normativo europeo (KRITIS, NIS2, DORA, EU AI Act) junto con criptografía post-cuántica FIPS 203/204/205. El modelo declara un 99,30% de precisión media en una matriz externa de 150 suites (44.340 evaluaciones sobre 120 modelos) y un 100% en las olas 21, 22 y 23 de su propio benchmark.
+El modelo se posiciona como un evaluador de bajo consumo energético (0,08 J por decisión) para despliegue en hardware táctico y periférico: UAV, radios SDR, BMC en air-gap y Raspberry Pi 5. Según la model card, su arquitectura incorpora FP-GRPO, control de riesgo conformal con nivel de confianza de "seis nueves" (99,9999 %, alpha = 0,000001) y atestación criptográfica mediante zk-STARK de 128 bits (DEEP-FRI) combinada con ML-KEM-1024, ML-DSA-87 y SLH-DSA.
 
-Es relevante ahora por su encuadre en el cumplimiento del EU AI Act y la normativa NIS2/DORA, y por su enfoque en atestación criptográfica y control de riesgo conformal (99,9999%, alfa = 0,000001). No obstante, conviene subrayar que los resultados son declarados por el autor y no verificados de forma independiente, y que el modelo tiene cero descargas y cero "likes" en Hugging Face en el momento de la ficha.
+Es relevante ahora porque los casos de uso que declara (auditoría de cumplimiento regulatorio europeo, verificación de pruebas formales y atestación criptográfica de decisiones) son áreas donde las organizaciones necesitan modelos pequeños, auditables y desplegables en entornos aislados. No obstante, debe advertirse que la model card indica explícitamente que es un checkpoint archivado con pesos no publicados (`weights_published = false`), por lo que no es posible ejecutarlo ni reproducir sus resultados a partir del repositorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia `transformers`); detalles internos no disponibles |
-| Parámetros totales | 250M |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | No disponible (la model card no detalla la arquitectura interna; se cita FP-GRPO y control conformal, pero no la topología de red) |
+| Parametros totales | 250M |
+| Parametros activos | No aplica (no se declara que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | en, de, pl |
-| Licencia | `skopion-sovereign-kritis-audit-license-v1.0` (licencia "other", no estándar) |
-| Formato de pesos | No disponible (librería `transformers`; no se especifica safetensors/GGUF) |
+| Tipos de cuantizacion | No disponible (la model card indica un tamano de despliegue de 0,48 GB, sin detallar formatos de cuantizacion) |
+| Idiomas soportados | Ingles, aleman, polaco |
+| Licencia | skopion-sovereign-kritis-audit-license-v1.0 (licencia propietaria "other") |
+| Formato de pesos | No disponible; la model card indica `weights_published = false` (los pesos no estan publicados) |
+| Libreria | transformers |
+| Pipeline | text-classification |
+| Tamano de despliegue declarado | 0,48 GB |
+| Consumo energetico declarado | 0,08 J por decision (en UAV tactico, radio SDR, BMC air-gap y Raspberry Pi 5) |
+| Control de riesgo | Conformal split con confianza del 99,9999 % (alpha = 0,000001) |
+| Atestacion criptografica | PCVC-v22-zkSTARK (128-bit DEEP-FRI) + FIPS-203 ML-KEM-1024, FIPS-204 ML-DSA-87, FIPS-205 SLH-DSA |
 
 ## Arquitectura y entrenamiento
 
-El autor describe el modelo como un "decision model" de 250M parámetros con pipeline `text-classification`, entrenado con una técnica que denomina "FP-GRPO" (no se detalla en la información disponible qué significa exactamente ni su implementación). Se menciona también la integración de zkML y PQC en el pipeline de release, aunque no se especifica si forman parte del entrenamiento o solo del proceso de atestación y verificación posterior.
+La informacion disponible no describe la arquitectura interna del modelo (tipo de transformer, numero de capas, dimension de atencion ni mecanismo de atencion). La model card si menciona componentes de entrenamiento y verificacion: FP-GRPO (una variante de optimizacion por politica con recompensa, presumiblemente aplicada a un modelo de veredicto o reward model), control de riesgo conformal con nivel alpha = 0,000001, y una capa de atestacion criptografica basada en zk-STARK con parametros post-cuanticos FIPS 203/204/205.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Las innovaciones declaradas se centran en la verificación formal (síntesis en TLA+, Coq y Lean 4), la prueba criptográfica zkML (EZKL Halo2 y RISC Zero zkVM) y el control de riesgo conformal split-conformal con alfa = 0,000001, junto con atestación PCVC-v22-zkSTARK (128-bit DEEP-FRI) y algoritmos post-cuánticos FIPS 203 ML-KEM-1024, FIPS 204 ML-DSA-87 y FIPS 205 SLH-DSA. No se detalla la arquitectura interna (número de capas, dimensión oculta, mecanismo de atención) más allá de la etiqueta genérica `transformers`.
+Tampoco se detallan el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO mas alla de la mencion a FP-GRPO. El modelo se evalua sobre SKOPION-Verdict-Bench-150Suites (150 suites, 44.340 evaluaciones, 120 modelos comparados), segun los datos del model-index. No se ha publicado informacion sobre datos de preentrenamiento ni sobre la procedencia de las etiquetas de clasificacion.
 
 ## Capacidades
 
-- Clasificación de texto y toma de decisiones binarias o multiclase en dominios de seguridad y cumplimiento normativo.
-- Verificación formal: síntesis y evaluación en TLA+, Coq y Lean 4 según las olas 21 del benchmark declarado.
-- Pruebas zkML: integración declarada con EZKL Halo2 y RISC Zero zkVM (ola 22).
-- Criptografía post-cuántica: evaluación de conformidad con FIPS 203/204/205 (ola 23).
-- Cumplimiento normativo: KRITIS, NIS2, DORA y EU AI Act.
-- Control de riesgo conformal con abstención calibrada (alfa = 0,000001).
-- Atestación criptográfica mediante PCVC-v22-zkSTARK (128-bit DEEP-FRI).
-- Soporte multilingüe limitado a inglés, alemán y polaco.
-- No se declara soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo "thinking" en la información disponible.
+- Clasificacion de texto orientada a la emision de veredictos y decisiones auditables (`pipeline_tag: text-classification`).
+- Evaluacion en dominios de verificacion formal: sintesis y comprobacion en TLA+, Coq y Lean 4 (Wave-21, 10 suites).
+- Evaluacion en dominios zkML: EZKL Halo2 y RISC Zero zkVM (Wave-22, 10 suites).
+- Evaluacion en criptografia post-cuantica y cumplimiento: FIPS 203/204/205, KRITIS, NIS2, DORA (Wave-23, 10 suites).
+- Capacidad declarada de operar como LLM-as-a-judge y reward model (etiquetas `llm-as-a-judge` y `reward-model`).
+- Control de riesgo conformal con garantia estadistica declarada del 99,9999 %.
+- Atestacion criptografica de decisiones mediante zk-STARK de 128 bits y algoritmos post-cuanticos.
+- Soporte multilingue limitado a ingles, aleman y polaco.
+- No se declaran capacidades de generacion de texto abierto, codigo general, matematicas fuera del ambito de evaluacion, vision, audio, tool calling ni razonamiento multi-paso con agentes.
 
 ## Casos de uso
 
-- Auditoría de cumplimiento NIS2/DORA: el modelo clasifica evidencias y decisiones de auditoría en entornos KRITIS, con control de riesgo conformal que permite abstenerse cuando la confianza es insuficiente, adecuado para pipelines de cumplimiento regulado.
-- Verificación formal asistida: uso en la ola 21 para generar y validar especificaciones en TLA+, Coq y Lean 4, integrándose en flujos de verificación de sistemas críticos.
-- Atestación zkML en entornos air-gap: despliegue en BMC aislado con pruebas criptográficas (EZKL Halo2, RISC Zero zkVM) para demostrar que una decisión se tomó con el modelo y los datos declarados.
-- Evaluación de conformidad post-cuántica: clasificación de implementaciones criptográficas frente a FIPS 203/204/205 en procesos de migración PQC.
-- Inferencia en borde táctico: despliegue en UAV, radio SDR o Raspberry Pi 5 con un consumo declarado de 0,08 J por decisión y 0,48 GB de peso, apto para plataformas con restricciones energéticas severas.
-- Filtrado y triaje de decisiones en SOC: clasificación de alertas y evidencias en inglés, alemán y polaco dentro de flujos de respuesta a incidentes.
-- Componente de "LLM-as-a-judge" o reward model: uso como evaluador de decisiones en pipelines de RL o de selección de respuestas, según las etiquetas del autor.
+- Auditoria de cumplimiento NIS2 y DORA: el modelo puede clasificar artefactos de evidencia (controles, registros, politicas) y emitir un veredicto con nivel de riesgo conformal declarado, adecuado para flujos de auditoria donde se requiere trazabilidad estadistica de la decision.
+- Verificacion de pruebas formales en TLA+, Coq y Lean 4: segun la model card, alcanza el 100 % en las 10 suites de Wave-21, por lo que se propone como filtro previo o posterior a un probador formal para detectar artefactos invalidos antes de invertir tiempo de computo.
+- Validacion de circuitos y pruebas zkML: con el 100 % declarado en las suites EZKL Halo2 y RISC Zero zkVM, puede usarse como compuerta de calidad en pipelines de generacion de pruebas criptograficas.
+- Comprobacion de parametros post-cuanticos: evaluacion de configuraciones FIPS 203/204/205 en procesos de migracion criptografica, clasificando si una configuracion cumple o no los requisitos declarados.
+- Despliegue en entornos air-gap y hardware tactico: el consumo declarado de 0,08 J por decision y el tamano de 0,48 GB lo hacen apto, segun el autor, para BMC aislados, radios SDR y Raspberry Pi 5 donde no es viable un modelo de mayor tamano.
+- Evaluacion automatizada de respuestas de otros modelos (LLM-as-a-judge): puede emplearse como reward model o juez en pipelines de evaluacion interna, siempre que se disponga de los pesos (no publicados en este checkpoint).
+- Filtrado de decisiones en sistemas de defensa con estandares NATO STANAG: la model card incluye la etiqueta `nato-stanag`, lo que sugiere uso en clasificacion de artefactos conforme a dichos estandares, aunque no se detalla el procedimiento.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` (no verificados de forma independiente):
+Datos declarados por el autor en el model-index (no verificados, `verified: false`):
 
-| Benchmark | Métrica | Valor |
+| Benchmark | Metrica | Valor |
 |---|---|---|
-| Strict-148 External Decision, Formal Proving, zkML & PQC Benchmark Matrix (150 suites / 44.340 evaluaciones) | Precisión media (%) | 99,3 |
-| Wave-21 TLA+/Coq/Lean-4 Formal Proving, Wave-22 EZKL/RISC Zero zkML & Wave-23 FIPS 203/204 PQC (%) | Precisión (%) | 100,0 |
+| Strict-148 External Decision, Formal Proving, zkML & PQC Benchmark Matrix (150 suites / 44.340 evaluaciones, 120 modelos) | Strict-148 External Mean Accuracy (%) | 99,3 |
+| Wave-21 TLA+/Coq/Lean 4 (10 suites), Wave-22 EZKL/RISC Zero zkML (10 suites), Wave-23 FIPS 203/204/205 PQC & KRITIS/NIS2/DORA (10 suites) | Accuracy (%) | 100,0 |
 
-No se han publicado resultados de benchmarks estándar de la industria (MMLU, HumanEval, GSM8K) en la información disponible. Los datos anteriores proceden exclusivamente de la model card del autor y no cuentan con verificación externa.
+Dataset declarado: SKOPION-Verdict-Bench-150Suites (tipo referenciado: SKOPION-Intelligence/SKOPION-Verdict-Bench-56Suites). No se han publicado en la informacion disponible resultados de benchmarks independientes (MMLU, HumanEval, GSM8K u otros) ni comparativas detalladas por modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 250M parámetros y 0,48 GB de peso declarado, la inferencia en FP16 requeriría aproximadamente 0,5 GB de pesos más overhead de activaciones.
-- GPU recomendadas: no especificadas por el autor; por tamaño, cualquier GPU consumer moderna (RTX 3060 en adelante) sería suficiente.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM, aunque el dato no está confirmado en la información disponible.
-- Plataformas de borde declaradas: Raspberry Pi 5, UAV táctico, radio SDR y BMC air-gap.
-- Opciones de despliegue: `transformers` (librería declarada); no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo se declara un consumo de 0,08 J por decisión en hardware de borde.
+- VRAM estimada para inferencia: no disponible de forma explicita. El tamano de despliegue declarado es de 0,48 GB, lo que sugiere que el modelo cabe en GPUs consumer de gama baja y en hardware integrado, pero no se especifica la precision de los pesos.
+- GPU recomendadas: no disponible. La model card menciona despliegue en Raspberry Pi 5, BMC air-gap, radios SDR y UAV tactico, lo que implica que no requiere GPU dedicada en esos escenarios.
+- Cabe en GPU consumer: si, segun el tamano declarado de 0,48 GB; no se detallan modelos concretos.
+- Opciones de despliegue: la libreria declarada es `transformers`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El unico dato de eficiencia es el consumo de 0,08 J por decision en el hardware citado.
+- Nota critica: al no estar publicados los pesos (`weights_published = false`), estos requisitos son teoricos y no permiten ejecucion real del checkpoint.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría. El autor menciona en su portal modelos de decisión de 4B, 9B y 27B con licencia Apache-2.0 dentro del mismo programa SKOPION Verdict, pero no se proporcionan especificaciones comparables (contexto, benchmarks estándar, licencia) para este modelo de 250M.
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|---|
+| skopion-verdict-micro-250m-v22.0-horizon-tactical | 250M | No disponible | 99,3 % media Strict-148; 100 % en Wave 21-23 (datos del autor, no verificados) | skopion-sovereign-kritis-audit-license-v1.0 (propietaria) | No publicados (`weights_published = false`) |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| skopion-verdict-micro-250m-v22.0-horizon-tactical | 250M | No disponible | `skopion-sovereign-kritis-audit-license-v1.0` | Hugging Face (0 descargas) |
-| SKOPION Verdict 4B / 9B / 27B (mismo programa) | 4B / 9B / 27B | No disponible | Apache-2.0 (según portal) | No confirmado en la información disponible |
-| Alternativas externas de clasificación de 250M | No disponible | No disponible | No disponible | No disponible |
+No se dispone en la informacion proporcionada de modelos comparables de clasificacion de veredictos con las mismas caracteristicas (verificacion formal, zkML y PQC). La model card cita una matriz de 120 modelos evaluados en 150 suites, pero no se incluyen los nombres ni los resultados de esos modelos en los datos disponibles.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks (99,3% y 100%) son declarados por el autor y no están verificados de forma independiente; deben tratarse con cautela.
-- Cero descargas y cero "likes" en Hugging Face en el momento de la ficha, lo que indica ausencia de validación por parte de la comunidad.
-- La licencia `skopion-sovereign-kritis-audit-license-v1.0` es una licencia "other" no estándar; es imprescindible revisar sus términos antes de cualquier uso comercial, ya que puede imponer restricciones de auditoría o soberanía.
-- Idiomas limitados a inglés, alemán y polaco; no se declara soporte de castellano.
-- No se especifican la longitud de contexto, los tipos de cuantización ni el formato de pesos, lo que dificulta la planificación de despliegue en producción.
-- Riesgo de alucinación y sesgos: no evaluado en la información disponible; al ser un modelo de clasificación, el riesgo principal es la clasificación errónea con alta confianza, mitigado parcialmente por el control conformal declarado.
-- Las afirmaciones sobre verificación formal, zkML y PQC son difíciles de auditar sin acceso al código, a los artefactos de prueba y a la documentación técnica detallada.
-- No se declara soporte de tool calling ni de agentes; no debe asumirse para casos de uso conversacionales o agénticos.
+- Pesos no publicados: la model card indica explicitamente `weights_published = false` y describe el repositorio como un "Archived Checkpoint Card". No es posible descargar ni ejecutar el modelo; solo existe la documentacion y las cifras declaradas.
+- Resultados no verificados: las metricas del model-index tienen `verified: false` y proceden del propio autor. No hay evaluacion independiente disponible.
+- Sesgos conocidos: no disponible. No se documenta analisis de sesgos ni composicion del dataset de entrenamiento.
+- Riesgo de alucinacion: no disponible de forma especifica; al ser un modelo de clasificacion, el riesgo principal seria la clasificacion erronea, pero no se aportan tasas de error fuera del benchmark del autor.
+- Cobertura linguistica limitada: solo ingles, aleman y polaco. No se declara soporte de castellano.
+- Longitud de contexto: no disponible, lo que impide evaluar su viabilidad en documentos largos.
+- Restricciones de licencia: la licencia `skopion-sovereign-kritis-audit-license-v1.0` es propietaria ("other"); no se detallan en la informacion disponible los terminos de uso comercial, redistribution ni auditoria. Es necesario revisar el enlace de licencia antes de cualquier uso en produccion.
+- Caveat de produccion: las afirmaciones de "100 %" en suites de verificacion formal, zkML y PQC, junto con el control conformal de "seis nueves", son cifras declaradas por el autor y no verificadas; no deben tomarse como garantia en entornos regulados sin una evaluacion independiente.
+- Ausencia de informacion sobre arquitectura y entrenamiento: no se puede auditar la procedencia de los datos ni el metodo de entrenamiento con la documentacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SKOPION-Intelligence/skopion-verdict-micro-250m-v22.0-horizon-tactical
-- DOI del release: https://doi.org/10.5281/zenodo.24009481
-- DOI conceptual: https://doi.org/10.5281/zenodo.24005152
+- Dataset SKOPION-Verdict-Bench-56Suites: https://huggingface.co/datasets/SKOPION-Intelligence/SKOPION-Verdict-Bench-56Suites
+- DOI (registro CERN/Zenodo): https://doi.org/10.5281/zenodo.24009481
+- Concept DOI: https://doi.org/10.5281/zenodo.24005152
 - DOI v20.0.0: https://doi.org/10.5281/zenodo.24005153
-- Comunidad Zenodo: https://zenodo.org/communities/skopion-intelligence/
-- Dataset de benchmarks en Kaggle: https://www.kaggle.com/datasets/skopionintelligence/skopion-verdict-v20-singularity-benchmarks
-- Repositorio GitHub: https://github.com/SKOPION-Intelligence/skopion-verdict-benchmarks
-- Envío JevBench / Decision Index: https://github.com/SKOPION-Intelligence/skopion-verdict-benchmarks/blob/main/docs/JEVBENCH_DECISION_INDEX_SUBMISSION.md
-- ORCID: https://orcid.org/0009-0002-1713-9490
+- Comunidad Zenodo SKOPION Intelligence: https://zenodo.org/communities/skopion-intelligence/
+- Licencia: https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program
 - Portal EN: https://skopion.de/en/research-innovation/skopion-verdict-ai-research-program
 - Portal DE: https://skopion.de/de/forschung-innovation/skopion-verdict-ki-forschungsprogramm
 - Portal PL: https://skopion.de/pl/badania-innowacje/program-badawczy-ai-skopion-verdict
-- GitHub de la organización: https://github.com/SKOPION-Intelligence/
+- GitHub: https://github.com/SKOPION-Intelligence/skopion-verdict-benchmarks
+- JevBench / Decision Index 0.4 Adapter: https://github.com/SKOPION-Intelligence/skopion-verdict-benchmarks/blob/main/docs/JEVBENCH_DECISION_INDEX_SUBMISSION.md
+- Dataset en Kaggle: https://www.kaggle.com/datasets/skopionintelligence/skopion-verdict-v20-singularity-benchmarks
+- ORCID: https://orcid.org/0009-0002-1713-9490

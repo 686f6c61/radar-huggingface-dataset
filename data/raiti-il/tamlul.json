@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "raiti-il/tamlul",
+  "slug": "raiti-il-tamlul",
+  "author": "raiti-il",
+  "url": "https://huggingface.co/raiti-il/tamlul",
+  "created_at": "2026-12-28T10:31:20.000Z",
+  "updated_at": "2026-12-28T10:31:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers.js",
+  "languages": [
+    "he"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "whisper",
+    "hebrew",
+    "automatic-speech-recognition",
+    "he",
+    "base_model:ivrit-ai/whisper-large-v3",
+    "base_model:quantized:ivrit-ai/whisper-large-v3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3539843607,
+  "storage_human": "3.5 GB",
+  "context_length": null,
+  "base_model": "ivrit-ai/whisper-large-v3, showf/hebstt-he-v11-ct2",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

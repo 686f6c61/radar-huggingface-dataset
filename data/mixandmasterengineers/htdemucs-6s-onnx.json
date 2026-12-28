@@ -5,7 +5,7 @@
   "author": "mixandmasterengineers",
   "url": "https://huggingface.co/mixandmasterengineers/htdemucs-6s-onnx",
   "created_at": "2026-12-27T21:04:31.000Z",
-  "updated_at": "2026-12-27T21:04:44.000Z",
+  "updated_at": "2026-12-27T21:53:39.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,10 +13,10 @@
   "languages": [],
   "tags": [
     "onnxruntime",
+    "onnx",
     "audio",
     "source-separation",
     "demucs",
-    "onnx",
     "license:mit",
     "region:us"
   ],
@@ -25,8 +25,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 115505243,
+  "storage_human": "116 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

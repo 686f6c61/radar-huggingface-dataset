@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/SixanAI-Fast-1-i1-GGUF",
   "created_at": "2026-12-03T14:53:04.000Z",
-  "updated_at": "2026-12-03T15:17:34.000Z",
+  "updated_at": "2026-12-27T19:55:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
   "tags": [
     "transformers",
     "gguf",
+    "deprecated",
     "text-generation-inference",
     "unsloth",
     "trl",
@@ -31,7 +32,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 7974,
+  "downloads_30d": 7979,
   "trending_score": 0,
   "parameters": 4647450147,
   "parameters_human": "4.65B",

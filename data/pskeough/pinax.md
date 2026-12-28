@@ -2,101 +2,95 @@
 
 ## Resumen
 
-Pinax es una versión cuantizada y aligerada de FLUX.2 [klein] 4B, el modelo de generación de imágenes de Black Forest Labs, publicada por el usuario pskeough como release independiente y no afiliada a Black Forest Labs. Su objetivo es reducir de forma drástica el peso en disco y el consumo de VRAM para poder ejecutar generación y edición de imágenes en ComfyUI sobre GPUs de consumo, manteniendo un compromiso razonable de calidad.
+Pinax es un paquete de archivos reducido y cuantizado derivado de FLUX.2 [klein] 4B de Black Forest Labs, publicado por el usuario pskeough como release independiente y sin respaldo del autor original. Su propósito es facilitar la generación y el repintado de imágenes en ComfyUI con un consumo de disco y memoria notablemente inferior al modelo base: el modelo de imagen pasa de 7,75 GB en bf16 a unos 2,46 GB mediante cuantización int4 en 80 capas, el codificador de texto se sustituye por Qwen3-0.6B más un traductor entrenado específicamente y el decodificador se reemplaza por TAEF2.
 
-El paquete sustituye el codificador de texto Qwen3-4B (8,04 GB) por Qwen3-0.6B más un traductor entrenado específicamente (748,9 MB), reemplaza el VAE completo por el decodificador TAEF2 (5,36 MB) y almacena 80 capas del modelo de imagen en 4 bits mientras el resto permanece en bf16. El resultado son 3,2 GB de repositorio frente a los cerca de 15 GB del stack original.
+El modelo ofrece dos flujos principales: *paint-over* (recibe una imagen y una frase y repinta la imagen) y *prompt-only* (genera una imagen a partir de solo una frase). Además, incluye una página local, `pinax.html`, servida por ComfyUI, con pestañas para dibujar, editar y renderizar vistas de archivos 3D (GLB, glTF, OBJ, FBX, STL, PLY) como fotografía o pintura.
 
-Es relevante ahora porque permite generar y repintar imágenes con calidad de modelo fundacional en tarjetas de 16 GB —el autor reporta 4,9 GB de pico frente a 10,4 GB del original en una RTX 5060 Ti— con latencias de 1,3 a 2,1 segundos por imagen. La licencia es Apache 2.0 y el modelo base es de tipo texto-a-imagen e imagen-a-imagen.
+Es relevante ahora por su enfoque pragmático: permite ejecutar edición y generación de imágenes con un modelo de la familia FLUX.2 en hardware más modesto y con un flujo de instalación guiado, a costa de renunciar al codificador de texto original y a parte de la calidad del modelo completo. El repositorio ocupa 3,2 GB y acumula 57 descargas y 0 me gusta en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion de FLUX.2 [klein] 4B modificado (80 capas en int4, resto en bf16); codificador de texto Qwen3-0.6B mas traductor; decodificador TAEF2 |
-| Parametros totales | No disponible en numero de parametros; el modelo base es FLUX.2 [klein] 4B. Peso del modelo de imagen: 2.464.249.672 bytes |
-| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible (no aplica como ventana de contexto textual; el prompt lo procesa Qwen3-0.6B, cuya longitud de contexto no se especifica) |
-| Tipos de cuantizacion | int4 (w4a8 en el modelo de imagen, 80 capas en 4 bits); resto de capas en bf16 |
-| Idiomas soportados | No disponible (las etiquetas del repo no indican idiomas; los prompts de ejemplo estan en ingles) |
+| Arquitectura | Modelo de difusión de imágenes derivado de FLUX.2 [klein] 4B; 80 capas cuantizadas en 4 bits y el resto en bf16; codificador de texto Qwen3-0.6B con traductor adicional; decodificador TAEF2 |
+| Parámetros totales | No disponible de forma explícita; el modelo base es FLUX.2 [klein] 4B y el codificador de texto es Qwen3-0.6B |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de imagen) |
+| Tipos de cuantización | int4 (w4a8) en 80 capas del modelo de imagen; bf16 en el resto |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors; workflows en formato API de ComfyUI (JSON) |
+| Formato de pesos | safetensors (`pinax_painter_w4a8.safetensors`, `pinax_translator.safetensors`, `taef2_decoder.safetensors`, `taef2_encoder.safetensors`, entre otros) |
 
 ## Arquitectura y entrenamiento
 
-Pinax es un modelo de difusión derivado de FLUX.2 [klein] 4B. La modificación afecta a cuatro componentes. En primer lugar, el modelo de imagen pasa de 7.751.109.744 bytes en bf16 a 2.464.249.672 bytes, con 80 capas almacenadas en 4 bits y el resto en bf16; el autor indica que este componente solo se almacenó con menos bits y no se reentrenó. En segundo lugar, el codificador de texto Qwen3-4B se reemplaza por Qwen3-0.6B (sin cambios) más un traductor entrenado, que mapea las representaciones del modelo pequeño a las del original. En tercer lugar, el decodificador VAE completo se sustituye por TAEF2 (5,36 MB), manteniéndose el VAE completo únicamente para leer la imagen de entrada en el modo paint-over. Por último, el proceso de muestreo se reemplaza por un esquema en dos fases: dibujo a media resolución durante 2 o 3 pasos, upscale latente 2x y un paso final a resolución completa.
+Pinax no es un modelo entrenado desde cero, sino una reempaquetadura cuantizada de FLUX.2 [klein] 4B. El modelo de imagen original, de 7.751.109.744 bytes en bf16, se ha almacenado en 2.464.249.672 bytes: 80 capas pasan a 4 bits (formato w4a8) y el resto permanece en bf16. Según la model card, el modelo de imagen no se ha entrenado más, solo se ha almacenado con menos bits. El codificador de texto original, Qwen3-4B (8.044.981.992 bytes), se sustituye por Qwen3-0.6B (1.503.300.328 bytes, sin cambios) más un traductor de 748.999.664 bytes que sí se ha entrenado adicionalmente para mapear las representaciones del codificador pequeño al espacio del original.
 
-El traductor se entrenó partiendo de gafr1/translator en dos rondas, la segunda iniciada desde el mejor fichero de la primera, usando como objetivo la salida del modelo original (la model card se corta en este punto, por lo que no se detallan más datos como número de tokens o composición del dataset). No se describe entrenamiento con RLHF o DPO. Los pesos fueron creados y probados con ComfyUI 0.37.0, comfy-kitchen 0.2.35 y PyTorch 2.14.0 con CUDA 13.0; versiones anteriores de ComfyUI podrían no leer el formato de 4 bits.
+El decodificador completo (VAE) se reemplaza por TAEF2 (5.360.500 bytes), un decodificador pequeño; el VAE completo de FLUX.2-klein-4B solo se usa para leer la imagen de entrada en el modo *paint-over*. El proceso de generación se divide en dos fases: primero se dibuja a media resolución y después se aplica un escalado 2x en el espacio latente con `flow_upscaler.safetensors` y un paso final a resolución completa. El repositorio indica que los archivos se han preparado y usado con ComfyUI 0.37.0, comfy-kitchen 0.2.35 y PyTorch 2.14.0 (CUDA 13.0); las versiones anteriores de ComfyUI pueden no leer el formato de 4 bits.
 
 ## Capacidades
 
-- Generación de imágenes a partir de una frase (prompt-only), equivalente a texto-a-imagen.
-- Edición y repintado de imágenes de entrada (paint-over), equivalente a imagen-a-imagen con instrucción textual.
-- Edición guiada por prompt sobre escenas 3D renderizadas: convierte una escena 3D en pintura al oleo o en fotografía según el prompt.
-- Modificación de escenas, como cambio de día a noche, con la misma composición de la imagen de entrada.
-- Integración nativa en ComfyUI mediante workflows en formato API (envío a `/prompt`) y nodos propios en `custom_nodes/pinax_nodes/`, sin paquetes Python extra.
-- Dos rutas de inferencia configurables: normal (3 pasos a media resolución, 0,25 MP de entrada) y fast (2 pasos, 0,125 MP), con menor fidelidad a la imagen original en la ruta rápida.
-- Control de resolución (dimensiones finales divisibles por 32) y de semilla por paso.
-- No tiene capacidades de visión, audio, tool calling ni razonamiento de agentes; es un modelo generativo de imagen.
+- Generación de imagen a partir de texto (*prompt-only*).
+- Edición y repintado de imagen a partir de una imagen y una frase (*paint-over*), con estilo configurable (por ejemplo, fotografía u óleo).
+- Renderizado de vistas 3D: lee GLB, glTF, OBJ, FBX, STL y PLY, permite rotar la escena y ajustar la luz, y renderiza sobre esa vista como fotografía o pintura.
+- Flujo de dos rutas: normal (3 pasos a media resolución y 1 paso a resolución completa) y rápida (2 pasos a media resolución y 1 paso final), con reducción adicional de la imagen de entrada en *paint-over*.
+- Página local integrada en ComfyUI (`/pinax`) con tres pestañas: Draw, Edit y 3D to picture.
+- Compatibilidad con otros modelos de imagen: la página permite añadir un flujo propio de ComfyUI y detectar prompt, imagen, tamaño y semilla.
+- Flujos de trabajo listos para usar (`pinax_paint_over.json`, `pinax_prompt_only.json`) y versiones de API para scripts (`normal_*_api.json`, `fast_*_api.json`).
+- Instalación guiada con descarga automática de los 5,1 GB de archivos y verificación de integridad (sha256 en `FILES.md`).
 
 ## Casos de uso
 
-- Generacion de ilustraciones en estacion de trabajo de consumo: con 4,9 GB de pico de VRAM y 1,3-1,5 segundos por imagen en una RTX 5060 Ti de 16 GB, permite iterar prompts localmente en ComfyUI sin GPU de datacenter.
-- Repintado de escenas 3D para previsualizacion de estilo: el modo paint-over convierte un render de bloqueo en una pintura al oleo o una fotografia que sirve de guia artistica antes de producir el render final.
-- Edicion rapida de imagenes en pipelines de contenido: cambio de iluminacion (dia a noche) o de ambiente manteniendo las proporciones de entrada, con el workflow en formato API enviado a `/prompt` de un ComfyUI en servicio.
-- Prototipado de variaciones visuales con la ruta fast: 1,3 segundos por imagen en prompt-only permite explorar decenas de variantes por prompt antes de fijar una semilla y resolver el resultado en la ruta normal.
-- Produccion automatizada en batch: los ficheros de workflow JSON y los nodos propios permiten scriptear lotes de imagenes a partir de una lista de prompts y tamano fijo, con semillas controladas por nodo.
-- Prototipado artistico conceptual a partir de una frase: el modo prompt-only a 1344 x 768 genera imagenes de referencia en menos de 2 segundos, util para moodboards y seleccion de conceptos.
-- Integracion como herramienta de conversion estilo-foto para marketing inmobiliario o de producto: se parte de una escena simple y se repinta como fotografia con el prompt adecuado, sin reentrenar el modelo.
+- **Edición de imágenes por lotes en ComfyUI:** aplicar cambios controlados (día a noche, cambios de estilo) sobre un conjunto de imágenes usando el flujo *paint-over* y los archivos `_api.json` lanzados desde un script contra el endpoint `/prompt`.
+- **Previsualización de escenas 3D:** importar un modelo GLB u OBJ, orientarlo y ajustar la luz en la pestaña 3D to picture para obtener una imagen fotorrealista o pictórica sin motor de render externo.
+- **Prototipado de conceptos visuales:** generar imágenes a partir de descripciones textuales con la ruta rápida (2 pasos a media resolución) para explorar ideas antes de producir con un modelo mayor.
+- **Repintado artístico de capturas o renders:** convertir renders planos o capturas de programas 3D en óleos o fotografías, como muestran los ejemplos de la model card con una calle y una carretera desértica.
+- **Automatización de pipelines de diseño:** integrar la generación en flujos de CI o scripts de producción de contenido gráfico mediante los cuatro flujos de API, aprovechando el bajo peso del paquete (3,2 GB) frente al modelo original.
+- **Demostraciones y entornos con poco almacenamiento:** desplegar un modelo estilo FLUX.2 en equipos con GPU de gama media o con 4 bits compatibles, donde el modelo completo en bf16 (~7,75 GB) no cabría con holgura.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (FID, CLIP score, etc.) en la informacion disponible. El autor sí reporta mediciones de tiempo y memoria en una RTX 5060 Ti de 16 GB con el modelo ya cargado, comparando el original (`flux-2-klein-4b-fp8.safetensors`, 4,07 GB, con codificador Qwen3-4B int4 de 3,85 GB y cuatro pasos a tamano completo) frente a Pinax:
-
-| Tarea (mediana) | Original (s) | Pinax normal (s) | Pinax fast (s) |
-|---|---|---|---|
-| Pintar desde una frase (8 prompts) | 3,9 | 1,5 | 1,3 |
-| Editar una imagen (5 prompts) | 7,6 | 2,1 | 1,7 |
-| Repintar una escena 3D (6 prompts) | 7,6 | 2,0 | 1,6 |
-
-Pico de memoria al repintar a 1344 x 768: 10,4 GB en el original y 4,9 GB en Pinax. No se midio el codificador completo de 8,04 GB.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4,9 GB de pico medida en repintado a 1344 x 768; inferencia texto-a-imagen con tamaño similar deberia quedar por debajo de ese valor, aunque no se reporta cifra exacta.
-- GPU recomendadas: la unica tarjeta probada es una RTX 5060 Ti de 16 GB, en la que cabe holgadamente. Por el pico medido, cualquier GPU de consumo con al menos 8 GB de VRAM deberia ser suficiente, aunque el autor no lo ha verificado.
-- No ha sido probada en A100, H100 ni RTX 4090 segun la model card.
-- Opciones de despliegue: ComfyUI 0.37.0 (version de referencia), con comfy-kitchen 0.2.35, PyTorch 2.14.0 y CUDA 13.0. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo. Los workflows se ejecutan en formato API contra el endpoint `/prompt`.
-- Latencia y throughput: 1,3-1,5 s por imagen en prompt-only, 1,7-2,1 s en edicion/paint-over en RTX 5060 Ti 16 GB; la primera imagen tras arrancar ComfyUI tarda mas.
-- Requiere descargar de terceros `qwen3_0.6b.safetensors` (Qwen/Qwen3-0.6B), `flow_upscaler.safetensors` (TensorForger/FlowUpscaler) y, para paint-over, el VAE de black-forest-labs/FLUX.2-klein-4B, ademas de los propios ficheros del repositorio (3,2 GB).
+- VRAM estimada: no disponible de forma explícita. El modelo de imagen cuantizado ocupa 2,46 GB en disco (w4a8), más el codificador Qwen3-0.6B (~1,5 GB en bf16), el traductor (~749 MB), TAEF2 (~5,4 MB) y, en *paint-over*, el VAE completo. El total descargado por la página de instalación es de 5,1 GB.
+- GPU recomendadas: no disponible. El entorno de referencia es PyTorch 2.14.0 con CUDA 13.0 y ComfyUI 0.37.0.
+- ¿Cabe en GPU de consumo? No disponible de forma explícita; el diseño cuantizado en 4 bits apunta a reducir requisitos, pero la model card no da cifras de VRAM ni modelos de GPU concretos.
+- Opciones de despliegue: ComfyUI (versión de referencia 0.37.0, con comfy-kitchen 0.2.35); los nodos de Pinax no requieren paquetes Python adicionales. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusión de imágenes).
+- Latencia y rendimiento: no disponibles. La ruta rápida reduce pasos a 2 a media resolución más 1 a resolución completa, y la ruta normal usa 3 más 1; en *paint-over* la entrada se reduce a 0,25 Mpx (normal) o 0,125 Mpx (rápida).
 
 ## Comparativa con modelos similares
 
-| Modelo | Peso del stack | Pico VRAM probado | Latencia por imagen | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pinax (este) | 3,2 GB de repo; modelo de imagen 2,46 GB | 4,9 GB (RTX 5060 Ti, repintado 1344x768) | 1,3-2,1 s | Apache 2.0 | Hugging Face, ComfyUI |
-| FLUX.2 [klein] 4B (original) | Modelo de imagen 7,75 GB bf16; codificador 8,04 GB | 10,4 GB en la misma prueba con FP8 + codificador int4 | 3,9-7,6 s en la misma prueba | no disponible en la informacion proporcionada | black-forest-labs/FLUX.2-klein-4B |
-| Qwen3-0.6B | 1,5 GB (codificador, no generador de imagen) | no aplica | no aplica | no disponible en la informacion proporcionada | Componente del stack, no alternativa |
+| Pinax | Base FLUX.2 [klein] 4B cuantizado; codificador Qwen3-0.6B | No aplica (imagen) | Sin benchmarks publicados | Apache 2.0 | Hugging Face, 57 descargas |
+| FLUX.2 [klein] 4B (base) | 4B (según nombre) | No aplica | Datos no disponibles en esta ficha | No disponible | Black Forest Labs / Hugging Face |
+| Qwen3-4B (codificador original) | 4B | No disponible | No disponible | No disponible | Hugging Face |
+| TensorForger/FlowUpscaler | No aplica (escalador latente) | No aplica | No disponible | No disponible | Hugging Face |
 
-No se han encontrado en la informacion otras alternativas de imagen-a-imagen comparables con datos de rendimiento; la comparativa se limita al modelo base y a los componentes del stack.
+No se dispone de datos suficientes para comparar benchmarks ni requisitos de VRAM con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El texto que aparece en las imagenes (letreros, etiquetas, firmas) suele salir ilegible y puede generar escritura falsa incluso sin pedirla en el prompt.
-- La ruta fast modifica la imagen de entrada mas que la ruta normal; no es adecuada cuando se requiere fidelidad alta respecto al original.
-- Las personas derivan mas que los lugares: caras, pelo y ropa se alejan de la entrada o de lo que dibuja el modelo original.
-- El codificador de texto pequeno puede interpretar el prompt de forma distinta al original, por lo que la misma semilla no produce la misma imagen que FLUX.2 [klein] 4B.
-- No incluye filtro de seguridad; aplican las limitaciones y usos fuera de alcance de la model card del modelo base.
-- El modelo de imagen solo se cuantizo, no se reentreno; las capacidades y sesgos del modelo base se heredan.
-- La cuantizacion int4 exige ComfyUI 0.37.0 o posterior segun las pruebas del autor; la version minima exacta compatible no esta documentada.
-- El modelo de texto Qwen3-0.6B debe descargarse por separado y renombrarse, y el paquete necesita tres ficheros externos adicionales para funcionar.
-- El modelo es un release independiente: no esta hecho, patrocinado ni respaldado por Black Forest Labs.
-- No hay informacion sobre idiomas soportados ni sobre uso comercial mas alla de la licencia Apache 2.0 declarada en el repositorio.
+- Release independiente no afiliada, patrocinada ni respaldada por Black Forest Labs; el nombre FLUX.2 solo se usa como referencia al modelo base.
+- El codificador de texto original (Qwen3-4B) se sustituye por Qwen3-0.6B más un traductor entrenado adicional; es previsible una pérdida de fidelidad en prompts complejos, aunque la model card no cuantifica el impacto.
+- El decodificador es TAEF2 en lugar del VAE completo, lo que afecta a la calidad de salida.
+- La cuantización int4 de 80 capas puede introducir degradación respecto al modelo en bf16; no se publican medidas de calidad.
+- Requiere versiones recientes de ComfyUI: puede fallar en versiones anteriores a la 0.37.0 (la versión mínima exacta no se conoce).
+- La página de instalación descarga 5,1 GB adicionales desde el repositorio y fuentes externas (Qwen, FlowUpscaler, FLUX.2-klein-4B); hay que verificar los sha256 de `FILES.md`.
+- Uso comercial permitido por la licencia Apache 2.0 del repositorio, pero deben revisarse las licencias de los componentes externos descargados (Qwen3-0.6B, FlowUpscaler, FLUX.2-klein-4B) para confirmar compatibilidad.
+- No se indican idiomas soportados ni sesgos conocidos; el modelo de imagen depende del prompt, por lo que existe riesgo de alucinación visual en escenas complejas.
+- La model card menciona que la instalación puede delegarse a un agente de IA mediante `AGENTS.md`; conviene revisar el contenido antes de ejecutarlo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/pskeough/Pinax
-- Modelo base: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
-- Codificador de texto: https://huggingface.co/Qwen/Qwen3-0.6B
-- Upscaler latente: https://huggingface.co/TensorForger/FlowUpscaler
-- Traductor base: https://huggingface.co/gafr1/translator
-- Documentacion del repositorio: `FILES.md`, `METHODS.md`, `AGENTS.md` y carpeta `nodes/pinax_nodes/` dentro del repositorio
+- Repositorio en Hugging Face: https://huggingface.co/pskeough/Pinax
+- Vídeo de demostración: https://youtu.be/01JD0IiiLIc
+- Descarga de ComfyUI: https://www.comfy.org/download
+- Nodos de Pinax: https://huggingface.co/pskeough/Pinax/resolve/main/pinax_nodes.zip?download=true
+- Página local: https://huggingface.co/pskeough/Pinax/resolve/main/pinax.html?download=true
+- Flujo paint-over: https://huggingface.co/pskeough/Pinax/resolve/main/workflows/pinax_paint_over.json?download=true
+- Flujo prompt-only: https://huggingface.co/pskeough/Pinax/resolve/main/workflows/pinax_prompt_only.json?download=true
+- Qwen3-0.6B: https://huggingface.co/Qwen/Qwen3-0.6B
+- FlowUpscaler: https://huggingface.co/TensorForger/FlowUpscaler
+- Modelo base FLUX.2-klein-4B: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B

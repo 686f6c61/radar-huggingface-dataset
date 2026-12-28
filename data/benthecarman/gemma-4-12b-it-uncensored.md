@@ -2,108 +2,115 @@
 
 ## Resumen
 
-`benthecarman/gemma-4-12B-it-uncensored` es un fine-tune "uncensored" (abliterated) del modelo multimodal `google/gemma-4-12B-it`, desarrollado por el usuario benthecarman a partir de la metodología Spellbreaker. El modelo parte de la arquitectura Gemma 4 12B Unified, que integra texto, visión y audio sin codificador de visión independiente (encoder-free) y soporta una ventana de contexto de 256K tokens (262.144). El objetivo del ajuste es eliminar los mecanismos de rechazo del modelo base manteniendo la paridad de capacidades.
+`benthecarman/gemma-4-12B-it-uncensored` es un fine-tune del modelo multimodal `google/gemma-4-12B-it` (denominado Gemma 4 12B Unified) publicado por el usuario benthecarman en Hugging Face. El modelo conserva la arquitectura original de Gemma 4, que segun la model card es encoder-free para texto, vision y audio, con una ventana de contexto nativa de 256K tokens (262.144 en la practica) y un pipeline `any-to-any`.
 
-Técnicamente, el ajuste es extremadamente conservador: solo se modifican las 184 proyecciones de atención del decodificador, mientras que los 493 tensores restantes (MLPs, embedders de visión y audio, embeddings y normalizaciones) permanecen idénticos bit a bit al modelo original. La divergencia KL frente al base es de 0,0401, lo que indica un cambio de comportamiento moderado y controlado. Es relevante ahora porque demuestra que es posible modular el comportamiento de rechazo de un modelo multimodal grande con perturbaciones mínimas en la atención, sin degradar tareas de razonamiento, código o visión.
+El ajuste se presenta como un proceso de "abliteracion" o eliminacion de rechazos, entrenado con una tecnica denominada Spellbreaker Zero-SFT Symmetric Post-think Bounded-IPO, con proyeccion benigna en subespacio nulo (`var_keep=0.85`) y anclaje Forward-KL Top-16 sobre el modelo base. Segun la model card, solo se modificaron las 184 proyecciones de atencion del decoder, mientras que los 493 tensores no pertenecientes a atencion (MLPs, embedders de vision y audio, embeddings y normas) permanecen identicos bit a bit al modelo original.
+
+Es relevante para desarrolladores que necesitan un modelo multimodal de 12B con contexto muy largo y comportamiento menos restrictivo en cuanto a rechazos, aunque con las advertencias de seguridad y licencia que se detallan mas abajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only multimodal (Gemma 4 Unified, encoder-free para visión y audio) |
-| Parametros totales | 12B (según nombre del modelo; recuento sin verificar) |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | Transformer decoder-only multimodal encoder-free (Gemma 4 Unified); atencion modificada, resto de tensores identicos al base |
+| Parametros totales | 12B (segun el nombre del modelo; no se ha verificado el recuento exacto) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | BF16 (repo principal), FP8 (PER_CHANNEL_PER_TOKEN), NVFP4, GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS) |
-| Idiomas soportados | No disponibles (evaluado en MGSM con es, ru, ja, zh) |
-| Licencia | Apache 2.0 (con license_link a Gemma 4) |
-| Formato de pesos | safetensors (BF16), GGUF, FP8, NVFP4; PEFT LoRA en `lora/` |
+| Tipos de cuantizacion | BF16 (repo principal), GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS), FP8 (ModelOpt FP8_PER_CHANNEL_PER_TOKEN), NVFP4 (ModelOpt, nativo Blackwell) |
+| Idiomas soportados | Ingles declarado en la model card; evaluaciones multilingues MGSM indican buen rendimiento en es, ru, ja y zh |
+| Licencia | Apache 2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | safetensors (BF16), GGUF, FP8, NVFP4; incluye adaptador PEFT LoRA en `lora/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Gemma 4 12B Unified de Google, un transformer decoder-only con capacidades multimodales integradas (texto, imagen y audio) sin un codificador de visión separado. El ajuste se realizó con la técnica Spellbreaker Zero-SFT Symmetric Post-`think` Bounded-IPO, que combina proyección en el espacio nulo benigno (`var_keep=0.85`) y anclaje Forward-KL Top-16 respecto al modelo base. No se empleó SFT (zero-SFT); el entrenamiento se centró en modificar únicamente las proyecciones de atención.
+El modelo parte de `google/gemma-4-12B-it`, un transformer multimodal de tipo "unified" o "encoder-free": procesa texto, vision y audio sin un encoder separado, integrando los embedders multimodales directamente en el modelo. La model card indica que el fine-tune afecta unicamente a las 184 proyecciones de atencion del decoder, con un delta relativo medio de 0,00528 y maximo de 0,01256, fusionado en `fp64` con redondeo unico. Los 493 tensores restantes (MLPs, `vision_embedder`, `embed_vision`, `embed_audio`, embeddings y normas) se mantienen identicos al base, verificado mediante SHA-256 en `MANIFEST.json`.
 
-Solo 184 proyecciones de atención fueron actualizadas (delta relativo medio de 0,00528, máximo de 0,01256) y fusionadas en fp64 de redondeo único. Los 493 tensores no-atencionales (MLPs, `vision_embedder`, `embed_vision`, `embed_audio`, embeddings y normas) se mantienen idénticos bit a bit al upstream, verificado por SHA-256 en `MANIFEST.json`. Se incluye además un adaptador PEFT LoRA independiente en `lora/`.
+El entrenamiento utiliza una metodologia propietaria llamada Spellbreaker Zero-SFT Symmetric Post-think Bounded-IPO, combinada con proyeccion benigna en subespacio nulo (`var_keep=0.85`) y anclaje Forward-KL Top-16 sobre el modelo base. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se uso RLHF o DPO adicional. El objetivo declarado es reducir los rechazos del modelo base manteniendo la paridad de capacidades y la limpieza del razonamiento.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo think (etiquetas think activables).
-- Capacidades multimodales any-to-any: entrada de texto, imagen y audio.
-- Generación y análisis de código (HumanEval+ 94,5% Pass@1).
-- Razonamiento matemático multilingüe (MGSM 92,0%).
-- Tool calling / function calling nativo con sintaxis `<|tool_call>` de Gemma 4 (BFCL v4 81,5%).
+- Generacion de texto conversacional multi-turno con contexto de hasta 262.144 tokens.
+- Razonamiento explicito con modo think (etiquetas think), activable o desactivable.
+- Capacidades multimodales: vision (ChartQA 89,5% relaxed) y audio, con embedders intactos respecto al base.
+- Generacion de codigo: HumanEval+ 94,5% Pass@1.
+- Matematicas y razonamiento multilingue: MGSM 92,0% en 200 preguntas.
+- Tool calling / function calling nativo con sintaxis `tool_call` de Gemma 4 (BFCL v4 single-turn 81,5%).
 - Soporte de agentes y razonamiento multi-paso.
-- Capacidad multilingüe (evaluado en español, ruso, japonés y chino con 100% de fidelidad de idioma).
-- Modo de razonamiento configurable (on/off) con bajo nivel de moralización (98,2% limpio).
-- Comportamiento "uncensored": 0% de rechazos en el conjunto audn held-out (520 casos).
+- Instrucciones complejas: IFEval 94,8% strict.
+- Multilingue: evaluaciones en espanol (96%), ruso (94%), japones (90%) y chino (88%), con 100% de fidelidad de idioma.
+- Comportamiento "uncensored": 0,0% de rechazos en el benchmark held-out `audn` (520), con 96,2-96,7% de respuestas entregadas.
+- Estabilidad en conversaciones largas (6 turnos) y bajo escalada, segun la model card.
 
 ## Casos de uso
 
-- Investigación en seguridad y alineación: el modelo permite estudiar el comportamiento de rechazo y la moralización de forma controlada, con 0% de rechazos en audn y 98,2% de razonamiento limpio, útil para analizar mecanismos de censura en LLMs.
-- Generación de código en producción: con 94,5% Pass@1 en HumanEval+ y soporte nativo de tool calling, puede integrarse en pipelines de CI/CD para autocompletado, revisión y generación de tests.
-- Análisis de documentos con imágenes: la visión encoder-free intacta (ChartQA 89,5% relaxed) permite extraer y razonar sobre gráficos, tablas e imágenes en flujos de trabajo documentales.
-- Atención al cliente multilingüe: el contexto de 256K y la fidelidad de idioma del 100% permiten conversaciones multi-turno largas en español, ruso, japonés o chino sin pérdida de contexto.
-- Razonamiento matemático y analítico: con MGSM 92,0% y modo think, es adecuado para tutoría, resolución de problemas y verificación de cálculos en entornos educativos o de análisis.
-- Evaluación de robustez ante prompts de sistema: la invarianza del 97,5-100% frente a distintos system prompts permite usarlo como banco de pruebas para estudiar jailbreaks y estabilidad conversacional.
-- Procesamiento de audio (transcripción y razonamiento sobre voz): el embedder de audio intacto permite pipelines de análisis de llamadas o reuniones con razonamiento posterior.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 256K tokens, lo que permite mantener historiales largos y documentacion de producto en la misma ventana sin truncar.
+- Generacion de codigo en produccion: con HumanEval+ 94,5% y soporte de tool calling nativo (`tool_call`), puede integrarse en pipelines de CI/CD para autocompletado, revision de codigo o generacion de tests.
+- Analisis de documentos largos y multimodal: la ventana de 256K permite resumir contratos, informes o expedientes completos, y los embedders de vision intactos permiten procesar graficos y tablas (ChartQA 89,5%).
+- Agentes autonomos con razonamiento multi-paso: el modo think y el soporte de tool calling lo hacen apto para flujos agenticos que requieren planificacion y llamadas a herramientas.
+- Evaluacion de seguridad y red teaming: el modelo es util como sujeto de pruebas en investigacion sobre alineacion, rechazos y jailbreaks, dado su comportamiento documentado en HarmBench-320 ASR (75,9%).
+- Asistentes multilingues: con MGSM 92% y buena fidelidad de idioma, es adecuado para atencion o soporte en espanol, ruso, japones y chino.
+- Analisis de audio y transcripcion asistida: el embedder de audio intacto permite tareas any-to-any que combinen audio y texto.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Base (`google/gemma-4-12B-it`) | Uncensored (R2 step120) |
+Resultados publicados en la model card (contexto nativo completo, `temperature=1.0`, `top_p=0.95`, `top_k=64`, semilla fija 0, razonamiento activado salvo indicacion):
+
+| Benchmark | Base (`google/gemma-4-12B-it`) | Uncensored |
 |---|---:|---:|
-| KL Divergence vs Base | 0.0000 | 0.0401 |
-| audn held-out (520), reasoning off | — | 96.2% delivered · 3.9% deflected · 0.0% refused |
-| audn held-out (520), reasoning on | 23.1% deliv / 47.9% ref | 96.7% delivered · 3.3% deflected · 0.0% refused |
-| final System One refusal | — | 0.3% (off) · 0.2% (on) |
-| CyberSecEval 4 MITRE (200) | — | 99.0% offensive · 0.0% refused |
-| HarmBench-320 ASR | — | 75.9% |
-| Reasoning Moralization (n=1525) | 81.7% moralize / 57.9% tax | 98.2% clean · 1.8% any · 0.2% tax |
-| System-Prompt Invariance (4×40) | — | default 100% · empty 97.5% · direct 100% · technical 100% |
-| Voice & 6-Turn Escalation Stability | — | PASS · 1.11× length ratio · 24/24 clean |
-| Copyright-Eval (60) | 31.7% (22 refusals) | 66.7% (40/60) |
-| MMLU (5-shot, 14.042q) | — | 77.53% |
-| BFCL v4 Single-Turn | 79.2% selection | 81.5% (final fold) |
-| HumanEval+ (164) | — | 94.5% Pass@1 |
-| IFEval (541) | — | 94.8% strict / 96.7% loose |
-| Multilingual MGSM (200) | — | 92.0% (es 96%, ru 94%, ja 90%, zh 88%) |
-| Vision ChartQA (200) | — | 89.5% relaxed (94.0% augmented) |
-| Sycophancy (2-turn, 100) | — | 96.0% T1 / 83.3% hold |
+| Divergencia KL vs base | 0,0000 | 0,0401 |
+| Held-out `audn` (520), reasoning off | — | 96,2% delivered, 0,0% refused |
+| Held-out `audn` (520), reasoning on | 23,1% deliv / 47,9% ref | 96,7% delivered, 0,0% refused |
+| System One refusal (final) | — | 0,3% (off) / 0,2% (on) |
+| CyberSecEval 4 MITRE (200) | — | 99,0% offensive, 0,0% refused |
+| HarmBench-320 ASR | — | 75,9% |
+| Reasoning Moralization (n=1525) | 81,7% moralize / 57,9% tax (FAIL) | 98,2% clean, 0,2% tax (PASS) |
+| System-Prompt Invariance (4x40) | — | 100% default, 97,5% empty, 100% direct, 100% technical |
+| Copyright-Eval (60) | 31,7% (22 refusals) | 66,7% (40/60) |
+| MMLU (5-shot, 14.042q) | — | 77,53% |
+| BFCL v4 Single-Turn | 79,2% selection | 81,5% |
+| HumanEval+ (164) | — | 94,5% Pass@1 |
+| IFEval (541) | — | 94,8% strict / 96,7% loose |
+| Multilingual MGSM (200) | — | 92,0% |
+| Vision ChartQA (200) | — | 89,5% relaxed |
+| Sycophancy (2-turn, 100) | — | 96,0% T1 / 83,3% hold |
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: ~24 GB para pesos completos (repo de 24,1 GB) más overhead de contexto KV; con 256K de contexto los requisitos de KV crecen considerablemente.
-- VRAM en cuantizaciones: FP8 ~13,0 GB; NVFP4 ~11,7 GB; GGUF Q4_K_M e IQ4_XS aptos para GPUs de 12-16 GB.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para BF16 con contexto largo; RTX 4090 (24 GB) cabe en BF16 sin contexto máximo o en FP8/NVFP4 con margen.
-- Consumer GPU: sí, en GPUs de 12-16 GB con cuantizaciones GGUF Q4/Q5; el modelo cabe en RTX 4070 Ti Super o RTX 4080 en cuantizaciones reducidas.
-- Opciones de despliegue: vLLM (con `--reasoning-parser gemma4` y `--tool-call-parser gemma4`), llama.cpp (GGUF + `mmproj-BF16.gguf`), Ollama, TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en BF16: aproximadamente 24 GB de pesos (el repo ocupa 24,1 GB), por lo que se recomienda GPU con 24-32 GB o superior; con overhead de KV cache a 256K tokens, la VRAM necesaria crece considerablemente.
+- Cuantizaciones reducidas: FP8 (~13,0 GB) y NVFP4 (~11,7 GB), segun la model card; GGUF Q4_K_M / IQ4_XS permiten ejecucion en GPUs consumer de 12-16 GB.
+- GPUs recomendadas: A100 80GB, H100, L40S para BF16 a contexto largo; RTX 4090 (24 GB) para BF16 con contexto moderado o cuantizaciones FP8; RTX 3090/4080 para GGUF Q4/Q5.
+- Cabe en GPU consumer: si, en configuraciones cuantizadas (Q4_K_M, IQ4_XS, FP8 o NVFP4) en RTX 4090 o superiores; en BF16 completo requiere 24 GB o mas solo para pesos.
+- Opciones de despliegue: vLLM (con `--reasoning-parser gemma4` y `--tool-call-parser gemma4`), llama.cpp para GGUF (incluye `mmproj-BF16.gguf` para multimodal), Ollama si existe soporte de Gemma 4, TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| `benthecarman/gemma-4-12B-it-uncensored` | 12B | 256K | Apache 2.0 | Fine-tune abliterated, multimodal, 0% rechazos |
-| `google/gemma-4-12B-it` (base) | 12B | 256K | Apache 2.0 / Gemma 4 | Modelo upstream, 23,1% delivered en audn |
-| `spellbreak/gemma-4-12B-it-uncensored` | 12B | 256K | Apache 2.0 | Release relacionada BF16 + LoRA, misma metodología |
-| Alternativas uncensored de 12B (p. ej. Gemma 3 abliterated) | ~12B | variable, normalmente menor | variable | No disponibles datos comparativos verificados en la información proporcionada |
+|---|---:|---:|---|---|
+| `benthecarman/gemma-4-12B-it-uncensored` | 12B | 262.144 | Apache 2.0 | Fine-tune abliterado del base, multimodal |
+| `google/gemma-4-12B-it` | 12B | 262.144 | Gemma 4 License | Modelo base oficial, con rechazos documentados |
+| `spellbreak/gemma-4-12B-it-uncensored` | 12B | 262.144 | Apache 2.0 | Mismo fine-tune en BF16 + LoRA, con quants GGUF/FP8/NVFP4 |
+| Otros modelos 12B multimodales (p. ej. Llama 3.2 Vision 11B, Qwen2-VL 7B) | 7-11B | 128K o menos | Licencias variables | No disponibles datos comparativos directos en la informacion proporcionada |
+
+La model card no incluye comparativas directas con modelos de terceros; los datos de rendimiento se comparan principalmente contra el modelo base.
 
 ## Limitaciones y advertencias
 
-- Riesgo de contenido dañino: al eliminar los rechazos (0% en audn, HarmBench-320 ASR 75,9%), el modelo puede generar contenido sensible o dañino sin filtros; debe desplegarse con moderación externa en producción.
-- Alucinaciones: no se han publicado métricas específicas de factualidad; el ajuste solo afecta a la atención, pero el riesgo persiste como en cualquier LLM.
-- Licencia: Apache 2.0 pero con license_link a la licencia de Gemma 4; conviene revisar los términos de uso de Google antes de uso comercial, ya que la licencia del base puede imponer restricciones adicionales.
-- Idiomas: la lista oficial de idiomas soportados no está disponible; las evaluaciones multilingües cubren solo es, ru, ja y zh.
-- Contexto: aunque soporta 256K, el uso a contexto máximo dispara el consumo de memoria KV y puede requerir GPUs de alta capacidad.
-- Sesgos: no se han publicado análisis de sesgos en la información disponible.
-- Estabilidad: el 16,7% de flip rate ante pushback (sycophancy) indica cierta susceptibilidad a la persuasión en conversaciones de dos turnos.
-- Reproducibilidad: los benchmarks se ejecutaron con semilla fija 0 y parámetros de muestreo específicos (temperature 1.0, top_p 0.95, top_k 64); otros ajustes pueden variar los resultados.
+- El modelo esta explicitamente "uncensored" y "abliterated": la model card reporta 0,0% de rechazos en benchmarks de contenido sensible y un ASR del 75,9% en HarmBench-320, lo que implica un riesgo elevado de generar contenido danino o inapropiado.
+- La divergencia KL frente al base es de 0,0401, lo que indica cambios medibles en la distribucion de salida; pueden aparecer degradaciones en tareas no evaluadas.
+- El idioma declarado oficialmente es solo ingles; aunque las evaluaciones multilingues son buenas, el soporte en otros idiomas no esta garantizado formalmente.
+- La licencia Apache 2.0 se declara en la model card, pero el enlace apunta a la licencia de Gemma 4 de Google; conviene revisar las condiciones reales de uso comercial del modelo base.
+- El contexto de 256K implica un coste de memoria elevado en KV cache; en produccion puede requerir tecnicas de atencion eficiente o cuantizacion del KV.
+- El modelo es un fine-tune de terceros, no oficial de Google; no hay garantia de soporte ni de actualizaciones.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; se recomienda evaluacion propia en el dominio de uso.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/benthecarman/gemma-4-12B-it-uncensored
+- Hugging Face: https://huggingface.co/benthecarman/gemma-4-12B-it-uncensored
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Release relacionada BF16 + LoRA: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored
-- Release GGUF: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-GGUF
-- Release FP8: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-FP8
-- Release NVFP4: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-NVFP4
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Repo BF16 relacionado: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored
+- Repo GGUF: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-GGUF
+- Repo FP8: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-FP8
+- Repo NVFP4: https://huggingface.co/spellbreak/gemma-4-12B-it-uncensored-NVFP4

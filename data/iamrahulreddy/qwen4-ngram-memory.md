@@ -2,87 +2,96 @@
 
 ## Resumen
 
-`iamrahulreddy/qwen4-ngram-memory` no es un modelo generativo al uso, sino un repositorio de investigación de interpretabilidad mecanicista sobre la memoria de n-gramas de Qwen4-35B-A3B. El autor, Muskula Rahul, publica aquí el código, los registros de ejecución, los datos de trabajo y las figuras de un estudio que analiza qué hace la tabla de memoria n-grama hasheada del modelo cuando este recupera un hecho. El repositorio ocupa 0,2 GB y no incluye pesos del modelo.
+`iamrahulreddy/qwen4-ngram-memory` no es un modelo de lenguaje entrenado, sino un repositorio de investigación sobre interpretabilidad mecanicista que estudia la memoria de n-gramas de Qwen4-35B-A3B, un modelo MoE de 35.000 millones de parámetros totales con 3.000 millones activos. El repositorio contiene el código, los registros de ejecución, los datos de trabajo y las figuras del estudio; no incluye pesos del modelo. El tamaño del repositorio es de 0,2 GB.
 
-La memoria en cuestión es una tabla de unos 160 millones de vectores aprendidos (20.500 millones de parámetros en total) situada junto a los embeddings de tokens ordinarios. En cada posición, el modelo hashea los dos y tres últimos tokens, consulta 16 vectores de la tabla y suma lo leído al flujo residual en la segunda capa (capa 1 con numeración base 0) mediante una puerta que también depende del contexto. El estudio mide el efecto de eliminar o sustituir esa salida en posiciones concretas, principalmente el sujeto de una pregunta factual.
+La memoria de n-gramas de Qwen4 es una tabla de unos 160 millones de vectores aprendidos (20.500 millones de parámetros) situada junto a los embeddings habituales de tokens. En cada posición, el modelo aplica un hash a los dos y tres últimos tokens, recupera 16 vectores de la tabla y los suma al residual stream en la segunda capa (capa 1 con numeración base cero) mediante una puerta que también atiende al contexto.
 
-El interés actual del trabajo es metodológico: en lugar de eliminar la memoria entera y observar cuánto caen los benchmarks, el autor aísla contribuciones por posición y por entidad, con reglas de decisión fijadas antes de ejecutar cada prueba y con replicación en LongCat-Flash-Lite, cuya memoria n-grama está integrada en el embedding de entrada.
+El trabajo, firmado por Muskula Rahul en diciembre de 2026, mide qué hace esa tabla cuando el modelo recupera un hecho. Para ello elimina la salida de la memoria en posiciones concretas (principalmente el sujeto de una pregunta factual) o sustituye los vectores recuperados por los de otro sujeto, y mide el cambio en la respuesta. Los resultados se contrastan con LongCat-Flash-Lite, cuyo mecanismo equivalente está integrado en el embedding de entrada. Es relevante porque aporta evidencia cuantitativa de que la memoria actúa como un atajo hacia entidades y no como una tabla de hechos legible directamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Repositorio de estudio de interpretabilidad sobre Qwen4-35B-A3B (transformer con mezcla de expertos y memoria n-grama hasheada) |
-| Parametros totales | No disponible para el repositorio; la memoria n-grama del modelo estudiado suma 20.500 millones de parametros (unos 160 millones de vectores) |
-| Parametros activos | No disponible (el modelo base es 35B-A3B, pero el repositorio no publica pesos ni configuracion) |
+| Arquitectura | Modelo base Qwen4-35B-A3B: mezcla de expertos (MoE) con memoria de n-gramas con hash; repositorio de estudio de interpretabilidad |
+| Parametros totales | 35.000 millones en el modelo base; la memoria de n-gramas suma 20.500 millones (tabla de unos 160 millones de vectores) |
+| Parametros activos | 3.000 millones (en el modelo base) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (no se distribuyen pesos) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | MIT y CC-BY-4.0 (`mit-and-cc-by-4.0`, etiquetada como `other` en Hugging Face) |
-| Formato de pesos | No disponible; el repositorio contiene codigo, resultados, datos de trabajo y figuras, sin pesos |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Otras: mit-and-cc-by-4.0 (archivo LICENSE.md en el repositorio) |
+| Formato de pesos | No disponible: el repositorio no incluye pesos del modelo |
 
 ## Arquitectura y entrenamiento
 
-El objeto de estudio es Qwen4-35B-A3B, un transformer con mezcla de expertos que incorpora, junto a los embeddings de tokens, una memoria n-grama hasheada. En cada posición se hashean los dos y tres últimos tokens, se recuperan 16 vectores de una tabla de aproximadamente 160 millones de vectores (20.500 millones de parámetros) y se añade el resultado al flujo residual en la capa 1 (numeración base 0) a través de una puerta condicionada por el contexto. El repositorio no documenta el entrenamiento del modelo base: no hay número de tokens, composición del dataset ni detalles de RLHF o DPO.
+El objeto de estudio es la memoria de n-gramas de Qwen4-35B-A3B: una tabla de unos 160 millones de vectores aprendidos, 20.500 millones de parámetros en total, que opera mediante hashing de los dos y tres últimos tokens en cada posición. El modelo recupera 16 vectores por posición y los suma al residual stream en la capa 1 (numeración base cero, es decir, la segunda capa) a través de una puerta condicionada por el contexto. El resto del modelo es una arquitectura MoE con 35.000 millones de parámetros totales y 3.000 millones activos.
 
-La innovación técnica del trabajo es el protocolo experimental. Se emplean tres fuentes de datos: pares de intercambio de CounterFact (dos prompts que solo difieren en el sujeto), preguntas de PopQA con vistas de página de Wikipedia, y texto web de FineWeb-Edu con entidades nombradas etiquetadas. Cada prueba confirmatoria tiene su regla de decisión escrita en el código antes de ejecutarse, calibrada en un conjunto piloto o en un 10 % de exploración y evaluada en datos retenidos, con publicación de los resultados también cuando van en contra de la hipótesis. Los tests principales se replican en LongCat-Flash-Lite, cuya memoria n-grama está integrada en el embedding de entrada en lugar de en una tabla separada.
+El estudio no entrena modelos nuevos: interviene sobre el modelo ya entrenado. Elimina la salida de la memoria en posiciones seleccionadas o intercambia los vectores recuperados por los de otro sujeto, y mide el efecto en logits y en nats. Emplea tres conjuntos de datos: pares de intercambio CounterFact (dos prompts que solo difieren en el sujeto), preguntas PopQA (entidades de cola larga con recuentos de visitas de Wikipedia) y texto web de FineWeb-Edu con entidades nombradas etiquetadas. Cada prueba confirmatoria tiene su regla de decisión escrita en el código antes de ejecutarse, con selección de reglas sobre un conjunto piloto o un 10 % de exploración y validación sobre datos reservados. Los resultados principales se replican en LongCat-Flash-Lite.
 
 ## Capacidades
 
-- El repositorio no expone un modelo ejecutable: no hay pesos, pipeline ni inferencia disponible.
-- Análisis de interpretabilidad mecanicista de la memoria n-grama: ablación de la salida de memoria por posición, intercambio de vectores recuperados entre sujetos y medición del cambio en la respuesta.
-- Cuantificación del efecto en nats sobre la probabilidad de la respuesta correcta, con controles emparejados por frecuencia de las claves n-grama.
-- Localización de componentes por capa: congelación de expertos enrutados en capas 12-16 y 2-24, congelación de atención y knockout de las capas softmax.
-- Análisis de la redistribución de dependencia: identificación de la capa 14 como la que gana necesidad cuando falta la memoria.
-- Replicación entre arquitecturas: comparación con LongCat-Flash-Lite para separar efectos específicos de Qwen4 de efectos generales de la memoria n-grama.
-- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling ni agentes, porque el repositorio no incluye el modelo.
+- El repositorio no despliega un modelo utilizable: contiene código, resultados, registros de ejecución, datos y figuras de un estudio de interpretabilidad.
+- Análisis de eliminación de la salida de la memoria de n-gramas en posiciones concretas (sujeto, palabras previas al sujeto, tramos emparejados).
+- Intercambio de vectores de n-gramas recuperados para medir la contribución específica de la entidad.
+- Congelación y eliminación de expertos enrutados por capa (capas 2 a 24, con foco en 12-16 y en la capa 14).
+- Medición del impacto en logits y en nats sobre CounterFact, PopQA y FineWeb-Edu.
+- Comparación con una arquitectura alternativa (LongCat-Flash-Lite, con memoria de n-gramas integrada en el embedding de entrada).
+- No incluye generación de texto, tool calling, capacidades de agentes ni multimodalidad propias; el estudio está limitado al inglés.
 
 ## Casos de uso
 
-- Auditoría de mecanismos de recuperación factual: usar los scripts y resultados para reproducir el protocolo de ablación por posición sobre la memoria n-grama de Qwen4-35B-A3B y verificar cuánto aporta el sujeto de una pregunta a la respuesta correcta (6,5 nats de media frente a 0,3 nats en los controles).
-- Investigación en interpretabilidad mecanicista: partir de los ficheros `channel_swap.json`, `subject_freeze_large.json` y `substitution_large.json` para diseñar experimentos de sustitución de canales en otras arquitecturas con memoria externa.
-- Diseño de arquitecturas con memoria: emplear el hallazgo de que la capa 14 (expertos enrutados) asume parte de la carga cuando falta la memoria para justificar mecanismos de respaldo entre memoria y expertos en modelos propios.
-- Evaluación de robustez de recuperación de entidades: reutilizar el protocolo de PopQA con 3.980 hechos conocidos y controles emparejados por frecuencia n-grama para medir la dependencia de entidades raras y multi-token.
-- Estudio comparado entre arquitecturas: aplicar las mismas pruebas a modelos con memoria n-grama integrada en el embedding (como LongCat-Flash-Lite) para comprobar si la dependencia específica de entidades se repite (6,2 nats en el sujeto frente a 0,7 nats justo antes).
-- Análisis de texto natural a escala: reproducir el experimento sobre 1.804 documentos de FineWeb-Edu con entidades etiquetadas para medir la dependencia por token y comprobar que el 73 % del efecto total recae sobre palabras ordinarias.
-- Base para pruebas de lectura directa de hechos: el resultado negativo sobre el readout de la memoria (falla la lectura directa; el steering funciona sobre todo a través de los expertos) sirve como referencia para evitar enfoques de extracción de hechos directamente de la tabla.
+- Investigación en interpretabilidad mecanicista: usar los scripts y las reglas de decisión predefinidas para medir la contribución causal de una componente concreta (memoria de n-gramas) en tareas de recuperación factual, replicando el protocolo con intervenciones sobre posiciones concretas.
+- Diagnóstico de memorización de entidades en modelos propios: aplicar el método de eliminación e intercambio de vectores de n-gramas a un modelo con memoria similar para cuantificar cuánto depende la respuesta correcta del sujeto (como referencia, 6,5 nats en PopQA frente a 0,3 nats en palabras previas).
+- Análisis de robustez de expertos MoE: reutilizar los scripts de congelación de expertos por capa para estudiar qué capas se vuelven más necesarias al retirar una componente de memoria (en Qwen4, la capa 14 es el máximo con +0,51 logits).
+- Evaluación de entidades de cola larga: emplear el conjunto de PopQA con vistas de Wikipedia para estudiar la relación entre frecuencia de la entidad y dependencia de la memoria, útil para priorizar datos de entrenamiento en dominios con entidades raras.
+- Auditoría de sesgos de frecuencia: los resultados indican que los sujetos más largos y raros pierden más al quitar la memoria, lo que sirve para evaluar si el modelo falla de forma sistemática con entidades poco frecuentes.
+- Replicación cruzada de arquitecturas: repetir las pruebas principales sobre LongCat-Flash-Lite para distinguir efectos genéricos de la memoria de n-gramas de efectos específicos de Qwen4 (por ejemplo, la ausencia de una capa destacada en LongCat frente a la capa 14 de Qwen4).
+- Control de daño en embeddings: usar el control específico de daño al embedding de tokens del estudio para verificar que el efecto observado se debe a la memoria y no a una perturbación genérica del residual stream.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no reporta MMLU, HumanEval, GSM8K ni métricas equivalentes; los resultados que publica son medidas de efecto en nats y logits sobre los experimentos de ablación descritos en la model card.
+No se han publicado resultados de benchmarks en la informacion disponible. Los datos cuantitativos del estudio son medidas de intervención, no puntuaciones de benchmarks; se resumen en la siguiente tabla.
+
+| Medición | Resultado |
+|---|---|
+| Perdida al quitar la memoria en el sujeto (PopQA, 3.980 hechos conocidos) | 6,5 nats de media frente a 0,3 nats en las palabras previas al sujeto |
+| Perdida con pares emparejados por frecuencia de claves n-grama | 6,9 nats |
+| Texto web (1.804 documentos), tokens de entidad frente a tramos emparejados | 0,22 nats por token más; el 73 % del efecto total recae en palabras ordinarias |
+| Pares CounterFact: restauración del hueco | 0,51 por la memoria frente a 0,48 por los embeddings de tokens |
+| Congelación de expertos en capas 12-16 | Hueco de 0,32, positivo en 31 de 31 relaciones |
+| Capa 14 sin memoria | +0,51 logits, máximo de las capas 2 a 24 (parcial: 0,137 del hueco frente a un umbral de 0,15) |
+| Atención en el sujeto sin memoria | Máximo en capa 2 (+0,23 logits frente a una barra de 0,25); en capa 14 apenas cambia (+0,06) |
+| Knockout de la vista del sujeto por capas softmax | Máximo 0,22 logits en una capa y 0,47 en las diez; parcial en la memoria (+0,13 en capa 39) |
+| Localización de la subida de la capa 14 | No reconstruye lo que aportaba la memoria; 0,32 de la subida por eliminación de expertos y 0,30 por intercambio de contenido; los 8 mejores expertos portan justo por debajo de un tercio |
+| Replicación en LongCat-Flash-Lite | 6,2 nats en el sujeto frente a 0,7 justo antes; ninguna capa destaca como la 14 de Qwen4 |
 
 ## Requisitos de hardware
 
-- No aplica para inferencia del modelo: el repositorio no incluye pesos y no se puede ejecutar Qwen4-35B-A3B desde él.
-- Espacio en disco: 0,2 GB para el repositorio completo (código, resultados, datos de trabajo y figuras).
-- Para reproducir los experimentos hace falta acceso al modelo base Qwen4-35B-A3B y a LongCat-Flash-Lite, cuyos requisitos de VRAM no están documentados en la información disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles, al no haber artefactos de pesos.
+- VRAM estimada para inferencia: no disponible; el repositorio (0,2 GB) no incluye pesos y las pruebas publicadas se refieren a Qwen4-35B-A3B (35.000 millones de parámetros totales, 3.000 millones activos) y LongCat-Flash-Lite.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; con 35.000 millones de parámetros totales, la inferencia completa en GPUs de consumo requeriría cuantización, dato que no se detalla en la información disponible.
+- Opciones de despliegue: no disponible para el repositorio; no describe cargadores ni formatos de pesos (vLLM, llama.cpp, Ollama, TGI no aparecen).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | qwen4-ngram-memory | LongCat-Flash-Lite | Qwen4-35B-A3B (modelo base) |
-|---|---|---|---|
-| Tipo | Repositorio de estudio de interpretabilidad | Modelo con memoria n-grama integrada en el embedding de entrada | Modelo con mezcla de expertos y memoria n-grama hasheada |
-| Parametros | No disponible (sin pesos) | No disponible | No disponible en el repositorio; la memoria suma 20.500 millones |
-| Contexto | No disponible | No disponible | No disponible |
-| Rendimiento | Medidas de efecto en nats y logits, no benchmarks | Usado como replicación (6,2 nats en el sujeto frente a 0,7 en el control) | Objeto del estudio (6,5 nats en el sujeto frente a 0,3 en el control) |
-| Licencia | MIT y CC-BY-4.0 | No disponible | No disponible |
-| Disponibilidad | Publico en Hugging Face, sin pesos | Referenciado en Hugging Face | No incluido en el repositorio |
+| Modelo | Parámetros totales | Parámetros activos | Memoria de n-gramas | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B (objeto del estudio) | 35.000 millones | 3.000 millones | Tabla aparte de unos 160 millones de vectores (20.500 millones de parámetros) en la capa 1 | No disponible | No disponible | No se distribuye en este repositorio |
+| LongCat-Flash-Lite (comparación del estudio) | No disponible | No disponible | Integrada en el embedding de entrada | No disponible | No disponible | Repositorio en Hugging Face (meituan-longcat/LongCat-Flash-Lite) |
+| iamrahulreddy/qwen4-ngram-memory (este repositorio) | No aplica (repositorio de estudio) | No aplica | No aplica | Inglés | mit-and-cc-by-4.0 | Hugging Face, 0,2 GB, sin pesos |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: no sirve para desplegar ni evaluar el modelo en producción, solo para reproducir o auditar el estudio.
-- El estudio está en fase de prepublicación: el paper aún se está escribiendo y no hay enlace disponible.
-- Varias pruebas confirmatorias quedaron en resultado parcial o ambiguo (regla sobre capas 2-24 ambigua; +0,51 logits frente a un umbral de 0,15 en la prueba 3; atención en capa 14 con +0,06 frente a un listón de 0,25), por lo que las conclusiones deben leerse con esa cautela.
-- El readout directo de hechos desde la memoria falló: la memoria no se comporta como una tabla de hechos legible directamente.
-- El alcance lingüístico es únicamente inglés y los datos son CounterFact, PopQA y FineWeb-Edu, con posible sesgo hacia entidades con presencia en Wikipedia.
-- La licencia combina MIT y CC-BY-4.0 y aparece etiquetada como `other` en Hugging Face; conviene revisar `LICENSE.md` antes de reutilizar código o datos en un contexto comercial.
-- Los números de capa son base 0: la memoria está en la capa 1 y la capa 14 es la que gana necesidad sin memoria; no confundir con numeración base 1.
-- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, sin validación externa conocida.
+- El repositorio no contiene pesos del modelo: no se puede cargar para inferencia ni reproducir las mediciones sin acceso aparte a Qwen4-35B-A3B y LongCat-Flash-Lite.
+- Idioma limitado al inglés; no hay datos sobre otros idiomas.
+- Las reglas de decisión se fijaron antes de cada prueba y varias salieron parciales o ambiguas (por ejemplo, la regla sobre las capas 2-24 en la prueba 2 y el umbral de 0,15 en la prueba 3), lo que conviene tener en cuenta al interpretar los resultados.
+- Buena parte del efecto de la memoria recae sobre palabras ordinarias (73 % del efecto total en texto web), no solo sobre entidades; las conclusiones sobre "entidades" deben matizarse.
+- La licencia es compuesta (mit-and-cc-by-4.0) y figura como "other": hay que revisar LICENSE.md antes de reutilizar código o figuras, y las condiciones de uso de los modelos estudiados no se detallan.
+- Aviso de fecha: el documento es de diciembre de 2026 y la información disponible sobre el modelo base (contexto, cuantizaciones, entrenamiento) es escasa.
+- No se han medido sesgos sociales ni tasas de alucinación del modelo base en este estudio.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/iamrahulreddy/qwen4-ngram-memory
-- Modelo de replicación, LongCat-Flash-Lite: https://huggingface.co/meituan-longcat/LongCat-Flash-Lite
-- Paper: no disponible (en preparación según la model card)
+- Articulo: "An Entity Shortcut, Not a Readable Fact Table: What Qwen4's N-gram Memory Does in Factual Recall": https://drive.google.com/file/d/1kNYH3OdjN93AmKSL5lLu65vE4KQOm9Ou/view?usp=sharing
+- Modelo de comparación LongCat-Flash-Lite: https://huggingface.co/meituan-longcat/LongCat-Flash-Lite

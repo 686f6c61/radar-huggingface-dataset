@@ -2,90 +2,100 @@
 
 ## Resumen
 
-`ambitionmagician/drbrentallenjensen-virology` es un modelo especializado en virologia publicado por el investigador independiente Dr. Brent Allen Jensen (Radical Blueprinting Research). Se trata de un ajuste fino del modelo base SmolLM3-3B de HuggingFaceTB, con un adaptador especializado fusionado y distribuido unicamente en formato GGUF cuantizado en Q4_K_M de aproximadamente 1,9 GB.
+`ambitionmagician/drbrentallenjensen-virology` es un modelo de generacion de texto especializado en virologia, publicado por el investigador independiente Brent Allen Jensen (Radical Blueprinting Research) bajo el identificador de autor `ambitionmagician`. Se trata de un ajuste fino del modelo base `HuggingFaceTB/SmolLM3-3B` (3.075.098.624 parametros) al que se ha fusionado un adaptador de dominio virologico y que se distribuye exclusivamente en formato GGUF cuantizado Q4_K_M (1,9 GB de tamano de repositorio).
 
-El objetivo declarado es ofrecer un asistente offline de estudio sobre virologia: replicacion viral, ciclos de infeccion, vacunas, inmunidad del huesped y lectura de informes de brotes. La propuesta de valor es la ejecucion local sin nube ni cuenta, pensada para entornos sin conectividad. El autor lo presenta explicitamente como una demo gratuita de un kit "Pro" de pago con un modelo mayor y una biblioteca de referencia.
+El modelo esta pensado como una herramienta de estudio y consulta offline: estructura de virus, ciclos de replicacion, respuesta inmunitaria del huesped y consideraciones de bioseguridad. Su propuesta practica es ejecutarse en hardware convencional sin dependencia de la nube ni de cuentas de usuario, lo que lo hace adecuado para entornos sin conectividad o con requisitos de privacidad.
 
-Es relevante ahora por dos motivos: demuestra el patron de especializacion barata sobre modelos abiertos pequenos con distribucion via Ollama, y porque el propio autor publica una metrica de evaluacion (delta de F1 sobre un examen propio) junto con advertencias claras sobre sus limites. El modelo tiene 132 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy baja.
+Es relevante ahora por el auge de los modelos especializados pequenos derivados de bases de 3B parametros: permiten desplegar asistentes de dominio en portatiles y equipos de campo con huella de memoria reducida, a costa de asumir una calidad inferior a la de modelos frontera. El autor declara una mejora de +0,7065 de F1 medio sobre conjuntos de tokens frente al modelo base en su examen interno de virologia, medido con ejercicios plantillados dentro de la distribucion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B); detalles de atencion y capas no disponibles |
-| Parametros totales | 3.075.098.624 (3,08 mil millones) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (heredada de SmolLM3-3B; detalles de capas y atencion no disponibles) |
+| Parametros totales | 3.075.098.624 |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | GGUF Q4_K_M (unica variante publicada) |
 | Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (libreria `gguf`, compatible con llama.cpp y Ollama) |
+| Formato de pesos | GGUF |
+| Libreria | gguf (compatible con llama.cpp y Ollama) |
+| Modelo base | HuggingFaceTB/SmolLM3-3B |
+| Tamano del repositorio | 1,9 GB |
+| Pipeline | text-generation |
+| Etiqueta conversacional | Si (conversational) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de HuggingFaceTB/SmolLM3-3B, un transformer decoder-only de 3.075.098.624 parametros. Sobre ese modelo base se ha aplicado un adaptador especializado en virologia que, segun la model card, esta fusionado en los pesos finales antes de la cuantizacion a GGUF Q4_K_M. No se detalla el metodo de ajuste (LoRA, QLoRA, SFT completo), el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO: todos esos datos figuran como no disponibles.
+El modelo parte de `HuggingFaceTB/SmolLM3-3B`, un transformer decoder-only de 3.075.098.624 parametros. La ficha del autor indica que se ha fusionado un adaptador especializado en virologia sobre el modelo base y que el resultado se ha cuantizado a GGUF Q4_K_M. No se detalla el metodo de ajuste (LoRA, QLoRA u otro), el numero de tokens de entrenamiento del adaptador, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-La unica evidencia cuantitativa de entrenamiento publicada es una "receipt" de examen: un delta de +0,7065 de F1 medio sobre conjuntos de tokens (mean token-set F1) respecto al modelo base en un examen de virologia propio del autor, retirado del entrenamiento. El propio autor advierte que se trata de ejercicios plantillados dentro de la distribucion y que una puntuacion de examen no garantiza rendimiento en campo.
+La unica metrica de entrenamiento publicada es un "recibo de examen sellado": un delta de +0,7065 de F1 medio sobre conjuntos de tokens respecto al modelo base en un examen de virologia fuera de muestra, compuesto por ejercicios plantillados dentro de la distribucion. El propio autor advierte que una puntuacion en ejercicios plantillados no constituye una garantia de comportamiento en campo.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con foco declarado en virologia: replicacion viral, ciclos de infeccion, inmunidad y vacunas.
-- Explicaciones simplificadas de conceptos tecnicos ("explain an idea simply").
-- Comparacion entre opciones o mecanismos y desarrollo de ejemplos paso a paso.
-- Generacion de preguntas tipo examen y simulacion de cuestionarios de estudio.
-- Redaccion de preguntas para consultar a un experto humano.
-- Funcionamiento totalmente offline en hardware de consumo.
-- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento explicito ni capacidades multimodales (vision, audio).
+- Generacion de texto en ingles orientada a contenido de virologia: estructura viral, ciclos de replicacion, respuesta inmunitaria del huesped y consideraciones de seguridad.
+- Formato conversacional con soporte para dialogos de varios turnos (etiqueta `conversational` en los metadatos del Hub).
+- Explicaciones simplificadas de conceptos, comparaciones entre opciones y ejemplos resueltos paso a paso, segun la model card.
+- Generacion de preguntas tipo examen y simulacion de interrogatorios de estudio.
+- Redaccion de borradores de preguntas para consultar a un experto humano.
+- Ejecucion completamente offline, sin llamadas a la nube.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento con etiquetas think.
+- Capacidades multilingues: no disponibles; el modelo declara unicamente ingles.
 
 ## Casos de uso
 
-- Estudio de conceptos de virologia sin conexion: el modelo puede explicar mecanismos de replicacion o inmunidad en un portatil modesto, util en aulas, laboratorios de campo o vuelos donde no hay red.
-- Preparacion de examenes: generar cuestionarios y preguntas de repaso sobre ciclos de infeccion y respuesta inmune, aprovechando su entrenamiento especifico en la materia.
-- Lectura asistida de informes de brotes: pedir resumenes y aclaraciones de terminologia en informes epidemiologicos en ingles, con la advertencia de verificar cifras contra la fuente primaria.
-- Apoyo a la comunicacion cientifica: borradores de explicaciones divulgativas sobre vacunas y respuesta inmunitaria para publicos no tecnicos.
-- Triage de preguntas en entornos educativos: primer nivel de respuesta a dudas de estudiantes antes de escalar al docente, reduciendo carga repetitiva.
-- Prototipado de asistentes especializados: servir como base para desarrolladores que quieran evaluar el patron de especializacion sobre SmolLM3-3B antes de entrenar su propio dominio.
-- Uso como banco de pruebas de cuantizacion: su tamano (1,9 GB en Q4_K_M) permite medir latencia y calidad en CPU o GPU de gama baja en pipelines de llama.cpp u Ollama.
+- Estudio academico offline: estudiantes de microbiologia pueden repasar ciclos de replicacion y estructura viral en un portatil sin conexion, usando el modelo como companero de estudio para explicaciones y preguntas de repaso.
+- Generacion de cuestionarios de autoevaluacion: el modelo puede redactar preguntas plantilladas a partir de un temario de virologia, aprovechando que el ajuste se ha realizado sobre ejercicios de ese tipo.
+- Consulta en entornos de campo o laboratorio sin red: al ejecutarse con Ollama o llama.cpp sobre hardware convencional, sirve de referencia rapida en instalaciones con conectividad restringida.
+- Borrador de preguntas para expertos: el modelo puede ayudar a formular preguntas tecnicas concretas antes de una consulta con un virologo o autoridad sanitaria, reduciendo el coste de la interaccion.
+- Prototipado de asistentes conversacionales de dominio: desarrolladores que necesiten un chatbot de nicho con licencia Apache-2.0 pueden usarlo como punto de partida y validar el pipeline de despliegue con GGUF.
+- Formacion y divulgacion: redaccion de explicaciones introductorias sobre vacunas e inmunidad para materiales educativos, siempre con revision humana posterior.
+- Evaluacion comparativa de ajustes de dominio: sirve como caso de estudio de un adaptador fusionado sobre un modelo base de 3B, util para investigadores que analicen el coste y beneficio de especializar modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Resultado |
-|---|---|
-| Examen propio de virologia (held-out, ejercicios plantillados) | +0,7065 de F1 medio sobre conjuntos de tokens frente al modelo base SmolLM3-3B |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato de rendimiento es el declarado por el autor:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica metrica reportada es interna, del autor, y no es comparable con evaluaciones publicas de terceros.
+| Metrica | Valor | Conjunto de evaluacion |
+|---|---|---|
+| Delta de F1 medio sobre conjuntos de tokens frente al modelo base | +0,7065 | Examen interno de virologia, ejercicios plantillados dentro de la distribucion |
+
+No hay comparacion publicada con modelos similares ni resultados en tareas generales.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,9 GB de pesos en Q4_K_M; en la practica, entre 2,5 y 3,5 GB de memoria total contando contexto y overhead del runner (estimacion basada en el tamano del archivo, no dato del autor).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 o H100, aunque estas ultimas estan sobredimensionadas para 3B parametros.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna y tambien en CPU con llama.cpp, dado el tamano reducido.
-- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-virology`), llama.cpp y cualquier runner compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI.
-- Latencia y throughput: no disponibles; no se publican mediciones.
+- VRAM estimada para inferencia: aproximadamente 2-3 GB con la cuantizacion Q4_K_M de 1,9 GB, mas la sobrecarga de la ventana de contexto (la longitud de contexto no esta documentada, por lo que la cifra es orientativa).
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM; el modelo cabe con holgura en RTX 3060, RTX 4060, RTX 4090 y superiores, asi como en GPUs de datacenter (A100, H100) donde quedaria infrautilizada.
+- Ejecucion en CPU: viable en equipos de sobremesa y portatiles modernos con llama.cpp u Ollama, dado el tamano de 3B parametros a 4 bits.
+- Opciones de despliegue: Ollama (`ollama run ambitionmagician/drbrentallenjensen-virology`), llama.cpp y cualquier runtime compatible con GGUF; los metadatos indican compatibilidad con endpoints.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Distribucion | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Especializacion |
 |---|---|---|---|---|---|
-| ambitionmagician/drbrentallenjensen-virology | 3,08 B | No disponible | Apache-2.0 | GGUF Q4_K_M, Ollama, HF | Especializado en virologia, solo ingles |
-| HuggingFaceTB/SmolLM3-3B (base) | 3,08 B | No disponible en la informacion proporcionada | Apache-2.0 | Safetensors y GGUF en el Hub | Modelo generalista; el especialista reporta +0,7065 F1 sobre el en su examen propio |
-| Modelos generalistas de ~3B (p. ej. familia Llama 3.2 3B o Qwen 2.5 3B) | ~3 B | No disponible en la informacion proporcionada | Licencias diversas | Multiples formatos | No se dispone de comparacion directa con este especialista |
+| ambitionmagician/drbrentallenjensen-virology | 3,075B | No disponible | Apache-2.0 | GGUF Q4_K_M | Virologia (ingles) |
+| HuggingFaceTB/SmolLM3-3B (modelo base) | 3,075B | No disponible en la informacion | Apache-2.0 | Safetensors y GGUF | Generalista |
+| Otros modelos especializados de ~3B en GGUF | No disponible | No disponible | No disponible | GGUF | No disponible |
 
-La comparativa con alternativas de dominio (otros especialistas en virologia o biomedicina de ~3B) no esta disponible en la informacion proporcionada.
+El unico comparable directo documentado es el modelo base `SmolLM3-3B`, del que este modelo hereda arquitectura, tamano y licencia, y frente al cual el autor reporta el delta de +0,7065 de F1 en su examen interno. No se dispone de datos para comparar con otras alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El propio autor lo califica como "small demo model": puede ser fluido y estar equivocado. No es sustituto de juicio profesional licenciado, normativa vigente ni procedimientos de sitio.
-- Riesgo de alucinacion relevante en un dominio de salud: cualquier dato clinico, epidemiologico o de seguridad debe verificarse contra fuentes primarias.
-- La metrica reportada (+0,7065 F1) proviene de ejercicios plantillados dentro de la distribucion de entrenamiento; no es una garantia de rendimiento en campo.
-- Solo soporta ingles; no hay evidencia de capacidades multilingues.
-- Longitud de contexto no documentada, lo que impide planificar usos con documentos largos.
-- Licencia Apache-2.0: permisiva para uso comercial, pero al derivar de SmolLM3-3B conviene revisar las condiciones del modelo base y las obligaciones de atribucion.
-- No se documenta soporte de tool calling ni de agentes, por lo que no es adecuado para pipelines automatizados que requieran llamadas a funciones.
-- Adopcion muy baja (132 descargas, 0 likes) y mantenimiento por un unico autor independiente: riesgo de falta de soporte y de actualizaciones.
+- El propio autor lo califica como un modelo de demostracion pequeno que "puede ser fluido y estar equivocado"; recomienda verificar cualquier dato critico contra fuentes primarias.
+- Riesgo de alucinacion en contenido cientifico: no es un sustituto del juicio de un profesional licenciado, de la normativa vigente ni de los procedimientos de un centro.
+- La metrica de rendimiento procede de ejercicios plantillados dentro de la distribucion; no garantiza generalizacion a consultas reales.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- La longitud de contexto no esta publicada, lo que dificulta planificar cargas de trabajo con documentos largos.
+- Solo se distribuye en GGUF Q4_K_M; no hay versiones en safetensors ni cuantizaciones alternativas (Q8, Q5, etc.) para ajustar el equilibrio precision/memoria.
+- Sesgos conocidos: no documentados, pero hereda los del modelo base SmolLM3-3B, no evaluados en esta ficha.
+- Licencia Apache-2.0: permite uso comercial y modificacion con atribucion; no incluye garantia.
+- El autor promociona un "Pro kit" de pago con biblioteca de referencia offline, lo que conviene tener en cuenta al evaluar el soporte a largo plazo del modelo gratuito.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ambitionmagician/drbrentallenjensen-virology
 - Ollama: https://ollama.com/ambitionmagician/drbrentallenjensen-virology
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Pro kit del autor (Gumroad): https://drbrentallenjensen.gumroad.com/l/rrqlih

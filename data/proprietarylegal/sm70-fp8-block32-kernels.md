@@ -2,55 +2,58 @@
 
 ## Resumen
 
-SM70 FP8 block-32 kernels es una serie de parches de código (no un modelo de pesos) publicada por PLI Labs, el brazo de investigación abierta de Proprietary Legal Intelligence, para habilitar inferencia con pesos FP8 en GPUs NVIDIA Volta (V100, arquitectura SM70). El problema que resuelve es concreto: Volta carece de tensor cores FP8, de modo que los checkpoints en formato E4M3 con una escala de potencia de dos (UE8M0) por bloque de 32 × 32 —el formato denso de DeepSeek-V4.1-Flash, con `weight_block_size: [32, 32]` y `scale_fmt: ue8m0`— no podían ejecutarse de forma eficiente en estas tarjetas sin dequantizar todo a FP16.
+`sm70-fp8-block32-kernels` es un conjunto de kernels de cuantización FP8 *weight-only* publicados por PLI Labs (el brazo de investigación abierta de Proprietary Legal Intelligence) para NVIDIA Volta (V100, SM70). No es un modelo de lenguaje en sí: es un paquete de parches, código Python/Triton y resultados de benchmark que permite ejecutar en tarjetas V100 checkpoints cuyos pesos están almacenados en FP8 E4M3 con una escala de potencia de dos (UE8M0) por cada bloque de 32 × 32, el formato denso de DeepSeek-V4.1-Flash (`weight_block_size: [32, 32]`, `scale_fmt: ue8m0`).
 
-La aportación técnica es un conjunto de kernels weight-only que mantienen los pesos en FP8 en memoria (1,0625 bytes por parámetro frente a 2 bytes en FP16) y los expanden a FP16 dentro del propio kernel. En el conjunto denso por capa por GPU de DeepSeek-V4.1-Flash a TP4, las mediciones con M entre 1 y 16 filas muestran entre un 9 % y un 36 % menos de tiempo que FP16 con cuBLAS. Los parches se integraron en 1Cat-vLLM (hoy 1CatRT) el 16 de noviembre de 2026 mediante el PR #1021, aunque desde el 15 de diciembre de 2026 la rama principal de 1CatRT es un motor nuevo sin estos ficheros y el motor que los contiene vive en la rama `release/v1.6`.
+El problema que resuelve es concreto: Volta carece de tensor cores FP8, de modo que hasta ahora los checkpoints FP8 debían descomprimirse a FP16 en memoria (2 bytes por parámetro). Estos kernels mantienen los pesos en FP8 y los expanden a FP16 dentro del propio kernel, reduciendo el consumo a 1,0625 bytes por parámetro. Según las mediciones del autor con DeepSeek-V4.1-Flash en TP4, las proyecciones densas por capa y por GPU pasan de 63,5 MiB en FP16 a 33,7 MiB en FP8 block-32, con reducciones de tiempo de entre el 9 % y el 36 % en productos de tamaño decode (1 a 16 filas).
+
+La relevancia es de nicho pero alta para quien tenga granjas de V100: el trabajo se fusionó en 1Cat-vLLM el 16 de noviembre de 2026 (PR #1021), proyecto renombrado a 1CatRT, y sirve de base a los despliegues Volta 12X y 8X AmPLIfy de DeepSeek-V4.1-Flash.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: conjunto de kernels de cuantizacion (Triton GEMV, TurboMind HMMA W8A16, ruta de rebuild FP16 + cuBLAS) para 1Cat-vLLM/1CatRT |
-| Parametros totales | No disponible (el repositorio no contiene pesos de modelo) |
-| Parametros activos | No disponible |
+| Arquitectura | No es un modelo: kernels de cuantizacion FP8 weight-only para NVIDIA Volta (SM70) sobre vLLM / TurboMind / Triton |
+| Parametros totales | No aplica (paquete de kernels) |
+| Parametros activos | No aplica |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Weight-only FP8 E4M3 con una escala UE8M0 (potencia de dos) por bloque de 32 × 32; dequantizacion a FP16 dentro del kernel; acumulacion en FP32 |
-| Idiomas soportados | No disponibles |
+| Tipos de cuantizacion | FP8 E4M3 con escala UE8M0 (potencia de dos) por bloque de 32 × 32; expansion interna a FP16 con acumulacion FP32 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Pesos en FP8 E4M3 almacenados en el layout B-operand de TurboMind SM70: paneles de 32 filas `[N/32][K/8][32][8]` con orden de bytes 0,2,1,3 en cada bloque de 8 bytes, mas una escala FP16 por cada 32 valores de K de cada fila |
+| Formato de pesos | No aplica al paquete (los checkpoints objetivo usan `weight_block_size: [32, 32]`, `scale_fmt: ue8m0`); los pesos se almacenan en el layout B-operand de TurboMind SM70 |
 
 ## Arquitectura y entrenamiento
 
-No es un modelo entrenado, sino una distribución de una serie de parches de tres commits para el fork de vLLM orientado a Volta (1Cat-vLLM, actualmente 1CatRT). El parche 0001 añade a TurboMind SM70 W8A16 una familia de tiles `Config_E4M3` con `GroupSizeV=32` para M de 8 a 128, y extiende `fp8_sm70_prepare`, `fp8_gemm_sm70_out` y `fp8_sm70_dequantize_out` para aceptar `group_size=32`. El parche 0002 introduce `vllm/model_executor/layers/quantization/utils/sm70_fp8_block32.py`, con empaquetado, GEMV en Triton, rutas TurboMind y de dequantizacion, despacho medido, un custom op y su batería de tests y benchmark. El parche 0003 engancha los lineales block-FP8 `[32, 32]` en SM70 con estos kernels.
+No hay entrenamiento ni red neuronal asociada: el repositorio distribuye código de inferencia. Contiene tres parches (`0001`, `0002`, `0003`) que añaden una familia de tiles TurboMind SM70 W8A16 `Config_E4M3` con `GroupSizeV=32` (M de 8 a 128), la función `fp8_sm70_prepare`, `fp8_gemm_sm70_out`, `fp8_sm70_dequantize_out` con soporte de `group_size=32`, el módulo `vllm/model_executor/layers/quantization/utils/sm70_fp8_block32.py` (empaquetado, GEMV en Triton, rutas TurboMind y de dequant, dispatch medido y custom op) y la integración en `fp8.py` para que los lineales con bloques `[32, 32]` en SM70 usen estos kernels.
 
-Cada peso se almacena una sola vez y tres kernels lo leen, elegidos por llamada dentro del opaco `torch.ops.vllm.sm70_fp8_block32_linear`: Triton GEMV para M ≤ 2 (≤ 4 cuando N ≤ 1152), que decodifica E4M3 con operaciones enteras (`(b & 0x7F) << 7 | (b & 0x80) << 8` produce el valor × 2^-8 como FP16) y acumula en FP32 —también puede escribir salida FP32 hasta M = 8—; TurboMind group-32 HMMA con acumulacion FP32 hasta M de 16, 32, 64 o 128 segun N y K; y, por encima, reconstruccion del peso a FP16 mas cuBLAS. La exactitud esta garantizada: los valores E4M3 son multiplos de 2^-9 con 4 bits significativos como maximo y |v| ≤ 448, y para escalas 2^e con e en [-14, 7] todo producto v × 2^e es representable de forma exacta en FP16, por lo que los tres kernels multiplican exactamente los mismos pesos que la dequantizacion FP16 en carga y solo difieren en el orden de acumulacion FP32. El empaquetador rechaza explicitamente escalas fuera de esa ventana (448 × 2^8 desbordaria FP16), escalas que no sean potencias de dos y codigos NaN de E4M3; en vLLM, si una capa falla la comprobacion de ventana, se dequantiza a FP16 en carga.
+Cada peso se almacena una sola vez en el layout de operando B de TurboMind para SM70: paneles de 32 filas `[N/32][K/8][32][8]`, con orden de bytes 0,2,1,3 dentro de cada bloque de 8 bytes, más una escala FP16 por cada 32 valores de K de cada fila. Tres kernels leen esa única copia, seleccionados por llamada dentro de la custom op opaca `torch.ops.vllm.sm70_fp8_block32_linear`: para M ≤ 2 (M ≤ 4 cuando N ≤ 1152) un GEMV en Triton que decodifica E4M3 con operaciones enteras (`(b & 0x7F) << 7 | (b & 0x80) << 8` produce el valor × 2^-8 en FP16) y acumula en FP32; hasta 16, 32, 64 o 128 filas según N y K, un kernel HMMA group-32 de TurboMind con acumulacion FP32; por encima de ese umbral, reconstrucción FP16 del peso más cuBLAS.
+
+El punto técnico destacable es la exactitud: los valores E4M3 son múltiplos de 2^-9 con hasta 4 bits significativos y |v| ≤ 448, y para escalas 2^e con e ∈ [-14, 7] todo producto v × 2^e es representable exactamente en FP16. Por tanto los tres kernels multiplican exactamente los mismos pesos que la descompletización a FP16 en carga, y solo difieren en el orden de acumulación en FP32. El empaquetador rechaza explícitamente escalas fuera de esa ventana (448 × 2^8 desbordaría FP16), escalas que no sean potencias de dos y códigos NaN de E4M3; en vLLM, una capa cuyas escalas no pasen la comprobación se descomprime a FP16 en carga.
 
 ## Capacidades
 
-- Ejecutar lineales con pesos FP8 E4M3 block-32 (`weight_block_size: [32, 32]`, `scale_fmt: ue8m0`) sobre NVIDIA Volta V100 (SM70) sin tensor cores FP8.
-- Reducir la huella de memoria de pesos de 2 bytes por parametro (FP16) a 1,0625 bytes por parametro.
-- Servir checkpoints en el formato denso de DeepSeek-V4.1-Flash dentro de 1Cat-vLLM/1CatRT.
-- Tres rutas de kernel con despacho por forma: GEMV en Triton para pocas filas, HMMA group-32 de TurboMind para rangos medios y rebuild FP16 + cuBLAS para M alto.
-- Salida FP16 (por defecto) o FP32 en las rutas de M pequeña.
-- Comprobaciones de seguridad en carga (ventana de escalas, potencias de dos, NaN) con rechazo explicito.
-- Bateria de tests propia: 38/38 en verde, incluyendo decodificacion bit a bit sobre todos los codigos finitos, productos frente a referencia FP64 en 11 formas × 16 valores de M, rechazos, no regresion de ops group-128 y la ruta de vLLM; las 22 suites FP8 SM70 preexistentes de 1Cat dan 435 aprobados y 4 fallos identicos con y sin parches.
-- No es un modelo de lenguaje: no genera texto, no razona, no hace tool calling ni tiene capacidades multilingues.
+- Ejecución de checkpoints FP8 E4M3 block-32 en GPUs Volta (V100, SM70) sin tensor cores FP8.
+- Reducción de la huella de pesos de 2 bytes a 1,0625 bytes por parámetro (escala FP16 compartida por cada 32 valores de K de cada fila).
+- Dispatch automático entre tres rutas según el número de filas M y el tamaño de N y K: GEMV Triton, HMMA group-32 de TurboMind y reconstrucción FP16 con cuBLAS.
+- Salida opcional en FP32 en la ruta Triton GEMV hasta M = 8.
+- Integración con vLLM mediante la custom op `torch.ops.vllm.sm70_fp8_block32_linear`.
+- Parches para TurboMind (familia de tiles `Config_E4M3` `GroupSizeV=32`, M de 8 a 128).
+- Validación de escalas con rechazo explícito y degradación a FP16 en carga cuando la ventana no se cumple.
+- Suite de tests y benchmark incluidos (`src/`, `results/`).
 
 ## Casos de uso
 
-- Inferencia de DeepSeek-V4.1-Flash en flotas de V100 de 8 o 12 tarjetas: el repositorio enlaza configuraciones concretas (Volta 12X AmPLIfy con NVFP4 y PP3×TP4; Volta 8X AmPLIfy con EXL3 y PP2×TP4) para servir el modelo con 1CatRT.
-- Despliegue de decodificacion batch pequeño en tarjetas antiguas: con M de 1 a 16 el kernel reduce el tiempo entre un 9 % y un 36 % frente a FP16 + cuBLAS, que es el regimen tipico de un chatbot o de un servicio de baja concurrencia.
-- Ahorro de memoria en nodos V100: pasar de 2 a 1,0625 bytes por parametro libera memoria de GPU para KV cache o para parallelism adicional sin cambiar el checkpoint.
-- Integracion en 1CatRT/1Cat-vLLM: el custom op `torch.ops.vllm.sm70_fp8_block32_linear` se aplica de forma transparente a las capas cuyos ficheros de cuantizacion declaran `[32, 32]`, sin reescribir el grafo del modelo.
-- Reutilizacion de los kernels Triton fuera de vLLM: el directorio `src/` contiene el modulo Python/Triton, sus tests y su benchmark como ficheros independientes, aptos para integrarse en otros planos de ejecucion sobre Volta.
-- Auditoria de exactitud numerica: los tests bit a bit y las comparaciones contra FP64 sirven para validar la reproducibilidad numerica de un pipeline de cuantizacion FP8 en SM70, por ejemplo en entornos con requisitos de trazabilidad legal.
-- Investigacion de cuantizacion weight-only: la tabla de resultados por M documenta con datos donde la ruta FP8 gana y donde pierde frente a pesos FP16, util para decidir politica de cuantizacion.
+- Despliegue de DeepSeek-V4.1-Flash en granjas V100: los repositorios Volta 12X y 8X AmPLIfy permiten servir el modelo en 12 tarjetas (PP3 × TP4) u 8 tarjetas (PP2 × TP4) manteniendo los pesos densos en FP8 en lugar de FP16, con el consiguiente ahorro de memoria por GPU (33,7 MiB frente a 63,5 MiB por capa y tarjeta en TP4).
+- Inferencia decode con lotes pequeños (M de 1 a 16): es el régimen donde la reducción medida es mayor (entre el 9 % y el 36 % menos tiempo que pesos FP16 con cuBLAS), lo que cubre el patrón típico de un chat o un asistente jurídico atendiendo una o pocas peticiones concurrentes.
+- Servir modelos cuantizados en entornos con V100 y memoria limitada: al pasar de 16 GB (V100-PCIE-16GB) o 32 GB (V100-SXM2-32GB), el ahorro de 1,0625 bytes por parámetro permite aumentar el tamaño de modelo que cabe en la placa.
+- Integración en motores de inferencia propios: el módulo `sm70_fp8_block32.py` se puede adoptar como standalone además de como parche de vLLM, útil para quien mantenga un fork de vLLM o de 1CatRT en la rama `release/v1.6`.
+- Validación de precisión de kernels de cuantización: los tests incluidos (decodificación one-hot bit a bit sobre todos los códigos finitos y ambos extremos de la ventana, comparación frente a referencia FP64 en 11 formas × 16 valores de M) sirven como plantilla de verificación para otros formatos de bloque.
+- Diagnóstico de rendimiento de cuantizaciones: los datos de `results/bench_tables.md`, `results/bench_all_paths.txt` y `results/gpu_clock_power_trace.txt` permiten decidir, por forma de tensor, si conviene retener solo la copia FP8 o mantener pesos FP16 cuando prima la velocidad en lotes medios.
 
 ## Benchmarks y rendimiento
 
-Mediciones sobre V100-SXM2-32GB con SM a 1477 MHz, limite de placa de 180 W, driver 580.159.03, CUDA 12.8.93 y torch 2.10.0+cu128. Los tiempos son repeticiones de CUDA graphs con rotacion de pesos para que los 6 MB de L2 no sirvan datos repetidos. Conjunto medido: las proyecciones densas con salida FP16 de DeepSeek-V4.1-Flash por capa por GPU a TP4 (wq_a+wkv, wq_b, wq_b del indexer, 2 × wo_a), 63,5 MiB en FP16 frente a 33,7 MiB en FP8 block-32.
+Mediciones del 7 de octubre de 2026 en V100-SXM2-32GB, reloj SM limitado a 1477 MHz, límite de placa de 180 W, driver 580.159.03, CUDA 12.8.93 y torch 2.10.0+cu128. Tiempos con replay de CUDA graphs y rotación de pesos para que la L2 de 6 MB no sirva lecturas repetidas. Set evaluado: proyecciones densas con salida FP16 de DeepSeek-V4.1-Flash por capa y por GPU en TP4 (wq_a+wkv, wq_b, indexer wq_b, 2 × wo_a), 63,5 MiB en FP16 frente a 33,7 MiB en FP8 block-32.
 
-| M | FP16 + cuBLAS (µs) | FP8 block-32 (µs) | Cambio |
+| M | FP16 + cuBLAS (µs) | FP8 block-32 (µs) | Variación |
 | ---: | ---: | ---: | ---: |
 | 1 | 115,2 | 74,2 | −36 % |
 | 2 | 129,3 | 93,8 | −27 % |
@@ -63,45 +66,49 @@ Mediciones sobre V100-SXM2-32GB con SM a 1477 MHz, limite de placa de 180 W, dri
 | 512 | 687,4 | 782,6 | +14 % |
 | 4096 | 4994,4 | 4335,4 | −13 % |
 
-A partir de M ≈ 32 mantener solo la copia FP8 penaliza en varias formas, con hasta un +75 % en el grupo estrecho wo_a con M entre 32 y 64. El limite de 180 W de la placa reduce el reloj SM a unos 950–1100 MHz en las filas limitadas por computo. No se publican MMLU, HumanEval ni GSM8K porque el repositorio no contiene un modelo de lenguaje.
+Tests: 38/38 correctos en `results/new_tests_pytest.txt`. Las 22 suites SM70 FP8 preexistentes de 1Cat dan 435 superadas y 4 fallidas, idéntico resultado con y sin los parches.
+
+No se han publicado resultados de benchmarks de modelos (MMLU, HumanEval, GSM8K) en la información disponible, dado que el paquete no es un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- GPU objetivo: exclusivamente NVIDIA Volta SM70, en concreto V100 (medido sobre V100-SXM2-32GB). No funciona en Ampere, Hopper ni anteriores a Volta sin adaptacion.
-- Memoria: el beneficio es sobre pesos; 1,0625 bytes por parametro frente a 2 bytes en FP16. En el conjunto medido, 63,5 MiB (FP16) pasan a 33,7 MiB (FP8). La VRAM total depende del checkpoint y del resto de la pila (KV cache, activaciones), no de estos kernels.
-- No cabe en GPUs consumer modernas por la restriccion de arquitectura; dentro del ecosistema Volta encaja en V100 de 16 y 32 GB.
-- Despliegue: 1Cat-vLLM/1CatRT (rama `release/v1.6`), con TurboMind SM70 y Triton como dependencias; los benchmarks requieren CUDA 12.8+, torch 2.10.0+cu128 y driver 580.159.03.
-- Configuraciones de referencia publicadas: 12 × V100-SXM2 con PP3×TP4 y 8 × V100-SXM2 con PP2×TP4 para DeepSeek-V4.1-Flash.
-- Latencia: entre 74,2 µs (M=1) y 125,3 µs (M=16) por capa por GPU a TP4 en el conjunto medido con CUDA graphs.
-- Throughput y latencia fuera de ese conjunto: no disponibles.
+- GPU: exclusivamente NVIDIA Volta (V100, SM70). No aplica a Ampere, Hopper ni Ada, que sí tienen tensor cores FP8.
+- VRAM: el paquete no requiere VRAM propia; la ventaja es el ahorro en el checkpoint servido, de 2 bytes a 1,0625 bytes por parámetro en los lineales densos con bloques `[32, 32]`.
+- Modelos de GPU probados: V100-SXM2-32GB. No hay datos para V100-PCIE-16GB, aunque el código no depende de la capacidad de memoria.
+- Configuración de referencia: 12 × V100-SXM2 con PP3 × TP4 (Volta 12X AmPLIfy) y 8 × V100-SXM2 con PP2 × TP4 (Volta 8X AmPLIfy) para DeepSeek-V4.1-Flash.
+- Despliegue: 1Cat-vLLM (rama `release/v1.6` de 1CatRT, desde el 16 de noviembre de 2026 en el PR #1021) o la rama de octubre `feat/sm70-fp8-block32-weight-only`. TurboMind es el backend de los tiles HMMA. Triton se usa para el GEMV.
+- Límite de potencia: con el límite de 180 W de la placa, el reloj SM baja a unos 950–1100 MHz en las filas limitadas por cómputo (`results/gpu_clock_power_trace.txt`), lo que afecta a los tiempos de las filas M altas.
+- Latencia y throughput: ver la tabla de benchmarks; no hay medidas de throughput agregado (tokens/s) en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Alternativa | Que aporta | Relacion con esta solucion |
+| Alternativa | Enfoque | Ventaja / desventaja frente a sm70-fp8-block32-kernels |
 |---|---|---|
-| FP16 + cuBLAS (linea base) | Sin kernels nuevos, dequantizacion completa en carga | Consume 2 bytes por parametro; mas rapido en M ≈ 32–64 y M=512 (hasta +23 % en M=64), mas lento en M ≤ 16 (hasta −36 % en M=1) |
-| Soporte FP8 de vLLM en Ampere/Hopper | Tensor cores FP8 nativos, formatos block-128 y per-tensor | Requiere SM89/SM90; no aplica a Volta, que carece de tensor cores FP8 |
-| Ops group-128 SM70 de 1Cat | Kernels FP8 SM70 preexistentes del fork | Se mantienen sin cambios; el bloque 32 es una familia adicional con su propia ruta |
-| DeepSeek-V4.1-Flash en otro hardware | Mismo modelo, otro backend | No disponible: no hay comparativa publicada con NVIDIA modernas en la informacion proporcionada |
+| Pesos FP16 con cuBLAS en SM70 | Descompletización a FP16 en carga (2 bytes/parámetro) | Más rápido en M de 32 a 64 (hasta +75 % en el grupo estrecho wo_a) y en M = 512 (+14 %); consume casi el doble de memoria (63,5 frente a 33,7 MiB en el set medido) |
+| Cuantización FP8 nativa en GPUs con tensor cores FP8 (Ampere en adelante, Hopper) | Tensor cores FP8 | Rendimiento muy superior, pero no disponible en hardware Volta |
+| Grupo 128 (`group_size=128`) en 1Cat SM70 FP8 | Ops preexistentes | Siguen funcionando sin cambios según los tests; no cubren checkpoints con bloques `[32, 32]` |
+
+No hay comparativas adicionales disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un repositorio de codigo, no un modelo: no contiene pesos ni puede usarse directamente como modelo en el Hub.
-- Solo funciona en SM70 (V100); en cualquier otra generacion carece de sentido y no hay soporte.
-- Ventana estricta de escalas: solo exponentes e en [-14, 7]. Fuera de ella el empaquetador rechaza y las capas se dequantizan a FP16 en carga, perdiendo el ahorro.
-- Rendimiento dependiente de la forma: con M ≈ 32–64 y en M=512 la ruta FP8 es mas lenta que FP16 + cuBLAS (hasta +23 % en M=64, +75 % en wo_a con M 32–64). Para batches medianos conviene mantener pesos FP16.
-- Estado del proyecto: integrado en el PR #1021 de 1CatRT el 16-11-2026; desde el 15-12-2026 la rama `main` de 1CatRT es un motor distinto que ya no incluye estos ficheros, y hay que usar la rama `release/v1.6`. Riesgo de obsolescencia elevado.
-- Exactitud relativa: los kernels coinciden bit a bit en los productos con la dequantizacion FP16, pero el orden de acumulacion FP32 difiere, por lo que no hay igualdad bit a bit en la salida global.
-- Regresiones conocidas: las 22 suites FP8 SM70 de 1Cat dan 4 fallos, identicos con y sin los parches; no los introduce esta serie, pero conviene verificarlos en despliegue.
-- Licencia Apache-2.0, compatible con uso comercial y modificacion, con obligacion de conservar avisos y atribucion.
-- No hay datos de sesgos, alucinacion ni cobertura idiomatica porque no es un modelo generativo.
+- Ventana obligatoria de escalas: solo se aceptan potencias de dos 2^e con e ∈ [-14, 7]; fuera de ese rango el empaquetador falla (448 × 2^8 desbordaría FP16) y en vLLM la capa se descomprime a FP16 en carga, perdiendo el beneficio.
+- No se admiten escalas que no sean potencia de dos ni códigos NaN de E4M3.
+- Regresión en lotes medianos: a partir de M ≈ 32 mantener solo la copia FP8 cuesta tiempo frente a pesos FP16 en varias formas, con hasta +75 % en el grupo estrecho wo_a en M de 32 a 64. Si la velocidad en lotes medios importa más que la memoria, hay que usar pesos FP16.
+- Solo Volta (SM70): los kernels se seleccionan por arquitectura y no se aplican a GPUs con tensor cores FP8.
+- El proyecto upstream cambió: desde el 15 de diciembre de 2026 la rama `main` de 1CatRT es un motor nuevo sin estos ficheros; el código que los contiene está en la rama `release/v1.6`. Los parches originales están en la rama de octubre.
+- Los resultados de tests de las suites preexistentes muestran 4 fallos (435 superados, 4 fallidos), idénticos con y sin los parches; conviene revisarlos antes de integrar en producción.
+- Las mediciones se hicieron con el reloj SM limitado a 1477 MHz y 180 W de placa; con otros límites de potencia los tiempos cambiarán, especialmente en las filas limitadas por cómputo.
+- Licencia Apache-2.0 (la de 1Cat-vLLM y vLLM): permite uso comercial, pero el uso de los checkpoints de modelos subyacentes (por ejemplo DeepSeek-V4.1-Flash) depende de sus propias licencias, no de esta.
+- No es un modelo: no genera texto, no razona y no tiene capacidades lingüísticas propias. Cualquier ficha de capacidades semánticas aplicaría al checkpoint servido, no a este paquete.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ProprietaryLegal/sm70-fp8-block32-kernels
-- Pull request de integracion en 1CatRT: https://github.com/1CatAI/1CatRT/pull/1021
-- Rama con el motor que conserva estos ficheros: https://github.com/1CatAI/1CatRT/tree/release/v1.6
-- Configuracion para 12 V100: https://github.com/ProprietaryLegal/Volta-12X-AmPLIfy-DeepSeek-V4.1-Flash-1214-NVFP4-12xV100-SXM2-PP3xTP4
-- Configuracion para 8 V100: https://github.com/ProprietaryLegal/Volta-8X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4
-- PLI Labs: https://proprietarylegal.ai/labs.html
-- Proprietary Legal Intelligence: https://proprietarylegal.ai
+- Sitio del autor: https://proprietarylegal.ai
+- Investigación abierta de PLI Labs: https://proprietarylegal.ai/labs.html
+- PR fusionado en 1Cat-vLLM / 1CatRT: https://github.com/1CatAI/1CatRT/pull/1021
+- Rama con estos ficheros: https://github.com/1CatAI/1CatRT/tree/release/v1.6
+- Rama original de octubre: https://github.com/ProprietaryLegal/1Cat-vLLM/tree/feat/sm70-fp8-block32-weight-only
+- Volta 12X AmPLIfy (12 × V100-SXM2, PP3 × TP4): https://github.com/ProprietaryLegal/Volta-12X-AmPLIfy-DeepSeek-V4.1-Flash-1214-NVFP4-12xV100-SXM2-PP3xTP4
+- Volta 8X AmPLIfy (8 × V100-SXM2, PP2 × TP4): https://github.com/ProprietaryLegal/Volta-8X-AmPLIfy-DeepSeek-V4.1-Flash-1214-EXL3-8xV100-SXM2-PP2xTP4

@@ -2,89 +2,98 @@
 
 ## Resumen
 
-LingSante-3.1-air-VL-NVFP4 es una cuantización en NVFP4 del modelo multimodal inclusionAI/LingSante-3.1-air-VL, publicada por Xylolabs el 12 de diciembre de 2026. El modelo original es un transformer MoE de tipo Bailing (tag `bailing_moe_v3_vl`) con capacidad de entrada imagen-texto y salida de texto, orientado a conversación y generación multimodal. Esta versión cuantizada mantiene el modelo base en una revisión concreta (`1f398c937d60`) y aplica cuantización FP4 con `compressed-tensors` sobre los expertos MoE enrutados de las capas 2 a 41.
+LingSante-3.1-air-VL-NVFP4 es una cuantizacion en formato NVFP4 del modelo multimodal inclusionAI/LingSante-3.1-air-VL, publicada por Xylolabs sobre el repositorio original (revision 1f398c937d60). El modelo base es una arquitectura MoE (mixture of experts) con torre de vision, pensada para tareas de image-text-to-text, y esta cuantizacion reduce los pesos a FP4 con el formato `compressed-tensors` para hacer viable el despliegue en GPUs de centro de datos.
 
-La cuantización reduce el peso del repositorio a 76,08 GB repartidos en 16 shards, lo que permite desplegar un modelo multimodal MoE de gran tamaño en GPUs con soporte NVFP4, algo imposible con los pesos BF16 originales. La relevancia práctica es directa: el modelo se sirve en vLLM con `--trust-remote-code` y ofrece una vía de despliegue viable para inferencia multimodal de producción.
+La cuantizacion afecta unicamente a los expertos enrutados de las capas 2 a 41, que usan FP4 de grupo 16 tanto para pesos como para activaciones (W4A16 y W4A4), mientras que el codificador de vision, las capas densas 0 a 1, la atencion, los expertos compartidos, los routers, las embeddings y la `lm_head` permanecen en BF16. El resultado son 76,08 GB repartidos en 16 shards, lo que permite servir el modelo con vLLM en una H200 (141 GB) con contexto de 32K.
 
-La ficha describe la versión NVFP4 de Xylolabs; los detalles de arquitectura y entrenamiento del modelo base provienen de los tags y de la model card, y no se dispone de la model card completa del modelo original en la información proporcionada.
+Su relevancia practica esta en que el modelo original no esta pensado para GPUs consumer ni para nodos de memoria reducida, y esta version cuantizada mantiene una fidelidad alta respecto al modelo original (KL de 0,0353 en held-out con solo pesos cuantizados y 93,32% de coincidencia top-1), ofreciendo un compromiso razonable entre precision y requisitos de memoria para despliegue en produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (Bailing MoE v3 VL), expertos enrutados en capas 2 a 41 |
-| Parámetros totales | No disponible (el recuento de parámetros del repo no está verificado) |
-| Parámetros activos | No disponible (es MoE, pero no se publica el número de expertos activos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | NVFP4 (FP4 group-16) en expertos MoE enrutados; W4A16 y W4A4; visión, capas densas 0-1, atención, expertos compartidos, routers, embeddings y lm_head en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | MoE multimodal con torre de vision (arquitectura `bailing_moe_v3_vl`) |
+| Parametros totales | no disponible (el recuento de parametros del repositorio no esta verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32K (la cache de 32K ocupa 1,6 GB segun la model card) |
+| Tipos de cuantizacion | NVFP4 (`compressed-tensors`, `nvfp4-pack-quantized`), FP4 de grupo 16 en expertos enrutados (W4A16 y W4A4); BF16 en vision encoder, capas densas 0-1, atencion, expertos compartidos, routers, embeddings y `lm_head` |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (16 shards, 76,08 GB), `compressed-tensors` nvfp4-pack-quantized |
+| Formato de pesos | safetensors (compressed-tensors, 76,08 GB en 16 shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal con arquitectura Bailing MoE v3 VL (`bailing_moe_v3_vl`). El repositorio cuantizado conserva el encoder de visión y las capas densas 0 y 1, la atención, los expertos compartidos, los routers, los embeddings y el `lm_head` en BF16, y cuantiza únicamente los expertos MoE enrutados de las capas 2 a 41 con FP4 de grupo 16. El esquema admite tanto W4A16 (pesos FP4, activaciones 16 bits) como W4A4 (pesos y activaciones FP4), según la configuración de `compressed-tensors` usada en la inferencia.
+El modelo base es `bailing_moe_v3_vl`, una arquitectura de mezcla de expertos (MoE) con capacidades de vision, orientada a generacion de texto condicionada por imagenes (pipeline `image-text-to-text`). La model card de la cuantizacion indica que los expertos enrutados se encuentran en las capas 2 a 41, y que las capas 0 y 1 son densas; el resto de componentes (atencion, routers, expertos compartidos, embeddings, `lm_head` y el codificador de vision) se mantienen sin cuantizar en BF16.
 
-No se dispone de datos de entrenamiento del modelo base, número de tokens, composición del dataset, ni de si se aplicó RLHF o DPO; la model card de esta versión no los incluye y remite a la card del modelo original. La cuantización se documenta en `BENCHMARKS.md` y `MANIFEST` (hashes de ficheros), pero las puntuaciones de precisión de esta versión aún no están publicadas según la propia card.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de alineacion (RLHF/DPO) ni innovaciones tecnicas especificas del modelo base. La cuantizacion se aplico con `compressed-tensors` en modo `nvfp4-pack-quantized`, con calibracion documentada en el archivo BENCHMARKS.md del repositorio. La inferencia esta pensada para vLLM con `--trust-remote-code` y `--moe-backend marlin`; en H100 y H200 se recomienda mantener ese backend porque el kernel por defecto de vLLM limita las activaciones de los expertos a 7 en las ultimas capas, mientras que el limite propio del modelo es 4.
 
 ## Capacidades
 
-- Generación de texto e image-text-to-text: entrada multimodal de imagen y texto, salida de texto.
-- Conversación multi-turno (tag `conversational`).
-- Arquitectura MoE con expertos enrutados, lo que reduce cómputo activo por token.
-- Capacidad de razonamiento, código y matemáticas: no confirmada explícitamente en la información disponible; el modelo base no detalla estas capacidades en la card de esta versión.
-- Tool calling / function calling: no confirmado en la información disponible.
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
-- Capacidades multilingües: no confirmadas; los idiomas no están publicados.
-- Modo de razonamiento con etiquetas think: no confirmado.
+- Generacion de texto multimodal: el pipeline es `image-text-to-text`, por lo que acepta imagenes junto con texto como entrada.
+- Conversacion multi-turno (tag `conversational`).
+- Generacion de codigo y razonamiento: no disponible de forma explicita en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento (thinking): no disponible.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Atención al cliente con imágenes: el modelo acepta capturas, fotos de productos o documentos escaneados junto con texto y mantiene conversaciones multi-turno; es adecuado para tickets con adjuntos visuales en soporte postventa.
-- Descripción y extracción de información de documentos: análisis de facturas, formularios y recibos para extraer campos estructurados, usando la entrada image-text-to-text.
-- Moderación de contenido multimodal: clasificación de imágenes acompañadas de texto en plataformas UGC, con la ventaja de una sola llamada para contexto visual y textual.
-- Asistentes de accesibilidad: generación de descripciones en lenguaje natural de imágenes enviadas por usuarios, integrable en aplicaciones móviles mediante API.
-- Automatización de comercio electrónico: generación de fichas de producto a partir de fotos y especificaciones, con revisión humana posterior.
-- Análisis de capturas de pantalla en soporte técnico: diagnóstico de errores de software a partir de screenshots y texto del usuario.
-- Procesamiento por lotes en vLLM: al servirse con `vllm serve`, puede usarse en pipelines de inferencia por lotes con el backend NVFP4 para reducir memoria frente al modelo BF16.
+- Descripcion automatica de imagenes en catalogo: el modelo puede recibir una imagen y generar texto descriptivo para fichas de producto, aprovechando la torre de vision y el contexto de 32K para procesar multiples imagenes por sesion.
+- Analisis de documentos escaneados: extraccion de informacion de imagenes y capturas en pipelines de procesamiento documental, combinando texto e imagen en la misma conversacion.
+- Asistencia visual en herramientas internas: integracion en interfaces de chat que muestran capturas de pantalla y requieren explicaciones o resumenes, servido via vLLM con `image-text-to-text`.
+- Moderacion de contenido visual: clasificacion y descripcion de imagenes subidas por usuarios en sistemas de revision, con la ventaja de una ventana de 32K para lotes grandes de imagenes y texto.
+- Generacion de texto en produccion con requisitos de memoria ajustados: la cuantizacion NVFP4 reduce el peso a 76,1 GB, permitiendo servir el modelo en una H200 en lugar de necesitar multiples GPUs de BF16.
+- Investigacion en cuantizacion: el repositorio incluye metricas de KL y top-1 agreement frente al modelo original, lo que lo convierte en un caso de referencia para estudios de cuantizacion FP4 en MoE multimodales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card de esta versión indica que las puntuaciones de precisión «will follow» y que los detalles de calibración están en `BENCHMARKS.md`. No se dispone de resultados de MMLU, HumanEval, GSM8K ni de benchmarks multimodales para esta cuantización.
+La model card publica metricas de fidelidad frente al modelo original (no de tareas como MMLU o HumanEval). Las metricas son divergencia KL (menor es mejor), frecuencia de coincidencia top-1 entre modelo original y cuantizado, y siete preguntas cortas.
+
+| Variante | WikiText-2 KL | Chat KL | Held-out KL | Mean top-1 |
+|---|---:|---:|---:|---:|
+| Xylolabs NVFP4, solo pesos | 0,0723 | 0,0220 | 0,0353 | 93,32% |
+| Xylolabs NVFP4, pesos y activaciones | 0,1363 | 0,0404 | 0,0658 | 90,59% |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las activaciones se redondearon en software con las escalas almacenadas, segun indica la model card; el metodo y la calibracion estan en BENCHMARKS.md.
 
 ## Requisitos de hardware
 
-- El repo cuantizado ocupa 76,08 GB en safetensors (16 shards); la VRAM necesaria para inferencia es mayor que el peso de los pesos debido a activaciones, KV cache y buffers, pero no se publican cifras exactas.
-- Requiere GPU con soporte NVFP4 para aprovechar la cuantización: se espera compatibilidad en GPUs de datacenter recientes (Blackwell/H100 según soporte NVFP4 de vLLM); la card no enumera GPU concretas verificadas.
-- No cabe en GPUs de consumo estándar (por ejemplo RTX 4090 con 24 GB) sin un esquema de descarga o partición no documentado.
-- Opción de despliegue documentada: `vllm serve Xylolabs/LingSante-3.1-air-VL-NVFP4 --trust-remote-code`. No se documentan otras opciones (llama.cpp, Ollama, TGI) en la información disponible.
+- VRAM estimada: los pesos ocupan 76,1 GB y la cache para 32K de contexto 1,6 GB; sumando los buffers de vLLM, la propia model card recomienda una NVIDIA H200 (141 GB).
+- GPUs recomendadas: NVIDIA H200 (141 GB) segun la model card; tambien menciona H100 y H200 para el backend marlin de vLLM.
+- GPUs consumer: no disponible. Por el volumen de pesos (76,1 GB) no cabe en GPUs consumer tipicas de 24 GB; la model card no menciona soporte para ellas.
+- Opciones de despliegue: vLLM con `--trust-remote-code` y `--moe-backend marlin`. La model card no menciona llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LingSante-3.1-air-VL-NVFP4 (esta versión) | MoE multimodal cuantizado NVFP4 | No disponible | No disponible | MIT | Hugging Face, vLLM con `--trust-remote-code` |
-| inclusionAI/LingSante-3.1-air-VL | MoE multimodal BF16 (base) | No disponible | No disponible | No disponible en la información | Hugging Face |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+No hay datos en la informacion proporcionada para comparar parametros, contexto o rendimiento con el modelo original en BF16 ni con otras variantes cuantizadas del mismo modelo. La unica referencia disponible es la propia cuantizacion frente al modelo base en metricas de fidelidad (KL y top-1 agreement), recogidas en la seccion de benchmarks.
 
-No se dispone de información suficiente sobre modelos comparables de la misma categoría y tamaño para establecer una comparativa con datos verificados.
+| Modelo | Parametros | Contexto | Fidelidad frente al original | Licencia |
+|---|---|---|---|---|
+| LingSante-3.1-air-VL-NVFP4 | no disponible | 32K | KL held-out 0,0353 (solo pesos) / 0,0658 (pesos y activaciones) | MIT |
+| inclusionAI/LingSante-3.1-air-VL | no disponible | no disponible | referencia | MIT (segun el repositorio de la cuantizacion) |
+| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantización FP4 introduce pérdida de precisión frente al modelo BF16; la card indica que los scores de precisión de esta versión aún no están publicados, por lo que el impacto real sobre calidad no está medido.
-- Sesgos conocidos: no disponibles; no se detalla el dataset de entrenamiento del modelo base ni su composición.
-- Riesgo de alucinación: no cuantificado en la información disponible; es aplicable la advertencia general de los modelos generativos multimodales.
-- Idiomas y ventana de contexto: no publicados, lo que impide garantizar rendimiento fuera de los idiomas o longitudes de contexto esperados.
-- Licencia MIT declarada, lo que en principio permite uso comercial, pero se recomienda revisar `LICENSE` y `NOTICE` del repositorio por si incluyen condiciones adicionales de la cuantización o del modelo base.
-- Requiere `--trust-remote-code` en vLLM, lo que implica ejecutar código de terceros en el entorno de inferencia.
-- El modelo depende de un backend con soporte NVFP4; no está verificado en runtimes alternativos como llama.cpp u Ollama.
-- El tamaño del repositorio (76,1 GB) exige almacenamiento y ancho de banda considerables para descarga y carga en memoria.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no hay datos publicados especificos para este modelo; aplican las caveats habituales de los modelos generativos multimodales.
+- Limitaciones de contexto o idioma: el idioma de los datos de entrenamiento no esta disponible; el contexto es de 32K segun la model card.
+- Restricciones de licencia: la cuantizacion se distribuye bajo MIT, pero la model card remite a los archivos LICENSE y NOTICE del repositorio y al modelo base para condiciones adicionales; conviene revisarlos antes de uso comercial.
+- Metricas de fidelidad medidas en software: las activaciones se redondearon en software con las escalas almacenadas, no necesariamente con el kernel real de vLLM, por lo que la degradacion en produccion puede diferir.
+- Backend de inferencia requirido: es necesario usar `--moe-backend marlin` en H100/H200; con el kernel por defecto de vLLM se limita a 7 las activaciones de los expertos en las ultimas capas, frente al limite de 4 del modelo.
+- Requisitos de memoria altos: aun cuantizado, el modelo necesita una GPU de 141 GB (H200) segun la propia model card, lo que excluye GPUs consumer.
+- Recuento de parametros no verificado: el repositorio indica explicitamente que no se debe inferir el tamano de pesos ni la VRAM a partir del recuento de parametros no verificado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/LingSante-3.1-air-VL-NVFP4
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/LingSante-3.1-air-VL-NVFP4
 - Modelo base: https://huggingface.co/inclusionAI/LingSante-3.1-air-VL
-- Revisión upstream: https://huggingface.co/inclusionAI/LingSante-3.1-air-VL/tree/1f398c937d6069994a156689636832c47d8c09be
-- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/lingsante-3.1-air-vl-nvfp4/
-- vLLM: https://github.com/vllm-project/vllm
+- Revision del modelo base: https://huggingface.co/inclusionAI/LingSante-3.1-air-VL/tree/1f398c937d6069994a156689636832c47d8c09be
+- Guia de despliegue de Xylolabs: https://modelzoo.xylolabs.com/m/lingsante-3.1-air-vl-nvfp4/
+- Repositorio de vLLM: https://github.com/vllm-project/vllm
+- Repositorio de la metodologia de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Documentacion de benchmarks en el repositorio: https://huggingface.co/Xylolabs/LingSante-3.1-air-VL-NVFP4/blob/main/BENCHMARKS.md
+- Manifiesto de hashes: https://huggingface.co/Xylolabs/LingSante-3.1-air-VL-NVFP4/blob/main/MANIFEST

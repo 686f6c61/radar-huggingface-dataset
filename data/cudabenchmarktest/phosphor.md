@@ -2,112 +2,103 @@
 
 ## Resumen
 
-Phosphor es un asistente local multimodal orientado a interacción por voz en tiempo real, desarrollado por el usuario `cudabenchmarktest` (los pesos se publican bajo la licencia genérica `component-terms`). El paquete combina un modelo de lenguaje de aproximadamente 9B parámetros (8.953.803.264 pesos según los metadatos del Hub) con un proyector de audio y visión, pesos de síntesis de voz en streaming y una voz clonada por defecto. El pipeline declarado es `audio-to-audio`, con etiquetas que confirman soporte de tool calling estructurado, visión nativa y conversación hablada.
+Phosphor es un modelo experimental multimodal de tipo speech-to-speech (pipeline `audio-to-audio`) publicado por el usuario `cudabenchmarktest` en Hugging Face. Se presenta como un "injerto duplex" (duplex graft) que combina un decodificador congelado de 9B (denominado Ornith 9B, en cuantización Q4_K_M) con un proyector acústico y visual entrenado, de forma que el modelo consume embeddings de audio de 4.096 dimensiones y responde en el mismo flujo con las mismas pesas.
 
-El problema que resuelve es la orquestación de un asistente de voz completamente local: descubrimiento y uso de herramientas, integración de resultados en llamadas de seguimiento y respuesta hablada en streaming tras un turno de voz confirmado. Su relevancia actual radica en que está empaquetado para ejecutarse en hardware de borde (Jetson AGX Orin) con una ventana de contexto de 32.768 tokens y un arnés de ejecución público (`phosphor-harness`) que automatiza la detección de GPU, la verificación de pesos y el arranque de un servicio dúplex.
+El modelo está orientado a asistentes locales con entrada y salida de voz, visión, llamadas a herramientas (shell, ficheros, escritorio, navegador, MCP) y despliegue en dispositivos como Jetson AGX Orin. El repositorio incluye pesos en safetensors y GGUF (con matriz de importancia `imatrix`), con 8.953.803.264 parámetros totales según los metadatos del Hub y un tamaño de repositorio de 17,6 GB.
 
-La información disponible es escasa en cuanto a arquitectura interna, datos de entrenamiento y benchmarks académicos: la model card se centra en pruebas funcionales del arnés sobre Jetson, no en métricas comparativas estándar.
+Su relevancia actual radica en que propone un patrón de reutilización de un decodificador grande mediante un proyector pequeño entrenado (6.886.656 parámetros seleccionados en el paso 90 de 120 del entrenamiento), con métricas de latencia de extremo a extremo medidas en un A100 y validaciones funcionales sobre Jetson AGX Orin. Se trata, sin embargo, de un checkpoint explícitamente experimental con puertas de aceptación (capacidad física, interrupciones y capacidades) todavía abiertas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo multimodal con proyector de audio y visión; familia transformer no confirmada) |
-| Parámetros totales | 8.953.803.264 (≈8,95B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens (según el arnés de producción en Jetson AGX Orin) |
-| Tipos de cuantización | GGUF cuantizado (el paquete incluye "the quantized 9B model"); se menciona `imatrix` en las etiquetas; no se detallan niveles concretos |
+| Arquitectura | Decodificador congelado de 9B (Ornith 9B Q4_K_M) con proyector acústico y visual entrenado; proyector de dos capas que acepta embeddings de audio de 4.096 dimensiones |
+| Parametros totales | 8.953.803.264 (metadatos del Hub); proyector entrenado: 6.886.656 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32.768 tokens (configuración de producción en el harness) |
+| Tipos de cuantizacion | GGUF Q4_K_M como cuantización base del decodificador; matriz de importancia (`imatrix`) para cuantización; safetensors para los tensores originales |
 | Idiomas soportados | no disponible |
-| Licencia | `other` / `component-terms` (enlace a LICENSE.md en el repo) |
+| Licencia | `other` / `component-terms` con enlace a `LICENSE.md` en el repositorio |
 | Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna del modelo base, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. Lo que sí se documenta es la composición del paquete: un modelo de lenguaje cuantizado de 9B, un proyector de audio, un proyector de visión, pesos de voz en streaming y una voz clonada por defecto que se carga automáticamente.
+Phosphor combina un decodificador de lenguaje congelado de 9B parámetros (Ornith 9B, en formato GGUF Q4_K_M) con un proyector acústico y visual entrenado sobre decisiones de turno nativas, voz, llamadas a herramientas y tareas multimedia. El proyector proyecta embeddings de audio de 4.096 dimensiones al espacio del decodificador, que responde a la pregunta de turno original (Sophon) usando las mismas pesas para el flujo de respuesta. El GGUF exportado integra la visión objetivo, el audio Omni y el proyector de dos capas seleccionado; el repositorio incluye además los tensores de entrenamiento que reproducen esa exportación.
 
-El elemento técnico diferencial es el modo de razonamiento hablado: cuando está activado, el flujo de razonamiento en vivo del modelo se sintetiza con el mismo modelo de voz, a tempo normal pero 4,5 semitonos más grave y 12 dB más bajo, y las respuestas ordinarias cancelan ese flujo cuando están listas. El estado de activación persiste entre reinicios del servicio. El arnés también implementa aprendizaje de procedimientos de navegador: una habilidad se habilita tras dos resultados de herramienta distintos y verificados de forma independiente en turnos separados.
+El entrenamiento del proyector se detuvo en el paso 90 de 120, seleccionando 6.886.656 parámetros de proyector. La reproducción en A100 empleó dos ranuras de inferencia, preparación de voz privada y un prebuffer de reproducción de 200 ms. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional con ventana de 32.768 tokens.
-- Entrada nativa de imagen mediante proyector visual: puede solicitar una captura a una cámara conectada y procesar los píxeles devueltos.
-- Speech-to-speech en streaming con voz clonada y servicio dúplex.
-- Tool calling estructurado con validación de argumentos y devolución de errores y resultados de ejecución al modelo para llamadas de seguimiento.
-- Descubrimiento de herramientas y uso de sus resultados en llamadas posteriores.
-- Catálogo de herramientas local: shell y terminal, ficheros del espacio de trabajo, documentos, controles de escritorio, navegador visible, fuentes web, MCP, memoria, delegación, Bluetooth, Wi-Fi e inventario de hardware.
-- Geolocalización aproximada vía navegador (ciudad o región y zona horaria, excluyendo la IP pública), con opción de sobrescritura por parte del operador.
-- Acceso a periféricos: descubrimiento de dispositivos serie con velocidad de baudios, lectura de muestras ADC y captura de cámara.
-- Modo de razonamiento hablado con reproducción diferenciada (más grave y más silenciosa).
-- Capacidades multilingües: no disponible.
+- Entrada y salida de voz (speech-to-speech) con detección de turno y gestión de interrupciones.
+- Razonamiento hablado opcional: el flujo de razonamiento del modelo local utiliza el mismo modelo de voz a tempo normal, 4,5 semitonos más bajo y 12 dB más silencioso; las respuestas ordinarias cancelan ese flujo cuando están listas.
+- Llamadas a herramientas con validación de argumentos estructurados y devolución de errores y resultados al modelo para continuar.
+- Catálogo de herramientas: shell y terminal local, ficheros de espacio de trabajo, documentos, controles de escritorio, navegador visible, fuentes web, MCP, memoria, delegación, Bluetooth, Wi-Fi e inventario de hardware.
+- Visión: solicitud de una instantánea a una cámara conectada y procesamiento de píxeles por el proyector visual.
+- Geolocalización aproximada mediante navegador (ciudad o región aproximada y zona horaria, excluyendo la IP pública), con posibilidad de sobrescribir la ubicación por parte del operador.
+- Acceso a sensores y periféricos: descubrimiento de dispositivos serie (por ejemplo, lector de tensión con detección de baudios y gestión de ocupación) y lectura de muestras ADC.
+- Uso de memoria y delegación entre modelos residentes.
+- Capacidad de conversación multi-turno en el servicio duplex.
 
 ## Casos de uso
 
-- Asistente de voz local en escritorio Linux: el arnés `phosphor-harness` detecta GPU y dispositivos de audio y levanta un servicio dúplex; el modelo gestiona turnos de voz con respuesta en streaming y objetivo de arranque de reproducción de 900 ms en respuestas normales.
-- Automatización de escritorio y navegador: el modelo puede navegar a una página pública, leer la instantánea renderizada del DOM y capturar el viewport, lo que permite flujos de extracción de información verificables.
-- Operación de periféricos y sensores en entornos de borde: descubrimiento de dispositivos serie, lectura de muestras ADC reales y restauración de la propiedad del dispositivo, útil en telemetría industrial o prototipado con Jetson.
-- Asistente con memoria y delegación: lectura de un archivo del propietario y devolución de una frase exacta desde un modelo residente compartido mediante delegación, aplicable a asistentes personales con estado persistente.
-- Integración de herramientas MCP en pipelines internos: el catálogo cubre MCP además de shell y ficheros, lo que permite exponer servicios internos como herramientas con validación de argumentos tipados.
-- Control de dispositivos inalámbricos: escaneo Bluetooth en vivo que informa del nombre anunciado del dispositivo y devuelve resultado vacío en controles sin nombre, con recibos filtrados por nombre de 266 bytes frente a 3.564 bytes del escaneo en bruto.
-- Asistente con razonamiento audible: útil en escenarios de accesibilidad o de supervisión, donde el flujo de razonamiento se reproduce a menor volumen y tono mientras se prepara la respuesta final.
+- Asistente de voz local de escritorio: el modelo responde con voz y ejecuta herramientas en la misma sesión, con un objetivo de 900 ms de inicio de reproducción y una cola de inicio medida de 1.120 ms en arranque.
+- Automatización de escritorio: el catálogo de herramientas permite navegar con Chrome visible, leer la instantánea renderizada del DOM y capturar la pantalla, útil para agentes de automatización de tareas de oficina.
+- Gestión de ficheros y documentos en espacio de trabajo: lectura y escritura de documentos y ficheros, con compilación de expresiones regulares tipadas y terminal integrado.
+- Integración con herramientas MCP: el modelo enruta peticiones a servidores MCP con argumentos estructurados y reintentos sobre fixtures controlados, adecuado para pipelines de herramientas internas.
+- Automatización industrial o de laboratorio con sensores: descubrimiento de dispositivos serie por nombre y baudios, verificación de ocupación y lectura de muestras ADC reales, con restauración de la propiedad del dispositivo.
+- Asistente con visión por cámara: petición de una instantánea a una cámara conectada y descripción o análisis de la imagen devuelta por el proyector visual.
+- Servicio de voz duplex en dispositivos embebidos: despliegue en Jetson AGX Orin con 32.768 tokens de contexto y validaciones habladas de calculadora, navegación web visible, cámara, fecha local y clima.
+- Delegación y memoria compartida: lectura de un archivo del propietario y devolución exacta de una frase de prueba delegada a un modelo residente compartido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros). La model card solo reporta evaluaciones funcionales del arnés sobre Jetson AGX Orin, que se resumen a continuación.
+No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros). Sí se han publicado métricas operativas de latencia y resultados de validaciones funcionales:
 
-| Prueba directa en producción | Resultado observado |
+| Métrica o prueba | Resultado |
 |---|---|
-| Chrome visible y escritorio | Navegación a página pública, lectura de instantánea renderizada y captura del viewport; recibos en vivo de los manejadores |
-| Localización | JSON vía navegador con ciudad o región aproximada y zona horaria, excluyendo la IP pública |
-| Herramientas, reintentos y ficheros | Catálogo, recibo de fallo de shell, compilación de regex tipada, ficheros, documentos, terminal y MCP sobre fixtures controlados |
-| Memoria y delegación | Lectura del archivo del propietario; el modelo residente compartido devolvió la frase exacta delegada |
-| Sensor y cámara | Descubrimiento de dispositivo serie y baudios, gestión de ocupado, lectura de muestras ADC reales y captura de cámara en vivo |
-
-| Fixture hablado sobre el runtime desplegado | Resultado |
-|---|---|
-| Respuesta ordinaria sin llamada de ajustes | Superado |
-| Calculadora y respuesta hablada exacta | Superado |
-| Navegación en Chrome visible y título renderizado | Superado |
-| Ajuste de razonamiento nativo desactivado | Superado |
-| Petición de cámara y respuesta hablada | Superado |
-| Descubrimiento de dispositivo serie | No superado (llamadas correctas a `peripheral_inventory`; turno fuera de plazo) |
-| Ajuste de razonamiento nativo activado | Superado |
-| Fecha local mediante la ruta de reloj | Superado |
-| Clima actual con localización y fuente web | Superado |
-| Ganancia de razonamiento 0.4.9 y respuesta exacta de calculadora | Superado |
-| Inventario breve de serie USB 0.4.9 | No superado (llamadas correctas a `peripheral_inventory`) |
-
-Métricas de latencia medidas en el servicio en vivo (encolado PCM): objetivo de 900 ms para respuesta normal, con un arranque medido de 1.120 ms antes de la reproducción; objetivo de 1.200 ms para razonamiento, con mediana de 1.440 ms de encolado y 3 recargas de razonamiento registradas. En la versión 0.4.8 se superaron 8 de 9 casos del conjunto hablado y los 53 registros del catálogo en comprobación directa acotada.
+| Latencia mediana última voz a monitor | Reducida de 10,275 s a 2,232 s en la reproducción en A100 (paso 90) |
+| Pruebas que alcanzan el monitor en menos de 3 s | 15 de 18 |
+| Fallos identificados | 1 turno prematuro, 1 valor atípico de 40 s y 23 liberaciones tempranas sobre 277 pausas anotadas |
+| Objetivo de inicio de reproducción de respuesta normal | 900 ms (arranque medido: 1.120 ms en cola) |
+| Objetivo de inicio de razonamiento | 1.200 ms (mediana: 1.440 ms en cola) |
+| Verificación directa de catálogo (Jetson AGX Orin, harness 0.4.8) | 53 de 53 entradas del catálogo superadas |
+| Suite hablada sintetizada (harness 0.4.8) | 8 de 9 casos superados |
+| Suite hablada ampliada (0.4.9) | 2 comprobaciones en directo adicionales superadas; 2 casos de inventario serie no cumplieron el plazo |
+| Casos de la suite hablada superados | Respuesta ordinaria, calculadora, navegación Chrome visible, ajuste de razonamiento nativo (on/off), cámara, fecha local, clima con ubicación y fuente web |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. Con 8,95B parámetros, una cuantización de 4 bits requiere del orden de 5-6 GB de pesos, más los proyectores de audio y visión y los pesos de voz; el tamaño del repo es de 15,9 GB, lo que sugiere que incluye múltiples artefactos y posiblemente varias precisiones.
-- GPU de referencia documentada: Jetson AGX Orin, plataforma sobre la que se ejecutaron todas las pruebas del arnés.
-- El arnés detecta la GPU automáticamente y permite sobrescrituras de dispositivo; no se enumeran modelos de GPU de escritorio compatibles.
-- Cabe en GPU de consumo: no disponible (no se confirma ni se descarta).
-- Opciones de despliegue: `phosphor-harness` mediante `npx --yes phosphor-harness` (servicio dúplex en escritorio Linux); descarga manual con `hf download cudabenchmarktest/Phosphor --revision v0.3.3 --local-dir runtime/weights` y verificación con `sha256sum -c SHA256SUMS`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: objetivos de 900 ms (respuesta normal) y 1.200 ms (razonamiento) de arranque de reproducción; valores medidos de 1.120 ms y 1.440 ms de mediana respectivamente.
+- Repositorio de 17,6 GB, coherente con un decodificador de ~9B en Q4_K_M más proyector y tensores de entrenamiento; el peso de inferencia efectivo ronda los 5-6 GB en Q4_K_M, aunque la información disponible no publica una estimación formal de VRAM.
+- Reproducción de entrenamiento y mediciones con A100 (dos ranuras de inferencia, prebuffer de 200 ms).
+- Despliegue validado en Jetson AGX Orin con 32.768 tokens de contexto mediante el harness Phosphor 0.4.131 o superior.
+- Cliente nativo `phosphor-harness` (instalación con `npx --yes phosphor-harness`) sobre sesión de escritorio Linux con GPU; el instalador detecta GPU y dispositivos de audio y verifica los pesos.
+- El servicio duplex requiere Linux y GPU; no se detallan requisitos mínimos de GPU concretos en la información disponible.
+- No se indican opciones de despliegue como vLLM, llama.cpp u Ollama más allá del formato GGUF y del harness propio; no se informa de throughput ni de latencia fuera de las métricas de reproducción citadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye comparaciones con otros modelos ni datos de benchmarks que permitan establecer una comparativa homogénea en parámetros, contexto, rendimiento y licencia.
+No se dispone de datos suficientes para comparar Phosphor con alternativas de la misma categoría (modelos speech-to-speech con tool calling y visión). La información disponible no proporciona parámetros, contexto ni licencias de modelos comparables, y no se identifican modelos de referencia en la model card. Por tanto, la comparativa se considera no disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: documentado en el caso de enlaces; en una prueba controlada de Chrome, el modelo informó correctamente de la ausencia del enlace solicitado pero además describió un enlace que la página no contenía.
-- Robustez acústica: dos casos hablados con URL fallaron porque el puente acústico transcribió mal el nombre de host.
-- Cumplimiento de plazos: el descubrimiento de dispositivo serie y el inventario breve de serie USB no cumplieron el plazo de respuesta hablada en dos ejecuciones (0.4.8 y 0.4.9), pese a emitir llamadas correctas a `peripheral_inventory`.
-- Aprendizaje de habilidades de navegador: requiere dos resultados de herramienta distintos y verificados de forma independiente en turnos separados antes de habilitar un procedimiento, lo que limita la adaptación inmediata.
-- Licencia: `other` con nombre `component-terms` y enlace a LICENSE.md; las condiciones de uso comercial no están detalladas en la información disponible y deben consultarse en el fichero de licencia antes de cualquier despliegue en producción.
-- Idiomas soportados no disponibles, lo que impide garantizar cobertura multilingüe.
-- Dependencia de plataforma: el arranque rápido está documentado únicamente para sesiones de escritorio Linux con requisitos de GPU y audio específicos.
-- El paquete incluye una voz clonada por defecto que se carga automáticamente, lo que puede plantear consideraciones adicionales de licencia y privacidad según el caso de uso.
+- Checkpoint experimental: el propio autor indica que las puertas de reproducción física, interrupción y capacidades siguen abiertas, y que ningún PCM aceptado se confirmó listo en el último fotograma con voz.
+- Fallos documentados: un turno prematuro, un valor atípico de 40 s y 23 liberaciones tempranas sobre 277 pausas anotadas.
+- Dos comprobaciones habladas de inventario de periféricos serie no cumplieron el control (superaron el plazo), pese a que las llamadas a `peripheral_inventory` se completaron.
+- Las mediciones de latencia corresponden a grabaciones con ritmo controlado reproducidas a través de un monitor de altavoz virtual, no a condiciones de micrófono físico; no hay datos publicados de calidad de transcripción ni de naturalidad de voz.
+- Idiomas soportados no disponibles; no se puede asumir cobertura multilingüe.
+- Sesgos conocidos: no disponible. Riesgo de alucinación: no evaluado en la documentación disponible.
+- Licencia `other` con nombre `component-terms`: el uso comercial está sujeto a los términos del componente, que deben revisarse en `LICENSE.md` antes de cualquier despliegue productivo.
+- Requiere Linux y una GPU para el servicio duplex; no se garantiza funcionamiento en Windows o macOS.
+- La cuantización Q4_K_M implica pérdida de precisión respecto al modelo original; no hay comparación publicada frente al checkpoint sin cuantizar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cudabenchmarktest/Phosphor
-- Licencia: https://huggingface.co/cudabenchmarktest/Phosphor/blob/main/LICENSE.md
-- Arnés de ejecución: https://github.com/robit-man/phosphor-harness
-- Arnés, revisión de evaluación 0.4.8: https://github.com/robit-man/phosphor-harness/tree/d345f688cc2b5f03d43bccdbacd82fdfc0f17fa3
-- Arnés, revisión de evaluación 0.4.10: https://github.com/robit-man/phosphor-harness/tree/69bbc198137aa042c222d4967b08e10a940048d8
-- Resultados por herramienta y de reproducción: `tool-evaluation.json` (referenciado en la model card)
+- https://huggingface.co/cudabenchmarktest/Phosphor
+- https://huggingface.co/cudabenchmarktest/Phosphor/blob/main/LICENSE.md
+- https://huggingface.co/cudabenchmarktest/Phosphor/tree/855bddee8638207b4e7805592d2f6742f54a8790
+- https://huggingface.co/cudabenchmarktest/Phosphor/blob/main/GRAFTING.md
+- https://huggingface.co/cudabenchmarktest/Phosphor/blob/main/DUPLEX_RELEASE.md
+- https://huggingface.co/cudabenchmarktest/Phosphor/blob/main/DUPLEX_GRAFT_LOCK.json
+- https://github.com/robit-man/fine_tuning_suite/tree/19c8baf6986f2e928487c011d0a9d9d8a4eda650/experiments/phosphor-prism
+- https://github.com/robit-man/phosphor-harness
+- https://github.com/robit-man/phosphor-harness/tree/d345f688cc2b5f03d43bccdbacd82fdfc0f17fa3

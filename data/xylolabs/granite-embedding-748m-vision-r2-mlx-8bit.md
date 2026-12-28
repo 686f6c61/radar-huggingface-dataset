@@ -2,96 +2,87 @@
 
 ## Resumen
 
-`Xylolabs/granite-embedding-748m-vision-r2-MLX-8bit` es una cuantizacion en 8 bits de los pesos del modelo multimodal de embeddings `ibm-granite/granite-embedding-748m-vision-r2` de IBM, preparada por Xylolabs para su ejecucion en Apple Silicon mediante la libreria `mlx-vlm`. El modelo original resuelve la tarea de recuperacion de documentos multimodales: genera representaciones vectoriales (embeddings) alineadas para consultas de texto, documentos de texto y paginas de documento renderizadas como imagen, dentro de un mismo espacio vectorial.
+`Xylolabs/granite-embedding-748m-vision-r2-MLX-8bit` es una version cuantizada a 8 bits del modelo multimodal de embeddings `ibm-granite/granite-embedding-748m-vision-r2` de IBM, convertida y publicada por Xylolabs para su uso con la libreria `mlx-vlm` en hardware Apple Silicon. El modelo resuelve tareas de recuperacion de informacion multimodal (document retrieval): genera representaciones vectoriales densas tanto de texto como de imagenes de documentos, permitiendo busquedas combinadas sobre paginas escaneadas y consultas textuales.
 
-La cuantizacion aplica aritmetica afin de 8 bits con grupos de 64 elementos al codificador de texto, al conector Q-Former y a las matrices de proyeccion, mientras que el codificador visual SigLIP2, las posiciones, los embeddings adicionales y las capas de normalizacion se mantienen en BF16. El resultado es un repositorio de 1,2 GB que produce embeddings tanto de vector unico (CLS de 768 dimensiones) como multivector estilo ColBERT (128 dimensiones con MaxSim), con una perdida de fidelidad muy baja frente a BF16 segun las mediciones del autor.
+La arquitectura combina un codificador de texto `modernvbertr2_granite_naflex` con un codificador visual SigLIP2 y un conector Q-Former, con 748 millones de parametros en el modelo base. En esta variante se mantienen en BF16 el codificador visual, las posiciones y las normalizaciones, mientras que el codificador de texto, el Q-Former y las matrices de proyeccion se cuantizan a 8 bits con cuantizacion afin de grupo 64. El repositorio ocupa 1,2 GB.
 
-Es relevante ahora porque permite ejecutar un modelo de recuperacion multimodal de casi 750 millones de parametros en portatiles y equipos de sobremesa con chip Apple M-series, sin GPU dedicada, habilitando RAG sobre PDFs y documentos escaneados en local. La licencia Apache 2.0, heredada del modelo base de IBM, facilita el uso comercial.
+Su relevancia actual estriba en que ofrece recuperacion documental multimodal de grado empresarial (evaluada sobre ViDoRe en el modelo original) ejecutable localmente en Apple Silicon con una perdida de fidelidad numerica minima: la similitud coseno respecto a BF16 es de 0,999876 en texto y 0,999849 en imagen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | modernvbertr2_granite_naflex_qformer (codificador de texto tipo ModernBERT + codificador visual SigLIP2 + conector Q-Former) |
-| Parametros totales | nombre del modelo: 748M; recuento de parametros no verificado en la informacion disponible |
+| Arquitectura | `modernvbertr2_granite_naflex` (encoder de texto) + SigLIP2 (encoder visual) + Q-Former (conector) |
+| Parametros totales | 748M (denominacion del modelo base; recuento sin verificar) |
 | Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits afin con grupo de 64 (text encoder, Q-Former y proyecciones); SigLIP2, posiciones, embeddings adicionales y normas en BF16 |
-| Idiomas soportados | no disponible (la evaluacion del autor cubre 18 consultas multilingues) |
+| Tipos de cuantizacion | 8-bit affine con grupo 64 (encoder de texto, Q-Former y proyecciones); BF16 en encoder visual, posiciones y normas |
+| Idiomas soportados | no disponible (la evaluacion de precision usa 18 consultas multilingues) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato MLX, libreria mlx-vlm) |
-
-Otros datos: tamano del repositorio 1,2 GB (1,187 GB segun la tabla de precision del autor), commits del modelo base `7998c8b63ecc`, creado el 2026-12-07, descargas 229, likes 0.
+| Formato de pesos | safetensors (MLX, libreria `mlx-vlm`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base de IBM sigue una arquitectura de doble torre: un codificador de texto ModernBERT con atencion nativa flexible (naflex) y un codificador visual SigLIP2, unidos por un conector Q-Former que alinea las representaciones de imagen con las de texto. El modelo generado por Xylolabs es una conversion cuantizada: no se ha reentrenado. La cuantizacion se aplica en 8 bits con grupos de 64 elementos sobre el codificador de texto, el Q-Former y las matrices de proyeccion, dejando en BF16 el codificador SigLIP2 completo, los embeddings de posicion y adicionales y las capas de normalizacion, lo que reduce el impacto sobre la precision de las representaciones visuales.
+El modelo base combina un backbone textual `modernvbertr2_granite_naflex` con un encoder visual SigLIP2 y un conector Q-Former que alinea las representaciones visuales con el espacio textual. Emite dos tipos de representacion por entrada: un embedding CLS de 768 dimensiones de vectores unicos y token embeddings de 128 dimensiones compatibles con la puntuacion ColBERT MaxSim. La variante aqui descrita es una conversion cuantizada a 8 bits realizada por Xylolabs: se aplica cuantizacion afin de grupo 64 conservando en BF16 el encoder visual, las posiciones y las normas.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO del modelo base en la informacion proporcionada; el autor remite a la model card de `ibm-granite/granite-embedding-748m-vision-r2` para esos detalles. Destaca el soporte de dos modalidades de representacion: embedding de vector unico (CLS de 768 dimensiones) y embeddings por token de 128 dimensiones para puntuacion MaxSim estilo ColBERT, lo que permite recuperacion en dos fases (retrieval grueso y reranking fino).
+Los detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO, evaluacion ViDoRe) estan documentados en la model card del modelo original de IBM y no se reproducen en esta conversion. La conversion parte del commit `7998c8b63ecc` del modelo `ibm-granite/granite-embedding-748m-vision-r2`. Xylolabs publica tambien variantes de 6, 5 y 4 bits con su propia tabla de precision frente a BF16.
 
 ## Capacidades
 
-- Generacion de embeddings multimodales: consultas de texto, documentos de texto y paginas de documento renderizadas como imagen, alineadas en un espacio vectorial comun.
-- Recuperacion de documentos (document retrieval), incluida la recuperacion visual sobre paginas escaneadas o renderizadas.
-- Embeddings de vector unico (768 dimensiones, CLS) para busqueda semantica y reranking rapido.
-- Embeddings multivector por token (128 dimensiones) con puntuacion MaxSim para reranking de alta precision.
-- Procesamiento multilingue: la evaluacion del autor cubre 18 consultas multilingues; los idiomas concretos no estan disponibles.
-- Extraccion de caracteristicas (pipeline `feature-extraction`) integrable en pipelines de busqueda y RAG.
-- No consta soporte de tool calling, agentes, generacion de texto autoregresiva, vision generativa ni modo de razonamiento: es un modelo de embeddings, no de chat.
+- Generacion de embeddings de texto para consultas y documentos.
+- Generacion de embeddings de imagen para paginas renderizadas de documentos.
+- Recuperacion multimodal documento-a-consulta (document retrieval), con puntuacion por producto escalar de embedding CLS.
+- Puntuacion multi-vector con ColBERT MaxSim a partir de los token embeddings de 128 dimensiones.
+- Soporte de procesamiento por lotes de consultas y de imagenes mediante el procesador de `mlx-vlm`.
+- Servicio como endpoint compatible con OpenAI `/v1/embeddings` mediante `python -m mlx_vlm.server --embedding-model ...`.
+- Sin generacion de texto: es un modelo de extraccion de características (pipeline `feature-extraction`).
 
 ## Casos de uso
 
-- RAG sobre documentos escaneados: indexar paginas renderizadas como imagen y recuperarlas con consultas de texto en un unico espacio vectorial, sin pipeline OCR previo.
-- Busqueda semantica empresarial: indexar corpus mixtos (PDFs, presentaciones renderizadas, texto plano) y servir un endpoint `/v1/embeddings` compatible con OpenAI via `python -m mlx_vlm.server --embedding-model ...`.
-- Recuperacion en dos fases: usar el embedding CLS de 768 dimensiones para recuperar candidatos y la puntuacion MaxSim de 128 dimensiones para rerankear, replicando la evaluacion del autor.
-- Aplicaciones locales en Apple Silicon: desplegar el modelo en un Mac con M4 sin GPU dedicada, aprovechando que el repositorio ocupa 1,187 GB y usa MLX.
-- Asistentes documentales offline: demostraciones o entornos con requisitos de privacidad donde los documentos no pueden salir del dispositivo.
-- Filtrado y deduplicacion de documentos: comparar embeddings de paginas para detectar duplicados o documentos casi identicos.
-- Evaluacion de calidad de cuantizacion: servir como referencia de comparativa frente a las variantes 6, 5 y 4 bits del mismo autor.
+- Busqueda semantica en corpus de documentos escaneados: indexar las paginas como imagenes y consultar con texto en lenguaje natural, usando un embedding CLS de 768 dimensions por pagina y el producto escalar frente a la consulta.
+- Recuperacion de informacion regulatoria o financiera: el ejemplo de la model card puntua la pregunta "How much did revenue grow in Q3?" contra paginas de documento, escenario tipico de analisis de informes.
+- Re-ranking de resultados con ColBERT MaxSim: la puntuacion multi-vector sobre token embeddings de 128 dimensions mejora el orden de los documentos candidatos frente a la similitud simple.
+- Asistente de conocimiento interno sobre Apple Silicon: al ejecutarse en MLX, la recuperacion se puede llevar a portatiles y estaciones Mac sin GPU NVIDIA, con el endpoint `/v1/embeddings` integrado en un backend RAG.
+- Busqueda multimodal de paginas de manuales o catalogos: consulta textual contra imagenes de paginas y viceversa, cubriendo tablas y figuras que un pipeline solo textual no indexaria.
+- Prototipado de sistemas RAG sobre documentos PDF con evaluacion local: la comparacion con BF16 en `mlx-vlm` 0.8.5 en Apple M4 permite validar que la perdida frente a la version sin cuantizar es despreciable (coseno > 0,9998).
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones en Apple M4 con `mlx-vlm` 0.8.5 frente a BF16, sobre 18 consultas multilingues, 18 documentos de texto y 12 paginas renderizadas:
+No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card si publica una evaluacion de fidelidad numerica frente a BF16, medida en Apple M4 con `mlx-vlm` 0.8.5 sobre 18 consultas multilingues, 18 documentos de texto y 12 paginas renderizadas:
 
-| Cuantizacion | Tamano | Cos texto | Cos imagen | Top-1 texto | Top-1 MaxSim | MAE MaxSim |
+| Variante | Tamano | Coseno texto | Coseno imagen | Top-1 texto | Top-1 MaxSim | MAE MaxSim |
 |---|---:|---:|---:|---:|---:|---:|
 | Xylolabs MLX 8-bit | 1,187 GB | 0,999876 | 0,999849 | 100,0% | 100,0% | 0,0085 |
 | Xylolabs MLX 6-bit | 1,104 GB | 0,999223 | 0,998960 | 100,0% | 100,0% | 0,0271 |
 | Xylolabs MLX 5-bit | 1,063 GB | 0,997098 | 0,996270 | 100,0% | 100,0% | 0,0504 |
 | Xylolabs MLX 4-bit | 1,022 GB | 0,989382 | 0,982670 | 100,0% | 100,0% | 0,1061 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, ViDoRe) en la informacion proporcionada; el autor remite a la model card del modelo base para ViDoRe.
-
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: el repositorio pesa 1,187 GB; la inferencia cabe holgadamente en 2-3 GB de memoria unificada teniendo en cuenta activaciones y la imagen procesada. No se dispone de una cifra oficial de pico de memoria.
-- Plataforma objetivo: Apple Silicon (mediciones del autor en Apple M4); no se proporcionan datos para GPU NVIDIA o AMD.
-- GPU recomendadas: no disponible para CUDA; el modelo esta en formato MLX y requiere el runtime MLX. Equivalentes de VRAM estimada: una RTX 4090 o A100 no son aplicables directamente sin convertir el modelo.
-- Cabe en GPU de consumo: si, en cualquier Mac con chip M-series (memoria unificada), al ocupar el repositorio 1,187 GB.
-- Opciones de despliegue: `mlx-vlm` (`load("Xylolabs/granite-embedding-748m-vision-r2-MLX-8bit")`), servidor `mlx_vlm.server` con endpoint `/v1/embeddings` compatible con OpenAI. vLLM, llama.cpp, Ollama y TGI no estan soportados en la informacion disponible (formato MLX).
-- Latencia y throughput: no disponibles; no se publican medidas por consulta o por documento.
+- Plataforma de ejecucion: Apple Silicon con MLX; la model card reporta mediciones en Apple M4.
+- Tamano de pesos: repositorio de 1,2 GB en safetensors. El dato de VRAM es aproximado y no se ha verificado de forma independiente; cabe esperar que se acerque al tamano del repositorio mas el estado de ejecucion de la libreria.
+- No se ha detallado VRAM estimada ni requisitos de GPU NVIDIA (CUDA) en la informacion disponible; esta variante esta orientada a MLX y no se garantiza su carga en vLLM, llama.cpp o TGI.
+- Despliegue: `mlx-vlm` en Python y servidor HTTP con `python -m mlx_vlm.server --embedding-model Xylolabs/granite-embedding-748m-vision-r2-MLX-8bit` que expone `/v1/embeddings`.
+- Latencia y throughput: no disponible; solo consta que la evaluacion se ejecuto en Apple M4.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Xylolabs granite-embedding-748m-vision-r2-MLX-8bit | 748M | no disponible | Cos texto 0,999876; MaxSim MAE 0,0085 vs BF16 | Apache 2.0 | MLX 8-bit safetensors |
-| ibm-granite/granite-embedding-748m-vision-r2 (base) | 748M | no disponible | referencia BF16 | Apache 2.0 | safetensors |
-| Xylolabs granite-embedding-748m-vision-r2-MLX-4bit | 748M | no disponible | Cos texto 0,989382; MaxSim MAE 0,1061 | Apache 2.0 | MLX 4-bit, 1,022 GB |
-| Xylolabs granite-embedding-748m-vision-r2-MLX-6bit | 748M | no disponible | Cos texto 0,999223; MaxSim MAE 0,0271 | Apache 2.0 | MLX 6-bit, 1,104 GB |
-
-No se dispone de datos de otros modelos comparables (por ejemplo, alternativas de embeddings visuales de otros fabricantes) en la informacion proporcionada.
+| Xylolabs/granite-embedding-748m-vision-r2-MLX-8bit | 748M (base) | no disponible | Apache 2.0 | Hugging Face, MLX | Cuantizado 8 bits, coseno texto 0,999876 frente a BF16 |
+| ibm-granite/granite-embedding-748m-vision-r2 | 748M | no disponible | Apache 2.0 | Hugging Face | Modelo original en BF16; referencia de evaluacion ViDoRe |
+| Xylolabs/granite-embedding-748m-vision-r2-MLX-4bit | 748M (base) | no disponible | Apache 2.0 | Hugging Face, MLX | 1,022 GB; coseno texto 0,989382, MAE MaxSim 0,1061 |
+| Xylolabs/granite-embedding-748m-vision-r2-MLX-6bit | 748M (base) | no disponible | Apache 2.0 | Hugging Face, MLX | 1,104 GB; coseno texto 0,999223, MAE MaxSim 0,0271 |
 
 ## Limitaciones y advertencias
 
-- Es un modelo de embeddings: no genera texto, no mantiene conversaciones y no soporta tool calling ni agentes.
-- La evaluacion de precision del autor se limita a 18 consultas, 18 documentos y 12 paginas; la muestra es pequena y los resultados no garantizan el mismo comportamiento en corpus grandes o dominios especializados.
-- Los resultados de benchmarks estandar (ViDoRe, MMLU y otros) no estan publicados en la informacion disponible; solo se ha medido la fidelidad frente a BF16, no la calidad absoluta.
-- Uso restringido a Apple Silicon con MLX: no hay pesos GGUF, no hay soporte de CUDA y no se puede desplegar en vLLM, TGI, llama.cpp u Ollama sin conversion.
-- Riesgo de sesgos y de alucinacion en la recuperacion: no hay informacion sobre analisis de sesgos del modelo base; como cualquier retriever, puede recuperar fragmentos irrelevantes si el umbral de similitud no se calibra.
-- El conector Q-Former y el codificador de texto estan cuantizados a 8 bits: el error acumulado es minimo (MAE MaxSim 0,0085) pero existe frente a BF16.
-- Idiomas soportados no documentados explicitamente; no se puede asumir cobertura multilingue mas alla de lo probado por el autor.
-- Licencia Apache 2.0 heredada del modelo base; se recomienda revisar la model card de `ibm-granite/granite-embedding-748m-vision-r2` para condiciones de datos de entrenamiento y uso.
+- Es un modelo de embeddings, no de generacion: no responde preguntas ni produce texto; solo vectores.
+- La evaluacion de precision se limita a 18 consultas multilingues, 18 documentos de texto y 12 paginas renderizadas; el conjunto es pequeno y no cubre todos los dominios.
+- El recuento de parametros viene de la denominacion del modelo base y aparece marcado como sin verificar; no se debe inferir VRAM del mismo.
+- Idiomas soportados no documentados en la ficha; la model card solo indica que las consultas de evaluacion son multilingues.
+- Restriccion de plataforma: la cuantizacion es affine MLX con grupo 64 y los pesos estan en formato MLX; el modelo esta pensado para `mlx-vlm` y no se documenta compatibilidad con otros runtimes (vLLM, llama.cpp, TGI).
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la model card del modelo original para conocer los datos de entrenamiento y sus condiciones.
+- Riesgo de deriva: la fidelidad frente a BF16 cae al bajar a 4 bits (coseno imagen 0,982670); para produccion con requisitos estrictos es preferible 8 o 6 bits.
 
 ## Enlaces
 
@@ -101,6 +92,4 @@ No se dispone de datos de otros modelos comparables (por ejemplo, alternativas d
 - Variante 5-bit: https://huggingface.co/Xylolabs/granite-embedding-748m-vision-r2-MLX-5bit
 - Variante 4-bit: https://huggingface.co/Xylolabs/granite-embedding-748m-vision-r2-MLX-4bit
 - Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/granite-embedding-748m-vision-r2-mlx-8bit/
-- Repositorio mlx-vlm (fork de Neywa-Labs): https://github.com/Neywa-Labs/mlx-vlm
-- Repositorio de assets de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Metricas completas: `BENCHMARKS.md` y `accuracy-by-size.csv` en el repositorio del modelo.
+- Repositorio `mlx-vlm`: https://github.com/Neywa-Labs/mlx-vlm

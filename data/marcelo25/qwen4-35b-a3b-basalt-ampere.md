@@ -2,102 +2,92 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Basalt-Ampere es un paquete autocontenido en formato `.basalt` del modelo Qwen4-35B-A3B, publicado por el usuario marcelo25. Se construye a partir de la cuantizacion UD-Q4_K_XL en GGUF de unsloth, con el tower de vision (mmproj-BF16) y el drafter DFlash 2 de RadixArk integrados en un unico fichero de 35,7 GiB. El modelo base es un MoE de Qwen con 35B parametros totales y 3B activos, arquitectura `qwen4exp` y una ventana de contexto de hasta 400.000 tokens.
+Qwen4-35B-A3B-Basalt-Ampere es un paquete autocontenido en formato `.basalt` del modelo Qwen4-35B-A3B, un modelo de arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y 3.000 millones activos, desarrollado originalmente por Qwen y empaquetado por el usuario marcelo25. El paquete se ha construido a partir de la cuantizacion UD-Q4_K_XL en formato GGUF de unsloth y esta disenado para ejecutarse en GPU de arquitectura Ampere (sm_86), como la RTX 3090, asi como en arquitecturas posteriores.
 
-La relevancia tecnica del paquete reside en que almacena las hyper-connections en int8 (`hc8`), lo que permite ejecutarlo en GPUs Ampere (sm_86, como una RTX 3090) y arquitecturas posteriores, a diferencia de los packs NVFP4 y MXFP8 de Basalt que exigen Ada o Blackwell (sm_89+). Con decodificacion especulativa DFlash 2, el autor reporta unos 145 tokens/s en un solo stream sobre una RTX 3090, colocando unos 19,6 GiB de pesos en VRAM con un pequeno complemento en RAM.
+La relevancia de este paquete radica en que integra en un unico archivo todos los componentes necesarios para la inferencia: pesos cuantizados, tokenizer, protocolo de chat, torre de vision (mmproj) y un borrador especulativo DFlash 2 de RadixArk con su vocabulario de draft. Ademas, almacena las hyper-connections en int8 (`hc8`) para compatibilidad con Ampere, lo que permite desplegar un modelo de 35B con ventana de contexto de hasta 1.048.576 tokens en una GPU de consumo de 24 GB.
 
-El paquete esta pensado para servirse mediante Basalt (o su fork Basalt-Ampere para sm_86), exponiendo una API compatible con OpenAI y Anthropic en el puerto 8080. La licencia es Apache-2.0.
+El modelo esta publicado bajo licencia Apache-2.0, con 3.623 descargas y 2 likes en Hugging Face, y su fecha de creacion es el 18 de diciembre de 2026, con ultima actualizacion el 27 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen4exp` (MoE, Qwen4-35B-A3B) |
+| Arquitectura | `qwen4exp` (transformer MoE, segun la model card) |
 | Parametros totales | 35B |
 | Parametros activos | 3B |
-| Longitud de contexto | hasta 400.000 tokens |
-| Tipos de cuantizacion | UD-Q4_K_XL (GGUF de origen), hyper-connections en int8 (`hc8`) |
+| Longitud de contexto | Hasta 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | UD-Q4_K_XL (GGUF); hyper-connections en int8 (`hc8`); KV cache en int8 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.basalt` (pack autocontenido construido desde GGUF) |
-| Tamano del fichero | 35,7 GiB (`Qwen4-35B-A3B-UD-Q4_K_XL.basalt`) |
-| SHA-256 | `c85268b46af480b6bc00db249bd76b17947da5b1864a6ad051433e77620c7027` |
-| Modelo servido (id) | `Qwen4-35B-A3B UD-Q4_K_XL` |
-| Libreria | basalt |
-| Vision tower | mmproj-BF16 integrado |
-| Drafter especulativo | DFlash 2 (RadixArk) integrado con su vocabulario |
+| Formato de pesos | `.basalt` (35,7 GiB, archivo unico autocontenido); derivado de GGUF UD-Q4_K_XL |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo Mixture-of-Experts con 35B parametros totales y 3B activos por token, identificado en la model card con la arquitectura `qwen4exp`. El paquete no incluye informacion sobre el dataset de entrenamiento, el numero de tokens vistos ni si hubo etapas de RLHF o DPO; esos datos corresponden al modelo base Qwen/Qwen4-35B-A3B y no se detallan en la informacion disponible.
+El modelo base es Qwen4-35B-A3B, un transformer de tipo Mixture of Experts con 35.000 millones de parametros totales y 3.000 millones activos, identificado en la model card con la arquitectura `qwen4exp`. El paquete Basalt no modifica los pesos del modelo base, sino que los redistribuye en un formato de archivo propio que agrupa pesos, tokenizer, protocolo de chat, torre de vision (mmproj-BF16) y un borrador especulativo DFlash 2 de RadixArk. Las hyper-connections se almacenan en int8 (`hc8`), lo que permite la ejecucion en GPU Ampere (sm_86) y posteriores, mientras que los paquetes NVFP4 y MXFP8 requieren Ada o Blackwell (sm_89+).
 
-La innovacion del pack es de despliegue, no de entrenamiento: las hyper-connections se almacenan en int8 para habilitar ejecucion en Ampere (sm_86), y el fichero integra en un solo contenedor los pesos cuantizados UD-Q4_K_XL (dos shards GGUF de origen), el tokenizer, el protocolo de chat, el tower de vision en BF16 y el drafter DFlash 2 con su vocabulario. La decodificacion especulativa se configura con `"drafter": "dflash2"` y `"spec": 8`. El motor admite KV cache en int8 (`"kv": "int8"`), vision dinamica (`"vision": "dynamic"`) y expertos residentes en VRAM (`"resident-experts": true`).
+La conversion se realizo con la herramienta `tools/convert` de Basalt en modo GGUF con DFlash 2 adjunto, en diciembre de 2026. Los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, si hubo RLHF o DPO) no estan disponibles en la informacion proporcionada. Como innovaciones tecnicas destacables, el paquete incorpora decodificacion especulativa mediante el borrador DFlash 2 con `spec: 8`, soporte de vision dinamica (`vision: "dynamic"`) y gestion de KV cache en int8 con opciones `kv-resident` y `kv-disk` para contextos de hasta 1M tokens.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con el modelo base Qwen4-35B-A3B (35B totales, 3B activos).
-- Capacidades de vision: el pack incluye el tower mmproj-BF16 y soporta vision dinamica configurable.
-- Contexto largo de hasta 400.000 tokens, adecuado para documentos extensos y conversaciones multi-turno largas.
-- Decodificacion especulativa mediante DFlash 2, con factor de especulacion configurable (`spec: 8`).
-- Servidor con API compatible con OpenAI (`/v1/chat/completions`) y con Anthropic en el puerto 8080.
+- Generacion de texto y razonamiento mediante el modelo base Qwen4-35B-A3B.
+- Capacidades de vision, gracias a la torre de vision mmproj-BF16 incluida en el paquete.
+- Decodificacion especulativa con DFlash 2, que acelera la generacion single-stream (aproximadamente 145 tokens/s en una RTX 3090).
+- Compatibilidad con API estilo OpenAI y Anthropic (`/v1/chat/completions`) a traves del servidor Basalt.
+- Gestion flexible de contexto: hasta 1M tokens con KV cache en int8, permitiendo `kv-resident` y `kv-disk` para no requerir toda la cache en VRAM.
+- Ejecucion en GPU Ampere (sm_86) y posteriores, incluyendo RTX 3090.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (idiomas no especificados).
 
 ## Casos de uso
 
-- Analisis de documentos extensos: con 400.000 tokens de contexto, el modelo puede procesar contratos, informes tecnicos o bases de codigo completas en una sola pasada sin troceado agresivo, manteniendo coherencia entre secciones.
-- Inferencia local en estaciones de trabajo con RTX 3090: el pack esta disenado para Ampere (sm_86) y coloca unos 19,6 GiB de pesos en una GPU de 24 GB, permitiendo servir el modelo en local con unos 145 tokens/s en un solo stream.
-- Asistentes con entrada visual: el tower de vision integrado permite enviar imagenes junto al texto en la misma API compatible con OpenAI, util para extraccion de datos de capturas o diagramas.
-- Servicio de chat compatible con OpenAI y Anthropic: al exponer ambos formatos de API en el puerto 8080, se puede conectar a clientes y frameworks existentes sin adaptadores personalizados.
-- Procesamiento por lotes de alta concurrencia con expertos residentes: la opcion `resident-experts` mantiene los expertos en VRAM con un pequeno complemento en RAM, adecuada para despliegues con `max-running` controlado.
-- Evaluacion y prototipado de decodificacion especulativa: el drafter DFlash 2 integrado y el parametro `spec` permiten medir el impacto de la especulacion en latencia y throughput sin montar infraestructura adicional.
-- Despliegue en entornos con GPUs Ampere o superiores: al usar hyper-connections en int8, el mismo fichero sirve en sm_86 y en arquitecturas mas nuevas, simplificando la gestion de artefactos en flotas heterogeneas.
+- Inferencia de larga duracion en GPU de consumo: el paquete permite ejecutar un modelo MoE de 35B en una RTX 3090 de 24 GB colocando aproximadamente 19,6 GiB de pesos en VRAM (expertos residentes con un pequeno complemento en RAM), lo que lo hace adecuado para desarrolladores que no disponen de hardware profesional.
+- Analisis de documentos extensos: la ventana de contexto de hasta 1M tokens permite procesar libros completos o repositorios de codigo en una sola pasada, con KV cache en int8 y opciones de `kv-disk` para gestionar la memoria.
+- Asistentes con vision: la inclusion de la torre de vision (mmproj) permite tareas de descripcion de imagenes, extraccion de informacion de capturas o soporte multimodal en un unico archivo.
+- Generacion de texto acelerada: el borrador DFlash 2 con especulacion de 8 tokens decodifica a unos 145 tokens/s single-stream en una RTX 3090, adecuado para interfaces conversacionales interactivas.
+- Despliegue via API compatible con OpenAI y Anthropic: el servidor Basalt expone los endpoints estandar, facilitando la integracion en aplicaciones existentes sin reescribir clientes.
+- Prototipado y evaluacion de modelos MoE: investigadores y desarrolladores pueden evaluar el comportamiento de Qwen4-35B-A3B en un entorno de archivo unico sin gestionar multiples shards o dependencias externas.
+- Ejecucion en entornos Windows: el lanzador opcional basalt-launcher gestiona el arranque, la espera de `/health` y la parada del servidor, simplificando el despliegue en estaciones de trabajo Windows.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-El unico dato de rendimiento reportado por el autor es de inferencia: aproximadamente 145 tokens/s en un solo stream con especulacion DFlash 2, medido en una RTX 3090, con unos 19,6 GiB de pesos colocados en una GPU de 24 GB.
-
 ## Requisitos de hardware
 
-- VRAM estimada: unos 19,6 GiB de pesos en VRAM en una GPU de 24 GB, con un pequeno complemento en RAM para los expertos no residentes. El fichero completo ocupa 35,7 GiB en disco.
-- GPU recomendadas: RTX 3090 (sm_86, Ampere) es el caso de referencia del autor; cualquier GPU Ampere o posterior con al menos 24 GB de VRAM. Los packs NVFP4 y MXFP8 de Basalt, en cambio, requieren Ada o Blackwell (sm_89+).
-- Cabe en GPU consumer: si, en tarjetas de 24 GB como la RTX 3090, con el reparto de pesos descrito.
-- Opciones de despliegue: Basalt (`basalt serve --config qwen4-400k.json`) o el fork Basalt-Ampere para sm_86. El fichero es un pack `.basalt` autocontenido; no se mencionan otras rutas de despliegue en la informacion disponible.
-- Latencia y throughput: aproximadamente 145 tokens/s por stream con DFlash 2 en RTX 3090; el resto de metricas no esta disponible.
-- Configuracion de referencia: `kv: int8`, `drafter: dflash2`, `spec: 8`, `max-context: 400000`, `max-running: 1`, `vision: dynamic`, `ple-io: direct`, `resident-experts: true`.
+- VRAM estimada para inferencia: aproximadamente 19,6 GiB de pesos en VRAM en configuracion con expertos residentes y un pequeno complemento en RAM, segun datos medidos en una RTX 3090 de 24 GB.
+- GPU recomendadas: RTX 3090 (24 GB, sm_86) como caso de referencia; tambien compatible con arquitecturas posteriores a Ampere. Los paquetes NVFP4 y MXFP8 requieren Ada o Blackwell (sm_89+), pero este paquete no.
+- Cabe en GPU de consumo: si, en RTX 3090 (24 GB) y tarjetas similares con 24 GB o mas.
+- Opciones de despliegue: servidor Basalt (`basalt serve --config`), con soporte para `basalt-launcher` en Windows. No se mencionan vLLM, llama.cpp ni Ollama en la informacion disponible.
+- Latencia y throughput estimados: aproximadamente 145 tokens/s single-stream con especulacion DFlash 2 en una RTX 3090 con contexto configurado a 400.000 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Basalt-Ampere | 35B totales / 3B activos | 400.000 tokens | `.basalt` (desde UD-Q4_K_XL) | Apache-2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | safetensors (base) | Apache-2.0 | Hugging Face |
-| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | GGUF (UD-Q4_K_XL) | Apache-2.0 | Hugging Face |
-| Packs NVFP4 / MXFP8 de Basalt | 35B totales / 3B activos | no disponible | `.basalt` | Apache-2.0 | requieren Ada o Blackwell (sm_89+) |
+| Qwen4-35B-A3B-Basalt-Ampere | 35B total / 3B activo | Hasta 1M | Apache-2.0 | `.basalt` (desde GGUF UD-Q4_K_XL) | Paquete unico con vision y drafter DFlash 2; compatible Ampere |
+| Qwen4-35B-A3B (base) | 35B total / 3B activo | No disponible | No disponible | No disponible | Modelo original de Qwen |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B total / 3B activo | No disponible | No disponible | GGUF (dos shards) | Fuente de los pesos; UD-Q4_K_XL; incluye mmproj-BF16 |
+| Paquetes Basalt NVFP4 / MXFP8 | 35B total / 3B activo | No disponible | No disponible | `.basalt` | Requieren Ada o Blackwell (sm_89+), no compatibles con Ampere |
 
-La diferencia clave frente a los packs NVFP4 y MXFP8 de Basalt es la compatibilidad con Ampere (sm_86) gracias a las hyper-connections en int8. Frente al GGUF de unsloth, el pack `.basalt` integra tokenizer, protocolo de chat, tower de vision y drafter DFlash 2 en un unico fichero.
+No se dispone de datos de benchmarks para establecer una comparativa de rendimiento numerica.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene 0 descargas y 0 likes en Hugging Face; es un artefacto reciente sin validacion de la comunidad.
-- La model card no documenta sesgos, tasas de alucinacion ni evaluaciones de calidad; no hay benchmarks publicados.
-- Los idiomas soportados no estan disponibles en la informacion proporcionada.
-- Requiere un build de Basalt con soporte Ampere (por ejemplo, Basalt-Ampere para sm_86); un build estandar puede no ejecutar el pack en GPUs Ampere.
-- El despliegue esta ligado al ecosistema Basalt: no se documentan rutas alternativas como llama.cpp, vLLM u Ollama para este fichero.
-- La cuantizacion UD-Q4_K_XL introduce perdida de precision frente al modelo base en BF16; no se cuantifica su impacto.
-- El rendimiento reportado (145 tokens/s) corresponde a una RTX 3090 con `max-running: 1`; no hay datos de concurrencia superior.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y los artefactos de origen (unsloth, RadixArk) deben verificarse por separado.
-- El paquete ocupa 35,7 GiB en disco y exige al menos 24 GB de VRAM para el reparto descrito.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no disponible; no se han publicado evaluaciones al respecto.
+- Limitaciones de contexto o idioma: los idiomas soportados no estan especificados. Aunque el contexto soporta hasta 1M tokens, el uso real a 400.000 tokens en una RTX 3090 requiere configurar `kv-resident` y `kv-disk` para que la KV cache no tenga que caber entera en VRAM.
+- Restricciones de licencia: Apache-2.0, sin restricciones conocidas para uso comercial segun la licencia publicada; deben respetarse las condiciones de Apache-2.0.
+- Caveat de hardware: en Ampere es necesario usar una build de Basalt con soporte Ampere, como Basalt-Ampere (fork independiente para sm_86). Las cuantizaciones NVFP4 y MXFP8 del paquete Basalt no funcionan en Ampere.
+- Requisito de contexto: el valor de `max-context` debe ajustarse a las capacidades de la GPU y la RAM disponibles; 400.000 tokens es el valor habitual en la configuracion de ejemplo para RTX 3090.
+- Dependencia de herramientas externas: el lanzador basalt-launcher en Windows es opcional; no es necesario para usar el paquete con `basalt serve`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/marcelo25/Qwen4-35B-A3B-Basalt-Ampere
+- Repositorio de Basalt: https://github.com/jesdga95/basalt
+- Fork Basalt-Ampere: https://github.com/dunkman/Basalt-Ampere
+- Lanzador basalt-launcher: https://github.com/MarcelodeFreitas/basalt-launcher
+- Cuantizacion GGUF de unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Borrador DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de origen: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Repositorio Basalt: https://github.com/jesdga95/basalt
-- Fork Basalt-Ampere (sm_86): https://github.com/dunkman/Basalt-Ampere

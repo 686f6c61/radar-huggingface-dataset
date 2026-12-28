@@ -5,9 +5,9 @@
   "author": "kalyan-ks",
   "url": "https://huggingface.co/kalyan-ks/Robust-PII-Guard-Base",
   "created_at": "2026-12-24T20:46:18.000Z",
-  "updated_at": "2026-12-24T20:46:30.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-12-27T14:10:15.000Z",
+  "license": "mit",
+  "license_family": "oss",
   "pipeline_tag": "token-classification",
   "library": "transformers",
   "languages": [],
@@ -16,8 +16,20 @@
     "safetensors",
     "ultrabert",
     "token-classification",
+    "ner",
+    "pii",
+    "pii-detection",
+    "pii-masking",
+    "pii-redaction",
+    "privacy",
+    "guardrails",
     "custom_code",
-    "arxiv:1910.09700",
+    "en",
+    "dataset:kalyan-ks/Robust-PII-Dataset",
+    "base_model:dmis-lab/UltraBERT-150M",
+    "base_model:finetune:dmis-lab/UltraBERT-150M",
+    "license:mit",
+    "model-index",
     "endpoints_compatible",
     "region:us"
   ],
@@ -29,7 +41,7 @@
   "storage_bytes": 604398660,
   "storage_human": "604 MB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "dmis-lab/UltraBERT-150M",
   "formats": [
     "safetensors"
   ],
@@ -41,6 +53,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "PII Detection and Redaction",
+      "dataset": "Robust PII Detect Bench Test Set",
+      "metric": "PII-Detect Score (Overall)",
+      "value": 96.08
+    },
+    {
+      "task": "PII Detection and Redaction",
+      "dataset": "Robust PII Detect Bench Test Set",
+      "metric": "Char-F2",
+      "value": 97.88
+    },
+    {
+      "task": "PII Detection and Redaction",
+      "dataset": "Robust PII Detect Bench Test Set",
+      "metric": "Strict F1",
+      "value": 90.89
+    },
+    {
+      "task": "PII Detection and Redaction",
+      "dataset": "Robust PII Detect Bench Test Set",
+      "metric": "Macro F1",
+      "value": 89.13
+    },
+    {
+      "task": "PII Detection and Redaction",
+      "dataset": "Robust PII Detect Bench Test Set",
+      "metric": "Decoy FPR (Entity)",
+      "value": 0.51
+    },
+    {
+      "task": "PII Detection and Redaction",
+      "dataset": "Robust PII Detect Bench Test Set",
+      "metric": "Clean Doc FPR",
+      "value": 0.6
+    }
+  ],
   "sources": []
 }

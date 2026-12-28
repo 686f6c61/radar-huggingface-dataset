@@ -2,105 +2,108 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF es una redistribución cuantizada en formato GGUF del modelo Mistral 5 Nano (familia NemoChonk) de Mistral AI, publicada por Xylolabs para su uso con `llama.cpp`. El modelo base es un mixture-of-experts (MoE) de 95.200 millones de parámetros totales con 6.700 millones activos por token, lo que permite servir inteligencia de clase frontera con un coste de inferencia bajo y en una sola GPU.
+NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF es una distribucion de pesos GGUF en precision mixta del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, generada por Xylolabs para su uso con llama.cpp. El modelo original es un Mixture-of-Experts (MoE) de 95.192 millones de parametros totales con 6.7B parametros activos, desarrollado por Mistral AI en colaboracion con NVIDIA mediante la Nemotron Coalition, y pensado para ofrecer capacidad de nivel frontera con una huella de servidor reducida.
 
-La versión de Xylolabs aplica una asignación de precisión no uniforme por tensor (denominada GSQ-RCO) con refinamiento discreto de pesos sobre los 56 tensores de expertos MoE enrutados, ofreciendo distintos niveles de cuantización desde MXFP4_MOE (4,49 bpw) hasta IQ2_XXS (2,37 bpw) para ajustarse a presupuestos de memoria variables. El modelo base soporta 1M de tokens de contexto, entrada multimodal (texto e imagen) y esfuerzo de razonamiento configurable, y fue el primer modelo preentrenado conjuntamente por Mistral AI y NVIDIA dentro de la Nemotron Coalition.
+El paquete de Xylolabs aplica cuantizacion GSQ-RCO en varias precisiones (de MXFP4_MOE a IQ2_XXS), lo que permite servir el modelo desde 28,2 GB hasta 53,4 GB de pesos, con contextos declarados de hasta 256K en las configuraciones recomendadas por el autor de la cuantizacion. La ficha de Mistral indica una ventana de contexto de 1M tokens para el modelo base, y el motivo principal de adoptar esta distribucion es poder ejecutar un MoE de 95B en una sola GPU de 48 GB u 80 GB con perdidas de calidad medidas y documentadas.
 
-Su relevancia actual radica en que permite ejecutar un modelo MoE de 95B con contexto de un millón de tokens en hardware de una sola GPU mediante cuantización agresiva, manteniendo una fidelidad alta respecto a la referencia BF16/MXFP4.
+La relevancia actual reside en la combinacion de coste de inferencia bajo (6.7B activos), soporte multimodal texto-imagen, esfuerzo de razonamiento configurable (low/high/max) y licencia de pesos abiertos Mistral 5 Ecosystem Open-Weight, que facilita despliegues de produccion de alto volumen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, 56 tensores de expertos enrutados |
-| Parametros totales | 95.192.439.439 (95,2B) |
-| Parametros activos | 6,7B |
-| Longitud de contexto | 1.000.000 tokens (1M) |
-| Tipos de cuantizacion | MXFP4_MOE, Q3_K_XL, IQ3_S, IQ3_XXS, IQ2_M, IQ2_XS, IQ2_XXS (formato GGUF, 2,37-4,49 bpw) |
-| Idiomas soportados | Aproximadamente 50 (tokenizer n4-v6, vocabulario ~262k) |
-| Licencia | Mistral 5 Ecosystem Open-Weight License |
-| Formato de pesos | GGUF para llama.cpp (repo de 327 GB con todos los niveles); base original en MXFP4 |
+| Arquitectura | Mixture-of-Experts (MoE) de tipo transformer, base Mistral (arquitectura en llama.cpp: NEMOCHONK) |
+| Parametros totales | 95.192.439.439 (95.2B) |
+| Parametros activos | 6.7B |
+| Longitud de contexto | 1M tokens en el modelo base; los archivos cuantizados de esta distribucion se documentan con 256K |
+| Tipos de cuantizacion | GGUF mixta GSQ-RCO: MXFP4_MOE, Q3_K_XL, IQ3_S, IQ3_XXS, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS |
+| Idiomas soportados | Aproximadamente 50 idiomas segun la model card del modelo base; lista detallada no disponible |
+| Licencia | Mistral 5 Ecosystem Open Weight License (etiqueta Hub: license:other) |
+| Formato de pesos | GGUF (safetensors en el modelo base original) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 95,2B de parámetros totales y 6,7B activos, entrenado por Mistral AI en colaboración con NVIDIA dentro de la Nemotron Coalition. Utiliza precisión MXFP4 en el modelo original, un tokenizer n4-v6 con vocabulario de aproximadamente 262.000 tokens y una ventana de contexto de 1M de tokens. Soporta entrada multimodal (texto e imagen) con salida de texto y un mecanismo de esfuerzo de razonamiento ajustable por petición (low, high por defecto, max).
+El modelo base es un Mixture-of-Experts de 95.2B parametros totales y 6.7B activos, con tokenizador n4-v6 de aproximadamente 262.000 entradas de vocabulario, precision nativa MXFP4 y entrada multimodal de texto e imagen con salida de texto. Segun la model card del modelo base, Mistral 5 Nano Preview es el primer modelo preentrenado de forma conjunta con NVIDIA a traves de la Nemotron Coalition. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO.
 
-La cuantización de Xylolabs aplica asignación de precisión por tensor no uniforme (GSQ-RCO) para igualar niveles exactos de tamaño, con refinamiento discreto de pesos en los 56 tensores de expertos MoE enrutados. El nivel MXFP4_MOE conserva cada experto enrutado en el formato MXFP4 original y refina los tensores de 8 bits circundantes; se distribuye en dos archivos dentro de la carpeta `MXFP4_MOE/`. El resto de niveles (Q3_K_XL, IQ3_S, IQ3_XXS, IQ2_M, IQ2_XS, IQ2_XXS) están pensados para entornos con memoria limitada. Las asignaciones por tensor están documentadas en `tensor-allocation/`.
+La distribucion de Xylolabs no reentrena el modelo: produce pesos cuantizados con asignacion mixta de precision por tensor (los archivos de asignacion estan en `tensor-allocation/`) y publica curvas de fidelidad frente a la referencia BF16 + OCP MXFP4. Las validaciones se realizaron en NVIDIA H200 con llama.cpp, usando `-ngl 99 -fa on -fit off` sobre WikiText-2 (80x512), Mistral v15 chat (39x512) y texto reservado (40x512). Destaca la configuracion MXFP4_MOE por su fidelidad practicamente identica a la referencia: 0.001924 de KL media y 98.24% de acuerdo top-1.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento con esfuerzo configurable (low, high, max).
-- Capacidad multimodal: entrada de texto e imagen, salida de texto.
-- Ventana de contexto de 1M de tokens para documentos largos y sesiones agénticas extendidas.
-- Generación de código y tareas de ingeniería (el autor recomienda su uso con agentes de programación).
-- Multilingüe: aproximadamente 50 idiomas soportados.
-- Flujos agénticos y razonamiento multi-paso.
-- Integración con `llama.cpp` mediante plantilla de chat Jinja (`chat_template.jinja`) y soporte de `reasoning_effort` por petición.
-- Compatible con endpoints (tag `endpoints_compatible`).
+- Generacion de texto conversacional y razonamiento con esfuerzo configurable (`reasoning_effort`: `low`, `high` o `max`; por defecto `high`). No existe un modo sin pensamiento: el valor `none` equivale a `low`; si la model card menciona etiquetas think, el modelo siempre las emplea internamente.
+- Capacidad multimodal de entrada: texto e imagen, con salida solo de texto.
+- Generacion y asistencia de codigo, segun el uso previsto declarado por Mistral.
+- Resumen, traduccion y tareas multilingues en aproximadamente 50 idiomas.
+- Flujos agenticos de varios pasos y documentos largos gracias a la ventana de contexto extendida.
+- Integracion con llama.cpp via `llama-server`, con plantilla de chat incluida en todos los archivos GGUF.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en el Hub).
+- Soporte de function calling / tool calling: no disponible de forma explicita en la informacion proporcionada, aunque el caso de uso de agentes se menciona en la model card del modelo base.
 
 ## Casos de uso
 
-- Copilotos y chat de alto volumen: con solo 6,7B de parámetros activos, el coste por token es bajo, adecuado para despliegues de atención al cliente o asistentes conversacionales con muchas peticiones concurrentes.
-- Generación de código en producción: el autor indica uso con agentes de programación; puede integrarse en pipelines mediante `llama-server` con plantilla Jinja y esfuerzo de razonamiento ajustable según la tarea.
-- Procesamiento de documentos largos: la ventana de 1M de tokens permite resumir, extraer información o responder preguntas sobre contratos, informes o bases de conocimiento extensas sin trocear.
-- Sesiones agénticas extendidas: el contexto de 1M tokens y el razonamiento multi-paso lo hacen apto para agentes que mantienen estado durante tareas largas.
-- Análisis de imágenes con salida de texto: descripción, extracción de datos o moderación de contenido visual en flujos automatizados.
-- Traducción multilingüe: cobertura de aproximadamente 50 idiomas para localización y traducción de documentación técnica.
-- Investigación y ajuste fino local: al ser un modelo abierto con pesos GGUF, investigadores pueden ejecutarlo y experimentar en hardware propio.
-- Despliegue en entornos con VRAM limitada: los niveles IQ2/IQ3 permiten ejecutar el modelo en configuraciones de memoria reducida sacrificando fidelidad de forma controlada.
+- Asistencia de codigo en produccion: integrado en llama.cpp o un servidor compatible con endpoints, el modelo puede autocompletar y explicar codigo en pipelines de desarrollo; sus 6.7B parametros activos mantienen el coste de tokens bajo en volumen alto.
+- Copilotos y chat de alto volumen: para atencion al cliente automatizada con conversaciones multi-turno, la combinacion de ventana grande y esfuerzo de razonamiento `low` reduce latencia por peticion.
+- Procesamiento de documentos largos: resumen y extraccion de informacion sobre contratos o informes extensos aprovechando la ventana de contexto de hasta 256K en los archivos aqui distribuidos (1M en el modelo base).
+- Traduccion multilingue: traduccion tecnica entre los aproximadamente 50 idiomas soportados, con ajuste del esfuerzo de razonamiento segun el texto.
+- Analisis de imagenes en aplicaciones de productividad: descripcion de capturas, diagramas o imagenes de documentos con salida textual, en el modelo base multimodal.
+- Sesiones agenticas de varios pasos: ejecucion de agentes que mantienen estado durante largas secuencias de herramientas y levantamiento de contexto gracias a la ventana ampliada.
+- Investigacion y fine-tuning local: los archivos IQ2_XXS (28,2 GB) e IQ3_S (44,2 GB) permiten ejecutar y estudiar un modelo frontera en hardware de 32-48 GB.
+- Despliegue en un unico H100/H200: la configuracion MXFP4_MOE (53,4 GB) ofrece la mejor fidelidad para entornos de produccion con una sola GPU.
 
 ## Benchmarks y rendimiento
 
-Datos de fidelidad respecto a la referencia BF16 + OCP MXFP4, medidos en NVIDIA H200 con `llama.cpp` (`MODEL_ARCH.NEMOCHONK`, `-ngl 99 -fa on -fit off`), sobre WikiText-2 (80x512), Mistral v15 chat (40x512) y texto reservado (40x512):
+Fidelidad de las cuantizaciones GSQ-RCO frente a la referencia BF16 + OCP MXFP4, medida en NVIDIA H200 con llama.cpp:
 
-| Cuantizacion | Tamano | bpw | Mean KL | Mean top-1 |
-|---|---:|---:|---:|---:|
-| GSQ-RCO MXFP4_MOE | 53,383 GB | 4,49 | 0,001923 | 98,24% |
-| GSQ-RCO Q3_K_XL | 49,795 GB | 4,18 | 0,008326 | 96,32% |
-| GSQ-RCO IQ3_S | 44,179 GB | 3,71 | 0,024837 | 93,91% |
-| GSQ-RCO IQ3_XXS | 41,379 GB | 3,48 | 0,036265 | 92,66% |
-| GSQ-RCO IQ2_M | 37,031 GB | 3,11 | 0,078835 | 90,31% |
-| GSQ-RCO IQ2_XS | 32,437 GB | 2,73 | 0,117522 | 88,34% |
-| GSQ-RCO IQ2_XXS | 28,207 GB | 2,37 | 0,165314 | 85,60% |
+| Cuantizacion | Tamano | KL media | Acuerdo top-1 |
+|---|---:|---:|---:|
+| Xylolabs GSQ-RCO MXFP4_MOE | 53.383 GB | 0.001924 | 98.24% |
+| Xylolabs GSQ-RCO Q3_K_XL | 49.795 GB | 0.008345 | 96.32% |
+| Xylolabs GSQ-RCO IQ3_S | 44.171 GB | 0.017898 | 94.88% |
+| Xylolabs GSQ-RCO IQ3_XXS | 41.375 GB | 0.022269 | 94.24% |
+| Xylolabs GSQ-RCO IQ2_M | 37.031 GB | 0.037705 | 92.68% |
+| Xylolabs GSQ-RCO IQ2_S | 34.049 GB | 0.053759 | 91.15% |
+| Xylolabs GSQ-RCO IQ2_XS | 32.437 GB | 0.117698 | 88.34% |
+| Xylolabs GSQ-RCO IQ2_XXS | 28.207 GB | 0.165587 | 85.60% |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible; los datos anteriores miden fidelidad de la cuantización, no rendimiento en tareas.
+No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre ~28 GB (IQ2_XXS) y ~53 GB (MXFP4_MOE) solo para pesos, más overhead de contexto KV; con 1M de tokens el KV cache puede ser considerable.
-- GPU recomendadas según el modelo base: 1x H100 o 1x H200 en FP8 para el modelo original.
-- En hardware consumer: los niveles IQ2/IQ3 (28-44 GB) pueden caber en GPUs de 24-48 GB combinando descarga parcial a CPU; no cabe completo en una RTX 4090 de 24 GB.
-- Opciones de despliegue: `llama.cpp` (requiere build b13439 o superior), `llama-server` con `--jinja --chat-template-file chat_template.jinja -ngl 99 -fa on -c 8192`.
-- Nota importante: los archivos GGUF no incluyen plantilla de chat; sin los flags de plantilla las respuestas no terminan correctamente.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: de 28,2 GB (IQ2_XXS) a 53,4 GB (MXFP4_MOE) de pesos, mas cache KV y 1 GB de buffers segun la tabla del autor.
+- Configuraciones recomendadas por el autor: 32 GB con `IQ2_XXS` (28,2 GB) y contexto de 256K; 48 GB con `IQ3_S` (44,2 GB) y 256K; 80 GB (H100) o superior con `MXFP4_MOE` (53,4 GB) y 256K.
+- GPU recomendadas: una H100 o H200 en FP8 para el modelo base; para los GGUF, desde GPUs de 32-48 GB hasta H100/H200.
+- GPU de consumo: no disponible de forma explicita; 28,2 GB de pesos minimos superan la VRAM de tarjetas consumer habituales de 24 GB (RTX 4090), por lo que no cabe integro sin offload a CPU o memoria unificada.
+- Opciones de despliegue: llama.cpp (version b13445 o posterior, via `llama-server`), con `-ngl 99 -fa on -c 8192` en el ejemplo de inicio rapido; llama.cpp tambien puede apuntar al primer archivo del directorio `MXFP4_MOE/`. Otros runtimes no aparecen documentados.
+- Latencia y throughput: no disponibles; solo se reporta que la cifra de parametros activos (6.7B) mantiene bajo el coste de inferencia a alto volumen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formatos |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview (GSQ-RCO GGUF) | 95,2B | 6,7B | 1M | Mistral 5 Ecosystem Open-Weight | GGUF en HF |
-| NemoChonk-Nano-95B-A7B-Preview (base) | 95,2B | 6,7B | 1M | Mistral 5 Ecosystem Open-Weight | Pesos originales MXFP4 en HF |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF | 95.2B | 6.7B | 256K en estos archivos (1M en el base) | Mistral 5 Ecosystem Open Weight | GGUF mixto GSQ-RCO |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95.2B | 6.7B | 1M | Mistral 5 Ecosystem Open Weight | Safetensors (MXFP4/BF16) |
 
-No se dispone de datos de modelos comparables en la información proporcionada.
+No se dispone de datos sobre otros modelos MoE comparables en la informacion proporcionada; no disponible.
 
 ## Limitaciones y advertencias
 
-- La model card del modelo base indica explícitamente que no está diseñado para diagnóstico médico, asesoramiento legal ni otras decisiones de alto riesgo.
-- Riesgo de alucinación inherente a modelos de lenguaje; no se han publicado tasas específicas.
-- La cuantización introduce degradación: incluso el nivel más alto (MXFP4_MOE) tiene Mean KL de 0,001923 y top-1 del 98,24% frente a la referencia; los niveles IQ2 reducen el top-1 hasta el 85,60%.
-- Los GGUF no incluyen plantilla de chat; es obligatorio descargar `chat_template.jinja` y pasar los flags correspondientes o las respuestas no terminan.
-- Licencia Mistral 5 Ecosystem Open-Weight: revisar `LICENSE.md` antes de uso comercial; no es una licencia permisiva estándar.
-- El repo completo ocupa 327 GB; descargar solo el nivel de cuantización necesario.
-- El modelo es una preview; puede cambiar en versiones futuras.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+- Las cuantizaciones IQ2_XXS e IQ2_XS degradan la fidelidad de forma notable (KL media de 0,166 y 0,118; acuerdo top-1 de 85,6% y 88,3%), por lo que no son recomendables para tareas sensibles a precision.
+- La model card del modelo base declara que no esta disenado para diagnostico medico, asesoramiento legal ni decisiones de alto riesgo sin revision humana.
+- El modelo siempre emplea razonamiento interno; no hay modo sin pensamiento, lo que anade coste y latencia cuando no se necesita.
+- Los archivos GGUF se publicaron inicialmente sin plantilla de chat y varios se reemplazaron por mejoras de KL entre el 25 y el 28 de diciembre de 2026: es necesario descargar la version actual para evitar comportamiento degenerado.
+- La cuantizacion GGUF anade una capa de perdida no presente en el modelo base; las cifras de calidad en tareas especificas no estan verificadas.
+- La licencia Mistral 5 Ecosystem Open Weight tiene condiciones propias (`LICENSE.md`); no se detallan aqui sus restricciones de uso comercial, por lo que deben revisarse antes de desplegar.
+- Idiomas: se declaran aproximadamente 50, pero no hay lista ni evaluaciones por idioma.
+- Sesgos y riesgo de alucinacion: no disponibles en la informacion proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
+- Hugging Face (esta cuantizacion): https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Licencia: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/main/LICENSE.md
-- Benchmarks detallados: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/main/BENCHMARKS.md
-- Datos de precisión por tamaño: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/main/accuracy-by-size.csv
+- Guia del Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/nemochonk-nano-95b-a7b-preview-gsq-rco-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Detalle de benchmarks: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/main/BENCHMARKS.md
+- CSV de precision por tamano: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/main/accuracy-by-size.csv
+- Grafica KL media: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/resolve/main/accuracy-mean-kl-dark.png
+- Grafica acuerdo top-1: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/resolve/main/accuracy-top1-dark.png
 - Plantilla de chat: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF/blob/main/chat_template.jinja
-- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq

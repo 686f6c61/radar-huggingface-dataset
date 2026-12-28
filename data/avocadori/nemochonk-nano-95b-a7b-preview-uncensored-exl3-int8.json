@@ -22,8 +22,8 @@
     "quantized",
     "rocm",
     "image-text-to-text",
-    "base_model:Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored",
-    "base_model:finetune:Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored",
+    "base_model:hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored",
+    "base_model:finetune:hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored",
     "license:other",
     "region:us"
   ],

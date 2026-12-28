@@ -2,70 +2,68 @@
 
 ## Resumen
 
-Sec365 SNN-Forecast es una red neuronal de pulsos (spiking neural network, SNN) convolucional de 413.450 parámetros desarrollada por Sec365 que predice la trayectoria futura de un objeto a partir exclusivamente de eventos de una cámara neuromórfica (DVS). El modelo recibe 8 fotogramas de eventos de 2×64×64 (que representan 32 fotogramas de histórico) y regresa la posición del objeto en los horizontes +4, +8, +12, +16 y +20 fotogramas. Está implementado desde cero en PyTorch puro, sin dependencias de frameworks neuromórficos externos.
+Sec365 SNN-Forecast es una red neuronal de pulsos (spiking neural network, SNN) desarrollada por Sec365 que predice la trayectoria futura de un objeto a partir exclusivamente de eventos generados por una camara neuromorfica (DVS). El modelo principal, con 413.450 parametros, recibe 8 cuadros de eventos de 2x64x64 (equivalentes a 32 cuadros de historial) y regresa la posicion del objeto en los horizontes +4, +8, +12, +16 y +20 cuadros. Esta implementado desde cero en PyTorch puro, sin dependencias de frameworks neuromorficos externos.
 
-La relevancia del modelo es doble. Por un lado, demuestra que una SNN pequeña puede aprender dinámica física (gravedad, rebote y reflexión) a partir de eventos ON/OFF simulados, superando ampliamente a la extrapolación lineal a partir del horizonte +8. Por otro, explora el paradigma de las cámaras de eventos para predicción de trayectorias con bajo coste computacional, un área de interés creciente en robótica, vehículos autónomos y visión neuromórfica.
+La propuesta es relevante porque demuestra que una SNN convolucional de tamano reducido puede superar a la extrapolacion lineal en tareas de forecasting de trayectorias cuando existe dinamica no trivial (gravedad, rebotes). Sobre 1.000 trayectorias balisticas sinteticas no vistas en entrenamiento, el modelo logra un error medio de 7,7 px en una rejilla de 64x64, frente a 21,7 px de la extrapolacion lineal alimentada con las posiciones reales. El repositorio incluye un segundo modelo experimental de 10.762 parametros (`SeqForecastSNN`) orientado a trafico real a partir de centroides extraidos por un rastreador.
 
-El repositorio incluye además un segundo modelo experimental (`SeqForecastSNN`, 10.762 parámetros) orientado a tráfico real, que aplica una corrección sobre la extrapolación lineal a partir de secuencias de centroides extraídos por un tracker. Los resultados en vídeo real son modestos y solo superan a la línea base en el horizonte más largo. La licencia es Apache-2.0 y el modelo se distribuye únicamente como checkpoints PyTorch.
+El proyecto se distribuye con dos checkpoints (`forecast_snn.pt` para el modelo sintetico y `forecast_real.pt` para el de video real), scripts de simulacion, entrenamiento y demostracion, y una evaluacion comparativa contra extrapolacion lineal. El repositorio ocupa 0,0 GB y no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SNN convolucional con neuronas LIF (Leaky Integrate-and-Fire), 3 convoluciones + capa densa de 128 |
-| Parametros totales | 413.450 (modelo sintético); 10.762 (modelo de vídeo real) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 32 fotogramas de histórico agrupados en 8 fotogramas de eventos (16 pasos de tiempo) |
+| Arquitectura | SNN convolucional con neuronas LIF (3 convoluciones + capa densa de 128 con LIF); modelo secundario `SeqForecastSNN` basado en secuencia de centroides |
+| Parametros totales | 413.450 (modelo sintetico `ForecastSNN`); 10.762 (modelo de video real `SeqForecastSNN`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica como contexto de texto; 8 cuadros de eventos 2x64x64 (32 cuadros de historial), procesados en 16 pasos de tiempo; 16 centroides en el modelo de video real |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | pt, en (etiquetas de la model card; la tarea es numérica, no lingüística) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (.pt): `checkpoints/forecast_snn.pt` y `checkpoints/forecast_real.pt` |
+| Idiomas soportados | portugues (pt), ingles (en) en documentacion y codigo; la tarea no es de lenguaje natural |
+| Licencia | cc-by-nc-4.0 segun metadatos de Hugging Face (la model card menciona Apache-2.0 en el resumen en ingles: discrepancia a verificar) |
+| Formato de pesos | checkpoints PyTorch (`.pt`): `forecast_snn.pt`, `forecast_real.pt` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo principal es una SNN convolucional que procesa eventos DVS en dos canales (ON/OFF) sobre una rejilla de 64×64. Cada fotograma de eventos se introduce en dos pasos de tiempo, totalizando 16 pasos temporales. La red aplica tres convoluciones con neuronas LIF seguidas de una capa densa de 128 unidades también con LIF; la salida acumula potencial de membrana para producir las cinco posiciones futuras (x, y). La dinámica del movimiento se conserva en el potencial de membrana entre pasos, sin recurrencia explícita ni ventanas de contexto largas.
+El modelo principal `ForecastSNN` es una SNN convolucional que procesa eventos ON/OFF simulados a partir de video. El flujo es: un simulador balistico genera trayectorias con gravedad, rebote y reflexion; un simulador de camara DVS convierte los cuadros en eventos ON/OFF; 32 cuadros de historial se agrupan en 8 cuadros de eventos 2x64x64, y cada cuadro entra a la red durante 2 pasos de tiempo (16 pasos en total). La red aplica 3 convoluciones con neuronas LIF, seguida de una capa densa de 128 unidades con LIF, y la salida acumula potencial para producir 5 posiciones futuras (x, y). La red no recibe posicion ni velocidad explicitas: la dinamica del movimiento se mantiene en el potencial de membrana de las neuronas entre pasos, sin RNN ni ventanas temporales largas.
 
-El entrenamiento es 100% sintético: un simulador balístico genera trayectorias con gravedad, rebote y reflexión, que se convierten en eventos ON/OFF mediante un simulador de cámara DVS. No se reporta el número de tokens ni de trayectorias de entrenamiento, ni el uso de RLHF/DPO (no aplica a esta tarea). El script de entrenamiento mide el test con semillas 0–399 que también están en entrenamiento; la model card reporta que con semillas nuevas (100000+) el error es prácticamente idéntico (7,65 px frente a 7,67 px). El modelo secundario `SeqForecastSNN` se entrena con aproximadamente 340 trayectorias extraídas de vídeo real mediante un tracker, y predice una corrección sobre la extrapolación lineal a partir de los últimos 16 centroides (desplazamientos normalizados por velocidad más posición absoluta).
+El entrenamiento es 100% sintetico y con generacion de datos al vuelo (`python -m src.train --epochs 30`), lo que permite un dataset infinito. El modelo secundario `SeqForecastSNN` (10.762 parametros) se entrena con unos 340 trayectorias extraidas de video de trafico real mediante un rastreador; lee los ultimos 16 centroides (desplazamientos normalizados por velocidad mas posicion absoluta) y predice una correccion sobre la extrapolacion lineal. No se documenta uso de RLHF, DPO ni tecnicas de alineacion, ni se detalla el numero exacto de tokens, composicion del dataset o hiperparametros de entrenamiento.
 
 ## Capacidades
 
-- Predicción de trayectoria a partir de eventos DVS: regresa la posición (x, y) del objeto en cinco horizontes (+4, +8, +12, +16, +20 fotogramas).
-- Aprendizaje implícito de dinámica física: gravedad, rebote y reflexión en escenarios balísticos sintéticos.
-- Procesamiento de eventos neuromórficos: entrada en dos canales ON/OFF sobre rejilla de 64×64.
-- Modelo secundario de corrección sobre extrapolación lineal para secuencias de centroides en vídeo real.
-- Inferencia de bajo coste: 413K parámetros, sin RNN ni ventanas de contexto largas.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingües ni de generación de texto (la tarea es numérica).
-- No incluye visión convencional, audio ni modo thinking.
+- Prediccion de trayectoria futura de un objeto en 5 horizontes (+4, +8, +12, +16, +20 cuadros) a partir de eventos DVS.
+- Modelado implicito de fisica simple: gravedad, rebotes (quique) y reflexion en trayectorias balisticas.
+- Procesamiento de eventos ON/OFF de camaras neuromorficas simuladas (2x64x64, 8 cuadros de eventos).
+- Extraccion de trayectorias de trafico real mediante un rastreador de centroides (`src/detect.py`, `src/tracker.py`, `src/extract_trajs.py`).
+- Correccion de extrapolacion lineal en el modelo de video real (`SeqForecastSNN`).
+- Capacidades de generacion de texto, codigo, matematicas, vision general, tool calling, agentes o multilingue: no disponibles. El modelo es de forecasting de series temporales sobre eventos, no de lenguaje natural.
 
 ## Casos de uso
 
-- Predicción de trayectorias balísticas en entornos simulados: el modelo estima la posición futura de un objeto con física simple (gravedad y rebote) a partir de eventos DVS, útil para validar algoritmos de seguimiento neuromórfico antes de desplegarlos en hardware real.
-- Investigación en visión neuromórfica: sirve como referencia reproducible (código y checkpoints incluidos) para comparar SNN frente a extrapolación lineal en tareas de forecasting con cámaras de eventos.
-- Prototipado de seguimiento de objetos con cámaras DVS: dado que solo consume eventos ON/OFF, encaja en pipelines de bajo consumo energético orientados a sensores neuromórficos.
-- Análisis de tráfico con cámara fija (experimental): el modelo `SeqForecastSNN` puede aplicarse sobre trayectorias extraídas por un tracker para corregir predicciones a largo plazo (+20 fotogramas), aunque empeora los horizontes cortos.
-- Docencia y divulgación: el repositorio incluye simulador balístico, simulador DVS, scripts de entrenamiento y demo que genera un vídeo comparativo, lo que facilita explicar SNN y event cameras de forma práctica.
-- Benchmark de referencia para nuevas arquitecturas: al estar implementado en PyTorch puro y con licencia Apache-2.0, puede servir como baseline en publicaciones sobre predicción de trayectorias con SNN.
-- Generación de datos sintéticos de eventos: el simulador `src/sim.py` y `src/events.py` puede reutilizarse para crear datasets de entrenamiento en otros proyectos de visión neuromórfica.
+- Seguimiento de objetos en camaras neuromorficas: el modelo predice la posicion futura de un objeto a partir de eventos ON/OFF, lo que permitiria control de latencia baja en sistemas de vision event-based embarcados.
+- Analisis de movimiento balistico en simulacion: dado un historial de 32 cuadros, la red estima la parabola de caida y el rebote con un error medio de 7,7 px en rejilla 64x64, util en entornos de entrenamiento fisico sintetico.
+- Investigacion en redes de pulsos: el repositorio sirve como base reproducible para estudiar SNNs convolucionales con LIF, dado que el entrenamiento y la simulacion estan implementados desde cero en PyTorch.
+- Prediccion de trafico en camaras fijas: el modelo `SeqForecastSNN` puede integrarse en un pipeline de rastreo de vehiculos para anticipar trayectorias en el horizonte mas largo (+20 cuadros), donde supera a la extrapolacion lineal (44,3 px frente a 80,2 px en el video `c02`).
+- Benchmark de metodos de forecasting: la comparativa contra extrapolacion lineal y "parado en la ultima posicion" con posiciones reales como referencia permite evaluar nuevos metodos de prediccion de trayectorias bajo las mismas condiciones.
+- Prototipado de camaras DVS: el simulador de eventos (`src/events.py`) y el simulador balistico (`src/sim.py`) sirven para generar datos sinteticos etiquetados y validar pipelines de vision neuromorfica antes de disponer de hardware DVS real.
+- Evaluacion de trade-offs en horizontes: la tabla de error por horizonte (+4 a +20) permite seleccionar el horizonte adecuado segun la tolerancia de error de la aplicacion.
 
 ## Benchmarks y rendimiento
 
-Datos sintéticos: 1.000 trayectorias nuevas (semillas no vistas en entrenamiento), error en píxeles sobre rejilla de 64×64.
+Resultados sobre 1.000 trayectorias sinteticas nuevas (semillas 100000+), error en pixeles sobre rejilla 64x64:
 
-| Horizonte | SNN (solo eventos) | Extrapolación lineal* | Parado en última posición* |
+| Horizonte | SNN (solo eventos) | Extrapolacion lineal* | Parado en ultima posicion* |
 |---|---|---|---|
-| +4 fotogramas | 6,5 | 6,2 | 8,4 |
+| +4 cuadros | 6,5 | 6,2 | 8,4 |
 | +8 | 7,7 | 13,8 | 13,5 |
 | +12 | 7,7 | 21,8 | 17,5 |
 | +16 | 8,0 | 29,6 | 20,5 |
 | +20 | 8,4 | 37,0 | 22,8 |
 | Media | 7,7 | 21,7 | 16,5 |
 
-\* Las dos referencias reciben la posición real del objeto, información que la SNN no tiene.
+*Las referencias reciben la posicion real del objeto, informacion que la SNN no tiene.
 
-Vídeo real (experimental): vídeo `c02` (también presente en entrenamiento), error en píxeles sobre fotograma de 320×240.
+Resultados en video real `c02` (el video tambien entro en el entrenamiento), error en pixeles sobre cuadro 320x240:
 
-| Horizonte | Solo extrapolación lineal | Lineal + corrección SNN |
+| Horizonte | Solo extrapolacion lineal | Lineal + correccion SNN |
 |---|---|---|
 | +4 | 10,3 | 12,6 |
 | +8 | 17,8 | 21,6 |
@@ -73,43 +71,41 @@ Vídeo real (experimental): vídeo `c02` (también presente en entrenamiento), e
 | +16 | 34,1 | 41,2 |
 | +20 | 80,2 | 44,3 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que la tarea no es lingüística.
+No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) porque la tarea no es de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB para el modelo sintético (413K parámetros) y muy por debajo de 100 MB para el modelo de vídeo real (10.762 parámetros).
-- GPU recomendadas: cualquier GPU con soporte CUDA; el modelo cabe holgadamente en tarjetas de gama baja (GTX 1650, RTX 3050) e incluso en CPU para inferencia puntual.
-- Cabe en cualquier GPU de consumo actual; también es viable en Raspberry Pi o hardware embebido para el modelo de 10.762 parámetros, aunque no se reportan mediciones en dichas plataformas.
-- Opciones de despliegue: PyTorch nativo (scripts `src/demo.py` y `src/demo_real.py`); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a esta tarea).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: no disponible de forma explicita; con 413.450 parametros el modelo es muy ligero y cabe en GPU consumer de gama baja o incluso en CPU.
+- GPU recomendadas: no disponibles; cualquier GPU con soporte PyTorch (por ejemplo, RTX 3060 o superiores) seria suficiente dado el tamano. No se documentan requisitos de A100/H100.
+- Cabe en GPU consumer: si, por el reducido numero de parametros.
+- Opciones de despliegue: inferencia directa con PyTorch (`python -m src.demo`, `python -m src.demo_real`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sec365 SNN-Forecast | 413.450 (sintético); 10.762 (real) | 8 fotogramas de eventos 2×64×64 (32 de histórico) | 7,7 px de error medio en sintético; mejora solo en +20 en vídeo real | Apache-2.0 | Hugging Face |
-| Extrapolación lineal (baseline) | 0 | Posiciones reales | 21,7 px de error medio en sintético | no aplica | Implementación trivial |
-| Modelo parado en última posición (baseline) | 0 | Posición real | 16,5 px de error medio en sintético | no aplica | Implementación trivial |
+| Sec365 SNN-Forecast | 413.450 | 8 cuadros de eventos (32 de historial) | 7,7 px medio en sintetico | cc-by-nc-4.0 (metadatos) / Apache-2.0 (model card) | Hugging Face, PyTorch desde cero |
+| Extrapolacion lineal (referencia) | 0 | no aplica | 21,7 px medio en sintetico | no disponible | implementacion ad hoc |
+| Parado en ultima posicion (referencia) | 0 | no aplica | 16,5 px medio en sintetico | no disponible | implementacion ad hoc |
+| SeqForecastSNN (modelo secundario del mismo repo) | 10.762 | 16 centroides | solo supera a lineal en +20 (44,3 px) | cc-by-nc-4.0 / Apache-2.0 | incluido en el repo |
 
-No se dispone de información sobre otros modelos SNN comparables de predicción de trayectorias con eventos DVS en la documentación proporcionada; la comparativa se limita a las líneas base incluidas por el autor.
+No se identifican modelos comparables de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El resultado principal es sintético: un único objeto, fondo limpio, física simple y rejilla de 64×64; no se ha validado en escenarios reales complejos.
-- En vídeo real, la SNN solo supera a la extrapolación lineal en el horizonte +20 fotogramas y empeora en +4, +8, +12 y +16.
-- El entrenamiento en vídeo real usa pocas trayectorias (aproximadamente 340) y el test emplea un vídeo que también formó parte del entrenamiento, por lo que las métricas reales están sesgadas al alza.
-- La cámara DVS es simulada a partir de vídeo convencional; no se emplean eventos de hardware neuromórfico real.
-- Los vídeos de tráfico originales no se redistribuyen; el usuario debe aportar vídeos de cámara fija con derechos de uso.
-- No se reportan análisis de sesgos, riesgo de alucinación ni evaluaciones de robustez fuera de la distribución sintética.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo no está validado para producción en robótica, automoción ni seguridad crítica.
-- El modelo no es lingüístico: las etiquetas de idioma (pt, en) de la model card no implican capacidades de generación de texto.
-- No se proporcionan datos sobre cuantización, por lo que el despliegue en hardware embebido requeriría trabajo adicional de conversión.
+- El resultado fuerte es sintetico: un solo objeto, fondo limpio, fisica simple y rejilla 64x64.
+- En video real, la SNN solo supera a la extrapolacion lineal en el horizonte +20 cuadros; en horizontes cortos empeora el error.
+- El entrenamiento en video real usa unas 340 trayectorias y el test emplea un video que tambien estuvo en entrenamiento, lo que invalida la generalizacion reportada.
+- La camara DVS es simulada a partir de video convencional; no se valida con hardware DVS fisico.
+- El script de entrenamiento evalua con las semillas 0-399, que tambien estan en el conjunto de entrenamiento; los numeros publicados usan semillas nuevas (100000+) y son ligeramente distintos (7,65 frente a 7,67 px).
+- Discrepancia de licencia: los metadatos de Hugging Face indican cc-by-nc-4.0 (no comercial), mientras que el resumen en ingles de la model card menciona Apache-2.0. Para uso comercial debe verificarse antes de adoptar el modelo; cc-by-nc-4.0 restringe el uso comercial.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero el modelo puede producir predicciones fisicamente implausibles fuera de la distribucion de entrenamiento.
+- No hay soporte documentado para cuantizacion ni para despliegue en formatos diferentes a PyTorch.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Sec365/sec365-snn-forecast
-- Repositorio de código: incluido en el propio repositorio de Hugging Face (carpetas `src/`, `checkpoints/`, `eval_real.py`)
-- Demo: `demo/forecast.gif` dentro del repositorio
-- Paper: no disponible
-- Blog: no disponible
-- Otros enlaces: no disponibles en la información proporcionada
+- DOI: https://doi.org/10.57967/hf/12696
+- ORCID del autor principal: https://orcid.org/0000-0002-4542-3926
+- Repositorio de codigo: https://huggingface.co/Sec365/Sec365-snn-forecast (incluye `src/`, `checkpoints/`, `eval_real.py`)

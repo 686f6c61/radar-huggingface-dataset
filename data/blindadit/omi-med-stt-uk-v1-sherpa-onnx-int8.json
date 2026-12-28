@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "blindadit/omi-med-stt-uk-v1-sherpa-onnx-int8",
+  "slug": "blindadit-omi-med-stt-uk-v1-sherpa-onnx-int8",
+  "author": "blindadit",
+  "url": "https://huggingface.co/blindadit/omi-med-stt-uk-v1-sherpa-onnx-int8",
+  "created_at": "2026-12-28T10:41:43.000Z",
+  "updated_at": "2026-12-28T10:43:09.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "sherpa-onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sherpa-onnx",
+    "onnx",
+    "automatic-speech-recognition",
+    "medical-asr",
+    "parakeet",
+    "en",
+    "base_model:omi-health/omi-med-stt-v1",
+    "base_model:quantized:omi-health/omi-med-stt-v1",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 667875768,
+  "storage_human": "668 MB",
+  "context_length": null,
+  "base_model": "omi-health/omi-med-stt-v1",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,105 +2,103 @@
 
 ## Resumen
 
-MiniCPM5-2B-Loom es una conversión cuantizada y empaquetada del modelo openbmb/MiniCPM5-2B y de su modelo borrador openbmb/MiniCPM5-2B-DSpark, distribuida en el formato propietario `.loom` para el motor de inferencia Loom (v0.0.1-alpha). El autor del repositorio es thenukegun10x, que no tiene afiliación con OpenBMB. El objetivo es ofrecer un contenedor listo para ejecutar en GPUs AMD RDNA 4 (`gfx1201`) bajo Windows x64, con pesos en INT8 y decodificación especulativa mediante DSpark.
+MiniCPM5-2B-Loom es una conversión no oficial, empaquetada y cuantizada a INT8, del modelo openbmb/MiniCPM5-2B y de su modelo borrador (draft) openbmb/MiniCPM5-2B-DSpark, preparada por el usuario thenukegun10x para el motor de inferencia Loom (versión 0.0.2-alpha). El objetivo no es mejorar el modelo original, sino ofrecer artefactos listos para usar en formato `.loom` sobre AMD RDNA 4 (`gfx1201`, Windows x64), con cuantización simétrica por canal INT8 y con el tokenizador y la plantilla de chat embebidos.
 
-El modelo base es un decodificador denso de estilo Llama con 42 capas, RMSNorm, RoPE, GQA y SwiGLU, cuantizado a INT8 simétrico por canal con rotación RWHT-128 en atención, MLP denso y `lm_head`, manteniendo embeddings y normas en BF16. El modelo borrador DSpark es un `Qwen3DSparkModel` de 5 capas que comparte embeddings y `lm_head` con el modelo objetivo, lo que permite acelerar la decodificación especulativa.
+Se trata de un decodificador denso de 2B parámetros de estilo Llama (42 capas, RMSNorm, RoPE, GQA, SwiGLU) acompañado de un modelo borrador específico para decodificación especulativa (DSpark), que acelera la generación autoregresiva. La relevancia radica en que permite ejecutar esta pila en GPUs de consumo AMD con aceleración especulativa fuera de ecosistemas CUDA.
 
-Es relevante porque documenta un caso concreto de despliegue de un modelo pequeño (2B) en hardware AMD RDNA 4 con métricas medidas de prefill y decodificación, incluyendo la ganancia de la decodificación especulativa (de ~200 tok/s en autoregresivo a ~530 tok/s con DSpark en una RX 9070 XT).
+Es un repositorio de tipo alpha, con 0 descargas y 0 likes en el momento de la consulta, creado el 25 de diciembre de 2026, por lo que debe evaluarse como experimental. El modelo base se presenta como llama-style en las etiquetas, pero la arquitectura detallada del MiniCPM5 original y sus datos de entrenamiento no se documentan en esta ficha.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador denso estilo Llama (42 capas, RMSNorm, RoPE, GQA, SwiGLU); modelo borrador DSpark de 5 capas (`Qwen3DSparkModel`, `block=7`, `taps=[1,10,20,30,39]`, `markov_rank=256`) |
-| Parametros totales | 2B (según nombre del modelo base; no se detalla desglose) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (los ejemplos usan `--max-seq 4096`) |
-| Tipos de cuantizacion | INT8 simétrico por canal (`int8_sym_pc_fp16`) con rotación RWHT-128 en atención, MLP denso y `lm_head`; embeddings y normas en BF16; borrador DSpark en INT8 simétrico por canal sin rotación |
-| Idiomas soportados | en, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.loom` (contenedor propietario de Loom); base 2,60 GiB (676 tensores), borrador 341,15 MiB (108 tensores) |
+| Arquitectura | Decodificador denso estilo Llama (42 capas, RMSNorm, RoPE, GQA, SwiGLU) + modelo borrador DSpark de 5 capas (`Qwen3DSparkModel`, block=7, taps=[1,10,20,30,39], markov_rank=256) |
+| Parametros totales | 2B (según MiniCPM5-2B); parámetros exactos no disponibles |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 4096 tokens (valor usado en los ejemplos de `--max-seq`); contexto máximo soportado no disponible |
+| Tipos de cuantizacion | INT8 simétrico por canal (`int8_sym_pc_fp16`) con rotación RWHT-128 en atención, MLP denso y `lm_head`; embeddings y normas en BF16; borrador INT8 sin rotación |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.loom` (`minicpm5-2b-i8.loom`, 2,60 GiB; `minicpm5-2b-dspark-i8.loom`, 341,15 MiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only denso de estilo Llama con 42 capas, normalización RMSNorm, embeddings rotatorios (RoPE), atención con query grouping (GQA) y activación SwiGLU. La conversión `.loom` aplica cuantización INT8 simétrica por canal con rotación RWHT-128 sobre las proyecciones de atención, el MLP denso y la cabeza de salida `lm_head`, mientras que los embeddings y las normas permanecen en BF16. El tokenizador y la plantilla de chat van embebidos en el contenedor (`TTOK`).
+El modelo principal (`minicpm5-2b-i8.loom`) contiene 676 tensores y corresponde a un decodificador denso de tipo Llama con 42 capas, Normalización RMSNorm, codificación posicional rotatoria (RoPE), atención con consultas agrupadas (GQA) y bloques MLP SwiGLU. La cuantización es INT8 simétrico por canal con rotación Hadamard (RWHT-128) aplicada en atención, MLP y `lm_head`, dejando embeddings y normas en BF16. Incluye tokenizador y plantilla de chat embebidos (formato `TTOK`).
 
-El modelo borrador DSpark (`minicpm5-2b-dspark-i8.loom`) es un `Qwen3DSparkModel` de 5 capas con `block=7`, taps en las capas `[1,10,20,30,39]` y `markov_rank=256`, cuantizado en INT8 simétrico por canal sin rotación. Comparte los embeddings y el `lm_head` del modelo objetivo y está vinculado por UUID al contenedor base, de modo que no puede emparejarse con otra compilación `.loom`. La decodificación especulativa con DSpark es la innovación técnica destacada de este paquete.
+El componente sindicado (`minicpm5-2b-dspark-i8.loom`, 108 tensores) es un modelo borrador `Qwen3DSparkModel` de 5 capas con ventanas `block=7`, `taps=[1,10,20,30,39]` y `markov_rank=256`, cuantizado a INT8 simétrico por canal sin rotación. Comparte los embeddings y el `lm_head` con el modelo objetivo. Su función es implementar decodificación especulativa: el borrador propone varios tokens y el modelo objetivo los verifica a continuación, reduciendo el coste por token generado.
 
-No se proporcionan en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+No se dispone de información sobre el dataset de entrenamiento del modelo base (número de tokens, composición, métodos de ajuste por RLHF o DPO) ni sobre innovaciones técnicas del MiniCPM5 original, más allá de los detalles de cuantización y del mecanismo especulativo descritos en este repositorio.
 
 ## Capacidades
 
 - Generación de texto en inglés y chino.
-- Decodificación especulativa mediante el modelo borrador DSpark, con tasas de aceptación medidas del 61,3 % al 72,2 % en las cargas de prueba.
-- Generación de código: el ejemplo de la model card muestra la generación de una función Python para comprobar si un número es primo.
-- Servicio HTTP compatible con `/v1/responses` de la API OpenAI mediante `loom_serve.exe`.
-- Ejecución en GPU AMD RDNA 4 (`gfx1201`) bajo Windows x64.
-- Modo autoregresivo simple (sin borrador) o con decodificación especulativa (con `--draft`).
-- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
+- Generación de código y resolución de problemas básicos mediante prompting directo (los ejemplos del autor incluyen generación de una función Python de primalidad).
+- Decodificación especulativa con el modelo borrador DSpark, con tasas de aceptación medidas entre el 61,3 % y el 72,2 % en los workloads probados.
+- Servicio HTTP con API compatible con `/v1/responses` de OpenAI mediante `loom_serve.exe`.
+- Inferencia con KV cache en BF16 a 4096 tokens de secuencia máxima configurada.
+- No se documentan capacidades de tool calling, agentes, visión, audio, modo de razonamiento extenso (etiquetas think) ni otros modos especiales.
 
 ## Casos de uso
 
-- Generación de código en local sobre GPU AMD RDNA 4: el paquete permite ejecutar un modelo de 2B en INT8 con `loom_run.exe` para tareas de generación de funciones y scripts, como el ejemplo de primalidad incluido en la model card.
-- Servicio HTTP de inferencia para aplicaciones internas: `loom_serve.exe` expone un endpoint compatible con `/v1/responses`, adecuado para integrar el modelo en prototipos o herramientas que ya hablan el formato OpenAI.
-- Aceleración de la decodificación en producción con decodificación especulativa: el borrador DSpark eleva el throughput de ~200 tok/s a ~515-532 tok/s en una RX 9070 XT, lo que resulta útil cuando la latencia por token es crítica.
-- Evaluación de motores de inferencia alternativos: el contenedor `.loom` sirve para comparar el rendimiento del motor Loom frente a otras rutas (llama.cpp, vLLM) en el mismo modelo base.
-- Despliegue en estaciones de trabajo con GPUs Radeon AI PRO R9700 (32 GB, `gfx1201`): el paquete es binariamente compatible, aunque el autor indica que no está probado en ese hardware.
-- Procesamiento de texto bilingüe inglés-chino en entornos con requisitos de licencia permisiva: al ser Apache-2.0, puede integrarse en productos comerciales sin restricciones de licencia del modelo base.
-- Pruebas de concepto de cuantización INT8 con rotación RWHT-128: el contenedor permite validar el impacto de esta técnica de cuantización en un modelo de 2B.
+- Generación de código en local sobre GPUs de consumo AMD: el modelo puede ejecutarse con `loom_run.exe` en Windows x64 sobre RDNA 4, generando fragmentos de código cortos con baja latencia gracias a la cuantización INT8 y a la decodificación especulativa DSpark (más de 500 tokens/s en los workloads probados).
+- Asistente de texto en chino e inglés para aplicaciones pequeñas: el modelo base de 2B maneja conversaciones de varios turnos dentro de la ventana configurada de 4096 tokens, útil en herramientas internas sin acceso a servicios en la nube.
+- Servirtorio de modelos autogestionado compatible con la API de OpenAI: `loom_serve.exe` expone `/v1/responses`, permitiendo sustituir endpoints de OpenAI en aplicaciones existentes sin reescribir el cliente.
+- Pruebas de decodificación especulativa en investigación: el repositorio incluye el borrador DSpark y los comandos exactos para reproducir los benchmarks de aceptación (61,3 % a 72,2 %) con `--draft`, lo que resulta útil para quienes estudian técnicas de aceleración de inferencia.
+- Prototipado en hardware AMD RDNA 4: sirve como ejemplo funcional de cuantización con rotación Hadamard (RWHT-128) y empaquetado `.loom`, útil para desarrolladores que transpilan modelos entre runtimes.
+- Evaluación de inferencia a baja temperatura (temperature=0) en tareas de código: el ejemplo del autor usa temperature=0 para obtener salidas deterministas en tareas de programación puntuales.
+- Despliegue en equipos de sobremesa con una RX 9070 XT: el tamaño total de pesos (unos 2,94 GiB para modelo y borrador combinados) deja margen de VRAM para la KV cache en tarjetas de gama alta doméstica.
 
 ## Benchmarks y rendimiento
 
-Los datos medidos por el autor en una RX 9070 XT (`gfx1201`) con KV en BF16 son los siguientes:
+Los únicos datos medidos disponibles corresponden a rendimiento en hardware AMD RX 9070 XT (`gfx1201`, Windows x64, KV en BF16), versión 0.0.1-alpha del motor:
 
 | Carga de trabajo | Resultado |
 |---|---|
-| Prefill `M=1024` (chunk) | 31,4 ms (~32.660 tok/s) |
-| Decodificación AR, `2+2` (31 tok, en frío) | 190,7 tok/s (5,24 ms/tok) |
-| Decodificación AR, `prime_py` (199 tok) | 202,4 tok/s (4,94 ms/tok) |
-| DSpark, `2+2` (31 tok, 72,2 % de aceptación; borrador 1,39 ms / verificación 6,31 ms) | 532,2 tok/s (1,88 ms/tok, 3,71 tok/ronda) |
-| DSpark, `prime_py` (199 tok, 61,3 % de aceptación; borrador 1,36 ms / verificación 6,14 ms) | 514,9 tok/s (1,94 ms/tok, 3,17 tok/ronda) |
+| Prefill M=1024 (chunk) | 31,4 ms (~32.660 tok/s) |
+| Decode autoregresivo, caso `2+2` (31 tok, en frío) | 190,7 tok/s (5,24 ms/tok) |
+| Decode autoregresivo, caso `prime_py` (199 tok) | 202,4 tok/s (4,94 ms/tok) |
+| DSpark, `2+2` (31 tok, 72,2 % aceptación, draft 1,39 ms / verify 6,31 ms) | 532,2 tok/s (1,88 ms/tok, 3,71 tok/ronda) |
+| DSpark, `prime_py` (199 tok, 61,3 % aceptación, draft 1,36 ms / verify 6,14 ms) | 514,9 tok/s (1,94 ms/tok, 3,17 tok/ronda) |
 
 No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el contenedor base ocupa 2,60 GiB y el borrador 341,15 MiB en disco; el consumo en VRAM no se detalla, pero con pesos INT8 y KV en BF16 a `--max-seq 4096` debería situarse en el entorno de los 3-4 GB, aunque este dato no está confirmado en la información disponible.
-- GPU probada: AMD RX 9070 XT (`gfx1201`, RDNA 4) bajo Windows x64.
-- GPU compatible pero no probada: AMD Radeon AI PRO R9700 (`gfx1201`, 32 GB).
-- No se documenta soporte para GPUs NVIDIA ni para otras arquitecturas AMD distintas de `gfx1201`.
-- Opciones de despliegue: motor Loom `v0.0.1-alpha` para Windows x64 (`loom_run.exe` para CLI y `loom_serve.exe` para servidor HTTP compatible con `/v1/responses`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato `.loom`.
-- Latencia y throughput medidos: prefill de 31,4 ms para `M=1024`; decodificación AR de ~190-202 tok/s; decodificación con DSpark de ~515-532 tok/s en la RX 9070 XT.
+- VRAM estimada para inferencia: pesos cuantizados INT8 ~2,60 GiB (modelo principal) + ~341 MiB (borrador), más KV cache BF16 para 4096 tokens; la memoria total dependerá del tamaño de la KV cache y no se especifica exactamente.
+- GPUs recomendadas: RX 9070 XT (16 GB, `gfx1201`) probada; Radeon AI PRO R9700 (32 GB, `gfx1201`) compatible binariamente pero sin probar.
+- Compatibilidad con GPUs de consumo: sí, probado en una GPU de gama alta para consumidor (RX 9070 XT). No se documenta soporte en otras GPUs AMD ni en NVIDIA/CUDA.
+- Opciones de despliegue: motor Loom (`loom_run.exe` para CLI y `loom_serve.exe` para servicio HTTP, con endpoint `/v1/responses`). No se documentan adaptadores para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: disponibles en la tabla de benchmarks con las cifras indicadas arriba.
+- Requisitos de sistema: Windows x64 (binarios `loom-0.0.2-alpha-windows-x64-gfx1201.zip`), librería `loom`; el repositorio indica 3,2 GB de tamaño total.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| MiniCPM5-2B-Loom (este) | 2B | no disponible | Apache-2.0 | `.loom` (INT8) | Conversión no oficial para Loom en AMD RDNA 4; incluye borrador DSpark |
-| openbmb/MiniCPM5-2B | 2B | no disponible | Apache-2.0 | no disponible | Modelo base original de OpenBMB; sin cuantización ni empaquetado Loom |
-| openbmb/MiniCPM5-2B-DSpark | no disponible | no disponible | Apache-2.0 | no disponible | Modelo borrador original para decodificación especulativa |
-| Otros modelos de 2B (p. ej. familia Qwen2.5-1.5B/3B, Llama 3.2 1B/3B) | 1-3B | variable | variable | safetensors, GGUF | No se dispone de datos comparativos en la información proporcionada |
+| Modelo | Parámetros | Contexto | Licencia | Porcentaje / notas |
+|---|---|---|---|---|
+| MiniCPM5-2B-Loom (esta ficha) | 2B denso + borrador DSpark | 4096 configurado | Apache 2.0 | Formato `.loom`, INT8, probado en AMD RDNA 4; alpha no oficial |
+| openbmb/MiniCPM5-2B | 2B denso | No disponible | Apache 2.0 | Modelo base original; pesos sin cuantizar, sin empaquetado Loom |
+| openbmb/MiniCPM5-2B-DSpark | No disponible | No disponible | Apache 2.0 | Modelo borrador original para decodificación especulativa |
+| Otras alternativas de la misma categoría | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
 
-No se dispone de comparativas de rendimiento con modelos equivalentes en la información proporcionada.
+No se dispone de datos de evaluación de calidad de ninguno de los modelos para comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Es una conversión no oficial: el autor no está afiliado a OpenBMB, aunque los pesos mantienen la licencia Apache-2.0.
-- Versión alpha (`0.0.1-alpha`): el propio autor advierte de que el software y el formato están en fase temprana.
-- Solo probado en Windows x64 con AMD RX 9070 XT (`gfx1201`); el soporte en otras GPUs o sistemas operativos no está verificado.
-- El borrador DSpark está vinculado por UUID al contenedor base y no puede emparejarse con otra compilación `.loom`.
-- El contenedor base se empaquetó con `--no-checksums` (sin CRC32C interno); la integridad debe verificarse con `SHA256SUMS.txt`.
-- Existe un fallo cosmético conocido en `loom_inspect`: muestra `model.quant_codec = "int4_sym_g32_fp16"` en `META` para el contenedor base debido a un error de etiqueta en `loom_pack 0.2`, aunque las 295 entradas `QMET` y los tipos `quant_attn_dtype`/`quant_dense_dtype` son `int8_sym_pc_fp16` y el runtime usa `QMET`.
-- Idiomas soportados limitados a inglés y chino; no se documenta cobertura de otros idiomas.
-- No se documentan mitigaciones de sesgo ni tasas de alucinación en la información disponible.
-- La licencia Apache-2.0 permite uso comercial, pero deben conservarse los avisos de atribución y modificación (`LICENSE` y `NOTICE`).
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- Es una conversión no oficial y no está afiliada a OpenBMB; conviene verificar la integridad de los ficheros con `SHA256SUMS.txt`, ya que `minicpm5-2b-i8.loom` se empaquetó con `--no-checksums` (sin CRC32C interno).
+- El borrador `minicpm5-2b-dspark-i8.loom` está ligado por UUID a `minicpm5-2b-i8.loom` y no puede emparejarse con otras compilaciones `.loom`.
+- Versión alpha (0.0.2-alpha): la documentación indica limitaciones conocidas en el README de Loom. Existe un fallo cosmético de etiqueta de metadatos en `0.0.1-alpha` que muestra `model.quant_codec = "int4_sym_g32_fp16"` en `loom_inspect`, aunque el runtime usa `QMET` (INT8).
+- Solo se ha probado en Windows x64 y GPU AMD `gfx1201` (RX 9070 XT); no hay pruebas documentadas en otras plataformas.
+- Idiomas limitados a inglés y chino; no se documenta cobertura de otros idiomas.
+- Riesgo de alucinación no cuantificado: no hay evaluaciones de calidad, sesgos ni tasas de error publicadas.
+- El contexto máximo real del MiniCPM5-2B no está documentado; los ejemplos usan 4096 tokens.
+- La licencia Apache 2.0 permite uso comercial, con las obligaciones habituales de atribución y conservación de avisos; el repositorio incluye `LICENSE` y `NOTICE`.
+- No se documentan capacidades de tool calling, visión ni agentes, por lo que no debería asumirse su disponibilidad sin verificación.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/thenukegun10x/MiniCPM5-2B-Loom
+- Hugging Face: https://huggingface.co/thenukegun10x/MiniCPM5-2B-Loom
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
 - Modelo borrador: https://huggingface.co/openbmb/MiniCPM5-2B-DSpark
-- Motor Loom (repositorio): https://github.com/Thenukegun10x/Loom
+- Repositorio del motor Loom: https://github.com/Thenukegun10x/Loom
+- Publicación Loom v0.0.2-alpha: https://github.com/Thenukegun10x/Loom/releases/tag/v0.0.2-alpha
 - Limitaciones conocidas de Loom: https://github.com/Thenukegun10x/Loom#known-limitations
-- Release de Loom `v0.0.1-alpha`: https://github.com/Thenukegun10x/Loom/releases/tag/v0.0.1-alpha

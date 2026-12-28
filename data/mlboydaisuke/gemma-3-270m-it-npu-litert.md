@@ -2,106 +2,102 @@
 
 ## Resumen
 
-`mlboydaisuke/gemma-3-270m-it-NPU-LiteRT` es una conversión del modelo `google/gemma-3-270m-it` al formato `.litertlm` de LiteRT-LM, optimizada para ejecutarse en las NPU Hexagon (HTP) de Qualcomm presentes en dispositivos Android con SoC Snapdragon. No se trata de un modelo nuevo entrenado desde cero, sino de una redistribución cuantizada del Gemma 3 de 270 millones de parámetros, pensada para inferencia local en el propio dispositivo.
+`gemma-3-270m-it-NPU-LiteRT` es una conversión comunitaria del modelo `google/gemma-3-270m-it` de Google a LiteRT-LM orientada a acelerar la inferencia en las NPU Hexagon de Qualcomm. El autor, `mlboydaisuke`, emplea el exportador experimental `npu_export` de litert-torch para generar un paquete `.litertlm` con cuantización de rango estático (SRQ) que el dispositivo compila en tiempo de carga (JIT) para su propia NPU HTP.
 
-El problema que resuelve es concreto: permitir que un móvil Android ejecute un modelo de lenguaje generativo sin depender de la nube, aprovechando el acelerador neuronal en lugar de la CPU o la GPU integrada. El archivo no contiene contexto QNN precompilado; el dispositivo compila el modelo para su propia NPU en tiempo de carga (JIT), de modo que un único fichero sirve para cualquier SoC compatible.
+El interés de esta ficha radica en que se trata de un artefacto de despliegue en producción móvil, no de un modelo de nueva generación: mantiene el modelo base de 270 millones de parámetros, pero lo empaqueta para que el transformer se ejecute íntegramente sobre la NPU Hexagon de un Snapdragon, con resultados medidos en un Galaxy S26 (SM8850). Los datos disponibles indican 191,4 tokens/s de decodificación en la versión recomendada, aunque con un coste notable: cada carga del modelo exige entre 17,5 y 18,0 segundos de compilación en el dispositivo.
 
-Es relevante porque demuestra la viabilidad de la inferencia en NPU de modelos pequeños con velocidades de decodificación cercanas a los 191 tokens por segundo en un Snapdragon SM8850 (Galaxy S26), aunque con un coste de compilación en el arranque de entre 17,5 y 18,4 segundos por creación de motor. La arquitectura subyacente es la del Gemma 3 original (transformer decoder-only de 270M parámetros), y la ventana de caché KV del artefacto está fijada en 896 tokens por diseño.
+La ficha es relevante ahora porque muestra el estado de la ruta NPU en Android para LLM pequeños, sus trampas de configuración (fallback silencioso a CPU) y las limitaciones cuantitativas del proceso, como la ventana de caché KV de 896 tokens impuesta por anomalías del compilador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Gemma 3), convertido a LiteRT-LM con grafos separados (transformer, embedder, RoPE/mask/cache-update, tokenizer) |
-| Parametros totales | 270 millones (modelo base `google/gemma-3-270m-it`) |
+| Arquitectura | Transformer (modelo base Gemma 3 270m-it); ejecución del transformer en NPU Hexagon (HTP) y grafos auxiliares de RoPE, máscara, actualización de caché y embedder en CPU |
+| Parametros totales | 270 M (según el modelo base `google/gemma-3-270m-it`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 896 tokens de caché KV por diseño en el artefacto; rango de posición RoPE ampliado a 1.023,97 (32.767/32) |
-| Tipos de cuantizacion | Static-range quantization (SRQ) con escalas int16 en los grafos RoPE; cuantización del modelo base etiquetada como `quantized` |
+| Longitud de contexto | 896 tokens de caché KV por diseño (no 1024) |
+| Tipos de cuantizacion | SRQ (static-range-quantized); posición RoPE cuantizada a int16 con escala 1/32 |
 | Idiomas soportados | No disponible |
-| Licencia | Gemma (términos de licencia de Google) |
-| Formato de pesos | `.litertlm` (LiteRT-LM); fichero de 456.853.286 bytes; repositorio de 0,9 GB |
+| Licencia | Gemma (licencia del modelo base) |
+| Formato de pesos | `.litertlm` (LiteRT-LM), sin contexto QNN precompilado; compilación JIT en el dispositivo |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es `google/gemma-3-270m-it`, un transformer decoder-only de 270 millones de parámetros ajustado con instrucciones. Esta conversión no reentrena ni modifica los pesos del transformer: el autor indica que el transformer, el embedder, el tokenizer y los metadatos con la plantilla de chat son idénticos entre las dos variantes publicadas del fichero. La innovación técnica está en el pipeline de exportación: `litert-torch` con su función experimental `npu_export` genera un paquete static-range-quantized (SRQ) que el dispositivo compila para su Hexagon HTP en tiempo de carga mediante JIT.
+El modelo base `google/gemma-3-270m-it` es un transformer pequeño y de propósito general, propiedad de Google; el repositorio no añade entrenamiento ni ajuste fino, sino que documenta una conversión y cuantización. El paquete resultante contiene el transformer, el embedder, el tokenizador y los metadatos con la plantilla de chat. La versión recomendada (`gemma-3-270m-it_npu-srq_c896_rope1024.litertlm`) modifica solo 11 escalas int16 en los dos grafos de RoPE respecto a la anterior (`gemma-3-270m-it_npu-srq_c896.litertlm`), lo que amplía el rango de posición hasta 1.023,97 (32.767 / 32) y evita que las posiciones más allá de la 383 (prefill) o la 359 (decode) heredasen la rotación de la última posición.
 
-La partición de grafos es explícita: el transformer se ejecuta íntegramente en la NPU (888/888 operaciones de prefill y 869/869 de decode particionadas a HTP), mientras que los grafos auxiliares (RoPE, máscara, actualización de caché y embedder) se ejecutan en CPU porque el plugin del compilador no acepta el modelo auxiliar. La caché KV se limita a 896 tokens porque, en el SM8850, la concatenación de la máscara de prefill al cruzar 1 MiB provoca que el HTP aplique la máscara a filas incorrectas y la calidad se derrumba (incidencia reportada en litert-torch #1184). Los grafos RoPE cuantizan la posición del token a int16; la variante recomendada eleva el rango a 1.023,97 con escala exacta de 1/32 para representar con exactitud todas las posiciones hasta la 895, con ángulos redondeados a pasos de 1/32 radianes.
+El particionado de operaciones medido en SM8850 es 888/888 en prefill y 869/869 en decode hacia HTP, es decir, el transformer se ejecuta íntegramente en la NPU; los grafos auxiliares quedan en CPU porque el plugin de compilador no los admite. La conversión se hizo con `npu_export` de litert-torch y se verificó con LiteRT-LM 0.19.1. No se dispone de datos de composición del dataset, número de tokens de entrenamiento ni fases de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional con plantilla de chat incluida en los metadatos del bundle.
-- Razonamiento básico y respuesta a preguntas factuales (verificado con preguntas como la capital de Francia).
-- Resolución de problemas aritméticos de varios pasos: el autor reporta evaluaciones con 40 preguntas de GSM8K y prompts de 388 a 475 tokens.
-- Inferencia totalmente local en dispositivo, sin conexión de red.
-- Ejecución acelerada por NPU Hexagon con decodificación greedy.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo thinking en la información disponible.
-- El soporte multilingüe depende del modelo base Gemma 3, pero no se detalla en esta ficha.
+- Generación de texto en inglés y otras lenguas según el modelo base, con plantilla de chat incluida en los metadatos del paquete.
+- Conversación multirronda dentro de una ventana efectiva de 896 tokens de caché KV.
+- Respuesta a preguntas factuales breves (comprobado con "What is the capital of France?" en el dispositivo objetivo).
+- Razonamiento aritmético básico: se documenta una comprobación con 40 preguntas de GSM8K de 388–475 tokens de prompt, donde la versión recomendada sigue más lejos que la fp32 en 24 casos y menos en 4 (12 iguales, p = 0,00018).
+- Soporte de tool calling, agentes, visión, audio y modo de razonamiento extendido con etiquetas think: no disponible en la información proporcionada.
+- Capacidades multilingües específicas: no disponibles.
 
 ## Casos de uso
 
-- Asistentes conversacionales offline en Android: el modelo puede mantener diálogos multi-turno dentro de la ventana de 896 tokens, suficiente para interacciones breves de asistente personal sin enviar datos a servidores externos.
-- Clasificación y extracción de información en el dispositivo: procesar notas, mensajes o formularios localmente para etiquetar contenido sensible sin salir del teléfono, aprovechando la decodificación a 191,4 tokens/s en NPU.
-- Respuesta a preguntas sobre documentos cortos: con prompts de hasta 475 tokens (como los usados en la evaluación GSM8K), encaja en escenarios de consulta sobre fragmentos de texto acotados.
-- Razonamiento aritmético ligero: resolución de problemas de matemáticas de primaria o secundaria en aplicaciones educativas, con la salvedad de que un modelo de 270M tiene capacidad limitada.
-- Generación de texto en aplicaciones de accesibilidad: autocompletado, reformulación o resumen de frases cortas en tiempo real gracias a la baja latencia de decodificación en NPU.
-- Prototipado e investigación en inferencia on-device: banco de pruebas para medir el rendimiento de LiteRT-LM y NPU Hexagon en modelos pequeños, con métricas reproducibles de prefill y decode.
-- Filtrado y moderación local de contenido: clasificación rápida de textos generados por el usuario antes de enviarlos a un servicio remoto, reduciendo coste y latencia.
+- Asistente de texto embebido en una app Android: el paquete permite generar respuestas cortas y coherentes con la NPU del terminal, sin depender de red, siempre que la conversación no supere los 896 tokens de caché.
+- Clasificación y enrutado de entrada en el propio dispositivo: consultas cortas de usuario, etiquetado de intención o resumen de una o dos frases aprovechando el bajo tamaño de 270 M parámetros y la decodificación a 191,4 tokens/s en SM8850.
+- Completado de plantillas y mensajes predefinidos en aplicaciones de productividad: generación de borradores o respuestas sugeridas de longitud moderada donde la latencia por token pesa más que la profundidad de razonamiento.
+- Segunda pasada de verificación en pipelines locales: dado que el modelo fp32 de referencia y el cuantizado se compararon con test de signos sobre GSM8K, el paquete puede usarse para comprobar consistencia de respuestas en un flujo offline en dispositivo.
+- Prototipado de despliegues NPU en Android: sirve como referencia reproducible para validar el plugin de compilador, el dispatch de librerías y la bandera `--litert_compiler_lib_dir` antes de portar modelos mayores.
+- Investigación sobre cuantización de rango estático en HTP: los cambios documentados entre las dos versiones del archivo (escalas de RoPE, sha256, resultados de GSM8K) permiten estudiar el efecto de la cuantización de posiciones sobre la calidad.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Decodificacion en NPU | 191,4 tokens/s | Galaxy S26 (Snapdragon SM8850), LiteRT-LM 0.19.1, fichero `rope1024` |
-| Decodificacion en NPU (fichero anterior) | 191,3 tokens/s | Mismas condiciones |
-| Decodificacion sin compilacion NPU | 2,50 tokens/s | LiteRT-LM 0.20.1, sin `--litert_compiler_lib_dir`, prefill 256 y 128 tokens decodificados |
-| Decodificacion con compilacion NPU | 44,26 tokens/s | LiteRT-LM 0.20.1, con `--litert_compiler_lib_dir`, mismas condiciones |
-| Decodificacion en app Android sin flags | 2,37 tokens/s | `benchmark()` en la misma telefonía, sin los cuatro flags |
-| Tiempo de compilacion en carga | 17,5–18,4 s por creacion de motor | SM8850, CLI LiteRT-LM 0.19.1, tiempo de reloj |
-| GSM8K, 40 preguntas | 24 mejores, 4 peores, 12 iguales | Fichero `rope1024` frente a modelo fp32; test de signos p = 0,00018 |
-| Respuestas vacias | 0 con `rope1024` frente a 5 con el fichero anterior | Mismas 40 preguntas |
-| Verificacion de 45 prompts | 27/45 en ambas variantes | Misma prueba |
+No se han publicado resultados de benchmarks en la información disponible en formato de tabla comparativa. Los únicos datos cuantitativos son los siguientes:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K completo) en la información disponible.
+| Medición | Valor | Entorno |
+|---|---|---|
+| Decodificación (versión recomendada) | 191,4 tokens/s | Galaxy S26 (SM8850), LiteRT-LM 0.19.1, NPU, 2026-11-07 |
+| Decodificación (versión anterior) | 191,3 tokens/s | Mismo entorno |
+| Decodificación con flag de compilador ausente | 2,50 tokens/s (CLI) / 2,37 tokens/s (app) | LiteRT-LM 0.20.1, 256 tokens de prefill y 128 decodificados |
+| Decodificación con `--litert_compiler_lib_dir` | 44,26 tokens/s | LiteRT-LM 0.20.1, CLI, misma carga |
+| Compilación en dispositivo por carga | 17,5–18,0 s (wall clock) | SM8850, LiteRT-LM 0.19.1 CLI |
+| Coincidencia con fp32 en GSM8K (40 preguntas) | 24 mejor, 4 peor, 12 iguales (p = 0,00018) | Versión recomendada frente a la anterior |
+| Comprobación de 45 prompts | 27/45 en ambas versiones | Mismo entorno |
 
 ## Requisitos de hardware
 
-- SoC verificado: Snapdragon SM8850 (Hexagon v81), con QAIRT 2.47 y LiteRT-LM 0.19.1 con backend NPU. Otros SoC y versiones de runtime no están probados.
-- VRAM: no aplica; el modelo se ejecuta en memoria del dispositivo. El repositorio ocupa 0,9 GB y el fichero principal pesa 456.853.286 bytes.
-- GPU: no requiere GPU dedicada; el transformer corre en la NPU Hexagon y los grafos auxiliares en CPU.
-- Consumer GPU: no aplica, el destino es Android con Snapdragon.
-- Despliegue: LiteRT-LM con backend NPU; se requiere incluir diez librerías de runtime Qualcomm/LiteRT en el APK y dos opciones de entorno. En LiteRT-LM 0.20.0 y 0.20.1 hay que pasar los flags `--use_hw_ple_for_npu=true`, `--use_hw_masking_for_npu=true`, `--use_hw_cache_update_for_npu=true` y `--enable_neon_for_npu_greedy_sampling=true`, además de `--litert_compiler_lib_dir` en 0.20.1.
-- Latencia: compilación JIT de 17,5–18,4 s por arranque de proceso; la decodificación posterior alcanza 191,4 tokens/s en NPU.
-- Trampa conocida: sin el flag del compilador, la ejecución parece exitosa pero cae silenciosamente a CPU a 2,37–2,50 tokens/s.
+- El paquete está orientado a SoC con NPU Hexagon de Qualcomm; verificado en Snapdragon SM8850 (Hexagon v81) con QAIRT 2.47 y LiteRT-LM 0.19.1. Otros SoC y versiones de runtime están sin probar, salvo la ejecución de la versión recomendada con LiteRT-LM 0.20.1 en la sección de ejecución del repositorio.
+- Tamaño del repositorio: 0,9 GB; el archivo `.litertlm` ocupa 456.853.286 bytes.
+- La app debe incluir diez librerías de runtime de Qualcomm y LiteRT en el APK, y configurar dos opciones de entorno.
+- En LiteRT-LM 0.20.0 y 0.20.1, sin metadatos en el paquete, las funciones NPU escritas a mano quedan desactivadas por defecto; es necesario pasar `--use_hw_ple_for_npu=true`, `--use_hw_masking_for_npu=true`, `--use_hw_cache_update_for_npu=true` y `--enable_neon_for_npu_greedy_sampling=true`, más `--litert_compiler_lib_dir` en 0.20.1. La biblioteca Kotlin de esa versión no expone la carpeta del plugin de compilador.
+- Si no se aplica correctamente la configuración, se produce un fallback silencioso a CPU que degrada la decodificación de 44,26 a 2,50 tokens/s sin mostrar error.
+- Opciones de despliegue documentadas: `litert_lm_advanced_main` desde la CLI y la biblioteca Kotlin de LiteRT-LM. VRAM, GPU de escritorio (A100, H100, RTX 4090) y compatibilidad con vLLM, llama.cpp, Ollama o TGI no están cubiertas en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Observaciones |
 |---|---|---|---|---|---|
-| `mlboydaisuke/gemma-3-270m-it-NPU-LiteRT` | 270M | 896 tokens (caché KV) | `.litertlm`, LiteRT-LM NPU | Gemma | Hugging Face, 186 descargas |
-| `google/gemma-3-270m-it` | 270M | No disponible en esta ficha | Safetensors / transformers | Gemma | Hugging Face (modelo base) |
-| Conversiones LiteRT-LM para CPU/GPU de Gemma 3 | 270M | No disponible | `.litertlm` | Gemma | Referenciadas en la receta del autor |
+| `mlboydaisuke/gemma-3-270m-it-NPU-LiteRT` | 270 M | 896 tokens de caché KV | Gemma | `.litertlm` (SRQ, JIT en dispositivo) | 191,4 tokens/s en NPU SM8850 |
+| `google/gemma-3-270m-it` | 270 M | No disponible en la información | Gemma | Safetensors y otros formatos estándar | Modelo base de referencia en fp32/integers |
+| `gemma-3-270m-it_npu-srq_c896.litertlm` (versión anterior en el historial del repositorio) | 270 M | 896 tokens | Gemma | `.litertlm` | RoPE limitada a la posición final; 5 respuestas vacías en las 40 preguntas de GSM8K complicadas |
 
-No se dispone de datos de benchmarks comparativos con alternativas de la misma categoría en la información proporcionada.
+No se han encontrado en la información proporcionada otros modelos de la misma categoría (LLM pequeño para NPU Qualcomm) con los que comparar.
 
 ## Limitaciones y advertencias
 
-- La ventana de contexto efectiva es de 896 tokens, no de 1024, por una limitación del HTP en SM8850; prompts más largos degradan la calidad.
-- Cada arranque de proceso recompila el modelo en el dispositivo, con 17,5–18,4 s de espera; no es adecuado para escenarios que creen motores con frecuencia.
-- Solo está verificado en Snapdragon SM8850 con QAIRT 2.47 y LiteRT-LM 0.19.1; otros SoC y versiones no están probados.
-- Sin el flag `--litert_compiler_lib_dir`, la ejecución cae silenciosamente a CPU y el rendimiento se reduce unas 76 veces (2,50 frente a 191,4 tokens/s) sin error visible.
-- La librería Kotlin de LiteRT-LM 0.20.1 no permite configurar la carpeta del plugin del compilador, lo que limita el despliegue en apps Android.
-- Riesgo de alucinación inherente a un modelo de 270M parámetros; no se han publicado evaluaciones de sesgo ni de robustez.
-- Los grafos RoPE cuantizan la posición a int16 con ángulos redondeados a 1/32 radianes, lo que introduce error numérico frente al modelo fp32.
-- La licencia Gemma impone restricciones de uso comercial que deben revisarse antes de distribuir el modelo en producción.
-- No se documentan idiomas soportados ni capacidades de tool calling, agentes o multimodalidad.
-- El repositorio no incluye contexto QNN precompilado; el rendimiento depende del compilador del dispositivo y de la versión del runtime.
+- Ventana efectiva de 896 tokens: el paquete no admite ventanas de 1024 porque, en SM8850, concat de la máscara de prefill por encima de 1 MiB provoca que la HTP aplique la máscara a filas incorrectas y la calidad se derrumbe (incidencia litert-torch #1184, reportada).
+- Coste de arranque: cada creación del motor compila el modelo en el dispositivo, 17,5–18,0 s en SM8850; ocurre en cada inicio de proceso, no por prompt.
+- Riesgo de fallback silencioso a CPU: sin las banderas o sin `--litert_compiler_lib_dir`, la ejecución parece correcta pero la decodificación cae a 2,50 tokens/s. En la app de prueba con el plugin entre las librerías nativas, la compilación para NPU tampoco se produjo.
+- Cuantización de RoPE: la posición se cuantiza a int16 con escala 1/32, de modo que los ángulos se redondean a pasos de 1/32 rad. La versión recomendada corrige el rango pero mantiene el redondeo.
+- Salidas vacías: la versión anterior devolvía respuesta vacía en 5 de las 40 preguntas de GSM8K complicadas; la versión recomendada no lo hace.
+- Alucinaciones y sesgos: no se documentan en la información disponible, pero el modelo base es de 270 M parámetros, por lo que la fiabilidad factual será limitada.
+- Licencia Gemma: no se detallan en la información proporcionada las restricciones concretas de uso comercial; deben consultarse los términos de la licencia del modelo base.
+- Idiomas: no hay lista de idiomas soportados en el repositorio; las pruebas documentadas están en inglés.
+- Cobertura de hardware: solo verificado en Snapdragon SM8850 con QAIRT 2.47 y LiteRT-LM 0.19.1 (y 0.20.1 en la ejecución de la versión recomendada); otros SoC no se han probado.
+- Sin tool calling, agentes, visión ni audio documentados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mlboydaisuke/gemma-3-270m-it-NPU-LiteRT
+- Repositorio en Hugging Face: https://huggingface.co/mlboydaisuke/gemma-3-270m-it-NPU-LiteRT
 - Modelo base: https://huggingface.co/google/gemma-3-270m-it
-- Receta para Android NPU: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/android-npu.md
-- Sección de exportación de bundles NPU SRQ: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/android-npu.md#4-exporting-an-npu-srq-llm-bundle-yourself
-- Notas de la versión LiteRT-LM 0.20.0: https://github.com/google-ai-edge/LiteRT-LM/releases/tag/v0.20.0
-- Código de la librería Kotlin LiteRT-LM 0.20.1: https://github.com/google-ai-edge/LiteRT-LM/blob/v0.20.1/kotlin/java/com/google/ai/edge/litertlm/jni/litertlm.cc#L765-L798
-- Incidencia litert-torch #1184: https://github.com/google-ai-edge/litert-torch/issues/1184
+- Receta de despliegue en NPU Android: https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/android-npu.md
+- Sección de exportación de paquetes NPU SRQ (receta §4): https://github.com/john-rocky/hf-to-litertlm/blob/main/docs/android-npu.md#4-exporting-an-npu-srq-llm-bundle-yourself
+- Historial del repositorio (versión anterior del archivo): https://huggingface.co/mlboydaisuke/gemma-3-270m-it-NPU-LiteRT/tree/a6e8847d7cb678b9f7419361c12289e07a1a400a
+- Notas de versión de LiteRT-LM v0.20.0: https://github.com/google-ai-edge/LiteRT-LM/releases/tag/v0.20.0
+- Código de la biblioteca Kotlin de LiteRT-LM v0.20.1: https://github.com/google-ai-edge/LiteRT-LM/blob/v0.20.1/kotlin/java/com/google/ai/edge/litertlm/jni/litertlm.cc#L765-L798
+- Incidencia sobre la máscara de prefill en HTP: https://github.com/google-ai-edge/litert-torch/issues/1184

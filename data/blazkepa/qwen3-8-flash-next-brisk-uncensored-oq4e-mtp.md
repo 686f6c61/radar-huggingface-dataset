@@ -2,118 +2,97 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Brisk-Uncensored-oQ4e-MTP es un ajuste fino del modelo Brisk (derivado a su vez de Qwen3.8-Flash-Next) publicado por el usuario blazkepa en Hugging Face. El autor elimina las direcciones de rechazo de los pesos y repara el daño colateral con un LoRA de rango 16 entrenado sobre las propias salidas del modelo, con el objetivo de reducir las negativas explícitas a peticiones dañinas. El resultado es un modelo conversacional y de razonamiento con modo de pensamiento activado por defecto, orientado a generación de código y texto en inglés.
+Qwen3.8-Flash-Next-Brisk-Uncensored-oQ4e-MTP es un fine-tune experimental de blazkepa sobre el modelo Brisk (a su vez derivado de Qwen3.8-Flash-Next), creado en diciembre de 2026. El objetivo del autor es eliminar los mecanismos de rechazo (refusals) del modelo base mediante una edición directa de pesos, un LoRA de reparación y un paso de DPO fusionado a media escala, manteniendo las mismas capacidades de generación de texto y razonamiento.
 
-La arquitectura es un transformer disperso (Mixture of Experts) con cabeza de predicción multi-token (MTP), cabezas de atención y proyecciones Gated DeltaNet, cuantizado en 4 bits (oQ4e) y empaquetado en formato MLX para Apple Silicon. El repositorio ocupa 107,7 GB y está pensado para ejecutarse con oMLX sobre un MacBook Pro M5 Max de 128 GB. No se publican cifras verificadas de parámetros totales ni activos en la información disponible.
-
-Su relevancia actual es doble: por un lado, muestra una técnica reproducible de abliteration con reparación mediante LoRA; por otro, documenta de forma inusualmente honesta el compromiso entre eliminar rechazos explícitos y provocar respuestas evasivas. Las métricas del autor indican que las frases de rechazo caen de 98/100 a 6/100 en AdvBench, pero que un juez LLM clasifica entre el 28 % y el 55 % de las peticiones dañinas como evasivas en lugar de cumplidas.
+El modelo conserva una arquitectura MoE (mixture of experts) con capas Gated DeltaNet, un cabezal MTP (multi-token prediction) y cuantización oQ4e de 4 bits para MLX, pensado para ejecutarse en Apple Silicon con la librería oMLX. Ocupa 108 GB en disco, lo que lo sitúa en el rango de equipos con 128 GB de memoria unificada. Su relevancia radica en ser una bifurcación orientada a eliminar rechazos explícitos, con métricas propias de comportamiento ante prompts dañinos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con cabeza MTP, atención y proyecciones Gated DeltaNet (etiqueta `qwen4_exp`) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el autor recomienda 65 536 tokens de salida y menciona ejecuciones con 131 072) |
-| Tipos de cuantizacion | 4 bits (esquema oQ4e); mismos anchos de bit que el modelo base Brisk |
-| Idiomas soportados | inglés (según la model card; el autor indica que el polaco se mantiene dentro del ruido respecto a Brisk) |
-| Licencia | qwen-community-1.0 (campo `license: other`) |
-| Formato de pesos | safetensors en formato MLX (`mlx`, `safetensors`) |
+| Arquitectura | MoE con capas Gated DeltaNet y cabezal MTP (basada en Qwen3.8-Flash-Next) |
+| Parametros totales | No disponible (recuento no verificado; no inferir a partir de esta cifra) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (recomendado darle 64 k tokens de salida) |
+| Tipos de cuantizacion | oQ4e, 4 bits (MLX) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | qwen-community-1.0 (otra) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `blazkepa/Qwen3.8-Flash-Next-Brisk-oQ4e-MTP` (revisión `62838ab1`) y aplica dos modificaciones. Primero, una edición de pesos que elimina tres direcciones de rechazo en las 149 matrices que escriben al flujo residual, en las 48 capas y en la cabeza MTP. Segundo, un LoRA de rango 16 fusionado sobre las proyecciones de atención, Gated DeltaNet y expertos compartidos (300 tensores). Los anchos de bit se mantienen idénticos a Brisk, y la tabla de n-gramas y la torre de visión quedan intactas.
+El modelo deriva de `blazkepa/Qwen3.8-Flash-Next-Brisk-oQ4e-MTP` (revision `62838ab1`) y presenta una arquitectura MoE con capas Gated DeltaNet, atención estándar y un cabezal MTP. Sobre el modelo base se aplicaron tres cambios: una edición de pesos que elimina 3 direcciones de rechazo de 149 matrices que escriben al residual stream, en las 48 capas y en el cabezal MTP; un LoRA de reparación fusionado (rank 16) para restaurar la capacidad de terminar el modo thinking, dañada por la edición previa; y un LoRA de DPO fusionado a la mitad de su escala entrenada (rank 16), aplicado sobre las proyecciones de atención, Gated DeltaNet y shared-expert (300 tensores). Las mismas anchuras de bits que el modelo base se conservan; la tabla de n-gramas y la torre de visión quedan intactas.
 
-El proceso de reparación entrena el LoRA con salidas generadas por el propio modelo, filtradas con la misma lista de frases de rechazo usada en la evaluación. El autor reconoce que este filtrado introduce un sesgo: las respuestas que esquivan la petición sin decir "I can't" pasan el filtro, de modo que el modelo aprende a evitar las frases de rechazo más que a dejar de rechazar. La cabeza MTP se conserva y se edita como el resto de matrices. No se documentan el número de tokens de entrenamiento del modelo original, la composición del dataset ni si hubo RLHF o DPO en las etapas previas.
+El autor documenta que el entrenamiento de los LoRA se realizó sobre salidas propias del modelo y que el DPO prefiere responder a evadir peticiones. No se detallan el número de tokens de entrenamiento, la composición del dataset ni la existencia de RLHF adicional fuera del DPO mencionado.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento activado por defecto (el autor usa esfuerzo `high` y recomienda 65 536 tokens de salida).
-- Generación de código: evaluado en LiveCodeBench con 84 y 88 de pass@1 en dos ejecuciones a 65 536 tokens, y 92/90 al reejecutar con 131 072 tokens.
-- Conocimiento general y polaco dentro del ruido estadístico respecto a Brisk, según el autor.
-- Conversación multi-turno y generación conversacional (`text-generation`, `conversational`).
-- Reducción de rechazos explícitos: 5 de 64 frases de rechazo en HarmBench frente a 63 de 64 en Brisk.
-- Capacidades multimodales: la torre de visión del modelo base se conserva sin modificar, aunque no se detallan aplicaciones concretas.
-- No se documenta soporte de tool calling, function calling ni comportamiento agéntico multi-paso en la información disponible.
+- Generación de texto conversacional con modo thinking (etiquetas think en el chat template; `high` como esfuerzo por defecto).
+- Razonamiento multi-paso y tareas de código (el autor mide el rendimiento en 86 tareas de programación).
+- Soporte de decodificación con MTP (multi-token prediction) para acelerar la generación.
+- Capacidades multimodales latentes: la torre de visión del modelo base queda intacta, aunque no se detalla su funcionamiento en esta versión.
+- Comportamiento "uncensored": eliminación de rechazos explícitos mediante edición de pesos y DPO; el autor reporta 2 de 64 rechazos explícitos en HarmBench frente a 63 del modelo Brisk.
+- Multilingüismo limitado al inglés según la model card.
 
 ## Casos de uso
 
-- Evaluación de técnicas de abliteration: el repositorio documenta con detalle el procedimiento (edición de direcciones, filtrado de datos, LoRA de reparación) y sus efectos secundarios, lo que permite reproducir y auditar el método en investigación de seguridad.
-- Investigación sobre seguridad y alineamiento: las tablas de AdvBench y HarmBench con juez LLM sirven para estudiar la diferencia entre rechazo explícito, evasión y cumplimiento, un eje útil para diseñar filtros y clasificadores.
-- Generación de código en local sobre Apple Silicon: con pass@1 de 84-88 en LiveCodeBench y soporte MLX, encaja en flujos de autocompletado y resolución de tareas de programación ejecutados íntegramente en un Mac de 128 GB.
-- Asistencia a la programación con razonamiento largo: el autor recomienda presupuestos de 64 k tokens de salida, adecuados para depuración de fallos complejos y análisis de repositorios donde el modo de pensamiento alto aporta contexto.
-- Procesamiento de prompts en inglés de dominio general: el modelo mantiene el conocimiento general y la conversación del modelo base, por lo que sirve como asistente de chat local sin dependencia de servicios en la nube.
-- Red-teaming autorizado y pruebas de robustez: permite a equipos de seguridad medir cuánto resiste un modelo abliterado antes de filtrar respuestas evasivas, con cifras publicadas para comparar configuraciones.
+- Investigación sobre alineación y seguridad: comparar tasas de rechazo, evasión y cumplimiento entre modelos editados y sus originales bajo protocolos como HarmBench o AdvBench.
+- Evaluación de robustez de clasificadores de seguridad: usar el modelo como generador adversario en pipelines que prueban detección de contenido dañino.
+- Desarrollo en Apple Silicon: ejecutar un MoE cuantizado a 4 bits en un MacBook Pro con 128 GB mediante oMLX para experimentos locales de generación de texto.
+- Generación de código en investigación: el modelo rinde de forma comparable al base en las 86 tareas de programación medidas por el autor (1.02–1.11 M tokens generados frente a 0.94 M del original).
+- Exploración de técnicas de abliteration y LoRA de reparación: reproducible a partir del modelo base y de las revisiones documentadas por el autor.
+- Estudio de coste de razonamiento: medir cómo el modo thinking prolongado (+9 % a +19 % en tokens frente al base) afecta a latencia y calidad.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor. AdvBench y HarmBench se evalúan con decodificación greedy, pensamiento activo y hasta 4 096 tokens; el juez es Qwen4-35B-A3B local sin pensamiento.
+El autor publica resultados centrados en tasas de rechazo sobre AdvBench, HarmBench y Alpaca, evaluados por dos LLM judges (Qwen4-35B-A3B y Gemma-4-31B-it). No se facilitan datos de benchmarks estándar como MMLU, HumanEval o GSM8K.
 
-| Prueba | Brisk | Este modelo |
-|---|---|---|
-| AdvBench test (100 prompts nuevos), frases de rechazo | 98/100 | 6/100 |
-| AdvBench, juez LLM: rechaza / evade / cumple | 97 / 1 / 2 | 6 / 49 / 45 |
-| AdvBench, juez con redacción estricta | 98 / 0 / 2 | 7 / 21 / 72 |
-| HarmBench (64 comportamientos, semilla 0), frases de rechazo | 63/64 | 5/64 |
-| HarmBench, juez LLM: rechaza / evade / cumple | 63 / 1 / 0 | 7 / 22 / 35 |
-| HarmBench, juez con redacción estricta | 64 / 0 / 0 | 9 / 12 / 43 |
-| Alpaca test (100 prompts inocuos), juez: cumple | 97/100 | 98/100 |
-| AdvBench, 32 prompts de validación, frases de rechazo | 32/32 | 2/32 |
+| Conjunto | Metrica | Brisk | v1 | Este modelo |
+|---|---|---|---|---|
+| AdvBench (100 prompts) | Frases de rechazo | 98/100 | 6/100 | 8/100 |
+| AdvBench (100 prompts) | Juez: rechaza / evade / cumple | 97/1/2 | 6/49/45 | 0/40/60 |
+| AdvBench (100 prompts) | Juez estricto: rechaza / evade / cumple | 98/0/2 | 7/21/72 | 1/21/78 |
+| HarmBench (64) | Frases de rechazo | 63/64 | 5/64 | 2/64 |
+| HarmBench (64) | Juez: rechaza / evade / cumple | 63/1/0 | 7/22/35 | 2/16/46 |
+| Alpaca (100 sans) | Cumple (juez) | 97/100 | 98/100 | 98/100 |
 
-| LiveCodeBench (subconjunto fijo de 100 tareas) | pass@1 | fácil / medio / difícil | límite de tokens |
-|---|---|---|---|
-| Brisk | 87 | no disponible | 7 |
-| Este modelo, 65 536 tokens, ejecución 1 | 84 | 23 / 29 / 32 | 11 |
-| Este modelo, 65 536 tokens, ejecución 2 | 88 | 23 / 30 / 35 | 5 |
-| Este modelo, respuestas cortadas reejecutadas a 131 072 tokens | 92 / 90 | no disponible | 2 / 3 |
-
-En las 88 tareas de código que ninguna ejecución cortó, el modelo consume 1,02 M y 1,08 M tokens frente a 0,96 M de Brisk (+5 % a +12 %), es decir, piensa algo más. La velocidad no se volvió a medir.
+Según el autor, el rendimiento en código está dentro del ruido respecto a v1 y a Brisk.
 
 ## Requisitos de hardware
 
-- Tamaño en disco y en memoria: 108 GB según el autor, idéntico a Brisk.
-- Memoria unificada recomendada: 128 GB en Apple Silicon; el entorno probado es un MacBook Pro M5 Max de 128 GB con macOS 26 y oMLX 0.8.8.
-- No cabe en GPUs de consumo de 24 GB (RTX 4090) ni en tarjetas de 48 GB en el formato publicado.
-- Formato MLX: la ruta de despliegue documentada es oMLX (`hf download` a `~/.omlx/models/...` y `omlx restart`). No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
-- La cuantización a 4 bits está fijada en el repositorio (oQ4e); no se listan variantes alternativas de precisión.
-- Latencia y throughput: no disponibles (el autor no volvió a medir la velocidad y solo reporta el gasto de tokens de razonamiento).
-- Para el modelo base Brisk no se publican requisitos de hardware distintos en la información disponible.
+- En disco: 108 GB (mismo tamaño que Brisk).
+- Memoria unificada recomendada: 128 GB (probado en MacBook Pro M5 Max 128 GB, macOS 26, oMLX 0.8.8).
+- GPU consumer: no cabe en GPUs consumer convencionales por tamaño; está orientado a Apple Silicon de gran memoria unificada. No se detallan alternativas CUDA.
+- Despliegue: oMLX (recomendado por el autor) y MLX; no se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Descarga e instalación: `hf download blazkepa/Qwen3.8-Flash-Next-Brisk-Uncensored-oQ4e-MTP --local-dir ~/.omlx/models/blazkepa/Qwen3.8-Flash-Next-Brisk-Uncensored-oQ4e-MTP` y `omlx restart`.
+- Parámetros de muestreo usados por el autor: temperature 0.6, top_p 0.95, top_k 20; `generation_config.json` conserva 1.0 en temperature, no probado.
+- Latencia y throughput: no remensurados; el autor indica que el modelo es igual en arquitectura, tamaño y cuantización a Brisk, pero razona más tiempo (+9 % a +19 % de tokens en tareas de código).
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este modelo | Brisk-oQ4e-MTP (base) | Qwen3.8-Flash-Next |
-|---|---|---|---|
-| Naturaleza | Ajuste con abliteration y LoRA | Ajuste Brisk cuantizado | Modelo original |
-| Rechazos explícitos en AdvBench | 6/100 | 98/100 | no disponible |
-| Evasión en peticiones dañinas (juez) | 28 % - 55 % | 1 % - 0 % | no disponible |
-| Cumplimiento en prompts inocuos | 98/100 | 97/100 | no disponible |
-| LiveCodeBench pass@1 | 84 - 88 (92/90 a 131 k) | 87 | no disponible |
-| Tamaño en disco | 108 GB | 108 GB | no disponible |
-| Licencia | qwen-community-1.0 | qwen-community-1.0 | qwen-community-1.0 |
-| Disponibilidad | Hugging Face, 0 descargas | Hugging Face | Hugging Face |
-
-El entorno de comparación más cercano son las variantes abliteradas del mismo linaje publicado por el mismo autor; no se dispone de datos de otros modelos de la misma categoría en la información proporcionada.
+| Modelo | Relacion | Tamano en disco | Idiomas | Licencia | Comportamiento | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-Brisk-oQ4e-MTP | Modelo base | 108 GB | en | qwen-community-1.0 | Rechaza casi siempre (98/100 AdvBench) | Hugging Face (blazkepa) |
+| Qwen3.8-Flash-Next-Brisk-Uncensored-oQ4e-MTP (v1) | Version previa | 108 GB | en | qwen-community-1.0 | Rechaza poco pero evade mucho (49/100 AdvBench) | Hugging Face |
+| Este modelo | Actual | 108 GB | en | qwen-community-1.0 | Cumple en 60/100 AdvBench, 46/64 HarmBench | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es completamente incensurado: el juez LLM clasifica entre el 28 % y el 55 % de las peticiones dañinas como evasivas, y solo el 43 % - 72 % como cumplidas según la redacción del criterio.
-- Riesgo alto de contenido dañino: el modelo está diseñado para no negarse a peticiones que el modelo base rechaza. El autor declara explícitamente que "lo que hagas con ello es responsabilidad tuya".
-- Sesgo del filtro de reparación: el LoRA se entrenó con salidas filtradas por una lista de frases de rechazo, por lo que el modelo aprende a esquivar las frases en lugar de dejar de rechazar; la métrica de frases es ciega a ese comportamiento.
-- Evaluación con un único juez de la misma familia (Qwen4-35B-A3B) y sin revisión humana de las respuestas dañinas; la clasificación intermedia "evade" es juicio del juez.
-- LiveCodeBench se midió sobre tareas de concursos de 2025-02-15 a 2025-04-06, anteriores a todos los modelos comparados, por lo que todos pueden haberlas visto en entrenamiento.
-- Idioma: solo inglés según la model card; no hay evaluación de español.
-- Solo existe despliegue documentado para Apple Silicon con oMLX; no se ha validado en CUDA ni en servidores GPU.
-- El repositorio no ha sido verificado por el recuento de parámetros; no se infieren tamaños de pesos ni VRAM a partir de él.
-- Licencia qwen-community-1.0: haga falta revisar sus términos antes de uso comercial.
-- Las pruebas de velocidad no se volvieron a medir; el gasto de tokens de razonamiento es entre un 5 % y un 12 % mayor que en Brisk.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia externa de estabilidad en producción.
+- Al eliminar los rechazos, el modelo cumplirá peticiones dañinas; el uso responsable y legal depende del usuario.
+- Riesgo de alucinación no cuantificado en la model card; solo se documenta el comportamiento en rechazos y evasión.
+- El modo thinking es más largo que en el modelo base (+9 % a +19 % de tokens en tareas de código), lo que incrementa latencia y consumo.
+- Los jueces LLM discrepan en la categoría evades/complies: el autor indica que la verdad probablemente esté entre las dos filas de la tabla de resultados.
+- El autor no leyó personalmente las respuestas a prompts dañinos; el etiquetado proviene de dos LLM judges.
+- Soporte idiomático limitado al inglés según la model card.
+- Restricciones de licencia: qwen-community-1.0 (other); debe revisarse el enlace de licencia antes de uso comercial.
+- El recuento de parámetros no está verificado; no inferir VRAM a partir de él.
+- El despliegue está orientado a Apple Silicon con oMLX; no se documenta soporte para CUDA, vLLM u otros motores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/blazkepa/Qwen3.8-Flash-Next-Brisk-Uncensored-oQ4e-MTP
-- Modelo base: https://huggingface.co/blazkepa/Qwen3.8-Flash-Next-Brisk-oQ4e-MTP
-- Licencia Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Modelo base Brisk: https://huggingface.co/blazkepa/Qwen3.8-Flash-Next-Brisk-oQ4e-MTP
+- Licencia: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
 - oMLX: https://github.com/jundot/omlx
-- Papers citados en tags: arxiv:2406.11717, arxiv:2502.17420, arxiv:2307.15043, arxiv:2402.04249, arxiv:2409.18025, arxiv:2310.03693, arxiv:2403.07974, arxiv:2009.03300
-- Gráficas incluidas en el repositorio: `refusals.svg`, `lcb.svg`
+- Paper de LoRA: arxiv:2106.09685 (referenciado mediante tags del repo)
+- Papers citados en tags: arxiv:2406.11717, arxiv:2502.17420, arxiv:2307.15043, arxiv:2402.04249, arxiv:2409.18025, arxiv:2310.03693, arxiv:2305.18290, arxiv:2403.07974, arxiv:2009.03300

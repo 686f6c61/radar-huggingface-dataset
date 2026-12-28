@@ -2,101 +2,86 @@
 
 ## Resumen
 
-Kucing TTS: Seri es un modelo de síntesis de voz (text-to-speech) en malayo desarrollado por Suarify, una voz femenina descrita como suave, clara y brillante dentro de la serie Kucing TTS. El modelo resuelve la generación de audio hablado a partir de texto en malayo con un enfoque de extrema compacidad: un único archivo ONNX de 8,46 MB (8,07 MiB) que puede ejecutarse tanto en navegador (WebGPU o WASM) como en una sola hebra de CPU en Node.js y Python.
+Kucing TTS: Seri es un modelo compacto de sintesis de voz (text-to-speech) en malayo desarrollado por Suarify. Se trata de una voz femenina descrita como suave, clara y brillante dentro de la serie Kucing TTS, disenada para funcionar en entornos con recursos muy limitados: un unico archivo ONNX por voz que puede ejecutarse en un navegador (WebGPU o WASM) o en un solo hilo de CPU en Node.js y Python.
 
-La arquitectura es un decodificador compacto de tipo source-filter (fuente-filtro) para habla malaya, con un front end de G2P (grapheme-to-phoneme) basado en reglas del propio proyecto. Los pesos cuantizados suman aproximadamente 7,9 millones de parámetros en int8, con constantes en fp16 y bases DFT generadas. Genera audio float32 a 24 kHz.
+El modelo emplea un decodificador compacto de tipo source-filter para habla malaya, con un front end de texto basado en reglas (G2P) desarrollado por el propio proyecto. Su peso es de aproximadamente 7,9 millones de parametros en int8, lo que da un archivo de 8,46 MB, y genera audio a 24 kHz en formato float32. Es relevante por su extrema ligereza y su capacidad de ejecucion en navegador sin GPU dedicada, lo que facilita integrar sintesis de voz en aplicaciones web y entornos embebidos.
 
-Su relevancia actual radica en el despliegue en el borde: con menos de 9 MB de huella y aproximadamente 24x tiempo real en una hebra de CPU (ONNX Runtime) y 4,4x en navegador con WASM, es adecuado para aplicaciones web, dispositivos con recursos limitados y escenarios sin GPU. La licencia Apache 2.0 facilita su integración comercial, aunque la calidad no está verificada mediante métricas objetivas.
+La version 0.2 introduce un grafo seguro para WebGPU (sin operaciones float64 y con limites de slice int64 acotados), manteniendo los pesos sin cambios respecto a la 0.1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador compacto source-filter para habla malaya, con front end G2P basado en reglas |
-| Parametros totales | ~7,9M (7.795.388 pesos int8, contados del archivo ONNX liberado) |
+| Arquitectura | Decodificador source-filter compacto con front end G2P basado en reglas |
+| Parametros totales | Aproximadamente 7,9 M (7.795.388 pesos int8) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS; el texto largo se trocea en fragmentos) |
-| Tipos de cuantizacion | int8 en pesos, fp16 en constantes, bases DFT generadas |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | int8 (pesos), fp16 (constantes) |
 | Idiomas soportados | Malayo (ms) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (archivo `onnx/model_quantized.onnx`, 8.461.859 bytes / 8,46 MB / 8,07 MiB) |
-| Frecuencia de muestreo de salida | 24 kHz, float32 |
-| Tamano del repositorio | ~8,7 MB (incluye G2P, configuración y código de inferencia) |
+| Formato de pesos | ONNX (model_quantized.onnx, 8,46 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un decodificador compacto de tipo source-filter específico para habla en malayo. El front end de texto es un G2P basado en reglas desarrollado por el propio proyecto, que convierte el texto malayo en representaciones fonéticas antes de la síntesis. El grafo ONNX está diseñado para ser seguro en WebGPU: no contiene operaciones en float64 y los límites de slice en int64 están acotados (cambio introducido en la versión 0.2, con pesos idénticos a la 0.1).
+El modelo utiliza un decodificador source-filter compacto disenado especificamente para habla malaya. El front end de texto es un sistema G2P (grapheme-to-phoneme) basado en reglas desarrollado por el proyecto, que convierte el texto malayo en representaciones foneticas antes de la sintesis. El archivo ONNX incluye bases DFT generadas, pesos int8 y constantes en fp16, optimizado para ejecucion en ONNX Runtime.
 
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens o muestras utilizadas, la composición del dataset ni la existencia de etapas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales más allá del diseño compacto y la compatibilidad con WebGPU/WASM. El tono (pitch) está fijado para esta voz concreta, y la pronunciación de "setengah" se realiza sin /h/ final.
+No se dispone de informacion sobre el conjunto de datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se emplearon tecnicas como RLHF o DPO. La model card indica que los pesos de la version 0.2 son identicos a los de la 0.1, y que el cambio principal es la compatibilidad con WebGPU (eliminacion de operaciones float64 y acotacion de limites de slice int64). La entonacion (pitch) esta fijada para esta voz concreta, y se indica que la palabra "setengah" se pronuncia sin /h/ final.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en malayo a partir de texto, con salida de audio float32 a 24 kHz.
-- Ejecución en navegador mediante WebGPU o WASM, y en Node.js o Python sobre una sola hebra de CPU.
-- Voz femenina con tono fijado (Seri), descrita como suave, clara y brillante.
-- Front end G2P basado en reglas para el texto malayo.
-- Troceado automático de texto largo en fragmentos (puede alterar el ritmo).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni modo de pensamiento.
+- Sintesis de voz (text-to-speech) en malayo con una voz femenina concreta (Seri).
+- Generacion de audio a 24 kHz en formato float32.
+- Ejecucion en navegador mediante WebGPU o WASM.
+- Ejecucion en un solo hilo de CPU en Node.js y Python via ONNX Runtime.
+- Integracion mediante API Python (`Kucing.from_pretrained`) y paquete JavaScript (`@suarify/kucing-tts`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio de entrada.
 
 ## Casos de uso
 
-- Lectura de contenido web en malayo: integración en el navegador vía WebGPU o WASM para narrar artículos o avisos sin enviar texto a un servidor, gracias a los 8,46 MB del archivo ONNX.
-- Asistentes de voz en dispositivos con recursos limitados: despliegue en una sola hebra de CPU con Node.js o Python para aplicaciones de kiosco, domótica o terminales embebidos donde no hay GPU.
-- Accesibilidad en aplicaciones malayas: conversión de texto a voz para usuarios con discapacidad visual en apps móviles o de escritorio, con licencia Apache 2.0 que permite uso comercial.
-- Avisos y anuncios automatizados: generación de mensajes de voz pregrabados para transporte, comercio o servicios públicos en malayo, aprovechando el rendimiento de ~24x tiempo real en CPU.
-- Prototipado rápido de interfaces conversacionales: pruebas de concepto de asistentes por voz en malayo sin infraestructura de GPU, usando el paquete `kucing` en Python o `@suarify/kucing-tts` en JavaScript.
-- Educación y aprendizaje de idiomas: reproducción de frases en malayo para ejercicios de pronunciación, con la advertencia de que nombres, acrónimos y préstamos del inglés pueden pronunciarse incorrectamente.
-- Generación de audio para vídeos o pódcasts en malayo: narración de guiones con troceado automático de texto largo, aunque el ritmo puede variar entre fragmentos.
+- Aplicaciones web de lectura en voz alta: el modelo puede ejecutarse directamente en el navegador con WebGPU o WASM, permitiendo sintetizar texto malayo sin enviar datos a un servidor y con un archivo de solo 8,46 MB.
+- Asistentes de voz embebidos en dispositivos con CPU limitada: al funcionar en un unico hilo de CPU con ONNX Runtime, es adecuado para dispositivos sin GPU dedicada que necesiten sintesis de voz local.
+- Prototipado rapido de interfaces conversacionales en malayo: la API de Python y JavaScript permite integrar la sintesis en pocas lineas de codigo para validar experiencias de usuario.
+- Generacion de avisos y notificaciones por voz en aplicaciones moviles o de escritorio: el tamano reducido del modelo facilita su empaquetado junto a la aplicacion sin incrementar significativamente el peso del binario.
+- Contenido educativo y accesibilidad: lectura de textos en malayo para usuarios con discapacidad visual en entornos donde no hay conectividad o se prioriza la privacidad.
+- Pruebas de concepto de TTS multilingue: como base ligera para evaluar la calidad de sintesis en malayo antes de adoptar modelos mayores, teniendo en cuenta que la calidad no esta verificada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se ha medido el CER (character error rate) para Seri, que no hay puntuación publicada y que la calidad debe considerarse no verificada. Tampoco se han medido UTMOS ni pruebas de escucha humana.
+No se han publicado resultados de benchmarks comparativos (CER, UTMOS ni pruebas de escucha humana) en la informacion disponible. La model card indica explicitamente que no se ha medido CER para Seri y que la calidad debe considerarse no verificada.
 
-Los únicos datos de rendimiento disponibles son de velocidad, medidos sobre la voz Elena (no cronometrados por separado para Seri):
-
-| Metrica | Valor |
-|---|---|
-| Velocidad en CPU (1 hebra, ONNX Runtime) | ~24x tiempo real |
-| Velocidad en navegador (WASM) | ~4,4x tiempo real |
-| CER | No medido |
-| UTMOS | No medido |
-| Prueba de escucha humana | No realizada |
+Los unicos datos de rendimiento publicados son de velocidad, medidos sobre la voz Elena (no cronometrados por voz):
+- Aproximadamente 24x tiempo real en un hilo de CPU con ONNX Runtime.
+- Aproximadamente 4,4x tiempo real en navegador sobre WASM.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo está diseñado para ejecutarse en CPU o en navegador sin GPU dedicada. El archivo ONNX ocupa 8,46 MB.
-- GPU recomendadas: no se requieren; opcionalmente WebGPU en navegador para acelerar la inferencia.
-- Cabe en cualquier GPU consumer y en dispositivos sin GPU: el modelo corre en una sola hebra de CPU (~24x tiempo real) y en navegador con WASM (~4,4x tiempo real).
-- Opciones de despliegue: ONNX Runtime en Python y Node.js (paquete `kucing` / `@suarify/kucing-tts`), navegador con WebGPU o WASM. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS de este tipo).
-- Latencia y throughput estimados: ~24x tiempo real en una hebra de CPU con ONNX Runtime; ~4,4x tiempo real en navegador con WASM (medidos sobre la voz Elena).
+- VRAM estimada: no aplica para ejecucion en CPU; el modelo ocupa 8,46 MB (archivo ONNX cuantizado int8).
+- GPU recomendadas: no requiere GPU; puede ejecutarse en cualquier CPU moderna con un hilo.
+- Compatibilidad con GPU de consumo: no es necesario; para aceleracion en navegador se usa WebGPU.
+- Opciones de despliegue: ONNX Runtime (Python), Node.js con `@suarify/kucing-tts`, navegador con WebGPU o WASM.
+- Latencia y throughput: aproximadamente 24x tiempo real en un hilo de CPU (ONNX Runtime) y 4,4x en navegador sobre WASM, segun mediciones sobre la voz Elena.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. No se han publicado datos de benchmarks (CER, UTMOS) que permitan una comparación cuantitativa con otras alternativas de TTS en malayo.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Kucing TTS: Seri | ~7,9M (int8) | No disponible | Sin CER publicado; ~24x RT en CPU | Apache 2.0 | Hugging Face, demo en navegador |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+No disponible. La informacion proporcionada no incluye datos de modelos comparables de TTS en malayo ni de tamano similar, por lo que no es posible establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Calidad no verificada: no se ha medido CER, UTMOS ni realizado prueba de escucha humana; la model card recomienda escuchar antes de desplegar.
-- No es calidad de estudio: la propia documentación lo advierte.
-- Pronunciación: nombres, acrónimos y préstamos del inglés pueden pronunciarse incorrectamente debido al G2P basado en reglas. No hay puntuación publicada de code-switching.
-- Texto largo: se trocea en fragmentos, lo que puede alterar el ritmo de la locución.
-- Idioma único: solo malayo (ms); no hay soporte multilingüe documentado.
-- Tono fijado para esta voz; "setengah" se pronuncia sin /h/ final.
-- Sesgos conocidos: no documentados en la información disponible.
-- Riesgo de alucinación: no aplica en el sentido habitual de modelos de lenguaje, pero sí existe riesgo de pronunciación errónea en entradas fuera del dominio cubierto por las reglas G2P.
-- Restricciones de licencia: Apache 2.0 permite uso comercial; la model card pide indicar que la voz es sintética cuando se utilice.
-- Caveat de producción: el modelo es independiente de Suarify; consultar `NOTICE` para atribución y `LICENSE` para términos.
+- Calidad no verificada: no se ha medido CER ni UTMOS, ni se ha realizado prueba de escucha humana; la model card recomienda escuchar el resultado antes de desplegarlo.
+- No es calidad de estudio.
+- Nombres propios, siglas y prestamos del ingles pueden pronunciarse de forma incorrecta debido al G2P basado en reglas.
+- No hay puntuacion publicada de code-switching (cambio de idioma).
+- El texto largo se procesa por fragmentos (chunking), lo que puede alterar el ritmo de la locucion.
+- La entonacion esta fijada para esta voz y "setengah" se pronuncia sin /h/ final.
+- Los resultados son voz sintetica; la model card solicita indicar que se trata de habla sintetica cuando se utilice.
+- Licencia Apache 2.0, pero el modelo y sus salidas se proporcionan "tal cual", sin garantia de ningun tipo ni cobertura de responsabilidad por parte de Suarify.
+- Solo soporta malayo (ms); no se documentan otros idiomas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Suarify/kucing-tts-seri-0.2
+- Modelo en Hugging Face: https://huggingface.co/Suarify/kucing-tts-seri-0.2
 - Demo en navegador: https://huggingface.co/spaces/Suarify/kucing-tts-web
-- Archivo de pesos: `onnx/model_quantized.onnx` dentro del repositorio
-- Paquete Python: `kucing` (uso: `Kucing.from_pretrained("Suarify/kucing-tts-seri-0.2")`)
-- Paquete JavaScript: `@suarify/kucing-tts` (uso: `speak('...', { voice: 'seri' })`)
-- Otros enlaces (paper, blog, repositorio de código): no disponibles en la información proporcionada
+- Repositorio y archivos del modelo: https://huggingface.co/Suarify/kucing-tts-seri-0.2/tree/main
+- Archivo de pesos cuantizado: https://huggingface.co/Suarify/kucing-tts-seri-0.2/blob/main/onnx/model_quantized.onnx
+- Licencia: https://huggingface.co/Suarify/kucing-tts-seri-0.2/blob/main/LICENSE
+- NOTICE de atribucion: https://huggingface.co/Suarify/kucing-tts-seri-0.2/blob/main/NOTICE

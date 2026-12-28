@@ -2,121 +2,106 @@
 
 ## Resumen
 
-Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF es la version cuantizada en formato GGUF del modelo Huihui-Qwen3-4B-Instruct-2507-abliterated, un derivado "abliterated" (sin las capas de rechazo habituales) del Qwen3-4B-Instruct-2507 de Alibaba. La cuantizacion la publica el usuario ggufvault, que distribuye ficheros Q4_K_M, Q5_K_M y Q6_K generados con llama.cpp para su uso directo en Ollama, LM Studio, Jan, Open WebUI y llama.cpp.
+Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF es la version cuantizada en formato GGUF del modelo huihui-ai/Huihui-Qwen3-4B-Instruct-2507-abliterated, un derivado "abliterated" (con las direcciones de rechazo suprimidas) del Qwen3-4B-Instruct-2507 de Alibaba Qwen. La cuantizacion la publica el usuario ggufvault el 22 de diciembre de 2026 y ofrece ficheros Q6_K, Q5_K_M y Q4_K_M generados con llama.cpp.
 
-El modelo base tiene 4.022.468.096 parametros (4,02B) con arquitectura Qwen3ForCausalLM y una ventana de contexto declarada de 262.144 tokens. La variante "abliterated" elimina los comportamientos de rechazo del modelo original, lo que la hace util para investigacion sobre alineacion, generacion creativa sin restricciones excesivas o entornos donde se necesita un asistente conversacional sin filtros. La licencia es Apache 2.0.
+El modelo cuenta con 4.022.468.096 parametros (~4,02B), arquitectura Qwen3ForCausalLM y una ventana de contexto maxima anunciada de 262.144 tokens. Su proposito es ofrecer un asistente conversacional de 4B en local, sin censura de rechazo, compatible con Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
-La relevancia actual radica en que combina un modelo pequeno (4B) con contexto muy largo, cuantizacion agresiva y soporte de tool calling, lo que permite ejecutarlo en hardware de consumo mientras se mantiene una calidad cercana a modelos mucho mayores en tareas de razonamiento y codigo.
+Su relevancia radica en combinar un tamano modesto (apto para GPU de consumo) con el rendimiento del Qwen3-4B-Instruct-2507 y la variante sin alineacion de seguridad, algo demandado en investigacion, generacion creativa sin filtros y despliegues privados. La licencia Apache 2.0 permite uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen3ForCausalLM (transformer causal) |
-| Parametros totales | 4.022.468.096 (4,02B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); IQ4_NL, IQ4_XS, IQ3_M en repositorio i1-GGUF separado |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Parametros totales | 4.022.468.096 (~4,02B) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 262.144 tokens (256K) |
+| Tipos de cuantizacion | Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant); IQ4_NL, IQ4_XS, IQ3_M en repo separado i1-GGUF |
+| Idiomas soportados | no disponibles en los metadatos |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (tambien Transformers en el repo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura Qwen3ForCausalLM, un transformer causal estandar con atencion por ventana deslizante y RoPE, disenado para contextos muy largos (hasta 262.144 tokens). El modelo base Qwen3-4B-Instruct-2507 fue entrenado por Alibaba con datos de instruccion y conversacion, incluyendo fases de post-entrenamiento con RLHF/DPO. La variante "abliterated" de huihui-ai aplica una tecnica de abliteration que modifica los pesos de las capas de atencion para eliminar la direccion de rechazo aprendida durante el alineamiento, manteniendo el resto de capacidades intactas.
+El modelo hereda la arquitectura Qwen3ForCausalLM, un transformer causal denso del linaje Qwen/Qwen3-4B-Instruct-2507, sobre el que huihui-ai aplica la tecnica de abliteracion para eliminar las direcciones de activacion asociadas al rechazo. La model card no detalla los datos de entrenamiento originales ni el proceso de alineacion del modelo base Qwen3, por lo que no hay informacion sobre el numero de tokens, composicion del dataset ni tecnicas de RLHF/DPO.
 
-La cuantizacion GGUF se realiza con llama.cpp mediante K-Quants estaticos (Q8_0, Q6_K, Q5_K_M, Q4_K_M) y un corpus de calibracion hibrido denominado `bartowski_v6` (GGUFVault v6 Hybrid: chat, tool calling, codigo y chain-of-thought). El dataset de calibracion combina `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, lo que busca preservar el rendimiento en conversacion multi-turno, llamadas a funciones, matematicas y generacion de codigo tras la cuantizacion.
-
-La plantilla de chat es ChatML (Qwen, thinking-ready) con tokens de parada `<|im_end|>` y `<|im_start|>`, compatible con `--jinja` en llama.cpp. Los parametros de muestreo por defecto del modelo base son `temperature=0.7`, `top_p=0.8`, `top_k=20`.
+La cuantizacion la realiza ggufvault mediante conversion K-Quant estatica con llama.cpp. El corpus de calibracion es "GGUFVault v6 Hybrid", compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, con el fin de cubrir chat multiturno, tool calling, razonamiento matematico y codigo. El modelo se distribuye con plantilla ChatML de Qwen (compatible con `--jinja`) y los valores de muestreo por defecto son `temperature=0.7`, `top_p=0.8`, `top_k=20`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto de hasta 262.144 tokens.
-- Razonamiento y matematicas: el modelo base obtiene 47,4 en AIME25 y 80,2 en ZebraLogic, lo que indica capacidad de chain-of-thought.
-- Generacion de codigo: 35,1 en LiveCodeBench v6 y 76,8 en MultiPL-E.
-- Soporte de tool calling / function calling mediante el formato `<tool_call>` y la plantilla Jinja2 incluida en el GGUF.
-- Soporte de agentes y razonamiento multi-paso: BFCL-v3 de 61,9 y TAU1-Retail de 48,7 en el modelo base.
-- Capacidades multilingues: no se especifican idiomas en la informacion disponible.
-- Modo "abliterated": sin capas de rechazo, lo que permite respuestas sin filtros de contenido en contextos de investigacion.
-- Compatible con decodificacion especulativa y otras optimizaciones de llama.cpp.
+- Generacion de texto conversacional multiturno con formato ChatML.
+- Razonamiento y matematicas: el Qwen3-4B-Instruct-2507 base obtiene resultados notables en AIME25, HMMT25 y ZebraLogic (ver tabla de benchmarks).
+- Generacion de codigo en multiples lenguajes (MultiPL-E, LiveCodeBench v6).
+- Tool calling / function calling: plantilla Jinja con soporte de etiquetas `tools` y `<tool_call>`.
+- Capacidades de agente y razonamiento en varios pasos (BFCL-v3, TAU1/TAU2).
+- Modo "thinking-ready" segun la plantilla de chat (etiquetas think de Qwen), heredado del linaje Qwen3.
+- Sin restricciones de rechazo (abliterated/uncensored), lo que reduce negativas a peticiones sensibles.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo sirve como referencia para estudiar como la abliteration afecta a los comportamientos de rechazo y a la calidad general de las respuestas en comparacion con el Qwen3-4B-Instruct-2507 original.
-- Asistente conversacional local sin filtros: para entornos de desarrollo o investigacion donde se necesita un chatbot que no rechace consultas por contenido sensible, ejecutandose en una GPU de consumo gracias a las cuantizaciones Q4_K_M y Q5_K_M.
-- Generacion de codigo en pipelines de CI/CD: el modelo soporta tool calling y puede integrarse en flujos de revision de codigo o generacion de tests, con la ventaja de que el GGUF se ejecuta en llama.cpp sin dependencias de Python.
-- Agentes autonomos con llamadas a funciones: la plantilla ChatML con `<tool_call>` permite construir agentes que invocan APIs externas, adecuado para prototipos de automatizacion de tareas.
-- Razonamiento matematico y chain-of-thought: con 47,4 en AIME25 y 80,2 en ZebraLogic, el modelo es util para resolver problemas de logica y matematicas en entornos educativos o de investigacion.
-- Procesamiento de documentos largos: la ventana de 262.144 tokens permite analizar contratos, articulos o codebases completos en una sola pasada, aunque con las limitaciones de un modelo de 4B.
-- Despliegue en edge computing: al caber en GPUs de 8-16 GB con cuantizacion Q4_K_M, es viable en portatiles y mini-PCs para asistentes locales sin conexion.
+- Asistente conversacional local sin filtros: desplegable en Ollama o LM Studio con Q4_K_M, ideal para entornos de investigacion o escritura creativa donde se requiere baja tasa de rechazo.
+- Generacion de codigo en entornos privados: soporta tool calling y plantilla Compatible con pipelines locales; el tamano 4B permite ejecutarlo en una RTX 3060 o superior.
+- Procesamiento de documentos largos: la ventana de 262.144 tokens permite resumen y extraccion sobre textos extensos en una sola pasada (con cuantizacion Q4 y memoria disponible).
+- Agentes y automatizacion de tareas: las capacidades de function calling y BFCL-v3 habilitan construccion de agentes sencillos que invocan APIs locales.
+- Analisis de codigo y scripting de datos: util como asistente para generacion y refactorizacion de scripts Python, con la ventaja de ejecucion sin enviar datos a servidores externos.
+- Investigacion sobre alineacion y seguridad: la variante abliterated permite estudiar el comportamiento de modelos sin capa de rechazo como linea base comparativa.
+- Prototipado rapido de chatbots: integrable con Open WebUI y Jan, con latencia baja en hardwares modestos.
 
 ## Benchmarks y rendimiento
 
-Los datos corresponden al modelo base Qwen3-4B-Instruct-2507 (pre-cuantizacion), copiados de la model card del autor:
+Los siguientes datos corresponden al modelo base Qwen/Qwen3-4B-Instruct-2507 (pre-cuantizacion y pre-abliteracion) copiados en la model card; no se han publicado mediciones especificas de la variante abliterated.
 
-| Benchmark | GPT-4.1-nano | Qwen3-30B-A3B Non-Thinking | Qwen3-4B Non-Thinking | Qwen3-4B-Instruct-2507 |
+| Benchmark | Qwen3-4B-Instruct-2507 | Qwen3-4B Non-Thinking | Qwen3-30B-A3B Non-Thinking | GPT-4.1-nano |
 |---|---|---|---|---|
-| MMLU-Pro | 62,8 | 69,1 | 58,0 | 69,6 |
-| MMLU-Redux | 80,2 | 84,1 | 77,3 | 84,2 |
-| GPQA | 50,3 | 54,8 | 41,7 | 62,0 |
-| SuperGPQA | 32,2 | 42,2 | 32,0 | 42,8 |
-| AIME25 | 22,7 | 21,6 | 19,1 | 47,4 |
-| HMMT25 | 9,7 | 12,0 | 12,1 | 31,0 |
-| ZebraLogic | 14,8 | 33,2 | 35,2 | 80,2 |
-| LiveBench 20241125 | 41,5 | 59,4 | 48,4 | 63,0 |
-| LiveCodeBench v6 | 31,5 | 29,0 | 26,4 | 35,1 |
-| MultiPL-E | 76,3 | 74,6 | 66,6 | 76,8 |
-| Aider-Polyglot | 9,8 | 24,4 | 13,8 | 12,9 |
-| IFEval | 74,5 | 83,7 | 81,2 | 83,4 |
-| Arena-Hard v2* | 15,9 | 24,8 | 9,5 | 43,4 |
-| Creative Writing v3 | 72,7 | 68,1 | 53,6 | 83,5 |
-| WritingBench | 66,9 | 72,2 | 68,5 | 83,4 |
-| BFCL-v3 | 53,0 | 58,6 | 57,6 | 61,9 |
-| TAU1-Retail | 23,5 | 38,3 | 24,3 | 48,7 |
-| TAU1-Airline | 14,0 | 18,0 | 16,0 | 32,0 |
-| TAU2-Retail | - | 31,6 | 28,1 | 40,4 |
-
-No se han publicado resultados de benchmarks especificos para la version cuantizada GGUF ni para la variante abliterated en la informacion disponible.
+| MMLU-Pro | **69.6** | 58.0 | 69.1 | 62.8 |
+| MMLU-Redux | **84.2** | 77.3 | 84.1 | 80.2 |
+| GPQA | **62.0** | 41.7 | 54.8 | 50.3 |
+| SuperGPQA | **42.8** | 32.0 | 42.2 | 32.2 |
+| AIME25 | **47.4** | 19.1 | 21.6 | 22.7 |
+| HMMT25 | **31.0** | 12.1 | 12.0 | 9.7 |
+| ZebraLogic | **80.2** | 35.2 | 33.2 | 14.8 |
+| LiveBench 20241125 | **63.0** | 48.4 | 59.4 | 41.5 |
+| LiveCodeBench v6 | **35.1** | 26.4 | 29.0 | 31.5 |
+| MultiPL-E | **76.8** | 66.6 | 74.6 | 76.3 |
+| IFEval | 83.4 | 81.2 | **83.7** | 74.5 |
+| Arena-Hard v2 | **43.4** | 9.5 | 24.8 | 15.9 |
+| BFCL-v3 | **61.9** | 57.6 | 58.6 | 53.0 |
+| TAU1-Retail | **48.7** | 24.3 | 38.3 | 23.5 |
+| TAU1-Airline | **32.0** | 16.0 | 18.0 | 14.0 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (4,02B parametros):
-  - Q8_0: ~4,5-5 GB
-  - Q6_K: ~3,5-4 GB
-  - Q5_K_M: ~3-3,5 GB
-  - Q4_K_M: ~2,5-3 GB
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A100, H100. Cualquier GPU con 6 GB o mas puede ejecutar Q4_K_M con contexto moderado.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores. En GPUs de 8 GB funciona con Q4_K_M y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI, vLLM (via conversion a safetensors), TGI (no verificado).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. En una RTX 4090 con Q4_K_M se espera un throughput de decenas de tokens por segundo, pero no hay datos confirmados.
+- VRAM estimada (pesos): ~4 GB en Q4_K_M, ~4,7 GB en Q5_K_M y ~5,5 GB en Q6_K, mas overhead de contexto KV (que crece con la ventana; a 256K el KV cache puede requerir decenas de GB si no se usa atencion eficiente/offloading).
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB VRAM (RTX 3060, RTX 4060, RTX 4090, Apple Silicon M1/M2/M3 con 8-16 GB unificados).
+- GPU recomendadas: RTX 3060/4060 para Q4_K_M; RTX 4070/4090 o A100/H100 si se requiere contexto muy largo o throughput alto.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repo tambien declara compatibilidad con transformers.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (MMLU-Pro / AIME25) | Licencia |
 |---|---|---|---|---|
-| Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF | 4,02B | 262.144 | Apache 2.0 | GGUF en HF |
-| Qwen/Qwen3-4B-Instruct-2507 | 4,02B | 262.144 | Apache 2.0 | safetensors en HF |
-| Llama-3.2-3B-Instruct | 3,2B | 128.000 | Llama 3.2 Community | safetensors y GGUF |
-| Gemma-2-2B-it | 2,6B | 8.192 | Gemma Terms | safetensors y GGUF |
-| Phi-3.5-mini-instruct | 3,8B | 128.000 | MIT | safetensors y GGUF |
+| Qwen3-4B-Instruct-2507 (upstream) | 4,02B | 256K | 69.6 / 47.4 | Apache 2.0 |
+| Huihui-Qwen3-4B-Instruct-2507-abliterated (base) | 4,02B | 256K | no disponible (derivado) | Apache 2.0 |
+| GPT-4.1-nano | no disponible | no disponible | 62.8 / 22.7 | propietaria |
+| Qwen3-30B-A3B Non-Thinking | 30B (A3B MoE) | 256K | 69.1 / 21.6 | Apache 2.0 |
 
-El modelo abliterated mantiene el contexto de 262.144 tokens, muy superior al de Gemma-2-2B (8.192) y comparable al de Llama-3.2-3B y Phi-3.5-mini. La licencia Apache 2.0 es mas permisiva que la de Llama 3.2 y Gemma. La principal diferencia frente al Qwen3-4B-Instruct-2507 original es la eliminacion de los filtros de rechazo, a costa de posibles degradaciones en tareas de alineacion y seguridad.
+La variante abliterated comparte arquitectura y datos con Qwen3-4B-Instruct-2507; las diferencias se limitan a la supresion de rechazos, probablemente con un ligero impacto en benchmarks de alineacion, pero no se dispone de mediciones publicadas.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los mecanismos de rechazo, lo que puede producir respuestas inapropiadas o daninas en produccion; no se recomienda su uso en aplicaciones orientadas al publico sin una capa de moderacion adicional.
-- Riesgo de alucinacion presente, como en cualquier modelo de 4B; el contexto largo no garantiza precision en la recuperacion de informacion.
-- La cuantizacion Q4_K_M y Q5_K_M introduce perdida de precision respecto al modelo en safetensors; los benchmarks mostrados son del modelo base sin cuantizar.
-- No se especifican los idiomas soportados en la informacion disponible; el modelo base Qwen3 tiene buen soporte multilingue, pero no hay datos confirmados para esta variante.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B-Instruct-2507 tambien es Apache 2.0, por lo que no hay restricciones adicionales conocidas.
-- El repositorio tiene 730 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion limitada y poca validacion comunitaria.
-- No hay informacion sobre el proceso de abliteration especifico (que capas se modificaron, con que metodo) en la model card proporcionada.
+- La abliteracion elimina el rechazo sistematico, lo que puede aumentar la generacion de contenido sensible, peligroso o inapropiado si no se aplica una capa externa de moderacion.
+- Riesgo de alucinacion inherente a modelos de 4B; en tareas de conocimiento factual conviene contrastar respuestas.
+- La cuantizacion K-Quant introduce perdida de precision (mayor en Q4_K_M), con posible degradacion leve en tareas de razonamiento complejo.
+- Aunque la ventana anunciada es de 262.144 tokens, el uso efectivo de contextos tan largos suele degradarse en modelos de 4B y exige mucha memoria.
+- Idiomas soportados no documentados en los metadatos; aunque Qwen3 es multilingue, el modelo cuantizado no declara lista oficial.
+- La licencia Apache 2.0 permite uso comercial sin restricciones claras, pero la ausencia de alineacion de seguridad puede implicar responsabilidad legal/etica para el desplegador.
+- No hay resultados de benchmarks medidos especificamente sobre la variante abliterated.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Huihui-Qwen3-4B-Instruct-2507-abliterated-GGUF
+- Repo i1-GGUF (iQuants): https://huggingface.co/ggufvault/Huihui-Qwen3-4B-Instruct-2507-abliterated-i1-GGUF
 - Modelo base abliterated: https://huggingface.co/huihui-ai/Huihui-Qwen3-4B-Instruct-2507-abliterated
 - Modelo original Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Repositorio i1-GGUF (cuantizaciones IQ): https://huggingface.co/ggufvault/Huihui-Qwen3-4B-Instruct-2507-abliterated-i1-GGUF
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Perfil del cuantizador: https://huggingface.co/ggufvault

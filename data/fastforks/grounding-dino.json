@@ -5,7 +5,7 @@
   "author": "fastforks",
   "url": "https://huggingface.co/fastforks/grounding-dino",
   "created_at": "2026-11-15T21:14:01.000Z",
-  "updated_at": "2026-12-07T13:26:01.000Z",
+  "updated_at": "2026-12-28T03:21:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

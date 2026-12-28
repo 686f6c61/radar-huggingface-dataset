@@ -2,91 +2,96 @@
 
 ## Resumen
 
-Solstice Jinx LoRA es un adaptador LoRA de bajo rango para generación de imágenes de texto a imagen, orientado a la producción de sprites y retratos en estilo pixel art de 32×32 píxeles del personaje Jinx (League of Legends). Lo desarrolla ThalisAI y se publica sobre el modelo base ThalisAI/solstice-62m-pixel-art, un modelo de 62 millones de parámetros de la familia Solstice. El adaptador añade al modelo base la capacidad de reproducir el personaje con cinco conjuntos de ropa distintos, con proporciones de videojuego o de película y desde múltiples vistas.
+Solstice Jinx LoRA es un adaptador LoRA de bajo rango para generación de sprites pixel art de 32×32, entrenado sobre el modelo base Solstice 62M pixel art de ThalisAI. El adaptador permite reproducir al personaje Jinx (League of Legends) en cinco conjuntos de ropa distintos, tanto en cuerpo completo como en retrato, con control de proporciones (game o film) y de ángulo de vista.
 
-El adaptador se entrenó con 254 sprites sintéticos generados por Krea 2 (223 para entrenamiento, 70 de ellos retratos, y 31 reservados para validación), con rango y alpha de 16 en capas de atención y MLP, y un 50 % de preservación de conocimiento previo para limitar la deriva sobre indicaciones ajenas al personaje. El archivo se distribuye en safetensors, en fp32 y bf16, y es compatible tanto con el modo Regular como con Turbo del modelo base. La licencia del adaptador es Apache 2.0, aunque el personaje subyacente pertenece a Riot Games y no está cubierto por dicha licencia.
+La relevancia práctica esta en que el LoRA funciona con los modos Regular (normal) y Turbo del modelo base sin reentrenar, y que pesa muy poco: el repositorio ocupa 0.0 GB y se distribuye en dos ficheros safetensors (fp32 y bf16). El entrenamiento se hizo con sprites sinteticos generados con Krea 2, con un 50% de prior preservation para limitar el drift sobre prompts no relacionados con el personaje.
 
-Es relevante porque ejemplifica un flujo de trabajo completo de ajuste fino ligero para un modelo de difusión pequeño (62 M de parámetros), con evaluación explícita de deriva y recursos de inspección (atlas de LoRAs y atlas de embeddings) publicados junto a los pesos, lo que permite auditar el comportamiento del adaptador antes de integrarlo en un pipeline.
+Es un modelo de nicho orientado a la generacion de assets pixel art coherentes para videojuegos, con licencia Apache 2.0 sobre los pesos del adaptador, aunque el personaje subyacente pertenece a Riot Games.
 
 ## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 16, alpha 16, capas de atención y MLP) sobre modelo base de difusión text-to-image ThalisAI/solstice-62m-pixel-art |
-| Parámetros totales | No disponible (el modelo base tiene 62 M; no se indica el número de parámetros del adaptador) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (generación de imagen; resolución de salida 32×32 píxeles) |
-| Tipos de cuantización | fp32 y bf16 (archivos `jinx.safetensors` y `jinx.bf16.safetensors`); no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible (las indicaciones se escriben en inglés según los ejemplos de la model card) |
-| Licencia | Apache 2.0 para los pesos del adaptador (el personaje Jinx pertenece a Riot Games y no está cubierto) |
+| Arquitectura | LoRA de bajo rango (rank 6 tras reduccion; entrenado en rank/alpha 16 sobre capas de atencion y MLP) |
+| Parametros totales | No disponible (adaptador LoRA; no se indica el numero de parametros) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo text-to-image) |
+| Tipos de cuantizacion | fp32 y bf16 (ficheros `jinx.safetensors` y `jinx.bf16.safetensors`) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 16 con alpha 16 aplicado sobre capas de atención y MLP del modelo base ThalisAI/solstice-62m-pixel-art, un modelo de difusión de texto a imagen de 62 M de parámetros entrenado para generar pixel art. El entrenamiento se detuvo en el paso 1.750 de 2.000, con una pérdida de validación que bajó de 0,1750 a 0,1095. Se aplicó un 50 % de preservación de conocimiento previo (prior preservation) para reducir la deriva del modelo sobre indicaciones no relacionadas con el personaje: en 256 sprites ordinarios sin la palabra clave, la pérdida aumentó un 3,94 % respecto al modelo base, métrica que el autor presenta explícitamente como medida de deriva y no de fidelidad de parecido.
+El modelo es un adaptador LoRA de bajo rango que se inyecta en el modelo base text-to-image Solstice 62M pixel art (`ThalisAI/solstice-62m-pixel-art`, ruta de checkpoints `pytorch/d62-1224/teacher.safetensors`). Segun la model card, la version 1.0 se entreno con rank y alpha 16 en capas de atencion y MLP, con un 50% de prior preservation sobre sprites ordinarios generados por el modelo base sin el nombre del personaje. Posteriormente se redujo a rank 6 con el comando `reduce` del trainer de publicacion.
 
-El conjunto de entrenamiento consta de 254 sprites sintéticos de Krea 2 (223 de entrenamiento, incluidos 70 retratos, y 31 reservados) generados específicamente para esta ejecución; no se incluyen fotogramas de videojuego ni imágenes con derechos de terceros. El adaptador se activa anteponiendo la palabra clave `Jinx` a la indicación, con una fuerza recomendada de 1,0, y funciona tanto con el modo Regular como con Turbo del modelo base. El control de proporciones se realiza mediante las etiquetas `game proportions` (cabeza más grande y cuerpo más corto) y `film proportions` (figura más alta), sin ninguna de las dos para retratos.
+Los datos de entrenamiento fueron sprites sinteticos generados con Krea 2, de los cuales aproximadamente una octava parte se reservo para validacion. El optimizador fue AdamW con learning rate 2e-4 (100 pasos de warmup y despues constante), batch 16 y mirroring activado. Se ejecutaron 5,000 de 5,000 pasos, seleccionando el ultimo checkpoint por inspeccion visual en hojas con semillas fijas. La perdida de validacion paso de 0.1685 a 0.1005 (con minimo de 0.0977 en el paso 3,000). Sobre sprites ordinarios procedentes del modelo base sin el nombre del personaje, la perdida cambio un +0.3% respecto al base; el autor senala que esta metrica mide drift y no parecido.
+
+Existe ademas una version beta (`d62-1211/`) entrenada hasta el paso 1,750 de 2,000, con su propia configuracion en `d62-1211/train-config.json`.
 
 ## Capacidades
 
-- Generación de sprites de personaje en pixel art de 32×32 píxeles a partir de texto.
-- Retratos de cabeza y hombros, incluyendo vistas de tres cuartos.
-- Vistas completas del cuerpo en distintas orientaciones (frontal, trasera, lateral).
-- Reproducción de cinco conjuntos de ropa predefinidos: top sin mangas negro con tirantes cruzados rosas; chaqueta corta marrón sobre camiseta negra; vestido de escenario magenta con motivos de estrella; chaqueta de motero punk morada sobre camiseta negra; y top de bikini rosa con pantalón vaquero rasgado y botas de combate.
-- Control de proporciones mediante etiquetas de indicación (`game proportions` y `film proportions`).
-- Compatibilidad con los modos Regular y Turbo del modelo base.
-- Integración con el nodo LoRA de Pixel Art Nodes para ComfyUI y con el script `generate.py` del modelo base.
-- Sin capacidades documentadas de tool calling, razonamiento multi-paso, agentes, visión agregada al adaptador ni audio.
+- Generacion text-to-image de sprites pixel art de 32×32 y retratos de personaje.
+- Reproduccion del personaje Jinx en cinco conjuntos de ropa predefinidos (ver tabla de outfits).
+- Control de proporciones mediante los modificadores `game proportions` (cabeza mas grande, cuerpo mas corto) y `film proportions` (figura mas alta); sin modificador genera retratos.
+- Control de pose y vista: `full body, standing, front view`, `three-quarter view facing left`, vistas traseras, y poses especificas como correr.
+- Compatibilidad con los modos Regular (normal) y Turbo del modelo base.
+- Funciona con una fuerza (strength) inicial recomendada de 1.0 y el token `Jinx` al inicio del prompt.
+- Integracion con un nodo LoRA de ComfyUI (`comfyui-pixel-art-nodes`) y con el script `generate.py` del modelo base (argumentos `--lora`, `--prompt`, `--seed`, `--output`).
 
 ## Casos de uso
 
-- Creación de hojas de sprites para prototipos de videojuego: permitiría generar de forma repetible las vistas frontal, trasera y lateral de Jinx con las cinco ropas, listas para usar en un atlas de animación de un juego 2D de bajo presupuesto.
-- Diseño de retratos de diálogo para juegos narrativos: las indicaciones de retrato de cabeza y hombros facilitan variantes por estado emocional o por vestuario, manteniendo el estilo pixel art de 32×32.
-- Generación de material promocional con estética retro: artículos de blog, portadas de comunidad o avatares pueden producirse a partir de indicaciones breves con el mismo modelo que usan los sprites, evitando mezclar estilos.
-- Banco de pruebas de pipelines de ajuste fino: el adaptador, con su informe de deriva y los atlas publicados, sirve para validar herramientas de entrenamiento LoRA sobre modelos de difusión pequeños antes de escalar a modelos mayores.
-- Comparativa de proporciones estilísticas: la alternancia entre `game proportions` y `film proportions` con la misma semilla permite estudiar cómo cambia la silueta del personaje sin reentrenar nada.
-- Pruebas de integración en ComfyUI: el nodo LoRA de Pixel Art Nodes permite encadenar el adaptador con otros LoRA de estilo de pixel art y medir la interacción entre ellos sobre indicaciones ajenas al personaje.
-- Investigación sobre preservación de conocimiento previo: la métrica de incremento del 3,94 % de pérdida en indicaciones no relacionadas proporciona un punto de referencia para calibrar el porcentaje de prior preservation en otros adaptadores.
+- Generacion de hojas de sprites para videojuegos indie: el LoRA produce sprites coherentes de 32×32 en cuerpo completo para animar o componer en un tileset, con cinco variantes de ropa listas para distintos estados de un personaje.
+- Produccion de retratos de personaje para dialogos o interfaz: los prompts de retrato (head-and-shoulders) permiten generar bustos coherentes con el mismo personaje y outfit, utiles como avatares en menus de dialogo.
+- Prototipado rapido de personajes con control de proporciones: los modificadores `game proportions` y `film proportions` permiten iterar sobre el estilo estilizado o realista del personaje sin reentrenar, comparando el mismo seed.
+- Generacion de assets para fan art o proyectos personales no comerciales: al estar disponible con Apache 2.0 sobre los pesos del adaptador y pesar pocos megas, es facil de usar en pruebas locales de difusion de pixel art.
+- Comparativas de estilos en pipelines de generacion: el LoRA funciona tanto con Regular como con Turbo, lo que permite evaluar el mismo prompt en dos regimenes de calidad/velocidad con un unico adaptador.
+- Integracion en nodos de ComfyUI para flujos de trabajo graficos: el nodo LoRA de `comfyui-pixel-art-nodes` permite insertar el adaptador en un grafo de generacion junto al modelo base Solstice 62M y variar strength, seed y prompt.
+- Generacion de variantes de vestuario para un mismo personaje: la tabla de outfits del README documenta cinco conjuntos de ropa (top negro con tirantes cruzados, chaqueta marron, vestido de escenario magenta, chaqueta biker morada y bikini con shorts rotos), lo que facilita crear sets de personaje.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar en la información disponible. Los únicos datos cuantitativos reportados por el autor son la pérdida de validación durante el entrenamiento (0,1750 → 0,1095 en el paso 1.750 de 2.000) y la variación del 3,94 % en la pérdida sobre 256 sprites ordinarios sin la palabra clave, medida de deriva.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Los unicos datos numericos de rendimiento son los del entrenamiento: perdida de validacion de 0.1685 a 0.1005 (minimo 0.0977 en el paso 3,000) y variacion de +0.3% en perdida sobre sprites ordinarios generados por el modelo base sin el nombre del personaje.
 
 ## Requisitos de hardware
 
-- El adaptador se distribuye en fp32 (`jinx.safetensors`) y bf16 (`jinx.bf16.safetensors`, la mitad de tamaño), lo que reduce la huella de memoria frente al primero; no se publican cifras de VRAM del adaptador ni del modelo base de 62 M en la información disponible.
-- Al tratarse de un adaptador de un modelo de difusión de 62 M de parámetros a 32×32 píxeles, la huella total en inferencia sería lo que consume el modelo base más el adaptador; no hay estimaciones de VRAM publicadas.
-- GPU recomendadas: no disponible; no se especifican modelos de GPU ni se documenta si funciona en tarjeta gráfica de consumo.
-- Opciones de despliegue documentadas: nodo LoRA de Pixel Art Nodes en ComfyUI y el script `generate.py` del checkout del modelo base con la bandera `--lora`. No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un adaptador de difusión de este tipo.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible de forma explicita. Al ser un LoRA sobre un modelo base de 62M de parametros, los requisitos reales dependen casi por completo del modelo base Solstice 62M; el adaptador en si pesa pocos megabytes (repo de 0.0 GB).
+- GPU recomendadas: no disponible. Un modelo base de 62M esta muy por debajo de los modelos de difusion tipicos, por lo que cabe previsiblemente en cualquier GPU consumer, aunque el autor no publica mediciones.
+- ¿Cabe en GPU consumer? Si, segun el tamano del modelo base (62M); no se indican modelos concretos.
+- Opciones de despliegue: el script `generate.py` del modelo base (con `--lora`), el nodo LoRA de ComfyUI `comfyui-pixel-art-nodes`, y carga directa de `jinx.safetensors` (fp32) o `jinx.bf16.safetensors` (bf16, la mitad de tamano).
+- Latencia y throughput estimados: no disponibles. El readme menciona que el adaptador funciona tanto con Regular como con Turbo, lo que sugiere dos regimenes de velocidad, pero sin cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros adaptadores LoRA de personaje equivalentes sobre el mismo modelo base ni de especificaciones de modelos comparables en la información proporcionada. El autor relaciona el adaptador con dos recursos propios sobre el mismo modelo base:
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Solstice Jinx LoRA (este) | LoRA sobre Solstice 62M | No disponible | No aplica | Sin benchmarks; validacion 0.1005 | Apache 2.0 | Hugging Face |
+| Solstice 62M pixel art (base) | Modelo base text-to-image | 62M | No disponible | Sin benchmarks publicados en esta informacion | No disponible | Hugging Face |
+| Krea-2-Pixel-Art-LoRAs | LoRA pixel art sobre Krea 2 | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ThalisAI/solstice-62m-pixel-art | Modelo base de difusión text-to-image | 62 M | No aplica | No disponible en la información | Hugging Face |
-| ThalisAI/solstice-jinx-lora | LoRA de personaje sobre Solstice 62M | No disponible (rango 16, alpha 16) | No aplica | Apache 2.0 (adaptador) | Hugging Face, Atlas de LoRAs |
-| ThalisAI/Krea-2-Pixel-Art-LoRAs | LoRA de estilo pixel art sobre Krea 2 | No disponible | No aplica | No disponible en la información | Hugging Face |
+La comparativa relevante se limita al modelo base Solstice 62M pixel art y a los LoRA de pixel art de Krea 2 mencionados en la model card. El Microsoft adaptador se distingue por estar especializado en un personaje concreto (Jinx) y cinco conjuntos de ropa, frente al modelo base, que genera sprites genericos. No se han encontrado en la informacion proporcionada otros modelos comparables con datos de parametros, contexto o benchmarks.
 
 ## Limitaciones y advertencias
 
-- Advertencia de derechos: Jinx es un personaje de League of Legends propiedad de Riot Games; el repositorio no está afiliado ni respaldado por Riot Games y la licencia Apache 2.0 de los pesos no concede derechos sobre el personaje, su nombre ni su semejanza. El uso comercial debe revisarse caso por caso.
-- Licencias de terceros: las condiciones de Krea 2 y del LoRA de pixel art de ThalisAI se aplican por separado; no se indica que este adaptador haya usado algún adaptador de personaje de terceros.
-- El entrenamiento es sintético y parcial: 223 sprites de 254 disponibles, con parada en el paso 1.750 de 2.000, por lo que el ajuste no está completo.
-- La métrica de deriva del 3,94 % mide el cambio de pérdida en indicaciones no relacionadas, no la fidelidad del parecido con el personaje; la semejanza no está cuantificada en la información disponible.
-- Limitación de resolución: a 32×32 píxeles, poses con pliegues (como un vestido sentado) pueden confundirse con una postura de pie; el propio autor recomienda vistas laterales para desambiguar las rodillas y revisar que las trenzas y la armadura se lean por separado en poses de carrera.
-- El adaptador está especializado en un único personaje: sin la palabra clave `Jinx` no se activa, y su influencia en indicaciones ajenas se limita al 3,94 % de deriva medido.
-- Idiomas: no se documentan indicaciones en idiomas distintos del inglés; los ejemplos de la model card están en inglés.
-- Riesgo de alucinación visual y sesgos: no se documentan evaluaciones de sesgo ni de fidelidad anatómica más allá de las notas sobre proporciones y poses.
+- Licencia: la Apache 2.0 cubre los pesos del adaptador, pero Jinx es un personaje de League of Legends propiedad de Riot Games; este repositorio no esta afiliado ni respaldado por Riot Games y la licencia no otorga derechos sobre el personaje, el nombre ni la imagen.
+- Uso comercial: el autor advierte explicitamente de que se consulten las normas aplicables antes de cualquier uso comercial, y las licencias de Krea 2 y de Krea-2-Pixel-Art-LoRAs aplican de forma separada.
+- Tamano de salida muy limitado: los sprites son de 32×32, por lo que detalles finos (por ejemplo, un vestido en pose sentada que puede parecer de pie) pueden perderse; el autor recomienda vistas laterales para poses con flexion de rodillas.
+- Poses:
+  - En poses de correr, comprobar que las trenzas y la armadura se leen por separado.
+  - El README no recomienda una fuerza distinta de 1.0 como punto de partida.
+- Drift: aunque la variacion de perdida sobre sprites ordinarios es de +0.3%, el autor aclara que esa metrica mide drift y no parecido con el personaje.
+- Sin datos de benchmarks ni de sesgos: no se han publicado evaluaciones de calidad, sesgos ni alucinacion; el repositorio indica 0 descargas y 0 likes en el momento de la consulta.
+- Idioma: no se especifican idiomas soportados; los prompts de la model card estan en ingles y usan un prefijo pixel art anadido por `generate.py`.
+- Compatibilidad: la version beta (`d62-1211/`) tiene su propia configuracion y solo llego al paso 1,750 de 2,000; la version 1.0 se entreno con 5,000 pasos completos.
+- No se usaron frames de juego ni material con copyright en el repositorio; todos los sprites de entrenamiento son sinteticos.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ThalisAI/solstice-jinx-lora
-- Modelo base Solstice 62M: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
-- Atlas de LoRAs Solstice: https://thalismind.github.io/solstice-lora-atlas/#lora=jinx
-- Atlas de embeddings Solstice: https://thalismind.github.io/solstice-embedding-atlas/
-- Nodo LoRA para ComfyUI (Pixel Art Nodes): https://github.com/thalismind/comfyui-pixel-art-nodes
-- LoRAs de pixel art sobre Krea 2: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs
-- Licencia Apache 2.0 del repositorio: https://huggingface.co/ThalisAI/solstice-jinx-lora/blob/main/LICENSE
+- Modelo base Solstice 62M pixel art: https://huggingface.co/ThalisAI/solstice-62m-pixel-art
+- Solstice LoRA Atlas: https://thalismind.github.io/solstice-lora-atlas/#lora=jinx
+- Solstice Embedding Atlas: https://thalismind.github.io/solstice-embedding-atlas/
+- Nodo ComfyUI Pixel Art Nodes: https://github.com/thalismind/comfyui-pixel-art-nodes
+- LoRA de pixel art de Krea 2 referenciado: https://huggingface.co/ThalisAI/Krea-2-Pixel-Art-LoRAs

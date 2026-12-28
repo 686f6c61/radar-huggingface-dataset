@@ -2,103 +2,104 @@
 
 ## Resumen
 
-`ts-detection` es un sistema de modelos entrenados por el usuario keremath (con contribuciones de Pınar Cemre Yazıcı en el pipeline de estacionalidad y los modelos CNN–BiLSTM) para describir series temporales univariantes: identifica el tipo base de la serie, detecta eventos (anomalías puntuales, colectivas, cambios de media, varianza y tendencia y, opcionalmente, anomalías contextuales), localiza cada evento y decide si la serie es estacionaria. No es un modelo generativo de texto sino un sistema de segmentación y clasificación sobre señales numéricas de 50 a 10.000 puntos y cualquier escala.
+`ts-detection` es un sistema de analisis de series temporales univariantes desarrollado por keremath que clasifica el tipo base de una serie (`stationary`, `deterministic_trend`, `stochastic_trend`, `volatility`), detecta eventos (anomalias puntuales y colectivas, cambios de media, de varianza y de tendencia) con su localizacion temporal, y decide si la serie es estacionaria. Resuelve un problema clasico de monitorizacion y control de procesos: describir automaticamente que le ocurre a una senal de entre 50 y 10.000 puntos, en cualquier escala, sin ajuste manual.
 
-El repositorio agrupa dos conjuntos de modelos: un sistema por defecto formado por un ensamble de cinco U-Net 1D de 8 niveles (15,6 M parámetros cada uno, 320 MB en total) para segmentación de eventos y tipo base, más un ensamble de tres clasificadores InceptionTime (0,4 M parámetros cada uno, 5 MB) como puerta de estacionariedad; y seis redes CNN–BiLSTM independientes (entre 32.000 y 94.000 parámetros cada una, 1,9 MB en total), una por tipo de evento, que pueden sustituir la parte de eventos o añadir anomalías contextuales.
+El sistema combina una red de segmentacion 1D U-Net de 8 niveles (ensamblado de 5 modelos de 15,6 M de parametros cada uno) para eventos y tipo base, y una compuerta de estacionariedad InceptionTime (ensamblado de 3 clasificadores de 0,4 M de parametros). Adicionalmente incluye un segundo conjunto de seis modelos CNN-BiLSTM ligeros (32.000 a 94.000 parametros cada uno) que pueden sustituir la deteccion de eventos o anadir anomalias contextuales.
 
-Es relevante porque cubre de forma conjunta tareas que habitualmente se abordan con modelos separados (detección de anomalías, change-point detection y test de estacionariedad) en un único pipeline con pesos en safetensors y una API de Python (`tsdetect`), con resultados publicados sobre un benchmark sintético generado con BeTiSe.
+Es relevante por su enfoque: pesos en safetensors, licencia no declarada, codigo abierto en GitHub y paquete en PyPI (`tsdetect`), con un pipeline que integra extraccion de estacionalidad, estandarizacion y decision por umbrales configurables. El repositorio ocupa 0,3 GB y las descargas publicadas son 62.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Sistema híbrido: ensamble de 5 U-Net 1D de 8 niveles (segmentación) + ensamble de 3 clasificadores InceptionTime (puerta de estacionariedad) + 6 redes CNN–BiLSTM opcionales (eventos) |
-| Parametros totales | 15,6 M por U-Net (78 M en el ensamble de 5); 0,4 M por clasificador InceptionTime; 32.000 a 94.000 por red CNN–BiLSTM. Total del sistema: 320 MB de pesos (5 MB solo la puerta) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica como contexto de texto; entrada de 50 a 10.000 puntos por serie univariante |
-| Tipos de cuantizacion | No disponible (pesos en safetensors sin cuantizaciones publicadas) |
-| Idiomas soportados | No aplica (modelo numérico sobre series temporales); no disponibles |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (`unet_0..4.safetensors`, `gate_0..2.safetensors`) + `config.json` |
+| Arquitectura | Ensamblado de 5 redes 1D U-Net de 8 niveles (segmentacion de eventos y tipo base) + ensamblado de 3 clasificadores InceptionTime (compuerta de estacionariedad); opcionalmente 6 redes CNN-BiLSTM independientes por tipo de evento |
+| Parametros totales | 15,6 M por U-Net (78 M en el ensamblado de 5) + 0,4 M por compuerta InceptionTime; 32.000 a 94.000 parametros por modelo CNN-BiLSTM |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Series univariantes de 50 a 10.000 puntos |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no aplica (entrada numerica, no texto) |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (`unet_0.safetensors` a `unet_4.safetensors`, `gate_0.safetensors` a `gate_2.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline consta de seis pasos: (1) extracción de estacionalidad con periodos candidatos 7, 12, 24 y 52 (pipeline BeTiSe, sin pesos entrenados), que elimina la componente estacional; (2) estandarización de la serie con su propia media y desviación típica y relleno con ceros más máscara de validez; (3) el ensamble de segmentación devuelve, por cada paso temporal, la probabilidad de cada tipo de evento y, para la serie, la probabilidad de cada tipo base; (4) la puerta de estacionariedad devuelve la probabilidad de que la serie sea estacionaria y libre de eventos; (5) si la puerta supera su umbral, la respuesta es "estacionaria, sin eventos"; en caso contrario se toma el tipo base más probable y se reporta un evento donde su probabilidad supera el umbral de su tipo; (6) con `events="cnn_bilstm"` los eventos provienen de las redes CNN–BiLSTM, que leen la serie tal cual con su propio preprocesado, y con `contextual=True` se añaden las anomalías contextuales que detectan.
+La primera etapa del pipeline extrae periodos estacionales (candidatos 7, 12, 24 y 52 por defecto) y elimina la componente estacional mediante el pipeline BeTiSe de Pinar Cemre Yazici, que no tiene pesos entrenados. Despues, la serie se estandariza con su propia media y desviacion tipica y se rellena con ceros junto a una mascara de validez. El ensamblado de U-Nets devuelve, en cada paso temporal, la probabilidad de cada tipo de evento, y a nivel de serie la probabilidad de cada tipo base. La compuerta InceptionTime devuelve la probabilidad de que la serie sea estacionaria y sin eventos. Si la puntuacion de la compuerta supera su umbral, la respuesta es "estacionaria, sin eventos"; en caso contrario se asigna el tipo base mas probable y se reporta un evento donde su probabilidad supera el umbral especifico de su tipo.
 
-El tipo base puede ser `stationary`, `deterministic_trend`, `stochastic_trend` o `volatility`; los tipos de evento son `point_anomaly`, `collective_anomaly`, `mean_shift`, `variance_shift`, `trend_shift` y opcionalmente `contextual_anomaly`. El entrenamiento se realizó sobre datos sintéticos generados con BeTiSe: 45 combinaciones de un tipo base con como máximo dos tipos de evento (las combinaciones no vistas en entrenamiento llevan de tres a cinco). No se indica en la información disponible el número de series de entrenamiento, la composición exacta del dataset ni el uso de RLHF/DPO (no aplica al ser un modelo discriminativo).
+El segundo conjunto (CNN-BiLSTM, obra de Pinar Cemre Yazici) lee la serie tal como se entrega, sin el paso de estacionalidad, y aplica su propio preprocesamiento; devuelve los cinco tipos de evento y `contextual_anomaly`, pero no el tipo base. El entrenamiento del sistema principal se realizo sobre un banco sintetico generado con BeTiSe usando 45 combinaciones de tipo base con como maximo dos tipos de evento; las combinaciones no vistas contienen de tres a cinco tipos de evento. El repositorio incluye `config.json` con etiquetas, niveles de padding, el umbral de cada tipo de evento y los dos umbrales de la compuerta.
 
 ## Capacidades
 
-- Clasificación del tipo base de una serie temporal univariante: estacionaria, tendencia determinista, tendencia estocástica o volatilidad.
-- Detección y localización de anomalías puntuales y colectivas, con inicio, fin, ubicación y puntuación.
-- Detección de cambios de media, de varianza y de tendencia (change-point detection).
-- Detección opcional de anomalías contextuales mediante las redes CNN–BiLSTM (`contextual=True`).
-- Decisión de estacionariedad mediante una puerta independiente (InceptionTime), con umbral configurable (`"default"`, `"balanced"` o `None`).
-- Extracción automática de periodos estacionales (candidatos 7, 12, 24, 52, o personalizados).
-- Entrada flexible: series de 50 a 10.000 puntos y cualquier escala (estandarización interna).
-- Dos modos de inferencia de eventos intercambiables: segmentación U-Net (por defecto) o CNN–BiLSTM.
-- No es un modelo de texto: no tiene tool calling, generación de código ni capacidades multilingües lingüísticas en el sentido habitual.
+- Clasificacion del tipo base de la serie: `stationary`, `deterministic_trend`, `stochastic_trend` y `volatility`.
+- Deteccion de eventos con localizacion: `point_anomaly`, `collective_anomaly`, `mean_shift`, `variance_shift` y `trend_shift`.
+- Deteccion opcional de `contextual_anomaly` mediante los modelos CNN-BiLSTM.
+- Decision de estacionariedad mediante compuerta InceptionTime, con umbrales ajustables (`"default"` 0,95, `"balanced"` 0,48 o `None` para desactivar la compuerta).
+- Extraccion de periodos estacionales con candidatos configurables (7, 12, 24, 52 por defecto).
+- Entrada en cualquier escala gracias a la estandarizacion interna y a la mascara de validez.
+- Soporte de series de 50 a 10.000 puntos.
+- No dispone de tool calling, agentes, vision, audio ni capacidades de texto.
 
 ## Casos de uso
 
-- Monitorización de infraestructura y telemetría: el modelo puede procesar series de métricas (CPU, memoria, latencia) de 50 a 10.000 puntos para identificar picos puntuales, anomalías colectivas y cambios de media o varianza, separando además la estacionalidad diaria o semanal con periodos candidatos 24 y 52.
-- Detección de fraude en series de transacciones: las series de volumen o importe por cuenta pueden analizarse para localizar `point_anomaly` y `mean_shift`, con la puntuación de cada evento como criterio de alerta.
-- Control de calidad industrial: sobre sensores de planta (temperatura, vibración, presión), el bloque `trend_shift` y `variance_shift` permite detectar deriva de proceso o degradación gradual, y la puerta de estacionariedad sirve como criba para no procesar series ya estables.
-- Preprocesado para modelos de forecasting: la salida `stationary` y `seasonal_periods` permite decidir si una serie necesita diferenciación o desestacionalización antes de alimentar un modelo predictivo, integrable en un pipeline de Python con `StationarityClassifier`.
-- Investigación y evaluación de métodos de detección de anomalías: al venir entrenado sobre un benchmark sintético BeTiSe con combinaciones vistas y no vistas documentadas (22.500 y 5.394 series de test, exact match 0,790 y 0,730), sirve como referencia reproducible para comparar detectores propios.
-- Monitorización en salud o biomedicina: series de signos vitales con 50-10.000 muestras a escala arbitraria pueden analizarse con la estandarización interna y la detección de anomalías colectivas para señalar episodios anómalos sostenidos.
-- Selección por modo ligero: con `events="cnn_bilstm"` las seis redes suman solo 1,9 MB, lo que permite despliegues con huella mínima donde el tipo base y la puerta se obtienen con el sistema por defecto y los eventos con el conjunto ligero.
+- Monitorizacion de infraestructura: una serie de latencia o uso de CPU de 50 a 10.000 puntos se pasa al `Detector` para obtener tipo base y eventos localizados; el cambio de media o de varianza se reporta como `mean_shift` o `variance_shift` con su intervalo, lo que permite disparar alertas sobre cambios estructurales y no solo sobre picos.
+- Deteccion de fraude en series transaccionales: las anomalias colectivas (`collective_anomaly`) y contextuales se localizan como regiones con inicio y fin, utiles para marcar ventanas temporales sospechosas en lugar de instantes aislados.
+- Control de calidad industrial: con sensores de entre 50 y 10.000 muestras, la clasificacion de tipo base distingue deriva determinista de tendencia estocastica o volatilidad, lo que ayuda a decidir si el proceso requiere recalibracion o simplemente vigilancia estadistica.
+- Analisis de series financieras: la compuerta de estacionariedad con umbral `"balanced"` (F1 0,971) sirve como filtro previo antes de aplicar modelos econometricos que asumen estacionariedad.
+- Analisis de trafico web o de aplicaciones: el detector identifica `seasonal_periods` (por ejemplo 24 horas) y separa la estacionalidad antes de buscar cambios de media o de tendencia en metricas de uso.
+- Investigacion en deteccion de anomalias: el paquete `tsdetect` y los scripts de entrenamiento permiten reproducir el banco sintetico BeTiSe y comparar el ensamblado U-Net con los modelos CNN-BiLSTM incluidos.
+- Integracion en pipelines de datos: `StationarityClassifier` descarga solo 5 MB y ofrece la respuesta de estacionariedad como paso ligero de validacion previa en un pipeline de preprocesamiento.
 
 ## Benchmarks y rendimiento
 
-| Test set | Series | Exact match | Base accuracy |
+| Conjunto de prueba | Series | Exact match | Precision de tipo base |
 |---|---|---|---|
 | Combinaciones vistas | 22.500 | 0,790 | 0,941 |
 | Combinaciones no vistas | 5.394 | 0,730 | 0,969 |
-| Combinaciones vistas, fresh | 22.500 | 0,789 | no disponible |
-| Combinaciones no vistas, fresh | 5.397 | 0,742 | no disponible |
+| Combinaciones vistas, frescas | 22.500 | no disponible (dato truncado en la model card) | no disponible (dato truncado en la model card) |
 
-| `gate_threshold` | Uso | Exact match (combinaciones vistas) | F1 de estacionariedad (conjunto balanceado) |
+Rendimiento segun umbral de la compuerta:
+
+| `gate_threshold` | Uso | Exact match, combinaciones vistas | F1 de estacionariedad, conjunto balanceado |
 |---|---|---|---|
 | `"default"` (0,95) | Describir la serie | 0,790 | 0,921 |
-| `"balanced"` (0,48) | Solo la respuesta de estacionariedad | 0,781 | 0,971 |
-| `None` | Sin puerta | 0,790 | 0,876 |
+| `"balanced"` (0,48) | Solo respuesta de estacionariedad | 0,781 | 0,971 |
+| `None` | Sin compuerta | 0,790 | 0,876 |
 
-La puerta sola alcanza F1 0,970 con umbral 0,48. La decisión de estacionariedad se evaluó sobre 22.000 series estacionarias libres de eventos y un número adicional de series cuya cifra queda truncada en la información disponible. Los resultados de los modelos CNN–BiLSTM los publica su autora en `betise_event_models/README.md`; la model card advierte de que provienen de conjuntos de test y métricas diferentes y no son comparables entre sí. La selección de red se hizo con el primer conjunto no visto tras observar sus resultados; los conjuntos "fresh" se usaron una sola vez.
+La compuerta por si sola alcanza F1 0,970 con umbral 0,48. Los resultados de los modelos CNN-BiLSTM se reportan en `betise_event_models/README.md` y no son comparables con los anteriores porque proceden de otro conjunto de prueba y otras medidas. No se han publicado resultados sobre benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el sistema completo pesa 320 MB en disco (78 M parámetros de U-Net + 1,2 M de la puerta); la inferencia cabe holgadamente en cualquier GPU consumer, y con `events="cnn_bilstm"` solo se añaden 1,9 MB de pesos.
-- GPU recomendadas: no se especifica ninguna; por tamaño, cualquier GPU NVIDIA con transmisión de memoria suficiente para 320 MB (incluso GTX/RTX de gamas bajas) es apta; GPU de servidor (A100, H100) no son necesarias.
-- Caber en consumer GPU: sí, en cualquier GPU consumer moderna y previsiblemente en CPU para el modo ligero; no se dan cifras de latencia en la información disponible.
-- Opciones de despliegue: el paquete oficial es `pip install tsdetect` con la clase `Detector` y `StationarityClassifier`; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el ensamblado completo ocupa 320 MB en pesos, por lo que la inferencia cabe con holgura en cualquier GPU con al menos 1-2 GB de VRAM libre; la compuerta sola ocupa 5 MB.
+- GPU recomendadas: cualquier GPU consumer reciente (por ejemplo RTX 3060 o superior) es suficiente. Los modelos CNN-BiLSTM (1,9 MB en total) pueden ejecutarse en CPU sin problema.
+- Cabe en GPU consumer: si, incluidos portatiles con GPU integrada o dedicada de gama baja, y en CPU.
+- Opciones de despliegue: paquete Python `tsdetect` con `Detector.from_pretrained("keremath/ts-detection")` y `StationarityClassifier.from_pretrained(...)`; los pesos en safetensors pueden cargarse con PyTorch directamente. No se mencionan soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ts-detection (keremath) | U-Net 1D + InceptionTime + CNN–BiLSTM; estacionariedad, tipo base y 5-6 tipos de evento | Serie univariante de 50 a 10.000 puntos | No disponible | Hugging Face (keremath/ts-detection) y GitHub (KereMath/ts-detection) |
-| Alternativas de la misma categoría | no disponible en la información proporcionada | no disponible | no disponible | no disponible |
+No se han encontrado en la informacion disponible modelos comparables de la misma categoria y tamano. Se indican a continuacion los dos componentes internos como referencia:
 
-No se dispone de datos sobre modelos comparables en la información proporcionada para establecer una comparativa numérica.
+| Componente | Parametros | Funcion | Licencia |
+|---|---|---|---|
+| Ensamblado U-Net (5 modelos) | 15,6 M por modelo | Eventos y tipo base | no disponible |
+| Ensamblado InceptionTime (3 modelos) | 0,4 M por modelo | Estacionariedad | no disponible |
+| CNN-BiLSTM (6 modelos) | 32.000 a 94.000 por modelo | Eventos y anomalias contextuales | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ámbito univariante: solo procesa series de una variable; no cubre series multivariantes.
-- Rango de longitud fijo: las series deben tener entre 50 y 10.000 puntos.
-- Los periodos estacionales candidatos por defecto son 7, 12, 24 y 52; periodos distintos requieren indicarlos explícitamente.
-- Los resultados publicados (exact match 0,790 en combinaciones vistas y 0,730 en no vistas, y hasta 0,742 en el conjunto fresh) proceden de un benchmark sintético BeTiSe; el rendimiento en series reales no está documentado en la información disponible.
-- Los resultados del sistema por defecto y de los modelos CNN–BiLSTM no son comparables (conjuntos de test y métricas distintas), según advierte la propia model card.
-- El umbral de la puerta altera el equilibrio entre exact match y F1 de estacionariedad (0,790/0,921 con `"default"` frente a 0,781/0,971 con `"balanced"`), por lo que hay que elegir según el uso.
-- La licencia no está indicada: no puede asumirse su uso comercial sin consultar al autor.
-- El repositorio registra 0 descargas y 0 likes en el momento de la información; no hay pipeline ni idiomas declarados, lo que sugiere un proyecto reciente (creado y actualizado el 2026-12-25) y sin validación comunitaria.
-- Riesgo de alucinación: no aplica en sentido generativo; el riesgo es de falsos positivos o negativos en la detección de eventos, mitigable ajustando umbrales en `config.json`.
-- No se documentan sesgos en el código ni en los datos, pero el entrenamiento sintético puede no reflejar la distribución de series reales de un dominio concreto.
+- Licencia no declarada: no se especifica si se permite el uso comercial; debe contactarse con el autor antes de desplegarlo en produccion.
+- Los resultados proceden de un banco sintetico generado con BeTiSe; el rendimiento sobre series reales no esta documentado.
+- El exact match baja a 0,730 en combinaciones no vistas con tres a cinco tipos de evento, frente a 0,790 en combinaciones vistas.
+- El sistema principal asume estacionalidad con candidatos 7, 12, 24 y 52 por defecto; periodos distintos deben indicarse manualmente.
+- La compuerta con umbral `"default"` reduce el F1 de estacionariedad balanceado a 0,921 frente a 0,971 con `"balanced"`; elegir el umbral implica un compromiso entre descripcion completa de la serie y precision de la respuesta de estacionariedad.
+- Los dos conjuntos de modelos proceden de conjuntos de prueba y medidas distintos y no son comparables entre si.
+- Solo admite series univariantes; no hay soporte multivariante documentado.
+- Riesgo de falsos positivos y negativos en la localizacion de eventos: los umbrales por tipo de evento estan en `config.json` y pueden requerir ajuste en dominios concretos.
+- No se han publicado sesgos conocidos ni evaluaciones de robustez frente a ruido, valores atipicos de entrada o series con longitudes en los extremos del rango (50 o 10.000 puntos).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/keremath/ts-detection
-- Repositorio de código, scripts de entrenamiento y tests: https://github.com/KereMath/ts-detection
-- README de los modelos CNN–BiLSTM: `betise_event_models/README.md` dentro del repositorio
-- Paper, blog o demo: no disponibles en la información proporcionada
+- Codigo, scripts de entrenamiento y tests: https://github.com/KereMath/ts-detection
+- Paquete Python: https://pypi.org/project/tsdetect/
+- Demo en el navegador: https://www.ts-detect.com
+- Archivo Zenodo de los modelos de eventos CNN-BiLSTM: https://doi.org/10.5281/zenodo.25627752

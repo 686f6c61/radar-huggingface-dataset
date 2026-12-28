@@ -5,7 +5,7 @@
   "author": "birder-project",
   "url": "https://huggingface.co/birder-project/openvision_v2_vit_l14",
   "created_at": "2026-12-26T21:15:04.000Z",
-  "updated_at": "2026-12-26T21:20:35.000Z",
+  "updated_at": "2026-12-27T21:04:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",

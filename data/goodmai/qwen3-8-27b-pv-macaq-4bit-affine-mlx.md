@@ -2,89 +2,89 @@
 
 ## Resumen
 
-El modelo `goodmai/Qwen3.8-27B-PV-MACaQ-4bit-Affine-MLX` es una cuantización a 4 bits del modelo base `Qwen/Qwen3.8-27B`, publicada por el usuario goodmai. No se trata de un modelo entrenado desde cero, sino de una conversión de pesos orientada a la inferencia en Apple Silicon mediante el framework MLX. La técnica empleada, denominada PV-MACaQ, combina una rotación de Walsh-Hadamard por bloques de 64 elementos con un escalado previo óptimo (`pre_scale`) y un pulido de tipo clip/V-step, con el objetivo de reducir el error de cuantización respecto a la cuantización RTN (round-to-nearest) convencional.
+Qwen3.8-27B-PV-MACaQ-4bit-Affine-MLX es una cuantizacion en 4 bits del modelo Qwen/Qwen3.8-27B realizada por el usuario goodmai, publicada en Hugging Face el 20 de noviembre de 2026. La cuantizacion emplea una tecnica propia denominada PV-MACaQ (rotacion Walsh-Hadamard por bloques de 64, pre_scale optimo y pulido con clip/V-step) y se distribuye en formato MLX para Apple Silicon. El modelo base es un modelo de 27.000 millones de parametros de la familia Qwen3.8, con soporte multimodal (incluye modulos de vision).
 
-El resultado es un artefacto de 16,06 GB distribuido en cuatro shards, diseñado explícitamente para ejecutarse en equipos Mac con 24 GB de memoria unificada. El modelo conserva 27.360.120.048 parámetros totales, aunque la mayoría de las capas del backbone están almacenadas en 4 bits, mientras que las capas de visión, normalizaciones y convoluciones 1D permanecen en BF16. La model card reporta una mejora de SQNR medio de 20,61 dB (RTN 4-bit) a 21,59 dB (PV-MACaQ 4-bit), con una reducción del error cuadrático medio del 19,5 %.
-
-La relevancia de esta ficha radica en que documenta un caso de cuantización agresiva con preservación de calidad medible, orientada a hardware de consumo. No obstante, la información pública disponible es muy limitada: no se especifican licencia, idiomas, pipeline ni resultados de benchmarks, y el modelo base `Qwen3.8-27B` no está documentado en la información proporcionada.
+El objetivo practico es permitir la ejecucion de un modelo de 27B en Macs de Apple Silicon con 24 GB de memoria unificada, algo inviable con los pesos en BF16. El repositorio ocupa 16,1 GB distribuido en 4 shards, y el autor reporta una mejora de SQNR medio respecto a la cuantizacion RTN de 4 bits de 20,61 dB a 21,59 dB (reduccion del error cuadratico medio del 19,5%). La ficha se dirige a desarrolladores que evaluan opciones locales de inferencia en macOS.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.8-27B; detalles no disponibles) |
-| Parametros totales | 27.360.120.048 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit affine PV-MACaQ (grupo 64, H64) en backbone; 4-bit affine g64 en `embed_tokens` y `lm_head`; BF16 en visión, norms y conv1d |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Arquitectura | Transformer (familia Qwen3.8) con modulos de vision; cuantizacion MLX 4-bit affine PV-MACaQ |
+| Parametros totales | 27.000 millones (segun nombre del modelo base Qwen/Qwen3.8-27B; recuento no verificado) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit affine PV-MACaQ (bloque g64, H64 Walsh-Hadamard) en backbone, embed_tokens y lm_head; BF16 en vision, norms y conv1d |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible (el autor remite a la licencia de los pesos del repositorio base) |
 | Formato de pesos | safetensors (MLX), 4 shards, 16,06 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `Qwen/Qwen3.8-27B`, del que no se dispone de información arquitectónica detallada en el material proporcionado. La model card indica que la cuantización se realizó a partir de `mlx-community/Qwen3.8-27B-8bit`, es decir, partiendo de una versión ya cuantizada a 8 bits, lo que implica una doble cuantización (8-bit a 4-bit) en lugar de partir de los pesos originales en BF16. Este detalle es relevante porque puede acumular error adicional respecto a una cuantización directa desde el modelo original.
+El modelo es una cuantizacion post-entrenamiento del Qwen/Qwen3.8-27B, aplicada a partir de la version de 8 bits de mlx-community (mlx-community/Qwen3.8-27B-8bit). La tecnica PV-MACaQ combina una rotacion Walsh-Hadamard por bloques de 64 elementos y dimension H=64 con un `pre_scale` optimo por bloque y un paso de pulido con clip/V-step. Se cuantizaron 496 modulos 4-bit affine PV-MACaQ g64 H64 en el backbone, mas 2 modulos 4-bit affine g64 (embed_tokens y lm_head); otros 686 modulos (vision, norms, conv1d) se mantienen en BF16.
 
-La innovación técnica principal es el esquema PV-MACaQ: una rotación de Walsh-Hadamard por bloques de 64 elementos aplicada antes de la cuantización, combinada con un `pre_scale` óptimo y un paso de pulido clip/V-step. Según la model card, este procedimiento mejora el SQNR medio de 20,61 dB a 21,59 dB y reduce el MSE un 19,5 % frente a RTN 4-bit. La distribución de módulos cuantizados es de 496 capas del backbone en 4-bit affine PV-MACaQ g64 H64, 2 capas en 4-bit affine g64 (`embed_tokens` y `lm_head`) y 686 tensores en BF16 correspondientes a visión, normalizaciones y convoluciones 1D. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF o DPO.
+No se dispone de informacion sobre los datos de entrenamiento del modelo base, el numero de tokens, la composicion del dataset ni si se aplico RLHF o DPO. Tampoco se detallan innovaciones de inferencia como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: heredadas del modelo base Qwen3.8-27B, sin documentación específica en la información disponible.
-- Procesamiento de visión: la presencia de 686 tensores en BF16 etiquetados como "vision/norms/conv1d" sugiere que el modelo base incorpora un codificador visual, aunque no se detalla su funcionamiento.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto en pipeline text-generation, orientado a conversacion.
+- Incluye modulos de vision en BF16, lo que apunta a capacidad de comprension de imagenes en el modelo base; el detalle de tareas de vision no esta documentado en la ficha.
+- Soporte de funcionamiento local en Apple Silicon via MLX/Basalt, con API compatible OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP (`basalt serve --mcp`).
+- Servidor local con soporte de MCP y cache de prompt configurable (`--kv-bits 4`, `--prompt-cache-mb 0`).
+- No se documentan capacidades especificas de tool calling, agentes, modo razonamiento o multilingue; no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en Mac de 24 GB: el modelo está empaquetado en 16,06 GB y usa MLX, por lo que puede cargarse en un MacBook Pro o Mac Studio con memoria unificada de 24 GB, dejando margen para el sistema y el contexto.
-- Prototipado de aplicaciones de visión-lenguaje en local: la presencia de capas de visión en BF16 permite experimentar con tareas multimodales sin depender de la nube, siempre que se valide el comportamiento real del modelo base.
-- Evaluación de técnicas de cuantización: el artefacto sirve como referencia reproducible para comparar PV-MACaQ frente a RTN 4-bit midiendo SQNR y MSE en un modelo de 27B.
-- Despliegue con el servidor Basalt: la model card proporciona el comando `basalt serve --model ... --kv-bits 4 --prompt-cache-mb 0 --wired-limit --rest`, lo que permite levantar un endpoint REST local para pruebas de integración.
-- Generación de texto asistida en entornos sin GPU: al ejecutarse sobre Apple Silicon con MLX, es adecuado para flujos de trabajo de escritorio que no pueden usar CUDA.
-- Investigación sobre doble cuantización: permite estudiar la degradación acumulada al pasar de 8-bit a 4-bit en modelos grandes, comparando con cuantizaciones directas desde BF16.
+- Asistente conversacional local en Mac de 24 GB: el modelo cabe en memoria unificada en 16 GB, permitiendo ejecutar un 27B sin GPU dedicada a traves de `basalt serve`.
+- Integracion con clientes que hablan el protocolo OpenAI o Anthropic: el servidor Basalt expone `/v1/*` y `/v1/messages`, de modo que aplicaciones existentes pueden conectarse cambiando la URL base.
+- Orquestacion de herramientas via MCP: `basalt serve --mcp` permite conectar el modelo a servidores MCP para flujos de agentes locales.
+- Prototipado y evaluacion de tecnicas de cuantizacion: la ficha reporta SQNR y MSE frente a RTN, util para comparar esquemas 4-bit en MLX.
+- Procesamiento de documentos con imagenes en local: la preservacion de los modulos de vision en BF16 permite tareas multimodales sin subir datos a servicios en la nube.
+- Uso educativo o de investigacion en entornos sin acceso a GPU NVIDIA: la cuantizacion MLX habilita experimentos con un 27B en hardware de consumo Apple.
+- Despliegue de chat interno con control de datos: el servidor corre en local con cache de prompt gestionable, util para politicas de privacidad estrictas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es de calidad de cuantización:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 | Metrica | RTN 4-bit | PV-MACaQ 4-bit |
 |---|---|---|
 | SQNR medio (vs 8-bit) | 20,61 dB | 21,59 dB |
-| MSE relativo | referencia | -19,5 % |
+| MSE | Referencia | -19,5% |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 16,06 GB solo para pesos; con KV cache en 4 bits y overhead del runtime, se recomienda un mínimo de 24 GB de memoria unificada, tal como indica la model card.
-- GPU recomendadas: Apple Silicon (series M1/M2/M3/M4, especialmente variantes Pro, Max y Ultra con 24 GB o más). No es compatible de forma nativa con CUDA.
-- ¿Cabe en GPU de consumo? Sí, en Mac con 24 GB o más de memoria unificada. No se dispone de información sobre GPUs NVIDIA consumer.
-- Opciones de despliegue: MLX y el servidor Basalt (`basalt serve`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y probablemente no sean compatibles con este formato.
+- VRAM/memoria unificada estimada: alrededor de 16,1 GB para los pesos en 4 bits, con margen adicional para KV cache y overhead; el autor lo indica para Macs Apple Silicon de 24 GB.
+- GPU recomendadas: Apple Silicon con 24 GB o mas de memoria unificada (M-series). No se indican recomendaciones para A100, H100 ni RTX 4090.
+- Cabe en Macs de 24 GB; no se confirma compatibilidad con GPUs de consumo NVIDIA.
+- Opciones de despliegue: Basalt (Swift 6.4 / MLX), lanzado con `basalt serve --model goodmai/Qwen3.8-27B-PV-MACaQ-4bit-Affine-MLX --kv-bits 4 --prompt-cache-mb 0 --wired-limit --rest`. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| goodmai/Qwen3.8-27B-PV-MACaQ-4bit-Affine-MLX | 27,36B | no disponible | 4-bit PV-MACaQ (MLX) | no disponible | Hugging Face |
-| mlx-community/Qwen3.8-27B-8bit | 27,36B (base) | no disponible | 8-bit | no disponible | Hugging Face |
-| Qwen/Qwen3.8-27B | 27,36B | no disponible | BF16 original | no disponible | Hugging Face |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes más allá del SQNR reportado frente a RTN 4-bit.
+| goodmai/Qwen3.8-27B-PV-MACaQ-4bit-Affine-MLX | 27B (no verificado) | No disponible | No disponible | MLX 4-bit, 16,06 GB | Cuantizacion PV-MACaQ 4-bit |
+| mlx-community/Qwen3.8-27B-8bit | 27B | No disponible | No disponible | MLX 8-bit | Origen de la cuantizacion, mayor tamano |
+| Qwen/Qwen3.8-27B | 27B | No disponible | No disponible | safetensors | Modelo base original |
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada, por lo que no se puede confirmar el uso comercial; debe verificarse en el repositorio del modelo base.
-- La cuantización se realizó a partir de una versión de 8 bits, no de los pesos originales, lo que puede introducir error acumulado adicional.
-- El SQNR de 21,59 dB es una métrica de fidelidad respecto a la versión de 8 bits, no una medida de calidad absoluta de las respuestas.
-- El modelo está atado al ecosistema MLX y Apple Silicon; no es portable a CUDA sin reconversión.
-- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto del modelo base.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado el mismo día (2026-11-20), por lo que carece de validación comunitaria.
-- El pipeline no está declarado, lo que dificulta la integración automática en herramientas estándar de Hugging Face.
+- La cuantizacion 4-bit degrada la fidelidad numerica respecto a 8-bit: SQNR medio de 21,59 dB frente a 20,61 dB de RTN, pero por debajo de una representacion de mayor precision.
+- La licencia de los pesos no esta declarada en la ficha del repositorio; el autor remite a la licencia del modelo base. Verificar antes de uso comercial.
+- El recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
+- No se documentan idiomas soportados, longitud de contexto, sesgos ni tasas de alucinacion.
+- Dependencia de Basalt y de MLX limita el despliegue a Apple Silicon; no se documentan alternativas para GPU NVIDIA.
+- El formato MLX safetensors no es directamente portable a otros runtimes (llama.cpp, vLLM).
+- Repositorio con apenas 46 descargas y 0 likes; madurez de la publicacion y soporte limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-PV-MACaQ-4bit-Affine-MLX
+- Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-PV-MACaQ-4bit-Affine-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Versión de 8 bits usada como origen: https://huggingface.co/mlx-community/Qwen3.8-27B-8bit
+- Version 8-bit de origen: https://huggingface.co/mlx-community/Qwen3.8-27B-8bit
 - Repositorio Basalt: https://github.com/goodmai/basalt
+- Release Basalt v0.23.0: https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Agent Index (llms.txt): https://bas-alt.vercel.app/llms.txt
+- ModelScope Index: https://www.modelscope.ai/models/goodmai/Basalt
+- 1-Click Launcher: https://goodmai-run-with-basalt.static.hf.space/

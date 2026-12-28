@@ -2,99 +2,85 @@
 
 ## Resumen
 
-Gemma 3n E2B IT xrt es un empaquetado del modelo google/gemma-3n-E2B-it de Google, redistribuido por XformAI-india en el formato propietario `.xrt` para su runtime XformAI. El modelo base es un modelo multimodal de Google que acepta texto, imágenes y audio como entrada y produce texto como salida, con 2.000 millones de parámetros efectivos (E2B) y una ventana de contexto amplia. Esta variante concreta no modifica los pesos: el autor indica explícitamente que "the weights are the base model's, under the Gemma terms of use", y que los encoders de imagen y audio se almacenan como bytes dentro del paquete.
+gemma-3n-E2B-it-xrt es un empaquetado del checkpoint instructivo google/gemma-3n-E2B-it para el runtime propietario XformAI (`.xrt`), que acepta texto, imágenes y audio y devuelve texto. Lo publica el usuario XformAI-india en Hugging Face el 25 de diciembre de 2026, con licencia Gemma, y distribuye el modelo base en seis niveles de cuantización entre 3 y 16 bits, además de los codificadores de imagen y audio almacenados como bytes. El repositorio ocupa 32,9 GB.
 
-La relevancia de este paquete es práctica: ofrece una cuantización de 4 bits (3.794 MB) optimizada para ejecutarse en dispositivos de borde, incluyendo un teléfono MediaTek Dimensity 1200 con 4 hilos, donde reporta 13,3 tokens por segundo, codificación de una imagen de 512 x 512 en 4,7 segundos y transcripción de un audio de 11 segundos en 1,9 segundos. Sin embargo, el repositorio tiene 0 descargas y 0 likes, no incluye comparación de puntuaciones frente a la implementación de referencia y no documenta idiomas soportados ni resultados de benchmarks.
-
-El modelo resuelve el caso de uso de inferencia multimodal local en hardware modesto (portátil o móvil), pero con severas limitaciones de ecosistema: el formato `.xrt` es propietario de XformAI, por lo que no es directamente utilizable con vLLM, llama.cpp, Ollama o TGI sin herramientas de conversión específicas.
+Su relevancia es práctica: demuestra que un modelo multimodal de la familia Gemma 3n, normalmente inviable en un teléfono, cabe en 3794 MB a 4 bits y funciona en un móvil Dimensity 1200 a 13,3 tokens por segundo, además de procesar una imagen de 512 x 512 en 4,7 s y un audio de 11 s en 1,9 s. Se trata de un finetune declarado sobre el modelo base, pero la model card no documenta cómo se reentrenó ni qué pesos cambian, así que no hay medida de mejora frente al original. No hay descargas ni likes publicados y la ficha cubre un artefacto de despliegue experimental, no un modelo nuevo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base Gemma 3n E2B; arquitectura multimodal texto-imagen-audio a texto) |
-| Parametros totales | No disponible (el modelo base se denomina E2B, 2.000 millones de parametros efectivos) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits (archivo `gemma-3n-e2b-it-q4.xrt`, 3.794 MB) |
-| Idiomas soportados | No disponible |
-| Licencia | Gemma (Gemma Terms of Use) |
-| Formato de pesos | `.xrt` (runtime propietario XformAI); el modelo base en Hugging Face usa safetensors |
+| Arquitectura | no disponible (heredada de google/gemma-3n-E2B-it, sin detalle en la model card; codificadores de imagen y audio incluidos) |
+| Parametros totales | no disponible (el nombre del modelo base indica E2B; el desglose no se publica) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 16, 8, 6, 5, 4 y 3 bits (formato `.xrt`) |
+| Idiomas soportados | no disponible |
+| Licencia | gemma (Gemma Terms of Use) |
+| Formato de pesos | `.xrt` (empaquetado propietario de XformAI, con codificadores en bytes) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor del paquete indica únicamente que se trata de un empaquetado del checkpoint original `google/gemma-3n-E2B-it`, generado el 25 de diciembre de 2026, donde los encoders de imagen y sonido se almacenan como bytes dentro del archivo `.xrt`. La model card menciona que el modelo acepta texto, imágenes y grabaciones de audio y produce texto, lo que confirma una arquitectura multimodal de entrada y salida textual.
+No hay información sobre la arquitectura más allá de lo que indican los tags del repositorio: es una adaptación del checkpoint google/gemma-3n-E2B-it con entrada de texto, imagen y audio y salida de texto, donde los codificadores visual y acústico se almacenan como bytes dentro del paquete `.xrt`. La model card no describe capas, mecanismo de atención, ni si se aplica decodificación especulativa o atención lineal.
 
-La innovación técnica destacable de este paquete no está en el modelo sino en el formato de despliegue: una cuantización de 4 bits empaquetada para el runtime XformAI, con ejecución verificada en un MediaTek Dimensity 1200 usando 4 hilos de CPU. El autor señala que solicitar la GPU del teléfono produce las mismas respuestas "and no faster", lo que sugiere que el cuello de botella está en el runtime o en la memoria, no en el cómputo. No se publican detalles sobre decodificación especulativa, atención lineal u otras optimizaciones.
+Sobre el entrenamiento, la ficha tampoco da datos: ni volumen de tokens, ni composición del dataset, ni si hubo RLHF o DPO en el original, y no explica qué parte del modelo diferencia este finetune del checkpoint base. Lo único verificable es que los pesos son los del modelo base y que se han cuantizado y empaquetado, no reentrenado (según la propia model card, "the weights are the base model's"). El autor tampoco hizo la comparación de puntuaciones contra la implementación de referencia con estos pesos, porque el checkpoint completo no cabía en la memoria de su máquina de pruebas.
 
 ## Capacidades
 
-- Generación de texto en inglés: la model card muestra la respuesta a "What is the capital of France?" como "The capital of France is **Paris**."
-- Descripción de imágenes: ante una fotografía de una manzana, el modelo produce "A bright red apple sits on a rustic wooden surface, ...".
-- Transcripción de audio: ante una grabación de un discurso, el modelo "writes it down word for word" según el autor.
-- Entrada multimodal combinada: texto, imágenes y audio como entrada, con salida exclusivamente textual.
-- Capacidades de razonamiento, código, matemáticas, tool calling, function calling y agentes multi-paso: no documentadas en la información disponible.
-- Capacidades multilingües: no disponibles; la model card no lista idiomas y todos los ejemplos están en inglés.
-- Modo de razonamiento extendido (thinking): no documentado.
+- Generación de texto a partir de prompts en lenguaje natural; en pruebas responde correctamente a preguntas factuales como el capital de Francia.
+- Transcripción y comprensión de audio: dada una grabación de habla, la transcribe palabra por palabra; un audio de 11 s se procesa en 1,9 s en móvil a 4 bits.
+- Comprensión de imagen: describe fotografías de forma detallada (el ejemplo de la model card es una manzana roja sobre una superficie de madera).
+- Entrada multimodal combinada de texto, imagen y audio, con salida siempre textual.
+- Ejecución en móvil y portátil mediante el runtime XformAI, con opción de usar la GPU gráfica del teléfono, aunque esta no aporta aceleración.
+- No se documentan tool calling, function calling, modo agente ni razonamiento multi-paso.
+- No se documenta soporte multimodal de video; queda explícitamente fuera del trabajo hecho.
 
 ## Casos de uso
 
-- Descripción de imágenes en dispositivos móviles: el modelo codifica una imagen de 512 x 512 en 4,7 segundos en un Dimensity 1200, lo que permite aplicaciones de accesibilidad (lectura de escenas para personas con discapacidad visual) ejecutándose íntegramente en el teléfono sin enviar datos a la nube.
-- Transcripción de audio local: con 1,9 segundos para procesar una grabación de 11 segundos, es viable la transcripción de notas de voz o reuniones cortas en el propio dispositivo, manteniendo la privacidad del contenido.
-- Asistente de texto sin conexión en portátil: el paquete de 3.794 MB cabe en memoria de un portátil convencional y responde preguntas factuales simples, adecuado para aplicaciones de consulta offline.
-- Prototipado de pipelines multimodales en borde: desarrolladores que necesiten validar flujos de imagen-a-texto o audio-a-texto en hardware restringido pueden usar este paquete como referencia de rendimiento en el runtime XformAI.
-- Clasificación y etiquetado de contenido visual en campo: en escenarios sin conectividad (inspección agrícola, inventario en almacén), el modelo puede generar descripciones textuales de fotografías capturadas por el dispositivo.
-- Evaluación comparativa de runtimes: dado que el autor reporta que la GPU del teléfono no acelera la inferencia, este paquete sirve como caso de estudio para medir la eficiencia de distintos backends de ejecución en el mismo hardware.
-- Integración en aplicaciones Android con MediaTek: el rendimiento medido en Dimensity 1200 con 4 hilos proporciona una referencia concreta para dimensionar expectativas de latencia en apps que usen el runtime XformAI.
+- Transcripción de voz en aplicaciones móviles: el modelo convierte audio en texto en menos de dos segundos para grabaciones cortas en un Dimensity 1200 a 4 bits, lo que permite dictado y notas de voz sin conexión ni servidor.
+- Descripción automática de imágenes en dispositivos de gama media: con 3794 MB de paquete, es posible generar pies de foto o resúmenes visuales al vuelo, procesando una imagen de 512 x 512 en 4,7 s.
+- Asistentes conversacionales offline: al caber en memoria de un teléfono y funcionar con velocidad de texto, permite Dialogo en escenarios sin cobertura o con restricciones de privacidad, siempre que el runtime XformAI esté disponible.
+- Accesibilidad: transcripción de contenido hablado para subtítulos o lectura asistida por voz en el propio dispositivo, evitando enviar audio a servicios en la nube.
+- Prototipado de pipelines multimodales en portátil: los paquetes de 16, 8, 6 y 5 bits, de 10,8 GB a 4,3 GB, permiten comparar calidad y coste de memoria en una sola máquina con el mismo modelo.
+- Validación de modelos Gemma 3n en entornos XformAI: equipos que ya usan el runtime pueden integrar la variante 4 bits como baseline de razonamiento sobre texto e imagen en pruebas de disponibilidad.
+- Búsqueda de imágenes en bases locales: etiquetado visual de fotos en colecciones locales y alto rendimiento eléctrico, al no requerir tarjeta gráfica dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no se realizó "a comparison of scores with the reference implementation on these weights" porque el checkpoint es mayor que la memoria de la máquina de pruebas.
-
-Los únicos datos de rendimiento publicados son de inferencia en el Dimensity 1200 con 4 hilos:
-
-| Metrica | Valor |
-|---|---|
-| Velocidad de generacion | 13,3 tokens por segundo |
-| Codificacion de imagen 512 x 512 | 4,7 segundos |
-| Procesamiento de audio de 11 segundos | 1,9 segundos |
-| Aceleracion con GPU del telefono | Ninguna (mismas respuestas, sin mejora de velocidad) |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta medidas de despliegue en el teléfono Dimensity 1200 a 4 hilos y 4 bits: 13,3 tokens/s de generación, 4,7 s para codificar una imagen de 512 x 512 y 1,9 s para procesar un audio de 11 s. No hay datos de MMLU, HumanEval, GSM8K ni de calidad comparada con el checkpoint original.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el archivo cuantizado a 4 bits ocupa 3.794 MB, por lo que se necesita al menos ~4 GB de memoria disponible para cargar los pesos, más el espacio de trabajo para el contexto y los encoders.
-- GPU recomendadas: no disponibles; el autor solo documenta ejecución en CPU (4 hilos de un Dimensity 1200) y en un portátil sin especificar modelo.
-- Cabe en GPU de consumo: no confirmado. El tamaño de 3.794 MB es compatible con GPUs de 8 GB o más, pero no hay datos de ejecución en RTX 4090, RTX 3060 u otras.
-- Opciones de despliegue: exclusivamente el runtime XformAI (formato `.xrt`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 13,3 tokens/s en Dimensity 1200 con 4 hilos; latencia de codificación de imagen de 4,7 s para 512 x 512; 1,9 s para 11 s de audio.
-- Limitación de pruebas: el autor no pudo comparar contra la implementación de referencia porque el checkpoint original excede la memoria de la máquina de pruebas.
+- VRAM/memoria según cuantización: contenedores del modelo de 10,8 GB (16 bits), 5,46 GB (8 bits), 4,9 GB (6 bits), 4,3 GB (5 bits), 3,8 GB (4 bits) y 3,57 GB (3 bits); el tamaño real de memoria en ejecución no se documenta.
+- GPU recomendadas: no hay recomendaciones publicadas.
+- GPU de consumo: no hay datos, pero la referencia del autor es un portátil con una variante de 16 bits y un procesador de telefono Dimensity 1200, por lo que el despliegue objetivo es sin GPU dedicada.
+- En móvil: solo con 4 bits, que cabe en la memoria del terminal; en Dimensity 1200 a 4 hilos da 13,3 tokens/s. Los tamaños de 3, 5, 6, 8 y 16 bits no se ejecutaron en el móvil por exceder su memoria.
+- Opciones de despliegue: únicamente el runtime XformAI (archivos `.xrt`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Aceleración por GPU en el móvil: pedida la GPU gráfica, las respuestas son las mismas y no más rápidas.
+- Limitaciones del análisis: no se probaron anchuras de cuantización distintas de 4 bits en el móvil ni se compararon resultados con la implementación de referencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodalidad | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Gemma 3n E2B IT xrt (este) | E2B (2.000 M efectivos) | No disponible | Texto, imagen, audio | Gemma | `.xrt` | Hugging Face, 0 descargas |
-| google/gemma-3n-E2B-it | E2B (2.000 M efectivos) | No disponible en esta ficha | Texto, imagen, audio | Gemma | safetensors | Hugging Face (modelo base oficial) |
-| Gemma 3n E4B IT | E4B (4.000 M efectivos) | No disponible en esta ficha | Texto, imagen, audio | Gemma | safetensors | Hugging Face (variante mayor de la misma familia) |
-
-La comparación relevante es contra el modelo base oficial: este paquete no aporta mejoras de calidad, solo un formato de despliegue cuantizado a 4 bits para el runtime XformAI. Frente al checkpoint original en safetensors, la ventaja es el tamaño reducido y la ejecución verificada en móvil; la desventaja es la dependencia de un runtime propietario y la ausencia de benchmarks comparativos.
+| Modelo | Tipo | Tamaño del artefacto | Contexto | Licencia | Estado en la información disponible |
+|---|---|---|---|---|---|
+| gemma-3n-E2B-it-xrt | Paquete `.xrt` de Gemma 3n E2B-it, multimodal (texto, imagen, audio) | 3,57 GB a 10,8 GB según bits | no disponible | Gemma Terms of Use | Disponible en HF, sin descargas ni likes |
+| google/gemma-3n-E2B-it | Checkpoint original referenciado como base | no disponible | no disponible | Gemma Terms of Use | Existe y es citado; sin datos de comparativa |
+| Otros modelos de la misma categoría | no disponible | no disponible | no disponible | no disponible | No hay información en la búsqueda web |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al ser un empaquetado del modelo base, hereda los sesgos de Gemma 3n, que no se detallan aquí.
-- Riesgo de alucinación: no evaluado; el autor no publica comparación de puntuaciones con la implementación de referencia.
-- Limitaciones de contexto e idioma: la longitud de contexto no está documentada y los idiomas soportados no se listan; todos los ejemplos de la model card están en inglés.
-- Restricciones de licencia: los pesos están bajo Gemma Terms of Use, lo que impone obligaciones específicas de uso (incluida la política de uso prohibido de Google) que deben revisarse antes de cualquier despliegue comercial.
-- Formato propietario: el archivo `.xrt` solo es utilizable con el runtime XformAI; no hay herramientas de conversión documentadas a GGUF, safetensors ni otros formatos estándar.
-- Falta de validación: el autor no pudo comparar contra la implementación de referencia por falta de memoria en la máquina de pruebas, y no se han publicado resultados de benchmarks.
-- Funcionalidades no implementadas: la model card indica explícitamente que no se ha trabajado el vídeo ni "the other widths" (otras cuantizaciones).
-- Madurez del repositorio: 0 descargas y 0 likes en el momento de la consulta, sin comunidad ni soporte documentado.
-- Rendimiento en GPU: el autor reporta que solicitar la GPU del teléfono no mejora la velocidad, lo que sugiere que el runtime puede no estar optimizado para aceleración por hardware.
+- No existe comparación de puntuación entre estos pesos y la implementación de referencia; el autor no pudo hacerla porque el checkpoint no cabía en su máquina de pruebas.
+- La ejecución solo está validada en el teléfono a 4 bits; los paquetes de 3, 5, 6, 8 y 16 bits no se probaron en móvil.
+- No se documenta soporte de video, ni resultados de benchmarks de calidad, ni idiomas, ni contexto máximo.
+- La licencia es Gemma Terms of Use: hay que revisar las condiciones para uso comercial y distribución antes de integrarlo en producto.
+- El formato `.xrt` es propio de XformAI: no hay rutas estándar como GGUF o safetensors descritos, lo que limita la portabilidad fuera de ese runtime.
+- Riesgo de alucinación no evaluado; la model card solo aporta ejemplo de una respuesta correcta y una descripción de imagen.
+- El motivo real de llamarlo "finetune" no se explica: los pesos declarados son los del modelo base, cuantizados; no hay evidencia de mejora de calidad.
+- La GPU del móvil no aporta aceleración, así que no debe contarse con ella para reducir latencia.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/XformAI-india/gemma-3n-E2B-it-xrt
+- Modelo en Hugging Face: https://huggingface.co/XformAI-india/gemma-3n-E2B-it-xrt
 - Modelo base: https://huggingface.co/google/gemma-3n-E2B-it
-- Términos de uso de Gemma: no disponible en la información proporcionada
-- Documentación del runtime XformAI: no disponible en la información proporcionada
-- Paper o blog del autor: no disponible en la información proporcionada
+- Runtime XformAI: no disponible (la model card no incluye enlace)
+- Paper, blog o demo adicionales: no disponibles en la búsqueda web

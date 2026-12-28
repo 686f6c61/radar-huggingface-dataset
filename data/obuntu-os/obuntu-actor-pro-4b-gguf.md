@@ -2,102 +2,106 @@
 
 ## Resumen
 
-Obuntu Actor Pro 4B GGUF es la distribucion cuantizada en formato GGUF de un modelo vision-lenguaje de 3.882 millones de parametros especializado en GUI grounding y computer-use, es decir, localizar elementos de interfaz en capturas de pantalla y actuar sobre ellos. Lo publica el proyecto obuntu-os y deriva del modelo base mPLUG/GUI-Owl-1.5-4B-Instruct (Apache-2.0), sobre el que se ha aplicado un ajuste con datos propios orientados a escritorio: los datasets obuntu-desktop-gym-v1 y obuntu-intents-v1.
+Obuntu Actor Pro 4B (GRPO v7) es un modelo de vision-lenguaje de 4.000 millones de parametros derivado de mPLUG/GUI-Owl-1.5-4B-Instruct, desarrollado por obuntu-os. Su tarea es el GUI grounding en escritorio: dada una instruccion en lenguaje natural y una captura de pantalla, predice las coordenadas del elemento sobre el que hay que hacer clic. Es el actor que alimenta el sistema Obuntu Pilot de automatizacion de escritorio.
 
-El modelo resuelve un problema concreto de automatizacion de escritorio: dada una captura y una instruccion en lenguaje natural, devolver la coordenada o region de la interfaz que corresponde al objetivo. Su interes inmediato es practico: con un archivo IQ4_XS de 2,10 GB mas un proyector multimodal mmproj de 454 MB (unos 2,55 GB en total), el autor reporta 83-95 tok/s de decodificacion y 3.666-3.900 tok/s de prefill en una GPU de portatil de 8 GB (RTX 2000 Ada a 55 W), lo que lo situa en el rango de ejecucion local sin dependencia de API.
+La distribucion publicada en este repositorio es una cuantizacion GGUF IQ4_XS (2,17 GB) acompanada de un proyector de vision q8_0 (454 MB), pensada para ejecutarse con llama.cpp. El vocabulario esta podado a 97.344 tokens y el modelo es solo en ingles. La version v7, publicada el 27 de diciembre de 2026, incorpora un ciclo de GRPO sobre la version v1 que mejora los resultados de grounding en todos los conjuntos evaluados, con ganancias estadisticamente significativas (McNemar exacto) en OSWorld-G, UI-Vision y ScreenSpot.
 
-La release se presenta como "true open-source": codigo de entrenamiento y evaluacion abierto, datasets publicos y pesos en GGUF con licencia Apache-2.0. El publico objetivo son desarrolladores que integran agentes de escritorio o automatizacion de tareas sobre sistemas operativos reales, no consumidores finales.
+Su relevancia actual esta en que permite ejecutar agentes de computer-use localmente en una GPU de portatil de 55-75 W (RTX 2000 Ada), sin depender de APIs externas, y con un modelo base cuantizado de menos de 3 GB en disco. La mejora sobre modelos de grounding solo-texto es que acepta la pantalla completa como imagen y razona la posicion del objetivo directamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-lenguaje (modelo base mPLUG/GUI-Owl-1.5-4B-Instruct); arquitectura interna no detallada en la model card |
-| Parametros totales | 3.882.712.576 (aproximadamente 3,9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 4096 (valor usado en el ejemplo de llama-server de la model card) |
-| Tipos de cuantizacion | IQ4_XS (pesos) y q8_0 (proyector multimodal mmproj); no se detallan otros niveles |
-| Idiomas soportados | en (ingles, con vocabulario recortado a 97.344 tokens) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-
-Datos adicionales de la release: tamano del repositorio 2,6 GB; SHA-256 publicado para ambos archivos (`obuntu-actor-pro-IQ4_XS.gguf` y `obuntu-actor-pro-mmproj-q8_0.gguf`).
+| Arquitectura | Vision-lenguaje (mPLUG/GUI-Owl-1.5-4B-Instruct) con proyector multimodal; pesos GGUF para llama.cpp |
+| Parametros totales | 3.882.712.576 (~3,9 B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4.096 tokens (valor de ejemplo en el comando de llama-server) |
+| Tipos de cuantizacion | IQ4_XS (pesos del LLM, 2,17 GB) + q8_0 (proyector de vision, 454 MB) |
+| Idiomas soportados | Ingles (vocabulario podado a 97.344 tokens) |
+| Licencia | MIT |
+| Formato de pesos | GGUF |
+| Pipeline | image-text-to-text |
+| Datasets de entrenamiento | ServiceNow/GroundCUA, xlangai/Jedi, OS-Atlas, recortes sinteticos, obuntu-os/obuntu-desktop-gym-v1 |
+| Tamano del repositorio | 4,7 GB |
+| Descargas (Hub) | 499 |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla el diseno interno de la red: describe el resultado como un modelo vision-lenguaje de 4B para grounding de interfaz, derivado de mPLUG/GUI-Owl-1.5-4B-Instruct, con un proyector multimodal separado (mmproj) en formato gabinete GGUF para uso con llama.cpp. Se menciona un vocabulario recortado al ingles de 97.344 tokens y un `imatrix` de dominio aplicado durante la cuantizacion, lo que explica el tamano reducido del archivo IQ4_XS (2,10 GB) frente a los 3,9B parametros del modelo.
+El modelo parte de mPLUG/GUI-Owl-1.5-4B-Instruct, un VLM de 4B con vision y lenguaje integrados mediante un proyector entre el encoder de imagen y el LLM. La version distribuida aqui no es un modelo nuevo desde cero sino un destilado/ajustado con QLoRA y una fase posterior de GRPO (Group Relative Policy Optimization) sobre la tarea de grounding. El vocabulario del LLM esta reducido a 97.344 tokens, lo que reduce el tamano de los embeddings y el coste de inferencia.
 
-El ajuste de dominio se apoya en dos datasets publicos del proyecto: obuntu-desktop-gym-v1 (entorno de gimnasio de escritorio) y obuntu-intents-v1 (intenciones de usuario). No se informa del numero de tokens de entrenamiento, de la composicion detallada del dataset ni de si se emplearon tecnicas de RLHF o DPO. La evaluacion reportada incluye 54 muestras de rechazo y las 40 poligonos de OSWorld-G, lo que sugiere que el modelo ha sido entrenado tambien para responder con rechazo cuando el objetivo no es determinable, aunque la model card no detalla el mecanismo.
+El entrenamiento tuvo tres etapas: primero QLoRA SFT sobre GroundCUA, Jedi, OS-Atlas y recortes sinteticos; despues varias rondas de GRPO (v1, v4 y v7). La v7 entreno con 578 prompts (416 provenientes de una maquina virtual GNOME y 162 de GroundCUA) seleccionados por ser casos que la v4 resoia solo parcialmente. El codigo y los resultados completos, incluidas las ejecuciones fallidas, estan en el repositorio obuntu-os/obuntu-ai.
+
+La inferencia se realiza con una cascada de tres etapas de recorte y zoom sobre la captura de pantalla. Los resultados publicados corresponden a esa cascada, no a una pasada directa. El propio autor advierte de que sin la cascada el rendimiento cae significativamente en pantallas 4K: con v1, ScreenSpot-Pro se queda en 40,48%.
 
 ## Capacidades
 
-- Image-text-to-text: razonamiento sobre capturas de pantalla junto con instrucciones en ingles.
-- GUI grounding: localizacion de elementos de interfaz mediante coordenadas puntuales y regiones poligonales (el modo estricto de OSWorld-G evalua `point_in_polygon`).
-- Computer-use como actor: el nombre "Actor" y el pipeline `image-text-to-text` indican generacion de acciones sobre la GUI, aunque la model card no especifica el formato exacto de salida.
-- Razonamiento multi-etapa mediante una cascada de 3 etapas con crop-zoom, que mejora de forma significativa los resultados frente al modo de una sola pasada.
-- Rechazo controlado: evaluado sobre 54 muestras de refusals, con cero salidas no parseadas segun el autor.
-- Multilingue: limitado al ingles (idioma declarado `en` y vocabulario recortado).
-- No se mencionan tool calling, function calling, modo thinking ni capacidades de audio.
+- GUI grounding: dada una instruccion en texto y una captura de pantalla, devuelve la posicion del elemento a hacer clic.
+- Procesamiento de vision a texto (pipeline image-text-to-text).
+- Operacion con cascada de recorte y zoom en tres etapas para localizar objetivos pequenos en pantallas de alta resolucion.
+- Soporte de conversaciones (tag conversational) y chat template con `--jinja`.
+- Ejecucion local con llama.cpp / llama-server, incluyendo `obuntu-model-fetch pilot` en el entorno Obuntu.
+- No incluye soporte multilingue mas alla del ingles.
+- No se ha documentado soporte de tool calling, function calling, modo thinking ni salida estructurada especifica.
 
 ## Casos de uso
 
-- Automatizacion de escritorio en local: el modelo devuelve coordenadas de elementos a partir de una instruccion en ingles y una captura, por lo que puede alimentar un agente que ejecute clics y entradas en un escritorio virtual. Su tamano de 2,55 GB lo hace viable en el propio equipo del usuario.
-- Ampliacion de resolucion de objetivos en pantallas densas: la cascada de crop-zoom de 3 etapas eleva ScreenSpot-Pro del 40,48% al 63,19% y UI-Vision del 28,91% al 35,23%, lo que la hace adecuada para flujos donde los iconos son pequenos (IDE, paneles de administracion, aplicaciones de diseno).
-- Agentes de soporte que reproducen pasos: dado un ticket en ingles, el modelo localiza los controles necesarios en la aplicacion y permite generar un guion reproducible de acciones para diagnostico o documentacion.
-- Testing de interfaz asistido: grounding sobre capturas de la aplicacion bajo prueba permite localizar botones y campos sin depender de selectores DOM, util en aplicaciones de escritorio o canvas.
-- Ejecucion en portatiles con GPU de 8 GB: con 83-95 tok/s de decodificacion y 3.666-3.900 tok/s de prefill en una RTX 2000 Ada a 55 W, es apto para demostraciones y pilotos en equipos de desarrollo sin servidor dedicado.
-- Despliegue bajo demanda con liberacion de VRAM: la model card cita OnDemandPilotProxy de Obuntu, que descarga el modelo a 0 MB de VRAM en reposo, lo que encaja en escritorios compartidos o estaciones que no pueden reservar GPU de forma permanente.
-- Reentrenamiento o ajuste fino propio: al publicarse el codigo de entrenamiento y los datasets, equipos que necesiten adaptar el grounding a una aplicacion concreta pueden partir de esta base y de su pipeline.
+- Automatizacion de escritorio con agentes: integrado en Obuntu Pilot, el modelo recibe la instruccion y la captura y predice donde pinchar; permite secuencias multi-paso cuando el orquestador llama repetidamente al actor sobre nuevas capturas.
+- RPA local sin nube: al ejecutarse en una GPU de portatil (RTX 2000 Ada, 55-75 W) y pesar ~2,6 GB, encaja en entornos con requisitos de privacidad donde no se puede enviar la pantalla a una API.
+- Asistente de accesibilidad: dado un comando en ingles, sobrelleva la localizacion de botones y controles en interfaces de escritorio para usuarios con dificultades motoras.
+- Pruebas de interfaz automatizadas: un arnes de QA puede usar el modelo para hacer clic sobre controles identificados por descripcion textual, cubriendo pruebas exploratorias sobre aplicaciones de escritorio.
+- Demostraciones y formacion en computer-use: la cuantizacion IQ4_XS corre en hardware asequible, lo que facilita reproducir evaluaciones sobre ScreenSpot-v2 (93,24%) o OSWorld-G (71,37%) en local.
+- Primera pasada en un pipeline de grounding mas grande: el modelo sirve como propositor rapido de coordenadas que un segundo modulo (VLM mas grande o verificador) refina o valida.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en modo IQ4_XS sobre GPU RTX 2000 Ada de 8 GB, con `--strict-official` (sin submuestreo, `point_in_polygon` estricto en las 40 poligonos de OSWorld-G, 54 refusals y las 5.479 muestras de UI-Vision; 0 salidas no parseadas). Total de muestras evaluadas: n = 8.896.
+Resultados publicados por el autor en la model card, medidos en la misma sesion con el mismo proyector y cascada de recorte-zoom sobre una RTX 2000 Ada:
 
-| Modo | ScreenSpot-v2 (n=1.272) | ScreenSpot-Pro (n=1.581) | OSWorld-G (n=564, estricto) | UI-Vision (n=5.479) |
-|---|---:|---:|---:|---:|
-| Single-pass (crop_zoom=0) | 92,06% | 40,48% | 57,98% | 28,91% |
-| Cascada crop-zoom de 3 etapas | no disponible | 63,19% | 61,17% | 35,23% |
+| Benchmark | n | GRPO v1 | GRPO v7 | victorias/derrotas | p (McNemar exacto) |
+|---|---:|---:|---:|---:|---:|
+| OSWorld-G | 510 | 68,04% | 71,37% | 28 / 11 | 0,0095 |
+| UI-Vision (300 basicos, 300 funcionales, 300 espaciales) | 900 | 32,56% | 35,89% | 59 / 29 | 0,0018 |
+| ScreenSpot-v2 | 1.272 | 91,43% | 93,24% | 32 / 9 | 0,0004 |
+| ScreenSpot-Pro | 1.581 | 63,50% | 65,15% | 93 / 67 | 0,048 |
+| GroundCUA (seis apps no vistas, split interno) | 741 | 63,43% | 65,86% | 39 / 21 | 0,027 |
 
-No se han publicado en la informacion disponible resultados de benchmarks externos independientes ni comparativas con otros modelos.
+Notas del autor: la subdivisión espacial de UI-Vision se queda en 22,7% (sin mejora respecto a v1); OSWorld-G corresponde a los 510 items sin los 54 items de rechazo; no se ha evaluado v7 sin la cascada de zoom; existen casi-duplicados de pantallas de entrenamiento en 3 items de OSWorld-G y 20 de UI-Vision.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: los archivos suman 2,55 GB en disco (2,10 GB IQ4_XS + 454 MB mmproj q8_0); a ello hay que anadir la cache KV para el contexto, no cuantificada en la model card.
-- GPU de referencia del autor: RTX 2000 Ada de 8 GB de portatil a 55 W, con 83-95 tok/s de decodificacion y 3.666-3.900 tok/s de prefill.
-- Cabe en GPU de consumo: si, en el rango de 8 GB o superior (a modo orientativo, cualquier tarjeta de 8 GB o mas deberia acomodar el modelo; la model card solo confirma la RTX 2000 Ada).
-- Opciones de despliegue: llama.cpp (`llama-server` con `-m`, `--mmproj` y `-ngl 99`), Ollama, LM Studio y el motor obuntu-inferd; tambien compatible con endpoints (`endpoints_compatible`).
-- Contexto de ejemplo: `-c 4096` en el comando de arranque publicado.
-- Latencia y throughput: solo los datos del autor indicados arriba; no se reportan latencias p95 ni throughput por lote.
+- VRAM estimada: los pesos ocupan ~2,17 GB (LLM IQ4_XS) + ~0,45 GB (proyector q8_0) ≈ 2,6 GB; con la cache KV a 4K tokens y los embeddings de imagen el consumo real ronda los 4-5 GB.
+- GPU recomendadas: RTX 2000 Ada 55-75 W (validada por el autor), RTX 4060 Ti 16 GB, RTX 4070+, A100, H100. Cualquier GPU con >=6 GB de VRAM puede ejecutarlo.
+- Cabe en GPU de consumo: si, en cualquier tarjeta con >=6 GB (RTX 3060, 4060, 4070, 4080, 4090; Tambien portatiles con 8 GB).
+- Opciones de despliegue: llama.cpp / llama-server con `-ngl 99 -c 4096 --image-min-tokens 1024 --flash-attn on --jinja`; en Obuntu mediante `obuntu-model-fetch pilot`. vLLM y TGI no estan documentados para este GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada. El autor solo indica que el modelo se ejecuta en una RTX 2000 Ada de 55-75 W.
 
 ## Comparativa con modelos similares
 
-La model card no incluye comparativa frente a otros modelos. Como referencia, la unica relacion documentada es con el modelo base del que deriva:
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento publicado por el autor |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| obuntu-actor-pro-4b-GGUF | 3,88B | 4096 (ejemplo de uso) | GGUF (IQ4_XS + mmproj q8_0) | apache-2.0 | ScreenSpot-v2 92,06%; ScreenSpot-Pro 40,48% (63,19% con cascada) |
-| mPLUG/GUI-Owl-1.5-4B-Instruct (base) | no disponible en la informacion | no disponible | safetensors (previsiblemente; no confirmado) | apache-2.0 | no disponible en la informacion |
+| Obuntu Actor Pro 4B (GRPO v7) | ~3,9 B | 4.096 | GUI grounding + vision-lenguaje | MIT | GGUF en Hugging Face |
+| mPLUG/GUI-Owl-1.5-4B-Instruct | ~4 B | no disponible | GUI grounding + vision-lenguaje | no disponible en la informacion | Hugging Face (modelo base) |
+| Modelos GUI grounding de grounding puro (sin VLM) | típicamente <1 B | no disponible | Solo grounding | no disponible | no disponible |
+| VLMs generalistas de ~4 B (p. ej. Qwen2-VL-2B / 7B) | 2-9 B | 32K+ | Vision-lenguaje general, no especializado en grounding | Apache-2.0 en algunos casos | Hugging Face |
 
-No se dispone de datos de otros modelos de grounding comparables en la informacion proporcionada.
+No se han facilitado datos comparativos directos contra modelos concretos en la informacion disponible. El referente mas cercano es el modelo base mPLUG/GUI-Owl-1.5-4B-Instruct, sobre el que este modelo parte.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo ingles declarado (`en`) y vocabulario recortado a 97.344 tokens, por lo que el rendimiento fuera del ingles no esta garantizado y probablemente sea peor.
-- Los benchmarks los publica el propio autor con su harness (`--strict-official`); no hay verificacion independiente en la informacion disponible.
-- En pantallas densas el rendimiento cae de forma marcada: UI-Vision se queda en 28,91% en una sola pasada y 35,23% con cascada, y ScreenSpot-Pro en 40,48% frente al 92,06% de ScreenSpot-v2.
-- La cascada de crop-zoom de 3 etapas implica tres pases de inferencia y mayor coste de latencia, no cuantificado en la model card.
-- La salida es de grounding; el modelo no ejecuta acciones por si mismo, de modo que la seguridad del bucle de agentes (confirmacion, limites de accion) recae en el sistema que lo integra.
-- Riesgo de alucinacion de coordenadas: sin un mecanismo de verificacion en la aplicacion cliente, un clic erroneo sobre la interfaz es posible, aunque el autor reporta 54 muestras de rechazo evaluadas.
-- Licencia Apache-2.0 permite uso comercial, pero hereda las condiciones del modelo base mPLUG/GUI-Owl-1.5-4B-Instruct, tambien Apache-2.0 segun la model card.
-- La model card no documenta sesgos, composicion de los datasets de entrenamiento ni numero de tokens, por lo que no se puede evaluar el sesgo de dominio de las pantallas utilizadas.
-- Formato GGUF: la calidad en IQ4_XS es inferior a la del modelo en precision completa; no se publican comparativas contra FP16/BF16.
+- Instrucciones espaciales debiles: 22,7% en la subdivision espacial de UI-Vision, sin mejora sobre v1.
+- Los resultados publicados dependen de una cascada de recorte-zoom en tres etapas; sin ella el rendimiento cae drasticamente (v1: 40,48% en ScreenSpot-Pro). v7 no ha sido medido sin la cascada.
+- Solo ingles: vocabulario podado a 97.344 tokens, sin garantia para otros idiomas.
+- Predice una posicion: no comprueba si un clic es seguro, deseado o destructivo, y no hace verificacion de efecto.
+- Riesgo de alucinacion de coordenadas sobre pantallas fuera de distribucion o paletas/idiomas no vistos.
+- Casi-duplicados entre entrenamiento y evaluacion en 3 items de OSWorld-G y 20 de UI-Vision, lo que infla ligeramente las cifras.
+- Evaluaciones parciales: OSWorld-G con 510 de 564 items y UI-Vision con 900 de 5.479.
+- Sin datos publicados de sesgos conocidos por el autor.
+- Restricciones de licencia: MIT, permite uso comercial y modificacion con atribucion; no obstante, el modelo base mPLUG/GUI-Owl-1.5-4B-Instruct tiene su propia licencia (no detallada aqui) que puede anadir obligaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/obuntu-os/obuntu-actor-pro-4b-GGUF
 - Modelo base: https://huggingface.co/mPLUG/GUI-Owl-1.5-4B-Instruct
-- Codigo de entrenamiento y evaluacion: https://github.com/obuntu-os/obuntu-ai
-- Dataset de entrenamiento: https://huggingface.co/datasets/obuntu-os/obuntu-desktop-gym-v1
-- Dataset de intenciones: https://huggingface.co/datasets/obuntu-os/obuntu-intents-v1
-- SHA-256 IQ4_XS: `af579843fd9a9b4613b8c72843f8586287c980f780655847df85c320ab0f2cf8`
-- SHA-256 mmproj q8_0: `6006f5bfc9d3e6d9ba2b466c54277c5ed7dd3831e99b7e01092c934c2c1946b7`
+- Repositorio y documentacion de entrenamiento: https://github.com/obuntu-os/obuntu-ai/blob/master/docs/models/actor-pro-ab.md
+- Dataset de entorno de escritorio: https://huggingface.co/datasets/obuntu-os/obuntu-desktop-gym-v1
+- Dataset GroundCUA: https://huggingface.co/datasets/ServiceNow/GroundCUA
+- Dataset Jedi: https://huggingface.co/datasets/xlangai/Jedi

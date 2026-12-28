@@ -2,106 +2,98 @@
 
 ## Resumen
 
-`bitsbyteslab/nemotron-3.5-asr-streaming-0.6b-CoreML` es una conversión optimizada a CoreML del modelo de reconocimiento automático del habla `nvidia/nemotron-3.5-asr-streaming-0.6b`, publicada por el usuario bitsbyteslab. Se trata de un sistema ASR en streaming con arquitectura Cache-Aware FastConformer-RNNT de 24 capas y 638 millones de parámetros en FP32, diseñado para ejecutarse íntegramente en el Apple Neural Engine (ANE) de dispositivos con iOS 18 o macOS 15 en adelante.
+`bitsbyteslab/nemotron-3.5-asr-streaming-0.6b-CoreML` es la conversion a CoreML del modelo de reconocimiento automatico del habla (ASR) en streaming de NVIDIA `nvidia/nemotron-3.5-asr-streaming-0.6b`, con 638 millones de parametros y arquitectura Cache-Aware FastConformer-RNNT. El paquete, publicado por bitsbyteslab, esta pensado para ejecucion local en dispositivos Apple: iPhone, iPad y Mac con Apple Silicon, sobre iOS 18+ y macOS 15+.
 
-El problema que resuelve es la transcripción de voz en tiempo real completamente offline en hardware Apple Silicon, sin depender de servidores externos ni de GPU dedicadas. El paquete pesa 654,14 MB (un 73 % menos que los 2,4 GiB del `model.safetensors` original en FP32) y está diseñado para una latencia de streaming de 560 ms con un lookahead de 6 frames.
+La relevancia de esta conversion radica en que consolida toda la inferencia en hardware Apple: el encoder corre integramente en la Neural Engine (ANE, 2.275 de 2.275 operaciones) y la decodificacion RNN-T greedy se ejecuta en CPU con `Accelerate.BNNSGraph` sin asignaciones en heap, lo que permite transcripcion multilingue en tiempo real sin conexion a la nube. El bundle ocupa 654,14 MB, un 73 % menos que los 2,4 GiB de los pesos FP32 en safetensors, y soporta 40 variantes de idioma mas deteccion automatica.
 
-Su relevancia radica en el nivel de optimización: el 100 % de las operaciones del encoder (2.275 de 2.275) residen en ANE, con un rendimiento de 34,1–35,7× RTFx sobre audio en streaming y paridad exacta token a token con la implementación de referencia en PyTorch FP32. Soporta 36 idiomas, entre ellos español, inglés, alemán, francés, árabe, japonés, chino y coreano.
+Se entrega como cinco bundles `.mlmodelc` precompilados (submuestreo, tres chunks de encoder y RNN-T unificado) acompanados de sidecars binarios (embeddings, sesgos de prompt de idioma, filtro Mel) y ficheros de configuracion del tokenizador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cache-Aware FastConformer-RNNT (24 capas, encoder FastConformer + decoder LSTM 2 capas + joint) |
-| Parametros totales | 638,00 M (FP32 en el modelo original; encoder de 604,55 M en el paquete CoreML) |
+| Arquitectura | Cache-Aware FastConformer-RNNT (encoder convolucional con atencion relativa + predictor LSTM de 2 capas + joint) |
+| Parametros totales | 638 M (encoder dividido en 24 capas con proyecciones QKV fusionadas; 25,17 M en `relative_k_proj`) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Cache KV estática de C=56 frames + cache convolucional de 8 frames; latencia de streaming de 560 ms (lookahead = 6, 7 frames de encoder por chunk) |
-| Tipos de cuantizacion | W8A16 (per-channel simétrica) en capas del encoder, W8A32 en el RNNT, FP16 en capas L00, L23, proyectores y subsampling |
-| Idiomas soportados | 36 idiomas: en, es, de, fr, it, ar, ja, ko, pt, ru, hi, zh, vi, he, nl, cs, da, pl, no, sv, th, tr, bg, el, et, fi, hr, hu, lt, lv, ro, sk, uk, mt, sl |
-| Licencia | OpenMDW-1.1 |
-| Formato de pesos | CoreML MLProgram (`.mlmodelc`) + binarios crudos FP16/FP32 para sidecars |
+| Longitud de contexto | Caches KV estaticas de `C = 56` frames de encoder y caches convolucionales causales de 8 frames; ventana de lookahead de 6 frames (tier de 560 ms) |
+| Tipos de cuantizacion | W8A16 (encoder y submuestreo), W8A32 (RNN-T en BNNSGraph), FP16 (L00, L23, head, submuestreo y embeddings) |
+| Idiomas soportados | 40 variantes de idioma-locale, incluyendo en, es, de, fr, it, ar, ja, ko, pt, ru, hi, zh, vi, he, nl, cs, da, pl, no, sv, th, tr, bg, el, et, fi, hr, hu, lt, lv, ro, sk, uk, mt, sl, mas modo `auto` |
+| Licencia | OpenMDW-1.1 (`other`) |
+| Formato de pesos | CoreML `.mlmodelc` precompilado (submuestreo, encoder en 3 chunks, RNN-T unificado) + sidecars binarios FP16/FP32 (`decoder_embedding_fp16.bin`, `prompt_biases.bin`, `mel_filters.bin`) y tokenizador SentencePiece BPE de 13.088 tokens |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Cache-Aware FastConformer-RNNT de NVIDIA con 24 capas de encoder, subsampling convolucional causal de 3 etapas (Conv2d depthwise-separable 8×) y un decoder RNN-T formado por una LSTM de 2 capas (640 dimensiones) más una cabeza conjunta que proyecta a 13.088 tokens. El vocabulario es SentencePiece BPE con `vocab_size = 13088` y `blank_token_id = 13087`. La entrada es audio mono PCM a 16 kHz, procesado mediante un banco de filtros Mel Slaney de 128 bins.
+El modelo base de NVIDIA es un ASR streaming Cache-Aware FastConformer-RNNT de 638 M de parametros. El encoder consta de 24 capas FastConformer con proyecciones QKV fusionadas (`[3072, 1024]`), atencion relativa con `relative_k_proj` horneada estaticamente en FP64 para `P = 62` offsets y caches KV de tamano fijo `C = 56`. El submuestreo es un Conv2d causal de 3 etapas que aplica un factor 8x (1 frame de encoder equivale a 80 ms). El decodificador RNN-T combina un predictor LSTM de 2 capas con un joint con `argmax` dentro del grafo.
 
-La conversión a CoreML se estructura en un pipeline dividido entre host CPU, ANE y `Accelerate.BNNSGraph`: la extracción Mel corre en host con vDSP, el encoder completo (subsampling + 3 chunks de capas) se ejecuta al 100 % en ANE con `outputBackings` zero-copy, y el bucle de decodificación greedy RNN-T corre en `BNNSGraph` con cuantización W8A32 y argmax integrado en el grafo. El modelo usa condicionamiento por prompt de 128 identificadores de idioma precalculados (`default_prompt_id = 101` para modo `auto`) en una tabla de sesgos `[128, 2048]`.
-
-Los datos de entrenamiento originales del modelo base no están detallados en la información disponible de esta conversión; la model card describe únicamente el proceso de conversión y validación. La validación incluyó 7 casos de auditoría en bucle cerrado comparando PyTorch FP32, CoreML GPU y CoreML ANE, con silencio, habla a -40 dBFS y audio recortado 6×.
+La ingenieria de la conversion, documentada en la model card, incluye varias decisiones destacables: reescalado estatico en potencias de dos (`L00 = 1/64`, `L01..23 = 1/8`, `conv = 1/4`) plegado algebraicamente en los pesos para evitar desbordamientos FP16 sin coste en runtime; particionado del encoder en tres chunks equilibrados (L00..L07, L08..L15, L16..L23+head) con `outputBackings` de copia cero; reincorporacion de las claves posicionales seno/coseno en FP64 y condicionamiento de idioma mediante un simple lookup de fila en `prompt_biases.bin` (`auto = 101`). No se detalla en la informacion disponible el dataset de entrenamiento del modelo base (numero de tokens, composicion, si hubo RLHF/DPO).
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en streaming con latencia de 560 ms y lookahead de 6 frames.
-- Transcripción multilingüe en 36 idiomas con detección automática de idioma mediante prompt conditioning.
-- Funcionamiento completamente offline en dispositivo, sin llamadas a red.
-- Ejecución 100 % en Apple Neural Engine, sin uso de GPU ni CPU para el encoder.
-- Decodificación RNN-T greedy en tiempo real con 0,995 ms por paso de decodificación.
-- Procesamiento de audio con preénfasis 0,97, FFT de 512, ventana de 400 muestras y hop de 160.
-- Robustez frente a silencio, audio de baja amplitud y saturación (verificado en auditorías).
-- Soporte de inicialización en frío (primer chunk con center=True, 49 frames Mel) y chunks posteriores (56 frames Mel, center=False).
+- Reconocimiento automatico del habla en streaming con latencia objetivo de 560 ms por chunk (`lookahead = 6`, 7 frames de encoder por chunk).
+- Multilingue: 40 variantes de idioma-locale mas deteccion automatica de idioma mediante biases de prompt precalculados.
+- Inferencia completamente local en dispositivo Apple (iPhone/iPad con iOS 18+, Mac con macOS 15+), con el encoder al 100 % en la Neural Engine (2.275 de 2.275 operaciones) y decodificacion RNN-T en CPU con `Accelerate.BNNSGraph`.
+- Greedy decoding con hasta 10 simbolos por frame y `argmax` dentro del grafo del joint, sin asignaciones en heap.
+- Entrada de audio a 16 kHz mono Float32; preprocesado Log-Mel de 128 bins (Slaney) en CPU del host.
+- No dispone de tool calling, agentes, vision, audio (entrada distinta de ASR) ni modo thinking, por ser un modelo exclusivamente de reconocimiento del habla.
 
 ## Casos de uso
 
-- Transcripción en directo en apps iOS/macOS: integración del bundle CoreML en una app nativa para dictado por voz o subtitulado en tiempo real, aprovechando la residencia total en ANE y los 560 ms de latencia para una experiencia conversacional.
-- Asistentes de voz offline: sustitución de servicios ASR en la nube en asistentes personales o domésticos que deben funcionar sin conectividad, con detección automática de idioma para usuarios multilingües.
-- Reuniones y notas en macOS: captura en streaming de audio de videollamadas y generación de transcripciones locales sin enviar datos sensibles a terceros, con soporte de los 36 idiomas para equipos internacionales.
-- Accesibilidad: subtitulado en directo para personas con discapacidad auditiva en apps de iOS, sin coste de servidor y con privacidad garantizada al no salir el audio del dispositivo.
-- Procesamiento por lotes en Mac: transcripción masiva de grabaciones (entrevistas, podcasts, clases) usando el modo step con `center=False` y mayor throughput en Apple Silicon.
-- Integración en pipelines de edición de vídeo: generación automática de pistas de subtítulos en Final Cut o DaVinci Resolve en macOS mediante un plugin que consuma el bundle CoreML.
-- Sistemas de voz para automoción o entornos sin red: transcripción de comandos o notas en vehículos compatibles con CarPlay y chips Apple, donde la latencia de 560 ms y la ausencia de conexión son requisitos.
+- Transcripcion en tiempo real en aplicaciones iOS: integrar los cinco bundles `.mlmodelc` en una app con `AVAudioEngine` para transcribir llamadas, reuniones o notas de voz sin enviar audio a la nube; encaja por su ejecucion 100 % en dispositivo y su tier de 560 ms.
+- Dictado multilingue offline: el modelo selecciona sincronizacion de idioma via `prompt_biases.bin`, adecuado para teclados o asistentes de dictado que cambian entre los 40 idiomas soportados sin reconexion.
+- Subtitulado en vivo en Mac: usando el encoder a 34-36x RTFx sobre chunks de 560 ms, es viable generar subtitulos sincronizados para video o presentaciones locales.
+- Asistentes de voz on-device que requieren privacidad: transcripcion de comandos de voz o llamadas confidenciales en entornos donde no se permite salida de audio a servicios externos.
+- Accesibilidad: transcripcion en directo de conversaciones para personas con discapacidad auditiva en iPhone/iPad, gracias a la ejecucion local sin dependencia de red.
+- Pistas de reuniones grabadas en batch: procesar ficheros WAV mediante el pipeline host (Log-Mel) y los bundles ANE, util en Mac para actas multipartito en varios idiomas.
 
 ## Benchmarks y rendimiento
 
-Datos de rendimiento publicados en la model card (no son benchmarks de precisión WER estándar, sino métricas de ejecución y paridad):
+La model card aporta metricas de rendimiento y paridad numerica medidas en dispositivo, no benchmarks academicos (por ejemplo WER) del modelo base:
 
-| Metrica | Valor |
+| Metrica | Resultado medido |
 |---|---|
-| Residencia ANE | 2.275 / 2.275 operaciones (100 %), 0 GPU / 0 CPU |
-| Throughput encoder (ANE) | 15,66–16,41 ms por chunk de 560 ms (34,1–35,7× RTFx) |
-| `outputBackings` zero-copy | 390 / 390 (100 %) |
-| Paso de decodificación RNN-T | 0,995 ms (`decoder(1T)` 0,547 ms + `joint(MT)` 0,448 ms) |
-| Paridad token a token con PyTorch FP32 | 7 / 7 casos (100 %) en GPU y ANE |
-| Diferencia PT↔ANE | 30,38–32,66 dB, coseno 0,99954–0,99973 |
-| Diferencia GPU↔ANE | 37,86–46,32 dB |
-| Errores numéricos | 0 NaN / 0 Inf |
-| Filtro Mel vs Hugging Face | 130,75 dB de diferencia |
+| Tamano del bundle | 654,14 MB (-73 % frente a 2,4 GiB en FP32 safetensors) |
+| Residencia en ANE | 100,00 % (2.275 de 2.275 ops; 0 GPU, 0 CPU via `MLComputePlan`) |
+| Velocidad del encoder | 15,66-16,41 ms por chunk de 560 ms (34-36x RTFx, 100 % `outputBackings`) |
+| Decodificacion RNN-T | 0,995 ms por token (0,547 ms decoder 1T + 0,448 ms joint MT via `BNNSGraph`) |
+| Paridad numerica | 7/7 tokens identicos exactos (SNR de 30,4-32,7 dB, cos >= 0,9995, 0 NaN) |
+| Filtro Mel | 129 KB, `mel_filters.bin` Float32 [257, 128], exacto Slaney, 130,75 dB vs HF |
 
-No se han publicado resultados de benchmarks de precisión (WER por idioma) en la información disponible.
+No se han publicado resultados de benchmarks academicos tipo MMLU, HumanEval o GSM8K en la informacion disponible para este modelo (ni aplicarian, al ser un modelo de ASR).
 
 ## Requisitos de hardware
 
-- Hardware objetivo: dispositivos Apple con Neural Engine, es decir, iPhone y iPad con iOS 18 o superior y Mac con macOS 15 o superior (Apple Silicon).
-- VRAM/unificada estimada: el bundle pesa 654,14 MB en disco; en ejecución se añaden los buffers de activación del encoder (7 frames × 640 dimensiones) y las caches KV (C=56) y convolucional (8 frames), lo que en la práctica cabe holgadamente en los 8 GB de memoria unificada de un iPhone/Mac base.
-- GPU recomendadas: no aplica; la inferencia está diseñada para ejecutarse en ANE. GPU discreta no disponible ni necesaria.
-- Cabe en hardware de consumo: sí, en cualquier dispositivo Apple Silicon con iOS 18+/macOS 15+, incluidos iPhone de gama media reciente y Mac con chip M.
-- Opciones de despliegue: CoreML MLProgram nativo (CoreML framework en Swift/Objective-C), `Accelerate.BNNSGraph` para el décoder; no compatible con vLLM, llama.cpp ni Ollama por ser un modelo ASR y no un LLM.
-- Latencia y throughput: 560 ms de latencia de streaming, 15,66–16,41 ms por chunk de 560 ms en ANE, 0,995 ms por paso de decodificación en BNNSGraph.
+- Hardware objetivo: Apple Silicon (ANE integrada) con iOS 18+ o macOS 15+; el encoder requiere Neural Engine y no esta pensado para GPU Apple ni CPU pura.
+- Tamano en disco: 654,14 MB para el bundle de modelos; el repo completo ocupa 0,7 GB.
+- Memoria: caches KV estaticas de 56 frames y caches convolucionales de 8 frames; no se especifica RAM exacta en la informacion disponible.
+- No cabe ni esta previsto en GPU NVIDIA ni AMD: es un formato CoreML especifico de Apple.
+- Opciones de despliegue: `MLModel` y `BNNSGraphCompileFromFile` en apps nativas; descarga del bundle con `hf download bitsbyteslab/nemotron-3.5-asr-streaming-0.6b-CoreML --local-dir ./nemotron-3.5-asr-coreml`. No es compatible con vLLM, llama.cpp u Ollama, al ser ASR, no LLM.
+- Latencia y throughput: encoder 15,66-16,41 ms por chunk de 560 ms (34-36x RTFx); decoder 0,547 ms/token; joint 0,448 ms/token; decodificacion total 0,995 ms/token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / streaming | Licencia | Plataforma |
-|---|---|---|---|---|
-| bitsbyteslab/nemotron-3.5-asr-streaming-0.6b-CoreML | 638 M (encoder CoreML 604,55 M) | Cache KV C=56, latencia 560 ms, 36 idiomas | OpenMDW-1.1 | Apple ANE (iOS 18+/macOS 15+) |
-| nvidia/nemotron-3.5-asr-streaming-0.6b (original FP32) | 638 M | Mismo modelo base, FastConformer-RNNT con 40 prompts de idioma | OpenMDW-1.1 | PyTorch GPU/CPU (CUDA, MPS) |
-| Whisper (large-v3) | 1.550 M | Ventana fija de 30 s, no streaming nativo | MIT | Multiplataforma |
-| Conformer-RNNT streaming (linea NVIDIA NeMo) | variable | Streaming por chunks, sin cuantización CoreML | dependiente del modelo base | NVIDIA NeMo / CUDA |
+| Modelo | Parametros | Formato / plataforma | Contexto streaming | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `bitsbyteslab/nemotron-3.5-asr-streaming-0.6b-CoreML` | 638 M | CoreML `.mlmodelc` / ANE + BNNSGraph, iOS 18+, macOS 15+ | Caches C=56, lookahead 6 (560 ms) | OpenMDW-1.1 | Hugging Face (51 descargas) |
+| `nvidia/nemotron-3.5-asr-streaming-0.6b` (modelo base) | 638 M | Safetensors FP32 (2,4 GiB) / GPU NVIDIA | Cache-Aware FastConformer-RNNT en streaming | OpenMDW-1.1 | Hugging Face / NVIDIA |
+| Whisper-large-v3 (referencia de ASR multilingue) | 1.550 M | PyTorch / ONNX / CoreML comunitario | No nativo en streaming (requiere chunking) | MIT | Amplia |
+| Alternativas streaming on-device | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Nota: las comparaciones con Whisper y con otros modelos NeMo son meramente estructurales; no se han publicado resultados de WER comparativos en la información disponible.
+Nota: las cifras de Whisper corresponden a conocimiento general del modelo, no a informacion proporcionada en la ficha; no hay datos de WER comparativos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No se han publicado resultados de WER por idioma en la información disponible, por lo que se desconoce la precisión real en cada uno de los 36 idiomas, especialmente en los de menor recursos (mt, sl, hr, lv, etc.).
-- El modelo está restringido a ecosistema Apple (CoreML + ANE + BNNSGraph); no se puede ejecutar en Linux, Windows, Android ni en GPU NVIDIA/AMD.
-- La cuantización W8A16/W8A32 introduce pérdida numérica; aunque la paridad token a token es del 100 % en los 7 casos auditados, no se garantiza en todos los registros de audio, acentos o condiciones de ruido.
-- El condicionamiento por prompt de idioma (128 IDs) puede tener sesgos hacia idiomas con más datos de entrenamiento; la detección automática (`default_prompt_id = 101`) puede fallar en fragmentos muy cortos o con cambio de idioma dentro del mismo audio.
-- Licencia OpenMDW-1.1: conviene revisar sus términos antes de uso comercial, aunque está descrita como commercial-friendly.
-- La ventana de contexto en streaming es fija (C=56 frames) y no permite adaptarse a audios extremadamente largos sin segmentación externa.
-- El paquete requiere iOS 18+/macOS 15+; dispositivos o sistemas anteriores no son compatibles.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una conversión recién publicada sin validación comunitaria independiente.
+- Solo ejecucion en Apple: la conversion CoreML `.mlmodelc` no es portable a otros sistemas; el proyecto no ofrece pesos GGUF ni safetensors.
+- Licencia OpenMDW-1.1: es una licencia `other`; hay que revisar sus terminos (`https://openmdw.ai/license/1-1/`) antes de uso comercial.
+- Dependencia del modelo base: las prestaciones y posibles sesgos derivan de NVIDIA; no se documentan sesgos, WER por idioma ni calidad en el modelo card suministrado.
+- Latencia acotada: el tier de 560 ms puede ser insuficiente para aplicaciones de interaccion muy rapida; no se documentan otros tiers con esta conversion.
+- Riesgo de alucinacion de transcripcion: no se reportan medidas de robustez frente a ruido, acentos o audio fuera de dominio; sin WER no es posible cuantificarlo.
+- Sin soporte en la informacion disponible para tool calling, agentes ni capacidades de LLM; si se necesita un LLM, no es el modelo adecuado.
+- Requiere ficheros sidecar (`decoder_embedding_fp16.bin`, `prompt_biases.bin`, `mel_filters.bin`, tokenizer y configs) junto a los `.mlmodelc`; un empaquetado incompleto rompe la inferencia.
+- La decodificacion es greedy (sin beam search), lo que puede limitar la precision frente a decodificadores con busqueda.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bitsbyteslab/nemotron-3.5-asr-streaming-0.6b-CoreML
+- Modelo en Hugging Face: https://huggingface.co/bitsbyteslab/nemotron-3.5-asr-streaming-0.6b-CoreML
 - Modelo base: https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- No se han encontrado papers, blogs, repositorios adicionales o demos en la información disponible.
+- Descarga CLI: `hf download bitsbyteslab/nemotron-3.5-asr-streaming-0.6b-CoreML --local-dir ./nemotron-3.5-asr-coreml`
