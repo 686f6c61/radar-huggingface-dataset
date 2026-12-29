@@ -2,89 +2,88 @@
 
 ## Resumen
 
-Qwen3.8-27B-MultiTuned-Swift-Uncensored-MTP es una afinación comunitaria (no oficial) publicada por el usuario Malte0621 en Hugging Face. El identificador sugiere que deriva de un modelo base Qwen de aproximadamente 27B parámetros de la familia etiquetada como `qwen3_5` en los metadatos del Hub, con un pipeline declarado `image-text-to-text` (multimodal imagen-texto a texto). Se trata de un fine-tune con ajuste multi-tarea ("MultiTuned"), orientado a conversación y publicado como variante "uncensored" con soporte MTP (Multi-Token Prediction, predicción multi-token).
+Malte0621/Qwen3.8-27B-MultiTuned-Swift-Uncensored-MTP es un ajuste fino (finetune) multimodal del modelo base Qwen/Qwen3.8-27B, publicado en Hugging Face por el usuario Malte0621 el 27 de diciembre de 2026. El nombre y las etiquetas indican que se trata de una variante "MultiTuned" orientada al ámbito del desarrollo de software y la ingeniería ("Swift", "coding", "agentic", "reverse-engineering", "cybersecurity", "gamedev", "luau"), con modificaciones "uncensored" y "abliterated" que eliminan o atenúan los mecanismos de rechazo del modelo original. Incluye la etiqueta "MTP", que corresponde a Multi-Token Prediction, técnica de decodificación especulativa integrada en la familia Qwen3.
 
-El modelo declara 27.781.427.952 parámetros de pesos en los metadatos del Hub y un repositorio de 55,6 GB, lo que encaja con una publicación en `safetensors` en precisión nativa mixta (16/8 bits). La ficha del Hub no incluye información sobre datos de entrenamiento, composición del dataset ni métricas de evaluación.
+El modelo procesa texto e imágenes (pipeline image-text-to-text) y cuenta con 27.781.427.952 parámetros, ~27,8 mil millones, en pesos safetensors con un tamaño de repositorio de 55,6 GB (compatible con pesos en precisión bf16). Se distribuye bajo licencia Apache 2.0, aunque el acceso al repositorio está restringido y requiere aceptar las condiciones en Hugging Face. Con 4 descargas y 0 likes en el momento de la consulta, es un modelo recién publicado y de baja adopción, por lo que debe tratarse como un artefacto experimental.
 
-Su relevancia actual es limitada pero informativa: representa el patrón habitual de los fine-tunes comunitarios sobre bases Qwen recientes, con licencia Apache 2.0 heredada de la base, acceso restringido (gated) y muy poca actividad en el momento de la ficha (0 descargas, 0 likes). Para desarrollo e investigación debe tratarse como un artefacto experimental sin garantías de calidad ni de seguridad de contenido, y conviene validar su comportamiento antes de considerarlo en cualquier uso real.
+Su relevancia radica en combinar un modelo base de última generación con capacidades de razonamiento agéntico, uso de herramientas (MCP, function calling) y visión, más un ajuste sin restricciones de censura, lo que lo hace atractivo para investigadores que necesitan evaluar comportamientos sin rechazo en tareas de seguridad ofensiva, ingeniería inversa o generación de código en dominios especializados (Luau, gamdev), pero también plantea riesgos importantes de uso indebido.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (pipeline `image-text-to-text`; familia etiquetada `qwen3_5`), con soporte declarado de MTP (Multi-Token Prediction) |
-| Parámetros totales | 27.781.427.952 (según metadatos de pesos del Hub) |
-| Parámetros activos | no disponible (no se declara que sea MoE) |
+| Arquitectura | Transformer multimodal (image-text-to-text), familia Qwen3.5/Qwen3.8; MTP (Multi-Token Prediction) segun etiquetas |
+| Parametros totales | 27.781.427.952 (~27,8 M) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en safetensors; repo de 55,6 GB) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponible (pesos safetensors; no se documentan versiones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | no disponible (tag en; no se detalla lista de idiomas) |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Formato de pesos | safetensors (repo de 55,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura más allá de las etiquetas del Hub: backend `transformers`, formato `safetensors`, pipeline `image-text-to-text` y etiqueta de familia `qwen3_5`. El nombre del repositorio indica que se parte de una base Qwen de ~27B y se aplica un ajuste fino multi-tarea ("MultiTuned") y un proceso de eliminación de rechazos ("Uncensored"), además de incluir MTP (Multi-Token Prediction), técnica que añade cabezas auxiliares para predecir varios tokens futuros y acelerar la decodificación especulativa. En los metadatos no se detalla si además se modificó el tokenizador, la torre de visión o la ventana de contexto.
+La arquitectura corresponde a la del modelo base Qwen/Qwen3.8-27B: un transformer multimodal de la familia Qwen3.5/3.8 con capacidad de entrada de imagen y texto, e integración de Multi-Token Prediction (MTP) como mecanismo de decodificación especulativa, que permite generar varios tokens por paso de inferencia y acelerar la decodificación. El modelo tiene ~27,8 mil millones de parámetros totales; no se dispone de datos sobre el tamaño exacto del componente de visión ni de si se trata de una arquitectura híbrida o MoE parcial (no disponible en la información).
 
-No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre el método concreto de "uncensoring" (por ejemplo, si consistió en fine-tuning sobre datos sin rechazos, en abliteración o en edición selectiva de pesos). Tampoco se especifica la procedencia exacta del checkpoint base ni si el MTP se entrenó de forma conjunta o se injertó posteriormente.
+El proceso de entrenamiento documentado es minimalista: se trata de un finetune del base model Qwen/Qwen3.8-27B (etiqueta `base_model:finetune`), con ajustes "MultiTuned" y "Swift". Las etiquetas "uncensored" y "abliterated" sugieren una modificación de las direcciones de activación que producen el rechazo (abliteration), pero no se documentan detalles del dataset, número de tokens, uso de RLHF/DPO ni método exacto de abliteración. Tampoco se especifica qué es "Swift" en el contexto del ajuste (posible referencia a Swift/Apple o a un pipeline propio del autor; no disponible). El repositorio no incluye model card descriptiva con hiperparámetros.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno.
-- Procesamiento de entradas imagen-texto a texto (pipeline `image-text-to-text`), por ejemplo descripción de imágenes o respuestas condicionadas a una imagen.
-- Razonamiento y respuesta a instrucciones, asumiendo las capacidades heredadas de la base Qwen (no verificadas en la información disponible).
-- Decodificación multi-token (MTP) para reducir latencia en generación autoregresiva.
-- Comportamiento "uncensored": el autor declara un ajuste orientado a reducir rechazos del modelo base; no se documenta el alcance ni los efectos.
-- Soporte de tool calling / function calling: no disponible en la información.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información.
-- Capacidades multilingües: no disponibles (el Hub no declara idiomas).
-- Modo "thinking" u otras capacidades especiales adicionales: no disponible.
+- Razonamiento y resolución de problemas (implícito en la familia Qwen3).
+- Generación y asistencia de código de programación, con etiquetas específicas para "coding", "gamedev" y "luau" (el lenguaje embebido de Roblox).
+- Capacidades agénticas y de uso de herramientas: etiquetas "agentic" y "mcp" (Model Context Protocol), lo que sugiere soporte de function calling y ejecución de acciones en entornos agénticos.
+- Visión multimodal: entrada de imágenes junto con texto (pipeline image-text-to-text).
+- Dominios especializados según etiquetas: "reverse-engineering", "cybersecurity", "music", "stem".
+- Comportamiento sin censura ("uncensored"/"abliterated"): se reduce o elimina el rechazo del modelo base ante solicitudes sensibles.
+- Decodificación acelerada mediante MTP (etiqueta "MTP").
+- Idiomas: tag "en" en metadatos; no se documentan otras lenguas.
 
 ## Casos de uso
 
-- Prototipado rápido de asistentes conversacionales multimodales: el pipeline `image-text-to-text` permite construir un chatbot que reciba una imagen y preguntas en lenguaje natural, útil para validar ideas antes de invertir en modelos más grandes o mejor documentados.
-- Investigación sobre técnicas de alineación y "uncensoring": comparar el comportamiento de este fine-tune frente al modelo Qwen base en baterías de prompts permite estudiar empíricamente el efecto de los ajustes sobre tasas de rechazo, calidad y alucinación.
-- Evaluación de MTP en decodificación especulativa: si la implementación de transformers soporta las cabezas MTP, puede medirse el speedup frente a decodificación estándar en un entorno controlado.
-- Generación aumentada por recuperación (RAG) en entornos internos: siempre que se valide el modelo y se impongan filtros de salida, sirve como generador en un pipeline RAG de uso interno con un modelo de 27B ejecutado en GPU propia.
-- Etiqutado y descripción automática de imágenes en lotes: procesar un conjunto de imágenes para generar descripciones o metadatos, con revisión humana posterior.
-- Banco de pruebas para pipelines de serving: usar sus 27,8B de parámetros como carga realista para validar configuraciones de vLLM o TGI (memoria, throughput, cuantización) en infraestructura propia.
-- Análisis académico de derivaciones comunitarias: documentar cómo se comportan los fine-tunes no oficiales publicados días antes de su uso, con atención a la trazabilidad y la reproducibilidad.
+- **Asistencia en desarrollo de videojuegos y scripting Luau**: el ajuste incluye etiquetas "gamedev" y "luau", por lo que es adecuado para generar, depurar y optimizar scripts de Luau para Roblox y sistemas de juego; el modelo puede integrarse en IDE mediante API compatible con OpenAI (`endpoints_compatible`).
+- **Análisis de seguridad y reversing**: las etiquetas "reverse-engineering" y "cybersecurity" junto con el ajuste "uncensored" lo orientan a tareas de análisis de binarios, revisión de vulnerabilidades y explicación de código ofuscado en entornos autorizados (pentesting, CTF, auditorías).
+- **Agentes autónomos con MCP**: la etiqueta "mcp" y "agentic" indican que el modelo puede orquestar herramientas externas vía Model Context Protocol, útil para asistentes de automatización que ejecutan comandos, consultan APIs y encadenan pasos multi-turno.
+- **Generación de código en pipelines CI/CD**: soporta tool calling y puede integrarse como componente de revisión de código, generación de tests o parcheo automático en flujos de integración, siempre que el entorno controle el comportamiento sin censura.
+- **Procesamiento de documentos con imagen**: el pipeline image-text-to-text permite extraer información de capturas de pantalla, diagramas de arquitectura o documentos escaneados, útil para asistentes de soporte técnico que reciben capturas de error.
+- **Asistencia en música y STEM**: las etiquetas "music" y "stem" sugieren uso en tareas de análisis musical, física, matemáticas o ingeniería, donde un modelo de 27,8 B con razonamiento puede servir como tutor o generador de explicaciones técnicas.
+- **Investigación sobre comportamiento sin censura**: útil para estudios de alineación y evaluación de mecanismos de rechazo, comparando el comportamiento del modelo abliterado frente al Qwen3.8-27B original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K, MMMU ni de ninguna otra evaluación en la ficha del Hub ni en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye métricas de MMLU, HumanEval, GSM8K ni comparaciones cuantitativas con el modelo base, y no se han localizado evaluaciones independientes del ajuste.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia con pesos en BF16/FP16 (≈27,8B parámetros): alrededor de 56-65 GB, más overhead de KV cache. No cabe en una única GPU de consumo de 24 GB.
-- Con cuantización a 8 bits (≈28 GB de pesos): requiere GPU de 40-48 GB o reparto en varias GPU; la calidad no está evaluada por el autor.
-- Con cuantización a 4 bits (≈14-16 GB de pesos): cabria en una RTX 4090 (24 GB) o RTX 3090 con contexto moderado, aunque no se ofrecen pesos cuantizados en el repositorio y habría que generarlos.
-- GPU recomendadas para servicio: A100 80 GB, H100 80 GB o múltiples GPU de 24-48 GB con tensor parallelism. Para experimentación: 2-4 x RTX 4090/3090.
-- Opciones de despliegue: transformers (probado por el autor, según la librería declarada) y la API de Hugging Face (endpoints compatibles según los tags). Con modelos `qwen3_5` es habitual vLLM o TGI si existe soporte en la versión instalada; llama.cpp/Ollama solo estarían disponibles si se convierten manualmente los pesos a GGUF, no documentado por autor.
-- Latencia y throughput: no disponibles. Elegibilidad de MTP para speedup práctico: no documentada.
+- **VRAM estimada para inferencia**: con 27,8 mil millones de parámetros, en bf16/fp16 se requieren aproximadamente 55-56 GB solo para pesos (el repo ocupa 55,6 GB), más KV cache y overhead, lo que supera una sola A100 40 GB y queda cerca del límite de una A100 80 GB o H100 80 GB. En cuantización 8 bits (~28-30 GB) cabe en una RTX 4090 24 GB solo parcialmente (offload requerido) y en A100 40 GB/RTX 6000 Ada; en 4 bits (~15-16 GB) cabe en RTX 4090/RTX 5090 con overhead de contexto.
+- **GPU recomendadas**: H100/A100 80 GB para bf16; A100 40 GB, L40S 48 GB o RTX 6000 Ada para 8 bits; RTX 4090 24 GB o RTX 5090 para 4 bits con contexto moderado.
+- **Consumer GPU**: sí en cuantización 4-5 bits sobre RTX 4090 24 GB o RTX 5090; en bf16 no cabe en ninguna GPU de consumo actual.
+- **Opciones de despliegue**: dado el formato safetensors y la etiqueta `endpoints_compatible`, es compatible con vLLM, TGI y Transformers (pipeline image-text-to-text); para llama.cpp/Ollama sería necesario convertir a GGUF, no disponible en el repo actualmente.
+- **Latencia y throughput**: no disponible. La inclusión de MTP podría mejorar la tasa de decodificación respecto a decodificación estándar, pero no se publican mediciones concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Acceso | Notas |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-MultiTuned-Swift-Uncensored-MTP (este) | 27,8B (pesos Hub) | no disponible | apache-2.0 | restringido (gated) | Fine-tune comunitario multimodal con MTP, sin evaluaciones publicadas |
-| Modelo base Qwen3.5/3.8 ~27B | ~27B | no disponible | apache-2.0 | estándar | Base oficial; no hay datos directos en la información |
-| Otros fine-tunes comunitarios Qwen 27B "uncensored" | ~27B | variable según autor | usualmente apache-2.0 | depende del autor | Calidad heterogénea; requieren evaluación propia |
+| Malte0621/Qwen3.8-27B-MultiTuned-Swift-Uncensored-MTP | ~27,8 B | no disponible | Texto + imagen | Apache 2.0 | Gated, 4 descargas |
+| Qwen/Qwen3.8-27B (modelo base) | ~27,8 B | no disponible | Texto + imagen | Apache 2.0 (según metadatos del ajuste) | Público en Hugging Face |
+| Qwen2.5-VL-32B-Instruct | 32 B | hasta 128K según versión | Texto + imagen | Apache 2.0 | Público en Hugging Face |
+| Qwen3-32B (texto) | 32 B | 128K (según ficha oficial) | Texto | Apache 2.0 | Público en Hugging Face |
 
-No se dispone de datos fiables para comparar rendimiento numérico con alternativas concretas, por lo que la comparativa se limita a disponibilidad y licencia. El modelo base oficial de Qwen y los fine-tunes equivalentes son los comparables naturales; cualquier valoración de calidad debería basarse en una evaluación propia.
+La diferencia clave del modelo evaluado es el ajuste "uncensored/abliterated" y las especializaciones declaradas (Luau, gamedev, MCP), que el modelo base y los Qwen cercanos no ofrecen. No se dispone de benchmarks que permitan afirmar si el ajuste degrada el rendimiento respecto al base.
 
 ## Limitaciones y advertencias
 
-- Modelo comunitario no oficial: no hay garantía de que los pesos correspondan a una base oficial intacta ni de que el proceso de "uncensoring" no haya degradado capacidades del base.
-- Riesgo elevado de alucinación: no hay evaluaciones; los fine-tunes "uncensored" suelen mostrar menor adherencia a instrucciones de seguridad y mayor probabilidad de generar contenido sensible o incorrecto.
-- Sesgos conocidos: no documentados; hereda (y potencialmente amplifica) los sesgos de los datos de ajuste, sin constitución de alineación verificada.
-- Idiomas y contexto: no disponibles; no se puede asumir soporte multilingüe o de contexto largo sin probarlo.
-- Licencia Apache 2.0 declarada, pero la trazabilidad de los datos de ajuste comunitario no está documentada; para uso comercial conviene revisar las condiciones de la base y asumir el riesgo de compliance.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face; dificulta la reproducibilidad automática.
-- Creado y actualizado el mismo día (2026-12-26) con 0 descargas y 0 likes: no hay evidencia de uso ni de revisión por parte de terceros.
-- No se ofrece compatibilidad con llama.cpp/GGUF ni cuantizaciones; el tamaño de 55,6 GB obliga a infraestructura de gama alta o a generar cuantizaciones propias.
-- No usar en producción para tareas sensibles (contenido médico, legal, financiero, moderación de contenido) sin evaluación exhaustiva y filtros externos.
+- **Sesgos y alineación**: el ajuste "uncensored"/"abliterated" elimina o reduce los mecanismos de rechazo; el modelo puede generar contenido dañino, ilegal o peligroso (explotación, malware, instrucciones de ingeniería inversa abusiva) sin fricción. No es apto para producción expuesta a usuarios no supervisados.
+- **Riesgo de alucinación**: no hay evaluaciones publicadas del ajuste; el abliteration y los finetunes sin RLHF documentado suelen incrementar la tasa de alucinaciones respecto al modelo alineado original.
+- **Licencia**: Apache 2.0 permite uso comercial, pero el acceso al repositorio está restringido (gated) y el usuario debe aceptar condiciones; el uso comercial debe evaluarse legalmente por el comportamiento sin censura.
+- **Contexto e idiomas**: no se documentan la longitud de contexto ni la lista de idiomas; el tag "en" indica que el ajuste se centró en inglés, por lo que el rendimiento en castellano es incierto.
+- **Estado experimental**: 4 descargas y 0 likes; sin model card técnica, sin benchmarks, sin cuantizaciones GGUF. Considerar como artefacto de investigación, no industrial.
+- **Multimodalidad**: el pipeline es image-text-to-text, pero no se especifica el componente de visión ni si se entrenó o modificó junto al backbone de texto.
+- **Compatibilidad**: la etiqueta `qwen3_5` sugiere arquitectura Qwen3.5 bajo branding Qwen3.8; puede requerir versiones recientes de transformers/vLLM aún no validadas en despliegue.
 
 ## Enlaces
 
-- [Hugging Face: Malte0621/Qwen3.8-27B-MultiTuned-Swift-Uncensored-MTP](https://huggingface.co/Malte0621/Qwen3.8-27B-MultiTuned-Swift-Uncensored-MTP)
-- No se han encontrado en la información proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Repositorio Hugging Face: https://huggingface.co/Malte0621/Qwen3.8-27B-MultiTuned-Swift-Uncensored-MTP
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

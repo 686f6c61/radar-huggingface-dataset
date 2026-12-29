@@ -5,7 +5,7 @@
   "author": "CastIronMind",
   "url": "https://huggingface.co/CastIronMind/UncensoredOpenModel-0.5b-Instruct",
   "created_at": "2026-12-28T16:17:15.000Z",
-  "updated_at": "2026-12-28T17:10:51.000Z",
+  "updated_at": "2026-12-28T17:53:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,6 +37,7 @@
     "edge-deployment",
     "chat",
     "nsfw",
+    "conversational",
     "custom_code",
     "en",
     "ru",
@@ -58,7 +59,7 @@
   "formats": [
     "safetensors"
   ],
-  "is_conversational": false,
+  "is_conversational": true,
   "gated": false,
   "disabled": false,
   "removed": false,

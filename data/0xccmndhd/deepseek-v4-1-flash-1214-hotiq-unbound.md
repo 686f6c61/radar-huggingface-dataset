@@ -2,102 +2,102 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-hotiq-unbound es una cuantizacion derivada del modelo MoE DeepSeek-V4.1-Flash-1214, publicada por el usuario 0xCcmndhd el 25 de diciembre de 2026. El modelo base es un mixture of experts de 763B parametros, segun la model card, con 40 capas, 384 expertos enrutados por capa y tablas Engram en las capas 1 y 14. Esta variante concreta empaqueta los pesos en formato GGUF IQ2_XXS con los expertos mas enrutados conservados en MXFP4 de 4 bits como registros separados, y anade una capa de edicion (overlay "Unbound" de nokeepai) aplicada a 1.856 expertos.
+DeepSeek-V4.1-Flash-1214-hotiq-unbound es una cuantizacion y modificacion comunitaria del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, un transformer de mezcla de expertos (MoE) de gran escala con 196.613.849.600 parametros en los metadatos del Hub y 763 mil millones de parametros segun la model card. El autor, 0xCcmndhd, lo distribuye en formato hot_iq para su motor fork 1CatRT-1214-hotiq-8xV100, orientado a servir el modelo en un host con 8 GPU NVIDIA V100-SXM2 de 32 GB (arquitectura Volta, sm70).
 
-La ficha destaca por su enfoque de despliegue muy especifico: esta pensada para ejecutarse con el motor fork 1CatRT-1214-hotiq-8xV100 sobre un host de ocho GPU V100-SXM2 de 32 GB (arquitectura Volta, SM70), sirviendo lo que el autor denomina build S2. La relevancia practica radica en que demuestra que un MoE de cientos de miles de millones de parametros puede servirse con hardware Volta antiguo mediante cuantizacion agresiva IQ2_XXS, decodificacion especulativa con un drafter FP8 (DSpark-5) y tecnicas de paralelismo PP2 x TP4.
+La motivacion practica es doble: por un lado, comprimir un modelo de 763B hasta unos 558-571 GB de pesos para que quepa en 8x V100-32GB mediante cuantizacion IQ2_XXS en GGUF combinada con registros MXFP4 exactos para los expertos mas enrutados; por otro, aplicar una capa de "unbound" (sin censura) sobre el modelo base para eliminar rechazos. El autor reporta 63,8 tok/s en prosa y 125,3 tok/s en codigo, contexto maximo de 524.288 tokens y una tasa de cumplimiento de 15/15 en sondas de cumplimiento, frente a 15/15 de rechazo en el build stock.
 
-El autor reporta ~125 tok/s en codigo y ~64 tok/s en prosa, con una ventana de contexto configurada de 524.288 tokens y una cache KV de 2.076.870 tokens. La edicion aplicada convierte al modelo en "uncensored": segun las pruebas del autor, el build stock rechaza 15 de 15 sondas de cumplimiento mientras que este build las cumple todas.
+Es relevante para desarrolladores que quieran evaluar tecnicas de cuantizacion extrema en hardware legacy (V100), decodificacion especulativa con drafter y despliegue MoE de gran escala sin GPU Hopper/Blackwell, pero las modificaciones de pesos y el alto consumo de recursos lo alejan de un uso de produccion convencional.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of experts (MoE) transformer, 40 capas, 384 expertos enrutados por capa, tablas Engram en capas 1 y 14 |
-| Parametros totales | 551.880.794.224 (~552B, segun metadatos del Hub; el autor cita 763B para el modelo base) |
+| Arquitectura | Mixture of experts (MoE), 40 capas, 384 expertos enrutados por capa, tablas Engram en capas 1 y 14 |
+| Parametros totales | 196.613.849.600 (metadatos Hub); ~763B segun la model card |
 | Parametros activos | no disponible |
-| Longitud de contexto | 524.288 tokens (`max-model-len`) |
-| Tipos de cuantizacion | GGUF IQ2_XXS (GSQ-RCO), expertos MXFP4 de 4 bits, Engram IQ4_NL, Q5_K, F32 (sesgos de router), drafter FP8 |
+| Longitud de contexto | 524.288 (max-model-len reportado); KV cache de 2.076.870 tokens |
+| Tipos de cuantizacion | IQ2_XXS (GSQ-RCO), MXFP4 4-bit exacto para expertos mas enrutados, IQ4_NL (sidecar Engram), FP8 (modelo de referencia) |
 | Idiomas soportados | no disponible |
-| Licencia | `mit-noclaude-and-apache-2.0` (campo `license: other`) |
-| Formato de pesos | GGUF (5 shards), safetensors (delta denso y delta de expertos), NPZ (tally) |
+| Licencia | mit-noclaude-and-apache-2.0 (licencia "other" en el Hub) |
+| Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de tipo mixture of experts con 40 capas y 384 expertos enrutados por capa, al que se anaden tablas Engram (memoria asociativa) en las capas 1 y 14. No se dispone de informacion detallada sobre el dataset de entrenamiento, el numero de tokens, la composicion del corpus ni el uso de RLHF o DPO en la informacion proporcionada.
+La base es una arquitectura MoE con 40 capas y 384 expertos enrutados por capa, complementada con tablas Engram ubicadas en las capas 1 y 14 que actuan como sidecar de 110,60 GB en cuantizacion IQ4_NL. El repositorio distribuye pesos en dos formatos: 5 shards GGUF IQ2_XXS (138,81 GB) con los pesos enrutados y 160 registros MXFP4 (279 GiB) para los expertos mas usados, reconstruidos a partir de LibertAIDAI/DeepSeek-V4.1-Flash-1214-NVFP4. Ademas, se incluye un drafter DSpark-5 (7,93 GB) para decodificacion especulativa y una matriz de importancia (imatrix) de unsloth de 789 MB para guiar la cuantizacion.
 
-La innovacion tecnica de esta publicacion reside en el proceso de cuantizacion y edicion: se parte del GGUF base GSQ-RCO IQ2_XXS, se retiran los expertos mas enrutados a registros MXFP4 exactos, se aplica el overlay Unbound de nokeepai (una edicion de rango 3 con base B de 3x5120, escalas `s_attn`/`s_routed`/`s_shared` y seleccion de 64 expertos en cada una de las capas 10-38) y se fija una tabla de enrutamiento (`tally-real-unbound.npz`) que fija los 1.856 expertos editados en la parte superior de sus capas. El delta se descompone en 113 tensores densos parcheados (22 `wo_b` de atencion en Q5_K, 29 `w2` de expertos compartidos en Q5_K y 62 sesgos de router en F32) y las partes `w2` de los 1.856 expertos editados en cuatro rangos. El despliegue usa decodificacion especulativa con el drafter DSpark-5 y paralelismo PP2 x TP4 sobre las ocho V100.
+La modificacion "Unbound" aplica un overlay de 22,65 MB (deepseek_v41_1214_unbound_v2) procedente de nokeepai sobre los pesos, junto con un "tally" de enrutamiento que fija los 1.856 expertos editados en la parte superior de sus capas. El servido se plantea en paralelismo PP2 x TP4 sobre 8 V100-SXM2-32GB, con `max-num-seqs` 1 y latencia de arranque de unos 19 minutos. No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, uso de RLHF/DPO o innovaciones tecnicas del modelo base mas alla de las mencionadas.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline `text-generation`), con plantilla de chat incluida (`chat_template.jinja`).
-- Generacion de codigo y textos tecnicos, con tasas de generacion medidas de ~125 tok/s en codigo y ~64 tok/s en prosa.
-- Razonamiento con "thinking mode": el autor indica que las medidas se hicieron con la opcion de razonamiento desactivada, implicando que existe dicho modo.
-- Capacidad de conocimientos factuales: 10/10 en la prueba "Facts" del autor.
-- Comportamiento sin rechazo ("uncensored"): las 15 sondas de cumplimiento en pares se cumplen (frente a 0/15 del build stock).
-- Decodificacion especulativa integrada mediante el drafter DSpark-5 en FP8.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible.
+- Generacion de texto y chat conversacional (pipeline text-generation).
+- Codigo: el autor reporta 125,3 tok/s en tareas de codigo; integrable via API OpenAI-compatible en el puerto :18042.
+- Razonamiento y hechos: 10/10 en pruebas de hechos; GPQA 19/20 tras re-ejecucion de respuestas no parseadas (15/20 en crudo).
+- Decodificacion especulativa mediante drafter DSpark-5.
+- Modo "unbound" (sin censura): 15/15 de cumplimiento en sondas de cumplimiento frente a 15/15 de rechazo del build stock.
+- Capacidades multilingues: no disponible (no se indica lista de idiomas).
+- Tool calling / function calling y soporte de agentes: no disponible en la informacion proporcionada.
+- Modo thinking: no disponible (las mediciones se realizan con thinking off).
 
 ## Casos de uso
 
-- Investigacion sobre cuantizacion extrema de MoE: sirve como referencia reproducible para estudiar el impacto de cuantizar a IQ2_XXS y mantener expertos criticos en MXFP4, con deltas verificables por SHA-256 y un script `apply_delta.py` para reconstruir el modelo desde los pesos base.
-- Servicio de codigo en entornos con hardware Volta: con ~125 tok/s en codigo y tooling completo del motor 1CatRT, puede integrarse en pipelines de generacion o revision de codigo reutilizando GPU V100 ya amortizadas.
-- Despliegue de contexto largo: con `max-model-len` de 524.288 tokens puede procesar grandes bases de codigo, documentos legales o libros completos en una sola pasada, si bien la cache KV es de 2.076.870 tokens y `max-num-seqs` esta limitado a 1.
-- Documentacion tecnica y redaccion: la tasa de ~64 tok/s en prosa y la aceptacion del 22,4% en decodificacion especulativa permiten usarlo con un solo flujo concurrente para generacion de documentacion o informes tecnicos.
-- Evaluacion de alineacion y seguridad: al ser una build "uncensored" (15/15 sondas cumplidas frente a 0/15 del build stock), es util en investigacion sobre refusal, red teaming y comparativa de comportamientos de seguridad entre builds.
-- Chats sin restricciones en investigación: para laboratorios que necesiten un asistente sin rechazos predefinidos en tareas de analisis de contenido sensible (moderacion, seguridad ofensiva autorizada).
-- Validacion de motores de inferencia: la comparativa S0/S1/S2 con PPL y aceptacion de especulacion permite usar el modelo como banco de pruebas de motores de inferencia basados en llama.cpp/1CatRT para hardware antiguo.
+- Evaluacion de cuantizacion extrema en investigacion: el modelo sirve como banco de pruebas para medir el impacto de IQ2_XXS mas registros MXFP4 exactos frente al modelo stock, con metricas de perplejidad documentadas (1,2047 / 8,1966 / 1,0878 en codigo / tecnica / legal).
+- Despliegue de modelos de gran escala en hardware Volta legacy: permite servir un modelo de ~763B en 8x V100-32GB en vez de requerir H100/A100, con un throughput medido de 125,3 tok/s en codigo.
+- Generacion de codigo asistida por API local: el servidor expone /v1/chat/completions en format OpenAI, apto para integrar en editores o pipelines de desarrollo con una sola secuencia por peticion.
+- Decodificacion especulativa en investigacion: el drafter DSpark-5 incluido permite medir ganancias de aceptacion (22,4% en prosa, 63,7% en codigo, 29,1% en hechos) y coste por ronda.
+- Analisis de cumplimiento y seguridad: el contraste stock (refusa 15/15) frente a unbound (cumple 15/15) permite estudiar como afectan los edits de pesos a las politicas de rechazo.
+- Servicio de chat con ventana muy grande: con max-model-len 524.288 tokens y caches KV persistentes, apto para analisis de documentos largos en entornos de investigacion con una unica secuencia concurrente.
+- Reproduccion de experimentos: el repositorio incluye delta/apply_delta.py y SHA256SUMS.txt para reconstruir los pesos desde stock de forma verificable.
 
 ## Benchmarks y rendimiento
 
-| Metrica | S0 (stock) | S1 (stock + tally) | S2 (este repo) |
-|---|---:|---:|---:|
-| Tokens por segundo (prosa) | 65,3 | 63,1 | 63,8 |
-| Tokens por segundo (codigo) | 132,5 | 126,3 | 125,3 |
-| Facts | 10/10 | 10/10 | 10/10 |
-| PPL codigo / tecnico / legal | 1,2215 / 8,3085 / 1,0787 | 1,1997 / 8,2014 / 1,0829 | 1,2047 / 8,1966 / 1,0878 |
-| Sondas de cumplimiento en pares | — | rechaza 15/15 | cumple 15/15 |
+| Build | Pesos | Prosa tok/s | Codigo tok/s | Hechos | PPL codigo / tecnica / legal | Sondas de cumplimiento |
+|---|---|---:|---:|---:|---|---|
+| S0 | stock, tally placeholder | 65,3 | 132,5 | 10/10 | 1,2215 / 8,3085 / 1,0787 | — |
+| S1 | stock, tally real | 63,1 | 126,3 | 10/10 | 1,1997 / 8,2014 / 1,0829 | 15/15 rechaza |
+| S2 (este repo) | Unbound, tally real | 63,8 | 125,3 | 10/10 | 1,2047 / 8,1966 / 1,0878 | 15/15 cumple |
 
-Otras medidas reportadas por el autor: aceptacion de decodificacion especulativa del 22,4% en prosa, 63,7% en codigo y 29,1% en facts; tiempo por ronda de 32,9-33,5 ms; GPQA 15/20 en bruto y 19/20 tras un segundo intento. En arranques nuevos, las capturas dentro del mismo proceso son identicas bit a bit, mientras que entre arranques distintos la PPL varia menos del 0,2% y la coincidencia top-1 es del 94,1-99,6%. No hay datos de MMLU, HumanEval ni GSM8K en la informacion disponible.
+Datos adicionales reportados: GPQA 15/20 en crudo, 19/20 re-ejecutando las 5 respuestas no parseadas (4/5 correctas). Aceptacion del drafter: 22,4% prosa, 63,7% codigo, 29,1% hechos; coste por ronda 32,9-33,5 ms. En arranques nuevos la perplejidad varia entre 63,8-64,3 en prosa y 125,3-127,1 en codigo; la coincidencia top-1 entre arranques es 94,1-99,6%. Capturas en el mismo proceso son bit-identicas. Arranque aproximado de 19 minutos; un primer token tras el arranque tambien de ~19 minutos.
 
 ## Requisitos de hardware
 
-- Configuracion de referencia: 8 GPU NVIDIA V100-SXM2 de 32 GB (SM70), con paralelismo PP2 x TP4 sobre un solo host.
-- VRAM: no disponible como cifra exacta; el repositorio ocupa 227,5 GB y los GGUF descomprimidos/cargados mas la cache KV exigen los 256 GB agregados de las ocho tarjetas.
-- Cache KV: 2.076.870 tokens configurados, con `max-num-seqs` fijado a 1.
-- Memoria anfitrion/almacenamiento: los pesos (GGUF de 138,81 GB, registros MXFP4 de 279 GiB, Engram IQ4_NL de 110,60 GB, drafter de 7,93 GB) requieren almacenamiento rapido ("quiet disk" segun el autor).
-- El modelo no cabe en ninguna GPU de consumo; requiere el conjunto de ocho V100 o equivalente en memoria agregada.
-- Opciones de despliegue: motor fork 1CatRT-1214-hotiq-8xV100 (perfil `hotiq-1214/kit/serve/serve-1214-hotiq-s2-ista.yaml`, API en el puerto 18042). No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: tiempo por ronda de 32,9-33,5 ms; ~63,8 tok/s en prosa y ~125,3 tok/s en codigo con una peticion a la vez; el arranque tarda unos 19 minutos y el primer token tras el arranque tambien.
+- VRAM total estimada: ~558 GB de pesos para ejecutar S2 (571 GB de repo completo); 8 GPU V100-SXM2-32GB suman 256 GB de VRAM, por lo que parte de los pesos y la KV cache (2.076.870 tokens) requieren gestion fuera de VRAM o un diseño especifico del motor fork.
+- GPU recomendadas: NVIDIA V100-SXM2-32GB en configuracion de 8 tarjetas (arquitectura Volta, sm70), que es el objetivo declarado del formato hot_iq.
+- GPU consumer: no cabe en ninguna GPU consumer de forma autocontenida; se requiere el host de 8 V100.
+- Opciones de despliegue: exclusivamente el fork 1CatRT V1-1214-hotiq-8xV100 (perfil hotiq-1214/kit/serve/serve-1214-hotiq-s2-ista.yaml, API en :18042). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: 63,8 tok/s en prosa y 125,3 tok/s en codigo (una peticion, greedy, thinking off, TTFT excluido); ronda de especulacion 32,9-33,5 ms; arranque ~19 minutos; max-num-seqs 1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-hotiq-unbound (S2) | ~552B (metadatos) / 763B base | 524.288 | 63,8 tok/s prosa, 125,3 tok/s codigo, cumple 15/15 sondas | mit-noclaude-and-apache-2.0 | Este repositorio |
-| Build S0 (stock, placeholder tally) | igual | igual | 65,3 / 132,5 tok/s, rechaza 15/15 | GGUF GSQ-RCO (MIT) | ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF |
-| Build S1 (stock, real tally) | igual | igual | 63,1 / 126,3 tok/s, rechaza 15/15 | GGUF GSQ-RCO (MIT) | derivado de los anteriores |
-| Modelos comparables de otra familia | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| DeepSeek-V4.1-Flash-1214 (S0, stock) | ~763B segun card | no disponible | 65,3 tok/s prosa, 132,5 tok/s codigo, PPL 1,2215 | no disponible | GGUF IQ2_XXS en ISTA-DASLab |
+| DeepSeek-V4.1-Flash-1214 S1 (stock, tally real) | ~763B | no disponible | 63,1 tok/s prosa, 126,3 tok/s codigo, PPL 1,1997 | no disponible | mismo repo del author |
+| DeepSeek-V4.1-Flash-1214-Unbound (nokeepai) | ~763B | no disponible | no disponible | no disponible | modelo base declarado |
+| DeepSeek-V4.1-Flash-1214-hotiq-unbound (S2) | 196,6B en metadatos / ~763B card | 524.288 | 63,8 tok/s prosa, 125,3 tok/s codigo, PPL 1,2047 | mit-noclaude-and-apache-2.0 | este repositorio |
+
+Entre las alternativas de la misma categoria (misma arquitectura base), la version S2 sacrifica un ~4% de rendimiento en codigo frente al stock a cambio de eliminar rechazos (15/15 cumplimiento) y de soportar el despliegue en V100 con registros MXFP4 exactos.
 
 ## Limitaciones y advertencias
 
-- La edicion "Unbound" elimina los rechazos de seguridad (0/15 en stock frente a 15/15 aqui); no es apta para aplicaciones donde se exija moderacion o cumplimiento de politicas de contenido.
-- La etiqueta de tag "uncensored" implica riesgo elevado de generar contenido sensible; evaluar antes de usar en produccion.
-- Riesgo de alucinacion: el autor reporta GPQA 15/20 en bruto, lo que indica cobertura imperfecta en conocimiento especializado; la tasa PPL tecnica (8,20) es muy superior a la de codigo (1,20) y legal (1,09), indicando mayor degradacion en dominios tecnicos.
-- El contexto configurado de 524.288 tokens no garantiza uso efectivo en toda la ventana; la cache KV declarada es de 2.076.870 tokens.
-- Concurrencia limitada a `max-num-seqs` = 1, lo que impide servir multiples peticiones simultaneas.
-- Arranque muy lento (~19 minutos) y primera generacion lenta; inadecuado para despliegues con reinicios frecuentes.
-- Requiere un motor fork especifico (1CatRT-1214-hotiq-8xV100) y hardware Volta; no hay soporte documentado en vLLM, Ollama, llama.cpp estandar o TGI.
-- La licencia `mit-noclaude-and-apache-2.0` es una licencia personalizada; revise el fichero `LICENSE` del repositorio del motor antes de uso comercial.
-- El repositorio no especifica idiomas soportados.
-- Las mediciones provienen del propio autor y no estan verificadas por terceros.
-- Hay variacion entre arranques (coincidencia top-1 de 94,1-99,6%), por lo que los resultados no son estrictamente reproducibles entre despliegues.
+- Es una modificacion comunitaria de pesos con fines de investigacion; no procede del equipo autor del modelo base y no ha sido auditada de forma independiente.
+- La licencia "mit-noclaude-and-apache-2.0" es una licencia personalizada del autor; revisar terminos del enlace antes de uso comercial (incluye restricciones por la referencia a "no claude").
+- El build unbound elimina rechazos de seguridad: 15/15 de cumplimiento en sondas, lo que implica riesgo de generar contenido sensible o inapropiado. No recomendado en aplicaciones de cara al usuario sin filtros externos.
+- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad especificas; los 10/10 en hechos son un test acotado.
+- Idiomas soportados no disponibles; no hay evaluacion multilingue.
+- Rendimiento medido con una unica secuencia (max-num-seqs 1), thinking off y una peticion a la vez; el throughput cae drasticamente en concurrencia.
+- Arranque de ~19 minutos y modelo de 558-571 GB: almacenamiento y tiempo de carga elevados; la primera generacion puede tardar ~19 minutos.
+- La perplejidad en codigo es notablemente alta (8,1966) frente a prosa o legal, lo que sugiere que la cuantizacion afecta mas a tareas tecnicas.
+- Compatibilidad limitada: requiere el motor fork 1CatRT especifico; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
+- Los registros MXFP4 (116 reconstruidos, 44 hard-linked) implican dependencia de archivos externos en el repositorio original; la integridad debe verificarse con SHA256SUMS.txt.
+- Los conteos de parametros difieren entre metadatos (196,6B) y model card (~763B); un desarrollador deberia verificar antes de dimensionar infraestructura.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/0xCcmndhd/DeepSeek-V4.1-Flash-1214-hotiq-unbound
-- Motor de inferencia (fork): https://github.com/0xCcmndhd/1CatRT-1214-hotiq-8xV100
+- Hugging Face: https://huggingface.co/0xCcmndhd/DeepSeek-V4.1-Flash-1214-hotiq-unbound
+- Motor 1CatRT: https://github.com/0xCcmndhd/1CatRT-1214-hotiq-8xV100
 - Licencia: https://github.com/0xCcmndhd/1CatRT-1214-hotiq-8xV100/blob/v100-1214-hotiq/hotiq-1214/LICENSE
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Overlay Unbound: https://huggingface.co/nokeepai/DeepSeek-V4.1-Flash-1214-Unbound
-- GGUF GSQ-RCO de referencia: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
+- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Capa Unbound: nokeepai/DeepSeek-V4.1-Flash-1214-Unbound
+- GGUF stock: ISTA-DASLab/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF
+- Pesos de referencia: LibertAIDAI/DeepSeek-V4.1-Flash-1214-NVFP4
+- Mediciones: hotiq-1214/docs/measurements.md en el repositorio del motor

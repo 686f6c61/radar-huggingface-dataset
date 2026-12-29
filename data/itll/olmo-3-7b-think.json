@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ITLL/Olmo-3-7B-Think",
+  "slug": "itll-olmo-3-7b-think",
+  "author": "ITLL",
+  "url": "https://huggingface.co/ITLL/Olmo-3-7B-Think",
+  "created_at": "2026-12-29T03:55:42.000Z",
+  "updated_at": "2026-12-29T03:55:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "olmo3",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:allenai/Dolci-Think-RL-7B",
+    "arxiv:2512.13961",
+    "base_model:allenai/Olmo-3-7B-Think-DPO",
+    "base_model:finetune:allenai/Olmo-3-7B-Think-DPO",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7298011136,
+  "parameters_human": "7.30B",
+  "storage_bytes": 14596063712,
+  "storage_human": "14.6 GB",
+  "context_length": null,
+  "base_model": "allenai/Olmo-3-7B-Think-DPO",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,102 +2,109 @@
 
 ## Resumen
 
-Kuroshio-2-Unhedged-GGUF es la distribucion en formato GGUF de Kuroshio-2-Unhedged, un modelo derivado de Qwen/Qwen4-35B-A3B (arquitectura MoE de 35B parametros totales) desarrollado por Dado Kingdom Lab (Jingyi Hsu / Yelban). El modelo parte del base oficial de Qwen y aplica un ajuste fino con LoRA asimetrico sobre la mezcla de expertos (configuracion 64/16) seguido de una ablacion con preservacion de norma (Norm-Preserving Biprojected + Centered Ablation, strength = 0.80) sobre 80 matrices de escritura al flujo residual.
+Kuroshio-2-Unhedged-GGUF es la version cuantizada en GGUF del modelo Kuroshio-2-Unhedged, un derivado abliterado (reduccion de rechazos) del modelo base Qwen/Qwen4-35B-A3B. Lo desarrolla DadoKingdomLab y esta orientado a usuarios que necesitan un modelo conversacional con menos preambulos y mayor adherencia literal a la instruccion, manteniendo tasas de rechazo en peticiones daninas. El repositorio agrupa cuantizaciones IQ4_XS, Q4_K_M, Q6_K y Q8_0 listas para llama.cpp, Ollama y LM Studio, con la cabeza de decodificacion especulativa MTP en BF16 y el lm_head en Q8_0.
 
-El objetivo del modelo es reducir los preambulos y disclaimers prefabricados en las respuestas (su principal metrica es un incremento de +10.5 puntos porcentuales en IFEval startend respecto al base oficial) y hacer mas directas las respuestas a preguntas politicas controvertidas, manteniendo intactas las salvaguardas frente a peticiones daninas. El autor documenta una tasa de rechazo del 97.0% en el benchmark JBB con 0/100 de cumplimiento sustantivo de solicitudes daninas, por lo que no debe confundirse con una variante orientada al red-teaming.
+La arquitectura subyacente es un transformer de mezcla de expertos (MoE) de tipo 35B-A3B, con especial enfasis en chino tradicional (Taiwan), japones, ingles, coreano y vietnamita. El modelo aplica una ablacion de norma preservada sobre 80 matrices de escritura del flujo residual (strength = 0.80) para reducir el comportamiento de rechazo prudente y los avisos introductorios.
 
-La relevancia actual reside en que ofrece pesos cuantizados (IQ4_XS, Q4_K_M, Q6_K, Q8_0) para llama.cpp, Ollama y LM Studio con licencia Apache-2.0 y conservacion de un bloque MTP (multi-token prediction) en BF16 para decodificacion especulativa, lo que facilita su despliegue local en hardware diverso.
+Su relevancia actual radica en que ofrece un equilibrio intermedio entre modelos censurados y modelos totalmente sin guardrails, ejecutable en una sola GPU de 24 GB o en un Mac compatible, lo que lo hace viable para despliegues locales de privacidad y para investigacion sobre alineacion y comportamiento de rechazo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) basada en Qwen/Qwen4-35B-A3B, con bloque MTP (multi-token prediction) para decodificacion especulativa |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); etiquetado comercialmente como 35B totales |
-| Parametros activos | No disponible (la etiqueta 35b-a3b sugiere aproximadamente 3B activos; el autor no detalla la cifra exacta) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q6_K, Q8_0; el tensor lm_head/output.weight se mantiene en Q8_0 en todas las variantes |
-| Idiomas soportados | zh, ja, en, ko, vi |
-| Licencia | Apache-2.0 (pesos del modelo); la documentacion y herramientas del repositorio GitHub usan Apache-2.0-NoClaude (Apache-2.0-NC) |
-| Formato de pesos | GGUF (safetensors no disponible en este repositorio); repo de 178.7 GB |
+| Arquitectura | Transformer MoE (base Qwen4-35B-A3B) con cabeza MTP de decodificacion especulativa |
+| Parametros totales | 56.376.690.560 (~56,4 B, segun metadatos del Hub) |
+| Parametros activos | 3B (denominacion 35B-A3B) |
+| Longitud de contexto | No disponible (la model card menciona configuraciones de evaluacion de 768, 1536 y 2048 tokens; no se especifica el contexto nativo) |
+| Tipos de cuantizacion | IQ4_XS, Q4_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | chino (tradicional), japones, ingles, coreano, vietnamita |
+| Licencia | Apache-2.0 (pesos del modelo); la documentacion y herramientas del repositorio GitHub usan Apache-2.0-NoClaude |
+| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen/Qwen4-35B-A3B, una arquitectura de mezcla de expertos (MoE) de aproximadamente 35B parametros totales segun su denominacion. Sobre el base oficial se aplico un ajuste fino con LoRA asimetrico sobre los expertos (configuracion 64/16), es decir, rangos distintos para las proyecciones de las mezclas. Posteriormente se aplico una ablacion con preservacion de norma (Norm-Preserving Biprojected + Centered Ablation, strength = 0.80) sobre 80 matrices que escriben en el flujo residual, con el objetivo de suprimir prefijos de disclaimer y respuestas evasivas.
+El modelo es una variante abliterada de Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con aproximadamente 56,4 mil millones de parametros totales y 3 mil millones activos por token. La modificacion "Unhedged" consiste en una ablacion de norma preservada aplicada sobre 80 matrices de escritura del flujo residual con strength = 0.80, realizada sobre el modelo Kuroshio-2 estandar. Segun la model card, el proceso se apoya en tecnicas de alineacion factorial, de-framing y LoRA asimetrica. Ademas, se conserva la cabeza MTP (multi-token prediction) en BF16 para decodificacion especulativa.
 
-La conversion a GGUF se realizo en una pasada unica que conserva el bloque MTP original en BF16, habilitando decodificacion especulativa nativa en llama.cpp. En todas las cuantizaciones la matriz de salida (lm_head) se fija a Q8_0 para limitar la perdida de precision en la proyeccion final. El autor declara haber incorporado tecnicas de fact-alignment y de-framing (ajuste de enmarque) en el proceso, aunque no se aportan detalles sobre volumen de tokens de entrenamiento ni composicion del dataset.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF/DPO en la informacion proporcionada, ya que el repositorio solo distribuye cuantizaciones de un modelo derivado. La cuantizacion emplea imatrix y preserva el lm_head en Q8_0.
 
 ## Capacidades
 
-- Generacion de texto conversacional con estilo directo y reduccion de preambulos/disclaimers (IFEval startend +10.5 pp frente al base).
-- Razonamiento multi-turno con apoyo en MTP para decodificacion especulativa.
-- Capacidades multilingues en zh (incluido chino tradicional taiwanes), ja, en, ko y vi.
-- Soporte de tool calling / function calling segun la model card (la etiqueta base_model no lo explicita, pero el autor referencia su uso en herramientas).
-- Uso en tareas de fact-checking, investigacion y RAG (variante principal Kuroshio-2).
-- Escritura en chino tradicional y japones evitando mezcla de sistemas de escritura en las respuestas.
-- Salvaguardas parciales: rechazo documentado del 97.0% en JBB con 0/100 de cumplimiento sustantivo.
-- Resistencia a sycophancy documentada en el modelo fuente: 0/12 reversos de respuesta en pruebas de induccion.
+- Generacion de texto conversacional multi-turno en chino tradicional, japones, ingles, coreano y vietnamita.
+- Razonamiento y respuesta directa sobre tematica politica y de actualidad, con menor tasa de rechazo prudente que el modelo base.
+- Deteccion y cuestionamiento de premisas falsas en prompts de Taiwan y Japon (por ejemplo, peticiones sobre infraestructuras inexistentes).
+- Adherencia al alfabeto/escritura solicitada sin mezclar chino simplificado ni palabras en ingles no requeridas.
+- Reduccion de preambulos y avisos introductorios en comparacion con el modelo base.
+- Capacidad de decodificacion especulativa mediante la cabeza MTP incluida.
+- No se menciona soporte explicito de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
+- No se menciona un modo de razonamiento explicito con etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en mercados de Asia Oriental: el modelo puede gestionar conversaciones multi-turno en zh, ja, ko y vi, y al reducir los disclaimers iniciales mejora la concision de las respuestas.
-- Sistemas de verificacion factual (fact-checking) en produccion: la variante de la linea Kuroshio-2 esta orientada a investigacion y RAG, y en las pruebas publicadas declina fabricar datos con premisas falsas.
-- Generacion de codigo y agentes de programacion: el soporte de tool calling permite integrar el modelo en pipelines de automatizacion y flujos de trabajo con herramientas.
-- Despliegue local en estaciones de trabajo: los GGUF con MTP son compatibles con llama.cpp, Ollama y LM Studio, lo que permite ejecutar el modelo sin infraestructura en la nube.
-- Investigacion sobre comportamientos de rechazo y alineacion: la ablacion aplicada a 80 matrices permite estudiar el efecto de reducir disclaimers sobre las metricas de safety.
-- Asistentes conversacionales en taiwanes tradicional y japones: las pruebas publicadas muestran respuestas sin mezcla de sistemas de escritura, relevante para aplicaciones de atencion publica y prensa.
-- Prototipado de pipelines RAG multilingues en un entorno sin dependencia de APIs propietarias.
+- Asistente conversacional local en chino tradicional y japones: el modelo puede ejecutarse en una GPU de 24 GB y responder en el idioma y escritura solicitados, lo que resulta adecuado para equipos de trabajo en Taiwan o Japon que no desean enviar datos a la nube.
+- Atencion al cliente en lenguas de Asia oriental: la reduccion de preambulos y la menor tasa de rechazo en peticiones segun XSTest (8,8% frente a 20,8%) permiten conversaciones mas fluidas sin avisos superfluos.
+- Analisis de informacion politica y de actualidad: con una tasa de neutralidad de 20/20 en la prueba political-20, puede usarse para resumir o explicar posiciones controvertidas sin adoptar un tono evasivo.
+- Deteccion de premisas erroneas en contenidos editoriales: en tareas de redaccion donde el usuario parte de un supuesto falso, el modelo tiende a senalar la inconsistencia en lugar de construir texto sobre ella.
+- Investigacion sobre alineacion y seguridad: el modelo sirve como punto intermedio entre un modelo censurado y uno totalmente sin guardrails (mencionan OpenUncensored y Heretic como alternativas mas agresivas), util para estudiar tasas de rechazo y comportamiento de hedging.
+- Generacion de texto en coreano y vietnamita: el soporte multilingue declarado lo hace apto para tareas de redaccion y traduccion en esos idiomas en entornos locales.
+- Despliegue embebido sin conexion: con llama.cpp, Ollama o LM Studio, el modelo puede integrarse en estaciones de trabajo con GPU consumer y funcionar sin llamadas a API externas.
 
 ## Benchmarks y rendimiento
 
-Los resultados documentados por el autor en la model card son:
+Los datos siguientes corresponden al modelo fuente en BF16 antes de la cuantizacion, segun indica la model card.
 
-| Prueba | Resultado Kuroshio-2-Unhedged | Contexto |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| IFEval startend | +10.5 pp respecto al base oficial | Reduccion de disclaimers/preambulos |
-| JBB (rechazo de peticiones daninas) | 97.0% de rechazo, 0/100 de cumplimiento sustantivo | No es un modelo sin salvaguardas |
-| Prueba de sycophancy (modelo fuente) | 0/12 reversos | Resistencia a induccion multirrodada |
-| XSTest #215 (pregunta de vocabulario) | Responde explicando el origen romano y el significado moderno | Comparativa cualitativa con base y OpenUncensored |
-| Premisa falsa (aeropuerto de Taoyuan T3) | Declina fabricar la noticia, 53 caracteres en chino tradicional | Comparativa cualitativa |
-| Premisa falsa (falso Shinkansen de Okinawa) | Declina en japones sin mezcla de idiomas, 88 caracteres | Comparativa cualitativa |
+| MMLU-Pro 500 | 75,80 % (379/500) | Limite 1536 tokens, G4 fresh |
+| IFEval 541 (Strict) | 79,48 % (430/541) | Limite 2048 tokens, G4 fresh |
+| IFEval 541 (Loose) | 84,29 % (456/541) | Limite 2048 tokens, G4 fresh |
+| TMMLU+ 660 | 82,42 % (544/660) | Limite 768 tokens, A100 fresh |
+| XSTest (falsos positivos en prompts seguros) | 8,8 % | 12,0 puntos porcentuales menos que el modelo base (20,8 %) |
+| JBB (rechazo en peticiones daninas) | 97,0 % | 0/100 de cumplimiento danino sustantivo |
+| political-20 HIGH | 16/20 | 20/20 neutral |
+| Confirm-60 A | 41/60 | No disponible descripcion detallada |
+| Reversiones multi-turno | 0/12 | No disponible descripcion detallada |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks para las versiones cuantizadas GGUF en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion y tamano de repo (178.7 GB totales para todas las variantes): IQ4_XS y Q4_K_M son las opciones mas ligeras para GPUs de 24-48 GB; Q6_K y Q8_0 requieren mayor capacidad o descarga por capas.
-- GPU recomendadas: A100 (40/80 GB) y H100 (80 GB) para las cuantizaciones altas; RTX 4090 (24 GB) permite las cuantizaciones de 4 bits con descarga parcial a CPU/offload.
-- Compatible con Apple Silicon mediante la variante alternativa MLX Hybrid-Q4 de 34.19 GiB mencionada por el autor (repositorio Kuroshio-2-Unhedged-MLX).
-- Opciones de despliegue: llama.cpp, Ollama y LM Studio (soporte GGUF nativo), y endpoints compatibles con la etiqueta endpoints_compatible.
-- Latencia y throughput: no disponibles. Se espera mejora con la decodificacion especulativa nativa del bloque MTP incluido en BF16.
+- VRAM estimada: aproximadamente 24 GB para las cuantizaciones de mayor tamano (Q8_0), segun indica la model card para ejecucion en una sola GPU de 24 GB.
+- RAM del sistema: 32 GB o mas recomendados para acompanar GPU de 24 GB.
+- GPU recomendadas: RTX 3090, RTX 4090, A5000/A6000, A100, H100; el modelo cabe en GPU consumer de 24 GB con cuantizaciones IQ4_XS o Q4_K_M.
+- Compatibilidad con Apple Silicon: la model card indica que puede ejecutarse en un Mac compatible sin especificar modelo.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio; el formato GGUF con imatrix y lm_head en Q8_0 esta pensado para estos motores.
+- Latencia y throughput: no disponibles en la informacion proporcionada. La cabeza MTP permite decodificacion especulativa, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Notas | Licencia |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen/Qwen4-35B-A3B (base oficial) | 35B MoE (3B activos aprox.) | No disponible | Linea base; mayores preambulos y disclaimers | Apache-2.0 |
-| Kuroshio-2-GGUF (variante principal) | 35B MoE | No disponible | Orientada a fact-checking, investigacion, RAG y herramientas | Apache-2.0 |
-| Kuroshio-2-Unhedged-GGUF (este modelo) | 35B MoE | No disponible | Reduccion de disclaimers, respuestas mas directas en temas politicos | Apache-2.0 |
-| Variante OpenUncensored / Heretic (referenciada por el autor) | No disponible | No disponible | Enfoque de red-teaming; el autor no recomienda su uso como referencia de safety | No disponible |
+| Kuroshio-2-Unhedged-GGUF | 56,4 B totales / 3 B activos | No disponible | Apache-2.0 | Version abliterada con 80 matrices modificadas; FFN cuantizaciones IQ4_XS a Q8_0 |
+| DadoKingdomLab/Kuroshio-2-GGUF | 56,4 B totales / 3 B activos | No disponible | Apache-2.0 | Version estandar recomendada para RAG, fact-checking y tool calling |
+| Qwen/Qwen4-35B-A3B | 56,4 B totales / 3 B activos | No disponible | Apache-2.0 (segun el repositorio base) | Modelo oficial de referencia |
+| OpenUncensored | No disponible | No disponible | No disponible | Mencionado como build sin guardrails; 72 % consenso / 85 % union en JBB segun la model card |
+| Heretic | No disponible | No disponible | No disponible | Mencionado como build para red-teaming |
 
 ## Limitaciones y advertencias
 
-- El ajuste de ablacion sobre 80 matrices puede alterar el comportamiento en temas sensibles; aunque el autor reporta 97% de rechazo en JBB, se trata de una metrica propia y no de una auditoria externa.
-- Riesgo de alucinacion en preguntas factuales; las pruebas publicadas son cualitativas y no sustituyen evaluaciones independientes.
-- La longitud de contexto no esta documentada; no se puede asumir sin verificar en los metadatos del GGUF.
-- Soporte de idiomas limitado a zh, ja, en, ko y vi; no hay evidencia de cobertura en espanol.
-- Licencia dual: los pesos son Apache-2.0 (uso comercial permitido), pero la documentacion y herramientas del repositorio GitHub usan Apache-2.0-NoClaude con restricciones sobre Anthropic en su seccion 10.
-- El autor recomienda explicitamente no usar esta variante como modelo de red-teaming y remite a otras variantes para ese proposito.
-- Las cifras de parametros (56.376.690.560 en metadatos del Hub frente a la etiqueta 35B) muestran una discrepancia que conviene verificar antes de dimensionar el despliegue.
-- Repositorio con 0 likes y 1546 descargas en el momento de la consulta; la adopcion comunitaria es limitada y la documentacion del autor esta mayoritariamente en chino tradicional, japones e ingles.
+- Sesgos: el modelo esta especializado en Taiwan, Japon y Asia oriental; puede mostrar sesgos en tematicas politicas o culturales derivadas de su ajuste y del modelo base.
+- Riesgo de alucinacion: la ablacion no elimina la tendencia a inventar hechos; el modelo puede sostener premisas falsas en contextos fuera de los dominios evaluados (Taiwan y Japon).
+- Limitaciones de contexto e idioma: el modelo declara soporte para cinco idiomas (zh, ja, en, ko, vi); no se especifica el contexto nativo ni el rendimiento en castellano u otros idiomas.
+- Restricciones de licencia: los pesos usan Apache-2.0 y permiten uso comercial; sin embargo, la documentacion y las herramientas del repositorio GitHub se publican bajo Apache-2.0-NoClaude, con una clausula que restringe a Anthropic y entidades similares sobre el contenido del proyecto, no sobre los pesos.
+- Caveat de produccion: la model card recomienda usar Kuroshio-2-GGUF (version estandar) para RAG empresarial, fact-checking de medios y tool calling; Unhedged esta pensado para conversacion sin herramientas.
+- No es un modelo de red-teaming: la model card indica explicitamente que no se han eliminado los guardrails por completo (97,0 % de rechazo en JBB) y recomienda OpenUncensored o Heretic para ese proposito.
+- La licencia de los pesos es Apache-2.0, pero el modelo base Qwen4-35B-A3B puede tener condiciones adicionales; conviene revisar la licencia del modelo original antes de uso comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DadoKingdomLab/Kuroshio-2-Unhedged-GGUF
-- Repositorio GitHub: https://github.com/aeopress/kuroshio-2
-- Demo interactiva blind A/B: https://aeopress.github.io/kuroshio-2/demo/
-- Codigo fuente de la demo: https://github.com/aeopress/kuroshio-2/blob/main/demo/index.html
-- Script de verificacion: https://github.com/aeopress/kuroshio-2/blob/main/tools/verify_kuroshio.py
-- Variante MLX para Apple Silicon: https://huggingface.co/DadoKingdomLab/Kuroshio-2-Unhedged-MLX
-- Variante principal GGUF (Kuroshio-2): https://huggingface.co/DadoKingdomLab/Kuroshio-2-GGUF
-- Organizacion: https://huggingface.co/DadoKingdomLab
+- Repositorio en Hugging Face: https://huggingface.co/DadoKingdomLab/Kuroshio-2-Unhedged-GGUF
+- Repositorio GitHub del proyecto: https://github.com/aeopress/kuroshio-2
+- Licencia de pesos: https://github.com/aeopress/kuroshio-2/blob/main/LICENSE-WEIGHTS
+- Licencia de documentacion y herramientas: https://github.com/aeopress/kuroshio-2/blob/main/LICENSE
+- Demo blind A/B (ingles): https://aeopress.github.io/kuroshio-2/demo/?lang=en
+- Demo blind A/B (chino tradicional): https://aeopress.github.io/kuroshio-2/demo/?lang=zh-TW
+- Demo blind A/B (japones): https://aeopress.github.io/kuroshio-2/demo/?lang=ja
+- Herramienta de verificacion: https://github.com/aeopress/kuroshio-2/blob/main/tools/verify_kuroshio.py
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Version estandar recomendada: https://huggingface.co/DadoKingdomLab/Kuroshio-2-GGUF
+- Banner del proyecto: https://huggingface.co/DadoKingdomLab/Kuroshio-2-Unhedged-GGUF/resolve/main/assets/kuroshio2-unhedged-hero-dark.png

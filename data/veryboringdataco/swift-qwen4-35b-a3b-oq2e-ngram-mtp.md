@@ -1,105 +1,113 @@
 # VeryBoringDataCo/Swift-Qwen4-35B-A3B-oQ2e-ngram-mtp
 
 ## Resumen
-Swift-Qwen4-35B-A3B-oQ2e-ngram-mtp es una cuantizacion en formato MLX del modelo ukisai/Swift-Qwen4-35B-A3B, a su vez un fine-tune de Qwen/Qwen4-35B-A3B. Lo publica VeryBoringDataCo mediante el cuantizador de precision mixta oQ de oMLX, en su nivel oQ2e (nivel 2 con variante enhanced basada en matriz de importancia), y conserva tanto la cabeza de prediccion multi-token (MTP) como la tabla de busqueda n-gram sin cuantizar. El checkpoint esta orientado a Apple silicon y a inferencia con el runtime oMLX.
 
-El modelo es multimodal de tipo image-text-to-text y emplea la arquitectura qwen4_moe del modelo original. El nombre indica 35 mil millones de parametros totales y aproximadamente 3 mil millones activos por token, aunque el recuento de parametros del repositorio esta sin verificar. El repositorio ocupa 55,4 GB, de los cuales unos 26 GB corresponden a la tabla n-gram almacenada a precision original, que puede mapearse en memoria desde disco en lugar de residir en RAM.
+Swift-Qwen4-35B-A3B-oQ2e-ngram-mtp es una cuantización en formato MLX del modelo ukisai/Swift-Qwen4-35B-A3B, que a su vez es un fine-tune de Qwen/Qwen4-35B-A3B. La publica el usuario VeryBoringDataCo y está pensada para ejecutarse en Apple silicon mediante el runtime oMLX, no en GPUs NVIDIA. El checkpoint conserva la cabeza de predicción multi-token (MTP) del modelo base y mantiene la tabla de búsqueda n-gram a precisión original, sin cuantizar.
 
-Es relevante para desarrolladores que quieran ejecutar un modelo MoE multimodal de gran tamano en hardware Apple con memoria unificada, aceptando la perdida de calidad asociada a una cuantizacion de 2 bits y la dependencia de oMLX como runtime. La licencia Apache 2.0 permite uso comercial con las obligaciones habituales de atribucion.
+El interés de esta versión está en que combina una cuantización mixta de nivel 2 con matriz de importancia (oQ2e) y decodificación especulativa vía MTP y n-gram, para reducir huella de memoria sin renunciar a la aceleración de inferencia en chips Apple. El repositorio ocupa 55,4 GB, de los cuales unos 26 GB corresponden solo a la tabla n-gram, que puede mapearse desde disco en lugar de mantenerse en RAM. La arquitectura es Qwen4 MoE con torre de visión incluida, aunque la model card no detalla el número de parámetros activos ni la longitud de contexto soportada.
+
+Es relevante para desarrolladores que necesiten ejecutar localmente un modelo multimodal de razonamiento con ventana amplia (se han probado prompts de hasta 64K tokens) en un Mac con memoria unificada abundante, aceptando que el ecosistema de ejecución está limitado a oMLX y que otras opciones como llama.cpp o vLLM no están soportadas ni testeadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo transformer (tag qwen4_moe), multimodal image-text-to-text; peso cuantizado oQ2e |
-| Parametros totales | 35B segun nomenclatura del modelo; recuento del repositorio sin verificar |
-| Parametros activos | 3B segun nomenclatura del modelo (A3B); recuento sin verificar |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | oQ2e (precision mixta, nivel 2 enhanced con matriz de importancia, group size 64); checkpoint de 2 bits |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Qwen4 MoE (familia qwen4_moe), incluye torre de visión y cabeza MTP |
+| Parametros totales | no disponible (el nombre del repo indica 35B totales, sin verificar) |
+| Parametros activos | no disponible (el sufijo A3B sugiere 3B activos, sin verificar) |
+| Longitud de contexto | no disponible (se han medido prompts de hasta 64K tokens) |
+| Tipos de cuantizacion | oQ2e (oQ nivel 2, variante enhanced con matriz de importancia), grupo de 64, MTP preservado, tabla n-gram sin cuantizar |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors para MLX (libreria mlx); tabla n-gram sin cuantizar en el dtype del checkpoint; cabeza MTP conservada |
+| Formato de pesos | MLX safetensors (55,4 GB en disco) |
 
 ## Arquitectura y entrenamiento
-Este checkpoint es una cuantizacion pura de pesos: no introduce fine-tuning ni cambios de arquitectura respecto a ukisai/Swift-Qwen4-35B-A3B, que a su vez parte de Qwen/Qwen4-35B-A3B. El archivado de pesos se realizo con oMLX v0.8.6rc2, tomando los archivos del repositorio base en la revision 1b5a2e9eaf9d sin modificaciones. La asignacion de bits por tensor queda registrada en config.json.
 
-El proceso de cuantizacion utiliza el nivel oQ2 en modo enhanced, con una matriz de importancia comun a todos los niveles del mismo modelo base para decidir que pesos mantienen mayor precision. La calibracion emplea el conjunto oqe_code_multilingual de oMLX con muestras de 512 tokens y semilla 4002, ampliando el numero de muestras en pasos de 128 (desde 128 hasta un maximo de 1.024) hasta cubrir todos los expertos. La cabeza MTP y la tabla n-gram se preservan fuera del proceso de cuantizacion. No se dispone de datos sobre tokens de entrenamiento, composicion del dataset o etapas de RLHF/DPO del modelo original en la informacion proporcionada.
+El modelo base pertenece a la familia Qwen4 y presenta una arquitectura de mezcla de expertos (MoE) con torre de visión, lo que lo sitúa en la categoría image-text-to-text. Incluye además una cabeza de predicción multi-token (MTP) y una tabla de búsqueda n-gram, probablemente empleada para decodificación especulativa o propuestas de tokens. Esta versión es exclusivamente una cuantización de pesos: no hay fine-tuning ni modificaciones respecto al modelo ukisai/Swift-Qwen4-35B-A3B, y los archivos fuente proceden de la revisión 1b5a2e9eaf9d sin cambios.
+
+La cuantización se realizó con oMLX v0.8.6rc2 mediante el cuantizador mixto oQ en nivel 2 enhanced, que usa una matriz de importancia para asignar más bits a los tensores sensibles. La calibración empleó el conjunto integrado oqe_code_multilingual con muestras de 512 tokens, partiendo de 128 muestras y ampliando de 128 en 128 hasta cubrir todos los expertos, con semilla 4002 compartida por todos los niveles oQ del mismo modelo base. La asignación de bits por tensor queda registrada en config.json. La tabla n-gram se escribió sin cuantizar, en el dtype del checkpoint, y representa aproximadamente 26 GB de cada build, mapeable desde disco por oMLX. No se dispone de datos sobre el entrenamiento original del modelo base (tokens, composición del dataset, RLHF/DPO).
 
 ## Capacidades
-- Generacion de texto y razonamiento en modo thinking (la evaluacion del autor indica "thinking on").
-- Procesamiento de imagenes junto con texto (pipeline image-text-to-text, torre de vision incluida).
-- Prediccion multi-token (MTP) conservada, lo que habilita decodificacion especulativa en el runtime oMLX.
-- Uso de tabla n-gram de apoyo almacenada a precision original, con opcion de offload a SSD.
-- Generacion de codigo, evaluada de forma parcial en LiveCodeBench v6.
-- Respuestas factuales de conocimiento general evaluadas en SimpleQA, sin herramientas ni busqueda.
-- Capacidades de agente y tool calling: no disponibles en la documentacion proporcionada.
-- Idiomas soportados: no disponibles; el conjunto de calibracion es multilingue, pero no se enumeran idiomas del modelo.
+
+- Generación de texto y razonamiento, con modo de pensamiento (thinking) presente según la evaluación publicada en la model card.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), gracias a la torre de visión incluida.
+- Razonamiento científico y de nivel experto: GPQA Diamond 84,3% en la evaluación local del nivel oQ4e.
+- Generación de código: LiveCodeBench v6 57,1% con el mismo harness.
+- Respuestas de conocimiento factual sin herramientas: SimpleQA 9,0% sobre una muestra de 300 preguntas.
+- Decodificación especulativa mediante cabeza MTP y tabla n-gram, ambos preservados en la cuantización.
+- Capacidades multilingües: el conjunto de calibración es multilingüe, pero la model card no enumera los idiomas soportados.
+- Soporte de tool calling y uso en agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
-- Asistente multimodal local en Mac: cargar el checkpoint en oMLX con la torre de vision y servir consultas image-text-to-text manteniendo los pesos en memoria unificada de un Mac con 64 GB o mas.
-- Razonamiento tecnico de forma offline: con thinking activado, resolver problemas de matematicas o ciencia de forma local; el autor documento 84,3% en GPQA Diamond en el nivel oQ4e, lo que orienta sobre el techo del modelo base.
-- Generacion asistida de codigo en entorno local: usar el chip como apoyo para completar funciones o scripts, validando los resultados contra suites de tests propios, dado el 57,1% documentado en LiveCodeBench v6 en oQ4e.
-- Despliegue en estaciones de trabajo Apple con API local: exponer el modelo via la API de oMLX para integrarlo en herramientas de desarrollo o scripts internos con multiples peticiones en paralelo (hasta 8 documentadas).
-- Prototipado y comparacion de niveles de cuantizacion: disponer del par oQ2e/oQ4e construidos con la misma semilla y configuracion permite medir el impacto de la cuantizacion en una tarea concreta antes de decidir el nivel de produccion.
-- Procesamiento de documentos con imagenes en lote: emplear prompts de hasta 64K tokens con throughput documentado (99 tok/s de salida con 4-8 peticiones en paralelo a 64K de prompt) para clasificacion o extraccion sobre paginas escaneadas.
+
+- Inferencia local en Apple silicon: ejecutar un MoE multimodal en un Mac Studio o MacBook con memoria unificada suficiente, usando oMLX como runtime y mapeando la tabla n-gram desde disco para no consumir RAM.
+- Razonamiento científico y matemático de alta exigencia offline: resolver problemas de nivel GPQA o similar sin enviar datos a la nube, aprovechando el modo thinking y la ventana de contexto amplia.
+- Asistente multimodal en escritorio: analizar capturas de pantalla, diagramas o documentos escaneados combinando la torre de visión con generación de texto en local.
+- Generación de código en entornos aislados: usar el modelo en un equipo sin acceso a internet para asistir en tareas de programación, sabiendo que LiveCodeBench ronda el 57%.
+- Procesamiento de documentos largos: prompts de hasta 64K tokens medidos, útiles para resumir informes extensos o mantener conversaciones de muchas interacciones con el contexto completo.
+- Evaluación de cuantizaciones: servir como nivel de referencia oQ2e frente a los niveles superiores (oQ2.5e a oQ8e) del mismo modelo base para elegir el equilibrio entre tamaño y precisión.
+- Bitácora de experimentos de decodificación especulativa: comparar el efecto de MTP y n-gram en throughput frente a configuraciones sin esas optimizaciones.
 
 ## Benchmarks y rendimiento
-El autor solo evaluo el nivel oQ4e-ngram-mtp, no este oQ2e. Los datos proceden de un harness local, no de un leaderboard oficial, con thinking activado, temperatura 0, 250.000 tokens de salida maxima, 4 peticiones en paralelo y tabla n-gram mapeada desde disco. Las respuestas que alcanzan el limite de tokens cuentan como fallo y solo hubo una pasada; el autor advierte que las diferencias pequenas deben tratarse como ruido.
 
-| Benchmark | Resultado (oQ4e) | Corte por limite | Minutos | Memoria pico | Tokens de salida |
+Evaluación local del nivel oQ4e-ngram-mtp (no es este checkpoint oQ2e), con thinking activado, temperatura 0, límite de 250.000 tokens de salida, 4 peticiones en paralelo y tabla n-gram mapeada desde disco. Una respuesta que alcanza el límite de tokens se cuenta como fallo. Los niveles oQ2e y demás no fueron evaluados.
+
+| Benchmark | Resultado | Cortados por límite | Minutos | Memoria pico | Tokens de salida |
 |---|---|---|---|---|---|
 | GPQA Diamond | 84,3% | 8 de 198 | 121 | 81,7 GB | 3.130.783 |
 | LiveCodeBench v6 | 57,1% | 24 de 175 | 265 | 77,5 GB | 7.295.033 |
-| SimpleQA (muestra de 300 preguntas) | 9,0% | 15 de 300 | 156 | 80,0 GB | 4.231.457 |
+| SimpleQA (300 preguntas) | 9,0% | 15 de 300 | 156 | 80,0 GB | 4.231.457 |
 
-SimpleQA se respondio sin herramientas ni busqueda y fue corregido por Claude Sonnet 5.5 con el prompt estandar. No hay cifras publicadas para el nivel oQ2e de este repositorio.
+Rendimiento medido en Mac Studio (M5 Ultra, 256 GB) con oMLX v0.8.6rc2, generando 1.024 tokens por petición y con la tabla n-gram en disco:
 
-Rendimiento medido en Mac Studio (M5 Ultra, 256 GB) con oMLX v0.8.6rc2, tabla n-gram mapeada desde disco, prompt de longitud indicada y 1.024 tokens generados por peticion; la velocidad de salida incluye el procesamiento del prompt.
-
-| Prompt | Peticiones en paralelo | Prefill tok/s | Salida tok/s | Tiempo total | Memoria pico |
-|---|---|---|---|---|---|
-| 8K | 1 | 9.133 | 199 | 5,2 s | 18,8 GB |
-| 8K | 4 | 7.968 | 331 | 12,4 s | 19,9 GB |
-| 8K | 8 | 7.064 | 358 | 22,7 s | 24,5 GB |
-| 16K | 4 | 8.403 | 255 | 16,1 s | 21,9 GB |
-| 32K | 4 | 8.153 | 161 | 24,9 s | 25,6 GB |
-| 64K | 1 | 9.596 | 91 | 11,2 s | 22,9 GB |
-| 64K | 8 | 7.759 | 99 | 82,8 s | 40,8 GB |
+| Prompt | Peticiones paralelas | Prefill tok/s | Salida tok/s | Memoria pico |
+|---|---|---|---|---|
+| 8K | 1 | 9.133 | 199 | 18,8 GB |
+| 8K | 8 | 7.064 | 358 | 24,5 GB |
+| 16K | 4 | 8.403 | 255 | 21,9 GB |
+| 32K | 4 | 8.153 | 161 | 25,6 GB |
+| 64K | 1 | 9.596 | 91 | 22,9 GB |
+| 64K | 8 | 7.759 | 99 | 40,8 GB |
 
 ## Requisitos de hardware
-- Entorno objetivo: Apple silicon con MLX y oMLX v0.8.6rc2; otros runtimes MLX no han sido probados con este checkpoint.
-- Tamano en disco: 55,4 GB (55,5 GB en la model card), de los cuales unos 26 GB son la tabla n-gram sin cuantizar.
-- Memoria: las pruebas de velocidad muestran un pico de 18,8 GB con prompt de 8K y 1 peticion, hasta 40,8 GB con 8 peticiones y prompt de 64K, con la tabla n-gram en SSD. Sin offload de la tabla, la huella aumenta en aproximadamente 26 GB.
-- Equipos adecuados: Mac Studio M5 Ultra con 256 GB segun las mediciones del autor; en la practica se requiere memoria unificada de al menos 64 GB con offload de la tabla n-gram, mas margen para contexto y lotes.
-- GPU dedicadas (A100, H100, RTX 4090): no disponibles; el formato MLX no esta orientado a CUDA y no hay datos para ese entorno.
-- Opciones de despliegue: oMLX (dashboard y API), con descarga integrada de Hugging Face, trust_remote_code activado y ajuste de offload de n-gram a SSD.
-- Latencia y throughput: entre 91 y 358 tokens/s de salida segun longitud de prompt y paralelismo, y entre 7.064 y 9.607 tokens/s de prefill en el hardware citado.
+
+- VRAM estimada: no disponible de forma directa. El repo ocupa 55,4 GB en disco; medido en M5 Ultra, la memoria pico varía entre 18,8 GB (prompt 8K, 1 petición) y 40,8 GB (prompt 64K, 8 peticiones), con la tabla n-gram mapeada desde disco.
+- GPU recomendadas: hardware Apple silicon con memoria unificada; el autor ha probado en M5 Ultra de 256 GB. No hay datos para A100, H100 ni RTX.
+- ¿Cabe en GPU consumer? No es un formato compatible con GPUs NVIDIA; requiere Mac. En Apple silicon, los picos medidos empiezan en ~19 GB, lo que encaja en Macs con 24-32 GB de memoria unificada para prompts cortos, siempre que la tabla n-gram se deje en disco.
+- Opciones de despliegue: exclusivamente oMLX v0.8.6rc2 o superior, con el loader para esta arquitectura. Otros runtimes MLX no han sido probados. No es compatible con llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: ver la tabla de la sección anterior; a prompt 8K con 8 peticiones paralelas se alcanzan 358 tok/s agregados de salida.
+- Ajustes necesarios: activar trust_remote_code en oMLX por el tokenizer y processor personalizados del modelo base, y activar la opción de offload SSD para la tabla n-gram si se quiere minimizar el uso de RAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Formato | Licencia | Rendimiento |
 |---|---|---|---|---|---|
-| Swift-Qwen4-35B-A3B-oQ2e-ngram-mtp (este) | 35B totales, ~3B activos (sin verificar) | no disponible | no evaluado; el nivel oQ4e da 84,3% GPQA-D y 57,1% LCB v6 | Apache 2.0 | Hugging Face, formato MLX |
-| Swift-Qwen4-35B-A3B-oQ4e-ngram-mtp | 35B totales, ~3B activos (sin verificar) | no disponible | 84,3% GPQA-D, 57,1% LCB v6, 9,0% SimpleQA (evaluacion local) | Apache 2.0 | Hugging Face, 63,4 GB |
-| ukisai/Swift-Qwen4-35B-A3B (base sin cuantizar) | 35B totales, 3B activos segun nomenclatura | no disponible | no disponible en la informacion proporcionada | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B (modelo original) | 35B totales, 3B activos segun nomenclatura | no disponible | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | Hugging Face |
+| Este (oQ2e-ngram-mtp) | no disponible (nombre sugiere 35B) | no disponible (64K medidos) | MLX safetensors | Apache 2.0 | No evaluado |
+| oQ4e-ngram-mtp (mismo base, 63,4 GB) | no disponible | no disponible | MLX safetensors | Apache 2.0 | GPQA 84,3%, LCB 57,1% |
+| oQ3e-ngram-mtp (mismo base, 59,0 GB) | no disponible | no disponible | MLX safetensors | Apache 2.0 | No evaluado |
+| ukisai/Swift-Qwen4-35B-A3B (modelo base) | no disponible | no disponible | No disponible | Apache 2.0 | No disponible |
+
+Los niveles oQ del mismo modelo base se generaron con la misma calibración y seed, de modo que difieren únicamente en la asignación de bits (oQ2e = 55,5 GB, oQ3e = 59,0 GB, oQ4e = 63,4 GB, oQ8e = 80,0 GB). No se dispone de datos sobre alternativas de otros autores para comparar.
 
 ## Limitaciones y advertencias
-- Cuantizacion de 2 bits: oQ2e introduce perdida de calidad respecto al modelo base y al nivel oQ4e; no hay evaluacion publicada de este nivel concreto, por lo que el impacto real debe medirse en la tarea de destino.
-- Recuento de parametros sin verificar en el repositorio; los valores 35B y A3B provienen de la nomenclatura y no de un conteo comprobado.
-- SimpleQA con 9,0% evidencia un conocimiento factual debil incluso en el nivel oQ4e; no es fiable como fuente de datos sin herramientas de busqueda.
-- Desviaciones por corte: 8 de 198 respuestas en GPQA, 24 de 175 en LiveCodeBench y 15 de 300 en SimpleQA alcanzaron el limite de tokens, lo que indica riesgo de razonamientos excesivamente largos.
-- Evaluacion con una sola pasada y variaciones de varios puntos entre ejecuciones comparables segun el autor; los resultados no son comparables directamente con leaderboards oficiales.
-- Dependencia de oMLX: requiere trust_remote_code por el tokenizador y el procesador personalizados del modelo base, y otros runtimes MLX no han sido probados.
-- Proteccion de memoria: sin el offload de la tabla n-gram a SSD, el consumo de memoria crece en unos 26 GB adicionales, lo que descarta equipos con poca memoria unificada.
-- Idiomas soportados no documentados: no hay garantia de calidad en castellano ni en otros idiomas mas alla de la naturaleza multilingue del conjunto de calibracion.
-- Licencia Apache 2.0: uso comercial permitido, pero debe conservarse el aviso de licencia y la atribucion al modelo base y al original.
-- Sesgos y alucinaciones: no hay informacion especifica del autor; aplican los riesgos habituales de un modelo de lenguaje, especialmente relevantes con cuantizacion agresiva y sin herramientas de verificacion.
+
+- Riesgo de alucinación: SimpleQA del 9,0% en el nivel evaluado indica una fiabilidad factual baja; conviene no confiar en respuestas a preguntas puntuales sin verificación.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas: la model card no enumera los idiomas soportados; la calidad fuera de los idiomas dominantes no está documentada.
+- Licencia comercial: Apache 2.0, la misma que el modelo base, sin restricciones adicionales reflejadas en la card.
+- Restricción de plataforma: solo funciona en oMLX (Apple silicon) con trust_remote_code activado; no hay soporte verificado para otros runtimes.
+- Tamaño real: 55,4 GB en disco a pesar de ser un nivel "2-bit", porque la tabla n-gram sin cuantizar ocupa ~26 GB.
+- Evaluación: los resultados publicados corresponden al nivel oQ4e, no a este checkpoint, y consisten en una sola pasada; el propio autor advierte que pasadas repetidas varían varios puntos.
+- Límite de tokens fallido: en la evaluación, 8 de 198 respuestas de GPQA y 24 de 175 de LiveCodeBench alcanzaron el límite de salida, lo que conviene tener en cuenta en tareas de razonamiento largo.
+- Repositorio con 71 descargas y 0 likes; no hay evidencia de adopción comunitaria.
 
 ## Enlaces
-- Repositorio en Hugging Face: https://huggingface.co/VeryBoringDataCo/Swift-Qwen4-35B-A3B-oQ2e-ngram-mtp
-- Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Nivel oQ4e de la misma serie: https://huggingface.co/VeryBoringDataCo/Swift-Qwen4-35B-A3B-oQ4e-ngram-mtp
-- Runtime oMLX: https://github.com/jundot/omlx
-- Licencia: https://huggingface.co/VeryBoringDataCo/Swift-Qwen4-35B-A3B-oQ2e-ngram-mtp/blob/main/LICENSE
+
+- Hugging Face: https://huggingface.co/VeryBoringDataCo/Swift-Qwen4-35B-A3B-oQ2e-ngram-mtp
+- Modelo base (fine-tune): https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantizador oMLX: https://github.com/jundot/omlx
+- Nivel oQ2.5e: https://huggingface.co/VeryBoringDataCo/Swift-Qwen4-35B-A3B-oQ2.5e-ngram-mtp
+- Nivel oQ4e: https://huggingface.co/VeryBoringDataCo/Swift-Qwen4-35B-A3B-oQ4e-ngram-mtp
+- Nivel oQ8e: https://huggingface.co/VeryBoringDataCo/Swift-Qwen4-35B-A3B-oQ8e-ngram-mtp
+- Licencia: LICENSE dentro del repositorio

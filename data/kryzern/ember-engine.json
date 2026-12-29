@@ -5,7 +5,7 @@
   "author": "Kryzern",
   "url": "https://huggingface.co/Kryzern/ember-engine",
   "created_at": "2026-12-02T01:53:51.000Z",
-  "updated_at": "2026-12-27T21:29:08.000Z",
+  "updated_at": "2026-12-28T15:41:25.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -20,8 +20,8 @@
   "trending_score": 0,
   "parameters": 494983424,
   "parameters_human": "495.0M",
-  "storage_bytes": 488483383,
-  "storage_human": "488 MB",
+  "storage_bytes": 536040503,
+  "storage_human": "536 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -36,5 +36,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Naing Waiyan - Oriental Consultants | LinkedIn",
+      "url": "https://mm.linkedin.com/in/naing-waiyan-110089192",
+      "snippet": "Over four years of dedicated and enthusiastic Civil engineering experiences in… · Experience: Oriental Consultants · Education: …"
+    },
+    {
+      "title": "Naing WaiYan - BE.EP CCNA | MTCNA | LinkedIn",
+      "url": "https://mm.linkedin.com/in/naing-waiyan-6b717437b",
+      "snippet": "Results-driven Network Engineer with extensive experience designing, implementing, and troubleshooting robust enterprise network …"
+    }
+  ]
 }

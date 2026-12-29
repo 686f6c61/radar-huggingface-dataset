@@ -5,7 +5,7 @@
   "author": "Helsinki-NLP",
   "url": "https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-zh-ja",
   "created_at": "2022-08-12T13:06:10.000Z",
-  "updated_at": "2026-12-28T18:07:24.000Z",
+  "updated_at": "2026-12-28T19:47:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "translation",

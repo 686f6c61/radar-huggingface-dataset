@@ -2,119 +2,128 @@
 
 ## Resumen
 
-DiffAR-Qwen3-4B-Adapter es un adaptador de tipo LoRA de 615,51 MiB en `bfloat16` que convierte el modelo base congelado Qwen/Qwen3-4B en un modelo de lenguaje de difusión por bloques (block-diffusion) con esquema `31/5` y tamano de bloque `S=16`. Lo desarrolla el usuario BellXP y se distribuye bajo licencia Apache 2.0. El adaptador anade 322.706.944 parametros entrenables (el 8,02 % del total del modelo base, que tiene 4.022.620.032 parametros) y mantiene una deriva nula respecto a la generacion autorregresiva limpia (Clean-AR) del Qwen3-4B original: 0,0 de diferencia maxima absoluta.
+DiffAR-Qwen3-4B-Adapter es un adaptador de tipo bloque-difusión desarrollado por BellXP que convierte el modelo Qwen/Qwen3-4B en un modelo de difusión por bloques de 31/5 capas activas con factor de stride S=16. El adaptador se publica en formato safetensors con un tamaño de 615,51 MiB en bf16 e incluye una cabeza opcional de refresco basada en variación total (TV) de 1,48 MiB que se descubre automáticamente. El modelo base Qwen3-4B permanece congelado.
 
-El objetivo es acelerar la inferencia mediante decodificacion por difusion de bloques con refresco parcial (strides `k ∈ {16, 8, 4, 1}`), manteniendo la calidad del modelo autorregresivo. La arquitectura resultante combina 31 capas de encoder con 5 capas de decoder causal `fuse+cs+ar`, con una ventana de contexto y un vocabulario valido de 151.669 tokens mas un token de mascara (`mask_token_id=151669`). El adaptador se entreno sobre 62.910 millones de tokens en dos fases (pre-adaptacion con FineWeb-Edu y annealing on-policy con rollouts del propio Qwen3-4B).
+Su relevancia radica en que permite reducir el número de capas evaluadas por token de forma adaptativa sin degradar la calidad respecto a un decoder autorregresivo clásico (Clean-AR). En modo de razonamiento estándar, el modelo alcanza una paridad matemática casi exacta en MATH-500 (69,80 %) con 9,75 capas por token frente a las 36,00 del Clean-AR, y acelera la decodificación hasta 2,71× en configuraciones de alta concurrencia (B=16, Lp=8192, Lr=2048) sobre vLLM 0.21.0.
 
-La relevancia actual radica en que propone una via de aceleracion de inferencia (hasta 7,94x frente a HF eager y 4,70x frente a `k=1` en el mejor caso) sin reentrenar el modelo base, con paridad exacta en generacion greedy con CUDAGraph y con resultados de benchmarks medidos frente al Qwen3-4B original en GSM8K, MATH-500 y HumanEval.
+La arquitectura subyacente combina el transformer de Qwen3-4B con un esquema de difusión por bloques y decodificación adaptativa, fruto de un entrenamiento con datos on-policy y fineweb-edu. Se distribuye bajo licencia Apache 2.0 y está orientado a despliegues en producción con vLLM que busquen reducir latencia sin sacrificar precisión, con soporte para modo pensamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Block-diffusion sobre transformer: 31 capas encoder + 5 capas decoder causales `fuse+cs+ar` (esquema `31/5`), tamano de bloque `S=16`, `rotary_base=1.000.000`, sin normalizacion final en encoder (`--diffar-no-encoder-final-norm`) |
-| Parametros totales | 4.022.620.032 (modelo base Qwen3-4B congelado) + 322.706.944 parametros entrenables del adaptador (8,02 % del base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma explicita; los benchmarks con modo thinking usan `seq_length=8192` |
-| Tipos de cuantizacion | no disponible (el adaptador se distribuye en `bfloat16`; no se documentan cuantizaciones del adaptador) |
-| Idiomas soportados | no disponibles (heredados del modelo base Qwen3-4B, no documentados en la model card) |
+| Arquitectura | Transformer con difusion por bloques (block-diffusion), retrofit sobre Qwen3-4B |
+| Parametros totales | No disponible (adaptador de 615,51 MiB en bf16; modelo base Qwen3-4B) |
+| Parametros activos | No disponible (31/5 capas activas con stride S=16, no es MoE) |
+| Longitud de contexto | Hasta 10240 tokens (max-model-len en servidor vLLM) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en bf16) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`adapter_model.safetensors`, 292 tensores `bf16`, 645.413.888 bytes) |
+| Formato de pesos | Safetensors (libreria diffar) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador transforma el Qwen3-4B congelado en un modelo de difusion por bloques mediante un esquema `31/5`: 31 capas de encoder seguidas de 5 capas de decoder causal con flujo `fuse+cs+ar`. Emplea Stream-Routed Saddle-Free Gated LoRA con rango `r=128` y `alpha=256`, con `lora_clean_stream=off`. El tamano de bloque es `S=16` y el vocabulario valido es de 151.669 tokens, con `mask_token_id=151669` y `eod_token_id=151645` (`<|im_end|>`). La eleccion del reparto `31/5` se justifica mediante un analisis de lente Ridge sobre la norma RMS unitaria residual (`Residual Unit-RMS Ridge Lens`), que identifica una rodilla post-meseta en `L22` y una convergencia Instruct/Base en `L31` (KL calibrada de 1,21 nats en FineWeb y 0,58 nats en GSM8K).
+El modelo aplica un mecanismo de difusión por bloques sobre Qwen3-4B congelado. En lugar de evaluar las 36 capas por token de un decoder autorregresivo estándar, DiffAR agrupa las capas en bloques y utiliza un stride configurable (S=16 en la configuración 31/5), evaluando en promedio entre 6,94 y 12,75 capas por token según la política adaptativa. El adaptador se entrena para preservar exactamente el comportamiento del modelo Clean-AR (paridad con deriva 0,0) y se complementa con una cabeza TV opcional que decide dinámicamente cuándo refrescar activaciones.
 
-El entrenamiento se realizo con KL directa de limpio a ruidoso (`KL=1.0, T=1.0, CE=0.0, TV=0.0`) sobre los 151.669 tokens validos, usando logits del profesor Clean-AR congelado obtenidos del mismo pase forward de doble flujo. El calendario de corrupcion `bc_full50` combina un 50 % de bloques totalmente enmascarados (`cut=0`) y un 50 % de prefijo causal uniforme (`cut ~ Uniform{0..S-1}`). El entrenamiento se dividio en dos fases: la fase 1 (iteraciones 0 a 30.000, 31,46B tokens) con 100 % FineWeb-Edu y warmup de 954 iteraciones hasta una meseta WSD de `2,5e-4`; y la fase 2 (iteraciones 30.000 a 60.000, 31,46B tokens) con annealing WSD on-policy dual-mode, usando un 60 % de rollouts de Qwen3-4B (46,96 % `no_thinking` + 53,04 % `thinking`, sin solapamiento de 32/64-gramas con el conjunto de validacion) y un 40 % de replay de FineWeb-Edu. El decaimiento coseno de LR en la fase 2 fue de `2,5e-4` a `2,0e-5` (decaimiento 10x), con una correccion posterior de un bug de herencia de `min_lr` en el planificador de Megatron-LM.
+El entrenamiento se realizó sobre dos conjuntos de datos: BellXP/DiffAR-Qwen3-4B-OnPolicy-DualMode, de generación on-policy en doble modo (con y sin razonamiento), y HuggingFaceFW/fineweb-edu como corpus de preentrenamiento. No se documenta el número total de tokens, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación técnica principal es la combinación de difusión por bloques con un head de variación total que permite modos adaptativos (`refresh_head`, `age_entropy`, `off`) controlados mediante el parámetro τ, con cinco presets predefinidos (`max-speed`, `fast`, `balanced`, `quality`, `zero-head`).
 
 ## Capacidades
 
-- Generacion de texto autorregresiva equivalente al Qwen3-4B original (deriva Clean-AR de 0,0 en `bf16`).
-- Decodificacion por difusion de bloques con refresco parcial configurable (`k ∈ {16, 8, 4, 1}`), permitiendo intercambiar calidad por velocidad.
-- Razonamiento matematico (GSM8K, MATH-500) y generacion de codigo (HumanEval), heredados del modelo base.
-- Modo `thinking` y modo `no_thinking` (el entrenamiento de la fase 2 cubre ambos con rollouts etiquetados).
-- Paridad exacta con generacion greedy con CUDAGraph en todos los valores de `k` probados.
-- Soporte de tool calling / function calling: no documentado en la model card (heredado potencialmente del base, pero no verificado).
-- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el modo `thinking` y la longitud de contexto de 8.192 tokens en los benchmarks lo permiten de forma indirecta.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de texto autoregresiva con aceleracion por difusion de bloques y stride adaptativo.
+- Razonamiento en modo thinking (etiquetas think) con hasta 4096 tokens de presupuesto de pensamiento.
+- Generacion de codigo: entrenado y evaluado en HumanEval con resultados competitivos en modo estandar y de razonamiento.
+- Resolucion de problemas matematicos: evaluado en GSM8K y MATH-500 con paridad frente al modelo autorregresivo original.
+- Inferencia adaptativa: seleccion de politica (fixed stride 1/4/8/16, `age_entropy`, `refresh_head`) mediante presets y umbral τ.
+- Soporte de servidor OpenAI-compatible a traves de vLLM 0.21.0 con plugin `diffar_vllm`.
+- Capacidad bilingue de razonamiento dual-mode (activado/desactivado) mediante `enable_thinking` en la plantilla de chat de Qwen3.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion: el adaptador permite servir Qwen3-4B con decodificacion por bloques a `k=16`, alcanzando 418,11 tok/s con `Lp=256, B=1` (7,94x frente a HF eager y 4,70x frente a `k=1`), lo que reduce coste por token en entornos con GPU limitada.
-- Generacion de codigo en pipelines de CI/CD: con `k=4` en HumanEval se obtiene un 72,56 % frente al 81,10 % del Clean-AR, una perdida de 8,54 puntos que puede ser aceptable en tareas de autocompletado o revision donde la latencia importa mas que la precision maxima.
-- Razonamiento matematico en produccion: con `k=4` en GSM8K se alcanza un 89,84 % (solo 0,83 puntos por debajo del Clean-AR) y en MATH-500 un 66,60 % (-1,60), lo que permite usar el modelo en tutoria automatica o resolucion de problemas con una latencia menor.
-- Despliegue en GPUs de consumo: al ser un adaptador de 615,51 MiB sobre un modelo de 4B en `bf16`, el conjunto completo cabe en GPUs de consumo con suficiente VRAM (ver seccion de hardware), permitiendo experimentacion local con decodificacion por difusion.
-- Servicio por lotes de alta concurrencia: con `B=8` y `Lp=256` a `k=16` se alcanzan 1.911,38 tok/s y con `B=16` se superan los 2.643 tok/s, adecuado para procesamiento masivo de documentos o resumenes.
-- Evaluacion comparativa de metodos de difusion: el adaptador sirve como referencia reproducible para investigar decodificacion por bloques sobre modelos autorregresivos existentes sin reentrenar el base, gracias a la paridad exacta con Clean-AR y a los checkpoints de evaluacion publicados.
-- Prototipado de agentes con modo thinking: los benchmarks en modo `thinking` con `seq_length=8192` y `max_new_tokens=4096` muestran que el modelo puede sostener razonamientos largos, aunque con mayor tasa de respuestas sin cerrar (12,3 % en GSM8K a `k=8`).
+- Atencion al cliente automatizada: conversaciones multi-turno con ventana de contexto de hasta 10240 tokens, usando el preset `balanced` para equilibrar calidad de respuesta y coste de inferencia.
+- Generacion de codigo en produccion: integracion en pipelines CI/CD que requieran latencia reducida; el preset `fast` acelera la decodificacion hasta 2,4× con perdida minima en HumanEval (68,90 % frente a 82,32 % del stride 1).
+- Razonamiento matematico en entornos de alta concurrencia: despliegues con B=16 o B=64 donde `quality` (τ=0,125) mantiene el 69,80 % en MATH-500 con 9,75 capas por token y 2,35× de speedup end-to-end.
+- Evaluacion de agentes multi-paso: el modo `thinking @ 4096` permite cadenas internas de razonamiento con hasta 4096 tokens, util para planificacion y seleccion de herramientas.
+- Servicios de inferencia con presupuesto de VRAM limitado: al no modificar el modelo base y anadir solo 615 MiB de adaptador, se puede desplegar sobre una unica GPU con el checkpoint Qwen3-4B original.
+- Investigacion sobre eficiencia en transformers: el adaptador sirve como banco de pruebas para estudiar politicas de salto de capas (stride fijo, entropia, TV) manteniendo un baseline autorregresivo de referencia.
+- Benchmarking de sistemas de inferencia: los presets permiten comparar polizas en un mismo hardware con vLLM 0.21.0 y medir el impacto de la difusion por bloques en throughput y latencia.
 
 ## Benchmarks y rendimiento
 
-### Likelihood en validacion retenida (`val.bin`, 64 filas, 130.048 tokens puntuados)
+Modo estandar (`no_thinking`):
 
-| Stride `k` | Noisy NLL | PPL | Clean-AR NLL | KL vs Clean | TV vs Clean |
-|---|---:|---:|---:|---:|---:|
-| `k=16` (refresco de bloque) | 2,9026 | 18,22 | 2,5349 | 0,5824 | 0,2987 |
-| `k=8` (stride-8) | 2,7933 | 16,34 | — | — | — |
-| `k=4` (stride-4) | 2,6899 | 14,73 | — | — | — |
-
-### Downstream `no_thinking` (`eval_v12_suite.py`, `eod_token_id=151645`, mismos prompts y evaluadores)
-
-| Tarea (`n`) | Qwen3-4B Clean-AR | DiffAR `k=4` (Δ) | DiffAR `k=8` (Δ) | DiffAR `k=16` (Δ) |
+| Politica | HumanEval (%) | GSM8K (%) | MATH-500 (%) | Capas medias/tok |
 |---|---:|---:|---:|---:|
-| GSM8K (1.319) | 90,67 % | 89,84 % (-0,83) | 86,66 % (-4,01) | 79,98 % (-10,69) |
-| MATH-500 (500) | 68,20 % | 66,60 % (-1,60) | 62,60 % (-5,60) | 49,60 % (-18,60) |
-| HumanEval (164) | 81,10 % | 72,56 % (-8,54) | 62,20 % (-18,90) | 42,68 % (-38,42) |
+| Clean-AR (36 capas) | 81,10 | 90,67 | 68,20 | 36,00 |
+| Stride fijo k=1 | 82,32 | 90,07 | 70,00 | 36,00 |
+| Stride fijo k=4 | 72,56 | 89,84 | 66,60 | 12,75 |
+| Stride fijo k=8 | 62,20 | 86,66 | 62,60 | 8,88 |
+| Stride fijo k=16 (`max-speed`) | 42,68 | 79,98 | 49,60 | 6,94 |
+| `age_entropy` τ=0,125 (`zero-head`) | 78,05 | 89,76 | 68,80 | 10,55 |
+| TV Head τ=0,3 (`fast`) | 68,90 | 86,43 | 60,60 | 7,95 |
+| TV Head τ=0,2 (`balanced`) | 68,90 | 88,32 | 65,40 | 8,71 |
+| TV Head τ=0,125 (`quality`) | 75,00 | 89,99 | 69,80 | 9,75 |
 
-### Downstream `thinking` (`seq_length=8192`, `max_new_tokens=4096`, `eod_token_id=151645`)
+Modo razonamiento (`thinking @ 4096`):
 
-| Tarea (`n`) | Qwen3-4B Clean-AR (vLLM 0.21.0) | DiffAR `k=8` (Δ, sin cerrar, tok medios, tok/s/GPU) | DiffAR `k=16` (Δ, sin cerrar, tok medios, tok/s/GPU) |
-|---|---:|---:|---:|
-| GSM8K (1.319) | 87,11 % (9,1 % sin cerrar) | 83,32 % (-3,79, 12,3 % sin cerrar, 2.198,4, 76,2) | 77,33 % (-9,78, 17,7 % sin cerrar, 2.445,8, 92,2) |
-| MATH-500 (500) | 54,80 % (38,0 % sin cerrar) | 46,40 % (-8,40, 46,0 % sin cerrar, 3.366,4, 75,9) | 34,20 % (-20,60, 61,6 % sin cerrar, 3.611,5, 92,3) |
-| HumanEval (164) | 70,73 % (25,6 % sin cerrar) | 50,61 % (-20,12, 43,9 % sin cerrar, 3.197,0, 75,9) | 29,88 % (-40,85, 63,4 % sin cerrar, 3.538,3, 92,2) |
+| Politica | HumanEval (%) | GSM8K (%) | MATH-500 (%) | Capas medias/tok |
+|---|---:|---:|---:|---:|
+| Clean-AR (36 capas) | 70,73 | 87,11 | 54,80 | 36,00 |
+| Stride fijo k=1 | 70,73 | 87,49 | 55,80 | 36,00 |
+| Stride fijo k=4 | 62,20 | 85,82 | 53,20 | 12,75 |
+| Stride fijo k=8 | 50,61 | 83,32 | 46,40 | 8,88 |
+| Stride fijo k=16 (`max-speed`) | 29,88 | 77,33 | 34,20 | 6,94 |
+| `age_entropy` τ=0,125 (`zero-head`) | 65,24 | 87,64 | 54,40 | 12,34 |
+| TV Head τ=0,3 (`fast`) | 54,88 | 84,46 | 47,40 | 8,21 |
+| TV Head τ=0,2 (`balanced`) | 61,59 | 84,38 | 53,20 | 9,29 |
+| TV Head τ=0,125 (`quality`) | 62,20 | 86,20 | 56,00 | 10,86 |
 
-### Throughput exclusivo L20X (`gen_len=256`, Tier 1-3 Static KV + CUDAGraph)
+Aceleracion en vLLM 0.21.0 (GPU unica):
 
-| Config (`Lp, B`) | `k=16` (tok/s) | `k=8` (tok/s) | `k=4` (tok/s) | `k=1` (tok/s) | Eager HF AR (tok/s) |
-|---|---:|---:|---:|---:|---:|
-| `Lp=256, B=1` | 418,11 (4,70x vs `k=1`, 7,94x vs HF) | 334,79 | 240,02 | 89,02 | 52,69 |
-| `Lp=1024, B=1` | 350,97 | 279,71 | 198,65 | — | 53,47 |
-| `Lp=256, B=8` | 1.911,38 | 1.517,30 | 1.075,28 | 391,01 | 422,95 |
-| `Lp=256, B=16` | 2.643,34 | (dato truncado en la model card) | — | — | — |
+| Configuracion (B, Lp, Lr) | AR Dec (tok/s) | Stride 16 Dec (×) | Stride 16 E2E (×) | Stride 8 Dec (×) | Stride 8 E2E (×) | Stride 4 Dec (×) | Stride 4 E2E (×) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| B=1, Lp=4096, Lr=2048 | 275,7 | 2,41× | 2,38× | 1,96× | 1,94× | 1,55× | 1,54× |
+| B=16, Lp=4096, Lr=2048 | 2540,6 | 2,39× | 2,16× | 1,99× | 1,85× | 1,49× | 1,43× |
+| B=64, Lp=4096, Lr=2048 | 4236,5 | 2,03× | 1,80× | no disponible | no disponible | no disponible | no disponible |
+
+El pico global reportado es de 2,71× en decodificacion y 2,25× end-to-end en B=16, Lp=8192, Lr=2048.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el adaptador ocupa 615,51 MiB en `bfloat16` y el modelo base Qwen3-4B tiene 4.022.620.032 parametros. En `bf16` el conjunto completo requiere aproximadamente 8-9 GB de VRAM (4B x 2 bytes + adaptador + overhead de KV cache), aunque la model card no proporciona una cifra oficial de VRAM.
-- GPU recomendadas: los benchmarks de throughput se realizaron en una GPU L20X (mencionada como "Exclusive L20X Throughput"). No se documentan pruebas en A100, H100 ni RTX 4090.
-- GPU de consumo: no se confirma explicitamente compatibilidad con GPUs de consumo, pero por tamano (4B en `bf16` mas 0,6 GB de adaptador) deberia caber en GPUs con 12 GB o mas de VRAM; la model card no lo verifica.
-- Opciones de despliegue: la libreria es `diffar` (no vLLM, llama.cpp, Ollama ni TGI). Los benchmarks comparan contra vLLM 0.21.0 para el Clean-AR de referencia y contra HF eager. El adaptador requiere el runtime `diffar` con soporte de CUDAGraph y Static KV (Tier 1-3).
-- Latencia y throughput: 418,11 tok/s a `k=16` con `Lp=256, B=1`; 1.911,38 tok/s con `B=8`; 2.643,34 tok/s con `B=16` (dato parcial). En modo thinking, 76,2-92,3 tok/s por GPU con `k=8` y `k=16`.
+- VRAM estimada: no disponible de forma explicita; el adaptador ocupa 615,51 MiB en bf16 y la cabeza TV 1,48 MiB, sobre el checkpoint Qwen3-4B base.
+- GPU recomendadas: los datos de rendimiento se obtuvieron en una GPU unica con vLLM 0.21.0, sin especificar modelo (no disponible).
+- Compatibilidad con GPU de consumo: no disponible; el despliegue documentado exige vLLM 0.21.0 con `--enforce-eager` y `--max-model-len 10240`.
+- Opciones de despliegue: vLLM 0.21.0 con el plugin `diffar_vllm` (comando `diffar-serve` o `vllm serve` con `VLLM_PLUGINS=diffar`). No se documenta soporte para llama.cpp, Ollama ni TGI.
+- Throughput estimado: 275,7 tok/s en decodificacion AR con B=1, hasta 4236,5 tok/s con B=64 (Lp=4096, Lr=2048); multiplicadores segun stride y preset en la tabla de benchmarks.
+- Latencia: no se reportan valores absolutos de latencia, solo ratios de speedup end-to-end y de decodificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento GSM8K (no_thinking) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DiffAR-Qwen3-4B-Adapter (`k=4`) | 4,02B base + 0,32B adaptador | 8.192 (en benchmarks thinking) | 89,84 % | Apache 2.0 | Hugging Face (libreria `diffar`) |
-| Qwen/Qwen3-4B (Clean-AR, referencia) | 4,02B | no disponible en la informacion | 90,67 % | Apache 2.0 | Hugging Face |
-| DiffAR-Qwen3-4B-Adapter (`k=16`) | 4,02B base + 0,32B adaptador | 8.192 (en benchmarks thinking) | 79,98 % | Apache 2.0 | Hugging Face (libreria `diffar`) |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| DiffAR-Qwen3-4B-Adapter | Base 4B + 615,51 MiB adaptador | Hasta 10240 | Apache 2.0 | Difusion por bloques sobre Qwen3-4B |
+| Qwen/Qwen3-4B (base) | 4B | No disponible en la ficha | Apache 2.0 | Transformer autorregresivo |
+| Clean-AR sobre Qwen3-4B | 4B | 10240 | Apache 2.0 | Baseline autoregresivo de 36 capas por token |
 
-No se han proporcionado datos de otros modelos comparables de difusion de lenguaje en la informacion disponible. La comparativa se limita al modelo base Qwen3-4B y a las distintas configuraciones de stride del propio adaptador.
+No se dispone de datos de benchmarks de Qwen3-4B base sin adaptador ni de otros modelos de difusion de similares caracteristicas en la informacion proporcionada, por lo que la comparativa de rendimiento frente a alternativas externas queda como no disponible. Los unicos datos comparativos disponibles son los de DiffAR frente a Clean-AR sobre el mismo base, recogidos en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- La calidad degrada de forma significativa al aumentar el stride: en HumanEval `no_thinking`, `k=16` pierde 38,42 puntos frente al Clean-AR (42,68 % vs 81,10 %), y en modo `thinking` la perdida llega a 40,85 puntos con un 63,4 % de respuestas sin cerrar.
-- En modo `thinking` aumenta la proporcion de respuestas sin cerrar (unclosed) al subir `k`: de 9,1 % en Clean-AR a 17,7 % en `k=16` para GSM8K, y de 38,0 % a 61,6 % en MATH-500.
-- El adaptador requiere la libreria `diffar` y no es compatible directamente con vLLM, llama.cpp, Ollama ni TGI, lo que limita su despliegue en infraestructuras estandar.
-- La model card no documenta sesgos conocidos, idiomas soportados ni riesgos de alucinacion especificos; estos se heredan del modelo base Qwen3-4B y no se han evaluado en el adaptador.
-- El checkpoint publicado corresponde a `iter_0060000`; la model card menciona un bug de herencia de `min_lr` en el planificador de Megatron-LM durante la fase 2 (ya corregido), lo que implica que el decaimiento de LR real fue de 10x en lugar del previsto.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 23 de diciembre de 2026, por lo que no hay evidencia de uso en produccion ni validacion externa.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B tiene su propia licencia (Apache 2.0 segun los tags), que debe respetarse conjuntamente.
-- Los benchmarks de throughput se midieron en una GPU L20X con CUDAGraph y Static KV; los numeros pueden no ser reproducibles en otras GPU o configuraciones.
+- Solo se declara el ingles como idioma soportado; no hay datos sobre otros idiomas.
+- No se han publicado evaluaciones de sesgos, toxicidad ni alucinacion especificas para este adaptador.
+- El adaptador requiere vLLM 0.21.0 con el plugin `diffar` instalado desde el repositorio de GitHub (`git+https://github.com/BellXP/DiffAR.git@v1.2`); no es compatible con instalaciones estandar de vLLM ni con otros motores de inferencia sin soporte documentado.
+- Las aceleraciones reportadas dependen de configuraciones especificas (B, Lp, Lr) que exigen desactivar prefijo caching, chunked prefill y cascade attention, lo que limita su uso en escenarios con altas tasas de reutilizacion de contexto.
+- Las politicas agresivas (`max-speed` con stride k=16) degradan gravemente la calidad en HumanEval (42,68 % frente a 81,10 % del Clean-AR) y MATH-500 (49,60 %); no se recomiendan en tareas sensibles a precision.
+- El modo `thinking @ 4096` eleva el coste computacional y reduce las ganancias de speedup; en HumanEval baja a 70,73 % incluso en Clean-AR.
+- La licencia Apache 2.0 permite uso comercial, pero se debe heredar el cumplimiento de la licencia de Qwen/Qwen3-4B.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el arXiv ID referenciado (2612.30417) no ha podido ser verificado como publicado en la informacion disponible.
+- El tamano de contexto maximo por defecto (10240 tokens) es inferior al contexto nativo de Qwen3-4B, por lo que secuencias mas largas requieren reconfiguracion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BellXP/DiffAR-Qwen3-4B-Adapter
+- Modelo en Hugging Face: https://huggingface.co/BellXP/DiffAR-Qwen3-4B-Adapter
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- arXiv: https://arxiv.org/abs/2612.30417
+- GitHub: https://github.com/BellXP/DiffAR
+- Informe tecnico: https://github.com/BellXP/DiffAR/blob/v1.2/docs/qwen3_retrofit_31_5.md
+- Dataset de entrenamiento: https://huggingface.co/datasets/BellXP/DiffAR-Qwen3-4B-OnPolicy-DualMode
+- Coleccion: https://huggingface.co/collections/BellXP/diffar-6b28a4a224f388f487232ed1

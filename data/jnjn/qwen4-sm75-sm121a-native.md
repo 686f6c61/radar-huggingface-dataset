@@ -1,94 +1,84 @@
 # jnjn/qwen4-sm75-sm121a-native
 
 ## Resumen
+`jnjn/qwen4-sm75-sm121a-native` no es un modelo de pesos propiamente dicho, sino un repositorio de habilitación (enablement) y orquestación publicado por el usuario jnjn para ejecutar la familia Qwen4-35B-A3B (arquitectura MoE de 35 000 millones de parámetros totales y unos 3 000 millones activos) sobre vLLM nativo en dos objetivos de hardware muy concretos: NVIDIA DGX Spark / GB10 (SM121a) y RTX 2080Ti Turing (SM75). Incluye un plugin de vLLM (`qwen4-sm75-dflashvocatrimj-plugin`), parches de vendor para FlashInfer, recetas de servicio (`vllm-serve-recipe-2080ti.sh`, unidad systemd `vllm-qwen4.service`) y referencias a los pesos derivados cuantizados alojados en repositorios hermanos del mismo autor.
 
-`jnjn/qwen4-sm75-sm121a-native` es un repositorio espejo en Hugging Face de un proyecto de habilitación técnica (no un modelo de pesos propio) cuyo objetivo es ejecutar la familia Qwen4-35B-A3B sobre dos plataformas de hardware que el soporte upstream de vLLM no cubría de forma nativa a finales de 2026: NVIDIA DGX Spark / GB10 (compute capability 12.1, SM121a) y NVIDIA RTX 2080Ti (Turing, SM75). El repositorio canónico es `github.com/sunshinejnjn/qwen4-sm75-sm121a-native`, y la model card actúa como índice de los modelos derivados publicados por el mismo autor.
+El problema que resuelve es la falta de soporte upstream, en el momento de su creación, para dos combinaciones: las cachés KV en NVFP4 con atención QSA sobre GB10 y la ejecución de Qwen4-35B-A3B en GPUs Turing sin kernels nativos para los formatos de cuantización modernos. La versión actual, v0.4 (26 de diciembre de 2026), añade caché KV INT4 per-token-head en SM75.
 
-El proyecto resuelve dos carencias concretas. En GB10, el módulo experimental `cake_qsa_nvfp4` de FlashInfer (kernels de atención dispersa QSA en NVFP4) no registraba `sm_121a`, y vLLM restringía la atención QSA NVFP4 a compute capability 8/9/10, provocando un `NotImplementedError` al cargar el modelo. En SM75, el problema era disponer de pesos AWQ W4A16 y una caché KV FP8 por token-cabeza que funcionase sobre kernels nativos Turing.
+Es relevante porque demuestra que un MoE de 35B con unos 3B activos puede servirse en dos RTX 2080Ti de 22 GB (TP2) o en un DGX Spark sin Docker ni wheels parcheados, usando cuantización AWQ W4A16 y decodificación especulativa con un modelo draft DFlash2. La licencia declarada es Apache 2.0, aunque el contenido técnico del repositorio son scripts e instrucciones, no pesos.
 
-Es relevante ahora porque documenta qué cambios han dejado de ser necesarios con los nightlies recientes de vLLM (`dev438` y `dev617` en diciembre de 2026) y reduce el requisito de parcheado a un único plugin, `qwen4-sm75-dflashvocatrimj-plugin`, que además se ha vuelto adaptativo al contenido de vLLM para sobrevivir a actualizaciones. La información disponible no detalla especificaciones del modelo base (contexto, idiomas, benchmarks).
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (Qwen4-35B-A3B, atención QSA) |
-| Parametros totales | 35B (nomenclatura A3B: 3B activos) |
-| Parametros activos | 3B (según denominación del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4, MXFP8, AWQ W4A16 (int4, group size 128), BF16 en determinadas capas |
-| Idiomas soportados | no disponible |
+| Arquitectura | Repositorio de habilitación para Qwen4-35B-A3B (MoE, atención QSA); no contiene arquitectura propia |
+| Parámetros totales | 35B (modelo base Qwen4-35B-A3B referenciado) |
+| Parámetros activos | ~3B (según nomenclatura A3B del modelo base) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | NVFP4 (caché KV y pesos en GB10/SM121a); AWQ W4A16 int4 gs128 (SM75); MXFP8 (lm_head y visión en SM75); caché KV FP8 e INT4 per-token-head; modelos alternativos en NVFP4/MXFP8 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (los derivados referenciados usan NVFP4 y AWQ; el formato de fichero no se especifica) |
+| Formato de pesos | No disponible en este repositorio (los pesos están en los repositorios hermanos: `jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4`, `jnjn/Qwen4-35B-NVFP4-Spark`, `jnjn/Swift-Qwen4-35B-A3B-AWQ-RTX2080Ti`) |
 
 ## Arquitectura y entrenamiento
+El repositorio actúa sobre Qwen4-35B-A3B, un transformer con mezcla de expertos y atención QSA (Qwen Sparse Attention, según los nombres de los kernels `cake_qsa_nvfp4` y QSA). No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni procesos de RLHF/DPO en la información proporcionada; el modelo base procede de la familia Qwen y el derivado SM75 parte del fine-tune `ukisai/Swift-Qwen4-35B-A3B`, a su vez construido sobre `Michael6789/Swift-Qwen4-35B-A3B-AWQ-W4A16-GS128`.
 
-El repositorio no entrena un modelo: distribuye y documenta configuraciones de despliegue. El modelo base referenciado es Qwen4-35B-A3B, un transformer Mixture-of-Experts de 35B parámetros totales y 3B activos, con atención QSA (atención dispersa). Sobre él aplican cuantizaciones específicas por hardware: en DGX Spark, NVFP4 para pesos y KV cache, con GDN en BF16 y `out_proj` en NVFP4; en SM75, AWQ W4A16 para los pesos lineales, con `lm_head` y las partes de visión reajustadas a MXFP8 para ejecutar sobre kernels nativos Turing (Marlin int4 más emulación).
-
-El componente técnico central es el plugin `qwen4-sm75-dflashvocatrimj-plugin`, que inyecta los taps de estado oculto necesarios para la decodificación especulativa con el draft model DFlash2, gestiona la lista blanca de configuración y aplica un remapeo `d2t` (draft-to-target). Desde el 23 de diciembre de 2026 el plugin inspecciona el contenido de vLLM en tiempo de instalación (`EagleModelMixin` nativo, retornos de estado oculto auxiliar, `return_aux_hidden_state`, hook de configuración `dflash`): si todas las comprobaciones pasan, se registra como no-op; si alguna falla, se ejecuta la ruta de parcheado heredada basada en anclas de código fuente. En SM80 y superiores los gates del plugin son no-ops, por lo que el comportamiento de vLLM de serie se preserva. En SM75 se añade FP8 per-token-head para la caché KV (`--kv-cache-dtype fp8_per_token_head` con `QWEN4_QSA_PTH=on`) sobre un parche de vendor de FlashInfer para el kernel nativo QSA. No hay datos sobre el entrenamiento del modelo base (tokens, dataset, RLHF/DPO).
+La innovación técnica del repositorio está en la capa de inferencia. Para GB10 (SM121a) se registra el módulo experimental `cake_qsa_nvfp4` de FlashInfer para compute capability (12, 1) y se evita que vLLM redirija la atención QSA en NVFP4 a su kernel por defecto, que rechaza majors superiores a 9. Para SM75 se inyecta vía plugin una caché KV FP8 o INT4 per-token-head (`--kv-cache-dtype fp8_per_token_head` o `int4_per_token_head`, con `QWEN4_QSA_PTH=on`) sobre el parche de vendor del kernel nativo QSA de FlashInfer, y se emplean kernels Marlin int4 con emulación. Desde v0.2 el plugin es adaptativo: sondea la versión de vLLM instalada y omite lo que upstream ya soporta, con fallback fail-closed. También se integra decodificación especulativa MTP y un modelo draft DFlash2 (`jnjn/Qwen4-35B-A3B-Dflash2-NVFP4-vLLM-VocaTrim`). En hardware SM80+ los gates del plugin son no-ops y se preserva el comportamiento de vLLM estándar.
 
 ## Capacidades
-
-- Ejecución del modelo Qwen4-35B-A3B (MoE) en GPU de consumo Turing (RTX 2080Ti) y en plataformas Blackwell GB10 (DGX Spark).
-- Decodificación especulativa mediante el draft model DFlash2 con taps de estado oculto inyectados por plugin.
-- KV cache cuantizada: NVFP4 en GB10 y FP8 per-token-head en SM75, con mecanismo de remapeo `d2t`.
-- Atención dispersa QSA en kernels nativos FlashInfer (parche de vendor) en SM75 y ruta de atención QSA NVFP4 nativa de vLLM (triton) en dispositivos con compute capability >= 110.
-- Compatibilidad con vLLM en modo servidor (`vllm-serve-recipe-2080ti.sh`, unidad systemd `vllm-qwen4.service`).
-- Soporte de visión mencionado de forma indirecta: las "vision parts" se reajustan a MXFP8 en el derivado SM75.
-- No disponible: capacidades lingüísticas concretas, tool calling, agentes, modos de razonamiento o benchmarks de tareas.
+- Ejecución de inferencia de un MoE de 35B con unos 3B activos sobre vLLM nativo en DGX Spark / GB10 y en RTX 2080Ti (SM75).
+- Caché KV cuantizada: NVFP4 en GB10; FP8 e INT4 per-token-head en SM75 mediante plugin.
+- Decodificación especulativa con MTP y con modelo draft DFlash2 (taps DFlash2).
+- Tensor parallelism TP2 validado en dos RTX 2080Ti de 22 GB.
+- Integración con systemd (`vllm-qwen4.service` y unidad separada `vllm-sn.service` para el modelo SN).
+- Compatibilidad por construcción con hardware SM80+ sin alterar el comportamiento upstream.
+- Capacidades del modelo base (generación de texto, razonamiento, código, visión implícita por el retuning de las partes de visión declinado en el derivado SM75): no detalladas en la información disponible.
 
 ## Casos de uso
-
-- Inferencia de un MoE de 35B en RTX 2080Ti: el derivado AWQ W4A16 permite ejecutar Qwen4-35B-A3B en 2× 2080Ti 22G con tensor paralysis 2 usando kernels Marlin int4, lo que hace viable la experimentación con modelos MoE grandes en hardware Turing sin soporte oficial.
-- Servicio persistentes en DGX Spark: la receta systemd `vllm-qwen4.service` con `--model` y `--speculative-config` apuntando al draft DFlash2 permite mantener un endpoint de inferencia con KV cache NVFP4 y aceleración especulativa sin Docker.
-- Despliegue sin contenedores en entornos restringidos: la enablement nativa sobre venv (`~/vllm`) es útil donde no se pueden usar imágenes Docker o wheels parcheadas.
-- Aprovechamiento de hardware obsoleto o de segunda mano: el trabajo SM75 demuestra que un Turing con 22 GB puede servir modelos cuantizados a int4 con emulación FP8, reduciendo el coste por token de pruebas y prototipos.
-- Comparación A/B de cuantizaciones: la disponibilidad simultánea de un derivado NVFP4 (SU), uno NVFP4/MXFP8 de ModelOpt (SN, con unidad `vllm-sn.service` desactivada por defecto) y uno AWQ W4A16 (ST) permite medir calidad y rendimiento con el mismo modelo base.
-- Integración en pipelines de investigación: la naturaleza adaptativa del plugin (no-op cuando vLLM expone ya los mecanismos nativos) reduce el mantenimiento al actualizar nightlies de vLLM, un escenario habitual en equipos que siguen el desarrollo de kernels.
-- Evaluación de decodificación especulativa: el par main model + draft DFlash2 permite medir la ganancia de throughput de MTP/DFlash2 con KV cache cuantizada en GB10.
+- Servir Qwen4-35B-A3B en un DGX Spark sin Docker: el repositorio incluye la configuración systemd y el plugin necesarios para arrancar vLLM nativo con caché KV NVFP4, lo que simplifica el mantenimiento respecto a una imagen Docker parcheada.
+- Inferencia en hardware heredado: dos RTX 2080Ti de 22 GB en TP2 pueden ejecutar el MoE con AWQ W4A16 y caché KV INT4, un caso de uso realista para laboratorios con GPUs Turing que quieren probar modelos de 35B.
+- Pruebas A/B de configuraciones de cuantización: la unidad `vllm-sn.service` deshabilitada por defecto permite alternar entre el derivado SU (NVFP4 + BF16 GDN) y el SN (NVFP4/MXFP8 ModelOpt) en el mismo host.
+- Aceleración de la generación con decodificación especulativa: el modelo draft DFlash2 reduce la latencia por token en tareas de texto largo, útil en asistentes conversacionales desplegados en un único Spark.
+- Reproducción de experimentos de atención dispersa: al exponer `cake_qsa_nvfp4` y los filtros del plugin, permite a investigadores medir el impacto de QSA en NVFP4 sin recompilar vLLM.
+- Integración en pipelines de evaluación de modelos cuantizados: los scripts de instalación y la detección adaptativa de la versión de vLLM facilitan incorporar esta configuración a una batería automatizada de benchmarking.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explícita. Los datos indirectos indican un derivado AWQ W4A16 (int4, gs128) validado en 2× RTX 2080Ti 22G con tensor parallelism 2, y derivados NVFP4/MXFP8 para DGX Spark (GB10).
-- GPUs objetivo validadas: NVIDIA DGX Spark / GB10 (compute capability 12.1, SM121a) y 2× NVIDIA RTX 2080Ti (SM75, Turing).
-- GPU de consumo: sí, RTX 2080Ti en configuración multi-GPU (TP2).
-- Despliegue: vLLM `0.35.0rc1.dev318` (inicial), `dev438` y `dev617` (nightlies de diciembre de 2026), FlashInfer `0.7.6.post1`, CUDA toolkit 13.5, systemd (`vllm-qwen4.service`, `vllm-sn.service`), plugin `qwen4-sm75-dflashvocatrimj-plugin`, receta `integration/vllm-serve-recipe-2080ti.sh` y `integration/setup_vllm-2080ti.sh.reference`.
-- Latencia y throughput: no disponible.
+- DGX Spark / GB10 (compute capability 12.1, SM121a): soporte nativo con vLLM nightly (probado con `0.35.0rc1.dev438+g3b3ffc977` y antes con `dev318`), FlashInfer `0.7.6.post1` y CUDA toolkit 13.5.
+- RTX 2080Ti (SM75, Turing), validado en configuración 2× RTX 2080Ti 22 GB con TP2 y vLLM `0.36.0rc1.dev802`.
+- El repositorio no publica estimaciones de VRAM para una sola GPU; el derivado SM75 está pensado para dos tarjetas de 22 GB.
+- Hardware SM80 o superior: el plugin se desactiva automáticamente y se usa vLLM estándar, por lo que cabría cualquier GPU Ampere, Hopper o Blackwell compatible con vLLM (no validado en este repositorio).
+- Despliegue: vLLM nativo en venv (sin Docker ni wheels parcheados), servicio systemd, parches de vendor de FlashInfer; no se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; solo se indica que se usa decodificación especulativa MTP y DFlash2 para acelerar la generación.
 
 ## Comparativa con modelos similares
 
-| Proyecto | Modelo base | Hardware objetivo | Cuantización | Licencia | Estado |
-|---|---|---|---|---|---|
-| jnjn/qwen4-sm75-sm121a-native | Qwen4-35B-A3B | GB10 (SM121a) y RTX 2080Ti (SM75) | NVFP4, MXFP8, AWQ W4A16 | Apache 2.0 | Mirror en HF; código en GitHub |
-| MhaWay/Qwen4-Hybrid-Spark | Qwen4-35B-A3B | GB10 | NVFP4 KV + DFlash2 | no disponible | Docker con dos parches |
-| nvidia/Qwen4-35B-NVFP4 | Qwen4-35B | GB10 | NVFP4/MXFP8 (ModelOpt) | no disponible | Base del derivado SN |
-| ukisai/Swift-Qwen4-35B-A3B | Qwen4-35B-A3B | general | no disponible | no disponible | Fine-tune base del derivado ST |
-
-La diferencia principal frente a `MhaWay/Qwen4-Hybrid-Spark` es el método de distribución: Docker con parches frente a instalación nativa sobre venv con plugin adaptativo. Frente al modelo oficial `nvidia/Qwen4-35B-NVFP4`, este repositorio aporta las recetas de ejecución en GB10 y SM75 en lugar de los pesos cuantizados en sí.
+| Repositorio | Objetivo | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `jnjn/qwen4-sm75-sm121a-native` | DGX Spark (SM121a) y RTX 2080Ti (SM75) | Scripts, plugin y parches (sin pesos) | Apache 2.0 | Hugging Face y GitHub |
+| `jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4` | DGX Spark | NVFP4 + BF16 GDN | No disponible | Hugging Face |
+| `jnjn/Swift-Qwen4-35B-A3B-AWQ-RTX2080Ti` | RTX 2080Ti (2×22 GB) | AWQ W4A16 int4 gs128 + MXFP8 en lm_head/visión | No disponible | Hugging Face |
+| `MhaWay/Qwen4-Hybrid-Spark` | DGX Spark | Docker con dos parches | No disponible | GitHub |
 
 ## Limitaciones y advertencias
-
-- El repositorio es un espejo en Hugging Face de un proyecto de GitHub; no contiene pesos propios del modelo principal, sino enlaces a los derivados SU, SN y ST.
-- Sin descargas ni likes en el momento de la consulta (0/0), lo que indica un proyecto experimental de nicho sin validación de comunidad amplia.
-- Depende de nightlies de vLLM (`dev438`, `dev617`) y de un parche de vendor de FlashInfer en SM75; las recetas pueden romperse con actualizaciones.
-- La ruta SM75 se basa en emulación FP8 y Marlin int4, lo que implica menor rendimiento y posibles degradaciones de calidad frente a NVFP4 nativo en Blackwell.
-- El nuevo vLLM exige `aux_hidden_state` en la configuración del draft model; la sección correspondiente de la model card está truncada en la información disponible ("`method: dfla...`").
-- No hay datos de contexto máximo, idiomas, sesgos ni evaluaciones de calidad; cualquier uso en producción debe validarse por cuenta del integrador.
-- La licencia declarada es Apache 2.0 en este repositorio; las licencias de los modelos derivados (SN, ST, DFlash2) no se detallan en la información disponible, conviene verificarlas en sus propias model cards.
+- El repositorio no contiene pesos: es un espejo de un repositorio GitHub con scripts, plugin y recetas. Para usar el modelo hay que descargar por separado los pesos de los repositorios hermanos.
+- La licencia Apache 2.0 del repositorio cubre el código de habilitación; las licencias de los pesos derivados (Qwen4-35B-A3B y sus cuantizaciones) no se detallan en la información disponible y deben verificarse antes de uso comercial.
+- Requiere versiones nightly de vLLM y FlashInfer; la API de decodificación especulativa y los kernels experimentales pueden cambiar y romper la receta.
+- La configuración SM75 depende de kernels Marlin int4 con emulación, lo que implica menor rendimiento que en hardware Ampere u Hopper.
+- Solo se han validado dos configuraciones de hardware (DGX Spark y 2× RTX 2080Ti 22 GB); en otras GPUs el plugin se desactiva pero el comportamiento no está probado.
+- El modelo tiene 0 descargas y 0 likes en la fecha de la ficha, lo que indica un proyecto muy reciente y sin validación por terceros.
+- La documentación no declara sesgos, idiomas ni riesgos de alucinación del modelo base; en producción hay que asumir los habituales de un LLM y evaluarlos de forma independiente.
+- No se han publicado benchmarks, por lo que las afirmaciones de rendimiento no pueden contrastarse con números.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/jnjn/qwen4-sm75-sm121a-native
-- Fuente canónica (GitHub): https://github.com/sunshinejnjn/qwen4-sm75-sm121a-native
-- Docker/parches para GB10: https://github.com/MhaWay/Qwen4-Hybrid-Spark
-- Derivado SU (NVFP4 + BF16 GDN): https://huggingface.co/jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4
-- Derivado SN (NVFP4 Spark desde nvidia/Qwen4-35B-NVFP4): https://huggingface.co/jnjn/Qwen4-35B-NVFP4-Spark
-- Derivado ST (AWQ W4A16 para RTX 2080Ti): https://huggingface.co/jnjn/Swift-Qwen4-35B-A3B-AWQ-RTX2080Ti
-- Fine-tune base del derivado ST: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Hugging Face: https://huggingface.co/jnjn/qwen4-sm75-sm121a-native
+- Repositorio GitHub (fuente canónica): https://github.com/sunshinejnjn/qwen4-sm75-sm121a-native
+- Modelo principal SU: https://huggingface.co/jnjn/Qwen4-35B-A3B-Spark-UC-NVFP4
+- Modelo alternativo SN: https://huggingface.co/jnjn/Qwen4-35B-NVFP4-Spark
+- Modelo para SM75: https://huggingface.co/jnjn/Swift-Qwen4-35B-A3B-AWQ-RTX2080Ti
+- Fine-tune Swift base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
 - Cuantización AWQ intermedia: https://huggingface.co/Michael6789/Swift-Qwen4-35B-A3B-AWQ-W4A16-GS128
-- Draft model DFlash2 (decodificación especulativa): https://huggingface.co/jnjn/Qwen4-35B-A3B-Dflash2-NVFP4-vLLM-VocaTrim
-- Modelo base NVFP4 (NVIDIA): https://huggingface.co/nvidia/Qwen4-35B-NVFP4
+- Modelo draft DFlash2: https://huggingface.co/jnjn/Qwen4-35B-A3B-Dflash2-NVFP4-vLLM-VocaTrim
+- Repositorio relacionado con Docker: https://github.com/MhaWay/Qwen4-Hybrid-Spark

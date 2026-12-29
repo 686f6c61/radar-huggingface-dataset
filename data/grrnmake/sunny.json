@@ -56,13 +56,13 @@
   "base_model": null,
   "formats": [],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "CognitusLab/Sunny",
+  "renamed_at": "2026-12-29T03:43:24.554Z",
   "benchmarks": [],
   "sources": []
 }

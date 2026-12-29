@@ -5,7 +5,7 @@
   "author": "ArunShekhar",
   "url": "https://huggingface.co/ArunShekhar/HuntressQwen3-14B-UNCENSORED-agentic",
   "created_at": "2026-11-16T13:41:39.000Z",
-  "updated_at": "2026-11-16T16:12:15.000Z",
+  "updated_at": "2026-12-28T06:18:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,9 +33,10 @@
     "ollama",
     "qwen3",
     "en",
-    "base_model:Qwen/Qwen2.5-14B",
-    "base_model:quantized:Qwen/Qwen2.5-14B",
+    "base_model:Qwen/Qwen3-14B",
+    "base_model:quantized:Qwen/Qwen3-14B",
     "license:apache-2.0",
+    "model-index",
     "endpoints_compatible",
     "region:us"
   ],
@@ -47,7 +48,7 @@
   "storage_bytes": 9258693664,
   "storage_human": "9.3 GB",
   "context_length": null,
-  "base_model": "Qwen/Qwen2.5-14B",
+  "base_model": "Qwen/Qwen3-14B",
   "formats": [
     "gguf"
   ],
@@ -59,6 +60,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "AI2 Reasoning Challenge (ARC-Challenge)",
+      "metric": "acc_norm (lm_eval, default settings, ±1.41%)",
+      "value": 62.63
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "AI2 Reasoning Challenge (ARC-Challenge)",
+      "metric": "acc (lm_eval, default settings, ±1.43%)",
+      "value": 60.24
+    }
+  ],
   "sources": []
 }

@@ -2,87 +2,89 @@
 
 ## Resumen
 
-3D-RepairCritic-4B-v1.0 es un adaptador LoRA de tipo SFT (supervised fine-tuning) publicado por el usuario sameerkharel sobre el modelo base unsloth/Qwen3.5-4B. El repositorio contiene unicamente los pesos del adaptador en formato PEFT/safetensors, con un tamano total de 1,0 GB, y esta etiquetado para la tarea de generacion de texto en modo conversacional. Por el nombre del identificador, el ajuste parece orientado a tareas de critica o evaluacion de reparaciones en el ambito 3D, aunque la model card no documenta ese proposito de forma explicita.
+3D-RepairCritic-4B-v1.0 es un ajuste fino (fine-tune) del modelo base unsloth/Qwen3.5-4B, publicado por el usuario sameerkharel en Hugging Face el 25 de diciembre de 2026. El modelo está orientado a la evaluacion critica de reparaciones de geometria 3D: dada una escena o malla 3D con defectos, el modelo actua como critico para determinar si una reparacion propuesta es correcta. Se distribuye en formato PEFT (adaptadores LoRA sobre el modelo base) y ocupa 1,3 GB en el repositorio.
 
-El modelo es relevante como ejemplo de adaptacion ligera de un LLM de 4.000 millones de parametros mediante LoRA y Unsloth, una combinacion habitual para ajustar modelos pequenos con recursos limitados. Sin embargo, la informacion publicada es minima: la model card mantiene la plantilla por defecto de Hugging Face con marcadores "[More Information Needed]" en practicamente todas las secciones, y no se han publicado datos de entrenamiento, evaluacion ni benchmarks.
+El autor marca explicitamente esta version como un checkpoint intermedio archivado, entrenado a 512 px de resolucion y sin rebalanceo de escenas limpias, superado por una version posterior (3D-RepairCritic-4B-v2.0-GSPO) que reporta entre un 94,2 % y un 100,0 % de F1 con un 0,0 % de falsos positivos. La v1.0 se conserva unicamente para reproducibilidad de ablaciones. Es relevante ahora como referencia tecnica para quienes investigan evaluacion automatica de reparaciones 3D o quieren reproducir la comparativa entre versiones, pero no como modelo recomendado para produccion.
 
-Se trata, por tanto, de un artefacto de investigacion o experimental con cero descargas y cero likes en el momento de la consulta, sin licencia declarada. Su uso en produccion no es recomendable sin una evaluacion propia previa.
+Al tratarse de un adaptador PEFT sobre Qwen3.5-4B, hereda la arquitectura y el contexto del modelo base, aunque la model card no documenta detalles especificos de entrenamiento, datos ni hiperparametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con adaptador LoRA (PEFT) sobre Qwen3.5-4B; detalles del adaptador (r, alpha, modulos objetivo) no disponibles |
-| Parametros totales | 4B en el modelo base (Qwen3.5-4B); numero de parametros entrenables del adaptador no disponible |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible en esta ficha; depende del modelo base Qwen3.5-4B |
-| Tipos de cuantizacion | No disponibles oficialmente; al ser un adaptador LoRA es compatible con las cuantizaciones del modelo base (p. ej. 4-bit/8-bit via Unsloth/bitsandbytes), pero no estan documentadas |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); libreria peft 0.22.0 |
+| Arquitectura | Transformer (heredada de Qwen3.5-4B; el artefacto es un adaptador PEFT/LoRA) |
+| Parametros totales | "4B" segun la nomenclatura del modelo; no disponible el desglose exacto de parametros del adaptador |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible en la model card (heredada de Qwen3.5-4B) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (PEFT, libreria peft) |
+| Modelo base | unsloth/Qwen3.5-4B |
+| Tamano del repositorio | 1,3 GB |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de bajo rango entrenado mediante SFT sobre el modelo base unsloth/Qwen3.5-4B. Los tags del repositorio indican el uso del stack transformers + trl + unsloth + peft, lo que sugiere un flujo de ajuste supervisado con Unsloth para reducir el uso de memoria. El modelo base es un transformer decoder-only de 4.000 millones de parametros de la familia Qwen3.5, aunque las caracteristicas concretas de su arquitectura (atencion, capas, dimensiones) no estan detalladas en la informacion proporcionada.
+El modelo es un ajuste fino mediante PEFT (adaptadores LoRA) sobre unsloth/Qwen3.5-4B, un modelo de la familia Qwen3.5 de 4 mil millones de parametros. No se documenta en la informacion disponible la arquitectura interna concreta de Qwen3.5-4B (atencion, capas, contexto), ni el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO o similares.
 
-No hay informacion sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion de los datos, hiperparametros (learning rate, rango LoRA, epochs), ni si se aplicaron tecnicas de alineacion como RLHF o DPO. El unico dato tecnico adicional es la version de PEFT (0.22.0) listada en la model card. El nombre del modelo sugiere un dominio de critica de reparaciones 3D, pero no se aporta ninguna evidencia documental que lo confirme.
+La unica informacion de entrenamiento disponible es la que aparece en el aviso del autor: la version v1.0 se entreno a 512 px de resolucion y sin rebalanceo de escenas limpias. El autor indica que esta configuracion fue superada por la version v2.0-GSPO, lo que sugiere que el entrenamiento de la v1.0 presentaba sesgos hacia ciertos tipos de escena y que la v2.0 corrigio ambos factores. No se dispone de mas detalles tecnicos sobre el proceso de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, tag conversational).
-- Ajuste especializado sobre el modelo base mediante LoRA/SFT; la naturaleza concreta de la especializacion (aparentemente critica de reparacion 3D segun el nombre) no esta documentada.
-- Capacidades heredadas del modelo base Qwen3.5-4B: no disponibles de forma explicita en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Evaluacion critica de reparaciones de geometria 3D: el modelo esta entrenado para emitir juicios sobre si una reparacion propuesta a una escena o malla 3D es valida.
+- Generacion de texto en formato de critica o evaluacion estructurada, segun el pipeline text-generation.
+- El modelo hereda las capacidades genericas del Qwen3.5-4B subyacente, aunque la model card no las documenta de forma explicita.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (idiomas no declarados).
+- Capacidades especiales (thinking mode, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Experimentacion con LoRA y PEFT: el repositorio sirve como ejemplo reproducible de un adaptador LoRA sobre Qwen3.5-4B entrenado con Unsloth y TRL, util para desarrolladores que quieran replicar el flujo de SFT en un modelo de 4B.
-- Investigacion sobre evaluacion automatica de reparaciones 3D: si el nombre del modelo refleja su dominio real, podria emplearse como critico o evaluador de propuestas de reparacion geometrica, aunque esta capacidad no esta verificada ni documentada.
-- Base para fine-tuning adicional: al ser un adaptador PEFT de 1,0 GB, puede combinarse o continuarse entrenando sobre el mismo modelo base con nuevos datos del dominio.
-- Pruebas de integracion en pipelines de transformers: permite validar el cargue de adaptadores PEFT con la libreria peft 0.22.0 y el modelo base unsloth/Qwen3.5-4B.
-- Prototipado de asistentes conversacionales de dominio acotado: el tag conversational indica que fue entrenado para dialogos, aunque sin evaluacion publicada no hay garantia de calidad.
-- Docencia y estudio de tecnicas de ajuste eficiente: el artefacto ilustra el uso combinado de LoRA, SFT y Unsloth en un caso real.
+- Reproducibilidad de ablaciones en investigacion: este checkpoint esta pensado para reproducir la comparativa tecnica entre la v1.0 (512 px, sin rebalanceo) y la v2.0-GSPO. Se usaria como referencia en articulos o notebooks de investigacion que comparen configuraciones de entrenamiento.
+- Investigacion en evaluacion automatica de reparacioens 3D: el modelo sirve como punto de partida para estudiar como un LLM ajustado puede actuar como critico de geometria 3D, por ejemplo en pipelines de generacion-reparacion-evaluacion.
+- Entrenamiento de modelos criticos para 3D: equipos que desarrollen sistemas de QA sobre geometria 3D pueden usar esta arquitectura como referencia o baseline para sus propios ajustes.
+- Docencia y analisis de errores: al estar archivado y documentado el cambio que lo supera, es un caso de estudio util sobre el impacto del rebalanceo de datos y la resolucion de entrada.
+- Integracion en pipelines de investigacion con PEFT: los adaptadores LoRA se pueden cargar sobre Qwen3.5-4B para experimentos controlados, sin necesidad de redistribuir pesos completos.
+- Generacion de criticas textuales sobre reparaciones en entornos de desarrollo 3D: en un flujo preproduccion, podria combinarse con herramientas de reconstruccion de escenas para emitir evaluaciones cualitativas.
+
+Conviene senalar que, al tratarse de un checkpoint archivado y superado por la v2.0, no se recomienda para despliegues en produccion; los casos de uso listados son de investigacion o referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para la v1.0. La model card solo menciona las metricas de la version que la sustituye (v2.0-GSPO): entre un 94,2 % y un 100,0 % de F1 con un 0,0 % de falsos positivos. No hay numeros de MMLU, HumanEval, GSM8K ni de benchmarks 3D especificos para esta v1.0.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia, el modelo base de 4B en FP16 requiere aproximadamente 8-9 GB de VRAM; en cuantizacion 4-bit, en torno a 3-4 GB. El adaptador LoRA anade una cantidad marginal.
-- GPU recomendadas: no disponibles en la informacion del autor. Por tamano del modelo base, una GPU consumer como RTX 4090 o RTX 3090 podria ejecutarlo en FP16; GPUs de datacenter como A100 o H100 no serian necesarias.
-- Compatibilidad con GPU consumer: previsiblemente si (segun el tamano del modelo base), aunque no confirmado por el autor.
-- Opciones de despliegue: el repositorio usa la libreria peft y transformers; el soporte de vLLM, llama.cpp, Ollama o TGI para este adaptador concreto no esta documentado.
+- El repositorio pesa 1,3 GB y corresponde a adaptadores PEFT; para la inferencia hay que cargar tambien el modelo base unsloth/Qwen3.5-4B (pesos completos no incluidos en este repo).
+- VRAM estimada para inferencia de un modelo de 4B: no disponible de forma especifica en la informacion proporcionada; en general, un 4B en bf16 requiere del orden de 8 a 10 GB de VRAM, y en cuantizaciones de 4 bits del orden de 3 a 4 GB, aunque estos valores no estan confirmados por el autor.
+- GPU recomendadas: no disponible. Un modelo de 4B cabe razonablemente en GPUs de consumo como la RTX 4090 y, en cuantizacion, en GPUs de 8 GB o inferiores, segun la estimacion generica anterior.
+- Opciones de despliegue: al ser un adaptador PEFT sobre safetensors, la carga se hace con la libreria peft de Hugging Face; no se documentan integraciones probadas con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| 3D-RepairCritic-4B-v1.0 | 4B (base Qwen3.5-4B) + adaptador LoRA | No disponible | No disponible | Hugging Face (0 descargas) |
-| unsloth/Qwen3.5-4B (base) | 4B | No disponible en esta ficha | No disponible | Hugging Face |
-| Alternativas LoRA/SFT de 4B sobre Qwen | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Estado |
+|---|---|---|---|---|---|
+| 3D-RepairCritic-4B-v1.0 | 4B (adaptador PEFT sobre Qwen3.5-4B) | no disponible | no disponible | apache-2.0 | Archivado, superado por v2.0 |
+| 3D-RepairCritic-4B-v2.0-GSPO | 4B (previsiblemente mismo base Qwen3.5-4B) | no disponible | 94,2 %-100,0 % F1, 0,0 % falsos positivos | no disponible | Version vigente segun el autor |
+| unsloth/Qwen3.5-4B (base) | 4B | no disponible | no disponible | no disponible | Modelo base |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible realizar una comparativa cuantitativa fiable.
+Otros modelos comparables en la misma categoria (critica de reparacion 3D): no disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Model card practicamente vacia: todas las secciones relevantes (descripcion, datos de entrenamiento, evaluacion, uso previsto) contienen marcadores "[More Information Needed]".
-- Sin licencia declarada, lo que impide verificar si el uso comercial esta permitido; debe contactarse con el autor antes de cualquier uso en produccion.
-- Sin datos de idiomas soportados; se desconoce si el ajuste mantiene o degrada el multilingueismo del modelo base.
-- Riesgo de alucinacion: no evaluado; al ser un SFT sin datos de calidad documentados, el riesgo es desconocido.
-- Sesgos conocidos: no disponibles.
-- Cero descargas y cero likes en el momento de la consulta: sin evidencia de uso o validacion por parte de la comunidad.
-- El nombre sugiere una especializacion 3D, pero no hay documentacion que la confirme; no debe asumirse esa capacidad.
-- Al ser un adaptador LoRA, requiere cargar el modelo base unsloth/Qwen3.5-4B y aplicar la configuracion PEFT; su portabilidad a otros runtimes (llama.cpp, Ollama) no esta garantizada.
-- No apto para produccion sin evaluacion independiente y documentacion adicional por parte del autor.
+- Checkpoint archivado: el propio autor lo marca como intermedio y superado por la v2.0-GSPO; no debe usarse en produccion.
+- Entrenado a 512 px y sin rebalanceo de escenas limpias: esto implica un sesgo hacia ciertos tipos de escena y potenciales falsos positivos, precisamente lo que el autor indica haber corregido en la v2.0.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al tratarse de un modelo generativo de lenguaje, persiste el riesgo de criticas plausibles pero incorrectas.
+- Idiomas soportados no declarados: no se puede asumir un multilingue fiable mas alla del comportamiento heredado del modelo base.
+- Restricciones de licencia: apache-2.0 para los adaptadores, pero conviene revisar la licencia del modelo base unsloth/Qwen3.5-4B, no disponible en esta ficha, antes de uso comercial.
+- Capacidades tool calling y de agente no documentadas.
+- Requiere cargar el modelo base ademas del adaptador, lo que complica el despliegue en entornos con restricciones de red o de disco.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/sameerkharel/3D-RepairCritic-4B-v1.0
-- Modelo base: https://huggingface.co/unsloth/Qwen3.5-4B
-- Articulo citado en los tags (Lacoste et al., 2019, Machine Learning Impact calculator): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML: https://mlco2.github.io/impact
+- [Hugging Face: sameerkharel/3D-RepairCritic-4B-v1.0](https://huggingface.co/sameerkharel/3D-RepairCritic-4B-v1.0)
+- [Hugging Face: sameerkharel/3D-RepairCritic-4B-v2.0-GSPO](https://huggingface.co/sameerkharel/3D-RepairCritic-4B-v2.0-GSPO)
+- [Hugging Face: unsloth/Qwen3.5-4B (modelo base)](https://huggingface.co/unsloth/Qwen3.5-4B)

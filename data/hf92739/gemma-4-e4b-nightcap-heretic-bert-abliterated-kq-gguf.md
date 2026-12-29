@@ -1,92 +1,72 @@
 # hf92739/Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated-KQ-GGUF
 
 ## Resumen
+Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated-KQ-GGUF es una cuantización en formato GGUF publicada por el usuario hf92739 sobre su propio modelo derivado Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated, que a su vez es un ajuste o modificación denominada "abliterated" (ablación de direcciones de rechazo) del Gemma-4-E4B de Google. La publicación se centra en la cuantización, no en un nuevo modelo base: aplica una asignación presupuestada de tipos de cuantización GGUF por tensor (IQ2_XXS a Q8_0) usando la herramienta knapquant, con una matriz de importancia (imatrix) generada ad hoc.
 
-Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated-KQ-GGUF es una redistribucion cuantizada en formato GGUF del modelo base hf92739/Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated, una variante derivada de la familia Gemma 4 de Google con modificaciones de tipo "abliterated" y "heretic" (eliminacion de direcciones de rechazo). El autor, hf92739, aplica una asignacion de tipos de cuantizacion por tensor bajo restriccion de presupuesto de bytes mediante la herramienta knapquant, siguiendo la metodologia de ISTA-DASLab para GSQ + RCO.
+El objetivo de la cuantización es ofrecer versiones de tamaño reducido con pérdida mínima de calidad, seleccionando para cada tensor el tipo GGUF que maximiza la fidelidad respecto al modelo de precisión completa dado un presupuesto de bytes. El modelo base tiene 7.463.013.674 parámetros y el repositorio ocupa 11,3 GB; la única variante publicada con tamaño explícito es Q8_0 (11,20 GB) junto con el fichero imatrix (8,87 MB).
 
-El modelo cuenta con 7.463.013.674 parametros segun los metadatos del Hub y se distribuye en un repositorio de 8,0 GB. Su interes principal reside en la tecnica de cuantizacion: en lugar de aplicar un tipo uniforme, se elige un tipo GGUF por tensor (de IQ2_XXS a Q8_0) minimizando el dano KL predicho frente al modelo de precision completa, lo que permite comprimir con calidad superior a la cuantizacion homogenea. El archivo principal disponible es Q8_0 (7,97 GB), orientado a equipos con 6 GB de VRAM o mas.
-
-La licencia es la de Gemma (terminos de uso de Google), lo que condiciona el uso comercial. El modelo no publica datos de idiomas, pipeline ni benchmarks en la informacion disponible, y registra 0 descargas y 0 likes en el momento de la consulta.
+Su relevancia práctica reside en que permite ejecutar un modelo de aproximadamente 7,5 mil millones de parámetros en llama.cpp con cuantizaciones optimizadas por tensor, un enfoque más fino que los cuantizados uniformes por defecto, y con la información de reproducibilidad e imatrix publicada. La licencia heredada es "gemma", con las condiciones que impone la familia Gemma de Google.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Gemma 4), segun el modelo base; detalles de configuracion no disponibles |
-| Parametros totales | 7.463.013.674 (metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XXS a Q8_0 (asignacion per-tensor bajo presupuesto); archivo publicado Q8_0 |
-| Idiomas soportados | no disponibles |
-| Licencia | gemma (terminos de uso de Gemma) |
-| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Arquitectura | Transformer (familia Gemma 4); detalles internos no disponibles |
+| Parametros totales | 7.463.013.674 (según metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ2_XXS, IQ3_XXS, ..., Q8_0 seleccionados por tensor (knapquant); versión publicada explícita: Q8_0 (11,20 GB) |
+| Idiomas soportados | No disponibles |
+| Licencia | gemma (heredada del modelo base) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
+La información disponible describe únicamente el proceso de cuantización, no el entrenamiento del modelo base. El autor indica que el modelo base es hf92739/Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated, resultado de una combinación de ajustes ("Nightcap" y "Heretic" con abliteración BERT) sobre Gemma-4-E4B; no se detalla el procedimiento de esos ajustes, ni el número de tokens, ni la composición del dataset de entrenamiento, ni si hubo RLHF o DPO.
 
-El modelo es una cuantizacion GGUF del modelo base hf92739/Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated, que a su vez deriva de la arquitectura Gemma 4 con modificaciones de tipo abliteration (eliminacion de direcciones de rechazo en los pesos) y "heretic". No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset original, ni si se aplico RLHF o DPO en la variante abliterated.
-
-La innovacion tecnica relevante reside en el proceso de cuantizacion implementado con knapquant: (1) cuantizacion de cada tensor en todos los tipos de IQ2_XXS a Q8_0 con una matriz de importancia usando llama-quantize; (2) evaluacion del modelo en precision completa y guardado de logits; (3) medicion de tasas KL de cada tensor cuantizado frente al modelo full precision; (4) generacion de mapas de asignacion bajo distintos presupuestos de bytes mediante un solver de mochila mkcp; y (5) ensamblado de los tensores en un GGUF segun el mapa coste-calibrado. Segun la model card, no se aplica RCO ni GSQ. Los datasets citados para la matriz de importancia son OpenIntelligenceNet/Uncensored-Imatrix-Calibration-Mixed-Data, SaladTechnologies/fiction-1b y Salesforce/wikitext.
+El entrenamiento relevante aquí es la generación de la imatrix y el cuantizado. Según la model card, cada tensor se cuantiza a todos los tipos (de IQ2_XXS a Q8_0) con una matriz de importancia y `llama-quantize`, se guardan los tipos y las estadísticas de error para reproducibilidad, se evalúa el modelo de precisión completa con un conjunto de evaluación y se guardan los logits, se miden tasas KL por tensor y se generan mapas de asignación a distintos presupuestos de bytes mediante un solver de mochila "mkcp knapquant". La tabla PLE se fija en BF16. El autor señala expresamente que no se aplica RCO ni GSQ, solo la asignación presupuestada por tensor. Los datasets citados en los metadatos son OpenIntelligenceNet/Uncensored-Imatrix-Calibration-Mixed-Data, SaladTechnologies/fiction-1b y Salesforce/wikitext, que se usan para la calibración de la imatrix y la evaluación.
 
 ## Capacidades
-
-- Generacion de texto conversacional (etiqueta conversational en el Hub).
-- Compatible con endpoints de Hugging Face (tag endpoints_compatible).
-- Razonamiento y generacion de codigo: se infiere por su herencia de la familia Gemma 4, si bien no hay documentacion explicita en la informacion disponible.
-- Capacidades multilingues: no disponibles.
-- Tool calling y function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades especiales (modo pensamiento, vision, audio): no documentadas.
-- Ejecucion en llama.cpp y servidores compatibles GGUF (Ollama, vLLM con backend GGUF, TGI si soporta GGUF).
+- Generación de texto conversacional (el tag del Hub incluye `conversational`).
+- Ejecución en llama.cpp con cuantizaciones GGUF estándar, compatible con `endpoints_compatible`.
+- Asignación de cuantización por tensor (IQ2_XXS a Q8_0) orientada a minimizar daño KL a presupuesto de bytes dado.
+- Reproducibilidad documentada: tipos y estadísticas de error por tensor guardados; imatrix publicada (8,87 MB).
+- Capacidades de razonamiento, código, matemáticas, tool calling, agentes o multilingüismo: no disponibles en la información publicada; probablemente heredadas del base Gemma-4-E4B, pero sin confirmación.
 
 ## Casos de uso
-
-- Despliegue en equipos de consumo con 6-8 GB de VRAM: el archivo Q8_0 (7,97 GB) esta pensado para tarjetas con 6 GB de VRAM o mas, permitiendo ejecutar inferencia local de un modelo de 7,4 B parametros sin depender de servicios en la nube.
-- Investigacion sobre cuantizacion selectiva: el repositorio publica tambien el archivo imatrix.gguf (8,87 MB), util para reproducir el proceso y generar nuevas asignaciones per-tensor con knapquant.
-- Generacion de ficcion y texto creativo: el dataset de calibracion SaladTechnologies/fiction-1b sugiere que la matriz de importancia se ajusto para preservar calidad en dominios narrativos.
-- Comparativa de calidad frente a cuantizaciones homogeneas: el metodo permite estudiar la perdida KL frente al modelo full precision y validar la asignacion coste-calibrada en tareas de evaluacion propias.
-- Prototipado de asistentes conversacionales: el formato GGUF y la etiqueta conversational permiten integrar el modelo en demos locales con llama.cpp u Ollama.
-- Experimentacion con modelos sin filtros de rechazo (abliterated): util en investigacion sobre alineacion y comportamiento de modelos, siempre respetando la licencia Gemma.
+- Despliegue local en llama.cpp: cargar la variante Q8_0 (11,20 GB) o las variantes de menor presupuesto generadas con knapquant para ejecutar un modelo de ~7,5B parámetros en estación local sin pérdida innecesaria respecto a cuantizados uniformes.
+- Evaluación de calidad de cuantización: comparar logits y KL con el modelo de precisión completa usando la imatrix y las estadísticas publicadas, para decidir qué presupuesto de bytes es aceptable en una tarea concreta.
+- Fine-tuning y destilación con imatrix propia: reutilizar la imatrix o el método knapquant para producir cuantizados calibrados con datos del dominio del usuario (OpenIntelligenceNet/Uncensored-Imatrix-Calibration-Mixed-Data, fiction-1b, wikitext).
+- Chat conversacional sin filtros: el modelo base está "abliterated" y "Heretic", lo que en principio reduce los rechazos; adecuado para prototipos de asistencia conversacional donde se busca una política de seguridad más abierta (siempre bajo licencia Gemma).
+- Integración en servicios con presupuesto de memoria: elegir una asignación de bajo presupuesto (tipo mixto) en lugar de Q4_0 uniforme para maximizar calidad KL dentro de un límite fijo de VRAM/RAM.
+- Pipeline de reproducción de cuantizados: usar el repositorio y la herramienta knapquant en CI para regenerar versiones cuantizadas y verificar que el tipo asignado a cada tensor coincide con el publicado.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible (no se incluyen MMLU, HumanEval, GSM8K ni tablas de perplejidad/KL numéricas en la model card).
 
 ## Requisitos de hardware
-
-- VRAM estimada: el archivo Q8_0 (7,97 GB) requiere aproximadamente 6 GB de VRAM segun la model card, lo que implica margen para el contexto y overhead de llama.cpp.
-- GPU recomendadas: RTX 3090/4090 (24 GB), A10G (24 GB), A100/H100 para servidor; en consumo, tarjetas con 8 GB o mas (RTX 3070/4060 Ti) son suficientes para Q8_0.
-- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM o mas para Q8_0. Para cuantizaciones mas agresivas (IQ2_XXS a Q4) no se han publicado archivos, pero el metodo knapquant permitiria generarlos con presupuestos menores.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM (backend GGUF), y cualquier servidor compatible con formato GGUF y etiqueta endpoints_compatible.
+- La única variante con tamaño publicado es Q8_0: 11,20 GB de fichero, lo que exige al menos ~12-13 GB de VRAM/RAM para cargar pesos, más el KV cache según contexto.
+- El modelo base tiene 7,46B parámetros; las variantes mixtas de presupuesto menor (IQ2_XXS en algunos tensores) podrían reducir el tamaño, pero no se publican los tamaños de esas variantes.
+- GPU recomendadas: no disponibles en la información; para Q8_0 se necesita una GPU con ≥16 GB (p. ej. RTX 4080/4090, A10, L4 con memoria suficiente) o CPU con 16 GB+ de RAM.
+- Cabezas cota orientativa: Q8_0 no cabe en GPUs consumer de 8-12 GB; variantes mixtas de bajo presupuesto podrían caber en 8 GB, pero no hay datos verificados.
+- Despliegue: llama.cpp (formato GGUF estándar), servidor de llama.cpp compatible con endpoints; el tag `endpoints_compatible` se está presente. vLLM, TGI, Ollama: no confirmados.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated-KQ-GGUF (este) | 7,46 B | no disponible | no disponible | gemma | GGUF en HF, 8,0 GB |
-| hf92739/Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated (modelo base) | no disponible | no disponible | no disponible | gemma | HF (punto de partida de esta cuantizacion) |
-| Gemma 4 E4B original (familia Google) | no disponible en la informacion | no disponible | no disponible | gemma | no disponible en la informacion |
-
-No se dispone de datos adicionales sobre modelos comparables en la informacion proporcionada.
+No se dispone de comparativas publicadas en la información proporcionada. Como referencia de categoría, el modelo base es un Gemma-4-E4B de ~7,5B parámetros; no hay en el material disponible datos de parámetros, contexto, rendimiento o licencia de alternativas como Llama 3/4 8B, Qwen3-8B o Mistral 7B para realizar una comparativa cuantitativa. No disponible.
 
 ## Limitaciones y advertencias
-
-- El modelo es una variante "abliterated" y "heretic": se ha eliminado o reducido el mecanismo de rechazo, por lo que puede generar contenido inapropiado, ofensivo o inseguro sin las salvaguardas habituales de la familia Gemma.
-- Riesgo de alucinacion inherente a modelos de 7 B; no hay benchmarks publicados que cuantifiquen su fiabilidad.
-- La cuantizacion GGUF introduce perdida de precision: aunque el metodo busca minimizar el dano KL, no existe evaluacion publicada de la degradacion frente al modelo base.
-- Licencia Gemma: existen restricciones y obligaciones de uso comercial (prohibiciones de uso, politica de uso aceptable de Google); debe revisarse antes de produccion.
-- Idiomas soportados y longitud de contexto no disponibles; no se recomienda asumir capacidades multilingues o de contexto largo.
-- No hay documentacion sobre tool calling ni soporte de agentes; no debe asumirse su disponibilidad en pipelines automatizados.
-- Modelo con 0 descargas y 0 likes: sin evidencia de uso comunitario ni validacion externa.
-- La model card indica explicitamente que no se aplica RCO ni GSQ; cualquier comparacion con releases GSQ+RCO de ISTA-DASLab debe hacerse con cautela.
+- El modelo base está "abliterated" y "Heretic": se ha reducido la dirección de rechazo, lo que puede aumentar la probabilidad de respuestas dañinas o inapropiadas; no apto para producción abierta sin una capa de moderación propia.
+- La licencia es gemma, con las restricciones de la familia Gemma de Google (términos de uso y política de uso prohibido); no es una licencia permisiva tipo Apache o MIT.
+- No se publican datos de idiomas, longitud de contexto, benchmarks ni evaluaciones de sesgo.
+- La cuantización por tensor con presupuestos muy bajos (IQ2_XXS, IQ3) puede degradar calidad de forma no uniforme entre tareas; las estadísticas KL por tensor están publicadas, pero no una evaluación end-to-end.
+- La model card no detalla el entrenamiento del modelo base ni los datasets de ajuste ("Nightcap", "Heretic", abliteración BERT); no se puede verificar la procedencia de sus capacidades.
+- El autor es un usuario individual (hf92739) sin garantía de mantenimiento; el repositorio ocupa 11,3 GB.
+- Reproducibilidad: la asignación de tipos depende de la imatrix y del presupuesto; regenerar con otra imatrix o versión de llama.cpp puede dar resultados distintos.
+- No hay evidencia de soporte de tool calling, agentes o visión en la información disponible.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/hf92739/Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated-KQ-GGUF
 - Modelo base: https://huggingface.co/hf92739/Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated
-- Archivo GGUF Q8_0: https://huggingface.co/hf92739/Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated-KQ-GGUF/resolve/main/gemma-4-e4b-nightcap-heretic-kq-q8_0.gguf
-- Archivo imatrix: https://huggingface.co/hf92739/Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated-KQ-GGUF/resolve/main/imatrix.gguf
 - Herramienta knapquant: https://github.com/MissingPackage/knapquant
-- Dataset de calibracion: OpenIntelligenceNet/Uncensored-Imatrix-Calibration-Mixed-Data (Hugging Face)
-- Dataset de calibracion: SaladTechnologies/fiction-1b (Hugging Face)
-- Dataset de calibracion: Salesforce/wikitext (Hugging Face)
+- Imatrix (GGUF): https://huggingface.co/hf92739/Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated-KQ-GGUF/resolve/main/imatrix.gguf
+- Variante Q8_0 (GGUF): https://huggingface.co/hf92739/Gemma-4-E4B-Nightcap-Heretic-BERT-Abliterated-KQ-GGUF/resolve/main/gemma-4-e4b-nightcap-heretic-kq-q8_0.gguf

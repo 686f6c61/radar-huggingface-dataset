@@ -2,81 +2,87 @@
 
 ## Resumen
 
-Relic-Y2K-20B-Chat-i1-GGUF es un repositorio de cuantizaciones en formato GGUF del modelo Relic-Y2K-20B-Chat, generado por el usuario mradermacher a partir de los pesos originales publicados por GeneralReasoning. El modelo base es de tipo chat, con 20.000 millones de parámetros según la nomenclatura del nombre, y está orientado a generación de texto conversacional. Este repositorio no contiene pesos originales, sino conversiones cuantizadas en una amplia variedad de niveles de precisión (desde Q2_K hasta Q6_K, pasando por variantes IQ), lo que facilita su ejecución en hardware de consumo mediante llama.cpp y derivados.
+Relic-Y2K-20B-Chat-i1-GGUF es una coleccion de cuantizaciones GGUF con importancia matricial (imatrix) del modelo GeneralReasoning/Relic-Y2K-20B-Chat, publicada por mradermacher. El modelo base pertenece a la familia "Relic", orientada a tareas de point-in-time (conocimiento acotado a una fecha concreta, en este caso en torno al ano 2000) y forecasting historico, segun las etiquetas de la model card. El nombre indica un modelo de 20.000 millones de parametros en variante chat, aunque el recuento de parametros de la ficha de Hugging Face no esta verificado.
 
-La relevancia de este repositorio radica en que pone a disposición de la comunidad versiones cuantizadas con método de importance matrix (imatrix) ponderado, lo que generalmente mejora la calidad de las cuantizaciones de baja precisión frente a las cuantizaciones directas sin calibración. El repositorio se creó el 25 de diciembre de 2026 y, en el momento de la consulta, registra 0 descargas y 1 like, lo que indica que es una publicación muy reciente y con muy poca validación comunitaria.
-
-La información disponible es escasa: no se detallan arquitectura concreta, licencia, idiomas, ni resultados de benchmarks. Los metadatos del Hub indican un total de 5.303.750 parámetros de pesos completos, una cifra que no es coherente con el nombre "20B" del modelo, por lo que debe tratarse con cautela.
+La aportacion de este repositorio no es el modelo en si, sino el conjunto de cuantizaciones de bajo bit que permiten ejecutar un modelo de 20B en hardware de consumo. Se ofrecen 27 variantes GGUF con calidades y tamanos desde 11,3 GB (IQ1_S, IQ1_M, IQ2_XXS) hasta 21,3 GB (Q6_K), generadas con imatrix y etiquetadas como "i1". Para desarrolladores e investigadores que trabajan con modelos de razonamiento temporal, este repositorio es la via practica para desplegarlo con llama.cpp, Ollama u otros runtimes GGUF. Publicado el 25 de diciembre de 2026, cuenta con 3.090 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer de tipo chat, segun la nomenclatura, sin confirmar) |
-| Parametros totales | 20B segun el nombre del modelo; metadatos del Hub indican 5.303.750 (dato no coherente, tratar con cautela) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (heredada del modelo base; no disponible el detalle en la informacion proporcionada) |
+| Parametros totales | 20B segun el nombre del modelo; recuento sin verificar en la informacion proporcionada |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, small-IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones i1 con imatrix ponderado) |
+| Tipos de cuantizacion | 27 variantes GGUF i1 con imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K; mas el archivo imatrix |
+| Idiomas soportados | Ingles (segun la model card); otros idiomas no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones del modelo base en formato Transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura del modelo base Relic-Y2K-20B-Chat. La model card del repositorio de cuantizaciones únicamente indica que se trata de cuantizaciones weighted/imatrix del modelo original disponible en GeneralReasoning/Relic-Y2K-20B-Chat, con `convert_type: hf` y `quantize_version: 2`. No se especifican detalles sobre número de capas, dimensión del modelo, mecanismo de atención, datos de entrenamiento, número de tokens, ni si se aplicaron técnicas de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna, los datos de entrenamiento, el numero de tokens vistos ni si se aplico RLHF o DPO. El modelo base, GeneralReasoning/Relic-Y2K-20B-Chat, esta etiquetado con los terminos "relic", "point-in-time", "historical", "y2k" y "forecasting", lo que sugiere un entrenamiento orientado a fijar el conocimiento del modelo a un corte temporal alrededor del ano 2000 (contexto Y2K) y a tareas de prediccion basadas en ese punto de referencia.
 
-La única innovación técnica destacable es el uso de cuantización con importance matrix ponderada (i1), un método que calibra la cuantización utilizando estadísticas de activaciones sobre un corpus de calibración, lo que suele reducir la degradación de calidad en cuantizaciones agresivas comparado con la cuantización sin calibración. El repositorio ofrece además una variante "small-IQ4_NL" que sugiere un conjunto de calibración reducido.
+El proceso de cuantizacion de mradermacher usa importance matrix (imatrix) con la variante "i1" (output_tensor_quantised: 1, convert_type: hf), lo que mejora la calidad respecto a cuantizaciones estaticas equivalentes en tamano, especialmente en niveles bajos como IQ3_S, que segun la tabla del autor supera a Q3_K*. El repositorio incluye tambien el archivo .imatrix.gguf de 0,1 GB para generar cuantizaciones propias. Existe una version estatica de quants en mradermacher/Relic-Y2K-20B-Chat-GGUF.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, según la nomenclatura del modelo base.
-- No se han documentado capacidades específicas de razonamiento, código, matemáticas o visión en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional en ingles (variante chat del modelo base).
+- Razonamiento con conocimiento acotado a un punto temporal concreto (point-in-time), orientado a consultas historicas con corte Y2K.
+- Tareas de forecasting historico, segun las etiquetas del modelo.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling, uso de agentes, modo thinking ni soporte multilingue distinto del ingles.
+- El modelo base incluye la etiqueta "conversational", por lo que se espera uso en dialogos multi-turno; la longitud de contexto soportada no esta especificada.
 
 ## Casos de uso
 
-- Ejecución local de un modelo conversacional de gran tamaño en hardware de consumo: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar el modelo en GPU con 8-16 GB de VRAM mediante llama.cpp o Ollama, manteniendo una calidad razonable para tareas de chat general.
-- Integración en aplicaciones de escritorio con llama.cpp: el formato GGUF es compatible con bindings de llama.cpp para Python, Rust, Go y C++, lo que permite incorporar el modelo en herramientas locales sin dependencia de servicios en la nube.
-- Prototipado e investigación sobre cuantización: el repositorio ofrece un espectro muy amplio de niveles de cuantización (desde IQ1_S hasta Q6_K) que permite estudiar la degradación de calidad frente al tamaño, útil para investigaciones sobre técnicas de compresión de modelos.
-- Despliegue en entornos con memoria limitada: las variantes IQ2 e IQ3 permiten cargar el modelo en equipos con 8-12 GB de RAM o VRAM, a cambio de una pérdida de calidad que debe evaluarse empíricamente.
-- Evaluación comparativa de cuantizaciones: al incluir múltiples variantes del mismo modelo base, se puede realizar un benchmark interno de calidad percibida entre cuantizaciones sin cambiar de modelo.
-- Servidores de inferencia de bajo coste: mediante llama.cpp server o Ollama, se puede exponer el modelo como API HTTP en una máquina local para pruebas internas o demos.
+- Analisis historico con corte temporal: el modelo esta entrenado para razonar dentro de un marco de conocimiento limitado al periodo y2k, lo que permite simulaciones contrafactuales sobre informacion disponible antes del ano 2000.
+- Generacion de texto conversacional en ingles: su etiqueta "chat" lo hace adecuado para prototipos de asistentes en ingles ejecutados en local, con cuantizaciones Q4_K_M (15,1 GB) o Q5_K_M (16,3 GB) como compromiso entre calidad y tamano.
+- Investigacion en forecasting temporal: util como linea base experimental para comparar modelos "point-in-time" frente a modelos con conocimiento actualizado, evitando sesgo de informacion futura.
+- Evaluacion de cuantizaciones: el repositorio incluye 27 niveles GGUF, lo que permite a investigadores medir la degradacion de calidad de IQ1/IQ2 hasta Q6_K sobre una misma tarea, de forma reproducible con el archivo imatrix incluido.
+- Despliegue en local para pruebas de NLP historico: con la variante IQ3_S (11,6 GB) o IQ4_XS (11,8 GB) puede ejecutarse en una GPU de consumo de 12-16 GB mediante llama.cpp u Ollama.
+- Generacion de cuantizaciones propias: el archivo imatrix de 0,1 GB permite generar nuevos niveles o formatos GGUF a partir del modelo base en Transformers.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de rendimiento publicada es la comparativa cualitativa de calidades entre niveles de cuantizacion de la tabla del autor (por ejemplo, IQ3_S "beats Q3_K*", Q4_K_M "fast, recommended"), sin valores numericos de perplexidad ni de tareas estandar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no hay datos oficiales. Como referencia orientativa basada en el tamaño nominal de 20B, las cuantizaciones Q4_K_M requerirían aproximadamente 12-13 GB de VRAM, y las Q8 o Q6_K en torno a 16-20 GB. Estas cifras son estimaciones no confirmadas por el autor.
-- GPU recomendadas: no disponibles en la documentación. Por tamaño nominal, una RTX 4090 (24 GB) o una A100/H100 permitirían ejecutar las cuantizaciones de mayor precisión; GPUs de 12-16 GB (RTX 3060 12GB, RTX 4070 Ti, RTX 4080) podrían ejecutar cuantizaciones Q4 y Q5.
-- Cabe en GPU de consumo: previsiblemente sí, en cuantizaciones Q4 y Q5, aunque no hay confirmación oficial.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (llama-cpp-python, LM Studio, text-generation-webui). vLLM y TGI no soportan GGUF de forma nativa en general.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: depende de la cuantizacion elegida. Entre 11,3 GB (IQ1_S/IQ1_M/IQ2_XXS) y 13,1 GB (Q3_K_L/Q4_1), 14,1-16,3 GB en la horquilla recomendada (Q4_K_S 14,1 GB, Q4_K_M 15,1 GB, Q5_K_M 16,3 GB) y 21,3 GB para Q6_K, siempre mas el overhead de contexto KV que no se especifica.
+- GPU recomendadas: A100, H100 o similares para las variantes altas y contextos largos; para uso individual, RTX 4090 (24 GB) puede alojar hasta Q6_K.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB (RTX 4060 Ti 16GB, RTX 4080) con cuantizaciones Q4_K_S/Q4_K_M y en tarjetas de 12 GB (RTX 3060 12GB, RTX 4070) con Q3_S/IQ3_M/IQ4_XS, con cuidado por el contexto KV. Las variantes IQ1/IQ2 son marginales en calidad ("mostly desperate", "for the desperate" en la tabla del autor).
+- Opciones de despliegue: llama.cpp y cualquier runtime GGUF (Ollama, LM Studio, text-generation-webui); la etiqueta endpoints_compatible sugiere compatibilidad con endpoints tipo TGI; el modelo base en Transformers puede servir con vLLM si se dispone de la version sin cuantizar.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable con modelos similares. El modelo base Relic-Y2K-20B-Chat no cuenta con documentación pública detallada en la información proporcionada, y no se conocen alternativas directamente comparables en el mismo rango de tamaño y licencia.
+No hay en la informacion disponible datos de rendimiento ni especificaciones de modelos comparablesde la categoria point-in-time/Y2K, por lo que no se puede establecer una comparativa cuantitativa fiable.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Relic-Y2K-20B-Chat-i1-GGUF | 20B (nominal, no confirmado) | no disponible | no disponible | Hugging Face (mradermacher) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Relic-Y2K-20B-Chat-i1-GGUF (este) | 20B (sin verificar) | no disponible | Apache 2.0 | GGUF i1 (27 quants) | Cuantizacion imatrix del modelo base |
+| Relic-Y2K-20B-Chat-GGUF | 20B (sin verificar) | no disponible | Apache 2.0 | GGUF estatico | Misma fuente, cuantizaciones estaticas |
+| GeneralReasoning/Relic-Y2K-20B-Chat | 20B (sin verificar) | no disponible | Apache 2.0 | Transformers | Modelo base sin cuantizar |
 
 ## Limitaciones y advertencias
 
-- Información muy escasa: no se documentan licencia, idiomas, arquitectura ni benchmarks, lo que impide evaluar su idoneidad para producción.
-- Incoherencia en metadatos: los parámetros de pesos completos del Hub (5.303.750) no coinciden con el nombre "20B"; podría tratarse de un error de metadatos o de un modelo de tamaño distinto al indicado.
-- Riesgo de alucinación: no evaluado; al no haber benchmarks ni validación comunitaria (0 descargas), el comportamiento del modelo es desconocido.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; debe consultarse el repositorio original GeneralReasoning/Relic-Y2K-20B-Chat antes de cualquier uso en producción.
-- Cuantizaciones agresivas (IQ1, IQ2): pueden degradar notablemente la calidad; se recomienda validar empíricamente antes de usar en tareas sensibles.
-- Sin soporte documentado de tool calling, agentes ni multilingüismo: no asumir estas capacidades sin verificación.
-- Repositorio muy reciente (creado el 25 de diciembre de 2026) y sin validación de la comunidad: posible presencia de errores en las conversiones.
+- Riesgo de alucinacion: el modelo esta disenado para un conocimiento acotado temporalmente (Y2K), por lo que puede inventar o confundir datos fuera de ese marco; no debe usarse como fuente factica.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; se asume la herencia del modelo base.
+- Idioma: solo se declara ingles; el castellano no esta soportado explicitamente.
+- Contexto: la longitud de contexto no esta documentada; en despliegues con las cuantizaciones mayores conviene verificar el limite efectivo antes de asumir conversaciones largas.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar el modelo base por si anade terminos adicionales (no documentados aqui).
+- Recomendacion tecnica de cuantizacion: el autor desaconseja los niveles IQ1/IQ2 de forma explicita ("for the desperate", "very low quality") y recomienda Q4_K_M ("fast, recommended") o Q5_K_M; los quants i1 inferiores a IQ4_XS degradan la calidad por debajo de los equivalentes Q3_K.
+- El recuento de parametros no esta verificado en la ficha de Hugging Face; las cifras de VRAM asumen el tamano nominal de 20B.
+- No se documentan capacidades de tool calling ni de agentes: no es un candidato directo para pipelines que dependan de ellas sin validacion previa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Relic-Y2K-20B-Chat-i1-GGUF
-- Modelo base original: https://huggingface.co/GeneralReasoning/Relic-Y2K-20B-Chat
+- Modelo base: https://huggingface.co/GeneralReasoning/Relic-Y2K-20B-Chat
+- Version estatica de cuantizaciones: https://huggingface.co/mradermacher/Relic-Y2K-20B-Chat-GGUF
+- Pagina de resumen de descargas: https://hf.tst.eu/model#Relic-Y2K-20B-Chat-i1-GGUF
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Analisis de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Nota sobre papers, blogs y demos: no disponibles en la informacion proporcionada.

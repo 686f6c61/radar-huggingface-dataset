@@ -1,102 +1,103 @@
 # CamThink/d1-2B-RKNN3
 
 ## Resumen
+d1-2B-RKNN3 es una conversion al formato RKNN3 del modelo base LiquidAI/d1-2B, orientada a la ejecucion de inferencia multimodal (texto y vision) sobre las NPU Rockchip RK1828 y RK3572. El objetivo del proyecto es despliegue embebido de baja latencia con cuantizacion W4A16, reduciendo el coste computacional mediante una arquitectura multi-bucket sin operacion gather en la NPU.
 
-d1-2B-RKNN3 es una conversión al formato RKNN3 del modelo LiquidAI/d1-2B, realizada por CamThink con el toolkit `rknn3-toolkit 1.2.0` para los coprocesadores Rockchip RK1828 de 8 núcleos. No es un export autoregresivo convencional: el paquete exporta el modelo como un par de grafos estáticos sin caché KV (`KV-free`), pensado para tomar decisiones sobre lecturas de slots en lugar de generar texto token a token. El backbone de texto (S=512, W4A16) excluye la matriz compartida `embed_tokens`/`lm_head` (`[128000, 2048]`), que se mantiene en CPU mediante `mmap` en FP16.
+El artefacto incluye pesos de texto y vision, masks de atencion, embeddings y calibracion especificos para cada chip, junto con un toolkit de conversiones (`rknn3-toolkit 1.2.0`) y un servidor compatible (`neomind-rkllm-server v0.5.9+`). En las mediciones publicadas, la version recomendada alcanza `62.1 ms` para una consulta corta (`S=128`) en RK1828 y `234.5 ms` en RK3572, multiplicando por 4x a 11.6x el rendimiento frente a la version anterior.
 
-El modelo resuelve un problema de despliegue: la arquitectura LFM3 de LiquidAI depende de `cvt_conv_streaming` y estado convolucional que RKNN3 v1.2.0 no soporta en modo autoregresivo. La conversión lo esquiva mediante un grafo estático de hasta 32 slots de lectura de decisión en un solo forward pass, acompañado de un codificador de visión de 384×384 (rejilla 24×24, 144 tokens de 2048 dimensiones) cuantizado en W8A16. El paquete está diseñado para coexistir en memoria con otros modelos en el mismo RK1828, con cifras medidas de residencia simultánea junto a Spark-X2.6-1.7B (contexto 64K) y MiniCPM-V-4.7-1B.
-
-Por su relevancia: se trata de un export de nicho para hardware edge de Rockchip (AIBox NE3000 con RK3572 + RK1828), con licencia LFM Open 1.0 y sin datos publicados de benchmarks estándar. Es útil para desarrolladores que integran toma de decisiones multimodal en NPU con presupuesto de memoria muy ajustado (menos de 200 MiB libres medidos en el escenario de coexistencia).
+El modelo resulta relevante porque demuestra que un modelo multimodal de 2B de parametros puede ejecutarse en silicio embebido con cuantizacion de 4 bits y sin depender de GPU, habilitando casos de decision visual y clasificacion de riesgo en dispositivos con recursos muy limitados.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida basada en LFM3 (texto) con codificador de visión; exportada como grafo estático sin caché KV (RKNN3) |
-| Parametros totales | 2B (modelo base LiquidAI/d1-2B) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | S=512 tokens fijos en el grafo de texto (grafo estático de una sola forma) |
-| Tipos de cuantizacion | Texto W4A16; visión W8A16; embeddings en CPU FP16 |
-| Idiomas soportados | No disponibles (se citan pruebas en inglés y chino en la model card) |
-| Licencia | LFM Open 1.0 (campo `license: other`) |
-| Formato de pesos | RKNN3 (grafo estático para NPU RK1828); embeddings en `d1-2B.embed.bin` (FP16, `mmap` en CPU) |
+| Arquitectura | No disponible en detalle; heredada de LiquidAI/d1-2B (transformer multimodal) |
+| Parametros totales | 2B (derivados del modelo base) |
+| Parametros activos | No disponible |
+| Longitud de contexto | Multi-bucket dinamico con `S ∈ {128, 256, 512}` y hasta `S=512` tokens |
+| Tipos de cuantizacion | Texto: W4A16; Vision recomendada: W4A16 (`16x16`); Vision legacy: W8A16 (`24x24`) |
+| Idiomas soportados | No disponibles explicitamente; la model card incluye pruebas en ingles y chino (`S3_zh_iot_fire`) |
+| Licencia | `lfm-open-1.0` (etiquetada como `other`) |
+| Formato de pesos | RKNN3 (grafo compilado para NPU), safetensors (`d1-2B-s512-rope.safetensors`), binarios (`embed.bin`, `calibration.json`) |
 
 ## Arquitectura y entrenamiento
+d1-2B-RKNN3 es una conversion de LiquidAI/d1-2B a un grafo RKNN3 compilado para NPU Rockchip. La model card detalla la arquitectura de ejecucion: un modelo de texto con tres buckets dinamicos (`128`, `256` y `512` tokens), `HIDDEN=2048`, `full_attn_mask` y `sliding_attn_mask`, y una rama de vision con cuantizacion W4A16 `16x16` (256x256 -> 64 tokens). La innovacion principal es la eliminacion de la operacion `GatherElements` de la NPU: la seleccion de los 32 slots de lectura se realiza en CPU, lo que reduce el tiempo de Core 0 de `588.95 ms` a aproximadamente `55 ms` en `S=128`.
 
-El modelo base es LiquidAI/d1-2B, y esta conversión conserva su arquitectura LFM3 pero la reestructura para RKNN3 v1.2.0: un grafo de texto estático de longitud fija S=512 con hasta 32 slots de lectura de decisión (`MAX_SLOTS=32`, `HIDDEN=2048`), que devuelve vectores ocultos por slot en un único forward pass en lugar de generar tokens autoregresivamente. Las entradas del grafo de texto son `inputs_embeds`, `full_attn_mask`, `sliding_attn_mask`, `cos_full`, `sin_full`, `cos_sliding`, `sin_sliding` y `slot_indices`; las máscaras full/sliding y las tablas cos/sin confirman attention híbrida con ventana deslizante y attention completa. La matriz de embeddings/lm_head se mantiene fuera de la NPU para ahorrar DDR.
-
-El codificador de visión procesa 384×384 con rejilla 24×24 (144 tokens de 2048 dimensiones) en W8A16; el autor justifica esta precisión frente a W4A16 porque preserva `cos = 0.9985` frente a PyTorch FP32 (frente a `0.9040` en W4A16) a cambio de solo +78 MiB de pesos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; son datos del modelo base que no se detallan en este repositorio.
+No se detallan en la informacion disponible los datos de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO). La model card indica que la conversion se realizo con `rknn3-toolkit 1.2.0` y que el modelo base es `LiquidAI/d1-2B`. Se menciona equivalencia bit-identica entre version con y sin gather en pruebas de cajas visuales, y consistencia entre RK1828 y RK3572 dentro de un margen de `0.0005` en tareas de decision (riesgo de incendio, primitivas externas).
 
 ## Capacidades
-
-- Toma de decisiones multimodal por slots: clasificación de intención/elección (`choice`), detección de necesidad (`noul`), etiquetado múltiple (`multiple`), valores numéricos (`number`) y puntuación escalar (`score`), con hasta 32 slots por forward pass.
-- Comprensión de imagen: codificación de imágenes 384×384 a embeddings de 144 tokens; la model card reporta resultados de detección de objetos y localización (`box`, IoU mediana 0.9918 frente a PyTorch FP32 sobre `bus.jpg`).
-- Razonamiento con salida estructurada: devuelve vectores de slot, no texto libre; la decisión se materializa con cabeceras de lectura definidas en aplicación.
-- Multilingüe: las pruebas documentadas incluyen inglés y chino; no se declara cobertura de idiomas.
-- Sin soporte documentado de tool calling, function calling, agentes multi-paso ni thinking mode (el export es un grafo estático de decisión, no un generador de texto).
+- Generacion de texto multimodal con entrada de imagen (pipeline de vision `16x16` o legacy `24x24`).
+- Razonamiento y decision estructurada: la model card reporta tareas de decision como `fire_risk` (`0.9150`), `action=emergency` (`0.9869`) y extraccion de primitivas externas (`days=7.0`).
+- Capacidad de grounding visual: deteccion y localizacion de cajas (`boxes`, `bus_box`) con IoU de `0.87993` frente a PyTorch en RK1828 y `0.89713` en RK3572.
+- Soporte multilingue parcial: pruebas publicadas en ingles y en chino.
+- Ejecucion sobre NPU Rockchip RK1828 (8 core) y RK3572 (1 core nativo `/dev/rknpu3`).
+- Compatible con el servidor `neomind-rkllm-server` v0.5.8 (legacy) y v0.5.9+ (recomendado).
+- No se mencionan capacidades de tool calling, function calling ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
-
-- Detección de riesgo de incendio en IoT industrial: la model card documenta un escenario `S3_zh_iot_fire` donde el modelo combina texto de telemetría y decide clase (`emergency` con 0.9869) y severidad media 1.836 sobre escala, con P50 de texto de 792.75 ms en RK1828; apto porque la latencia subsegundo cabe en el presupuesto de un bucle de control en NPU.
-- Inspección visual en edge con cámara: codificar un fotograma 384×384 en 62.66 ms y fusionarlo con texto en 896.27 ms E2E; adecuado para vigilancia o control de calidad que requieran clasificación de escena y presencia de personas (`has_bus=0.9935`, `has_people=0.9874`).
-- Enrutado de tickets de atención al cliente: con el patrón `S2 team/urgency` (elección entre `billing` con 0.9952 en PT y 0.9942 en HW), el modelo puede asignar la cola de triaje en local sin enviar datos a la nube.
-- Extracción de campos numéricos en formularios/logística: el caso `S4 days (number 0..20)` devuelve 7 con p=0.9960; útil para parsear plazos y respuestas estructuradas en terminales de la industria.
-- Multipropiedad con otros modelos en el mismo SoC: con 185.31 MB libres medidos tras cargar Spark-X2.6-1.7B (64K) y MiniCPM-V-4.7-1B, el modelo cabe junto a un LLM mayor y un servidor de voz, para asistentes en vehículo o dispositivos industriales.
-- Clasificación de estado (normal/anómalo) en sensores: el caso `S3b` devuelve `fire_risk=0.0100`, decisión `ignore` (0.9780) y severidad 0.004; sirve como filtro rápido que solo despierta consultas al LLM grande cuando hay anomalía.
-- Verificación en producción por determinismo: en estrés concurrente de 12 ejecuciones alternas, `max_diff = 0.000000` bit-exact frente a ejecución solitaria, lo que permite usar el modelo en pipelines con verificación de regresión numérica.
+- Monitorizacion visual en dispositivo: el modelo procesa imagenes (`bus.jpg`) y genera respuestas y cajas en `136.5 ms` en caliente, apto para camaras locales con NPU RK1828.
+- Clasificacion de riesgo en IoT: la prueba `S3_zh_iot_fire` demuestra puntuaciones de riesgo de incendio y accion de emergencia, util en sensores urbanos o industriales.
+- Extraccion de datos estructurados: `S4_ext_primitives` produce numeros exactos (`days=7.0`), util para leer documentos y formularios en dispositivos de borde.
+- Asistente multimodal embebido: con contexto de hasta 512 tokens, puede atender consultas de imagenes y texto en lenguaje natural interactuando con el servidor rkllm.
+- Despliegue en hardware de bajo coste: RK3572 sin coprocesador ejecuta el modelo completo con pico de `1,208 MB` de RAM de host, factible en gateways industriales.
+- Coexistencia con otros modelos: en RK1828 convive con `Spark-X2.6-1.7B 64K` dejando `260.35 MB` de DDR libre, util en dispositivos que deben mantener varios modelos activos.
+- Evaluacion comparativa de cuantizacion: las diferencias W4A16 frente a W8A16 documentadas permiten a investigadores medir impacto de precision en tareas de decision.
 
 ## Benchmarks y rendimiento
+Se presentan datos de latencia publicados en la model card (no son benchmarks tipo MMLU/HumanEval/GSM8K, que no se reportan).
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos de rendimiento disponibles en la model card son de fidelidad numérica y latencia en hardware real:
+| Escenario | RK1828 v0.5.9 (mb512 + 16x16) | RK3572 v0.5.9 | Speedup frente a v0.5.8 (RK1828 / RK3572) |
+|---|---:|---:|---:|
+| `S1_en_1q_noul` (`S=128`, 41 tok) | `62.1 ms` | `234.5 ms` | 10.9x / 4.9x |
+| `S2_en_3q_packed` (`S=256`, 132 tok) | `117.0 ms` | `502.4 ms` | 6.2x / ~6.6x |
+| `S5_long_512` (`S=512`, 397 tok) | `243.9 ms` | `1,022.0 ms` | 3.4x / 3.0x |
+| `bus.jpg` 4Q frio (`S=256`, 64 vis tok) | `221.2 ms` | `614.3 ms` | 4.2x / 6.0x |
+| `bus.jpg` 4Q caliente | `136.5 ms` | `520.5 ms` | 5.3x-6.2x / 6.1x |
+| `bus.jpg` `boxes(max=3)` caliente | `152.8 ms` | `543.8 ms` | 5.7x / 5.5x |
 
-| Metrica | Valor |
-|---|---|
-| Carga e inicializacion (Vision, luego Text) | 11.93 s (vis=2.34 s + text=9.30 s) |
-| P50 texto (`S3_zh_iot_fire`, idle / concurrente) | 792.75 ms / 798.99 ms |
-| P50 codificacion vision (384×384, idle / concurrente) | 62.66 ms / 62.89 ms |
-| P50 E2E multimodal (`bus.jpg`, idle / concurrente) | 896.27 ms / 898.24 ms (vs DeepX DX-M1 1,564–1,892 ms) |
-| Cos fidelidad Vision W8A16 vs PyTorch FP32 | 0.998498 (mae=0.001175) |
-| Cos fidelidad E2E (HW vs SIM) | min_cos 0.999861, avg_cos 0.999949 |
-| Estres concurrente (12 alternados con modelo 64K activo) | ok=12, failed=0, max_diff=0.000000 |
-| Tasa de decodificacion de Spark 1.7B durante uso de `d1` | 94.3 tok/s (idle previo 97.0–97.5); 15.2 tok/s en solapamiento con HTTP 200 |
-| Temperatura pico en estres concurrente | 53.0 °C |
-| DDR RK1828 con 3 modelos residentes | 185.31 MB libres (1,095.16 MB usados) |
+| Metrica adicional | RK1828 | RK3572 |
+|---|---:|---:|
+| DDR libre junto a Spark-X2.6-1.7B 64K | `260.35 MB` | No disponible |
+| Pico RAM de host (`VmHWM`) | No disponible | `1,208 MB` |
+| IoU `bus_box` frente a PyTorch | `0.87993` | `0.89713` |
+| `fire_risk` (`S3_zh_iot_fire`) | `0.9150` | `0.9145` |
+| `action=emergency` | `0.9869` | `0.9869` |
+
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Hardware objetivo: coprocesador Rockchip RK1828 de 8 núcleos (PCIe `0001:11:00.0`), probado en CamThink AIBox NE3000 (`RK3572 + RK1828`). No se documenta ejecución en GPU convencional (A100, H100, RTX 4090): el paquete RKNN3 está ligado al runtime de Rockchip.
-- VRAM/DDR: el repositorio ocupa 1.6 GB; los pesos de texto (W4A16) y visión (W8A16) caben junto a otros modelos, con 185.31 MB libres medida tras cargar Spark-X2.6-1.7B (64K) y MiniCPM-V-4.7-1B. Embeddings en CPU FP16 por `mmap` (0 MB NPU DDR).
-- Cabecera por núcleo con Spark 1.7B activo: ~158 MiB libres en `core 0` y ~184 MiB en `cores 1..7`; se recomienda iniciar Vision primero, luego Text, con `user_mem_internal = 1`, workspace compartido por núcleo (`max(vis.internal_size, text.internal_size)`, 71.95 MiB totales) y alias de buffers I/O de Vision sobre `text.ins[0]`/`text.ins[1]`.
-- Opciones de despliegue: runtime RKNN3 (`rknn3-toolkit 1.2.0`); llamadas `rknn3_set_internal_mem` y `rknn3_destroy` para gestión de contexto. No aplica vLLM, llama.cpp, Ollama ni TGI (formatos incompatibles).
-- Latencia/throughput: P50 de texto 792.75 ms, visión 62.66 ms, E2E multimodal 896.27 ms (medidos).
-- Orden de liberación al terminar: liberar I/O de Vision no aliaseado, luego I/O de Text, buffers internos compartidos sobre `text.ctx`, y después `rknn3_destroy(vis.ctx)` y `rknn3_destroy(text.ctx)`.
+- VRAM/hardware objetivo: NPU Rockchip RK1828 (8 core, coprocesador PCIe `0001:11:00.0`) o RK3572 (1 core nativo `/dev/rknpu3`, sin coprocesador).
+- Alma de host en RK3572: pico de `1,208 MB` de RAM (`VmHWM`), con reduccion de `107 MB` frente a v0.5.8.
+- Alma DDR en RK1828: `260.35 MB` libres coexistiendo con Spark-X2.6-1.7B 64K.
+- No ejecutable en GPU consumer convencional (RTX 4090, A100, H100); los pesos son grafos RKNN3 para NPU, no weights transformers convencionales.
+- Herramientas de despliegue: `rknn3-toolkit 1.2.0` para conversion; `neomind-rkllm-server v0.5.9+` (recomendado) o `v0.5.8` (legacy).
+- Descarga selectiva con `hf download` incluyendo artefactos por chip: `d1-2B-text-mb512-<chip>-w4a16.*`, `d1-2B-vision-16x16-<chip>-w4a16.*`, `d1-2B.embed.bin`, `d1-2B-s512-rope.safetensors`, `tokenizer.json`, `tokenizer_config.json`, `processor_config.json`, `config.json`, `calibration.json`, `LICENSE` y `README.md`.
+- Latencia estimada: `62.1 ms` (1Q `S=128`) en RK1828, `234.5 ms` en RK3572; ~`34 ms/q` a 4Q en RK1828 caliente.
+- Almacenamiento: repositorio de `3.8 GB` en Hugging Face.
 
 ## Comparativa con modelos similares
+| Modelo | Parametros | Contexto | Hardware objetivo | Cuantizacion | Licencia |
+|---|---|---|---|---|---|
+| CamThink/d1-2B-RKNN3 | 2B (base) | Multi-bucket `S <= 512` | NPU RK1828 / RK3572 | W4A16 / W8A16 (legacy) | `lfm-open-1.0` |
+| LiquidAI/d1-2B | 2B | No disponible | GPU/CPU generico | No disponible | No disponible |
+| Spark-X2.6-1.7B 64K | 1.7B | 64K | NPU RK1828 | No disponible | No disponible |
+| Modelos de vision 2B convencionales (p. ej. PaliGemma, Qwen2-VL-2B) | 2B aprox. | 4K-32K tipico | GPU | FP16/BF16/INT8/INT4 | Variadas |
 
-| Modelo | Parametros | Contexto | Hardware | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| CamThink/d1-2B-RKNN3 | 2B | 512 fijo (grafo estático) | RK1828 (8-core) | RKNN3 (W4A16 texto, W8A16 visión) | LFM Open 1.0 | Repo HF público (0 descargas, 0 likes en la fecha de la ficha) |
-| LiquidAI/d1-2B | 2B | No disponible en la info | GPU/CPU (PyTorch/GGUF según distribución del autor) | No disponible en la info | LFM Open 1.0 | Repo HF base referenciado |
-| Spark-X2.6-1.7B (64K) | 1.7B | 64K | RK1828 (coexistente, ~3.84 GB) | No disponible | No disponible | No disponible |
-| MiniCPM-V-4.7-1B | 1B | No disponible | RK3572 nativo (coexistente) | No disponible | No disponible | No disponible |
-
-La comparativa de rendimiento entre estos modelos no está disponible en la información: solo se ofrecen cifras de coexistencia (Spark 1.7B mantiene 94.3–98.4 tok/s con `d1` activo). Como referencia ajena al repo, la model card cita DeepX DX-M1 con 1,564–1,892 ms en E2E multimodal, frente a 896.27 ms medidos aquí.
+La comparativa con modelos de vision 2B convencionales es orientativa: no se dispone de datos de rendimiento cruzado en la informacion proporcionada. La ventaja diferencial de d1-2B-RKNN3 es su ejecucion optimizada en NPU Rockchip con W4A16, no disponible en el modelo base LiquidAI/d1-2B ni en los modelos comparados.
 
 ## Limitaciones y advertencias
-
-- Contexto fijo de 512 tokens: el grafo de texto es de forma única `S=512` y no admite secuencias más largas sin recompilar; las máscaras `full_attn_mask` y `sliding_attn_mask` ocupan `[1, 1, 512, 512]` fijo.
-- No es un modelo generativo textual: devuelve vectores de slot; cualquier aplicación necesita cabeceras de lectura y lógica de decisión propias. No apto para chat libre.
-- Deriva numérica en casos límite: en `S2 urgency`, la salida FP32 de PyTorch era casi empate `[0.395, 0.462, 0.143]` y la cuantización W4A16 sin calibración desplazó la media de 0.748 a 0.697, cambiando el `argmax` de 1 a 0. La model card señala que datos de calibración pueden mitigar esta deriva.
-- Acoplamiento al runtime: requiere `rknn3-toolkit 1.2.0` y RK1828; no hay ruta documentada para GPU x86. El aliasado de buffers y la gestión manual de memoria interna (`rknn3_set_internal_mem`, liberación ordenada) son pasos críticos para producción multipropósito.
-- Sin datos de idioma publicados: se documentan e incertidumbre de cobertura fuera de inglés y chino; no confiar en cobertura multilingüe no verificada.
-- Licencia LFM Open 1.0: el campo aparece como `license: other` con nombre `lfm-open-1.0`; revisar los términos del archivo LICENSE del repo antes de uso comercial, ya que las restricciones concretas no se detallan en la información disponible.
-- Sesgos y alucinación: no hay evaluación publicada de sesgos; el riesgo de alucinación es estructuralmente distinto al de un LLM (salidas numéricas por slot), pero las cabeceras calibradas deficientemente pueden producir decisiones confiadas erróneas.
-- Hardware exclusivo y de bajo volumen: 0 descargas y 0 likes en la fecha de creación (2026-12-25); el soporte de la comunidad y la actualización del toolkit son riesgos de mantenimiento.
+- Licencia `lfm-open-1.0` (etiquetada `other`): es necesario revisar `LICENSE` antes de uso comercial; no es una licencia permisiva generica.
+- Los pesos son grafos RKNN3 para NPU Rockchip; no son directamente portables a GPU, CPU x86 o Apple Silicon.
+- Debe usarse la version de servidor correspondiente (`v0.5.9+` para mb512; `v0.5.8` solo legacy): mezclar artefactos de versiones distintas puede romper el contrato de E/S.
+- Contexto maximo efectivo de 512 tokens: insuficiente para conversaciones o documentos largos.
+- Idiomas no declarados formalmente; cobertura verificada solo en ingles y chino.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Sesgos del modelo base no documentados en la model card de conversion.
+- La cuantizacion W4A16 puede degradar tareas de precision numerica; la model card reporta equivalencias solo en un conjunto limitado de pruebas (`bus_box`, `fire_risk`, `days=7.0`).
+- Sin benchmarks academicos publicados (MMLU, HumanEval, GSM8K): no se puede evaluar rendimiento general frente a modelos de 2B convencionales.
+- Modelo con 23 descargas y 0 likes en Hugging Face: ecosistema y soporte comunitario limitados.
+- La cache de vision caliente (`136.5 ms`) depende de reutilizacion de imagen; en frio la latencia sube a `221.2 ms` en RK1828.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/CamThink/d1-2B-RKNN3
+- Modelo en Hugging Face: https://huggingface.co/CamThink/d1-2B-RKNN3
 - Modelo base: https://huggingface.co/LiquidAI/d1-2B
-- Licencia (archivo en el repo): https://huggingface.co/CamThink/d1-2B-RKNN3/blob/main/LICENSE
-- Toolkit de conversión citado: `rknn3-toolkit 1.2.0` (sin URL en la información disponible)
-- Hardware de referencia: CamThink AIBox NE3000 (`RK3572 + RK1828`) (sin URL en la información disponible)
+- Otros enlaces (papers, blog, repos, demos): no disponibles en la informacion proporcionada.

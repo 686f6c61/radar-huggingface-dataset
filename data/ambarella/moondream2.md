@@ -2,94 +2,96 @@
 
 ## Resumen
 
-Moondream2 es un modelo de lenguaje y vision (VLM) de codigo abierto disenado para priorizar la eficiencia: combina comprension de imagenes con un tamano reducido y baja latencia. El modelo original fue desarrollado en el proyecto Moondream de Vikhyat Korrapati; esta ficha concreta, publicada por Ambarella, contiene pesos y artefactos optimizados para ejecutar Moondream2-2B sobre los SoC de vision de Ambarella (N1-655, X7, CV7 y CV72), lo que lo orienta a inferencia en el borde (edge) y a dispositivos con recursos limitados.
+Moondream2 es un modelo de lenguaje y visión (VLM, *vision language model*) de código abierto orientado a la comprensión de imágenes con una huella computacional muy reducida. La ficha corresponde a una distribución de Ambarella, que empaqueta los pesos originales de Moondream2-2B (publicados por Vikhyat) en formatos específicos para sus SoCs de visión N1-655, X7, CV7 y CV72, lo que permite ejecutar el modelo en dispositivos de borde.
 
-La variante aqui descrita parte de los pesos de referencia `vikhyatk/moondream2` y trabaja con una resolucion de entrada de 3x378x378, pensada para tareas de respuesta visual a preguntas (VQA), captioning de imagenes, comprension de documentos y asistentes multimodales en tiempo real. El repositorio ocupa 4,5 GB e incluye paquetes `.tar.gz` especificos por plataforma, ademas de integrarse con el SDK Cooper (2.5.4) y Cooper Foundry (2.3) de Ambarella.
+El modelo resuelve tareas multimodales como respuesta a preguntas visuales (VQA), generación de descripciones de imagen, comprensión de documentos y asistentes multimodales en tiempo real en hardware con recursos limitados. Su relevancia actual radica en que un VLM de aproximadamente 2 B de parámetros con resolución de entrada fija de 3x378x378 puede desplegarse en tarjetas SoC y GPUs de gama baja, algo que los VLMs de decenas de miles de millones de parámetros no permiten.
 
-Es relevante ahora porque demuestra el creciente interes por llevar modelos multimodales de unos 2.000 millones de parametros a hardware de camara y vigilancia inteligente, donde el consumo energetico y la latencia importan mas que la precision bruta en benchmarks academicos. No obstante, la informacion publicada en este repositorio es escasa: no se detallan licencia, idiomas, pipeline ni resultados de evaluacion.
+Esta distribución concreta de Ambarella incluye únicamente ficheros de pesos y un README técnico; no se proporcionan datos de entrenamiento, benchmarks ni configuración de inferencia estándar (pipeline de Hugging Face no disponible, licencia no declarada, idiomas no declarados).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision language model (VLM); arquitectura interna no detallada en la informacion disponible |
-| Parametros totales | 2B (segun la denominacion Moondream2-2B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Vision language model (encoder visual + decoder de lenguaje tipo transformer); detalles exactos no disponibles |
+| Parametros totales | ~2 B (según denominación "Moondream2-2B") |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | Artefactos `.tar.gz` por plataforma (n1-655, x7, cv7, cv72); pesos PyTorch (`library_name: pytorch`); no se confirma safetensors ni GGUF |
-| Resolucion de imagen | 3x378x378 |
-| Plataformas soportadas | Ambarella N1-655, X7, CV7, CV72 |
-| SDK requerido | Cooper SDK 2.5.4 / Cooper Foundry 2.3 |
+| Tipos de cuantizacion | no disponible (la distribución proporciona paquetes .tar.gz específicos por SoC, sin detallar cuantización) |
+| Idiomas soportados | no disponibles (el uso dominante del modelo original es inglés, pero no se declara en la ficha) |
+| Licencia | no disponible en la ficha de Hugging Face (la distribución original Moondream2 declara licencia propia, no indicada aquí) |
+| Formato de pesos | pytorch (carpeta `resource/` con imagen del logo); además, paquetes `tar.gz` por dispositivo: `n1-655_moondream2_2B.tar.gz`, `x7_moondream2_2B.tar.gz`, `cv7_moondream2_2B.tar.gz`, `cv72_moondream2_2B.tar.gz` |
+| Resolucion de entrada | 3x378x378 (canales x alto x ancho) |
+| Entorno de ejecucion declarado | Cooper SDK 3.0.0 / Cooper Foundry 3.0 + Shepherd 1.6.14 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del transformer ni la composicion del dataset de entrenamiento. Se sabe que Moondream2 es un VLM que procesa imagenes a 3x378x378 y que el modelo de referencia es `vikhyatk/moondream2`, del que esta publicacion de Ambarella es una adaptacion para sus SoC. No se detallan numero de tokens de entrenamiento, uso de RLHF/DPO ni innovaciones como decodificacion especulativa o atencion lineal.
+La model card describe Moondream2 como un VLM de aproximadamente 2 B de parámetros que combina capacidades de comprensión de imágenes con una huella muy pequeña para reducir la latencia. El modelo original está implementado en el repositorio `vikhyat/moondream`, y los pesos de referencia provienen de `vikhyatk/moondream2`. La resolución de entrada está fijada en 3x378x378, lo que limita el coste computacional del encoder visual y facilita el despliegue en SoC de visión.
 
-El valor diferencial de esta publicacion no esta en el entrenamiento, sino en la compilacion y empaquetado para hardware de borde: los pesos se distribuyen en archivos especificos por chip, lo que implica un proceso de conversion y optimizacion (probablemente a traves de la cadena de herramientas Cooper) para ejecutar el modelo en aceleradores de vision de baja potencia. No se publican detalles sobre ese proceso de conversion.
+Esta ficha no incluye el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. La librería declarada es `pytorch`. Ambarella solo añade los artefactos por dispositivo para su entorno Cooper, sin detallar arquitectura interna, estrategia de cuantización o innovaciones técnicas adicionales.
 
 ## Capacidades
 
-- Respuesta visual a preguntas (VQA): el modelo recibe una imagen y una pregunta en lenguaje natural y genera una respuesta textual.
-- Captioning de imagenes: generacion de descripciones textuales de escenas.
-- Comprension de documentos: lectura y extraccion de informacion de imagenes de documentos, segun la model card.
-- Asistentes multimodales en tiempo real: disenado para baja latencia en dispositivos de borde.
-- Procesamiento de imagen a resolucion 3x378x378.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo thinking, vision adicional o audio: no disponible; solo se documenta vision.
+- Respuesta a preguntas sobre imágenes (visual question answering).
+- Generación de descripciones de imagen (image captioning).
+- Comprensión de documentos escaneados o capturas, orientada a extracción de información.
+- Asistentes multimodales en tiempo real sobre dispositivos de borde.
+- Procesamiento de imágenes de resolución fija 3x378x378.
+- Ejecución sobre hardware Ambarella (N1-655, X7, CV7, CV72) mediante Cooper SDK / Cooper Foundry + Shepherd.
+- Soporte de tool calling: no disponible en la información.
+- Capacidades de agente y razonamiento multi-paso: no disponibles en la información.
+- Capacidades multilingües: no disponibles en la información.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información.
 
 ## Casos de uso
 
-- Vigilancia inteligente en camaras IP: el modelo puede ejecutarse sobre los SoC CV7 o CV72 de Ambarella para generar descripciones de eventos y responder preguntas sobre el flujo de video, aprovechando el bajo consumo del hardware.
-- Asistencia a personas con discapacidad visual: un dispositivo portatil con un SoC N1-655 podria describir el entorno capturado por la camara en tiempo real, gracias a la baja latencia que se persigue con esta optimizacion.
-- Analisis de documentos en el borde: digitalizacion y extraccion de datos de facturas o formularios en escaneres y terminales de punto de venta con hardware Ambarella, sin enviar imagenes a la nube.
-- Control de calidad industrial: inspeccion visual automatizada donde el modelo responde a preguntas sobre defectos en piezas capturadas por camaras integradas en la linea de produccion.
-- Domotica y robotica de consumo: integracion en robots domesticos o timbres inteligentes que necesitan entender la escena y responder consultas del usuario localmente.
-- Automocion y sistemas ADAS de bajo coste: uso como modulo de comprension de escena para tareas auxiliares de percepcion, siempre que la plataforma cumpla los requisitos funcionales y de seguridad aplicables.
+- Inspección visual en cámaras de vigilancia y seguridad: procesar fotogramas a 3x378x378 en un SoC Ambarella para detectar y describir objetos o anomalías, con la ventaja de latencia reducida al ejecutarse localmente sin enviar imagen a la nube.
+- Asistente multimodal embebido en dispositivos IoT: responder preguntas sobre la escena de una cámara o sensor visual en tiempo real, aprovechando el tamaño de ~2 B y los paquetes optimizados para X7/CV7/CV72.
+- Digitalización y lectura de documentos en dispositivos sin conexión: peticiones de descripción y consulta sobre capturas de etiquetas, recibos o formularios, con la resolución fija del modelo como límite de legibilidad.
+- Control de calidad industrial: verificar el estado de piezas o la presencia de componentes mediante preguntas visuales configuradas por el operador, con inferencia en el propio SoC de la cámara.
+- Accesibilidad en dispositivos móviles o portátiles: describir el entorno a un usuario mediante una captura y una pregunta, en un perfil de cómputo bajo.
+- Prototipado de aplicaciones de visión con el modelo de referencia: usar los pesos de `vikhyatk/moondream2` como paso previo antes de portar la aplicación a SoC Ambarella con Cooper Foundry.
+- Indexación de imágenes en repositorios locales: generar descripciones automáticas de un corpus de imágenes para búsqueda textual posterior, con coste reducido por inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de un modelo de 2B parametros, en precision FP16 requeriria aproximadamente 4 GB de memoria, pero no se confirma en la documentacion.
-- GPU recomendadas: no se especifican; el destino principal son los SoC Ambarella N1-655, X7, CV7 y CV72.
-- Compatibilidad con GPU de consumo: no confirmada oficialmente; los pesos publicados estan empaquetados por plataforma Ambarella.
-- Opciones de despliegue: SDK Cooper 2.5.4 y Cooper Foundry 2.3; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; el tamaño del repositorio es de 6,7 GB, repartido entre los pesos de referencia y los paquetes por dispositivo. Un modelo de ~2 B en fp16 ocuparía aproximadamente 4 GB, pero la ficha no confirma el formato de almacenamiento.
+- GPU recomendadas: no disponibles. La distribución está orientada a los SoC Ambarella N1-655, X7, CV7 y CV72, no a GPU de servidor.
+- GPU de consumo: no disponible; no se declara compatibilidad ni requisitos para RTX, A100 o H100.
+- Opciones de despliegue: Cooper SDK 3.0.0 / Cooper Foundry 3.0 junto con Shepherd 1.6.14 sobre los SoC indicados. El modelo original de referencia es ejecutable con PyTorch según el repositorio `vikhyat/moondream`, pero esta ficha no detalla vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La model card menciona "low latency" de forma cualitativa, sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Resolucion / contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Ambarella/Moondream2 (esta ficha) | 2B | no disponible | no disponible | VLM optimizado para SoC Ambarella |
-| vikhyatk/moondream2 | 2B | no disponible | no disponible en esta ficha | VLM de referencia en GPU |
-| Modelos VLM de ~2B de otros proveedores | ~2B | variable | variable | No disponible comparacion concreta en la informacion proporcionada |
+| Ambarella/Moondream2 (esta ficha) | ~2 B | entrada 3x378x378; contexto no disponible | no disponible | Hugging Face (repo 6,7 GB) + paquetes por SoC Ambarella |
+| vikhyatk/moondream2 (modelo original) | ~2 B | entrada 3x378x378; contexto no disponible en esta ficha | no disponible en esta ficha | Hugging Face (referencia declarada) |
+| Otros VLMs abiertos de ~2 B | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento que permitan una comparacion cuantitativa con alternativas.
+La comparativa se limita al modelo original y a la propia distribución, dado que la ficha no aporta datos de rendimiento ni de otros modelos alternativos.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en el repositorio, lo que impide confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo original `vikhyatk/moondream2` antes de desplegarlo en produccion.
-- No se documentan idiomas soportados; el rendimiento en castellano no esta garantizado.
-- No se publican benchmarks, por lo que no hay evidencia cuantitativa de precision en VQA, captioning o documentos.
-- Riesgo de alucinacion inherente a los modelos generativos: las descripciones de imagenes pueden contener objetos o texto inexistentes, especialmente en escenas complejas o con texto pequeno.
-- La resolucion de entrada es fija (3x378x378); imagenes de alta resolucion requeriran redimensionado, con posible perdida de detalle en texto fino.
-- Los pesos estan empaquetados para hardware Ambarella concreto; no se garantiza su ejecucion en GPU estandar sin conversion adicional.
-- El numero de descargas (10) y likes (0) sugiere una adopcion muy limitada, lo que reduce la probabilidad de encontrar soporte comunitario o incidencias resueltas.
-- No se especifican sesgos conocidos ni evaluaciones de seguridad.
+- La ficha no declara licencia: no se puede asumir un uso comercial sin verificar la licencia de los pesos originales y la de los paquetes Cooper.
+- No hay datos de benchmarks ni de entrenamiento, por lo que el rendimiento real en tareas concretas es desconocido y debe evaluarse por separado.
+- La resolución de entrada fija de 3x378x378 puede limitar la lectura de textos pequeños o detalles finos en documentos e imágenes de alta resolución.
+- No se confirma el soporte multilingüe; el modelo original está orientado a inglés, por lo que no debe asumirse calidad en castellano.
+- Riesgo de alucinación en descripciones o respuestas a preguntas visuales no disponible; en cualquier VLM de este tamaño el riesgo de inventar contenido no presente en la imagen existe y debe mitigarse.
+- El despliegue fuera de los SoC Ambarella o de PyTorch no está documentado en esta ficha.
+- La ausencia de tamaño de contexto publicado impide planificar sesiones multimodales largas o historiales extensos.
+- No se indican sesgos conocidos ni restricciones de uso comercial específicas más allá de la licencia no declarada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Ambarella/Moondream2
-- Pesos para N1-655: https://huggingface.co/Ambarella/Moondream2/blob/main/n1-655_moondream2_2B.tar.gz
-- Pesos para X7: https://huggingface.co/Ambarella/Moondream2/blob/main/x7_moondream2_2B.tar.gz
-- Pesos para CV7: https://huggingface.co/Ambarella/Moondream2/blob/main/cv7_moondream2_2B.tar.gz
-- Pesos para CV72: https://huggingface.co/Ambarella/Moondream2/blob/main/cv72_moondream2_2B.tar.gz
-- Repositorio del proyecto Moondream: https://github.com/vikhyat/moondream
+- Ficha de Hugging Face: https://huggingface.co/Ambarella/Moondream2
 - Modelo original: https://huggingface.co/vikhyatk/moondream2
+- Repositorio de referencia: https://github.com/vikhyat/moondream
+- SDK de Ambarella (Cooper Shepherd): https://github.com/Ambarella-Inc/cooper-shepherd
+- Paquete para N1-655: https://huggingface.co/Ambarella/Moondream2/blob/main/n1-655_moondream2_2B.tar.gz
+- Paquete para X7: https://huggingface.co/Ambarella/Moondream2/blob/main/x7_moondream2_2B.tar.gz
+- Paquete para CV7: https://huggingface.co/Ambarella/Moondream2/blob/main/cv7_moondream2_2B.tar.gz
+- Paquete para CV72: https://huggingface.co/Ambarella/Moondream2/blob/main/cv72_moondream2_2B.tar.gz

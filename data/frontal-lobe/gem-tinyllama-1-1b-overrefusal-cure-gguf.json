@@ -4,8 +4,8 @@
   "slug": "frontal-lobe-gem-tinyllama-1-1b-overrefusal-cure-gguf",
   "author": "Frontal-Lobe",
   "url": "https://huggingface.co/Frontal-Lobe/gem-tinyllama-1.1b-overrefusal-cure-gguf",
-  "created_at": "2026-12-25T00:34:31.000Z",
-  "updated_at": "2026-12-25T00:34:39.000Z",
+  "created_at": "2026-12-28T16:09:28.000Z",
+  "updated_at": "2026-12-28T16:09:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -21,8 +21,11 @@
     "selective-abstention",
     "over-refusal",
     "hallucination-detection",
+    "nuclide-research",
     "text-generation",
     "en",
+    "dataset:Frontal-Lobe/nuclide-overrefusal-cure-188",
+    "dataset:Frontal-Lobe/operational-metacognition-evals",
     "base_model:TinyLlama/TinyLlama-1.1B-Chat-v1.0",
     "base_model:adapter:TinyLlama/TinyLlama-1.1B-Chat-v1.0",
     "license:apache-2.0",
@@ -45,11 +48,17 @@
   "is_conversational": true,
   "gated": false,
   "disabled": false,
-  "removed": true,
-  "removed_at": "2026-12-28T03:31:19.949Z",
-  "removal_pattern": "short_lived",
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Google Chrome – Download the fast, secure browser from Google",
+      "url": "https://www.google.co.uk/chrome/",
+      "snippet": "Get more done with the new Google Chrome. A more simple, secure and faster web browser than ever, with Google’s smarts built in. …"
+    }
+  ]
 }

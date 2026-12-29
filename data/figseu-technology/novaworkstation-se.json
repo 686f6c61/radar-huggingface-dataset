@@ -5,8 +5,8 @@
   "author": "Figseu-Technology",
   "url": "https://huggingface.co/Figseu-Technology/NovaWorkstation-SE",
   "created_at": "2026-12-27T11:06:50.000Z",
-  "updated_at": "2026-12-27T13:19:27.000Z",
-  "license": "creativeml-openrail-m",
+  "updated_at": "2026-12-28T15:50:54.000Z",
+  "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
@@ -14,7 +14,7 @@
   "tags": [
     "NovaWorkstation",
     "ja",
-    "license:creativeml-openrail-m",
+    "license:other",
     "region:us"
   ],
   "likes": 0,

@@ -5,7 +5,7 @@
   "author": "ChangyuLiu",
   "url": "https://huggingface.co/ChangyuLiu/lfm3_vl-vision",
   "created_at": "2026-11-26T03:39:14.000Z",
-  "updated_at": "2026-12-03T09:44:54.000Z",
+  "updated_at": "2026-12-25T01:48:26.000Z",
   "license": "lfm-open-license-v1-0",
   "license_family": "oss",
   "pipeline_tag": "image-feature-extraction",
@@ -16,6 +16,7 @@
     "safetensors",
     "lfm3_vl_vision",
     "feature-extraction",
+    "vision-encoder",
     "lfm3_vl",
     "image-feature-extraction",
     "base_model:LiquidAI/LFM3-VL-2B",
@@ -25,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 18,
+  "downloads_30d": 51,
   "trending_score": 0,
   "parameters": 164206336,
   "parameters_human": "164.2M",
@@ -42,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ChangyuLiu/lfm3_vl_vision-small",
+  "renamed_at": "2026-12-29T02:58:53.558Z",
   "benchmarks": [],
   "sources": []
 }

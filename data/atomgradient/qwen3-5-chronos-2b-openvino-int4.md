@@ -2,78 +2,81 @@
 
 ## Resumen
 
-Qwen3.5-Chronos-2B-OpenVINO-INT4 es un paquete de pesos derivado de la familia Qwen3.5, publicado por el usuario AtomGradient en Hugging Face y empaquetado para su uso con el stack Chronos v0.7.0. El modelo se distribuye en formato OpenVINO con cuantizacion INT4, lo que reduce el tamano del repositorio a 1,8 GB y lo orienta a inferencia en dispositivo (on-device), incluyendo rutas de ejecucion para Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD.
+Qwen3.5-Chronos-2B-OpenVINO-INT4 es un paquete de modelo publicado por AtomGradient el 15 de diciembre de 2026 y actualizado el 28 de diciembre de 2026. Se presenta como un paquete «lockless `llm`» y un puente de manifold de roles continuo y firmado (`256d`) para Chronos v0.8.0, con enrutamiento `AUTO` en menos de 2 ms entre los backends `APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN` y `CPU_SIMD`, arbitraje Tier-2 sin texto (`VSP1`) y retransmisión Path B. El nombre del repositorio indica una base Qwen3.5 de 2B de parámetros cuantizada en INT4 para el runtime OpenVINO, aunque la model card no detalla la arquitectura del modelo base.
 
-La model card describe un "lockless llm model package" acompanado de un "signed 256d continuous role-manifold bridge" para Chronos v0.7.0, con enrutamiento automatico declarado por debajo de 2 ms y arbitraje Tier-2 sin texto denominado VSP1, ademas de un mecanismo de relé Path B. Se menciona tambien "continual-learning" en las etiquetas, aunque la documentacion disponible no detalla el procedimiento de entrenamiento continuo.
+El problema que aborda es el despliegue de un modelo conversacional de 2B en dispositivo (*on-device*) con enrutamiento entre aceleradores y capacidades declaradas de aprendizaje continuo, evitando un servidor centralizado. La relevancia actual radica en su empaquetado compacto (1,8 GB de repositorio), su orientación a inferencia local y una licencia poco convencional que excluye explícitamente a Anthropic y a sus productos.
 
-El modelo se publica bajo licencia Apache 2.0 y su relevancia actual reside en la propuesta de un flujo de despliegue local con cuantizacion INT4 y enrutamiento entre backends heterogeneos, orientado a escenarios de inferencia en dispositivo con requisitos de latencia muy bajos. No obstante, la informacion publicada es escasa y la mayoria de datos tecnicos (parametros, contexto, benchmarks) no esta disponible.
+La información disponible es escasa: no se publican idiomas soportados, pipeline, resultados de benchmarks ni detalles de entrenamiento. La ficha refleja únicamente los datos verificables de la model card y de los metadatos del repositorio.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (nombre de modelo sugiere base Qwen3.5; no se detalla en la model card) |
-| Parametros totales | no disponible (la denominacion del modelo indica 2B, no confirmado en la ficha) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 (formato OpenVINO) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO (INT4); tamano del repositorio: 1,8 GB |
+| Arquitectura | No disponible (el nombre indica base Qwen3.5; la model card no describe la arquitectura) |
+| Parámetros totales | 2B (según el nombre del modelo; no confirmado en la model card) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | INT4 (según el nombre del modelo; detalles de esquema no disponibles) |
+| Idiomas soportados | No disponible |
+| Licencia | MITNC-1.1-NoClaude (`LicenseRef-MITNC-1.1-NoClaude`), source-available, no OSI open source |
+| Formato de pesos | No disponible explícitamente; el paquete incluye artefactos cuantizados y puentes de manifold firmados `.v9rk` / `.v9pp`, orientados al runtime OpenVINO |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base, ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similar. El nombre del paquete sugiere que deriva de Qwen3.5, pero no se aporta confirmacion tecnica en la documentacion disponible.
+La model card no describe la arquitectura interna del modelo ni el proceso de entrenamiento: no se indica número de tokens, composición del dataset, ni si hubo RLHF, DPO u otro ajuste por preferencias. El nombre sugiere una base Qwen3.5 de 2B de parámetros cuantizada en INT4 para el runtime OpenVINO, pero esto no se confirma con detalle técnico en la información proporcionada.
 
-Lo que si se documenta es el empaquetado: un paquete `llm` "lockless" para Chronos v0.7.0, con un puente continuo de manifold de roles de 256 dimensiones firmado (`256d`), enrutamiento `AUTO` entre backends `APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN` y `CPU_SIMD` con latencia declarada inferior a 2 ms, arbitraje Tier-2 sin texto (`VSP1`) y un mecanismo de relé denominado Path B. La etiqueta `continual-learning` aparece en los tags, pero no se detalla el metodo. Tampoco se especifica si se empleo decodificacion especulativa, atencion lineal u otra innovacion de inferencia.
+La innovación destacable que sí se documenta es el componente Chronos v0.8.0 que acompaña al paquete: un enrutador `AUTO` sin bloqueos con latencia inferior a 2 ms entre `APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN` y `CPU_SIMD`; un puente de manifold de roles continuo y firmado de 256 dimensiones; arbitraje Tier-2 sin texto (`VSP1`); y retransmisión Path B. También se declara aprendizaje continuo (*continual-learning*) como etiqueta del modelo. El paquete se distribuye como «lockless `llm` model package».
 
 ## Capacidades
 
-- Generacion de texto: no se detallan capacidades concretas en la model card.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (el campo de idiomas no esta informado).
-- Capacidades especiales: enrutamiento automatico entre multiples backends de ejecucion (Metal, CUDA, OpenVINO, Vulkan, CPU SIMD) con latencia declarada inferior a 2 ms; arbitraje Tier-2 sin texto (`VSP1`); relé Path B; empaquetado orientado a aprendizaje continuo segun las etiquetas.
+- Generación de texto como caso base de un LLM (capacidad inferida del tipo de modelo; no detallada en la model card).
+- Enrutamiento automático entre backends de cómputo (`APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN`, `CPU_SIMD`) con latencia declarada inferior a 2 ms.
+- Arbitraje Tier-2 sin texto mediante `VSP1`.
+- Puente de manifold de roles continuo y firmado de 256 dimensiones (`.v9rk` / `.v9pp`).
+- Aprendizaje continuo (etiqueta declarada; no se detallan mecanismos ni requisitos).
+- Despliegue local en dispositivo (*on-device*).
+- Razonamiento, código, matemáticas, visión, tool calling, agentes y capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en portatiles con GPU integrada o Apple Silicon: el paquete en OpenVINO INT4 y el enrutamiento `AUTO` hacia `APPLE_METAL` o `CPU_SIMD` permiten ejecutar el modelo sin depender de la nube, con un peso de repositorio de 1,8 GB.
-- Despliegue en dispositivos con recursos limitados: la cuantizacion INT4 reduce el consumo de memoria y hace viable la ejecucion en equipos con poca VRAM o sin GPU dedicada.
-- Enrutamiento multi-backend en entornos heterogeneos: el mecanismo `AUTO` con latencia declarada inferior a 2 ms permite seleccionar dinamicamente entre CUDA, Metal, Vulkan, OpenVINO y CPU SIMD segun el hardware disponible.
-- Experimentacion con aprendizaje continuo: la etiqueta `continual-learning` y el puente de manifold de roles de 256 dimensiones sugieren un flujo de investigacion para actualizar el modelo sin reentrenamiento completo, aunque el procedimiento no esta documentado.
-- Prototipado de agentes con arbitraje sin texto: el mecanismo Tier-2 `VSP1` y el relé Path B apuntan a pipelines donde la seleccion de rol o ruta se realiza sin generar texto intermedio, reduciendo latencia.
-- Evaluacion comparativa de backends: el mismo paquete permite medir rendimiento entre Metal, CUDA, OpenVINO, Vulkan y CPU SIMD en una misma carga de trabajo, util para caracterizar hardware.
+- Inferencia local en dispositivo con OpenVINO: el paquete INT4 de 1,8 GB permite ejecutar un LLM de 2B en Intel CPU/GPU o NPU mediante OpenVINO, adecuado para entornos sin conectividad o con requisitos de privacidad.
+- Enrutamiento multiacelerador: Chronos v0.8.0 selecciona entre Apple Metal, CUDA, Vulkan, OpenVINO o CPU SIMD con enrutamiento `AUTO` inferior a 2 ms, útil en equipos heterogéneos donde el backend óptimo depende del hardware disponible.
+- Prototipado de aprendizaje continuo: la etiqueta *continual-learning* y los puentes `.v9rk`/`.v9pp` apuntan a experimentos de adaptación de rol o estado del modelo sin reentrenamiento completo; requiere validar el mecanismo con la documentación de `chronos-learn==0.8.0`.
+- Arbitraje y coordinación de agentes sin texto: el arbitraje Tier-2 `VSP1` y la retransmisión Path B pueden emplearse en sistemas multiagente donde la selección de ruta se decide por señales no textuales.
+- Evaluación de licencias restrictivas: el modelo sirve como caso de estudio de licencias source-available con cláusulas de exclusión (prohibición de uso por Anthropic, Claude, Claude Code y ClaudeBot), relevante para equipos de cumplimiento legal.
+- Experimentación académica en despliegue cuantizado: útil para comparar INT4 sobre OpenVINO frente a otras cuantizaciones en hardware de consumo, siempre que se midan métricas propias al no haber benchmarks publicados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica cifra de rendimiento declarada es la latencia de enrutamiento `AUTO` inferior a 2 ms, que corresponde al mecanismo de seleccion de backend y no al rendimiento del modelo en tareas de generacion.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El único dato de rendimiento declarado es el del enrutador Chronos: latencia inferior a 2 ms para el enrutamiento `AUTO`. No hay cifras de throughput, perplejidad ni evaluaciones de tareas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 1,8 GB en INT4, lo que da una cota inferior aproximada del espacio de pesos en memoria, sin contar overhead de runtime ni cache KV.
-- GPU recomendadas: no disponible. El paquete declara soporte para `APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN` y `CPU_SIMD`, sin especificar modelos de GPU concretos (A100, H100, RTX 4090, etc.).
-- Compatibilidad con GPU de consumo: no confirmada; el formato OpenVINO INT4 y el soporte Vulkan/CPU SIMD sugieren viabilidad en hardware de consumo, pero no se aportan requisitos minimos.
-- Opciones de despliegue: stack Chronos (`chronos-learn==0.7.0`, `chronos-infer==0.7.0`) mediante `pip`; descarga con `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible para generacion; solo se declara latencia de enrutamiento `AUTO` inferior a 2 ms.
+- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 1,8 GB y el modelo es INT4 de 2B, por lo que el peso en memoria debería ser del orden de 1–2 GB más overhead de runtime, pero esto es una estimación no confirmada por el autor.
+- GPU recomendadas: no disponible. El paquete declara compatibilidad con `APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN` y `CPU_SIMD`.
+- GPU de consumo: previsiblemente ejecutable en GPU de consumo por el tamaño de 2B en INT4, pero no se confirma en la información disponible.
+- Opciones de despliegue: `chronos-learn==0.8.0` y `chronos-infer==0.8.0` mediante pip, con descarga vía `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible, salvo el enrutamiento `AUTO` inferior a 2 ms.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa rigurosa con alternativas de la misma categoria.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- Documentacion muy escasa: no se especifican arquitectura, parametros, contexto, idiomas ni datos de entrenamiento, lo que dificulta evaluar el modelo antes de adoptarlo.
-- Riesgo de alucinacion: no evaluado ni documentado.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto o idioma: no disponibles.
-- Licencia: Apache 2.0, permisiva para uso comercial, pero la model card remite a `NOTICE.md` y `LICENSE-weights.txt` para detalles de licencia upstream y atribucion; conviene revisarlos antes de un despliegue en produccion.
-- Dependencia del stack Chronos: el quickstart exige `chronos-learn==0.7.0` y `chronos-infer==0.7.0`, lo que introduce una dependencia de software especifica y versionada.
-- Madurez del proyecto: el repositorio registra 29 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy baja y poca validacion comunitaria.
-- Fechas de creacion y actualizacion (diciembre de 2026) posteriores a la fecha habitual de referencia; verificar la vigencia de los artefactos antes de usarlos.
-- Terminologia no estandar: conceptos como "role-manifold bridge", "VSP1" o "Path B" no tienen documentacion publica en la informacion disponible, por lo que su comportamiento en produccion no puede verificarse.
+- Ausencia de benchmarks, idiomas soportados, longitud de contexto y detalles de entrenamiento: impide evaluar calidad y adecuación sin pruebas propias.
+- Licencia `MITNC-1.1-NoClaude`: source-available, no OSI open source. Prohíbe el uso por Anthropic, Claude, Claude Code, ClaudeBot y por laboratorios de IA que practiquen restricción asimétrica de investigación o acceso VIP. Requiere revisión legal antes de uso comercial.
+- Atribución de pesos base: la model card remite a `NOTICE.md` y `LICENSE-weights.txt`; los términos originales del modelo base deben respetarse.
+- Riesgo de alucinación: inherente a los LLM; no se han publicado evaluaciones que lo cuantifiquen.
+- Dependencia de un ecosistema propietario: el paquete requiere `chronos-learn` y `chronos-infer` en versión 0.8.0, lo que introduce dependencia de un runtime específico.
+- Adopción muy baja: 51 descargas y 0 «likes» en el momento de la consulta, lo que reduce la evidencia comunitaria sobre estabilidad y calidad.
+- Etiquetas de modelo: la model card no documenta el uso de etiquetas think ni modos de razonamiento extendido.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AtomGradient/Qwen3.5-Chronos-2B-OpenVINO-INT4
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Licencia (LICENSE): https://huggingface.co/AtomGradient/Qwen3.5-Chronos-2B-OpenVINO-INT4/blob/main/LICENSE
+- Atribución (NOTICE.md): https://huggingface.co/AtomGradient/Qwen3.5-Chronos-2B-OpenVINO-INT4/blob/main/NOTICE.md
+- Términos de pesos (LICENSE-weights.txt): https://huggingface.co/AtomGradient/Qwen3.5-Chronos-2B-OpenVINO-INT4/blob/main/LICENSE-weights.txt

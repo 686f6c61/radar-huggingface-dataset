@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "viperdevAI/Viperfish-Twilight-4B-GGUF",
+  "slug": "viperdevai-viperfish-twilight-4b-gguf",
+  "author": "viperdevAI",
+  "url": "https://huggingface.co/viperdevAI/Viperfish-Twilight-4B-GGUF",
+  "created_at": "2026-12-28T05:31:48.000Z",
+  "updated_at": "2026-12-29T02:11:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "ollama",
+    "swift",
+    "swiftui",
+    "code",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:quantized:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4205751296,
+  "parameters_human": "4.21B",
+  "storage_bytes": 15615627443,
+  "storage_human": "15.6 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

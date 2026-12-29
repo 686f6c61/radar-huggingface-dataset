@@ -2,97 +2,96 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B es un modelo base de tipo agente nativo para despliegue en borde (smartphones, PCs y dispositivos ARM), desarrollado por ModelBest. Emplea una arquitectura MoE dispersa con 15B de parametros totales y 2,5B de parametros activos por token, lo que permite obtener capacidades de razonamiento y de agente con un coste de computo por token muy inferior al de un modelo denso de 15B. La version recogida en esta ficha es la adaptacion cross-chip realizada por la comunidad Zhongzhi FlagOS para la plataforma Hygon (acelerador BW1000 de 64 GB), publicada bajo el identificador `FlagRelease/MiniCPM5-15B-A2.5B-BF16-hygon-FlagOS`.
+MiniCPM5-15B-A2.5B es un modelo de lenguaje de arquitectura MoE dispersa (mixture of experts) desarrollado por ModelBest para despliegue en dispositivos edge como smartphones y ordenadores personales. Cuenta con 15.000 millones de parametros totales y 2.500 millones de parametros activos por token, lo que lo posiciona como una opcion de alta capacidad con coste de inferencia reducido. La variante documentada aqui, FlagRelease/MiniCPM5-15B-A2.5B-BF16-hygon-FlagOS, es una adaptacion del modelo original al stack FlagOS para aceleradores Hygon BW1000.
 
-La relevancia de esta publicacion es doble. Por un lado, MiniCPM5-15B-A2.5B se posiciona, segun los datos del autor, en el primer puesto entre modelos de menos de 20B parametros en el Artificial Analysis Intelligence Index (11 puntos). Por otro, la adaptacion Day 0 de FlagOS demuestra la portabilidad del modelo sobre 10 plataformas de aceleradores distintas (T-Head, NVIDIA, Huawei Ascend, Hygon, Kunlun, Metax, Moore Threads, Iluvatar, Mac M5 y CIX P1), con variantes BF16 para ocho de ellas y W4A8 para las dos plataformas CPU.
+La relevancia de esta publicacion radica en su caracter de adaptacion "Day 0" a 10 plataformas de chips distintas (T-Head, NVIDIA, Huawei Ascend, Hygon, Kunlun, Metax, Moore Threads, Iluvatar, Mac M5 y CIX P1) mediante la capa de software unificada FlagOS, lo que facilita la portabilidad entre hardware de centro de datos y hardware ARM de borde. El modelo declara capacidades de agente nativo, tool calling e integracion con frameworks como Codex y Claude Code, con una ventana de contexto de 131.072 tokens segun la configuracion de servidor publicada.
 
-El modelo esta liberado bajo licencia Apache 2.0, soporta chino e ingles, y esta pensado para integrarse en frameworks de agente como Codex o Claude Code, ejecutando tareas multi-paso de desarrollo de codigo y analisis documental mediante inferencia local y tool calling. El repositorio contiene 6 shards de safetensors con un total de 15.002.556.640 parametros y un tamano aproximado de 30 GB en BF16.
+Esta ficha se centra en el repositorio Hygon, que ofrece pesos en BF16 (aproximadamente 28 GiB de disco) y un contenedor vLLM preconfigurado con soporte para el acelerador Hygon BW1000 de 64 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE disperso (`minicpm5_moe`, custom_code) |
-| Parametros totales | 15.002.556.640 (15B) |
-| Parametros activos | 2,5B |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (esta variante); W4A8 en las variantes CPU de Mac M5 y CIX P1 |
-| Idiomas soportados | chino (zh), ingles (en) |
+| Arquitectura | Transformer MoE dispersa (custom_code, clase minicpm5_moe) |
+| Parametros totales | 15.000 millones |
+| Parametros activos | 2.500 millones |
+| Longitud de contexto | 131.072 tokens (segun la configuracion de vLLM del ejemplo) |
+| Tipos de cuantizacion | BF16 (variante publicada; el ecosistema FlagRelease tambien ofrece W4A8 para Mac M5 y CIX P1, aunque no en este repo) |
+| Idiomas soportados | Chino (zh), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (6 shards, indice `model.safetensors.index.json`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-MiniCPM5-15B-A2.5B es un transformer con mezcla de expertos (MoE) dispersa: 15B de parametros totales con solo 2,5B activos por token, lo que reduce el coste de inferencia y memoria de activaciones frente a un denso equivalente. El modelo se distribuye con codigo personalizado (`custom_code` en los tags de Hugging Face) y una plantilla de chat propia (`chat_template.jinja`), lo que exige cargar la implementacion remota del repositorio para su ejecucion.
+El modelo emplea una arquitectura de transformer con capas MoE dispersas: 15.000 millones de parametros en total, de los que solo 2.500 millones se activan por token durante la inferencia. Esta relacion de activacion (aproximadamente 1:6) reduce el coste computacional y de memoria respecto a un modelo denso equivalente, algo especialmente relevante en despliegue edge. La implementacion requiere `trust-remote-code` y define un tipo de modelo propio denominado `minicpm5_moe`.
 
-No se dispone de informacion detallada sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) en la informacion proporcionada. La model card si menciona el uso de una estrategia de test-time scaling denominada "generate-verify-refine", que el autor asocia a los resultados obtenidos en competiciones de matematicas (CMO 2026 e IMO 2026). La adaptacion publicada en este repositorio corresponde a la variante BF16 para Hygon, generada por la comunidad FlagOS sobre su pila unificada multi-chip, con vLLM 0.24.0 como motor de inferencia y `tensor_parallel_size=1`.
+No se han publicado en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre sistemas de decodificacion especulativa o atencion lineal. El material indica que el modelo se evaluo con una estrategia de escalado en tiempo de prueba "generate-verify-refine", que es un procedimiento de inferencia, no una caracteristica de entrenamiento.
 
 ## Capacidades
 
 - Generacion de texto y razonamiento general en chino e ingles.
-- Razonamiento matematico avanzado: segun el autor, 123/126 puntos en la final del CMO 2026 (medalla de oro oficial) y 32 puntos en autoevaluacion de IMO 2026, por encima del corte de oro de 29.
-- Capacidades de agente nativo: pensado como base model para agentes en dispositivo, con soporte de tool calling y tareas multi-paso.
-- Integracion con frameworks de agente de terceros como Codex y Claude Code.
-- Desarrollo de codigo y analisis documental mediante inferencia local.
-- Ejecucion en entornos de borde (smartphones, PCs, dispositivos ARM) y en centro de datos.
-- Test-time scaling mediante el esquema "generate-verify-refine" para tareas de razonamiento.
-- No se ha documentado soporte de vision, audio ni modo thinking explicito en la informacion disponible.
+- Capacidades matematicas avanzadas: segun ModelBest, con "generate-verify-refine" obtuvo 123 de 126 puntos en la final del CMO 2026 (reconocimiento de medalla de oro) y 32 puntos en autoevaluacion para IMO 2026.
+- Soporte de tool calling y function calling orientado a agentes.
+- Capacidad de ejecutar tareas multi-paso como desarrollo de codigo y analisis de documentos.
+- Integracion con frameworks de agentes como Codex y Claude Code.
+- Arquitectura MoE optimizada para inferencia local en dispositivos edge (smartphones, PC).
+- Capacidad multilingue limitada a chino e ingles; no se declaran otros idiomas.
+- No se declaran capacidades de vision, audio ni modalidad multiple en la informacion disponible.
 
 ## Casos de uso
 
-- Agente de codigo en local: el modelo puede conectarse a Codex o Claude Code y ejecutar ciclos de edicion, ejecucion de tests y correccion sobre el repositorio del desarrollador, sin enviar codigo a la nube, gracias a sus 2,5B de parametros activos.
-- Asistente de escritorio en PC: integrado en un runtime local (llama.cpp, vLLM u Ollama), puede gestionar tareas de analisis documental y resumen multi-turno manteniendo los datos en el dispositivo.
-- Agente en smartphone: al activar solo 2,5B de parametros por token, el coste energetico y de memoria es compatible con inferencia en movil, habilitando asistentes personales con acceso a herramientas del sistema.
-- Automatizacion de atencion al cliente: despliegue en servidor con vLLM sobre Hygon o NVIDIA para conversaciones multi-turno con tool calling hacia el CRM o el sistema de tickets.
-- Razonamiento matematico asistido: uso del esquema "generate-verify-refine" para resolver problemas de competicion o verificacion de derivaciones en entornos educativos.
-- Despliegue en infraestructura no NVIDIA: la adaptacion FlagOS permite ejecutar el modelo sobre Hygon BW1000, Huawei Ascend, Kunlun, Metax, Moore Threads o Iluvatar, util en entornos con requisitos de soberania tecnologica.
-- Procesamiento de documentos en ingles y chino: extraccion, resumen y respuesta sobre corpus bilingues en pipelines de back office.
+- Asistente de programacion local: el modelo puede integrarse con Codex o Claude Code para completar codigo, refactorizar y resolver errores en un entorno de desarrollo en PC, evitando enviar codigo a servicios en la nube gracias a la inferencia local con 2,5B parametros activos.
+- Analisis de documentos extensos: con 131.072 tokens de contexto puede procesar informes, contratos o repositorios completos en una sola pasada, adecuado para revision documental automatizada.
+- Agente de automatizacion en escritorio: mediante tool calling puede encadenar acciones como consultar APIs, ejecutar scripts y generar resumenes en tareas multi-paso.
+- Inferencia en centro de datos sobre Hygon: el contenedor vLLM publicado permite desplegar un endpoint compatible con la API de OpenAI sobre una unica BW1000 de 64 GB, util para entornos con requisitos de soberania o proveedor no NVIDIA.
+- Tutoria matematica: los resultados declarados en competiciones de olimpiadas lo hacen adecuado para resolver y explicar problemas de nivel avanzado en lengua china o inglesa.
+- Despliegue edge en hardware alternativo: al existir variantes FlagOS para Mac M5 y CIX P1 (W4A8), el modelo se presta a ejecucion en portatiles y placas ARM con memoria limitada.
+- Atencion al cliente bilingue zh/en: puede gestionar conversaciones multi-turno gracias a la ventana de contexto y usarse como backend en entornos donde no se puede usar un servicio extranjero.
 
 ## Benchmarks y rendimiento
 
-| Metrica | MiniCPM5-15B-A2.5B-Nvidia-Origin | MiniCPM5-15B-A2.5B-BF16-hygon-FlagOS |
+| Metrica | MiniCPM5-15B-A2.5B-Nvidia-Origin | MiniCPM5-15B-A2.5B-Hygon-FlagOS |
 |---|---:|---:|
-| Math_500 | 96,40 | 96,60 |
-| GPQA_Diamond | 86,9 | 86,36 |
+| Math_500 | 97,2 | 97,8 |
+| MMLU | 90,77 | 90,56 |
+| GPQA_Diamond | no disponible | 86,36 |
 
-La referencia NVIDIA corresponde a vLLM 0.32.0 nativo sobre H100, segun la tabla publicada por el autor. Las pruebas de la variante Hygon se ejecutaron con vLLM 0.24.0 sobre un acelerador Hygon BW1000 de 64 GB y evaluaron inferencia en texto chino mediante `lm_eval-gpqa_diamond_generative_cot` y `lm_eval-math_500`. El autor reporta ademas 11 puntos en el Artificial Analysis Intelligence Index, primer puesto entre modelos de menos de 20B parametros, y los resultados en CMO 2026 e IMO 2026 citados en la seccion de capacidades. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otras suites estandar.
+Segun la model card, el modelo obtuvo 11 puntos en el Artificial Analysis Intelligence Index (AA-Index), declarado primero entre modelos de menos de 20.000 millones de parametros. Con la estrategia "generate-verify-refine" alcanzo 123/126 en la final del CMO 2026 y 32 puntos en autoevaluacion para IMO 2026 (corte de oro declarado: 29). Todas estas cifras proceden de la documentacion del autor y no se han verificado de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 30 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda un acelerador con al menos 48-64 GB.
-- GPU/aceleradores recomendados: Hygon BW1000 de 64 GB (plataforma de referencia de esta variante), NVIDIA H100 para la variante origin, y en general cualquier acelerador soportado por FlagOS con memoria suficiente.
-- Cabe en GPU de consumo: no en BF16 con 24 GB o menos; seria necesario cuantizar (la model card solo documenta W4A8 para las variantes CPU de Mac M5 y CIX P1, no para esta).
-- Opciones de despliegue: vLLM 0.24.0 (imagen Docker oficial de FlagOS con `VLLM_PLUGINS=fl`), SGLang 0.5.15 incluido en la misma imagen; para otras plataformas, las variantes correspondientes publicadas en FlagRelease.
-- Latencia y throughput: no disponibles. La configuracion documentada usa `tensor_parallel_size=1` y 32 GiB de memoria compartida.
-- Nota operativa: la imagen se ejecuta con `--network none` y `--cap-drop ALL`, montando los pesos en modo lectura; requiere exponer los dispositivos `/dev/kfd`, `/dev/mkfd` y `/dev/dri/*` del host Hygon.
+- VRAM estimada: los pesos BF16 ocupan aproximadamente 28 GiB en disco; con margen para KV-cache y sobrecarga del runtime, el despliegue publicado usa una Hygon BW1000 de 64 GB con `--gpu-memory-utilization 0.9`.
+- En cuantizacion BF16 no cabe en GPU de consumo con 24 GB (RTX 4090, 3090); requeriria cuantizacion adicional no distribuida en este repositorio.
+- GPU recomendadas segun la documentacion: Hygon BW1000 (64 GB, configuracion base). La familia FlagRelease cubre ademas T-Head, NVIDIA, Huawei Ascend, Kunlun, Metax, Moore Threads, Iluvatar, Mac M5 y CIX P1.
+- Opciones de despliegue: vLLM con plugin FlagOS (`vllm-plugin-fl`, plugin Hygon) y FlagTree/FlagGems. No se documentan llama.cpp, Ollama ni TGI para esta variante.
+- Contenedor: `harbor.baai.ac.cn/flagrelease-public/vllm-plugin-fl:minicpm5-15b-a2.5b-hygon-20261125`, con dependencias DTK 2604, Python 3.10, FlagTree 0.7.0+hcu3.6, FlagGems 5.4.0 y plugin-FL adapt/hygon-vllm-0.32.0.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros (total / activo) | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B (esta ficha) | 15B | 2,5B | no disponible | Apache 2.0 | Hugging Face, ModelScope, 10 plataformas via FlagOS |
-| MiniCPM4 (generacion anterior de ModelBest) | no disponible en esta busqueda | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Qwen3-30B-A3B | 30B | 3B | no disponible | Apache 2.0 | Hugging Face |
-| Modelos densos de ~14B (familia Qwen2.5-14B) | 14B | 14B (denso) | no disponible | Apache 2.0 | Hugging Face |
+| MiniCPM5-15B-A2.5B (Hygon FlagOS) | 15B / 2,5B | 131.072 tokens | MMLU 90,56; Math_500 97,8; GPQA-D 86,36 | Apache 2.0 | HF, ModelScope, contenedor Docker Hygon |
+| MiniCPM5-15B-A2.5B (Nvidia Origin) | 15B / 2,5B | no disponible | MMLU 90,77; Math_500 97,2 | Apache 2.0 | FlagEval / ModelBest |
+| Alternativas MoE edge de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion con Qwen3-30B-A3B y con densos de ~14B es orientativa por categoria (MoE de borde frente a denso de tamano similar); no se dispone de resultados de benchmarks comunes en la informacion proporcionada para establecer una comparacion cuantitativa fiable. El dato diferencial de esta variante es la disponibilidad multi-chip via FlagOS, que no ofrecen las alternativas citadas.
+No se dispone en la informacion proporcionada de especificaciones verificadas de modelos competidores directos de la misma categoria (MoE edge de 10-20B parametros), por lo que la comparativa se limita a las dos variantes publicadas del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Solo se declaran chino e ingles como idiomas soportados; el rendimiento en castellano no esta documentado y probablemente sea inferior.
-- No se ha publicado la longitud de contexto, dato critico para dimensionar cache KV y para casos de uso con documentos largos.
-- Riesgo de alucinacion propio de un modelo de 2,5B activos: no debe usarse como fuente de verdad sin verificacion externa, especialmente en dominios factuales.
-- Los resultados en CMO 2026 e IMO 2026 se obtuvieron con test-time scaling ("generate-verify-refine") y no reflejan el rendimiento en un solo paso; conviene no extrapolarlos a inferencia directa.
-- El repositorio requiere `trust_remote_code=True` por el `custom_code` y la plantilla de chat propia; auditar el codigo antes de desplegar en produccion.
-- Licencia Apache 2.0 permite uso comercial, pero las condiciones de las imagenes Docker de FlagOS y de los frameworks de agente de terceros (Codex, Claude Code) se rigen por sus propias licencias.
-- La variante esta atada a la pila Hygon/FlagOS: la imagen documentada usa vLLM 0.24.0 y plugins propietarios (`VLLM_PLUGINS=fl`), lo que limita la portabilidad a otros motores sin usar la variante correspondiente.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; es una publicacion muy reciente (creada el 2026-11-26) sin validacion independiente de la comunidad.
-- No se documentan sesgos especificos ni evaluaciones de seguridad en la informacion disponible.
+- Cobertura linguistica limitada a chino e ingles; no se declaran resultados en castellano ni en otros idiomas.
+- Riesgo de alucinacion estandar en modelos de lenguaje; los benchmarks publicados no sustituyen evaluacion en el dominio de uso.
+- Los resultados del CMO e IMO procedural (con "generate-verify-refine") no representan necesariamente el rendimiento en una inferencia simple sin verificador externo.
+- Las cifras de benchmarks proceden de la documentacion del autor; no se han reproducido de forma independiente, y la comparacion Nvidia/Hygon muestra pequeñas diferencias (±0,1-0,2 puntos en MMLU y Math_500) que indican ruido de evaluacion.
+- Licencia Apache 2.0 permite uso comercial con atribucion y cumplimiento de los terminos, pero el modelo requiere `trust-remote-code` con codigo personalizado del autor, lo que introduce riesgo de ejecucion de codigo arbitrario en entornos no auditados.
+- El despliegue documentado tiene el alcance este repositorio se circunscribe a Hygon BW1000 y su contenedor especifico; el rendimiento en otras GPUs no esta cuantificado.
+- El alcance de los parametros (15B / 2,5B) procede de la model card y no ha sido verificado contra el tamaño real de los pesos.
+- Repositorio reciente (creado 2026-11-26, 31 descargas) y sin validacion de comunidad; usar con cautela en produccion sin pruebas propias.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FlagRelease/MiniCPM5-15B-A2.5B-BF16-hygon-FlagOS
-- ModelScope (portal FlagRelease, referenciado en la model card): no disponible como URL directa en la informacion proporcionada
-- Imagen Docker FlagOS: `harbor.baai.ac.cn/flagrelease-public/minicpm5-15b-a2.5b-hygon001-gems5.5.0-tree0.7.0-cxnone-plugin0.0.0-vllm0.24.0-sglang0.5.15-sglangflnone-cp310-pt210-dtk2604-x64-6.3.30-v1.4.1a:202611271712`
-- Paper, blog o repositorio de ModelBest: no disponible en la informacion proporcionada
-- Demo: no disponible en la informacion proporcionada
+- FlagEval (baseline NVIDIA): https://flageval.baai.ac.cn/#/eval/detail?id=3887
+- ModelScope (referenciado en la model card, ruta `FlagRelease/MiniCPM5-15B-A2.5B-BF16-hygon-FlagOS`)
+- AnythingLLM: https://anythingllm.com/
+- Contenedor Docker Hygon: `harbor.baai.ac.cn/flagrelease-public/vllm-plugin-fl:minicpm5-15b-a2.5b-hygon-20261125`

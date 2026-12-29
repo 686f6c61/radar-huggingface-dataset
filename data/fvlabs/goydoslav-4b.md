@@ -1,100 +1,83 @@
 # FVLabs/Goydoslav-4B
 
 ## Resumen
+Goydoslav-4B es un ajuste fino (fine-tune) de chat de texto construido sobre Qwen/Qwen3.5-4B, desarrollado por FVLabs. El modelo se publica en Hugging Face con licencia Apache 2.0 y pesos en formato safetensors, con 4.539.265.536 parametros totales segun los metadatos del Hub. Su pipeline declarado es text-generation y conserva las etiquetas de la familia base (qwen3_5), a las que anade las de reasoning y conversational.
 
-Goydoslav-4B es un ajuste fino conversacional de Qwen3.5-4B publicado por FVLabs. Se trata de un merge del adaptador QLoRA del paso 2.000 sobre el modelo base sin cuantizar, guardado en Safetensors BF16 e incluyendo el tokenizador y la plantilla de chat de Qwen. El modelo conserva la arquitectura multimodal del base (etiqueta `image-text-to-text`) y esta orientado a dialogo y razonamiento matematico.
+La model card es muy escueta: describe el modelo como un fine-tune conversacional de Qwen3.5-4B con una personalidad definida ("patriot" y autoidentificacion como Goydoslav-4B), orientado a ayudar a estudiantes rusos con sus estudios. Fue entrenado sobre el dataset nohurry/Opus-4.6-Reasoning-3000x-filtered, lo que sugiere un enfoque en conversaciones con razonamiento.
 
-El entrenamiento combino 1.700 pasos sobre dialogos del proyecto con 300 ejemplos unicos de matematicas procedentes del dataset Opus-4.6-Reasoning-3000x-filtered, con un limite de contexto de solo 1.024 tokens durante el ajuste. El resultado es un modelo pequeno (4.539 millones de parametros) que mejora de forma notable la tasa de finalizacion en tareas de razonamiento respecto al base, aunque sobre una evaluacion muy reducida.
-
-Su relevancia es limitada: se publica con cero descargas y cero likes, sin resultados de benchmarks estandar y con una evaluacion propia de tan solo 24 tareas. Resulta util como ejemplo de ajuste ligero sobre Qwen3.5-4B y para experimentacion, pero no como modelo de produccion sin validacion adicional.
+Es relevante para desarrolladores e investigadores que buscan variantes pequenas (en torno a 4.500 millones de parametros) con comportamiento conversacional y de razonamiento, desplegables en GPU de consumo. No obstante, la ausencia de benchmarks, de lista de idiomas y de detalles de entrenamiento limita la evaluacion previa a su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Qwen3.5 (clase `Qwen3_5ForConditionalGeneration`), segun el modelo base |
-| Parametros totales | 4.539.265.536 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion del modelo; el ajuste se realizo con 1.024 tokens |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16; el autor sugiere cargar con cuantizacion si falta memoria) |
+| Arquitectura | no disponible (familia qwen3_5, segun tags; se desconoce la arquitectura interna concreta) |
+| Parametros totales | 4.539.265.536 (4,54 mil millones, segun metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se indican cuantizaciones precalculadas) |
 | Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (BF16) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Libreria | transformers |
+| Tamano del repositorio | 9,1 GB |
+| Modelo base | Qwen/Qwen3.5-4B |
+| Pipeline | text-generation |
+| Dataset de entrenamiento | nohurry/Opus-4.6-Reasoning-3000x-filtered |
 
 ## Arquitectura y entrenamiento
+El modelo es un fine-tune del checkpoint Qwen/Qwen3.5-4B, por lo que hereda la arquitectura y las capacidades de la familia Qwen3.5. Los tags del repositorio incluyen qwen3_5, reasoning y conversational, y el pipeline declarado es text-generation. Los metadatos del Hub tambien incluyen el tag image-text-to-text, aunque la model card solo describe un ajuste de chat de texto; se desconoce si las capacidades de vision del modelo base se conservan tras el ajuste.
 
-El modelo hereda la arquitectura del base Qwen3.5-4B, un transformer multimodal de 4.539 millones de parametros que en la practica se carga mediante la clase `Qwen3_5ForConditionalGeneration` y admite entrada de imagen y texto. El ajuste fino se realizo con QLoRA durante 2.000 pasos de optimizador, con una mezcla de 1.700 pasos sobre dialogos del proyecto y 300 ejemplos unicos de matematicas del dataset nohurry/Opus-4.6-Reasoning-3000x-filtered. El adaptador resultante se fusiono en el modelo base sin cuantizar y se guardo en BF16.
-
-No se documentan el numero total de tokens de entrenamiento, la composicion completa del dataset de dialogos ni si hubo etapas de RLHF o DPO. La innovacion tecnica destacable es la propia receta de merge: adaptador QLoRA entrenado con contexto corto (1.024 tokens) e integrado en pesos BF16, conservando la plantilla de chat de Qwen y el modo de razonamiento mediante la etiqueta `enable_thinking`. El autor advierte que el adaptador a veces repite su razonamiento en la respuesta final y que en traduccion describe de forma imprecisa a sus creadores.
+No se documenta en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, el metodo de alineacion (RLHF, DPO u otro), ni innovaciones tecnicas especificas del ajuste. El unico dato de entrenamiento es el dataset empleado: nohurry/Opus-4.6-Reasoning-3000x-filtered, cuyo nombre indica que esta orientado a conversaciones de razonamiento filtradas. Tampoco se especifica la duracion del entrenamiento ni los hiperparametros.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno en formato chat de Qwen.
-- Razonamiento matematico y logico, con modo de pensamiento activable mediante `enable_thinking=True`.
-- Capacidad multimodal heredada del base (pipeline declarado `image-text-to-text`), aunque el ajuste se realizo solo con texto.
-- Autoidentificacion como Goydoslav (8/8 en la evaluacion del autor).
-- Finalizacion de respuestas dentro de un presupuesto fijo de tokens en tareas de razonamiento (4 de 16 tareas alcanzaron el limite, frente a 16 de 16 del base).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no documentado especificamente.
-- Capacidades multilingues: no disponibles; el autor menciona comportamiento impreciso en traduccion.
+- Generacion de texto y conversaciones multi-turno, segun la etiqueta conversational.
+- Razonamiento, segun la etiqueta reasoning y el dataset de entrenamiento empleado.
+- Capacidades de vision: el tag image-text-to-text esta presente en el Hub, pero la model card describe un fine-tune de chat de texto; la disponibilidad real de vision no esta confirmada.
+- Soporte multilingue: no disponible; la model card no lista idiomas y el ajuste parece enfocado a un publico rusoparlante, aunque esto no esta formalmente documentado.
+- Tool calling / function calling: no documentado en la informacion disponible.
+- Modo de pensamiento: no documentado; no se indica si el modelo emite etiquetas think.
+- Personalidad especifica: la model card indica que el modelo se identifica como Goydoslav-4B y tiene una orientacion "patriot", descrito como ayuda para estudiantes rusos.
 
 ## Casos de uso
-
-- Experimentacion con ajuste fino ligero: sirve como referencia de como un adaptador QLoRA de 2.000 pasos sobre Qwen3.5-4B altera el comportamiento conversacional y la tasa de finalizacion en razonamiento.
-- Asistente conversacional de prototipo: puede mantener dialogos multi-turno con la plantilla de chat de Qwen, adecuado para demos y pruebas internas dado su tamano reducido.
-- Resolucion de problemas matematicos acotados: el ajuste con 300 ejemplos de Opus mejora la finalizacion en tareas de matematicas y logica, util para validar pipelines de evaluacion con presupuesto fijo de tokens.
-- Generacion de texto en entornos con memoria limitada: al ser un modelo de 4.500 millones de parametros, cabe en GPU de consumo con cuantizacion, lo que permite desplegarlo en estaciones de trabajo para pruebas.
-- Base para nuevos ajustes: al estar en BF16 y con licencia Apache 2.0, puede servir como punto de partida para fine-tunes propios sobre el ecosistema Qwen3.5.
-- Evaluacion comparativa de tecnicas de merge: util para estudiar el efecto de fusionar adaptadores QLoRA en pesos BF16 frente a mantener el adaptador separado.
+- Asistencia conversacional en chat para estudiantes: el modelo puede mantener dialogos multi-turno con un estilo de personalidad definido, aunque la longitud de contexto real no esta documentada y deberia verificarse antes de desplegarlo.
+- Tutoria academica en ruso: dado el enfasis declarado del ajuste en estudiantes rusos, es un candidato razonable para prototipos de asistencia de estudio; el soporte real de ruso no esta confirmado por la documentacion y debe validarse con pruebas.
+- Experimentos de razonamiento conversacional: al estar entrenado sobre un dataset de razonamiento filtrado (Opus-4.6-Reasoning-3000x-filtered), puede utilizarse para investigar el efecto del fine-tune sobre el comportamiento de razonamiento de un modelo base de 4,5 mil millones de parametros.
+- Despliegue en GPU de consumo: con 4,54 mil millones de parametros y pesos safetensors, puede ejecutarse en tarjetas graficas de gama alta para desarrolladores que necesitan un modelo conversacional pequeno de forma local.
+- Evaluacion comparativa de personalidades: sirve como estudio de caso de ajuste de personalidad sobre un modelo base Qwen3.5, comparando su comportamiento frente al checkpoint original.
+- Prototipos de agentes: el tag reasoning y la naturaleza conversacional resultan utiles para probar flujos agenticos basicos, siempre que se valide el soporte de tool calling, que no esta documentado.
 
 ## Benchmarks y rendimiento
-
-Los unicos datos publicados son la evaluacion propia del autor, realizada sobre el adaptador del paso 2.000 antes del merge BF16, con generacion greedy y hasta 768 tokens nuevos en tareas de razonamiento:
-
-| Medida | Adaptador | Base Qwen |
-|---|---:|---:|
-| Se identifica como Goydoslav | 8/8 | 0/8 |
-| Respuesta correcta y completa en matematicas Opus reservadas | 10/12 | 0/12 |
-| Respuesta correcta y completa en matematicas y logica separadas | 2/4 | 0/4 |
-| Tareas que alcanzan el limite de tokens (sobre 16) | 4 | 16 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El propio autor advierte que estas cifras miden la finalizacion bajo un presupuesto fijo en una evaluacion de texto pequena.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada en BF16: aproximadamente 9 GB solo para los pesos, mas memoria para el contexto y el estado de inferencia; el autor recomienda hardware con memoria suficiente o cargar con cuantizacion.
-- En cuantizacion de 8 bits: en torno a 5 GB; en 4 bits: en torno a 3 GB (estimaciones a partir del numero de parametros, no publicadas por el autor).
-- GPU recomendadas: A100 o H100 para BF16 sin restricciones; RTX 4090 (24 GB) para BF16 con holgura; RTX 3090 o 4080 para cuantizacion de 8 bits.
-- Cabe en GPU de consumo: si, con cuantizacion en tarjetas de 8-12 GB o superior.
-- Opciones de despliegue: Transformers 5.5 o superior (requisito explicito del autor); vLLM, llama.cpp, Ollama y TGI no estan confirmados en la informacion disponible.
+- VRAM estimada para inferencia: no hay cuantizaciones publicadas ni datos oficiales. Como referencia calculada a partir del tamano de parametros (4,54 mil millones), en precision BF16 se necesitarian aproximadamente 9 a 10 GB de VRAM solo para los pesos, mas memoria para la cache KV; en cuantizacion de 8 bits, alrededor de 5 a 6 GB; en cuantizacion de 4 bits, alrededor de 3 a 4 GB. Estas cifras son estimaciones y no proceden de la documentacion del modelo.
+- GPU recomendadas: no especificadas. Por tamano, una RTX 4090 o superior puede alojar el modelo en BF16 con margen; GPU profesionales como A100 o H100 permiten mayor margen y concurrencia.
+- GPU de consumo: con las estimaciones anteriores, el modelo en BF16 podria caber en tarjetas con 12 GB o mas de VRAM, y en 4 bits en tarjetas con 6 a 8 GB, siempre que exista una conversion disponible.
+- Opciones de despliegue: la model card declara compatibilidad con transformers y el repositorio aparece marcado como endpoints_compatible. No se mencionan vLLM, llama.cpp, Ollama ni TGI; el formato safetensors es directamente compatible con transformers y con servidores basados en PyTorch.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Goydoslav-4B | 4.539 M | no disponible (ajuste a 1.024) | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen3.5-4B (base) | 4.539 M | no disponible | Apache 2.0 | Hugging Face, modelo de referencia |
-| Otros fine-tunes de Qwen3.5-4B | no disponible | no disponible | variable | no disponible |
-
-La unica comparacion documentada es frente al modelo base Qwen3.5-4B, sobre el que el ajuste mejora la autoidentificacion y la finalizacion en razonamiento. No se dispone de datos de rendimiento frente a alternativas de la misma categoria.
+| Goydoslav-4B | 4,54 mil millones | no disponible | Apache 2.0 | Fine-tune conversacional y de razonamiento sobre Qwen3.5-4B; sin benchmarks publicados |
+| Qwen/Qwen3.5-4B | 4 mil millones aprox. (no confirmado en la informacion) | no disponible | no disponible en la informacion | Modelo base del que deriva Goydoslav-4B; no se dispone de datos comparativos |
+| Otros fine-tunes de ~4B | no disponible | no disponible | no disponible | No se identifican alternativas concretas en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-
-- Evaluacion muy reducida (24 tareas en total) y realizada sobre el adaptador, no sobre los pesos BF16 fusionados.
-- Contexto de entrenamiento de solo 1.024 tokens, muy inferior al contexto nativo del base; el comportamiento mas alla de esa longitud no esta validado.
-- El adaptador repite ocasionalmente su razonamiento en la respuesta final.
-- Describe de forma imprecisa a sus creadores en tareas de traduccion, segun el autor.
-- Riesgo de alucinacion no cuantificado; sin benchmarks estandar que lo acoten.
-- Idiomas soportados no documentados.
-- Sesgos conocidos: no disponibles.
-- Licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen3.5-4B; conviene revisar su licencia antes de desplegar.
-- Sin descargas ni validacion de la comunidad; no recomendable en produccion sin evaluacion propia.
-- Requiere Transformers 5.5 o superior, lo que puede limitar la compatibilidad con stacks existentes.
+- Riesgo de alucinacion: como todo modelo de lenguaje de 4,5 mil millones de parametros, puede generar informacion incorrecta con apariencia de certeza; no hay evaluaciones de fiabilidad publicadas.
+- Sesgos y personalidad: la model card declara una orientacion "patriot" y una autoidentificacion como Goydoslav-4B. Esta personalidad intencional puede introducir sesgos en las respuestas y no es adecuada para aplicaciones que requieran neutralidad.
+- Idiomas: no se ha publicado la lista de idiomas soportados; el enfoque declarado en estudiantes rusos sugiere un sesgo hacia el ruso, pero su calidad y cobertura no estan verificadas.
+- Contexto: la longitud de contexto no esta documentada, lo que impide planificar aplicaciones que dependan de ventanas largas.
+- Vision: aunque el tag image-text-to-text aparece en el Hub, la model card no describe capacidades de vision; no asumir que estan disponibles sin pruebas.
+- Tool calling y agentes: no hay documentacion sobre soporte de llamadas a funciones, lo que limita su uso directo en pipelines agenticos.
+- Licencia: Apache 2.0 permite uso comercial, pero al derivar de Qwen3.5-4B conviene revisar las condiciones de licencia del modelo base.
+- Madurez: el modelo tiene 79 descargas y 0 me gusta en el momento de la consulta y una model card minima; se recomienda validacion exhaustiva antes de usarlo en produccion.
+- Datos de entrenamiento: no se detalla la composicion ni el filtrado del dataset nohurry/Opus-4.6-Reasoning-3000x-filtered, por lo que se desconocen posibles artefactos de entrenamiento.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/FVLabs/Goydoslav-4B
+- Hugging Face: https://huggingface.co/FVLabs/Goydoslav-4B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset de entrenamiento: https://huggingface.co/datasets/nohurry/Opus-4.6-Reasoning-3000x-filtered
-- Licencia: https://huggingface.co/FVLabs/Goydoslav-4B/blob/main/LICENSE
+- Dataset de entrenamiento: nohurry/Opus-4.6-Reasoning-3000x-filtered (referenciado en la model card; no se proporciona URL directa en la informacion disponible)
+- Papers, blogs, repositorios o demos adicionales: no disponibles en la informacion proporcionada.

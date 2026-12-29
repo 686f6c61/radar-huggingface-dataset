@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "motrky/gector-deberta-large-5k-onnx",
+  "slug": "motrky-gector-deberta-large-5k-onnx",
+  "author": "motrky",
+  "url": "https://huggingface.co/motrky/gector-deberta-large-5k-onnx",
+  "created_at": "2026-12-27T21:33:55.000Z",
+  "updated_at": "2026-12-28T15:34:02.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "grammatical-error-correction",
+    "gector",
+    "token-classification",
+    "en",
+    "base_model:gotutiyan/gector-deberta-large-5k",
+    "base_model:quantized:gotutiyan/gector-deberta-large-5k",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 11,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 822336098,
+  "storage_human": "822 MB",
+  "context_length": null,
+  "base_model": "gotutiyan/gector-deberta-large-5k",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

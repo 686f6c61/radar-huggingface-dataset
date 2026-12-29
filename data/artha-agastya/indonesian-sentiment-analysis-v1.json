@@ -50,15 +50,15 @@
   "benchmarks": [
     {
       "task": "Sentiment Analysis",
-      "dataset": null,
+      "dataset": "carant-ai/indonesian_sentiment_dataset",
       "metric": "Macro F1",
-      "value": 0.394
+      "value": 0.737
     },
     {
       "task": "Sentiment Analysis",
-      "dataset": null,
+      "dataset": "carant-ai/indonesian_sentiment_dataset",
       "metric": "Accuracy",
-      "value": 0.402
+      "value": 0.812
     }
   ],
   "sources": []

@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "borigzo/ai-support-manager-lora",
+  "slug": "borigzo-ai-support-manager-lora",
+  "author": "borigzo",
+  "url": "https://huggingface.co/borigzo/ai-support-manager-lora",
+  "created_at": "2026-12-29T03:51:41.000Z",
+  "updated_at": "2026-12-29T03:51:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qlora",
+    "customer-support",
+    "fintech",
+    "synthetic-data",
+    "text-generation",
+    "conversational",
+    "ru",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 143610538,
+  "storage_human": "144 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Verify your YouTube account",
+      "url": "https://support.google.com/youtube/answer/171664?hl=en-GB",
+      "snippet": "Verify your YouTube account To verify your channel, you'll be asked to enter a phone number. We'll send a verification code by text …"
+    },
+    {
+      "title": "Crear una cuenta en YouTube - Ordenador - Ayuda de YouTube",
+      "url": "https://support.google.com/youtube/answer/161805?hl=es&co=GENIE.Platform%3DDesktop",
+      "snippet": "Crear una cuenta en YouTube Para iniciar sesión en YouTube, antes debes crear una cuenta de Google. Con ella, puedes utilizar …"
+    }
+  ]
+}

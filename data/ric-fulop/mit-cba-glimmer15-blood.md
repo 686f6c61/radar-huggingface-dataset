@@ -2,112 +2,113 @@
 
 ## Resumen
 
-MIT-CBA-Glimmer15-Blood es un paquete de inferencia nativo para Apple Silicon que combina un motor escrito en Blood (lenguaje de programación de sistemas) con Metal, un conjunto de pesos GGUF cuantizados y un agente RLM multimodal para el modelo Muse Glimmer 1.5 30B. Lo publica el usuario ric-fulop en Hugging Face bajo licencia Apache 2.0, y parte del modelo base meta-models/Muse-Glimmer-1.5-30B y de la cuantización unsloth/Muse-Glimmer-1.5-30B-GGUF.
+MIT-CBA-Glimmer15-Blood es una distribución GGUF cuantizada y un motor de inferencia nativo para Apple Silicon construido sobre el modelo multimodal Muse-Glimmer-1.5-30B, publicado por el usuario ric-fulop en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un paquete autocontenido que combina los pesos cuantizados del modelo base con un binario nativo de 1,6 MB escrito en Blood y Metal, sin dependencias de Python, PyTorch ni ExecuTorch en tiempo de ejecución.
 
-El problema que resuelve es concreto: ejecutar un modelo multimodal de unos 27.850 millones de parámetros en Macs de 16 GB y 32 GB de memoria unificada, donde el stack oficial muse-inference (basado en Python, PyTorch y ExecuTorch) agota la memoria o se queda sin margen para el sistema operativo. El bundle sustituye ese runtime por un binario único de 1,4 MB sin dependencias de Python, con caché de visión SHA-256, KV paginado en INT4 global, batching continuo para 8 clientes y decodificación especulativa con DFlash-2.
+El proyecto resuelve un problema concreto de despliegue: ejecutar un modelo multimodal de unos 27.850 millones de parámetros con ventana de contexto de 256K en Macs de 16 GB de memoria unificada y en estaciones con Apple Silicon de gama alta. Según la model card, el motor declara mejoras medidas frente a la pila oficial muse-inference: arranque en frío de 0,34 s (frente a 21,1 s), memoria estable de 14,13 GiB (frente a 19,94 GB RSS), 50,6 tok/s de decodificación en streaming y 48,1 tok/s extremo a extremo, con paridad bit a bit en 128/128 tokens en modo codicioso.
 
-La relevancia actual está en la eficiencia: según el autor, el decode en streaming pasa de 30,9 a 50,6 tok/s (1,64x), el arranque en frío de 21,1 s a 0,34 s (62x) y el consumo estable de 19,94 GB a 14,13 GiB (-24%), con paridad bit-exacta 128/128 en decodificación especulativa voraz.
+Su relevancia actual radica en la combinación de decodificación especulativa (árboles DDTree de 16 nodos con verificación Zero-Entropy y AdaSpark), cuantización INT4 con rotación FWHT para la caché KV paginada, batching continuo para 8 clientes y un agente RLM nativo, todo empaquetado en un único binario para macOS arm64. La licencia es Apache 2.0 y el idioma declarado es inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (LLM + vision encoder ViT-G/14 de 50 capas) sobre el modelo base Muse Glimmer 1.5 30B; detalles internos de arquitectura del LLM no disponibles |
-| Parametros totales | 27.854.794.240 (metadatos del Hub para el modelo base) |
+| Arquitectura | Modelo base multimodal de tipo transformer para image-text-to-text (Muse-Glimmer 1.5); el empaquetado incluye un motor de inferencia nativo en Blood y Metal 4 con decodificación especulativa DFlash-2, árboles DDTree de 16 nodos y verificación Zero-Entropy |
+| Parametros totales | 27.854.794.240 (metadatos del Hub, ~27,85B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 64K-256K (KV paginado en losas de 4K; 114,5 MiB en reposo con tope de 256K) |
-| Tipos de cuantizacion | 15 formatos GGML soportados por el runtime: F32, F16, BF16, Q4_0, Q4_1, Q8_0, IQ4_NL, Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, IQ3_XXS, IQ3_S, IQ2_S; el bundle incluye UD-Q2_K_XL (12,44 GB), DFlash-2 INT4-Q4_K (1,88 GB) y mmproj INT4 (1,66 GB) |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | 256K (caché KV global INT4 paginada de forma perezosa) |
+| Tipos de cuantizacion | GGUF: UD-IQ2_XXS (edición para Mac de 16 GB) y UD-Q2_K_XL (referencia de rendimiento en la model card) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llm, dflash y mmproj) |
+| Formato de pesos | GGUF, con imatrix; binario nativo macOS arm64 (`bin/blood_cpp`) |
 
 ## Arquitectura y entrenamiento
 
-El componente de modelo sigue el diseño de Muse Glimmer 1.5 30B: un LLM multimodal con codificador visual ViT-G/14 de 50 capas y pipeline image-text-to-text. Los detalles de entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada. Lo que aporta este repositorio es el runtime de inferencia: un binario macOS arm64 de 1,4 MB compilado a partir de 12.938 lineas de Blood, Metal y FFI de Objective-C, con codigo fuente en src/.
+El modelo es una cuantización GGUF derivada de meta-models/Muse-Glimmer-1.5-30B (a su vez tomada de unsloth/Muse-Glimmer-1.5-30B-GGUF). La model card no describe el entrenamiento original del modelo base (número de tokens, composición del conjunto de datos, uso de RLHF o DPO), por lo que esos datos no están disponibles en la información proporcionada. Lo que sí documenta es la arquitectura del motor de inferencia: 50 capas en el codificador ViT-G/14 de visión, caché KV global INT4 con paginación perezosa, batching continuo para 8 clientes, caché de prefijos en disco con LRU de 8 posiciones y un agente RLM nativo.
 
-Las innovaciones tecnicas del motor incluyen decodificacion especulativa con DFlash-2 (modelo borrador INT4-Q4_K de 1,88 GB) con paridad 128/128 bit-exacta frente a la generacion voraz de referencia, KV cache global INT4 paginado de forma perezosa con mapeo unificado de memoria GGUF sin copia (newBufferWithBytesNoCopy), cache de vision por SHA-256 que evita re-codificar imagenes repetidas (0,000 ms), LRU en disco de prefijos de 8 ranuras (0 B de VRAM extra), batching continuo para 8 clientes SSE y un agente RLM nativo con busqueda en arbol paralela de 4-8 ramas.
+Las innovaciones técnicas destacadas se centran en la aceleración sin pérdida de precisión. El motor usa árboles de borrador DDTree de 16 nodos con anchura adaptativa por EMA, fusión de n-gramas del prompt e historial, y modos de verificación Zero-Entropy (`ze` y `mze`). La generación con gramáticas incluye borrador guiado por gramática JSON RFC 8259 y por las llamadas a función, con omisión de `lm_head`. Se añade `D-Cut` para especulación agrupada en multi-cliente, una rotación FWHT de 32 dimensiones solo en registros para la caché KV INT4, y kernels Metal optimizados (top-k paralelo en dos etapas, atención Flash-SplitK y GEMM con MMA en FP16 para el borrador DFlash-2). En Apple M5 y superiores se activan los Neural Accelerators de Metal 4 con detección automática por `MTLGPUFamilyApple10` y retorno a Metal 3.2 en M1–M4. La model card incluye además referencias a los artículos arXiv que respaldan cada técnica.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (pipeline conversational).
-- Comprension de imagen y texto (image-text-to-text) con vision encoder ViT-G/14 de 50 capas; codificacion de una imagen PNG 128x64 en 244-374 ms.
-- Razonamiento multimodal multi-turno con reutilizacion de cache de vision y de prefijos de contexto.
-- Tool calling / function calling: el autor verifica llamadas a herramienta (emision exacta de JSON para ipython) con 6,15 s de latencia, en paridad con el stack oficial.
-- Modo agente RLM nativo (comando blood_cpp rlm) con bucle ipython sobre KV en vivo (0 ms de re-prefill) y 4-8 ramas paralelas.
-- Decodificacion especulativa (DFlash-2) con paridad bit-exacta en modo voraz.
-- Servidor multiusuario: 8 flujos SSE concurrentes con batching continuo y KV paginado.
-- Contexto largo: 64K-256K segun perfil, con paginacion perezosa.
-- Etiquetas think: la model card no menciona modo de razonamiento explicito.
+- Generación de texto conversacional en inglés, con soporte de razonamiento por pasos y edición de código.
+- Comprensión de imágenes y texto multimodal (pipeline image-text-to-text) mediante codificador ViT-G/14 de 50 capas.
+- Tool calling y function calling con salida JSON validada por gramática; la model card reporta un 100 % de JSON válido y una aceptación de llamadas a herramientas un 10,1 % superior.
+- Decodificación especulativa sin pérdida: 128/128 tokens idénticos en modo codicioso frente a la línea base lineal-7.
+- Batching continuo de hasta 8 clientes simultáneos con caché KV paginada de 256K.
+- Agente RLM nativo y razonamiento multi-turno con caché de prefijos de disco (LRU de 8 posiciones).
+- Aceleración de visión con caché SHA-256 (`VisionCache`) que evita recálculos en turnos repetidos.
+- Modos de decodificación estocástica (`T=0.7`) y determinista, con latencia de primer token declarada de 1,07 s.
 
 ## Casos de uso
 
-- Ejecucion local de un modelo de 27,8B en Macs de 16 GB: el perfil de 11,88 GiB mas DFlash-2 (13,81 GiB) permite cargar el modelo donde muse-inference hace OOM, util para desarrolladores con memoria unificada limitada.
-- Servidor multiusuario en Mac mini o Mac Studio: con 8 clientes SSE y hasta 97 tok/s en pico r8, sirve como backend de pruebas internas o demos sin GPU dedicada.
-- Agente multimodal con herramientas: el bucle RLM con ipython y tool calling (6,15 s por llamada) sirve para automatizar analisis de imagenes e invocacion de codigo en un unico proceso.
-- Atencion al cliente o asistentes con imagenes repetidas: la VisionCache por SHA-256 hace que un turno con la misma imagen cueste 0,000 ms de ViT, adecuado para conversaciones donde el usuario reenvia capturas.
-- Pipelines de documentos de larga duracion: el contexto de hasta 256K con KV paginado (114,5 MiB en reposo) y LRU de prefijos en disco (TTFT de 9,65 s a 0,84 s en reutilizacion) permite procesar sesiones extensas con un solo Mac.
-- Despliegue embebido sin Python: el binario de 1,4 MB arranca en 0,34 s y no depende de PyTorch ni ExecuTorch, lo que simplifica empaquetado en entornos macOS controlados.
-- Evaluacion e investigacion con cuantizaciones multiples: al soportar 15 formatos GGML sin recompilar, permite comparar UD-Q2_K_XL frente a UD-Q4_K_XL o INT4-Q4_K en el mismo hardware.
+- Atención al cliente automatizada: el modelo puede mantener conversaciones multi-turno en inglés con hasta 256K tokens de contexto gracias a la caché KV paginada y al batching continuo de 8 clientes, lo que permite atender varias sesiones simultáneas en un mismo Mac sin reasignar memoria en cada arranque.
+- Asistentes de escritorio en macOS: el binario de 1,6 MB sin dependencias de Python se integra directamente en aplicaciones nativas arm64, con arranque en 0,34 s, adecuado para asistencia contextual sobre documentos e imágenes locales.
+- Análisis de documentos e imágenes: el codificador ViT-G/14 de 50 capas permite extraer información de capturas, diagramas o páginas escaneadas y razonar sobre ellas en el mismo turno, con caché de visión para consultas repetidas.
+- Generación y edición de código: con tool calling JSON estricto y decodificación especulativa bit-exacta, es viable integrarlo en el flujo local de un desarrollador para refactorización y edición de fragmentos con velocidad de 46,39 tok/s en modo codicioso.
+- Automatización de llamadas a funciones en pipelines internos: la gramática RFC 8259 con omisión de `lm_head` asegura salidas JSON válidas al 100 %, lo que reduce el número de reintentos en integraciones con APIs internas.
+- Evaluación de técnicas de decodificación especulativa: los benchmarks incluidos y los artículos arXiv referenciados lo convierten en una plataforma reproducible para investigar DDTree, Zero-Entropy, AdaSpark y FWHT en hardware Apple.
+- Despliegue en Macs de 16 GB: la edición UD-IQ2_XXS con `--prefill-chunk 128` mantiene el uso en 10,24 GiB, lo que permite ejecutar un modelo de ~27,85B en equipos de gama de entrada.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card, medidos en Apple M5 Max de 128 GB frente al stack oficial muse-inference (model.pte 8da4w):
+Datos medidos en Apple M5 Max con 128 GB de memoria unificada, según la model card, frente a la pila oficial muse-inference (model.pte 8da4w):
 
-| Metrica | Stock muse-inference | MIT-CBA-Glimmer15-Blood | Mejora |
-|---|---|---|---|
-| Arranque del servidor en frio | 21,1 s | 0,34 s (0,94 s con cache de FS fria) | 62x |
-| Memoria estable (servidor completo) | 19,94 GB RSS | 14,13 GiB (11,88 GiB perfil 16 GB) | -24% |
-| Memoria KV en reposo con tope 256K | Asignacion estatica inicial | 114,5 MiB (12,17 GB alloc GPU total) | >1,1 GB ahorrados |
-| Decode puro en streaming (1.024 tokens) | 30,9 tok/s | 50,6 tok/s (aciertos medios 6,77/8, 151 ciclos) | +63,8% |
-| Streaming extremo a extremo | 27,7-29,4 tok/s | 48,1 tok/s (TTFT 1,07 s) | +64-74% |
-| Paridad especulativa voraz 128 tokens | - | 46,39 vs 25,43 tok/s, 128/128 bit-exacta | 1,82x sin perdida |
-| Tool call (JSON de ipython) | 6,11 s | 6,15 s | ~1,0x |
-| Vision turno 1 (PNG 128x64) | 3,79 s | 244-374 ms ViT, 0 B VRAM persistente | n/a |
-| Vision turno 2 (imagen repetida) | Re-codifica ViT cada turno | 0,000 ms, 0 B pico GPU | n/a |
-| Reutilizacion de prefijo multi-turno | 99,3% en RAM | 97,5% de acierto en disco (recarga 15,3 ms; TTFT 9,65 s a 0,84 s) | 11,5x TTFT |
-| Batching continuo multi-cliente | Concurrencia 1 en 32 GB | 8 flujos SSE (39,0 tok/s SSE; 97,0 tok/s pico r8) | Nueva capacidad |
+| Metrica | muse-inference (línea base) | Glimmer15-Blood | Mejora |
+|---|---:|---:|---|
+| Huella del binario / runtime | Python + PyTorch + ExecuTorch + Helion | 1,6 MB (`blood_cpp`) | Sin dependencias |
+| Arranque en frío del servidor | 21,1 s | 0,34 s (0,94 s con caché FS fría) | 62x (22x con FS fría) |
+| Memoria estable (servidor completo) | 19,94 GB RSS | 14,13 GiB (10,24 GiB edición 16 GB) | -4,8 GB (-24 %) |
+| KV en reposo con tope de 256K | Asignación estática inicial | 114,5 MiB (12,17 GB GPU total) | >1,1 GB ahorrados |
+| Decodificación pura en streaming (1.024 tokens) | 30,9 tok/s | 50,6 tok/s (`mean_acc = 6,77/8`, 151 ciclos) | +63,8 % |
+| Streaming extremo a extremo (1.024 tokens) | 27,7–29,4 tok/s | 48,1 tok/s (TTFT 1,07 s) | +64–74 % |
+| Codicioso especulativo, 128 tokens | 25,43 tok/s (r1) | 46,39 tok/s (128/128 bit-exactos) | 1,82x sin pérdida |
+| Llamada a herramienta (emisión JSON ipython) | 6,11 s | 6,15 s (JSON exacto) | Paridad |
+| Prefill de 1K en M5+ (Metal 4) | 67,6 tok/s | 169,4 tok/s (18,67 s -> 7,45 s) | 2,50x |
+| GEMM de prefill M=512 | — | 10,92–12,86 TFLOP/s | 3,59x–3,71x |
+| Codificación de visión ViT-G/14 | 2813 ms | 2215 ms (0 B de VRAM persistente) | 1,27x |
 
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado en la información disponible resultados de benchmarks académicos estándar como MMLU, HumanEval o GSM8K para el modelo base ni para esta cuantización.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 11,88 GiB en estado estable para perfil de 16 GB, 13,81 GiB con DFlash-2 en un Mac mini de 16 GB; 14,13 GiB con servidor completo (DFlash-2, batching de 8 y KV con tope de 256K) en Macs de 32/64/128 GB.
-- GPU recomendadas: Apple Silicon. Las mediciones se hicieron en Apple M5 Max de 128 GB; el autor indica compatibilidad con Macs de 16 GB, 32 GB, 64 GB y 128 GB con memoria unificada.
-- GPUs NVIDIA no soportadas: el motor es macOS arm64 con Metal. No cabe en consumer GPU de NVIDIA segun la documentacion disponible.
-- Opciones de despliegue: binario nativo blood_cpp con servidor HTTP/SSE (hasta 8 clientes), modo agente RLM (blood_cpp rlm), perfiles como --mmproj, --dflash, --max-batch 8 y --max-tail 512. No usa vLLM, llama.cpp, Ollama ni TGI; requiere pesos GGUF propios o de terceros seleccionados con --model.
-- Latencia y throughput: decode 50,6 tok/s puro y 48,1 tok/s extremo a extremo; TTFT de 1,07 s; arranque 0,34 s; codificacion de imagen 244-374 ms; reutilizacion de prefijo 15,3 ms; pico de 97,0 tok/s con 8 clientes. Estas cifras se obtuvieron en un M5 Max y escalan segun el chip y la cuantizacion.
-- Cuantizacion flexible: al soportar 15 formatos GGML, los Macs de 32 GB o mas pueden cargar checkpoints de 4 bits como UD-Q4_K_XL o INT4-Q4_K via --model sin recompilar.
+- VRAM estimada en inferencia: 10,24 GiB en la edición de 16 GB (`UD-IQ2_XXS` con `--prefill-chunk 128`) y 14,13 GiB en el servidor completo; la caché KV INT4 de 256K ocupa 114,5 MiB en reposo.
+- GPU recomendadas: Apple Silicon M5 Max (128 GB) es la plataforma de referencia para los datos publicados; en M5 y superiores se habilitan los Neural Accelerators de Metal 4, con retorno automático a Metal 3.2 en M1–M4.
+- Compatibilidad con GPU de consumo: no aplica a GPU NVIDIA o AMD; el modelo se distribuye como binario nativo macOS arm64 y depende de memoria unificada de Apple. En Macs de 16 GB funciona con la edición dedicada, manteniéndose más de 400 MiB por debajo del límite de working set de Metal de macOS (10,67 GiB) sin swap.
+- Opciones de despliegue: binario `bin/blood_cpp` autocontenido con soporte de punto de conexión compatible con la API de OpenAI (`endpoints_compatible`), sin necesidad de vLLM, llama.cpp, Ollama ni TGI. Los pesos GGUF permiten otras vías de inferencia habituales, aunque la model card no las documenta.
+- Latencia y throughput: TTFT de 1,07 s, 50,6 tok/s en decodificación pura, 48,1 tok/s extremo a extremo, 169,4 tok/s en prefill de 1K y 2215 ms de codificación de visión en M5 Max.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de comparativas con otros modelos de la misma categoria en la informacion proporcionada. La unica comparacion documentada es frente al stack oficial muse-inference para el mismo modelo base:
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia |
+|---|---|---:|---|---|
+| MIT-CBA-Glimmer15-Blood | ~27,85B | 256K | 50,6 tok/s en decode, 48,1 tok/s e2e en M5 Max | Apache 2.0 |
+| meta-models/Muse-Glimmer-1.5-30B | ~30B (modelo base) | no disponible | no disponible en la información proporcionada | Apache 2.0 |
+| Pila oficial muse-inference (model.pte 8da4w) | mismo modelo base | no disponible | 30,9 tok/s en decode, 27,7–29,4 tok/s e2e; 19,94 GB RSS | Apache 2.0 |
+| unsloth/Muse-Glimmer-1.5-30B-GGUF | ~30B | no disponible | no disponible en la información proporcionada | Apache 2.0 |
 
-| Aspecto | muse-inference (oficial) | MIT-CBA-Glimmer15-Blood |
-|---|---|---|
-| Runtime | Python + PyTorch + ExecuTorch + Helion | Binario nativo de 1,4 MB (Blood + Metal), sin dependencias |
-| Pesos | model.pte 8da4w de 17,9 GB | GGUF UD-Q2_K_XL de 12,44 GB + DFlash-2 1,88 GB + mmproj 1,66 GB |
-| Memoria estable | 19,94 GB RSS | 14,13 GiB (11,88 GiB perfil 16 GB) |
-| Macs de 16 GB | No ejecuta (OOM) | Si, 11,88 GiB |
-| Contexto maximo | 128K estatico | 256K con KV paginado |
-| Concurrencia | 1 (bloqueada en 32 GB) | 8 clientes SSE |
-| Decode | 30,9 tok/s | 50,6 tok/s (48,1 extremo a extremo) |
-| Licencia | No disponible | Apache 2.0 |
+La comparativa directa disponible es con la pila oficial de referencia sobre el mismo modelo base; el resto de cuantizaciones GGUF del mismo modelo no publican cifras de rendimiento en la información consultada. No hay datos para situar esta distribución frente a modelos de otros fabricantes de tamaño o tarea equivalentes.
 
 ## Limitaciones y advertencias
 
-- Solo ingles: el modelo declara language: en, por lo que la calidad en castellano no esta verificada y no se recomienda su uso en produccion para otros idiomas.
-- Arquitectura y entrenamiento del LLM base no documentados en la ficha; los detalles de diseno interno (tipo de atencion, MoE o denso) deben consultarse en la model card de meta-models/Muse-Glimmer-1.5-30B.
-- Riesgo de alucinacion: no hay evaluaciones de calidad publicadas (MMLU, HumanEval, GSM8K) en la informacion disponible; las cifras del autor miden rendimiento, no exactitud.
-- Restriccion de plataforma: el binario es macOS arm64 con Metal; no funciona en Linux, Windows ni aceleradores NVIDIA como los admitidos por llama.cpp o vLLM.
-- La cuantizacion UD-Q2_K_XL de 2 bits reduce la fidelidad respecto al modelo original; el autor recomienda cuantizaciones de 4 bits en Macs de 32 GB o mas, y ninguna comparativa de calidad entre cuantizaciones esta publicada.
-- Licencia: el repositorio es Apache 2.0, pero el modelo base y las cuantizaciones provienen de meta-models y unsloth; conviene verificar los terminos de uso del modelo base antes de uso comercial.
-- Repositorio con 0 descargas y 0 likes; el proyecto es nuevo y el soporte y la comunidad son limitados.
-- La paridad especulativa 128/128 se midio solo en modo voraz; el comportamiento en muestreo aleatorio no esta verificada.
-- La memoria y el throughput dependen del chip: las cifras son de un M5 Max de 128 GB y no deben extrapolarse sin medir en el hardware objetivo.
+- Idioma: la model card declara exclusivamente inglés (`en`); no hay garantía de calidad en castellano ni en otras lenguas.
+- Alcance de plataforma: el motor nativo es un binario macOS arm64 que depende de Metal; en sistemas Linux con GPU NVIDIA no es utilizable tal cual.
+- Resultados de benchmarks: las métricas de velocidad y memoria provienen del autor de la cuantización y no incluyen evaluaciones académicas independientes (MMLU, HumanEval, GSM8K) en la información disponible.
+- Cuantización agresiva: la edición de 16 GB usa UD-IQ2_XXS, con pérdida de precisión potencialmente mayor que cuantizaciones de 4 u 8 bits; no se documenta cuantificación de calidad en tareas de razonamiento o código.
+- Riesgo de alucinación: no se documenta ninguna mitigación ni evaluación de fiabilidad fuera de las verificaciones de paridad de tokens y de validez JSON.
+- Sesgos: no hay información sobre el entrenamiento, filtrado o evaluación de sesgos del modelo base ni de la cuantización.
+- Licencia: Apache 2.0 permite uso comercial, pero la cuantización depende de los términos del modelo base (meta-models/Muse-Glimmer-1.5-30B), que no se detallan en la información disponible.
+- Madurez: la ficha se publicó el 25 de diciembre de 2026 y se actualizó el 28 de diciembre de 2026, con 3.391 descargas y 0 me gusta; es un paquete reciente sin historial de mantenimiento a largo plazo.
+- Advertencia de la model card: el paquete se describe como una edición comunitaria sobre el modelo base; las afirmaciones de rendimiento corresponden a pruebas internas (`verify_live.py`, `ALL_LIVE_CHECKS_PASSED`) ejecutadas por el autor.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ric-fulop/MIT-CBA-Glimmer15-Blood
+- Hugging Face: https://huggingface.co/ric-fulop/MIT-CBA-Glimmer15-Blood
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Cuantizacion GGUF del modelo base: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
-- Lenguaje Blood: https://blood-lang.org
+- Cuantización GGUF de referencia: https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-GGUF
+- Artículo arXiv:2607.19438 (BaseRT-M5 / Metal 4 Neural Accelerators): https://arxiv.org/abs/2607.19438
+- Artículo arXiv:2604.12989 (SAW-INT4 FWHT / KV INT4): https://arxiv.org/abs/2604.12989
+- Artículo arXiv:2612.38337 (Metal KDA kernel optimizations): https://arxiv.org/abs/2612.38337
+- Artículo arXiv:2610.05774 (D-Cut / especulación agrupada): https://arxiv.org/abs/2610.05774
+- Artículo arXiv:2607.14647 (DDTree / Zero-Entropy): https://arxiv.org/abs/2607.14647
+- Artículo arXiv:2611.28349 (AdaSpark / Grammar-as-a-Drafter): https://arxiv.org/abs/2611.28349
+- Artículo arXiv:2604.19157 (DFlash-2): https://arxiv.org/abs/2604.19157
+- Binario nativo: https://huggingface.co/ric-fulop/MIT-CBA-Glimmer15-Blood/blob/main/bin/blood_cpp

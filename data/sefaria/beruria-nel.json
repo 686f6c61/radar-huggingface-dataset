@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "Sefaria/BERURIA-NEL",
+  "slug": "sefaria-beruria-nel",
+  "author": "Sefaria",
+  "url": "https://huggingface.co/Sefaria/BERURIA-NEL",
+  "created_at": "2026-12-24T04:47:46.000Z",
+  "updated_at": "2026-12-29T02:55:26.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "entity-linking",
+    "jewish-texts",
+    "sefaria",
+    "text-classification",
+    "en",
+    "dataset:Sefaria/BERURIA-NEL-data",
+    "base_model:Sefaria/BERURIA",
+    "base_model:finetune:Sefaria/BERURIA",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 15494841708,
+  "storage_human": "15.5 GB",
+  "context_length": null,
+  "base_model": "Sefaria/BERURIA",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Sefaria: a Living Library of Jewish Texts Online",
+      "url": "https://www.sefaria.org/",
+      "snippet": "Sefaria is home to 3,000 years of Jewish texts. We are a nonprofit organization offering free access to texts, translations, and …Read more"
+    },
+    {
+      "title": "Tanakh | The Sefaria Library",
+      "url": "https://www.sefaria.org/texts/Tanakh",
+      "snippet": "Support Sefaria Sefaria is an open source, nonprofit project. Support us by making a tax-deductible donation. Make a Donation"
+    },
+    {
+      "title": "Sefaria",
+      "url": "https://kehot.sefaria.org/",
+      "snippet": "Sefaria ... Sefaria"
+    },
+    {
+      "title": "Jewish Texts in English - sefaria.org.il",
+      "url": "https://www.sefaria.org.il/translations/en?set-language-cookie",
+      "snippet": "The largest free library of Jewish texts available to read online in Hebrew and English including Torah, Tanakh, Talmud, Mishnah, …Read more"
+    },
+    {
+      "title": "Sheets on Sefaria",
+      "url": "https://voices.sefaria.org/getstarted/",
+      "snippet": "Mix and match sources from Sefaria’s library of Jewish texts, and add your comments, images and videos."
+    }
+  ]
+}

@@ -2,53 +2,51 @@
 
 ## Resumen
 
-EXAONE-Deep-2.4B-Multitask-RL es un ajuste fino (fine-tuning) de razonamiento y generacion de codigo sobre el modelo base LGAI-EXAONE/EXAONE-Deep-2.4B, publicado por el usuario OctoReasoner en Hugging Face. El modelo parte de la familia EXAONE Deep de LG AI Research, una arquitectura transformer de 2.405.327.360 parametros orientada a tareas de razonamiento profundo y generacion de codigo, y anade un entrenamiento de refuerzo multitarea (RL) con el algoritmo CISPO sobre el dataset OctoReasoner/FinalMix3.
+OctoReasoner/EXAONE-Deep-2.4B-Multitask-RL es un ajuste fino (fine-tune) del modelo LGAI-EXAONE/EXAONE-Deep-2.4B, publicado por el usuario OctoReasoner. Se trata de un modelo de lenguaje de 2.405.327.360 parametros orientado a generacion de texto, codigo y razonamiento, entrenado mediante aprendizaje por refuerzo (RL) con el algoritmo CISPO sobre el framework verl, usando el dataset OctoReasoner/FinalMix3.
 
-El modelo se distribuye en formato safetensors con codigo personalizado (`custom_code`), lo que implica que la carga requiere `trust_remote_code=True` en transformers. Su relevancia radica en que aplica tecnicas modernas de RL (CISPO, con infraestructura verl) a un modelo pequeno de 2.4B, un enfoque que busca mejorar el razonamiento multi-paso y la generacion de codigo en un tamano desplegable en hardware de consumo.
+El modelo parte de la arquitectura EXAONE de LG AI Research y hereda su licencia EXAONE, de acceso restringido (gated) en Hugging Face. Su relevancia reside en que aplica RL multietapa para mejorar capacidades de razonamiento y generacion de codigo sobre un modelo base compacto de ~2.4B parametros, lo que permite desplegarlo en GPU de consumo.
 
-La ficha se elabora con la informacion disponible en el Hub; el repositorio tiene 0 descargas y 0 likes, y el acceso esta restringido (gated), por lo que no se dispone de datos publicados de benchmarks ni de detalles del dataset de entrenamiento mas alla del identificador FinalMix3.
+La informacion disponible en Hugging Face es limitada: no se publican datos sobre longitud de contexto, idiomas soportados ni resultados de benchmarks, por lo que esos campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia EXAONE Deep, con codigo personalizado) |
-| Parametros totales | 2.405.327.360 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se indica GGUF) |
-| Idiomas soportados | No disponible |
-| Licencia | Other (licencia EXAONE, acceso gated) |
-| Formato de pesos | safetensors |
-| Modelo base | LGAI-EXAONE/EXAONE-Deep-2.4B |
-| Metodo de entrenamiento | RL multitarea (CISPO con verl) |
-| Dataset de entrenamiento | OctoReasoner/FinalMix3 |
-| Pipeline | text-generation |
-| Tamano del repositorio | 4.8 GB |
+| Arquitectura | Transformer (familia EXAONE, no se detalla variante concreta) |
+| Parametros totales | 2.405.327.360 (~2.4B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; cuantizacion GGUF/INT4 no publicada) |
+| Idiomas soportados | no disponible |
+| Licencia | EXAONE (acceso gated, requiere aceptar condiciones) |
+| Formato de pesos | safetensors (libreria transformers, requiere custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del transformer EXAONE Deep-2.4B de LG AI Research, un modelo de 2.405.327.360 parametros disenado por el equipo de LG para razonamiento profundo y generacion de codigo. Sobre este base, OctoReasoner realizo un ajuste fino de aprendizaje por refuerzo multitarea: las etiquetas del repositorio indican el uso de CISPO (variante de policy optimization) con la libreria verl, un framework de RL para modelos de lenguaje. El dataset de entrenamiento es OctoReasoner/FinalMix3, aunque no se detallan su tamano, composicion ni el numero de tokens.
+El modelo deriva de LGAI-EXAONE/EXAONE-Deep-2.4B, un modelo de la familia EXAONE de LG AI Research con aproximadamente 2.4B parametros. El ajuste fino se realizo con aprendizaje por refuerzo, segun las etiquetas del repositorio, empleando el algoritmo CISPO y el framework verl. El dataset de entrenamiento es OctoReasoner/FinalMix3, cuyo contenido y composicion no estan detallados en la informacion disponible.
 
-La ficha tecnica no proporciona informacion sobre datos de preentrenamiento del modelo base, mecanismos de atencion especificos, o si hubo fases de RLHF, DPO o SFT adicionales. Tampoco se describen innovaciones como decodificacion especulativa o atencion lineal. El repositorio requiere codigo personalizado (`custom_code`), condicion habitual en este tipo de ajustes que no estan integrados en la libreria estandar de transformers.
+El modelo se carga con la libreria transformers y requiere codigo personalizado (custom_code). No se especifican innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal ni detalles del proceso de RL (recompensas, numero de pasos, datos de preferencia). Tampoco se indica si hubo etapas de SFT o DPO previas al RL. El modelo base EXAONE-Deep incorpora, por su nombre, capacidades de razonamiento profundo, similares a un modo de pensamiento, pero la model card del fine-tune no detalla su funcionamiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso orientado a tareas complejas.
-- Generacion de codigo y razonamiento sobre codigo (tags `code`, `code-generation`, `code-reasoning`).
-- Entrenamiento multitarea con RL, lo que sugiere refuerzo de capacidades de resolucion de problemas.
-- Conversacion multi-turno (tag `conversational`).
-- No hay informacion sobre tool calling, function calling, capacidades de agentes, vision, audio ni idiomas soportados especificos.
-- No se confirma soporte de modo de razonamiento explicito (etiquetas think), aunque el modelo base EXAONE Deep esta orientado a razonamiento.
+- Generacion de texto conversacional en formato chat (tag conversational).
+- Generacion de codigo y razonamiento sobre codigo (tags code, code-generation, code-reasoning).
+- Razonamiento mejorado mediante aprendizaje por refuerzo (tag reinforcement-learning).
+- Capacidad de mantener conversaciones multi-turno segun el formato conversacional del modelo base.
+- Soporte de tool calling y function calling: no disponible en la informacion.
+- Soporte de agentes y razonamiento multi-paso: no disponible explicitamente, aunque el entrenamiento RL sugiere refuerzo de cadenas de razonamiento.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo de pensamiento con etiquetas think, vision, audio): el modelo base EXAONE-Deep sugiere razonamiento profundo, pero no se confirma en la ficha del fine-tune.
 
 ## Casos de uso
 
-- Generacion asistida de codigo en entornos de desarrollo: el modelo puede completar funciones y explicar razonamiento sobre fragmentos de codigo, aprovechando su especializacion en `code-generation` y `code-reasoning` sobre la base EXAONE Deep.
-- Correccion de errores y depuracion: dado un fragmento con un fallo, el modelo puede razonar paso a paso para identificar la causa, gracias al ajuste de RL multitarea orientado a razonamiento.
-- Tutoria tecnica y evaluacion de fragmentos de codigo: puede explicar conceptos de programacion y revisar codigo en conversaciones multi-turno.
-- Prototipado rapido de scripts y utilidades: con 2.4B de parametros puede ejecutarse en hardware modesto y generar scripts cortos en menos de un minuto.
-- Investigacion sobre RL en modelos pequenos: util como referencia para reproducir el pipeline CISPO + verl sobre EXAONE Deep-2.4B en experimentos academicos.
-- Fine-tuning adicional sobre Horizon: al estar en formato safetensors y con licencia abierta con condiciones, puede servir como punto de partida para ajustes posteriores en tareas especificas.
+- Asistente de programacion local: el modelo puede generar y revisar codigo en un entorno de desarrollo integrado o editor, ejecutandose en una GPU de consumo gracias a sus ~2.4B parametros.
+- Generacion de fragmentos de codigo en pipelines de CI/CD: util para sugerir parches o tests unitarios; su tamano permite inferencia rapida en entornos con recursos limitados.
+- Razonamiento asistido en tareas de matematicas y logica: el RL sobre el modelo base busca mejorar la precision en tareas de razonamiento paso a paso.
+- Prototipado rapido de chatbots: el formato conversacional permite integrarlo en aplicaciones de chat multi-turno con requisitos modestos de hardware.
+- Investigacion en RL para LLM: sirve como referencia reproducible del algoritmo CISPO sobre verl con un modelo de 2.4B, util para experimentos academicos.
+- Educacion y tutoria de programacion: puede explicar conceptos y resolver ejercicios de codigo en entornos locales sin depender de APIs externas.
+- Evaluacion comparativa de fine-tunes: como punto de partida para comparar el efecto del RL sobre el modelo base EXAONE-Deep-2.4B.
 
 ## Benchmarks y rendimiento
 
@@ -56,34 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4.8 GB en FP16/BF16 (2.405.327.360 parametros), alrededor de 2.5-3 GB en cuantizacion de 8 bits y en torno a 1.5-2 GB en 4 bits, estimaciones basadas en el tamano de parametros que no figuran en el repositorio.
-- GPU recomendadas: el modelo cabe en GPUs de consumo con 8 GB o mas de VRAM (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090). Para despliegue en produccion se podria usar A100 o H100, pero no son necesarias.
-- Opciones de despliegue: transformers con `trust_remote_code=True`; vLLM, llama.cpp u Ollama requeririan conversion a GGUF/formatos soportados, no documentados en el repositorio.
-- Latencia y throughput: no disponible.
+- VRAM estimada en FP16/BF16: aproximadamente 4.8 GB solo para pesos (coincide con el tamano del repo de 4.8 GB), mas overhead de activaciones y KV cache; en la practica se recomienda al menos 6-8 GB para contexto corto.
+- VRAM estimada con cuantizacion INT8: ~2.4 GB de pesos; INT4 (si se genera con herramientas como llama.cpp o bitsandbytes): ~1.2-1.5 GB, no publicado oficialmente.
+- GPU recomendadas: cualquier GPU con >=8 GB de VRAM en FP16, como RTX 3060 Ti, RTX 4070, RTX 4090; en datacenter, A100/H100 con amplio margen.
+- Cabe en GPU de consumo (RTX 30/40 series) siempre que se use BF16 con contexto moderado o cuantizacion.
+- Opciones de despliegue: transformers con custom_code (metodo soportado oficialmente); vLLM, llama.cpp, Ollama y TGI no estan confirmados en la informacion disponible, aunque la arquitectura EXAONE suele tener soporte en vLLM y llama.cpp.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| EXAONE-Deep-2.4B-Multitask-RL | 2.405.327.360 | No disponible | EXAONE (other) | Gated en Hugging Face |
-| LGAI-EXAONE/EXAONE-Deep-2.4B | 2.405.327.360 (mismo base) | No disponible | EXAONE | Publico en Hugging Face |
-| Alternativas de 2-3B orientadas a codigo | No disponible | No disponible | No disponible | No disponible |
+| OctoReasoner/EXAONE-Deep-2.4B-Multitask-RL | ~2.4B | no disponible | EXAONE (gated) | Hugging Face, gated |
+| LGAI-EXAONE/EXAONE-Deep-2.4B (base) | ~2.4B | no disponible | EXAONE (gated) | Hugging Face |
+| Otros fine-tunes RL de ~2-3B | no disponible | no disponible | variable | no disponible |
 
-La unica comparativa directa disponible es con su propio modelo base LGAI-EXAONE/EXAONE-Deep-2.4B, del cual hereda tamano y licencia; la diferencia es el ajuste de RL multitarea con CISPO sobre FinalMix3. No se dispone de datos de rendimiento para comparar con otros modelos de la misma categoria.
+No se dispone de datos de rendimiento comparativos publicados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El acceso al modelo esta restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargarlo.
-- La licencia EXAONE ("other") impone condiciones de uso comercial que deben revisarse antes de desplegar el modelo en produccion.
-- No hay datos publicados de benchmarks, por lo que el rendimiento real no puede verificarse frente a otros modelos.
-- Al ser un ajuste de RL sobre un modelo base, existe riesgo de degradacion de capacidades generales (olvido catastrofico) no evaluado.
-- Riesgo de alucinacion inherente a modelos de 2.4B; no hay evaluacion de fidelidad.
-- No se informa de sesgos conocidos, idiomas soportados ni longitud de contexto, lo que limita el diseno de aplicaciones que dependan de esos parametros.
-- El repositorio tiene 0 descargas y 0 likes, sin validacion comunitaria; el codigo personalizado (`custom_code`) requiere `trust_remote_code=True`, con el riesgo de seguridad que implica.
-- Repositorio de baja trayectoria y reciente creacion (2026-12-25), sin garantia de mantenimiento.
+- Sesgos conocidos: no disponible; los modelos ajustados con RL pueden heredar sesgos del modelo base y del dataset FinalMix3, cuya composicion no se detalla.
+- Riesgo de alucinacion: presente como en cualquier LLM de 2.4B; el entrenamiento RL no garantiza factualidad.
+- Limitaciones de contexto o idioma: no se especifican idiomas ni longitud de contexto; no asumir soporte multilingue amplio.
+- Restricciones de licencia: licencia EXAONE con acceso restringido (gated); es necesario aceptar condiciones en Hugging Face y revisar los terminos de uso comercial de la licencia EXAONE antes de desplegar en produccion.
+- El modelo requiere custom_code en transformers, lo que puede complicar la integracion en algunos frameworks.
+- Repositorio con muy pocas descargas (10) y creado recientemente (diciembre de 2026); no hay validacion comunitaria ni benchmarks publicados.
+- El modelo base es EXAONE-Deep, que puede generar etiquetas think en sus salidas; los parsers de produccion deben gestionarlas adecuadamente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OctoReasoner/EXAONE-Deep-2.4B-Multitask-RL
 - Modelo base: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-2.4B
-- Dataset alternativo citado: https://huggingface.co/datasets/OctoReasoner/FinalMix3
+- Dataset: https://huggingface.co/datasets/OctoReasoner/FinalMix3
+- Framework verl: https://github.com/volcengine/verl (referencia del framework citado en las etiquetas)
+- Paper CISPO: no disponible en la informacion proporcionada

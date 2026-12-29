@@ -68,19 +68,6 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [
-    {
-      "task": null,
-      "dataset": "SakThai cron eval 2026-07-31",
-      "metric": "Cosine similarity (self-check)",
-      "value": 0.92
-    },
-    {
-      "task": null,
-      "dataset": "SakThai cross-lingual smoke 2026-08-01",
-      "metric": "Cross-lingual EN↔FR cosine",
-      "value": 0.9142
-    }
-  ],
+  "benchmarks": [],
   "sources": []
 }

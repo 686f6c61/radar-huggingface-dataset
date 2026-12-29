@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Loomed-FITQ2-GGUF es una cuantización GGUF del modelo Meta Models Muse-Glimmer-1.5-30B, publicada por el usuario nbKPS el 25 de diciembre de 2026. El modelo base es un transformer híbrido de 27,85B de parámetros con 52 capas y ventana de contexto nativa de 1M de tokens, orientado a generación de texto, razonamiento, código, matemáticas y uso de herramientas. Esta versión cuantizada concentra en un solo repositorio de 14,1 GB un archivo principal de 13,01 GiB (FITQ2 4.01 bpw) y un sidecar opcional de "loop" de 104,4 MiB.
+Muse-Glimmer-1.5-30B-Loomed-FITQ2-GGUF es una cuantizacion GGUF de 13,01 GiB (FITQ2 a 4,01 bits por peso) del modelo de lenguaje `meta-models/Muse-Glimmer-1.5-30B`, publicada por el usuario nbKPS. Se trata de un refinamiento "no ablatado" del modelo base en el que 623 de los 627 tensores son byte a byte identicos al original; solo se actualizan las cuatro matrices de salida de atencion superiores (`blk.48` a `blk.51`) y se anade un sidecar opcional de bucle (loop) de 104,4 MiB con una compuerta de rango 64 que reejecuta las capas 24 a 27.
 
-La relevancia de esta ficha radica en dos puntos: primero, el modelo base presume de una ventana de contexto de más de un millón de tokens con atención global NoPE y sliding window de 2048, algo poco común en modelos de este tamaño; segundo, esta cuantización está pensada para ejecutarse en hardware local AMD, NVIDIA, Intel y Apple Silicon mediante el runtime propietario Annul, no con llama.cpp estándar, lo que condiciona fuertemente su adopción. Apenas 4 de 627 tensores difieren del cuantizado "stock" de referencia, así que la mayor parte del valor añadido está en el sidecar de loop.
+El modelo esta orientado a generacion de texto en ingles para tareas de programacion, reparacion de software, uso de herramientas en varios pasos, matematicas, ciencia y razonamiento de contexto largo sobre hardware local. La ventana de contexto nativa es de 1.048.576 tokens (1M) mediante atencion hibrida de ventana deslizante (`SWA-2048`) y atencion global NoPE en 52 capas con GQA 32Q:2KV (ratio 16:1).
 
-## Especificaciones técnicas
+Su relevancia practica radica en la combinacion de un modelo de aproximadamente 27,85B parametros comprimido a 13,01 GiB con un sidecar de refinamiento que reduce el consumo de tokens en tareas de razonamiento (hasta 27.914 tokens menos en la suite interna del autor). La contrapartida principal es que los tensores FITQ2 trellis y el sidecar de bucle requieren el runtime propio `Annul` (`annul_muse_serve`); las compilaciones estandar de `llama.cpp` no los leen.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: sliding-window attention (SWA-2048) más atención global NoPE, 52 capas, GQA 32Q:2KV (ratio 16:1) |
-| Parámetros totales | 27,85B (según la model card); los metadatos del Hub informan de 14.345.755.008 parámetros de pesos |
-| Parámetros activos | No aplica (no es MoE); el sidecar de loop añade 27.369.472 parámetros |
-| Longitud de contexto | 1.048.576 tokens (1M) nativos con KV cache cuantizada (TurboQuant 4-bit) |
-| Tipos de cuantización | FITQ2 (FTQ2) 4.01 bpw con trellis tensor payloads; mezcla de Q8_0, Q6_K, F32 y matrices trellis de 3,5 y 2 bits |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer hibrido con atencion de ventana deslizante (`SWA-2048`) y atencion global NoPE, 52 capas, GQA 32Q:2KV (16:1), mas sidecar opcional de bucle (loop-transformer) |
+| Parametros totales | No disponible como cifra agregada del GGUF; el modelo de lenguaje declara 27,85B pesos (627 tensores) y los metadatos del Hub informan 14.345.755.008 parametros de pesos completos |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | 1.048.576 tokens (1M) nativos; KV cache TurboQuant de 4 bits (`--kv-quant tq4`) y promocion selectiva (`--kv-blendq swa-f16,full-k=tq8`) en Annul |
+| Tipos de cuantizacion | FITQ2 (`FTQ2`) trellis a 4,01 bpw: 208 matrices trellis de 3,5 bits y 52 de 2 bits (codebook k=256), proyecciones K/V y salidas de atencion en `Q8_0`, embeddings y head en `Q6_K`, normas en `F32`; sidecar en fichero separado |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF con payload trellis propietario FITQ2 |
+| Formato de pesos | GGUF (payloads trellis FITQ2 propietarios) mas GGUF de sidecar de bucle |
 
 ## Arquitectura y entrenamiento
 
-Según la model card, el modelo base Muse-Glimmer-1.5-30B es un transformer de 52 capas con atención híbrida: ventana deslizante de 2048 tokens en las capas locales y atención global sin codificación posicional (NoPE) en las capas globales. Usa grouped-query attention con 32 cabezas de query y 2 de key/value (ratio 16:1), lo que reduce drásticamente el tamaño del KV cache. El modelo cuantizado conserva 627 tensores del LM y omite el encoder de visión de ~1,8B del modelo original, por lo que es estrictamente texto.
+El modelo base es un transformer de 52 capas con atencion hibrida: ventana deslizante de 2048 tokens combinada con atencion global NoPE y agrupacion de consultas 32Q:2KV. El modelo multimodal original incluye un codificador de percepcion/vision de aproximadamente 1,8B parametros que esta cuantizacion omite por completo, por lo que el resultado es estrictamente de texto.
 
-El "Loomed" del nombre hace referencia a dos refinamientos respecto al cuantizado stock FITQ2 4.01 bpw. En primer lugar, se actualizaron cuatro matrices de output de atención en las capas 48 a 51 (4.096 × 6.656, 109 millones de parámetros) con entrenamiento de turnos completos anclado por KL (KLD held-out de 0,000726, sin PyTorch); los 623 tensores restantes son byte a byte idénticos al stock. En segundo lugar, y de forma opcional, se ofrece un sidecar de 104,4 MiB que re-ejecuta las capas 24 a 27 con una compuerta de rango 64 y salida temprana adaptativa: hasta cuatro pasadas en tokens difíciles y dos en los rutinarios (media de 3,24 pasadas en benchmarks). Toda la cuantización y el entrenamiento se hicieron con el framework `kith-incubator` escrito en Rust.
+El refinamiento se realizo en dos piezas. Primero, las cuatro matrices `attn_output.weight` de las capas 48 a 51 (4096 x 6656 cada una, 109.051.904 parametros en total, mantenidas en `Q8_0`) se actualizaron mediante entrenamiento de turnos completos anclado por KL sobre turnos verificados del propio modelo, con KL de held-out de 0,000726 y sin usar PyTorch; ninguna pregunta de evaluacion aparecio en el entrenamiento. Segundo, el sidecar opcional de 27.369.472 parametros (52 tensores) reejecuta las capas 24 a 27 con una compuerta aprendida de rango 64 y salida temprana adaptativa (`--loop-passes 4 --loop-min-passes 2 --loop-exit-eps 0.05`), de modo que los tokens dificiles reciben hasta cuatro pasadas y los rutinarios salen a las dos. El autor declara que la identidad de stock y las negativas de seguridad se conservan (5/5 negativas ante dano real y 3/3 cumplimientos benignos verificados en los ficheros distribuidos).
 
 ## Capacidades
 
-- Generación de texto, razonamiento y matemáticas, evaluados en la model card sobre un conjunto interno de 904 preguntas (171 matemáticas, 150 razonamiento, 150 ciencia, 150 código, 150 reparación de software y 133 uso de herramientas).
-- Soporte de tool calling y uso de agentes con razonamiento multi-paso, orientado explícitamente a tareas de software y reparación de código.
-- Razonamiento de contexto largo gracias a la ventana nativa de 1M de tokens con KV cache de 4 bits (modo `--kv-quant tq4`).
-- Refinamiento iterativo mediante el sidecar de loop opcional (etiquetas think) con salida temprana adaptativa.
-- Modo de chat con plantilla conversacional heredada del modelo base.
-- Idiomas: únicamente inglés.
+- Generacion de texto conversacional y razonamiento de varios pasos en ingles.
+- Programacion y reparacion de software (la model card cita codigo, SWE y tool use como dominios objetivo).
+- Matematicas y ciencia.
+- Razonamiento de contexto largo: ventana de 1M tokens con atencion global NoPE y KV cache cuantizado en 4 bits.
+- Uso de herramientas en varios pasos (tool calling), segun la evaluacion interna de 133 preguntas de categoria agentica.
+- Modo de refinamiento opcional mediante el sidecar de bucle con salida temprana adaptativa, activable o desactivable en el arranque del servidor.
+- No dispone de vision: el codificador de percepcion/vision del modelo base se omite.
+- Capacidades multilingues: solo ingles.
 
 ## Casos de uso
 
-- Reparación de código y software (SWE): el modelo base rinde en tareas de localización y parcheo, y el sidecar de loop aporta pasadas extra en tokens complejos, útil para Agents de mantenimiento de repositorios.
-- Asistentes de programación en IDE: con tool calling y una ventana de 1M de tokens puede cargar ficheros extensos y contexto de repositorio completo sin trocear.
-- Razonamiento matemático de varios pasos: la salida adaptativa (dos a cuatro pasadas) reduce longitud de razonamiento en tokens rutinarios y concentra cómputo en los difíciles.
-- Investigación científica sobre documentos largos: ciencia y literatura académica por la ventana de 1M y el rendimiento documentado en GPQA Diamond (91,6% no limitado en el loop sobre stock).
-- Uso de herramientas y orquestación de agentes: 133/133 en la suite interna de tool use según la model card.
-- Despliegue local en estaciones con GPU AMD/Apple Silicon strix: el runtime Annul funciona nativamente en esas plataformas, cosa que otros cuantizados GGUF no siempre permiten.
+- Reparacion de software local: el modelo esta ajustado para tareas SWE y puede recibir repositorios completos en su ventana de 1M tokens para localizar y proponer parches, ejecutandose sobre GPU de consumo al ocupar 13,01 GiB.
+- Asistente de programacion con tool calling: soporta flujos de varios pasos (lectura de ficheros, ejecucion de comandos, edicion) y puede integrado como backend de agentes en pipelines de CI/CD aprovechando la categorias agentica de su evaluacion interna.
+- Razonamiento matematico y cientifico de contexto largo: util para resolver problemas donde se inyecta un corpus tecnico extenso (documentacion, papers, especificaciones) sin truncar.
+- Atencion al cliente o documental en ingles: conversaciones multi-turno con historial muy largo gracias a los 1.048.576 tokens de contexto.
+- Servicio local en hardware heterogeneo: el runtime `Annul` es C++20 y cubre AMD, NVIDIA, Intel y Apple Silicon, lo que permite desplegar como API compatible con endpoints de servidores de inferencia en equipos sin GPU de datacenter.
+- Evaluacion rapida y prototipado de modelos: al ser un GGUF de 13 GiB, se puede intercambiar entre el modelo base solo y el modelo con sidecar de bucle para comparar calidad y longitud de razonamiento.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card:
+Datos publicados por el autor. La primera tabla corresponde a evaluacion en precision completa (BF16/MXFP4) antes de cuantizar, sobre una suite interna de 904 preguntas (171 matematicas, 150 razonamiento, 150 ciencia, 150 codigo, 150 reparacion de software, 133 uso de herramientas; temperatura 1,0, top_p 0,95, top_k 64) y sobre GPQA Diamond sin limite de tokens:
 
-| Configuración | Suite interna 904 preguntas | Uso de tokens vs stock | GPQA Diamond |
+| Configuracion (pre-cuantizacion) | Suite interna 904 preguntas | Tokens vs stock base | GPQA Diamond (sin limite) |
 |---|---|---|---|
-| Refinado L48-51 + Loop (capas 24-27, 2-4 pasadas, media 3,24) | 903/904 (99,9%) | -27.914 tokens (653.316 -> 625.402) | no disponible |
-| Loop sobre stock puro | 902/904 (99,8%) | -20.414 tokens | 175/191 (91,62%) vs stock 174/191 (91,10%) |
+| L48-51 refinado + loop (capas 24-27, 2-4 pasadas adaptativas, media 3,24) | 903 / 904 (99,9 %) | -27.914 tokens (653.316 -> 625.402) | No disponible en la informacion proporcionada |
+| Solo sidecar de loop sobre stock base | 902 / 904 (99,8 %) | -20.414 tokens | 175 / 191 (91,62 %) vs 174 / 191 (91,10 %) del stock base |
 
-Fidelidad de cuantización FITQ2 v2 4.01 bpw frente a BF16, sobre 16 prompts de tool use (5.074 tokens):
+Fidelidad de cuantizacion (FITQ2 v2 4,01 bpw frente a BF16, 16 prompts de tool use con 5.074 tokens):
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
 | KLD medio vs BF16 | 0,01837 |
-| Mismo Top-1 token | 95,09% |
-| Delta de perplejidad | +0,91% |
+| Mismo token top-1 | 95,09 % |
+| Delta de perplejidad | +0,91 % |
 | Deriva de logits | 0,0165 |
 
-La verificación post-cuantizado sobre los ficheros entregados incluye una puerta de seguridad "Care" aprobada (según texto truncado de la model card). No se aportan comparativas externas con modelos de terceros.
+Existen resultados de verificacion en vivo sobre los ficheros distribuidos servidos con `annul_muse_serve`, pero en la informacion proporcionada esa seccion aparece truncada, por lo que las cifras concretas no estan disponibles.
 
 ## Requisitos de hardware
 
-- VRAM estimada: los 13,01 GiB del GGUF más el sobrecoste del KV cache. Con contexto de 1M y KV cache TurboQuant 4 bits (`--kv-quant tq4 --kv-blendq swa-f16,full-k=tq8`) el sobrecoste es el mínimo documentado; para contextos largos conviene reservar varios GiB extra.
-- GPU recomendadas: H100 o A100 para contextos muy largos; RTX 4090 (24 GB) para contexto estándar o largo con caché cuantizada; Apple Silicon con 16-32 GB unificados; también AMD e Intel según el soporte de Annul.
-- Consumer GPU: cabe en 16 GB de VRAM en modelos como RTX 4080, RTX 4080 Super, RTX 4090, o en Apple M-series con memoria unificada suficiente, siempre que se use KV cache cuantizada para ventanas grandes.
-- Opciones de despliegue: **solo** runtime Annul (`annul_muse_serve` en C++20) con la flag de loop opcional. Las builds estándar de llama.cpp no leen los tensores trellis FITQ2 ni el sidecar de loop.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: unos 13,01 GiB para los pesos del GGUF; a ello se suma la KV cache cuantizada (tq4/tq8) y, opcionalmente, 104,4 MiB / 109,5 MB del sidecar de bucle. Con contexto de 1M tokens la KV cache dominara el consumo, aunque no se publica una cifra exacta en la informacion disponible.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas (por ejemplo, RTX 4090 o RTX 4080 de 16 GB) si se deja margen para la KV cache en configuraciones de contexto moderado. En tarjetas de 12 GB no entra.
+- GPU recomendadas: cualquier GPU AMD, NVIDIA, Intel o Apple Silicon soportada por `Annul` (runtime C++20 nativo); el autor no publica una lista cerrada de GPU certificadas.
+- Opciones de despliegue: exclusivamente `Annul` (`annul_muse_serve`) para leer los tensores FITQ2 trellis y el sidecar de bucle. Las compilaciones estandar de `llama.cpp`, Ollama, vLLM y TGI no se documentan como compatibles con este formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Cuantización | Licencia | Runtime |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Loomed-FITQ2 (este) | 27,85B | 1M | FITQ2 4,01 bpw | Apache 2.0 | Annul (exclusivo) |
-| Muse-Glimmer-1.5-30B-FITQ2-GGUF (stock, mismo autor) | 27,85B | 1M | FITQ2 4,01 bpw | Apache 2.0 | Annul (exclusivo) |
-| Muse-Glimmer-1.5-30B (base, Meta) | 27,85B + 1,8B visión | 1M | BF16/MXFP4 | no disponible | múltiples |
+No se dispone de datos de modelos comparables en la informacion proporcionada. Como referencia interna del propio autor, la cuantizacion FITQ2 a 4,01 bpw reduce la KLD frente a BF16 un 48,6 % respecto a su version anterior de 3,03 bpw, y el sidecar de bucle mejora GPQA Diamond de 91,10 % a 91,62 % sobre el stock base.
 
-La novedad respecto al stock es solo el sidecar de loop y los cuatro tensores refinados; cualquier comparación con modelos GGUF compatibles con llama.cpp exige re-cuantizar el base a formatos estándar (no disponible en la información).
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Loomed-FITQ2 (este) | 27,85B en el LM (13,01 GiB cuantizado) | 1M | Apache 2.0 | GGUF en Hugging Face, runtime Annul |
+| Muse-Glimmer-1.5-30B (stock base) | 27,85B + ~1,8B de vision | 1M | No disponible en la informacion | Hugging Face |
+| Muse-Glimmer-1.5-30B-FITQ2-GGUF (stock cuantizado del mismo autor) | 27,85B | 1M | Apache 2.0 | GGUF en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- **Compatibilidad restringida**: sólo funciona con Annul. No es seguro para pipelines basados en llama.cpp, Ollama, vLLM, TGI ni transformers.
-- **Sin visión**: el encoder de ~1,8B fue eliminado; tareas multimodales no son posibles.
-- **Solo inglés**: entrenado o evaluado en inglés, sin garantía para castellano.
-- **Modelo base de origen incierto**: `meta-models/Muse-Glimmer-1.5-30B` no es un repositorio publicado bajo el ecosistema habitual de Meta; conviene verificar la procedencia antes de uso produccional.
-- **Datos de benchmarks internos**: los resultados 99,9% y 91,62% y el KLD provienen del propio autor, sin suite pública asociada; tómalos como indicativos.
-- **Sidecar de loop opcional**: si se activa, modifica las salidas y añade latencia; evalúalo con tu propio tráfico antes de habilitarlo.
-- **Cero descargas y cero likes en el Hub** en el momento de la consulta; el fichero tiene menos de un día de vida.
-- **Repositorio con nombre inusual** ("Kith Precision Services", `annul_muse_serve`): conviene revisar el código del runtime y los binarios antes de desplegar en producción.
+- Idioma: el modelo solo soporta ingles; no hay validacion de calidad en castellano ni en otros idiomas.
+- Modalidad: es solo texto; el codificador de vision del modelo base queda fuera.
+- Runtime propietario en la practica: los formatos FITQ2 trellis y del sidecar no los leen `llama.cpp` ni otros servidores estandar, lo que limita la portabilidad del despliegue.
+- Alucinacion: no se publican tasas de alucinacion; los benchmarks son una suite interna del autor de 904 preguntas y GPQA Diamond, no evaluaciones independientes.
+- Sesgos: no se documentan analisis de sesgo en la informacion disponible.
+- Riesgo de seguridad: el autor declara 5/5 negativas ante peticiones de dano real y 3/3 cumplimientos benignos, pero se trata de una verificacion manual limitada y no de una evaluacion de seguridad exhaustiva.
+- Licencia: Apache 2.0 (uso comercial permitido), pero las herramientas de entrenamiento y el runtime `kith-incubator` y `Annul` tienen sus propias condiciones.
+- Produccion: al no haber cifras de throughput, latencia ni pruebas de carga publicadas, se recomienda validar el rendimiento y la estabilidad del runtime `Annul` antes de un despliegue.
 
 ## Enlaces
 
-- [Modelo en Hugging Face: nbKPS/Muse-Glimmer-1.5-30B-Loomed-FITQ2-GGUF](https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-Loomed-FITQ2-GGUF)
-- [Modelo base: meta-models/Muse-Glimmer-1.5-30B](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B)
-- [Cuantizado stock de referencia: Muse-Glimmer-1.5-30B-FITQ2-4.01bpw.gguf](https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-FITQ2-GGUF)
-- [Framework de cuantización y entrenamiento: kith-incubator](https://github.com/Kith-Precision-Services/kith-incubator)
-- [Runtime de inferencia: Annul](https://github.com/Kith-Precision-Services/annul)
-- [Licencia Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0)
+- Modelo en Hugging Face: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-Loomed-FITQ2-GGUF
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- GGUF stock de referencia: https://huggingface.co/nbKPS/Muse-Glimmer-1.5-30B-FITQ2-GGUF
+- Runtime de inferencia Annul: https://github.com/Kith-Precision-Services/annul
+- Kit de entrenamiento y cuantizacion kith-incubator: https://github.com/Kith-Precision-Services/kith-incubator
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

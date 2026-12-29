@@ -2,96 +2,103 @@
 
 ## Resumen
 
-WeMM-Embedding-Omni-9B-MLX-6bit es una cuantizacion en 6 bits para MLX del modelo de embeddings tencent/WeMM-Embedding-Omni-9B, publicada por Xylolabs. Su proposito es ofrecer representaciones vectoriales de texto (pipeline feature-extraction) ejecutables en la pila MLX de Apple, con el mismo contrato de uso que el modelo original: codificacion de textos en vectores de dimension configurable entre 64 y 4096 gracias a Matryoshka Representation Learning (MRL).
+WeMM-Embedding-Omni-9B-MLX-6bit es una cuantizacion en 6 bits, en formato MLX, del modelo de embeddings tencent/WeMM-Embedding-Omni-9B, publicada por Xylolabs y pensada para ejecucion en Apple Silicon mediante la libreria MLX. La build emplea cuantizacion afina con `group_size=64` y conserva la capacidad de generar embeddings de texto con dimension reducible gracias a MRL (Matryoshka Representation Learning), con dimensiones seleccionables entre 64 y 4096. El repositorio ocupa 6,5 GB y el artefacto pesa 6.449.118.001 bytes.
 
-El modelo original pertenece a la familia Qwen3.5 (tag `qwen3_5`) y tiene 9B parametros nominales. Esta variante reduce el repositorio a 6,5 GB mediante cuantizacion afina de 6 bits con `group_size=64`, manteniendo una fidelidad muy alta frente a BF16: coseno de 0,99831 a 4096 dimensiones y 0,99930 a 64 dimensiones sobre 2.170 textos.
+El modelo base pertenece a la familia Qwen 3.5 y esta orientado a `feature-extraction`: su funcion es producir representaciones vectoriales para busqueda semantica, recuperacion de informacion y clustering, no generar texto. La relevancia de esta build radica en que permite ejecutar un modelo de embeddings de 9.000 millones de parametros en memoria unificada de equipos Apple sin salir del ecosistema MLX, con una perdida de similitud coseno respecto a BF16 inferior al 0,2 % segun las mediciones del autor.
 
-Su relevancia actual es practica: permite desplegar un encoder de 9B en hardware Apple con memoria unificada sin renunciar apenas a calidad de recuperacion (SciFact nDCG@10 de 0,8025 y Recall@10 de 0,9277). Es una build solo de texto; para entradas de imagen el autor remite a la variante GGUF.
+La model card advierte de que esta build es solo para entradas de texto; para entradas de imagen hay que usar la variante GGUF del mismo autor (Xylolabs/WeMM-Embedding-Omni-9B-GGUF). El conteo de parametros de la etiqueta no esta verificado y no debe usarse para inferir el tamano del archivo de pesos ni la VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen3.5 (tag `qwen3_5`), uso como encoder de embeddings con pooling del token `` (ID 248077) |
-| Parametros totales | 9B nominales (segun el nombre del modelo base; recuento no verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer (familia Qwen 3.5; base tencent/WeMM-Embedding-Omni-9B) |
+| Parametros totales | 9B (denominacion del modelo base; recuento sin verificar) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6 bits afina MLX (`group_size=64`); existe variante hermana en 8 bits y una build GGUF |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | MLX 6 bits, cuantizacion afina con group_size=64 |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors para MLX (libreria `mlx`, `mlx-lm`); tamano de repo 6,5 GB (6.449.118.001 bytes) |
+| Formato de pesos | safetensors en formato MLX (cuantizado) |
+| Libreria | mlx |
+| Pipeline | feature-extraction |
+| Dimensiones de embedding (MRL) | 64 a 4096 |
+| Tamano del repositorio | 6,5 GB (artefacto de 6.449.118.001 bytes) |
+| Modelo base | tencent/WeMM-Embedding-Omni-9B (commit b9a50bdfe95e) |
 
 ## Arquitectura y entrenamiento
 
-La build deriva de tencent/WeMM-Embedding-Omni-9B (commit `b9a50bdfe95e`) y conserva su arquitectura de transformer tipo Qwen3.5. El proceso de embedding es explicito en la model card: `wemm_mlx.encode` aplica pooling sobre el token final `` (ID 248077), recorta la representacion a la dimension solicitada (de 64 a 4096, gracias a MRL), convierte a BF16 y normaliza L2 en BF16. El prompt de entrada sigue el formato chat de Qwen (`<|im_start|>user ... <|im_end|>`).
+La build es una cuantizacion post-entrenamiento del modelo tencent/WeMM-Embedding-Omni-9B, que a su vez parte de la familia Qwen 3.5 y se convierte en un modelo de embeddings mediante pooling del token final `` (ID 248077). El proceso de `encode` de la libreria `wemm_mlx` recorta la representacion a la dimension solicitada (entre 64 y 4096), convierte a BF16 y normaliza L2 en BF16. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO.
 
-No se documentan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del corpus, uso de RLHF o DPO) ni innovaciones de atencion. La innovacion de esta publicacion concreta es la cuantizacion: pesos afines de 6 bits con grupo de 64, evaluados contra BF16 en MLX CUDA sobre NVIDIA H200 con 2.170 textos y 300 consultas de SciFact.
+La innovacion tecnica de esta release concreta es la cuantizacion MLX 6 bits con grupo de 64, aplicada por Xylolabs. Las mediciones del autor, realizadas con MLX CUDA en NVIDIA H200 y comparadas contra BF16 sobre 2.170 textos, muestran una similitud coseno de 0,99831 a 4096 dimensiones, 0,99886 a 256 y 0,99930 a 64, ademas de SciFact nDCG@10 de 0,8025 y Recall@10 de 0,9277 con 300 consultas.
 
 ## Capacidades
 
-- Generacion de embeddings de texto para recuperacion, similitud semantica y clustering.
-- Dimension de salida configurable entre 64 y 4096 (MRL), lo que permite trade-off entre coste de almacenamiento y calidad.
-- Normalizacion L2 integrada en BF16, apta para busqueda por producto escalar o coseno.
-- Formato de prompt chat de Qwen con tokens especiales `<|im_start|>` y `<|im_end|>`.
-- Ejecucion nativa en MLX (Apple Silicon) mediante `mlx` y `mlx-lm`.
-- No incluye, en esta build, procesamiento de imagen: el autor indica que para entradas de imagen se use la variante GGUF.
-- Tool calling, agentes, vision, audio y modo de razonamiento: no disponibles en la informacion proporcionada.
+- Generacion de embeddings de texto para busqueda semantica, recuperacion y similitud.
+- Pooling del token `` (ID 248077) como representacion final.
+- Dimension de embedding configurable de 64 a 4096 mediante MRL, con normalizacion L2 en BF16.
+- Recorte de dimension sin reentrenamiento (Matryoshka), util para indexacion a menor coste.
+- Ejecucion en MLX sobre Apple Silicon.
+- Tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; es un modelo de extraccion de caracteristicas, no generativo.
+- Capacidades multilingues: no disponibles (idiomas no declarados en la ficha).
+- Capacidades de vision o audio: no disponibles en esta build; la model card indica que esta variante es solo de texto y que para imagenes se debe usar la variante GGUF.
 
 ## Casos de uso
 
-- Busqueda semantica en aplicaciones locales de Apple Silicon: indexar documentos con vectores de 256 o 64 dimensiones y consultar con `wemm_mlx.encode`, reduciendo el almacenamiento del indice sin perder calidad apreciable (coseno de 0,99886 a 256 dimensiones).
-- RAG sobre corpus tecnicos: usar los embeddings como recuperador denso en un pipeline de generacion aumentada, con la ventaja de que el encoder cabe en memoria unificada de un Mac.
-- Deduplicacion y agrupamiento de documentos: calcular similitudes coseno por lotes y aplicar clustering; la dimension 64 permite procesar volumenes grandes con coste minimo.
-- Filtrado de articulos cientificos: el rendimiento medido en SciFact (nDCG@10 de 0,8025, Recall@10 de 0,9277) lo hace adecuado para recuperacion de evidencia en dominios cientificos.
-- Sistemas de recomendacion por contenido: generar embeddings de descripciones y calcular vecinos mas cercanos para sugerir items similares.
-- Clasificacion zero-shot por prototipos: construir un vector medio por clase y asignar etiquetas por similitud, sin entrenamiento adicional.
-- Enrutamiento semantico de consultas: decidir a que agente o herramienta enviar una peticion comparando el embedding de la consulta con descripciones precalculadas.
+- Busqueda semantica en corpus de empresa: indexar documentos con embeddings de hasta 4096 dimensiones y recuperar por similitud coseno, ejecutando la inferencia en Mac con MLX sin depender de GPU NVIDIA.
+- Recuperacion aumentada (RAG) en aplicaciones locales: usar dimensiones reducidas (256 o 64) para reducir tamano de indice y latencia, aprovechando que la caida de similitud frente a BF16 es inferior al 0,2 %.
+- Clustering y deduplicacion de textos: agrupar articulos, tickets o reseñas con embeddings L2-normalizados a 64 o 256 dimensiones.
+- Filtrado de candidatos en pipelines de recuperacion: generar embeddings de consulta y documentos para un primer paso de reordenacion (reranking) barato antes de un modelo generativo.
+- Evaluacion de calidad de datos: detectar duplicados o incoherencias en datasets de entrenamiento comparando similitud coseno entre muestras.
+- Prototipado en equipos de desarrollo con Mac: la API de `wemm_mlx` permite cargar el modelo con `snapshot_download` y ejecutar la codificacion en unas pocas lineas de Python, adecuado para pruebas de concepto de sistemas de recomendacion de contenido.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son la fidelidad frente a BF16 y la evaluacion en SciFact de esta build de 6 bits, medidas en MLX CUDA sobre NVIDIA H200:
+Datos publicados por el autor, medidos con MLX CUDA en NVIDIA H200 frente a BF16, sobre 2.170 textos y SciFact (300 consultas):
 
 | Build | Tamano (bytes) | Coseno 4096 | Coseno 256 | Coseno 64 | SciFact nDCG@10 | SciFact Recall@10 |
 |---|---:|---:|---:|---:|---:|---:|
 | Xylolabs MLX 6-bit | 6.449.118.001 | 0,99831 | 0,99886 | 0,99930 | 0,8025 | 0,9277 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni comparativas numericas contra otros encoders.
+No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de tareas generativas; no son aplicables a un modelo de embeddings.
 
 ## Requisitos de hardware
 
-- Tamano de pesos: 6,5 GB en disco (6.449.118.001 bytes), lo que da una cota inferior de memoria para inferencia; el autor no publica medidas de VRAM ni de memoria unificada pico.
-- Plataforma objetivo: MLX sobre Apple Silicon (memoria unificada); la evaluacion de precision se hizo en NVIDIA H200 con MLX CUDA.
-- GPU consumer: cabe en Mac con 16 GB o mas de memoria unificada; en NVIDIA, una GPU de 16 GB o superior es una referencia razonable para un modelo de 6,5 GB, aunque no se proporcionan cifras oficiales.
-- Opciones de despliegue: `mlx` y `mlx-lm` con `snapshot_download` y el modulo incluido `wemm_mlx`; el autor enlaza una guia en modelzoo.xylolabs.com y la libreria ml-explore/mlx-lm. Existe alternativa GGUF para entradas de imagen.
+- El repositorio ocupa 6,5 GB; la model card no publica requisitos de VRAM ni de memoria unificada. Por el tamano del artefacto, la carga exige al menos en torno a 6,5 GB de memoria disponible para los pesos, mas el overhead del runtime, valor a confirmar por el usuario.
+- Destinado a Apple Silicon mediante MLX; no se indican GPU NVIDIA o AMD compatibles.
+- Las mediciones de precision del autor se realizaron en NVIDIA H200 mediante MLX CUDA, pero la distribucion esta pensada para inferencia MLX.
+- Opciones de despliegue: MLX y mlx-lm, con la libreria `wemm_mlx` incluida en el repositorio. No se documentan formulas para vLLM, llama.cpp, Ollama o TGI en esta build; la card menciona la variante GGUF para imagenes.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/WeMM-Embedding-Omni-9B-MLX-6bit | 9B nominales | no disponible | safetensors MLX 6 bits | Apache-2.0 | Solo texto; 6,5 GB |
-| Xylolabs/WeMM-Embedding-Omni-9B-MLX-8bit | 9B nominales | no disponible | safetensors MLX 8 bits | Apache-2.0 | Variante hermana de mayor precision |
-| tencent/WeMM-Embedding-Omni-9B | 9B nominales | no disponible | safetensors | Apache-2.0 | Modelo base, pesos sin cuantizar |
-| Xylolabs/WeMM-Embedding-Omni-9B-GGUF | 9B nominales | no disponible | GGUF | Apache-2.0 | Necesaria para entradas de imagen |
+| Xylolabs/WeMM-Embedding-Omni-9B-MLX-6bit | 9B (base) | no disponible | MLX 6 bits (safetensors) | Apache-2.0 | Hugging Face, 152 descargas |
+| tencent/WeMM-Embedding-Omni-9B | 9B | no disponible | safetensors (BF16) | Apache-2.0 | Hugging Face (modelo base) |
+| Xylolabs/WeMM-Embedding-Omni-9B-MLX-8bit | 9B (base) | no disponible | MLX 8 bits | Apache-2.0 | Hugging Face |
+| Xylolabs/WeMM-Embedding-Omni-9B-GGUF | 9B (base) | no disponible | GGUF | Apache-2.0 | Hugging Face; soporta imagenes |
 
-No se dispone de datos de benchmarks comparativos frente a encoders de otros fabricantes en la informacion proporcionada.
+No se dispone de comparativas frente a otras familias de embeddings.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce una deriva pequena pero no nula frente a BF16 (coseno de 0,99831 a 4096 dimensiones); para aplicaciones sensibles a similitudes muy finas conviene evaluar la variante de 8 bits.
-- Esta build no soporta entradas de imagen pese al sufijo "Omni" del modelo base; para vision hay que usar la variante GGUF.
-- El recuento de parametros no esta verificado y no se han publicado datos de contexto maximo ni de idiomas, lo que impide confirmar el comportamiento multilingue.
-- El pooling y el formato de prompt son especificos (token ``, plantilla chat de Qwen): usar otra plantilla degrada la calidad de los vectores.
-- Riesgo de sesgos y alucinacion del modelo base no documentado en la informacion disponible; al ser un encoder, el riesgo de alucinacion se traslada al sistema de recuperacion que lo consume.
-- Licencia Apache-2.0 con `LICENSE` y `NOTICE` incluidos, compatible con uso comercial, pero deben conservarse los avisos.
-- El rodaje de inferencia es MLX: fuera de Apple Silicon o de MLX CUDA no hay soporte documentado.
+- Sesgos conocidos: no disponibles; dependen del modelo base tencent/WeMM-Embedding-Omni-9B y de su dataset de entrenamiento, no documentado en la informacion proporcionada.
+- Riesgo de alucinacion: el modelo produce representaciones, no texto generado; el riesgo relevante es el de falsos positivos en recuperacion por similitud coseno en dominios fuera de distribucion.
+- Limitaciones de contexto e idioma: no se han declarado la longitud de contexto ni los idiomas soportados.
+- Restriccion de uso: esta build es solo para texto; para entradas de imagen hay que usar la variante GGUF.
+- La cuantizacion 6 bits introduce una perdida de similitud coseno de aproximadamente 0,001-0,002 frente a BF16; en tareas sensibles conviene validar contra la version BF16.
+- Restricciones de licencia: Apache-2.0, sin restricciones comerciales identificadas.
+- Caveat para produccion: la receta de inferencia depende de la libreria `wemm_mlx` incluida en el snapshot (se anade al `sys.path`); no es una carga estandar de transformers o vLLM.
+- El recuento de parametros de la etiqueta no esta verificado; no debe usarse para dimensionar hardware.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/WeMM-Embedding-Omni-9B-MLX-6bit
+- Hugging Face: https://huggingface.co/Xylolabs/WeMM-Embedding-Omni-9B-MLX-6bit
 - Modelo base: https://huggingface.co/tencent/WeMM-Embedding-Omni-9B
-- Variante en 8 bits: https://huggingface.co/Xylolabs/WeMM-Embedding-Omni-9B-MLX-8bit
+- Variante MLX 8 bits: https://huggingface.co/Xylolabs/WeMM-Embedding-Omni-9B-MLX-8bit
 - Variante GGUF: https://huggingface.co/Xylolabs/WeMM-Embedding-Omni-9B-GGUF
-- Guia de ejecucion: https://modelzoo.xylolabs.com/m/wemm-embedding-omni-9b-mlx-6bit/
-- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
-- Benchmarks completos del autor: `BENCHMARKS.md` en el repositorio del modelo
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/wemm-embedding-omni-9b-mlx-6bit/
+- ml-explore/mlx-lm: https://github.com/ml-explore/mlx-lm
+- Benchmarks completos: https://huggingface.co/Xylolabs/WeMM-Embedding-Omni-9B-MLX-6bit/tree/main/BENCHMARKS.md

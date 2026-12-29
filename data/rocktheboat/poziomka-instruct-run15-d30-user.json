@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "RockTheBoat/poziomka-instruct-Run15-D30-user",
+  "slug": "rocktheboat-poziomka-instruct-run15-d30-user",
+  "author": "RockTheBoat",
+  "url": "https://huggingface.co/RockTheBoat/poziomka-instruct-Run15-D30-user",
+  "created_at": "2026-12-28T21:30:07.000Z",
+  "updated_at": "2026-12-28T21:32:08.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "safetensors",
+    "bailing_moe",
+    "moe",
+    "sft",
+    "experimental",
+    "custom_code",
+    "pl",
+    "dataset:cpral/polskie-sprawy-v8-jakosc50",
+    "base_model:cpral/poziomka_instruct_eksperyment_bieg15_5214",
+    "base_model:finetune:cpral/poziomka_instruct_eksperyment_bieg15_5214",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4119797632,
+  "parameters_human": "4.12B",
+  "storage_bytes": 8248196616,
+  "storage_human": "8.2 GB",
+  "context_length": null,
+  "base_model": "cpral/poziomka_instruct_eksperyment_bieg15_5214",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Sign in - Google Accounts",
+      "url": "https://accounts.google.com/signin/v2/usernamerecovery",
+      "snippet": ""
+    }
+  ]
+}

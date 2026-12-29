@@ -1,136 +1,105 @@
 # hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit
 
 ## Resumen
+NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit es una cuantizacion en 2 bits en formato MLX del modelo NemoChonk Nano Uncensored, una derivacion "abliterated" (sin censura) del checkpoint Mistral 5 Nano Preview de mistralai. El autor del repositorio, hletrd, publica los pesos adaptados a Apple Silicon para uso con la libreria MLX, manteniendo las capas de vision en BF16 y los pesos de lenguaje en 2 bits con combinaciones de 4 y 8 bits.
 
-NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit es una cuantización en 2 bits para MLX del modelo Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored, a su vez una variante "abliterated" (sin mecanismos de rechazo) de Mistral 5 Nano Preview, el modelo de mezcla de expertos (MoE) que Mistral AI desarrolló junto a NVIDIA dentro de la Nemotron Coalition. Cuenta con 95.200 millones de parámetros totales y 6.700 millones activos, y acepta texto e imagen como entrada para producir texto.
+El modelo original es un mixto de expertos (MoE) desarrollado por Mistral AI en colaboracion con NVIDIA (Nemotron Coalition), con 95,2.000 millones de parametros totales y 6,7.000 millones activos, ventana de contexto de 1 millon de tokens y capacidades multimodales de entrada de imagen y texto. La version Uncensored elimina los rechazos de contenido mediante tecnicas de abliteration, lo que permite respuestas sin filtros a costa de una pequeña caida de rendimiento en benchmarks.
 
-Esta versión concreta la publica el usuario hletrd y su objetivo es reducir el peso del modelo para que quepa en memoria unificada de Apple Silicon de 36 GB manteniendo los pesos de visión en BF16. El repositorio incluye safetensors estándar de MLX, el tokenizador tekken.json y un cargador Metal independiente, porque el soporte oficial de `mistral_large5` en `mlx-lm` todavía no está disponible.
+La relevancia de esta ficha radica en que combina una arquitectura de frontera con una cuantizacion agresiva de 2 bits (32,5 GB en disco) para ejecucion local en Apple Silicon, algo poco comun en modelos de este tamano. Incluye un script propio (`mlx_mistral_large5.py`) y el tokenizador Tekken para arrancar el modelo desde Python.
 
-La relevancia radica en que combina una ventana de contexto de 1 millón de tokens y capacidades multimodales con un despliegue local en 2 bits (2,59 bits por peso) sobre hardware de consumo Apple, algo poco habitual en un MoE de casi 100.000 millones de parámetros. El coste es una pérdida de calidad medible: divergencia KL media de 0,26538 y un 80,22 % de acuerdo top-1 frente a la referencia sin cuantizar.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer, base Mistral 5 Nano Preview (mistral_large5); cuantización MLX de 2 bits con grupos de 4/8 bits |
-| Parámetros totales | 95,2 B (no verificado en esta variante por el autor del recuento) |
-| Parámetros activos | 6,7 B |
+| Arquitectura | Mixture of Experts (MoE) basada en Mistral Large 5; arquitectura exacta de capas no disponible |
+| Parametros totales | 95,2.000 millones (modelo base); recuento de este checkpoint sin verificar |
+| Parametros activos | 6,7.000 millones |
 | Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantización | 2 bits con capas mixtas de 4 y 8 bits (2,59 bits por peso); pesos de visión en BF16 |
-| Idiomas soportados | Alrededor de 50 idiomas según la documentación del modelo base; no disponible en detalle para esta variante |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (etiquetada como "other") |
-| Formato de pesos | safetensors (formato MLX), tokenizador tekken.json |
-| Pipeline | image-text-to-text |
-| Tamaño del repositorio | 32,5 GB |
-| Librería | mlx |
-| Esfuerzo de razonamiento | Bajo / Alto / Máximo (por defecto: Alto) |
-| Tokenizador | n4-v6, vocabulario de ~262 000 tokens |
-| Modalidades | Entrada de texto e imagen, salida de texto |
+| Tipos de cuantizacion | 2 bits + 4/8 bits (MLX); vision en BF16 |
+| Idiomas soportados | Aproximadamente 50 segun el modelo base; lista concreta no disponible |
+| Licencia | Mistral 5 Ecosystem Open-Weight License |
+| Formato de pesos | MLX safetensors (repo de 32,5 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un Mixture of Experts que combina 95,2.000 millones de parametros totales con 6,7.000 millones activos por token, lo que permite ejecutar inferencia con un coste computacional equivalente al de un modelo denso mucho menor. Fue preentrenado conjuntamente con NVIDIA dentro de la Nemotron Coalition, el primer lanzamiento conjunto con el fabricante de GPUs. El tokenizador es el n4-v6, con un vocabulario de aproximadamente 262.000 tokens.
 
-El modelo base es un transformer con arquitectura de mezcla de expertos que activa 6,7 B de parámetros por token sobre un total de 95,2 B, lo que reduce el coste de inferencia respecto a un modelo denso equivalente. Es el primer modelo preentrenado conjuntamente por Mistral AI y NVIDIA a través de la Nemotron Coalition, entrenado en precisión MXFP4. La ventana de contexto alcanza 1 millón de tokens y el tokenizador n4-v6 cubre un vocabulario de unos 262 000 tokens. La documentación menciona un esfuerzo de razonamiento configurable (bajo, alto, máximo), lo que implica fases de entrenamiento con razonamiento extendido, aunque no se especifican los datos de entrenamiento, el número de tokens ni la composición del dataset.
-
-Sobre el modelo base se aplicó un proceso de "abliteration" de rechazo en dos pasadas, que elimina los mecanismos que provocan negativas del modelo. Posteriormente se cuantizó a 2 bits para MLX con grupos de 4 y 8 bits, manteniendo los pesos de visión en BF16. Como `mlx-lm` aún no soporta la arquitectura `mistral_large5`, el repositorio incluye un cargador Metal independiente (`mlx_mistral_large5.py`) y soporte para el campo `reasoning_effort` en la API de chat de Mistral.
+Sobre el entrenamiento concreto (numero de tokens, composicion del dataset, uso de RLHF o DPO) no se ha publicado informacion detallada en los datos disponibles. El checkpoint publicado es una derivacion "abliterated" del modelo Mistral 5 Nano Preview, que elimina direcciones de activacion asociadas al rechazo de contenido; no se especifica el metodo exacto de abliteration. La cuantizacion MLX-2bit usa pesos de 2 bits con grupos de 4 y 8 bits, y mantiene las capas de vision en BF16. Se incluye un script de carga `mlx_mistral_large5.py` y el tokenizador `tekken.json`.
 
 ## Capacidades
-
-- Generación de texto con razonamiento configurable en tres niveles (bajo, alto, máximo).
-- Comprensión de imágenes y texto (image-text-to-text), con pesos de visión en BF16.
-- Capacidades multilingües en torno a 50 idiomas.
-- Ventana de contexto de 1 millón de tokens para documentos largos y sesiones agénticas extendidas.
-- Razonamiento matemático y de código, respaldado por resultados de GSM8K y benchmarks de chat.
-- Seguimiento de instrucciones evaluado con IFEval.
-- Modo de razonamiento con etiquetas think que puede cerrarse explícitamente.
-- Variante "uncensored/abliterated": reduce los rechazos, lo que amplía el rango de respuestas pero también el riesgo de contenido no filtrado.
+- Generacion de texto y razonamiento de multiple paso, con niveles de esfuerzo de razonamiento ajustables (low, high, max).
+- Entrada multimodal: acepta imagen y texto y devuelve texto.
+- Razonamiento de codigo y capacidad de generacion de codigo segun el modelo base.
+- Busqueda y procesamiento de documentos largos gracias a la ventana de 1 millon de tokens.
+- Soporte multilingue (aproximadamente 50 idiomas en el modelo base).
+- Capacidad de usar etiquetas think para separar el razonamiento interno de la respuesta visible.
+- Modelo "uncensored" y "abliterated": no aplica rechazos de contenido tipicos, lo que permite respuestas sobre temas que otros modelos bloquean.
+- Compatibilidad con flujos de agentes mediante el script incluido y la libreria MLX; no se detalla soporte nativo de tool calling en la model card.
+- Compatibilidad con el tokenizador Tekken y el formato chat de Mistral (ChatCompletionRequest).
 
 ## Casos de uso
-
-- Atención al cliente automatizada: con 1 millón de tokens de contexto, el modelo puede mantener conversaciones multi-turno extensas con historial largo y documentos de soporte adjuntos sin truncar.
-- Generación de código en producción: el MoE activa solo 6,7 B de parámetros, lo que permite servir código a alto volumen sobre una única GPU con coste de inferencia contenido.
-- Análisis de documentos largos: informes, contratos o expedientes de cientos de miles de tokens caben en la ventana de contexto, y el esfuerzo de razonamiento "alto" o "máximo" mejora la precisión en tareas de extracción.
-- Procesamiento multimodal: clasificación y descripción de imágenes, extracción de información de capturas o PDF renderizados, con entrada de texto e imagen y salida de texto.
-- Despliegue local en Apple Silicon: la cuantización de 2 bits (32,48 GB) cabe en un Mac con 36 GB de memoria unificada, útil para prototipado y desarrollo sin GPU dedicada.
-- Flujos agénticos de múltiples pasos: la ventana de 1M tokens y el razonamiento configurable permiten sesiones largas de agentes que acumulan observaciones y herramientas.
-- Traducción y resumen multilingüe: cubre alrededor de 50 idiomas, adecuado para pipelines de traducción y resumen a escala.
+- Inferencia local en equipos Apple Silicon: el checkpoint de 32,5 GB en 2 bits permite cargar un modelo de 95,2.000 millones en memoria unificada de Mac con 64 GB o mas, usando MLX. Es su caso de uso principal.
+- Investigacion en seguridad y alineacion: la version abliterated es util para estudiar como se comporta un modelo sin mecanismos de rechazo, analizar sesgos emergentes y medir el coste de eliminar direcciones de rechazo.
+- Generacion de codigo en local: el modelo base esta orientado a tareas de codigo y agentes; la version MLX permite integrarlo en flujos de desarrollo en estaciones de trabajo Apple sin depender de la nube.
+- Procesamiento de documentos extensos: la ventana de 1 millon de tokens permite resumir o consultar libros, contratos o bases de codigo completas.
+- Sistemas multimodales de análisis de imagen y texto: con las capas de vision en BF16 se pueden hacer tareas de captioning, extraccion de informacion de imagenes o respuesta a preguntas sobre graficos.
+- Creacion de copilotos internos sin restricciones de rechazo en dominios creativos (ficcion, guion, redaccion), donde la censura del modelo base puede ser un obstaculo.
+- Experimentacion con agentes multi-turno: el esfuerzo de razonamiento configurable y el contexto de 1M tokens permiten sesiones largas con memoria persistente.
+- Evaluacion comparativa de cuantizaciones: el repo publica tablas de divergencia KL y acuerdo Top-1 para analizar el impacto real de la cuantizacion 2 bits frente al modelo original.
 
 ## Benchmarks y rendimiento
+La model card proporciona dos conjuntos de datos. El primero mide el impacto de la cuantizacion frente al checkpoint original de Mistral en WikiText-2, chat de Mistral v15 y texto reservado (160 x 512 tokens):
 
-Calidad de la cuantización MLX-2bit frente a la referencia nativa `mistralai/NemoChonk-Nano-95B-A7B-Preview` (160×512 tokens, incluye el desplazamiento por abliteration):
+| Cuantizacion | Tamano | Mean KL | WikiText-2 KL | Chat KL | Held-out KL | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|
+| MLX-2bit (2-bit + 4/8-bit) | 32,48 GB | 0,26538 | 0,26702 | 0,21294 | 0,31618 | 80,22% |
 
-| Variante | Tamaño | bpw | Mean KL | Wiki KL | Chat KL | Held KL | Top-1 | Answer check |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| MLX-2bit (2-bit + 4/8-bit) | 32,48 GB | 2,59 | 0,26538 | 0,26702 | 0,21294 | 0,31618 | 80,22 % | 7/7 |
+El segundo compara capacidades del modelo Uncensored frente al base, evaluado con GGUF MXFP4_MOE en llama.cpp, decodificacion greedy (temperatura 0), esfuerzo de razonamiento low, etiquetas think cerradas y longitud maxima de 8192:
 
-Capacidad frente al modelo base, evaluado en GGUF `MXFP4_MOE` con `llama.cpp`, decodificación greedy (`temperature=0`), `reasoning_effort="low"`, etiquetas think cerradas y `max_length=8192`:
-
-| Tarea | Métrica | Base | Uncensored | Delta |
+| Tarea | Metrica | Base | Uncensored | Delta |
 |---|---|---:|---:|---:|
-| MMLU (5-shot) | Accuracy | 83,43 % | 81,61 % | -1,82 pp |
-| GSM8K (5-shot) | Strict / Flex | 93,86 % / 91,51 % | 92,65 % / 81,73 % | -1,21 / -9,78 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 72,78 % | 72,10 % | -0,68 pp |
-| HellaSwag (10-shot) | Acc (norm) | 83,92 % | 83,78 % | -0,14 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 72,64 % / 79,26 % | 71,72 % / 79,38 % | -0,92 / +0,12 pp |
+| MMLU (5-shot) | Accuracy | 83,43% | 81,61% | -1,82 pp |
+| GSM8K (5-shot) | Strict / Flex | 93,86% / 91,51% | 92,65% / 81,73% | -1,21 / -9,78 pp |
+| ARC-Challenge (25-shot) | Acc (norm) | 72,78% | 72,10% | -0,68 pp |
+| HellaSwag (10-shot) | Acc (norm) | 83,92% | 83,78% | -0,14 pp |
+| IFEval (0-shot) | Prompt / Inst strict | 72,64% / 79,26% | 71,72% / 79,38% | -0,92 / +0,12 pp |
+
+No se han publicado resultados de benchmarks del checkpoint MLX-2bit concreto frente al modelo original en estas tareas; los datos anteriores corresponden al modelo base y a la version Uncensored sin cuantizar.
 
 ## Requisitos de hardware
-
-- VRAM/memoria estimada: 32,5 GB de pesos (32,48 GB según la tabla de la variante) para la cuantización MLX-2bit; requiere al menos 36 GB de memoria unificada en Apple Silicon para incluir el overhead de inferencia.
-- GPU recomendadas para el modelo base sin cuantizar: 1× H100 o 1× H200 en FP8.
-- Consumer GPU: la versión MLX-2bit está pensada para Apple Silicon con 36 GB de memoria unificada; no se indica compatibilidad con GPU consumer NVIDIA, ya que el formato es MLX.
-- Opciones de despliegue: MLX en macOS con el cargador independiente `mlx_mistral_large5.py` incluido en el repositorio; para el modelo base se menciona GGUF con `llama.cpp` en evaluaciones. No se indica soporte de vLLM, TGI u Ollama para esta variante.
-- Latencia y throughput: no disponibles.
-
-Instrucciones de inicio rápido del repositorio:
-
-```bash
-pip install mlx mistral-common huggingface-hub
-python3 -c '
-import mlx.core as mx
-from huggingface_hub import snapshot_download
-from mistral_common.tokens.tokenizers.mistral import MistralTokenizer
-from mistral_common.protocol.instruct.request import ChatCompletionRequest
-from mistral_common.protocol.instruct.messages import UserMessage
-import sys
-local = snapshot_download("Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit")
-sys.path.insert(0, local)
-import mlx_mistral_large5 as m5
-model = m5.load_mlx_model(local)
-tok = MistralTokenizer.from_file(f"{local}/tekken.json")
-ids = tok.encode_chat_completion(
-    ChatCompletionRequest(messages=[UserMessage(content="What is the capital of Australia?")], reasoning_effort="low")
-).tokens
-logits, _ = model(mx.array([ids], dtype=mx.int32))
-print("next token:", int(mx.argmax(logits[0, -1])))
-'
-```
+- Tamano en disco: 32,5 GB para los pesos MLX-2bit, dentro de los 32,48 GB reportados para la cuantizacion.
+- VRAM o memoria unificada estimada: al menos 36-40 GB libres para cargar los pesos, tokenizador y buffers de contexto; con contexto largo el consumo crece significativamente.
+- GPU recomendadas para el modelo base original: 1x H100 o 1x H200 en FP8 segun la model card de Mistral.
+- Equipos consumer compatibles: los pesos MLX estan pensados para Apple Silicon con memoria unificada de 64 GB o mas (Mac Studio, MacBook Pro M2/M3/M4 Max con 64-128 GB). No es un checkpoint utilizable en GPUs NVIDIA consumer sin conversion.
+- Despliegue: libreria MLX, con los scripts incluidos `mlx_mistral_large5.py` y `tekken.json`. No se indica compatibilidad directa con vLLM, TGI, llama.cpp ni Ollama para este formato; la evaluacion de capacidades se realizo en llama.cpp con un GGUF separado.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notable |
-|---|---:|---:|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit (este) | 95,2 B totales / 6,7 B activos | 1 M | Mistral 5 Ecosystem Open-Weight | Apple Silicon, 32,5 GB | Cuantización 2-bit MLX, multimodal, abliterated |
-| Mistral 5 Nano Preview (base) | 95,2 B / 6,7 B activos | 1 M | Mistral 5 Ecosystem Open-Weight | 1× H100/H200 FP8 | Referencia oficial sin abliteration |
-| NemoChonk-Nano-95B-A7B-Preview-Uncensored (bf16) | 95,2 B / 6,7 B activos | 1 M | Mistral 5 Ecosystem Open-Weight | No disponible | Variante sin cuantizar, mayor precisión |
-
-No se dispone de datos de otros modelos comparables de misma arquitectura y tamaño en la información proporcionada.
+| Modelo | Parametros totales / activos | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit (este) | 95,2B / 6,7B | 1M | MMLU 81,61%; GSM8K strict 92,65% | Mistral 5 Ecosystem Open-Weight License | Hugging Face, MLX, 32,5 GB |
+| Mistral 5 Nano Preview (original) | 95,2B / 6,7B | 1M | MMLU 83,43%; GSM8K strict 93,86% | Mistral 5 Ecosystem Open-Weight License | Hugging Face, MXFP4, FP8 en H100/H200 |
+| NemoChonk-Nano-95B-A7B-Preview-Uncensored (sin cuantizar) | 95,2B / 6,7B | 1M | MMLU 81,61%; GSM8K strict 92,65% | Mistral 5 Ecosystem Open-Weight License | Hugging Face |
+| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- La cuantización a 2 bits introduce pérdida de calidad medible: divergencia KL media de 0,26538 y un 80,22 % de acuerdo top-1 frente a la referencia sin cuantizar.
-- La variante "uncensored/abliterated" elimina mecanismos de rechazo, por lo que puede generar contenido que el modelo base rechazaría; requiere filtros adicionales antes de exponerla a usuarios finales.
-- La abliteration empeora el rendimiento en algunas tareas: -1,82 pp en MMLU, -1,21 pp en GSM8K strict y -9,78 pp en GSM8K flex.
-- El soporte oficial de `mistral_large5` en `mlx-lm` aún no está disponible; el repositorio depende de un cargador Metal independiente no oficial (`mlx_mistral_large5.py`), lo que introduce una dependencia de mantenimiento.
-- Licencia "Mistral 5 Ecosystem Open-Weight License": es necesario revisar las condiciones de uso comercial y de redistribución en el archivo `LICENSE.md` antes de producción.
-- Alto riesgo de alucinación inherente a modelos de lenguaje de gran escala; no se documentan medidas específicas de mitigación en esta variante.
-- No se detallan los datos de entrenamiento ni las evaluaciones de sesgos, por lo que no se pueden cuantificar sesgos conocidos.
-- El contexto de 1 millón de tokens no está verificado en esta cuantización de 2 bits sobre hardware concreto.
-- El repositorio pesa 32,5 GB, lo que implica un coste de descarga y almacenamiento considerable.
+- La abliteration elimina los mecanismos de rechazo, lo que implica un mayor riesgo de generar contenido danino o inapropiado sin advertencia. No es apto para aplicaciones orientadas al publico sin filtros adicionales.
+- La cuantizacion 2 bits introduce divergencia medible: 0,265 de KL medio y un 80,22% de acuerdo Top-1 frente al checkpoint original, lo que se traduce en degradacion en tareas sensibles a la precision.
+- Caidas documentadas frente al base: MMLU -1,82 pp, GSM8K flex -9,78 pp y ARC-Challenge -0,68 pp. El impacto en matematicas es notable.
+- El modelo base no esta disenado para diagnostico medico, asesoramiento legal ni decisiones de alto riesgo sin revision humana.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; los casos de uso deben validar las respuestas.
+- La licencia Mistral 5 Ecosystem Open-Weight License impone condiciones especificas de uso comercial; es necesario revisar LICENSE.md y NOTICE. No es una licencia de uso general como Apache 2.0.
+- El repo tiene muy poca traccion (46 descargas, 0 likes) y el autor no ha verificado el recuento de parametros; la procedencia de esta derivacion concreta no esta auditada por Mistral.
+- La lista concreta de idiomas soportados no se detalla en la ficha; solo se cita "aproximadamente 50" para el modelo base.
+- El checkpoint solo es ejecutable en Apple Silicon con MLX; requiere conversion para otros aceleradores.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit
-- Modelo base: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored
-- Modelo base sin cuantizar (referencia): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Repositorio de cuantización comunitaria: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq
-- Perfil de Mistral en Hugging Face: https://huggingface.co/mistralai
-- Benchmark completo de la variante (referenciado en la model card): BENCHMARKS.md dentro del repositorio
+- Modelo en Hugging Face: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit
+- Modelo base Uncensored: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored
+- Modelo original de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Benchmark de precision: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit/resolve/main/BENCHMARKS.md
+- Grafica de divergencia KL: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit/resolve/main/accuracy-mean-kl-dark.png
+- Grafica de acuerdo Top-1: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit/resolve/main/accuracy-top1-dark.png
+- Licencia: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit/resolve/main/LICENSE.md
+- NOTICE: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit/resolve/main/NOTICE
+- Perfil de Mistral AI en Hugging Face: https://huggingface.co/mistralai

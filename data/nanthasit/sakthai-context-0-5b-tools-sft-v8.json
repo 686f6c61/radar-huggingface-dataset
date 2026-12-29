@@ -107,5 +107,11 @@
       "value": 50.73
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "Correcteur d'orthographe et de grammaire français - Reverso",
+      "url": "https://www.reverso.net/orthographe/correcteur-francais/",
+      "snippet": "Reverso analyse la phrase entière dans son contexte, signale les fautes d'orthographe, d'accord, de conjugaison et de ponctuation, …Read more"
+    }
+  ]
 }

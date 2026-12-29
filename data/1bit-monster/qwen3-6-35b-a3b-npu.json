@@ -5,7 +5,7 @@
   "author": "1bit-MONSTER",
   "url": "https://huggingface.co/1bit-MONSTER/Qwen3.6-35B-A3B-NPU",
   "created_at": "2026-09-25T11:42:09.000Z",
-  "updated_at": "2026-12-16T10:03:07.000Z",
+  "updated_at": "2026-12-28T20:26:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

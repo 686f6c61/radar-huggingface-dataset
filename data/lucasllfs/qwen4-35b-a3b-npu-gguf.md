@@ -2,112 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NPU-GGUF es una recuantización GGUF del modelo Qwen/Qwen4-35B-A3B publicada por el usuario Lucasllfs, diseñada específicamente para ejecutarse en la NPU Hexagon (HTP) de portátiles con Snapdragon X Elite y X2 Elite a través de GenieX, un runtime derivado de llama.cpp. El problema que resuelve es la incompatibilidad entre las cuantizaciones habituales de los GGUF de Qwen (tipos IQ1/IQ2/IQ3/IQ4_XS) y el hardware Hexagon, que rechaza esos tipos o los ejecuta entre 2 y 3 veces más lentos.
+Qwen4-35B-A3B-NPU-GGUF es una cuantización GGUF del modelo Qwen/Qwen4-35B-A3B, desarrollada por Lucasllfs y optimizada específicamente para la NPU Hexagon de los portátiles Snapdragon X Elite y X2 Elite con Windows on ARM. El modelo original es un transformer MoE (mixture of experts) de 56.376.690.560 parámetros totales, de los cuales aproximadamente 35.000 millones pertenecen al modelo base (35B) con 3.000 millones activos (A3B) por token.
 
-La propuesta es un shard principal de 14,47 GB con todos los tensores excepto la tabla n-gram y un segundo shard de 11,52 GB que contiene la tabla n-gram de embeddings por capa (formato IQ4_NL), idéntica byte a byte a la de unsloth/Qwen4-35B-A3B-GGUF. Gracias a un parche de lectura perezosa de la tabla, el uso de RAM se reduce a unos 15,7 GB. Los metadatos del Hub reportan 56.376.690.560 parámetros totales y un tamaño de repositorio de 26,0 GB. El modelo está etiquetado como MoE, base de Qwen4-35B-A3B, con licencia Apache 2.0 e idiomas inglés y portugués.
+El problema que resuelve es la brecha entre cuantizaciones convencionales y ejecución en NPU: las builds GGUF estándar (como las de unsloth) almacenan los pesos de expertos en formatos que la NPU rechaza, forzando fallback a CPU, o bien usan formatos NPU-friendly que consumen demasiada RAM (23-39 GB). Esta build mantiene el 100% de los pesos de expertos en formatos aceptados por la NPU y utiliza una tabla de búsqueda n-gram de 11,5 GB que permanece en disco, logrando 15,7 GB de RAM con calidad equivalente a Q8_0.
 
-Su relevancia actual es haber demostrado en pruebas emparejadas contra el Q8_0 original que la recuantización no introduce pérdidas estadísticamente significativas en tool calling (BFCL), seguimiento de instrucciones (IFEval, IFBench) y código (MBPP+), mientras alcanza 30,7 tok/s de decodificación en un Snapdragon X2 Elite a 16K de contexto.
+Es relevante porque permite ejecutar un modelo de 35B en un portátil de 32 GB con las 42 capas completas en la NPU a 30,7 tok/s de decodificación y 638 tok/s de prefill, con soporte de tool calling y agentes, bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas adicionales tipo SSM y capa MTP (según descripción de los tensores del shard), base Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (metadatos del Hub) |
-| Parametros activos | 3B aprox. (según la nomenclatura A3B del modelo base; no disponible como dato verificado en la ficha) |
-| Longitud de contexto | 16K documentado en las mediciones de velocidad; no se especifica el máximo arquitectónico |
-| Tipos de cuantizacion | Q2_K, Q3_K, Q4_K, IQ4_NL (sin IQ1/IQ2/IQ3/IQ4_XS); tabla n-gram en IQ4_NL |
-| Idiomas soportados | en, pt |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF en dos shards (14,47 GB + 11,52 GB) |
+| Arquitectura | Transformer MoE (mixture of experts), 42 capas |
+| Parametros totales | 56.376.690.560 |
+| Parametros activos | 3.000 millones (A3B, segun el nombre del modelo base) |
+| Longitud de contexto | No disponible en la model card (la medicion de RAM se hace a 16K de contexto) |
+| Tipos de cuantizacion | Mezcla de Q2_K, Q3_K y Q4_K (etiquetada como Q3_K en GenieX); pesos de expertos 100% en formatos NPU |
+| Idiomas soportados | ingles (en), portugues (pt) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (con tabla de búsqueda n-gram de 11,5 GB en disco) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe el entrenamiento del modelo base. Se sabe que Qwen4-35B-A3B es un modelo de mezcla de expertos sobre el que el autor ha realizado una recuantización selectiva de tipos: los tensores grandes usan Q2_K, Q3_K, Q4_K o IQ4_NL, que la NPU Hexagon ejecuta de forma nativa. El shard 1 contiene expertos, núcleo de atención/SSM, cabeza de salida, embeddings y la capa MTP; el shard 2 contiene la tabla `per_layer_token_embd.weight` en IQ4_NL, tomada sin modificaciones de unsloth/Qwen4-35B-A3B-GGUF (revisión 3260a77d6f04ad2a5b227b1915b6a1d148140fad).
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura MoE de 42 capas. Los parámetros totales ascienden a 56.376.690.560, con 3.000 millones activos por token (de ahí el sufijo A3B). No se dispone en la información proporcionada de detalles sobre datos de entrenamiento, composición del dataset ni si se aplicó RLHF o DPO.
 
-La innovación técnica destacable no está en el entrenamiento, sino en el runtime: el autor proporciona un parche de llama.cpp con lectura perezosa de la tabla n-gram desde disco, variables de entorno para ajustar batch y ubatch, una corrección de sincronización host/DSP y una convolución n-gram más rápida. Con este parche el conjunto de trabajo baja a unos 15,7 GB de RAM. El funcionamiento sobre GenieX sin parchear está sin probar.
+La innovación técnica principal de esta build radica en la estrategia de cuantización y descarga: los pesos de expertos se almacenan en formatos que la NPU Hexagon acepta (100% de ellos), y la tabla de búsqueda n-gram de 11,5 GB se mantiene en disco en lugar de cargarse en RAM. Esto contrasta con las builds de unsloth, donde entre el 0% y el 87% de los pesos de expertos quedan en formatos que la NPU rechaza y se ejecutan en CPU. El autor incluye un parche para el runtime GenieX de Qualcomm (basado en llama.cpp) que evita cargar la tabla n-gram en memoria. Toda la decodificación se ejecuta en las 42 capas de la NPU; la CPU solo realiza la búsqueda de filas en la tabla n-gram.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y portugués.
-- Tool calling y function calling, medido con BFCL v4 (simple_python, multiple, parallel, parallel_multiple, irrelevance, live_simple, live_multiple, multi_turn_base) con tasa de parseo del 100% y sin JSON inválido en argumentos.
-- Razonamiento multi-paso en modo thinking (todas las evaluaciones se ejecutaron con etiquetas think).
-- Uso como agente de codificación: se reporta su integración en el agente pi con unos 29 tok/s de decodificación.
-- Generación de código y matemáticas básicas de programación (MBPP+).
-- Seguimiento de instrucciones estrictas (IFEval) y de formato libre (IFBench).
-- Capa MTP (multi-token prediction) presente en los tensores del shard, según la documentación del autor.
+- Generación de texto conversacional y razonamiento
+- Soporte de tool calling y function calling (3.873 respuestas de tool-call parseadas correctamente en el benchmark)
+- Soporte de agentes y razonamiento multi-paso
+- Capacidades multilingües limitadas a inglés y portugués
+- Ejecución on-device en NPU Hexagon sin GPU
+- Integración con clientes compatibles con OpenAI API (endpoint `http://127.0.0.1:18282/v1`)
 
 ## Casos de uso
 
-- Asistentes de programación locales en portátiles Snapdragon: el modelo corre en la NPU con ~15,7 GB de RAM y soporta tool calling con parseo del 100%, lo que permite integrarlo en agentes tipo pi sin GPU dedicada.
-- Atención al cliente multilingüe inglés-portugués: conversaciones multi-turno de hasta 16K de contexto con decodificación a 30,7 tok/s en X2 Elite, suficiente para respuestas interactivas.
-- Automatización de llamadas a funciones en aplicaciones de escritorio: BFCL simple_python con 92,8% de precisión AST y multiple con 92,5% lo hacen adecuado para despachar herramientas locales desde un asistente residente.
-- Generación y corrección de código en IDE local: MBPP+ pass@1 de 70,4%, equivalente al Q8_0 original, sin coste de API ni conexión.
-- Agentes de múltiples pasos en entornos con requisitos de privacidad: al ejecutarse íntegramente en el dispositivo, es apto para flujos con datos sensibles que no pueden salir a la nube.
-- Evaluación comparativa de cuantizaciones en entornos de investigación: el repositorio incluye resultados emparejados con intervalos de confianza al 95% y scripts reproducibles, útil como referencia metodológica.
-- Inferencia en equipos sin GPU: alternativa a CUDA con ~638 tok/s de prefill en prompts de unos 3K tokens en X2 Elite.
+- **Asistente de código en portátil ARM sin GPU**: el modelo se ejecuta en la NPU a 30,7 tok/s de decodificación con soporte de tool calling, permitiendo un agente de programación local que no requiere GPU ni conexión a la nube, ideal para desarrolladores con hardware Snapdragon X Elite.
+- **Atención al cliente conversacional multi-turno**: gestiona conversaciones con contexto de al menos 16K tokens (medido en la build) y soporte de function calling para invocar APIs de facturación o consulta de pedidos, todo en local con 15,7 GB de RAM.
+- **Agentes autónomos de automatización en escritorio**: con el 100% de las respuestas de tool-call del benchmark parseadas correctamente, el modelo puede encadenar llamadas a herramientas para tareas como gestión de ficheros o consulta de servicios, ejecutándose en el portátil del usuario.
+- **Generación de código y revisión en CI/CD local**: el rendimiento en MBPP+ (70,4) y el soporte de agentes lo hacen adecuado para análisis estático asistido o generación de parches en pipelines de desarrollo ejecutados en máquinas ARM.
+- **Procesamiento de documentación técnica en inglés y portugués**: el modelo cubre ambos idiomas y ofrece calidad Q8_0 en instruction following (IFEval 81,5), útil para resumen y transformación de documentación local.
+- **Prototipado de aplicaciones de IA con endpoint OpenAI-compatible**: el servidor GenieX expone una API compatible con OpenAI en `127.0.0.1:18282/v1`, permitiendo integrar el modelo con el SDK oficial de OpenAI en aplicaciones de escritorio sin modificar el código cliente.
 
 ## Benchmarks y rendimiento
 
-Comparativa emparejada del autor contra el Q8_0 original de unsloth (A100 80 GB, llama.cpp CUDA, modo thinking, mismas semillas):
+| Benchmark | Que evalúa | Items | Q8_0 original | Este modelo | Diferencia [IC 95%] |
+|---|---|---:|---:|---:|---:|
+| BFCL pool | Tool calling | 1.240 | 86,4 | 87,5 | dentro del ruido |
+| IFEval | Instruction following | no disponible | 81,5 | 81,5 | 0,0 |
+| IFBench | Instruction following | no disponible | 41,2 | 43,8 | dentro del ruido |
+| MBPP+ | Coding | no disponible | 70,4 | 70,4 | 0,0 |
 
-| Tarea (metrica) | n | Original Q8_0 | 13.5G-nucleo | Delta [IC 95%] |
-|---|---:|---:|---:|---|
-| BFCL simple_python (AST acc) | 400 | 92,5 | 92,8 | +0,2 [-2,2, +2,8] |
-| BFCL multiple (AST acc) | 200 | 91,5 | 92,5 | +1,0 [-2,5, +4,5] |
-| BFCL parallel (AST acc) | 200 | 90,5 | 89,5 | -1,0 [-5,0, +3,0] |
-| BFCL parallel_multiple (AST acc) | 200 | 84,0 | 85,0 | +1,0 [-2,5, +4,5] |
-| BFCL irrelevance (relevance acc) | 240 | 70,4 | 75,0 | +4,6 [+0,0, +9,2] |
-| BFCL live_simple (AST acc) | 258 | 82,2 | 82,9 | +0,8 [-3,5, +5,0] |
-| BFCL live_multiple (AST acc) | 1053 | 74,5 | 74,4 | -0,1 [-2,0, +1,8] |
-| BFCL multi_turn_base (state+response acc) | 199 | 70,5 | 68,8 | -1,5 [-7,0, +4,0] |
-| BFCL non-live + irrelevance (estratificado) | 1240 | 86,4 | 87,5 | +1,1 [-0,4, +2,7] |
-| IFEval (prompt strict) | 200 | 81,5 | 81,5 | +0,0 [-5,5, +5,5] |
-| IFBench (prompt loose) | 80 | 41,2 | 43,8 | +2,5 [-6,2, +11,2] |
-| MBPP+ (plus pass@1) | 378 | 70,4 | 70,4 | +0,0 [-3,4, +3,7] |
-
-Rendimiento en hardware NPU (solo NPU con GenieX y llama.dll parcheado):
-
-| Dispositivo | Decode | Prefill | RAM |
-|---|---:|---:|---:|
-| Snapdragon X2 Elite (16K, ubatch 1536/batch 6144) | 30,7 tok/s | 638 tok/s (~3K tokens) | ~15,7 GB |
-| Snapdragon X2 Elite en agente pi | ~29 tok/s | ~180 tok/s | no registrada |
-| Snapdragon X Elite 1ª gen | no medido | no medido | ~15,7 GB (calculada) |
+El autor indica que todos los intervalos de confianza del 95% incluyen cero (empate estadístico frente a Q8_0). El modelo se atribuye también un empate con Claude Opus 4.8 en DeepSWE, aunque no se aportan números detallados en la información disponible. Velocidad: 30,7 tok/s de decodificación y 638 tok/s de prefill en Snapdragon X2 Elite.
 
 ## Requisitos de hardware
 
-- RAM: entorno a 15,7 GB en el dispositivo con lectura perezosa de la tabla n-gram; el conjunto completo de archivos ocupa 26,0 GB en disco.
-- GPU/NPU: diseño específico para Hexagon NPU en Snapdragon X2 Elite (medido) y X Elite de primera generación (no medido). Requiere el runtime GenieX parcheado.
-- Inferencia en GPU consumer: no está documentado como objetivo; los tipos Q2_K/Q3_K/Q4_K/IQ4_NL son compatibles con llama.cpp genérico, pero no hay mediciones en RTX.
-- Despliegue: dos shards GGUF cargados como modelo dividido en llama.cpp; parches en docs/NPU-RUNTIME.md (lectura perezosa, batch/ubatch por variables de entorno, fix de sincronía host/DSP, n-gram conv acelerada).
-- Latencia y throughput: 30,7 tok/s decode y 638 tok/s prefill en X2 Elite a 16K; 14,9-15,1 tok/s y ~338 tok/s en el hermano no publicado 12,5G sobre X Elite 1ª gen.
+- **RAM**: 15,7 GB en contexto de 16K (60% menos que los 38,8 GB de Q8_0), medido en un X2 Elite; el portátil debe tener 32 GB de RAM con unos 16 GB libres.
+- **Almacenamiento**: 26 GB de disco libres; la tabla n-gram de 11,5 GB permanece en disco.
+- **Hardware compatible**: portátiles Windows on ARM con Snapdragon X Elite o X2 Elite (NPU Hexagon). No hay soporte para GPU en esta build.
+- **Runtime**: GenieX v0.12.2 (no la versión más reciente) con parche de `llama.dll` incluido; requiere CMake, Ninja y Git en una consola de desarrollador ARM64.
+- **No cabe en GPU consumer**: el diseño es exclusivo para NPU Hexagon; el fallback a CPU ocurriría solo en la búsqueda de filas de la tabla n-gram.
+- **Latencia y throughput**: 30,7 tok/s decodificación y 638 tok/s prefill en Snapdragon X2 Elite.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Lucasllfs/Qwen4-35B-A3B-NPU-GGUF (13.5G-nucleo) | 56.376.690.560 totales | 16K medido | 30,7 tok/s NPU X2 Elite; tie estadístico frente a Q8_0 | apache-2.0 | HF, 0 descargas, 0 likes |
-| Qwen/Qwen4-35B-A3B (original BF16) | 56.376.690.560 | no disponible en esta ficha | referencia base de calidad | apache-2.0 (según la del fork) | Hugging Face |
-| unsloth/Qwen4-35B-A3B-GGUF (UD-Q4_K_M) | 56.376.690.560 | no disponible en esta ficha | sirve como fuente de la tabla n-gram | apache-2.0 | Hugging Face |
-| Sibling 12.5G-nucleo | no disponible | no disponible | 14,9-15,1 tok/s y ~338 tok/s prefill en X Elite 1ª gen | no disponible | no publicado |
+| Build | RAM | Pesos de expertos en formato NPU | Licencia |
+|---|---:|---:|---|
+| Original Q8_0 | 38,8 GB | 100% | Apache-2.0 |
+| unsloth UD-Q4_K_S | 23,6 GB | 87% | Apache-2.0 |
+| unsloth UD-Q3_K_XL | 20,4 GB | 33% | Apache-2.0 |
+| unsloth UD-IQ3_XXS | 18,2 GB | 7% | Apache-2.0 |
+| unsloth UD-Q2_K_XL | 17,2 GB | 0% | Apache-2.0 |
+| unsloth UD-IQ2_M | 16,1 GB | 0% | Apache-2.0 |
+| unsloth UD-IQ2_S | 15,0 GB | 0% | Apache-2.0 |
+| **Esta build** | **15,7 GB** | **100%** | Apache-2.0 |
+
+Las builds de unsloth son adecuadas para CPU y GPU, pero no están optimizadas para la NPU Hexagon; esta build es la única que combina 15,7 GB de RAM con el 100% de los pesos de expertos en formatos NPU. No se dispone de comparativa de rendimiento con modelos de otros proveedores dentro de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes y se creó el 26 de diciembre de 2026, por lo que no existe validación independiente de terceros.
-- El modelo base Qwen/Qwen4-35B-A3B no forma parte verificada del espacio estándar público; conviene confirmar su disponibilidad y licencia antes de uso comercial.
-- El funcionamiento en GenieX sin parchear está sin probar; los números de rendimiento dependen del llama.dll modificado incluido en el repositorio.
-- El modelo base muestra comportamiento sensible a la cuantización en un experimento alternativo del autor (Pups C2, cuantización ternaria QAT de terceros): perdió 30,5 puntos en IFEval y 20 en IFBench frente a la referencia, aunque en BFCL empató. Esa variante está descartada, pero indica que cuantizaciones mal elegidas pueden degradar mucho el seguimiento de instrucciones.
-- La tabla n-gram en shard 2 debe descargarse obligatoriamente; cargar solo el shard 1 produce un modelo incompleto.
-- Evaluación limitada a inglés y portugués; no hay pruebas de razonamiento matemático avanzado, visión ni audio.
-- En la tarea BFCL multi_turn_base, un ítem no se respondió dentro del límite de tiempo (n=199 de 200).
-- No se han publicado mediciones en Snapdragon X Elite de primera generación para este archivo exacto ni en GPUs CUDA o ROCm.
+- **Exclusivo para Snapdragon X Elite / X2 Elite**: no funciona en GPUs NVIDIA, AMD ni en CPUs convencionales; la build está ligada a la NPU Hexagon y al runtime GenieX.
+- **Dependencia de GenieX v0.12.2**: no debe instalarse la versión más reciente (v0.14.0) porque el parche no se aplica; es necesario fijar la versión exacta.
+- **Scripts no probados en portátil Snapdragon**: el autor advierte que los scripts `build-runtime.ps1` y `serve.ps1` y la instalación vía `geniex pull` son nuevos y no se han ejecutado en un portátil Snapdragon; si fallan, hay que seguir los pasos manuales de la guía de uso.
+- **Idiomas limitados**: solo inglés y portugués; no es adecuado para aplicaciones en castellano u otros idiomas.
+- **Riesgo de alucinación**: como cualquier modelo de lenguaje, puede generar información incorrecta; no se han publicado datos sobre mitigaciones específicas.
+- **Licencia Apache-2.0**: permite uso comercial sin restricciones adicionales, igual que el modelo base.
+- **Calidad frente a Q8_0**: las diferencias están dentro del ruido estadístico; no es una mejora de calidad, sino un ahorro de memoria.
+- **Requiere Windows on ARM**: entorno Windows con ARM64 y consola de desarrollador de Visual Studio 2022 para compilar el parche.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Lucasllfs/Qwen4-35B-A3B-NPU-GGUF
+- Modelo en Hugging Face: https://huggingface.co/Lucasllfs/Qwen4-35B-A3B-NPU-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de referencia (unsloth): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Documentación del runtime: docs/NPU-RUNTIME.md (incluido en el repositorio)
-- Resultados de experimentos: docs/EXPERIMENTS.md y docs/BENCHMARKS.md (incluidos en el repositorio)
-- Resultados completos: results/benchmark-results.md (incluido en el repositorio)
-- Versión en portugués: README.pt-BR.md (incluido en el repositorio)
+- Runtime GenieX: https://github.com/qualcomm/GenieX
+- Instalador GenieX v0.12.2 para Windows ARM64: https://github.com/qualcomm/GenieX/releases/download/v0.12.2/geniex-cli-setup-windows-arm64-v0.12.2.exe

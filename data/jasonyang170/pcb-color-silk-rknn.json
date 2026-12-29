@@ -5,16 +5,18 @@
   "author": "JasonYANG170",
   "url": "https://huggingface.co/JasonYANG170/PCB-Color-Silk-RKNN",
   "created_at": "2026-12-27T19:18:31.000Z",
-  "updated_at": "2026-12-27T19:21:30.000Z",
+  "updated_at": "2026-12-28T06:35:07.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-to-image",
-  "library": null,
+  "library": "rkllm",
   "languages": [
     "zh"
   ],
   "tags": [
+    "rkllm",
     "onnx",
+    "gguf",
     "pcb",
     "eda",
     "easyeda",
@@ -29,13 +31,14 @@
   "likes": 0,
   "downloads_30d": 0,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 9533275,
-  "storage_human": "10 MB",
+  "parameters": 3875544576,
+  "parameters_human": "3.88B",
+  "storage_bytes": 13145879767,
+  "storage_human": "13.1 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
+    "gguf",
     "onnx"
   ],
   "is_conversational": false,
@@ -44,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "JasonYANG170/FLUX.2-klein-4B-EDA-Silkscreen-RKNN-RKLLM",
+  "renamed_at": "2026-12-29T04:15:50.015Z",
   "benchmarks": [],
   "sources": []
 }

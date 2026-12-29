@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "StafLoker/media-titles-transliterated-russian-detector",
+  "slug": "stafloker-media-titles-transliterated-russian-detector",
+  "author": "StafLoker",
+  "url": "https://huggingface.co/StafLoker/media-titles-transliterated-russian-detector",
+  "created_at": "2026-12-28T12:31:04.000Z",
+  "updated_at": "2026-12-28T14:11:11.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "custom",
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "custom",
+    "transliteration",
+    "language-identification",
+    "n-gram",
+    "text-classification",
+    "ru",
+    "en",
+    "dataset:StafLoker/media-titles-ru-en",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1514894,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Media titles RU/EN, test split, passport spelling",
+      "metric": null,
+      "value": 0.9892
+    }
+  ],
+  "sources": []
+}

@@ -2,79 +2,91 @@
 
 ## Resumen
 
-OCR-KEV-MLX es una conversión al formato MLX del modelo OCR-KEV, desarrollado por el usuario Lucasgitguy-co. Se trata de un modelo de clasificación de documentos orientado a tareas de OCR (reconocimiento óptico de caracteres) en el contexto de vulnerabilidades conocidas (KEV, *Known Exploited Vulnerabilities*), según las etiquetas del repositorio. El modelo emplea una arquitectura personalizada, no estándar, lo que condiciona fuertemente su integración en herramientas convencionales.
+OCR-KEV-MLX es la versión en formato MLX de OCR-KEV, un modelo de clasificación de documentos desarrollado por Lucasgitguy-co. Se presenta como una envoltura sin pérdida (lossless) de los tensores entrenados del modelo original, orientada al ecosistema MLX de Apple, y está asociada al modelo base Lucasgitguy-co/OCR-KEV.
 
-Este repositorio no contiene un modelo nuevo entrenado desde cero, sino contenedores sin pérdida (*lossless*) de los tensores ya entrenados del modelo original OCR-KEV, preservando nombres, formas y tipos de datos. La verificación de integridad se realiza mediante hashes SHA-256 registrados en `parameters.json`. La relevancia de esta versión radica en ofrecer los mismos pesos en formato MLX para su uso en hardware Apple Silicon, manteniendo equivalencia bit a bit con el checkpoint original.
+El modelo está etiquetado como `document-classification`, `ocr`, `kev` y `text-classification`, y se entrenó con el dataset `nielsr/rvl_cdip_10_examples_per_class`. Su arquitectura es personalizada, lo que implica que las herramientas convencionales como llama.cpp, Ollama o mlx-lm no pueden ejecutarlo directamente y es necesario cargarlo con el script incluido `tensor_export.py` y el código del proyecto.
 
-El modelo es de autoría individual, con licencia Apache 2.0, y cuenta con un volumen de descargas muy bajo (41 en el momento de la consulta) y ningún *like*. No se dispone de información pública sobre tamaño de parámetros, longitud de contexto ni idiomas soportados en la documentación proporcionada.
+Su relevancia principal es de verificación y portabilidad: según la model card, los 376 tensores del repositorio (2 archivos) son idénticos valor por valor al checkpoint original de OCR-KEV en el commit `ed09625`, por lo que los resultados del modelo original aplican sin cambios.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Personalizada (custom), no compatible con llama.cpp, Ollama ni mlx-lm |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (contenedores sin pérdida de los tensores originales) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Personalizada (no compatible con llama.cpp, Ollama ni mlx-lm) |
+| Parametros totales | No disponible (el repositorio contiene 376 tensores en 2 archivos) |
+| Parametros activos | No aplica (no se indica MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los tensores conservan nombres, formas y dtypes originales; la model card indica que la carga es "lossless") |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (contenedores de tensores; exportables a PyTorch vía `tensor_export.py`) |
+| Formato de pesos | Contenedor MLX (cargable con `tensor_export.py`; existe version GGUF en otro repositorio) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es explícitamente descrita como personalizada por el autor, lo que implica que no sigue las convenciones de los transformers estándar ni es ejecutable directamente por runners genéricos como llama.cpp, Ollama o mlx-lm. El repositorio MLX no aporta detalles sobre el diseño interno de la red (número de capas, dimensiones, mecanismos de atención), y la información disponible no permite reconstruirla.
+La arquitectura es de tipo transformer personalizada, no estandar, por lo que la model card advierte explícitamente que no puede ejecutarse con llama.cpp, Ollama ni mlx-lm. Los pesos son tensores con nombres, formas y dtypes originales, y cada tensor incluye su hash SHA-256 en `parameters.json`, verificado tras la escritura. El repositorio se describe como una copia MLX sin pérdida del checkpoint original.
 
-En cuanto al entrenamiento, este repositorio no entrena el modelo: replica los pesos del checkpoint original OCR-KEV (commit `ed09625`), verificados tensor a tensor (376 tensores en 2 ficheros) como idénticos valor a valor. La documentación remite a la carpeta `training/` del proyecto para detalles sobre el proceso de entrenamiento y el *fine-tuning*, y a `calibration/README.md` para la calibración aplicable. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+Respecto al entrenamiento, la model card remite a las carpetas `calibration/README.md` y `training/` del proyecto para conocer el procedimiento de entrenamiento y fine-tuning. No se detalla en esta model card el número de tokens, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas del entrenamiento. El dataset de trabajo es `nielsr/rvl_cdip_10_examples_per_class`.
+
+Existe una verificación mecánica publicada: el 2026-12-08 se comprobó que los 376 tensores de este repositorio son idénticos valor por valor al checkpoint original de OCR-KEV en el commit `ed09625`, mediante los scripts `verify_container.py / verify_pair.py`.
 
 ## Capacidades
 
-- Clasificación de documentos, según la etiqueta `document-classification` del repositorio.
-- Procesamiento OCR en el contexto de vulnerabilidades conocidas (KEV), según las etiquetas `ocr` y `kev`.
-- Exportación de pesos a arrays MLX y a state dict de PyTorch mediante `tensor_export.py` (`load_weights` y `torch_state`).
-- Verificación de integridad de pesos mediante SHA-256.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multilingüismo.
-- No se documenta modo *thinking* ni otras capacidades especiales.
+- Clasificación de documentos de tipo RVL-CDIP (tipo de documento a partir de texto/OCR).
+- Clasificación de texto en el pipeline `text-classification`.
+- Procesamiento asociado a OCR (etiqueta `ocr`) aunque la model card no detalla la arquitectura de extracción de texto.
+- Soporte de idioma inglés.
+- Carga en entornos MLX de Apple mediante `tensor_export.py`.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
+- No se documenta capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Clasificación de documentos técnicos de seguridad: el modelo puede emplearse para etiquetar documentos relacionados con vulnerabilidades explotadas (KEV), aprovechando su especialización declarada en esa taxonomía.
-- Extracción OCR en pipelines de seguridad: integrado en flujos que digitalizan boletines, avisos o informes y requieren clasificación posterior, siempre que se use el código del proyecto para cargar los pesos.
-- Ejecución en hardware Apple Silicon: al estar en formato MLX, permite desplegar la inferencia en equipos Mac con GPU unificada, útil para entornos de desarrollo locales sin GPU dedicada.
-- Investigación y reproducibilidad: los contenedores sin pérdida y los hashes SHA-256 permiten auditar que los pesos coinciden con el checkpoint original, adecuado para trabajos académicos que exigen trazabilidad.
-- Conversión a otros formatos: la exportación a state dict de PyTorch facilita integrar el modelo en frameworks de investigación propios.
-- Fine-tuning sobre dominios específicos: la documentación de `training/` permite adaptar el modelo a nuevos corpus de documentos, partiendo de pesos verificados.
+- Clasificación de documentos escaneados en archivos empresariales: el modelo predice el tipo de documento a partir del texto extraído por OCR, útil para organizar expedientes en repositorios documentales.
+- Enrutamiento de correo y formularios en flujos internos: clasificar documentos entrantes (facturas, contratos, formularios) antes de asignarlos a un departamento.
+- Preprocesado para pipelines RAG: etiquetar documentos por tipo antes de trocearlos e indexarlos, mejorando los filtros de recuperación.
+- Automatización de digitalización en Mac: desplegar el formato MLX en equipos Apple para clasificar lotes de documentos sin salir del entorno local.
+- Validación de calidad de OCR: usar la clasificación como paso de comprobación para detectar documentos mal extraídos o mal etiquetados en un pipeline existente.
+- Análisis de corpus académico: clasificar y limpiar conjuntos de documentos de RVL-CDIP para experimentos de investigación, aprovechando que los pesos coinciden exactamente con el modelo original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente que, al ser los pesos idénticos al checkpoint original, los resultados de la tarjeta de OCR-KEV aplican sin cambios a esta copia MLX, pero no se transcriben cifras concretas.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente que, al ser los tensores idénticos al checkpoint original de OCR-KEV en el commit `ed09625`, los resultados publicados en la tarjeta del modelo original aplican sin cambios a esta copia MLX. El repositorio consultado no presenta tablas con valores de MMLU, HumanEval, GSM8K ni métricas de RVL-CDIP.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (se desconoce el número de parámetros).
-- GPU recomendadas: no disponible para CUDA; el formato MLX está orientado a Apple Silicon (chips M-series).
-- Compatibilidad con GPU de consumo: no confirmada; depende del tamaño real del modelo, no especificado.
-- Opciones de despliegue: no es compatible con llama.cpp, Ollama ni mlx-lm; requiere el código del proyecto y `tensor_export.py` para cargar los pesos.
+- VRAM estimada: no disponible; el tamaño del repo se indica como 0.0 GB (2 archivos, 376 tensores) y no se publican recuentos de parámetros.
+- GPU recomendadas: no disponibles. El formato MLX está orientado a Apple Silicon (memoria unificada), pero la model card no especifica requisitos.
+- Ejecución en GPU consumer: no confirmada; el formato MLX sugiere Apple Silicon, aunque no se detalla compatibilidad con RTX 4090 u otras GPU.
+- Opciones de despliegue: llama.cpp, Ollama y mlx-lm no pueden ejecutarlo directamente según la model card; se requiere `tensor_export.py` con el código del proyecto. Existe una versión GGUF en `Lucasgitguy-co/OCR-KEV-GGUF`, cuyo uso concreto con llama.cpp no se detalla.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (clasificación de documentos con OCR en contexto KEV) ni datos de rendimiento que permitan una comparación rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| OCR-KEV-MLX | No disponible | No disponible | Apache 2.0 | MLX |
+| OCR-KEV | No disponible | No disponible | Apache 2.0 | Original (no especificado) |
+| OCR-KEV-GGUF | No disponible | No disponible | Apache 2.0 | GGUF |
+
+Los tres son el mismo modelo en distintos contenedores. No se dispone de información sobre alternativas de terceros en la documentación consultada.
 
 ## Limitaciones y advertencias
 
-- Arquitectura personalizada: no puede ejecutarse con herramientas estándar (llama.cpp, Ollama, mlx-lm), lo que limita su adopción en producción sin integración de código a medida.
-- Ausencia de datos técnicos: se desconocen parámetros, contexto e idiomas, lo que impide dimensionar recursos o evaluar idoneidad.
-- Riesgo de alucinación y sesgos: no documentados; al ser un modelo de clasificación, el riesgo principal sería la clasificación errónea, pero no hay evaluación pública disponible.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de aviso de licencia y cambios.
-- Madurez y soporte: repositorio con muy pocas descargas y sin comunidad, lo que reduce la probabilidad de mantenimiento o resolución de incidencias.
-- Verificación de integridad: aunque los hashes garantizan equivalencia con el checkpoint, la calidad del modelo subyacente no está avalada por benchmarks públicos en esta ficha.
+- Arquitectura personalizada: no se puede ejecutar con llama.cpp, Ollama ni mlx-lm de forma directa; obliga a usar el script y el código del proyecto.
+- Idioma: soporte limitado al inglés; no se indican idiomas addicionales.
+- Sin datos de contexto: no se conoce la longitud máxima de entrada.
+- Riesgo de alucinación: no evaluado; al ser un clasificador de documentos, el riesgo depende del uso concreto.
+- Sesgos: no se documentan sesgos conocidos, pero el entrenamiento con `nielsr/rvl_cdip_10_examples_per_class` (10 ejemplos por clase) sugiere un conjunto de evaluación limitado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe cumplir con atribución y avisos de licencia.
+- Estado de producción: el modelo tiene 56 descargas y 0 likes, con última actualización el 2026-12-22, por lo que su madurez no está contrastada.
+- La model card remite a documentación externa (`calibration/README.md`, `training/`) para detalles que no aparecen en la tarjeta.
 
 ## Enlaces
 
-- [Hugging Face: OCR-KEV-MLX](https://huggingface.co/Lucasgitguy-co/OCR-KEV-MLX)
-- [Hugging Face: OCR-KEV (original)](https://huggingface.co/Lucasgitguy-co/OCR-KEV)
-- [Hugging Face: OCR-KEV-GGUF](https://huggingface.co/Lucasgitguy-co/OCR-KEV-GGUF)
-- [Repositorio GitHub del proyecto](https://github.com/Gitguy268/ocr-kev)
-- [Scripts de verificación (verify_container.py / verify_pair.py)](https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep)
-- [Herramienta lvw-calibrate](https://github.com/Gitguy268/lvw-calibrate)
+- Hugging Face: https://huggingface.co/Lucasgitguy-co/OCR-KEV-MLX
+- Modelo original: https://huggingface.co/Lucasgitguy-co/OCR-KEV
+- Versión GGUF: https://huggingface.co/Lucasgitguy-co/OCR-KEV-GGUF
+- Repositorio de código: https://github.com/Gitguy268/ocr-kev
+- Scripts de verificación: https://github.com/Gitguy268/lvw-clone/tree/main/bench-sweep
+- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate
+- Dataset: https://huggingface.co/datasets/nielsr/rvl_cdip_10_examples_per_class

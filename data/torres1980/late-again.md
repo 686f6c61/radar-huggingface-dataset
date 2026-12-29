@@ -2,109 +2,99 @@
 
 ## Resumen
 
-Late Again es un modelo de clasificación tabular basado en scikit-learn desarrollado por Torres1980 (Robert Torres, Arc Intelligence). Predice qué planes de 401(k) pequeños declararán un nuevo retraso en el depósito de las aportaciones de los trabajadores al año siguiente, a partir de los formularios públicos 5500-SF del Departamento de Trabajo de EE. UU. (DOL). El problema que aborda es la priorización de riesgos de cumplimiento en planes de jubilación, un dominio donde los datos regulatorios son abundantes pero los recursos de inspección son limitados.
+Late Again es un modelo de clasificación tabular desarrollado por Robert Torres (Arc Intelligence) que predice qué planes de 401(k) pequeños volverán a reportar un depósito tardío de dinero de los trabajadores en el año siguiente. Se entrena a partir de formularios públicos 5500-SF del Departamento de Trabajo de Estados Unidos (DOL) y se distribuye como un pipeline de scikit-learn dentro del ecosistema de Hugging Face.
 
-El modelo se entrenó y evaluó una única vez sobre 584.775 planes, comparando una regla simple (haber llegado tarde el año anterior), una regresión logística y un modelo de gradient boosting. La versión de gradient boosting alcanza una precisión del 44,3% en el 1% de planes con mayor riesgo, frente al 4,2% de base aleatoria. Se distribuye con pesos en formato JSON (modelo logístico) y joblib (gradient boosting), e incluye una variante logística portable a cualquier lenguaje.
+El modelo aborda un problema de supervisión regulatoria: identificar planes con riesgo de incumplimiento bajo ERISA antes de que se produzca, permitiendo a asesores de planes priorizar qué clientes revisar primero. Se evaluó una única vez sobre 584.775 planes, comparando reglas simples, regresión logística y gradient boosting.
 
-Es relevante porque demuestra que los datos regulatorios tabulares abiertos permiten construir modelos de priorización interpretables y desplegables sin infraestructura de GPU, pensados para investigación, docencia y asesoramiento, no para acusar a empleadores.
+Su relevancia radica en que demuestra que datos públicos gubernamentales pueden generar señales predictivas útiles para la vigilancia financiera, aunque con limitaciones importantes: la precisión en el 1 % de mayor riesgo es del 44,3 %, lejos de ser una herramienta de acusación.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Gradient boosting y regresion logistica (scikit-learn) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo tabular, sin contexto textual) |
-| Tipos de cuantizacion | no disponible (no aplica; pesos en JSON y joblib) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Gradient boosting y regresión logística (clasificación tabular con scikit-learn) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo tabular por filas) |
+| Tipos de cuantización | No disponible (no requiere cuantización) |
+| Idiomas soportados | No disponible (datos tabulares numéricos y categóricos de formularios 5500-SF) |
 | Licencia | MIT |
-| Formato de pesos | JSON (regresion logistica) y joblib (gradient boosting) |
+| Formato de pesos | JSON (regresión logística: `logistic.json`); joblib de scikit-learn (gradient boosting, en la rama `results` del repositorio de GitHub) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea dos aproximaciones de clasificación tabular sobre características derivadas de las declaraciones del formulario 5500-SF: una regresión logística cuyos coeficientes se exportan como números planos (intercepto, medias de escalado y coeficientes por característica numérica, más coeficientes de sector y estado), y un modelo de gradient boosting de scikit-learn. Las características capturan el historial de depósitos del plan, sector y estado, entre otras. No se dispone de información sobre el número exacto de árboles, profundidad, hiperparámetros ni proceso de validación interno en la información proporcionada.
+El modelo es un clasificador tabular clásico. La versión principal de gradient boosting se distribuye como archivo joblib de scikit-learn, mientras que la regresión logística se exporta como JSON con intercepto, medias, escalas y coeficientes legibles en cualquier lenguaje. Las características incluyen variables numéricas y categóricas del formulario 5500-SF: sector, estado y métricas de los depósitos reportados.
 
-El entrenamiento se realizó sobre las declaraciones de 2023 del formulario 5500-SF para predecir nuevos retrasos en 2024, con un conjunto de prueba de 584.775 planes. No se documenta el uso de RLHF, DPO ni datos sintéticos. La innovación práctica destacable es la portabilidad del modelo logístico (ejecutable en cualquier lenguaje con aritmética básica) y la publicación del código de reentrenamiento en un repositorio de GitHub.
+El entrenamiento utiliza presentaciones del formulario 5500-SF de 2023 para predecir eventos de tardanza nueva en 2024. Se realizó una sola evaluación sobre 584.775 planes. No se dispone de información sobre número de tokens, composición del dataset detallada ni si se aplicó RLHF o DPO (no aplica a un modelo tabular). La línea base de referencia es una regla simple (tardío el año anterior), con precisión del 29,6 % en el 1 % más riesgoso y average precision de 0,150, frente al 4,2 % de selección aleatoria.
 
 ## Capacidades
 
-- Clasificación binaria tabular: predice la probabilidad de que un plan de 401(k) pequeño declare un nuevo retraso en el depósito al año siguiente.
-- Puntuación de riesgo por plan a partir de características numéricas, de sector y de estado.
-- Modelo logístico interpretable con coeficientes exportables a JSON para implementación en cualquier lenguaje.
-- Modelo de gradient boosting con mayor precisión en la cola de riesgo (1% y 5% más riesgoso).
-- No dispone de capacidades de generación de texto, código, matemáticas avanzadas, visión, audio ni tool calling.
-- No es un modelo multilingüe ni conversacional; su salida es una puntuación de probabilidad o una clasificación.
+- Clasificación binaria tabular: predice si un plan 401(k) reportará un nuevo depósito tardío el año siguiente.
+- Inferencia sobre features derivadas de formularios 5500-SF (sector, estado, métricas de depósitos).
+- Regresión logística exportable como JSON, ejecutable en cualquier lenguaje sin dependencias de scikit-learn.
+- Gradient boosting para mayor precisión predictiva dentro de scikit-learn.
+- No soporta generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- No dispone de modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Priorización de auditorías internas: un asesor de planes puede ordenar a sus clientes por probabilidad de nuevo retraso y revisar primero el 1% de mayor riesgo, donde la precisión alcanza el 44,3%.
-- Investigación académica en cumplimiento regulatorio: el modelo y el código de reentrenamiento permiten reproducir el análisis sobre datos públicos del DOL y estudiar factores asociados al retraso en depósitos.
-- Docencia en machine learning tabular: sirve como ejemplo completo de flujo con scikit-learn, desde características regulatorias hasta métricas de average precision y precisión en la cola.
-- Integración en paneles de supervisión: la regresión logística en JSON puede incrustarse en cualquier lenguaje o servicio sin dependencias de Python para puntuar planes en tiempo real.
-- Análisis exploratorio de riesgo: la aplicación Plan Health Explorer en Hugging Face Spaces permite consultar la puntuación de planes concretos y entender los factores de riesgo.
-- Evaluación comparativa de enfoques: la comparación entre regla simple, regresión logística y gradient boosting permite justificar decisiones de modelado en dominios regulatorios.
-- Detección temprana de planes con historial limpio: aunque la precisión es baja (15% en el 1% más riesgoso con 2023 limpio), el modelo puede señalizar casos a revisar manualmente.
+- Priorización de auditorías por asesores de planes: ordenar a los clientes propios por riesgo de tardanza nueva y revisar primero el 1 % más alto, aprovechando que la precisión en esa franja es del 44,3 % frente al 4,2 % aleatorio.
+- Supervisión interna de cumplimiento ERISA en firmas de servicios financieros: el modelo puntúa carteras de planes antes del cierre fiscal para asignar recursos de revisión.
+- Investigación académica sobre cumplimiento regulatorio: el JSON de regresión logística permite replicar o auditar los coeficientes en cualquier lenguaje sin dependencias.
+- Docencia en ciencia de datos aplicada a finanzas públicas: caso práctico con 584.775 filas y comparativa explícita entre regla simple, regresión logística y gradient boosting.
+- Análisis exploratorio de patrones por sector y estado: los coeficientes de regresión logística en JSON exponen directamente la contribución de cada sector y estado al riesgo.
+- Evaluación de políticas de vigilancia: los resultados del gradient boosting (AP 0,247) permiten comparar coste-beneficio de intervenciones dirigidas frente a aleatorias.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el conjunto de prueba de 584.775 planes (DOL Form 5500-SF, declaraciones de 2023 prediciendo 2024):
+Resultados declarados por el autor, evaluados una vez sobre 584.775 planes del formulario 5500-SF (2023 prediciendo 2024):
 
-| Método | Nuevamente tarde en 2024, 1% más riesgoso | Nuevamente tarde en 2024, 5% más riesgoso | Average precision |
+| Método | Nuevamente tardíos en 2024, 1 % más riesgoso | Nuevamente tardíos en 2024, 5 % más riesgoso | Average precision |
 |---|---|---|---|
-| Regla simple: tarde el año anterior | 29,6% | 29,6% | 0,150 |
-| Regresión logística (`logistic.json`) | 41,2% | 31,9% | 0,222 |
-| Gradient boosting | 44,3% | 32,8% | 0,247 |
-| Selección aleatoria (base) | 4,2% | 4,2% | no disponible |
+| Selección aleatoria | 4,2 % | No disponible | No disponible |
+| Regla simple: tardío el año anterior | 29,6 % | 29,6 % | 0,150 |
+| Regresión logística (`logistic.json`) | 41,2 % | 31,9 % | 0,222 |
+| Gradient boosting | 44,3 % | 32,8 % | 0,247 |
 
-Métricas del model-index oficial:
-
-| Métrica | Valor |
-|---|---|
-| Average precision (gradient boosting) | 0,247 |
-| Precisión en el 1% más riesgoso (gradient boosting) | 0,443 |
-
-Ambos resultados figuran como no verificados en el model-index.
+Métricas del model-index oficial: average precision 0,247 (gradient boosting) y precisión 0,443 en el 1 % más riesgoso (gradient boosting), ambas marcadas como no verificadas.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo es tabular y se ejecuta en CPU.
-- GPU recomendadas: no aplica; no requiere GPU.
-- Cabe en cualquier máquina consumer: el modelo logístico en JSON es un conjunto de coeficientes y el gradient boosting es un fichero joblib de scikit-learn.
-- Opciones de despliegue: Python con scikit-learn (gradient boosting y regresión logística), o cualquier lenguaje para el modelo logístico en JSON (implementación aritmética directa).
-- Latencia y throughput: no disponible en la información proporcionada. La puntuación de un lote de cientos de miles de planes puede ejecutarse en CPU, pero no se reportan tiempos concretos.
-- Carga de joblib: los ficheros joblib pueden ejecutar código al abrirse; cargar solo ficheros de confianza o reentrenar con el código del repositorio.
+- VRAM: no aplica (modelo tabular de scikit-learn, sin requisitos de GPU).
+- GPU: ninguna necesaria; la inferencia es de CPU. Funciona en equipos sin GPU.
+- Consumo: puede ejecutarse en cualquier máquina con Python y scikit-learn, o en cualquier lenguaje para la versión JSON de regresión logística.
+- Despliegue: joblib de scikit-learn; JSON autónomo; no requiere vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han encontrado modelos comparables de clasificación tabular para predicción de retrasos en planes de 401(k) en la información proporcionada. La comparación interna del propio autor es la siguiente:
+| Modelo | Tipo | Parámetros | Contexto | Rendimiento | Licencia |
+|---|---|---|---|---|---|
+| Late Again (gradient boosting) | Tabular clasificación | No disponible | No aplica | AP 0,247; precisión 44,3 % top 1 % | MIT |
+| Late Again (regresión logística) | Tabular clasificación | No disponible | No aplica | AP 0,222; precisión 41,2 % top 1 % | MIT |
+| Regla simple (tardío año anterior) | Regla heurística | 0 | No aplica | AP 0,150; precisión 29,6 % top 1 % | No aplica |
+| Selección aleatoria | Línea base | 0 | No aplica | 4,2 % | No aplica |
 
-| Modelo | Precisión en 1% más riesgoso | Average precision | Licencia |
-|---|---|---|---|
-| Regla simple (línea base) | 29,6% | 0,150 | no aplica |
-| Regresión logística (`logistic.json`) | 41,2% | 0,222 | MIT |
-| Gradient boosting (Late Again) | 44,3% | 0,247 | MIT |
-
-No se dispone de comparación con modelos externos de la misma tarea.
+No se han identificado modelos comparables de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo predice lo que un empleador declarará, no lo que realmente ocurrió; un plan que nunca admite un problema aparenta estar limpio.
-- Incluso en el 1% de mayor riesgo, más de la mitad de los planes no experimentaron un nuevo retraso.
-- Los retrasos de primera vez son difíciles de predecir: precisión del 15% en el 1% más riesgoso de planes con 2023 limpio.
-- Calibración: el modelo sobreestimó en 2024; en la décima parte más riesgosa esperaba un 29% y solo un 22% fueron efectivamente nuevos retrasos. Debe usarse la ordenación, no el porcentaje.
-- Si un plan repite el mismo importe en dólares, se trata como un fallo antiguo arrastrado y no como un retraso nuevo.
-- Uso previsto limitado a investigación, docencia y priorización de preguntas; no debe usarse para nombrar o acusar a empleadores ni para ninguna decisión sobre una persona.
+- El modelo predice lo que un empleador reportará, no lo que realmente ocurrió: un plan que nunca admite un problema aparece como limpio.
+- Incluso en el 1 % más riesgoso, más de la mitad de los planes no resultaron nuevos tardíos.
+- La tardanza por primera vez es difícil de predecir: la precisión en el 1 % más riesgoso entre planes con 2023 limpio cae al 15 %.
+- El modelo sobrestimó en 2024: en el décimo más riesgoso esperó un 29 % y solo un 22 % resultaron nuevos tardíos. Debe usarse el ranking, no el porcentaje.
+- Si un plan repite el importe idéntico, se trata como fallo antiguo arrastrado, no como nuevo.
+- No está destinado a nombrar ni acusar empleadores ni a tomar decisiones sobre personas.
 - No es asesoramiento legal, fiscal ni de inversión.
-- El modelo logístico asume el tratamiento documentado de características numéricas y de sector/estado; cualquier uso fuera de ese esquema requiere reentrenamiento.
-- Licencia MIT: uso comercial permitido, pero no se garantiza adecuación para fines regulatorios.
-- Características de joblib: los ficheros pueden ejecutar código al abrirse; solo cargar fuentes de confianza.
+- Los archivos joblib pueden ejecutar código al abrirse: cargar solo los de confianza o reentrenar con el código proporcionado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Torres1980/late-again
+- Modelo en Hugging Face: https://huggingface.co/Torres1980/late-again
 - Código y resultados completos: https://github.com/RTorres1980/late-again
 - Rama de resultados (modelo gradient boosting): https://github.com/RTorres1980/late-again/tree/results
-- Informe asociado (Zenodo): https://doi.org/10.5281/zenodo.25644405
-- Demo Plan Health Explorer: https://huggingface.co/spaces/Torres1980/plan-health-explorer
+- Informe interactivo en Weights & Biases: https://forge.coreweave.com/wandb/rtorres1980-arc-intelligence/late-again/reports/Late-Again--VmlldzoxODQ3Nzk5Mw==
+- Notebook en Kaggle: https://www.kaggle.com/code/roberttorres1980/which-401-k-plans-will-pay-workers-late
+- Informe "The Seventh Business Day" (DOI): https://doi.org/10.5281/zenodo.25644405
+- Plan Health Explorer (Space): https://huggingface.co/spaces/Torres1980/plan-health-explorer
 - Arc Intelligence: https://arcintelligence.net/

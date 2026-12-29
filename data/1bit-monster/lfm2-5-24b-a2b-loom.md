@@ -2,108 +2,120 @@
 
 ## Resumen
 
-`1bit-MONSTER/lfm2.5-24b-a2b-loom` es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) que empaqueta el checkpoint GGUF cuantizado `LFM2.5-24B-A2B-UD-Q4_K_XL.gguf` del repositorio `unsloth/LFM2.5-24B-A2B-GGUF`. No es un modelo nuevo ni un fine-tuning: es una distribución de inferencia optimizada para el runtime Loom sobre hardware AMD Ryzen AI Max+ 395 ("Strix Halo", iGPU Radeon 8060S), generada con el flujo de trabajo `loom-skills`.
+`1bit-MONSTER/lfm2.5-24b-a2b-loom` es un paquete de inferencia en formato Loom (programas `.loom` y una tarjeta `model.json`) que envuelve el checkpoint GGUF `LFM2.5-24B-A2B-UD-Q4_K_XL.gguf` del repositorio `unsloth/LFM2.5-24B-A2B-GGUF`, derivado del modelo LFM2.5-24B-A2B de LiquidAI. No es un modelo nuevo ni un fine-tune: es una distribucion optimizada para servir el GGUF sin modificar sobre GPU integrada AMD Radeon 8060S del sistema Ryzen AI Max+ 395 ("Strix Halo").
 
-El modelo subyacente, LFM2.5-24B-A2B, es un modelo de la familia Liquid AI con arquitectura MoE (24B parámetros totales, ~2B activos, según la nomenclatura A2B del identificador). El autor del paquete advierte explícitamente que la cuantización empaquetada queda por debajo de su umbral de calidad: mide 85,4 % de coincidencia top-1 y KLD medio de 0,0941 frente al GGUF BF16 de referencia, muy lejos del 95 % que exige su criterio.
+El problema que aborda es el despliegue local de un modelo de ~24.000 millones de parametros totales con ~2.000 millones activos (arquitectura MoE) en hardware de memoria unificada, mediante el runtime `loom-serve` de HRX/ROCm. El autor publica mediciones propias frente a llama.cpp ROCm: +5 % en decodificacion con prompt corto (100,7 frente a 95,7 tok/s), +15 % con contexto de 2k (99,2 frente a 85,9 tok/s), +8 % con 32k (74,7 frente a 69,2 tok/s) y mejoras de prefill de entre +32 % y +68 %.
 
-Su relevancia es de nicho pero concreta: sirve como referencia reproducible de rendimiento de Loom frente a llama.cpp ROCm sobre el mismo GGUF y la misma máquina, con ganancias medidas de entre +5 % y +68 % según la métrica (decodificación y prefill).
+Su relevancia ahora es doble: por un lado, muestra el estado de los runtimes alternativos a llama.cpp sobre Strix Halo; por otro, el autor advierte explicitamente de que la cuantizacion empaquetada (UD-Q4_K_XL) queda por debajo de su umbral de calidad (85,4 % de coincidencia top-1 y KLD medio de 0,0941 frente al GGUF BF16 de referencia), por lo que recomienda usar el GGUF de precision completa si se busca calidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (según nomenclatura A2B del modelo base); detalles internos no disponibles |
-| Parametros totales | 24B (según identificador del modelo) |
-| Parametros activos | ~2B (según nomenclatura A2B; no confirmado en la información disponible) |
-| Longitud de contexto | No disponible en la ficha; se reportan mediciones con contextos de hasta 32k tokens |
-| Tipos de cuantizacion | GGUF: UD-Q4_K_XL (empaquetado, 14,88 GB), Q8_0 (25,49 GB), Q3_K_M (11,46 GB), BF16 (47,96 GB) |
-| Idiomas soportados | No disponibles |
-| Licencia | `lfm1.0` (licencia "other" en tags de Hugging Face) |
-| Formato de pesos | GGUF (empaquetado en distribución Loom) |
+| Arquitectura | MoE (mezcla de expertos) del modelo base LFM2.5-24B-A2B; el paquete es un contenedor Loom sobre GGUF |
+| Parametros totales | 24B (segun la denominacion del modelo base) |
+| Parametros activos | 2B (denominacion A2B del modelo base) |
+| Longitud de contexto | no disponible en la informacion proporcionada (se miden escenarios de 2k y 32k tokens) |
+| Tipos de cuantizacion | UD-Q4_K_XL en el paquete; en el ladder medido aparecen tambien Q8_0, Q3_K_M y BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | `other` con `license_name: lfm1.0` (LFM 1.0 de LiquidAI) |
+| Formato de pesos | GGUF (empaquetado en un paquete Loom con `model.json` y programas `.loom`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base más allá de lo que sugiere el identificador `LFM2.5-24B-A2B` (familia LFM2.5 de Liquid AI, variante MoE con 24B parámetros totales y ~2B activos). No hay datos sobre número de tokens de entrenamiento, composición del dataset, ni si se aplicó RLHF o DPO.
+El artefacto es un paquete Loom generado sobre el checkpoint `LFM2.5-24B-A2B-UD-Q4_K_XL.gguf` de `unsloth/LFM2.5-24B-A2B-GGUF`, sin modificar. El modelo subyacente, LFM2.5-24B-A2B, es un transformer con mezcla de expertos de 24B parametros totales y 2B activos. No se proporcionan en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
-El paquete Loom en sí no modifica el checkpoint: la tarjeta indica explícitamente que envuelve el GGUF sin modificar. La innovación técnica relevante está en el runtime: Loom ejecuta el modelo sobre la iGPU AMD con espera activa de finalizaciones GPU (`completion_spin_ns=4294967295`) y pool de memoria fijo (`--pool_backing=fixed`), y el autor reporta ganancias frente a llama.cpp ROCm en decodificación y, sobre todo, en prefill (hasta +68 % en documentos de 32k tokens). No se usa decodificación especulativa: el GGUF no tiene cabeza MTP y no hay drafter para este modelo exacto.
+La contribucion tecnica del paquete no esta en el entrenamiento, sino en la ejecucion: el runtime `loom-serve` lleva a cabo `--pool_backing=fixed` (reserva fija del pool de memoria) y espera activa en las completaciones de GPU con `completion_spin_ns=4294967295`. Tambien se documenta que en el GGUF no hay cabecera MTP ni drafter para este modelo concreto, por lo que la decodificacion especulativa no esta disponible en ninguna de las dos mediciones comparadas.
+
+Un dato relevante es el propio ladder de calidad medido por el autor con `llama-perplexity --kl-divergence` (fork de llama.cpp `345dbad3c`, solo CPU, `-ngl 0 -t 4`, 16 ventanas de 512 tokens de `wikitext-2-raw`): el BF16 de referencia (47,96 GB, PPL 18,8096 ± 0,98342) sirve de logits de referencia; Q8_0 (25,49 GB) obtiene KLD 0,0405 y 90,25 ± 0,47 % de mismo top-1; el UD-Q4_K_XL del paquete (14,88 GB) obtiene KLD 0,0941 y 85,37 ± 0,55 %; y un Q3_K_M generado localmente (11,46 GB) cae a KLD 0,3487 y 72,25 ± 0,70 %. Ningun fichero del repositorio alcanza el umbral del 95 % fijado por el autor.
 
 ## Capacidades
 
-- Generación de texto conversacional vía API compatible con OpenAI (`/v1/chat/completions`).
-- Servido en modo chat mediante `loom-serve`.
-- Procesamiento de prompts largos: se han medido prefill y decode con contextos de hasta 32k tokens.
-- Soporte de múltiples flujos concurrentes: se reportan mediciones con 4 streams en paralelo (216,5 tok/s agregados).
-- Tool calling, function calling, agentes, visión, audio o modo de razonamiento: no disponibles en la información proporcionada.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto conversacional via API compatible con OpenAI (`/v1/chat/completions` en el puerto 8080 de `loom-serve`).
+- Razonamiento y generacion en modelos MoE con 2B parametros activos y 24B totales.
+- Contexto largo: se miden y reportan escenarios de decodificacion y prefill con 2k y 32k tokens.
+- Servicio concurrente: se reporta rendimiento agregado con 4 flujos paralelos.
+- Capacidades de codigo, matematicas, tool calling, function calling, agentes, capacidades multilingues, modo thinking, vision o audio: no disponibles en la informacion proporcionada.
+- No hay decodificacion especulativa habilitada (el GGUF no incluye cabeza MTP ni drafter para este modelo).
 
 ## Casos de uso
 
-- Evaluación comparativa de runtimes de inferencia: usar este paquete para reproducir la comparativa Loom frente a llama.cpp ROCm sobre el mismo GGUF y la misma máquina, con metodología documentada (wikitext-2, ventanas de 512 tokens, KLD y coincidencia top-1).
-- Despliegue local en equipos AMD Strix Halo: el paquete está pensado para Ryzen AI Max+ 395 con iGPU Radeon 8060S; permite servir un modelo de 24B en ~15 GB de cuantización Q4 sin GPU dedicada, con ~100 tok/s de decodificación en prompt corto.
-- Chat conversacional local con API OpenAI-compatible: `loom-serve` expone `/v1/chat/completions`, lo que permite integrarlo con clientes y frameworks existentes sin adaptadores propios.
-- Servicio multiusuario ligero: con 4 streams concurrentes y 216,5 tok/s agregados medidos, es adecuado para un pequeño grupo de usuarios simultáneos en una sola máquina.
-- Procesamiento de documentos largos: el prefill medido a 32k tokens (2.897 tok/s en Loom) permite resumir o analizar documentos extensos en local, aunque con la advertencia de calidad de la cuantización.
-- Banco de pruebas de cuantizaciones: la escalera de cuantizaciones medida (BF16, Q8_0, UD-Q4_K_XL, Q3_K_M) sirve para estudiar el impacto de la cuantización en la fidelidad de logits (KLD de 0,0000 a 0,3487) en un modelo MoE de 24B.
+- Inferencia local en equipos con Ryzen AI Max+ 395 (Strix Halo): el paquete esta generado y medido para esa GPU integrada, de modo que un desarrollador puede servir el modelo sin GPU discreta dedicada, con 14,88 GB de fichero y memoria unificada del sistema.
+- Asistente de chat conversacional autohospedado: `loom-serve` expone un endpoint compatible con la API de OpenAI, por lo que se puede conectar directamente a clientes existentes sin adaptar codigo de aplicacion.
+- Procesamiento de documentos de hasta 32k tokens: los datos de prefill (2.897,4 tok/s con 32k en Loom frente a 1.720,5 tok/s de llama.cpp) son el escenario donde el paquete muestra mayor ventaja, adecuado para resumen y extraccion de informacion sobre documentos extensos.
+- Evaluacion comparativa de runtimes: el paquete incluye una metodologia reproducible (mismo GGUF, misma maquina, misma sesion, mismos prompts) que sirve como referencia para medir el rendimiento de Loom frente a llama.cpp ROCm en hardware Strix Halo.
+- Entornos de desarrollo y pruebas de modelos MoE: dado su caracter de artefacto de investigacion con 191 descargas, es util para experimentar con cuantizaciones de un MoE de 24B/2B y para comparar el ladder de calidad (KLD y mismo top-1) frente a BF16.
+- Servicio multi-cliente pequeño: los 4 flujos en paralelo (216,5 tok/s agregados en Loom frente a 157,5 en llama.cpp) permiten atender un grupo reducido de usuarios concurrentes en un solo nodo.
+- Rigurosidad de calidad en prototipos: el aviso explicito del autor sobre el 85,37 % de coincidencia top-1 hace que este paquete solo sea recomendable en prototipos o tareas tolerantes a degradacion, no en produccion sensible a fidelidad; para produccion, el propio autor remite al GGUF en BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí hay métricas de fidelidad de cuantización y de rendimiento de inferencia:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos numericos publicados son mediciones de calidad de cuantizacion y de rendimiento del runtime.
 
-Fidelidad de cuantización frente a BF16 (wikitext-2, 16 ventanas × 512 tokens, CPU, llama.cpp fork `345dbad3c`, `-ngl 0`):
+Calidad de cuantizacion frente al BF16 de referencia (16 ventanas x 512 tokens de wikitext-2-raw, CPU, `llama-perplexity --kl-divergence`):
 
-| Fichero | Tamano | KLD medio vs BF16 | Coincidencia top-1 |
+| Fichero | Tamano | KLD medio vs BF16 | Mismo top-1 |
 |---|---|---|---|
-| BF16 (referencia) | 47,96 GB | 0,0000 | 100,00 % |
-| Q8_0 | 25,49 GB | 0,0405 | 90,25 ± 0,47 % |
-| UD-Q4_K_XL (empaquetado) | 14,88 GB | 0,0941 | 85,37 ± 0,55 % |
-| Q3_K_M (local, sin imatrix) | 11,46 GB | 0,3487 | 72,25 ± 0,70 % |
+| `LFM2.5-24B-A2B-BF16.gguf` (referencia) | 47,96 GB | 0,0000 | 100,00 % (frente a sus propios logits) |
+| `LFM2.5-24B-A2B-Q8_0.gguf` | 25,49 GB | 0,0405 | 90,25 ± 0,47 % (bajo el umbral del 95 %) |
+| `LFM2.5-24B-A2B-UD-Q4_K_XL.gguf` (paquete) | 14,88 GB | 0,0941 | 85,37 ± 0,55 % (bajo el umbral del 95 %) |
+| `LFM2.5-24B-A2B-local-Q3_K_M.gguf` (vecino inferior) | 11,46 GB | 0,3487 | 72,25 ± 0,70 % (bajo el umbral del 95 %) |
 
-Rendimiento Loom frente a llama.cpp ROCm (AMD Ryzen AI Max+ 395, Radeon 8060S, mismo GGUF y sesión):
+Rendimiento Loom frente a llama.cpp ROCm (AMD Ryzen AI Max+ 395 con Radeon 8060S, Puppy 26.04, mismo GGUF y mismos prompts):
 
-| Metrica | llama.cpp | Loom | Margen | % del roofline |
-|---|---|---|---|---|
-| Decode tok/s, prompt corto | 95,7 | 100,7 | +5 % | 76 % |
-| Decode tok/s, contexto 2k | 85,9 | 99,2 | +15 % | 77 % |
-| Decode tok/s, contexto 32k | 69,2 | 74,7 | +8 % | 78 % |
-| Prefill tok/s, documento 1k | 2290,6 | 3015,2 | +32 % | 30 % |
-| Prefill tok/s, documento 2k | 2155,7 | 3284,0 | +52 % | 33 % |
-| Prefill tok/s, documento 8k | 2248,0 | 3406,9 | +52 % | 37 % |
-| Prefill tok/s, documento 16k | 1999,9 | 3277,5 | +64 % | 38 % |
-| Prefill tok/s, documento 32k | 1720,5 | 2897,4 | +68 % | 38 % |
-| 4 streams, decode agregado | 157,5 | 216,5 | +37 % | 41 % |
+| Metrica | llama.cpp | Loom | Margen | Roofline | % de roofline |
+|---|---|---|---|---|---|
+| Decode tok/s, prompt corto | 95,7 | 100,7 | +5 % | 132,2 | 76 % |
+| Decode tok/s, contexto 2k | 85,9 | 99,2 | +15 % | 129,2 | 77 % |
+| Decode tok/s, contexto 32k | 69,2 | 74,7 | +8 % | 95,8 | 78 % |
+| Prefill tok/s, documento 1k | 2.290,6 | 3.015,2 | +32 % | 9.896,2 | 30 % |
+| Prefill tok/s, documento 2k | 2.155,7 | 3.284,0 | +52 % | 9.805,4 | 33 % |
+| Prefill tok/s, documento 8k | 2.248,0 | 3.406,9 | +52 % | 9.294,1 | 37 % |
+| Prefill tok/s, documento 16k | 1.999,9 | 3.277,5 | +64 % | 8.689,9 | 38 % |
+| Prefill tok/s, documento 32k | 1.720,5 | 2.897,4 | +68 % | 7.690,0 | 38 % |
+| 4 flujos, decode agregado tok/s | 157,5 | 216,5 | +37 % | 523,2 | 41 % |
+| Decodificacion especulativa | n/a | n/a | n/a | n/a | n/a |
+
+Metodologia declarada: valores medianos de una sesion (4 flujos: mediana de 1); Loom cronometrado por el cliente y llama.cpp por su servidor; sin barrido de ajustes en ninguno de los dos motores; sin drafting en ninguna fila; los argumentos del servidor llama.cpp ROCm no se registraron; un margen dentro de +-3 % se considera empate.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el GGUF empaquetado ocupa 14,88 GB (UD-Q4_K_XL); la referencia BF16 ocupa 47,96 GB; Q8_0, 25,49 GB; Q3_K_M, 11,46 GB. En Strix Halo la memoria es unificada (CPU/iGPU), por lo que el modelo se sirve desde la memoria del sistema.
-- GPU objetivo: AMD Ryzen AI Max+ 395 con iGPU Radeon 8060S (Strix Halo). Las mediciones se hicieron en esa plataforma, con `--device=amdgpu://`.
-- GPU consumer dedicadas (RTX 4090, etc.): no disponible en la información proporcionada; el paquete está orientado a AMD.
-- Despliegue: runtime Loom (`pipx install "hrx-loom[hf]==0.3.0"`, `loom-fetch`, `loom-serve`). La comparativa usa llama.cpp ROCm como alternativa sobre el mismo GGUF.
-- Latencia y throughput: ~100 tok/s de decode en prompt corto y ~2.900-3.400 tok/s de prefill según longitud del documento, medidos en Loom sobre Strix Halo. El margen frente a llama.cpp ROCm va de +5 % (decode corto) a +68 % (prefill 32k).
+- VRAM/memoria: 14,88 GB para el fichero UD-Q4_K_XL del paquete; 47,96 GB para el BF16 de referencia; 25,49 GB para Q8_0 y 11,46 GB para Q3_K_M. La medicion se hizo en memoria unificada de un AMD Ryzen AI Max+ 395 con Radeon 8060S, no en una GPU discreta con VRAM dedicada.
+- GPU objetivo del paquete: AMD Radeon 8060S (integrada, arquitectura Strix Halo) mediante ROCm/HRX.
+- Otras GPU (A100, H100, RTX 4090): no se reportan datos para este paquete; el autor solo midio en la Radeon 8060S.
+- Opciones de despliegue: `hrx-loom[hf]==0.3.0` con `loom-fetch` y `loom-serve` (bandera `--device=amdgpu://`, `--pool_backing=fixed`); la comparativa se hace contra llama.cpp ROCm. No se documentan vLLM, Ollama ni TGI para este paquete.
+- Throughput medido (Loom): 100,7 tok/s en decode corto, 99,2 tok/s a 2k, 74,7 tok/s a 32k; prefill de 3.015,2 a 3.406,9 tok/s entre 1k y 8k y 2.897,4 tok/s a 32k; 216,5 tok/s agregados con 4 flujos.
+- Latencia: no se proporciona latencia por peticion (p. ej. time-to-first-token); solo tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LFM2.5-24B-A2B (este paquete, GGUF UD-Q4_K_XL) | 24B totales / ~2B activos (MoE) | No disponible (medido hasta 32k) | 85,37 % top-1 vs BF16; ~100 tok/s decode en Strix Halo | lfm1.0 | Hugging Face (131 descargas) |
-| LFM2.5-24B-A2B (referencia BF16, unsloth) | 24B totales / ~2B activos (MoE) | No disponible | 100 % top-1 por definición; 47,96 GB | lfm1.0 | Hugging Face |
-| LFM2.5-24B-A2B (Q8_0, unsloth) | 24B totales / ~2B activos (MoE) | No disponible | 90,25 % top-1 vs BF16; 25,49 GB | lfm1.0 | Hugging Face |
+Comparativa entre variantes del mismo modelo base y motor de ejecucion:
 
-No se dispone de datos de benchmarks de tareas para comparar con modelos de otros fabricantes de tamaño similar.
+| Elemento | Parametros | Contexto | Calidad vs BF16 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Este paquete (Loom, UD-Q4_K_XL) | 24B totales / 2B activos | 2k y 32k medidos; maximo no disponible | KLD 0,0941; 85,37 % top-1 | lfm1.0 | Hugging Face, via `loom-fetch` |
+| `LFM2.5-24B-A2B-Q8_0.gguf` | 24B totales / 2B activos | no disponible | KLD 0,0405; 90,25 % top-1 | lfm1.0 | Repo `unsloth/LFM2.5-24B-A2B-GGUF` |
+| `LFM2.5-24B-A2B-BF16.gguf` (referencia) | 24B totales / 2B activos | no disponible | 100 % (referencia) | lfm1.0 | Repo `unsloth/LFM2.5-24B-A2B-GGUF` |
+| llama.cpp ROCm sirviendo el mismo GGUF UD-Q4_K_XL | 24B totales / 2B activos | 2k y 32k medidos | Mismo fichero GGUF | lfm1.0 | Motor alternativo |
+
+No se dispone de datos en la informacion proporcionada para comparar con modelos de otros autores del mismo tamano o de la misma tarea.
 
 ## Limitaciones y advertencias
 
-- El propio autor marca el paquete como "below our quality bar": la cuantización UD-Q4_K_XL alcanza 85,4 % de coincidencia top-1 y KLD medio de 0,0941 frente a BF16, por debajo del 95 % exigido; ninguna cuantización del repositorio base supera ese umbral (la mejor, Q8_0, llega a 90,25 %). Para calidad, el autor recomienda usar el GGUF a precisión completa.
-- La comparativa de rendimiento frente a llama.cpp se hizo con una sola sesión (mediana de 1), sin barrido de ajustes en ninguno de los dos motores, y los argumentos del servidor llama.cpp ROCm no se registraron; los márgenes dentro de ±3 % deben considerarse empate.
-- La licencia `lfm1.0` es "other": no se detallan en la información disponible las restricciones para uso comercial; deben consultarse los términos de la licencia LFM 1.0 antes de desplegar en producción.
-- Riesgo de alucinación y sesgos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles.
-- El paquete está atado al runtime Loom y a hardware AMD Strix Halo; no es portable a otros runtimes sin usar el GGUF subyacente directamente.
-- No hay cabeza MTP ni drafter para este modelo, por lo que no se dispone de decodificación especulativa.
+- El propio autor marca el paquete como "below our quality bar": el UD-Q4_K_XL mide 85,37 % de mismo top-1 y KLD medio de 0,0941 frente al BF16, lejos de su umbral del 95 %. Ningun fichero del repositorio base alcanza ese umbral (el mejor, Q8_0, llega al 90,25 %).
+- Recomendacion explicita del autor para tareas de calidad: usar el GGUF en precision completa (BF16, 47,96 GB).
+- Licencia `lfm1.0` (etiquetada como `other`): no se detallan en la informacion disponible las condiciones para uso comercial; hay que revisar el texto de la licencia LFM 1.0 antes de desplegar en produccion.
+- Requiere el runtime `hrx-loom` en version 0.3.0 y GPU AMD con ROCm; no hay datos de funcionamiento en CUDA ni en Apple Silicon.
+- Las mediciones de rendimiento provienen de una unica sesion y una unica maquina (mediana de 1), sin barrido de ajustes y con los argumentos de llama.cpp ROCm sin registrar; deben tratarse como orientativas.
+- La decodificacion especulativa no esta disponible (sin cabeza MTP en el GGUF ni drafter para este modelo).
+- No se han publicado resultados de benchmarks academicos del modelo, ni informacion sobre sesgos, idiomas soportados o riesgo de alucinacion.
+- El numero de descargas (191) y de likes (0) indica un uso muy limitado y poco contraste de la comunidad.
+- El paquete no modifica el checkpoint; cualquier limitacion del modelo LFM2.5-24B-A2B en cuanto a idiomas, contexto maximo o alucinacion aplica igualmente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/1bit-MONSTER/lfm2.5-24b-a2b-loom
-- Modelo base (GGUF): https://huggingface.co/unsloth/LFM2.5-24B-A2B-GGUF
-- Repositorio del runtime Loom: https://github.com/ROCm/hrx-system
+- Hugging Face (este paquete): https://huggingface.co/1bit-MONSTER/lfm2.5-24b-a2b-loom
+- Repositorio del GGUF base: https://huggingface.co/unsloth/LFM2.5-24B-A2B-GGUF
+- Runtime Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
 - Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
-- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Ecosistema Loom: https://loom-fun.github.io/loom-dev/

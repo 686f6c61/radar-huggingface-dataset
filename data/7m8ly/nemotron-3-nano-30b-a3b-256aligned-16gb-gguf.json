@@ -5,7 +5,7 @@
   "author": "7m8ly",
   "url": "https://huggingface.co/7m8ly/Nemotron-3-Nano-30B-A3B-256Aligned-16GB-GGUF",
   "created_at": "2026-12-26T17:46:33.000Z",
-  "updated_at": "2026-12-27T15:23:39.000Z",
+  "updated_at": "2026-12-28T20:24:09.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 2,
+  "likes": 3,
   "downloads_30d": 3447,
   "trending_score": 0,
   "parameters": 36281670592,

@@ -1,114 +1,126 @@
 # kudaliar/tiny-voca-id
 
 ## Resumen
-tiny-voca-id es un modelo de texto a voz (TTS) en indonesio desarrollado por el usuario kudaliar, de código abierto (licencia Apache 2.0) y pensado para ejecutarse en local sin internet ni tarjeta gráfica. Con apenas 4,5 millones de parámetros, genera audio a 24 kHz a partir de texto escrito, incluyendo normalización de números, importes monetarios, horas y abreviaturas. Ofrece cuatro voces sintéticas (mujer, hombre, niña y niño), ninguna de las cuales imita a personas reales.
 
-El proyecto se publica como vista previa: la naturalidad de las voces todavía no ha sido evaluada por hablantes nativos. El repositorio ocupa unos 0,1 GB e incluye pesos en formato ONNX (14,6 MB en versión estándar de 16 bits, 9,8 MB en versión ligera y 9,2 MB en int8). La arquitectura tiny-voca convierte la secuencia de sonidos del texto en duraciones, tono y, finalmente, onda de audio.
+tiny-voca-id es un modelo de síntesis de voz (text-to-speech) en indonesio desarrollado por el usuario kudaliar, publicado en Hugging Face el 26 de diciembre de 2026. Se trata de un modelo extremadamente compacto: 4,5 millones de parámetros y 7,1 MB en disco (4,5 MB en la variante ligera), diseñado para ejecutarse en CPU sin conexión a internet ni tarjeta gráfica. Está disponible en formato ONNX y se distribuye bajo licencia Apache 2.0.
 
-Su relevancia radica en ser un modelo TTS de muy bajo coste computacional, entrenado desde cero con un presupuesto de aproximadamente 24 dólares en RunPod, con datos de entrenamiento, reglas de pronunciación y receta de entrenamiento completamente abiertos. Esto lo hace útil para demostraciones, prototipos y aplicaciones sin GPU en indonesio, un idioma con poca cobertura en TTS abierto.
+El modelo resuelve un problema concreto: la ausencia de motores TTS abiertos y ligeros para indonesio que funcionen en portátiles y navegadores. Incluye un léxico de 3.946 lecturas para resolver ambigüedades del indonesio escrito (como la diferencia entre *e* en "pecel" y "lele") y reglas para expandir números, moneda (Rp12.500) y horas (08.15). Ofrece cuatro voces sintéticas (femenina, masculina, niña y niño), todas ficticias.
+
+Su relevancia radica en la combinación de tamaño reducido, velocidad (32x tiempo real en un Ryzen 5 6600H y 5x en navegador con la versión estándar) y una evaluación reproducible publicada junto al modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | tiny-voca (modelo neuronal de conversion de sonidos a duraciones, tono y onda de audio a 24 kHz) |
-| Parametros totales | ~4,5 millones |
+| Arquitectura | tiny-voca (no se especifica la arquitectura interna en la informacion disponible) |
+| Parametros totales | 4,5 millones |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, sin ventana de contexto conversacional) |
-| Tipos de cuantizacion | 16 bits (estandar y ligera) e int8 |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantizacion | pesos en 4 y 8 bits (versiones estandar y ligera); se mencionan archivos 16-bit en las mediciones |
 | Idiomas soportados | indonesio (id) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX |
-| Frecuencia de muestreo de audio | 24 kHz |
-| Voces disponibles | 4 (mujer, hombre, niña, niño) |
-| Tamano de los pesos | 14,6 MB (estandar), 9,8 MB (ligera), 9,2 MB (int8) |
-| Requiere GPU | no (ejecucion en CPU y navegador) |
+| Tamano en disco | 7,1 MB (estandar), 4,5 MB (ligera) |
+| Voces | 4 (femenina, masculina, nina, nino) |
+| Velocidad ajustable | factor de 0,5 a 2 |
 
 ## Arquitectura y entrenamiento
-tiny-voca-id se basa en la arquitectura tiny-voca de Muhammed Nazeem, entrenada desde cero, con una receta derivada de tiny-voca-any-language y un motor de entrenamiento inspirado en tiny-voca-it. El pipeline tiene dos etapas: primero, un procesador de texto convierte, por ejemplo, "Rp12.500" en "dua belas ribu lima ratus rupiah" y transforma cada palabra en una secuencia de sonidos mediante reglas en archivos de datos compartidos entre Python y JavaScript; después, la red neuronal predice la duración de cada sonido, su tono y la señal de audio resultante a 24 kHz.
 
-Los datos de entrenamiento son sintéticos y generados por ordenador: 19.463 clips (17,3 horas) leídos por el modelo maestro VoxCPM2 con voces ficticias, filtrados con Whisper y con un alineador de fonemas. La versión estándar emplea un vocoder (Vocos) y la versión ligera ("bawaan") usa el generador de voz original de tiny-voca. El autor documenta una receta de reentrenamiento en RunPod con un coste aproximado de 24 dólares. No se informa de RLHF ni de DPO.
+El modelo sigue la arquitectura tiny-voca, un diseño de TTS compacto entrenado desde cero. No se detalla en la informacion disponible si emplea un transformer, un codificador acustico con vocoder integrado u otra variante; lo unico confirmado es su ejecucion mediante ONNX Runtime y su tamano de 4,5 millones de parametros.
+
+El entrenamiento utilizo 19.463 clips (17,3 horas de audio), todos generados sinteticamente: VoxCPM2 leia las frases y posteriormente Whisper junto con un alineador de fonemas descartaban las muestras erroneas. El proceso completo consumio 32,5 horas en una GPU alquilada, con un coste aproximado de 24 dolares, y los scripts y configuraciones estan publicados en el repositorio. No se menciona el uso de RLHF ni DPO. Como innovacion destacable, el proyecto separa el modelo de un lexicon externo de 3.946 entradas mas reglas de normalizacion de texto, lo que permite corregir pronunciaciones sin reentrenar el modelo.
 
 ## Capacidades
-- Síntesis de voz en indonesio a partir de texto, en local y sin conexión a internet.
-- Cuatro voces sintéticas: mujer, hombre, niña y niño.
-- Normalización de texto: convierte números, importes como "Rp12.500", horas, abreviaturas y nombres en la pronunciación esperada.
-- Control de velocidad de habla mediante el parámetro `kecepatan` (por ejemplo, `kecepatan=1.2`).
-- API de Python que devuelve un array de numpy (`suara.ucap(...)`) y permite guardar archivos WAV (`suara.simpan(...)`).
-- Personalización de pronunciación: permite enseñar palabras nuevas en tiempo de ejecución (`suara.depan.ajari(...)`) y ampliar el léxico con archivos TSV.
-- Ejecución en navegador mediante ONNX y despliegue web estático.
-- No dispone de tool calling, agentes, visión ni otras modalidades que no sean texto a voz.
+
+- Sintesis de voz en indonesio a partir de texto escrito.
+- Cuatro voces distintas: femenina, masculina, nina y nino, todas ficticias.
+- Control de velocidad de habla en un rango de 0,5 a 2 veces.
+- Variante ligera (`ringan=True`) con la mitad de tamanos y el doble de velocidad.
+- Salida en archivo WAV o como array de NumPy (`ucap`).
+- Personalizacion de pronunciacion por palabra mediante el metodo `ajari` y el lexicon `kata.tsv`.
+- Normalizacion de texto: expansion de cantidades monetarias (Rp12.500), horas (08.15), abreviaturas y mezcla con ingles.
+- Ejecucion offline tras la primera descarga y verificacion SHA-256 del modelo.
+- Ejecucion en navegador mediante ONNX (demo publicada).
+- No se menciona soporte de tool calling, agentes, vision ni audio de entrada.
 
 ## Casos de uso
-- Lectura por voz de aplicaciones y sitios web en indonesio: la API ligera (9,8 MB, 72 veces tiempo real en un Ryzen 5 6600H) permite narrar contenido dinámico en el cliente sin GPU.
-- Accesibilidad para personas con discapacidad visual: el modelo puede leer en voz alta textos, cifras y precios ya normalizados, con varias voces para adecuar la locución al contexto.
-- Prototipado de asistentes de voz en indonesio: su API de Python permite integrar la síntesis en un pipeline de ASR y diálogo sin dependencias de servicios en la nube.
-- Demostraciones offline en aplicaciones de escritorio: el primer uso descarga 14,6 MB y verifica el SHA-256; a partir de ahí funciona sin internet, lo que encaja en entornos aislados.
-- Locución de contenido educativo o informativo en indonesio para prototipos y didácticas: la separación entre normalización de texto y voz facilita generar anuncios con precios y horas pronunciados correctamente.
-- Evaluación e investigación de TTS de bajo consumo: el proyecto publica dataset, reglas de pronunciación y receta de entrenamiento, lo que lo convierte en una base abierta para experimentar con modelos ligeros en otros idiomas.
-- Generación de audio para pruebas automáticas: la disponibilidad de tres cuantizaciones y un modo int8 permite comparar calidad y rendimiento en entornos de CI sin recursos dedicados.
+
+- Lectura de articulos y noticias en aplicaciones web: la demo en navegador demuestra que el modelo puede integrarse en una pagina para leer texto en voz alta sin servidor, con 5x tiempo real en portatil.
+- Accesibilidad para personas con discapacidad visual: un lector de pantalla en indonesio que funcione sin conexion a internet y sin GPU, ejecutable en portatiles modestos (150 MB de memoria en la version estandar).
+- Asistentes de voz embebidos en dispositivos de bajo consumo: con 4,5 millones de parametros y ejecucion en CPU, puede desplegarse en Raspberry Pi o similar, aunque la velocidad en movil no ha sido medida.
+- Aplicaciones educativas para aprendizaje de indonesio: las voces infantiles y múltiples registros permiten generar ejercicios de pronunciacion y dictados con velocidad ajustable.
+- Sistemas de anuncios y avisos automatizados: la normalizacion de horas y cantidades (08.15, Rp12.500) hace al modelo adecuado para leer horarios y precios en transporte publico o comercio.
+- Prototipado rapido de interfaces conversacionales: la API de Python sencilla (`Suara().simpan(...)`) permite generar clips en segundos durante desarrollo, con cuatro voces para distinguir interlocutores.
+- Investigacion en TTS de bajos recursos: el modelo publica corpus sintetico, scripts de entrenamiento y benchmark reproducible, sirviendo como base para otros idiomas con pocos recursos.
 
 ## Benchmarks y rendimiento
-Los datos publicados en la model card (medidos el 26 de diciembre de 2026) comparan la versión maestra (VoxCPM2), la versión con vocoder estandar y la versión ligera ("bawaan"):
 
-| Metrica | Maestro | Vocoder | Ligera |
+Tabla de mediciones publicada por el autor (26-27 de diciembre de 2026):
+
+| Metrica | VoxCPM2 (profesor) | Estandar | Ligera |
 |---|---|---|---|
-| Tasa de caracteres mal reconocidos por Whisper (480 clips de prueba) | 0,27% | 0,28% | 0,29% |
-| Tasa de palabras mal reconocidas por Whisper (mismos clips) | 1,8% | 2,0% | 2,0% |
-| Caracteres mal reconocidos en frases dificiles (800 clips) | 6,9% | 0,7% | 0,7% |
-| Tamano del archivo en 16 bits | no disponible | 14,6 MB | 9,8 MB |
-| Velocidad en portatil (Ryzen 5 6600H) | no disponible | 33x tiempo real | 72x tiempo real |
+| Caracteres mal oidos por Whisper (480 clips) | 0,27% | 0,28% | 0,29% |
+| Palabras mal oidas por Whisper (480 clips) | 1,8% | 2,0% | 2,0% |
+| Caracteres mal oidos en frases dificiles (800 clips) | no evaluado | 0,7% | 0,7% |
+| Tamano de archivo | no disponible | 7,1 MB | 4,5 MB |
+| Velocidad en portatil (Ryzen 5 6600H) | no disponible | 32x tiempo real | 71x tiempo real |
 | Velocidad en navegador (mismo portatil) | no disponible | 5x | 12x |
-| Memoria en portatil | no disponible | 150 MB | 125 MB |
-| UTMOS (voz masculina) | no disponible | 3,4 | 2,5 |
+| Memoria en portatil | no disponible | 150 MB | 115 MB |
+| UTMOS (220 frases) | no disponible | 2,95 | 2,78 |
 
-Notas del autor: las frases difíciles incluyen números, dinero, horas, abreviaturas, nombres, palabras con la letra e y mezcla de inglés; el maestro lee texto sin preprocesar y el resto recibe texto normalizado, por lo que su cifra (6,9%) no es directamente comparable. Los clips de prueba del maestro ya pasaron el filtro de Whisper, lo que mejora ligeramente sus cifras. UTMOS no está calibrado para el indonesio y solo se usa para comparar versiones del propio modelo. No hay más benchmarks en la información disponible.
+Comparativa con otros motores TTS indonesios (220 frases, mismo portatil, medicion del propio autor):
+
+| Motor | Tamano | Palabras malas, frases dificiles | Palabras malas, frases noticia | UTMOS | Diferencia fonemica vs humano | Velocidad (1 hilo) | Memoria | Voces |
+|---|---|---|---|---|---|---|---|---|
+| tiny-voca-id | 7,1 MB | 5,0% | 2,4% | 2,95 | 36% | 17x | 174 MB | 4 |
+| tiny-voca-id ligera | 4,5 MB | 5,3% | 2,1% | 2,78 | 35% | 34x | 131 MB | 4 |
+| Tutur | no disponible en el fragmento | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+Notas del autor: los pesos finales se almacenan en 4 y 8 bits; en 120 clips, Whisper confundio el 1,4% de palabras en la version estandar (1,3% con archivos 16-bit), con UTMOS identico. En la version ligera, la voz masculina obtiene UTMOS 2,5 frente a 3,4 en la estandar. El UTMOS no fue disenado para indonesio, por lo que los valores son aproximados.
 
 ## Requisitos de hardware
-- VRAM no aplica: el modelo se ejecuta en CPU y en navegador sin GPU.
-- Memoria RAM estimada: 150 MB con la versión con vocoder y 125 MB con la versión ligera en un portátil con Ryzen 5 6600H.
-- Rendimiento en ese mismo portátil: 33 veces tiempo real (versión con vocoder) y 72 veces tiempo real (versión ligera); en navegador, 5x y 12x respectivamente.
-- Tamaño en disco: 14,6 MB (16 bits estandar), 9,8 MB (ligera) y 9,2 MB (int8).
-- No se informa de la velocidad en teléfonos móviles ni en Safari.
-- Opciones de despliegue: paquete de Python `tiny-voca-id`, runtime ONNX (incluido en navegador mediante ONNX Runtime Web) y ejecución desactivando la telemetría con `ORT_DISABLE_TELEMETRY=1`.
-- No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI por tratarse de un modelo TTS y no de un LLM.
+
+- Inferencia en CPU: no requiere GPU; el modelo ocupa 7,1 MB (estandar) o 4,5 MB (ligera) en disco y consume 150 MB (estandar) o 115 MB (ligera) de memoria en un Ryzen 5 6600H.
+- Velocidad: 32x tiempo real (estandar) y 71x (ligera) en CPU de portatil; en navegador con ONNX, 5x y 12x respectivamente; 17x y 34x con un solo hilo de CPU.
+- GPU: no necesaria; no se documentan requisitos ni mejoras con GPU.
+- Despliegue: ONNX Runtime (Python >= 3.10) mediante el paquete `tiny-voca-id`; ejecucion en navegador mediante la demo publicada; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a TTS).
+- Movil y Safari: no medido.
+- Latencia: no se publica un valor absoluto en milisegundos; solo los factores de tiempo real anteriores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| tiny-voca-id | ~4,5 M | no disponible | indonesio (id) | Apache 2.0 | ONNX, repo pequeño y despliegue en navegador |
-| tiny-voca (base, Muhammed Nazeem) | no disponible en la informacion | no disponible | no disponible | no disponible | Publicado en GitHub, arquitectura de referencia |
-| tiny-voca-any-language (go-wombat) | no disponible en la informacion | no disponible | varios (receta) | no disponible | GitHub |
-| tiny-voca-it (carbogninalberto) | no disponible en la informacion | no disponible | italiano | no disponible | GitHub |
-| VoxCPM2 (OpenBMB) | no disponible en la informacion | no disponible | no disponible | no disponible | Hugging Face; usado como maestro para generar el dataset |
+| tiny-voca-id | 4,5 M | no aplica (TTS) | 2,95 UTMOS; 5,0% palabras malas en frases dificiles | Apache 2.0 | Hugging Face y GitHub |
+| tiny-voca-id ligera | 4,5 M (pesos 4-bit) | no aplica | 2,78 UTMOS; 5,3% palabras malas | Apache 2.0 | Hugging Face y GitHub |
+| Tutur | no disponible | no aplica | no disponible en el fragmento | no disponible | Hugging Face (referenciado) |
+| VoxCPM2 | no disponible | no aplica | 1,8% palabras malas (evaluacion contaminada por filtro Whisper) | no disponible | usado como profesor de datos |
 
-Los modelos base y las derivaciones de tiny-voca comparten arquitectura y enfoque; los datos concretos de parametros, contexto y licencia de esas alternativas no estan disponibles en la informacion proporcionada.
+Los datos de Tutur y VoxCPM2 no estan completos en la informacion proporcionada; solo se confirma que Tutur es un motor TTS indonesio comparable en el benchmark del autor.
 
 ## Limitaciones y advertencias
-- Estado de vista previa: la naturalidad del habla no ha sido evaluada por hablantes nativos de indonesio.
-- Alucinacion y errores de pronunciacion: las palabras fuera del léxico se adivinan; de 3.023 palabras ocultas a propósito, el 76% se leyeron correctamente. Nombres propios, topónimos y extranjerismos son los más propensos a fallos.
-- La letra e (sonidos é o ê) solo está revisada por un hablante en las 500 palabras más frecuentes; el resto se generó en gran medida con ayuda de IA y se contrastó con el audio del maestro.
-- Los homógrafos como "apel" se desambiguan con solo tres palabras de contexto, por lo que pueden leerse mal.
-- El acento y la prosodia siguen al modelo maestro; no hay variantes regionales ni control de emociones.
-- El tono de la voz de niño es ligeramente más agudo que el de la voz de niña.
-- En la versión ligera, la voz masculina obtiene un UTMOS notablemente inferior (2,5 frente a 3,4); las otras tres voces apenas cambian.
-- Uso responsable: debe indicarse que la voz es sintética al distribuir el audio; no debe usarse como única fuente para dosis de medicamentos o instrucciones de emergencia; prohibido su uso para suplantación o engaño.
-- Licencia Apache 2.0: permite uso comercial con atribución y aviso de cambios, sin garantías.
-- Telemetría: el paquete desactiva la telemetría de ONNX Runtime hacia Microsoft; si se importa `onnxruntime` antes que el paquete, hay que definir `ORT_DISABLE_TELEMETRY=1` manualmente.
+
+- Idiomas: solo indonesio; no soporta otros idiomas aunque acepta textos con palabras sueltas en ingles.
+- Datos sinteticos: todo el corpus de entrenamiento es generado por VoxCPM2, por lo que el modelo puede heredar sesgos o artefactos del profesor.
+- Calidad de la voz masculina en la variante ligera: UTMOS 2,5 frente a 3,4 en la estandar; las otras tres voces son casi identicas.
+- UTMOS no es una metrica disenada para indonesio; los valores son una aproximacion y no sustituyen la evaluación de hablantes nativos, que no se ha realizado.
+- No se ha medido la velocidad en moviles ni la compatibilidad con Safari.
+- El lexicon cubre 3.946 lecturas; palabras fuera de el pueden pronunciarse de forma incorrecta y requieren anadir entradas manualmente.
+- ONNX Runtime envia telemetria a Microsoft por defecto; el paquete la desactiva, pero si el programa importa `onnxruntime` antes, hay que definir `ORT_DISABLE_TELEMETRY=1`.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del dataset y del modelo profesor (VoxCPM2), cuyas licencias no se detallan.
+- El benchmark comparativo fue realizado por los propios autores del modelo, lo que introduce un posible sesgo de medicion.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/kudaliar/tiny-voca-id
-- Dataset: https://huggingface.co/datasets/kudaliar/tiny-voca-id
-- Demo en navegador: https://kudaliar-tiny-voca-id.static.hf.space/
-- Evaluacion de pronunciacion (hablantes nativos): https://kudaliar-tiny-voca-id.static.hf.space/dengar/
+
+- Hugging Face del modelo: https://huggingface.co/kudaliar/tiny-voca-id
+- Hugging Face del dataset: https://huggingface.co/datasets/kudaliar/tiny-voca-id
 - Repositorio GitHub: https://github.com/0xNoramiya/tiny-voca-id
+- Licencia: https://github.com/0xNoramiya/tiny-voca-id/blob/main/LICENSE
 - README en ingles: https://github.com/0xNoramiya/tiny-voca-id/blob/main/README.en.md
 - Guia de contribucion: https://github.com/0xNoramiya/tiny-voca-id/blob/main/KONTRIBUSI.md
-- Documentacion de reglas de sonido: https://github.com/0xNoramiya/tiny-voca-id/blob/main/docs/bunyi.md
-- Guia de entrenamiento en RunPod: https://github.com/0xNoramiya/tiny-voca-id/blob/main/docs/runpod.md
-- Arquitectura tiny-voca: https://github.com/n4ze3m/tiny-voca
-- Receta tiny-voca-any-language: https://github.com/go-wombat/tiny-voca-any-language
-- Motor de entrenamiento tiny-voca-it: https://github.com/carbogninalberto/tiny-voca-it
-- Modelo maestro VoxCPM2: https://huggingface.co/openbmb/VoxCPM2
-- Vocos: https://github.com/gemelo-ai/vocos
+- Demo en navegador: https://kudaliar-tiny-voca-id.static.hf.space/
+- Evaluacion auditiva: https://kudaliar-tiny-voca-id.static.hf.space/dengar/
+- Scripts de entrenamiento (runpod): https://github.com/0xNoramiya/tiny-voca-id/tree/9a87a229115ce13e796abe49d5ce7091a849cda4/runpod
+- Benchmark TTS indonesio: https://github.com/0xNoramiya/indonesian-tiny-tts-benchmark
+- Arquitectura tiny-voca (referencia): https://github.com/n4ze3m/tiny-voca
+- Flujo CI de tests: https://github.com/0xNoramiya/tiny-voca-id/actions/workflows/tes.yml

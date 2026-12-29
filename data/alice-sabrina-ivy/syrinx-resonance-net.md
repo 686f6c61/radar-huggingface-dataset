@@ -2,108 +2,104 @@
 
 ## Resumen
 
-Syrinx resonance net (P1) es una red neuronal pequena y autocontenida desarrollada por Alice-Sabrina-Ivy para el proyecto Syrinx, una pagina de entrenamiento vocal que se ejecuta integramente en el navegador del usuario. Su funcion concreta es estimar, a partir de una senal de audio en tiempo real, la posicion relativa de los formantes (F1 a F4) y traducirla a una indicacion de si la voz del usuario se ha vuelto mas oscura o mas clara respecto a su propio punto de partida. No realiza reconocimiento de voz ni genera texto: es un modelo de regresion acustica especializado que actua como componente de un producto de software.
+Syrinx resonance net (P1) es una red neuronal pequena publicada por Alice-Sabrina-Ivy que integra la página de entrenamiento vocal Syrinx, una aplicación web que se ejecuta en el navegador del usuario sin enviar sonido a ningún servidor. El modelo recibe audio de 16 kHz (banda de 150 a 5.600 Hz, un paso cada 20 ms) y estima la posición global de los formantes (F1 a F4 con pesos 0,15 / 0,25 / 0,30 / 0,30 en escala logarítmica) junto con una medida de confianza. Su propósito es mostrar al usuario si su voz se ha vuelto más oscura o más clara respecto a su propio punto de partida.
 
-El interes tecnico reside en su extremo despliegue en el cliente: el peso ocupa apenas 2,5 MB, se empaqueta en un formato propio de 8 bits (`SYXNET01`) y se ejecuta en WebAssembly dentro del navegador sin enviar audio a ningun servidor, con un coste aproximado de 30 ms de CPU por segundo de audio en Chrome de escritorio. El modelo se entrena sobre datos publicos de voz (Common Voice 22, LibriSpeech y Samromur Milljon), lo que lo hace reproducible en su origen aunque el propio autor advierte de que el entrenamiento no puede repetirse solo con el repositorio.
+El modelo es relevante por su enfoque de despliegue extremo: pesa 2.223.475 parámetros en un archivo binario de 2.512.368 bytes con cuantización mayoritariamente de 8 bits y un formato propio (`SYXNET01`), no ONNX. No es un modelo generalista de IA: solo funciona con el lector propio del proyecto Syrinx (`src/net-kernel/`, `src/resonance-net/`) y se carga desde un commit fijado verificando tamaño y hash sha256. La licencia de los pesos es MIT, pero los datos de entrenamiento conservan sus licencias originales.
 
-Es relevante porque ejemplifica una categoria creciente: modelos de proposito especifico, muy pequenos y de ejecucion local, orientados a privacidad y latencia, alejados del paradigma de los grandes modelos generativos. Eso si, el autor documenta explicitamente que el modelo no supero su propio plan de validacion y que solo se ha probado en conjuntos de desarrollo.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Red neuronal pequena de regresion acustica sobre caracteristicas de audio de 150 a 5.600 Hz; la topologia exacta no disponible |
-| Parametros totales | 2.223.475 pesos |
-| Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | No aplica como contexto textual; entrada de audio en tramas de 20 ms |
-| Tipos de cuantizacion | Pesos mayoritariamente de 8 bits en formato propio `SYXNET01` |
-| Idiomas soportados | no disponible (modelo independiente de idioma en su salida; entrenado con voz en ingles y fines de continente europeo segun las fuentes) |
-| Licencia | MIT para los pesos; los datos de entrenamiento conservan sus licencias propias (CC0, CC BY 4.0) |
-| Formato de pesos | `resonance-p1-a.bin`, 2.512.368 bytes, formato binario propio `SYXNET01` (cabecera JSON con forma, entrada, escala y regla de lectura, seguida de los pesos); no es ONNX |
+| Arquitectura | Red neuronal pequeña con formato de pesos propio `SYXNET01` (cabecera JSON con forma, entrada, escala y regla de lectura); tipo de capas no disponible |
+| Parámetros totales | 2.223.475 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica: procesa ventanas de audio de 20 ms con entrada de 16 kHz (150-5.600 Hz) |
+| Tipos de cuantización | Mayoritariamente 8 bits (pesos en formato binario propietario) |
+| Idiomas soportados | No disponibles (el modelo procesa voz, independiente del idioma) |
+| Licencia | MIT para los pesos; los datos de entrenamiento mantienen sus licencias (CC0, CC BY 4.0) |
+| Formato de pesos | `SYXNET01` (archivo `resonance-p1-a.bin`, 2.512.368 bytes, sha256 `863675ca1ec8f99bcef1ef8eb75208ec64a5cea7ef862d8852cbc613980a19e8`) |
 
 ## Arquitectura y entrenamiento
 
-El autor no publica en la model card una descripcion detallada de la arquitectura (numero de capas, tipo de capas, funcion de activacion ni mecanismo de atencion). Lo que si se describe es la interfaz numerica: la entrada es audio muestreado a 16 kHz limitado a la banda de 150 a 5.600 Hz, procesado en pasos de 20 ms; la salida es una estimacion agregada de la posicion de los formantes F1 a F4 con pesos 0,15, 0,25, 0,30 y 0,30 expresados en escala logaritmica, acompanada de una medida de confianza. El repositorio especifica que solo es utilizable con el lector propio de Syrinx (`src/net-kernel/`, `src/resonance-net/`).
+La documentación no detalla la arquitectura interna más allá de describirla como una red pequeña con pesos mayoritariamente de 8 bits y un formato de lectura propio. La entrada es audio de 16 kHz limitado a 150-5.600 Hz con un paso temporal de 20 ms; la salida es la posición agregada de los formantes F1-F4 (pesos 0,15, 0,25, 0,30 y 0,30 en logaritmo natural) y un indicador de confianza.
 
-El entrenamiento se realizo sobre voz de 4.799 hablantes: 2.685 de Common Voice 22 en ingles (50 % de los ejemplos, licencia CC0), 1.140 de LibriSpeech (35 %, CC BY 4.0) y 974 de Samromur Milljon (15 %, CC BY 4.0); se reservaron 160 hablantes adicionales fuera del entrenamiento y 353 de los utilizados tenian un tono fundamental por debajo de 95 Hz. Cada ejemplo consistia en la misma voz del mismo hablante con los formantes desplazados una cantidad conocida y el tono fundamental movido de forma independiente, anadiendo simulaciones de salas, microfonos, supresion de ruido, voces crepitantes y otras voces. Se ejecutaron 24.000 pasos de entrenamiento iniciales y 8.000 pasos adicionales con voz cuyo tono variaba manteniendo los formantes. Las bandas de referencia para voces tipicamente femeninas y masculinas se calcularon con 120 mujeres y 120 hombres no usados en entrenamiento (128 lectores de Common Voice 22 y 112 de LibriSpeech). No se menciona uso de RLHF, DPO ni ajuste por preferencias.
+El entrenamiento usó habla de 4.799 locutores: 2.685 de Common Voice 22 (50 % de los ejemplos, CC0), 1.140 de LibriSpeech (35 %, CC BY 4.0) y 974 de Samrómur Milljón (15 %, CC BY 4.0); 160 locutores se reservaron como conjunto de exclusión y 353 de los usados tenían tono fundamental por debajo de 95 Hz. Cada ejemplo consistía en el habla de una misma persona con los formantes desplazados una cantidad conocida y el tono modificado de forma independiente, simulando salas, micrófonos, supresión de ruido, voces creaky y otras voces. Se entrenaron 24.000 pasos para la red inicial y 8.000 adicionales con habla cuyo tono cambia mientras los formantes permanecen fijos. Los ruidos de los silencios se generaron de forma sintética (ruido coloreado, zumbido), sin grabaciones. El repositorio solo contiene números ajustados, no grabaciones.
 
 ## Capacidades
 
-- Estimacion agregada de la posicion de los formantes F1 a F4 a partir de audio de 16 kHz en banda de 150 a 5.600 Hz.
-- Salida de una puntuacion de "resonancia" en escala logaritmica, con pesos fijos por formante (0,15, 0,25, 0,30, 0,30) y una estimacion de confianza.
-- Funcionamiento en tiempo real: un paso cada 20 ms, con unos 30 ms de CPU por segundo de audio en Chrome de escritorio (rango de 26 a 33 ms en equipos con carga).
-- Ejecucion local en WebAssembly dentro del navegador, sin transmision de audio al servidor.
-- No es un modelo generativo: no produce texto, codigo, traduccion ni resumen.
-- No tiene soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
-- No tiene capacidades de vision ni audio generativo; solo analisis acustico.
-- No tiene soporte multilingue en el sentido de modelos de lenguaje: la salida es numerica e independiente del idioma.
-- No dispone de modo de razonamiento ni de "thinking mode".
+- Estimación de la posición global de los formantes F1 a F4 a partir de audio de 16 kHz, con salida ponderada en escala logarítmica.
+- Estimación de confianza asociada a cada lectura, que la página usa para mostrar un valor aproximado en color más claro cuando la certeza es baja.
+- Detección de cambios relativos de brillo u oscuridad de la voz respecto al punto de partida del propio usuario.
+- Ejecución local en el navegador vía WebAssembly, sin enviar audio fuera del dispositivo.
+- Procesamiento con coste de aproximadamente 30 ms de tiempo de CPU por segundo de audio en Chrome de escritorio (26-33 ms en un equipo con carga); no medido en móviles.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto: es un regresor de características acústicas.
 
 ## Casos de uso
 
-- Entrenamiento vocal en navegador: el modelo permite mostrar al usuario si su voz se ha vuelto mas oscura o mas clara respecto a su propio registro inicial, integrandose en la pagina de Syrinx sin enviar audio fuera del dispositivo.
-- Aplicaciones de privacidad estricta: al ejecutarse en WebAssembly con 2,5 MB de pesos, es adecuado para entornos con requisitos de proteccion de datos donde no se puede subir voz a un servidor (salud vocal, educacion, logopedia).
-- Demos y herramientas educativas de acustica del habla: se puede usar para ilustrar como cambia la posicion de los formantes al modificar la postura vocal, con una senal visual en tiempo real.
-- Integracion en aplicaciones PWA o paginas estaticas: el formato `SYXNET01` y su bajo consumo de memoria (2,2 M de pesos) permiten empaquetarlo como recurso estatico sin infraestructura de GPU.
-- Analisis en dispositivos moviles en el futuro: el autor no ha medido el rendimiento en telefonos, por lo que su uso en movil es una hipotesis a validar, no una capacidad confirmada.
-- Investigacion sobre modelos acusticos ligeros: sirve como referencia de arquitectura reducida para tareas de regresion de formantes comparada con modelos clasicos de rastreo de formantes.
-- No es adecuado para aplicaciones de atencion al cliente, generacion de codigo, agentes ni dialogos: no existe capacidad de lenguaje.
+- Entrenamiento vocal en navegador: la página Syrinx compara la lectura actual con la inicial del usuario para indicar si la voz se ha vuelto más oscura o más clara, con la red ejecutándose íntegramente en el dispositivo.
+- Herramientas de biofeedback vocal para logopedas o profesores de canto: permiten seguir la evolución de la posición de los formantes a lo largo de una sesión sin subir audio a la nube, lo que simplifica el cumplimiento de privacidad.
+- Aplicaciones educativas de acústica del habla: visualización en tiempo real de cómo cambian los formantes al variar la articulación, usando el modelo como estimador ligero en el cliente.
+- Demos web de procesamiento de voz en el edge: el formato de 2,5 MB y la cuantización de 8 bits permiten incluirlo en una aplicación WebAssembly con coste de descarga mínimo.
+- Pruebas de Investigación reproducibles sobre estimación de longitud de tracto vocal: el repositorio publica los pesos, el hash y los datos de evaluación, aunque la evaluación se hizo a nivel de página y no del modelo aislado.
+- Integración en pipelines de análisis de voz offline dentro del proyecto Syrinx: el lector propio (`src/net-kernel/`, `src/resonance-net/`) carga el archivo desde un commit fijado y verifica tamaño y sha256, lo que permite despliegues deterministas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K ni similares) en la informacion disponible; el modelo no es generativo y no tiene capacidades evaluables con esas pruebas. La model card aporta unicamente metricas propias de desarrollo:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card sí incluye una evaluación propia del sistema, medida en la página y comparada con la versión anterior:
 
-| Metrica (mujeres / hombres) | Valor |
-|---|---|
-| Tono de 100 a 230 Hz con el mismo tracto vocal: falso cambio en medianas | -0,4 a +1,6 % |
-| Proporcion de un cambio real mostrada | 0,82 / 0,88 |
-| Oscilacion en voz sin cambios, 90 s | 1,4 / 1,3 % |
-| Error superior al 8 % en sonido cotidiano | 1,6 / 0,6 % del tiempo |
-| Limites del plan de validacion no superados | 11 |
-| Comparativa con P3 (regla del plan) | P3 falla 7 limites pero se equivoca mas del 8 % con mayor frecuencia (2,6 / 1,3 % frente a 1,6 / 0,6 %) |
+| Métrica (mujeres / hombres) | Red P1 | Página anterior |
+|---|---|---|
+| Error medio (RMS) en cambios conocidos de brillo/oscuridad (24+24 locutores no vistos) | 5,2 % / 4,7 % | 8,8 % / 8,5 % |
+| Cambio real mostrado en sonido limpio | 94 % / 89 % | 72 % / 63 % |
+| Lectura a plena fuerza en sonido cotidiano | 90 % / 93 % | no disponible |
+| Valor aproximado en sonido cotidiano (error entonces de 7,7 % / 4,0 %) | 6 % / 1 % | no disponible |
+| Error > 8 % en sonido cotidiano (conjuntos de desarrollo) | 1,6 % / 0,6 % | no disponible |
+| Proporción de un cambio real que se muestra (conjuntos de desarrollo) | 0,82 / 0,88 | no disponible |
+| Oscilación en voz sin cambios, 90 s | 1,4 % / 1,3 % | no disponible |
+| Falso cambio al variar el tono de 100 a 230 Hz con el mismo tracto (medianas) | -0,4 a +1,6 % | no disponible |
+
+La model card indica además que en los conjuntos de desarrollo la red no superó 11 de los límites de su plan de evaluación, y que el error comparado con la red anterior fue de 1,03 / 1,00 veces.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica GPU; el peso ocupa 2.512.368 bytes y los 2,2 M de parametros en 8 bits caben en memoria principal de cualquier dispositivo moderno.
-- GPU recomendadas: no se requieren; el modelo se ejecuta en CPU.
-- Cabe en cualquier procesador de consumo y en navegador; el autor indica que no se ha medido en telefonos.
-- Opciones de despliegue: exclusivamente a traves del lector propio de Syrinx (`src/net-kernel/`, `src/resonance-net/`), empaquetado para WebAssembly; no es compatible con vLLM, llama.cpp, Ollama ni TGI, ni con ONNX.
-- Latencia y rendimiento: aproximadamente 30 ms de CPU por segundo de audio en Chrome de escritorio (rango de 26 a 33 ms con el equipo cargado); sin datos para movil.
-- Almacenamiento: un unico archivo binario de 2,5 MB.
+- VRAM: no aplica en el sentido habitual; el modelo pesa 2,5 MB en disco y se ejecuta en CPU.
+- Coste de cómputo documentado: aproximadamente 30 ms de tiempo de CPU por segundo de audio en Chrome de escritorio (rango 26-33 ms en un equipo con carga); no medido en teléfonos.
+- GPU recomendadas: no aplica; el despliegue previsto es CPU en navegador.
+- Cabe en cualquier dispositivo capaz de ejecutar WebAssembly, incluidos equipos de consumidor; no se documentan requisitos mínimos de memoria.
+- Opciones de despliegue: exclusivamente con el lector propio de Syrinx (`src/net-kernel/`, `src/resonance-net/`); no es un archivo ONNX y no se documenta soporte para vLLM, llama.cpp, Ollama, TGI ni otros servidores de inferencia.
+- Latencia y throughput: ratio de tiempo de CPU documentado arriba; no hay otras cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la informacion proporcionada modelos comparables de la misma categoria (red de regresion de formantes para entrenamiento vocal en navegador). El unico referente interno es la variante P3 mencionada en la model card: P3 incumple 7 de los limites del plan frente a los 11 de P1, pero se equivoca mas del 8 % con mayor frecuencia (2,6 / 1,3 % del tiempo frente a 1,6 / 0,6 %).
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La propia model card menciona dos variantes internas del mismo proyecto:
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Uso |
+| Modelo | Parámetros | Contexto/entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Syrinx resonance net (P1) | 2,2 M | no aplica | MIT (pesos) | WebAssembly, lector propio | Regresion de formantes |
-| Syrinx P3 | no disponible | no aplica | no disponible | lector propio de Syrinx | Regresion de formantes |
-| Alternativas externas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Syrinx resonance net (P1) | 2.223.475 | Audio 16 kHz, ventanas de 20 ms | Error de 5,2 % / 4,7 % en cambios conocidos; no pasa 11 límites del plan en desarrollo | MIT (pesos) | Hugging Face y repositorio Syrinx |
+| Red anterior del proyecto | no disponible | no disponible | Error de 8,8 % / 8,5 % en la misma prueba | no disponible | no disponible |
+| P3 (alternativa del plan de evaluación) | no disponible | no disponible | No pasa 7 límites, pero falla más de 8 % en el 2,6 % / 1,3 % del sonido cotidiano | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El autor declara que el modelo no paso su plan: incumple 11 limites y se usa como excepcion nombrada.
-- Solo se ha validado en conjuntos de desarrollo; no ha sido confirmado sobre personas fuera de esos conjuntos.
-- Los cambios se muestran mas pequenos de lo que son: tras 5 s, un cambio del 6 % aparece como 2 a 5 %, y uno del 12 % como 7 a 12 %; con voz ligera y aguda puede quedar por debajo de la mitad.
-- Lee cualquier voz, incluida la de un video u otra persona, y no puede distinguir a quien pertenece.
-- Una vocal sostenida o cantada por si sola aporta poca informacion y puede estar muy equivocada.
-- Las voces finas, ligeras o suaves a menudo no reciben valor; las muy agudas (por encima de 300 Hz) reciben a menudo ninguno o uno erroneo.
-- En una voz sin cambios la pagina sigue indicando "mas clara" o "mas oscura" aproximadamente el 4 % del tiempo, y tras un cambio real la palabra anterior permanece unos 2,5 s de mas.
-- El habla susurrada se interpreta aproximadamente un 3 % mas clara.
-- Los formantes individuales no tienen los pesos correctos (F2 y F4 demasiado bajos, F3 demasiado alto).
-- Requiere el sonido real hasta 5,6 kHz: una linea telefonica o un auricular en modo llamada no es suficiente.
-- Un unico entrenamiento; probado en adultos. No se ha probado en ninos ni en hablantes trans o no binarios como grupo, porque no se pudieron usar grabaciones de ese tipo.
-- Limitacion de licencia: los pesos son MIT, pero los datos de entrenamiento conservan sus licencias (CC0 y CC BY 4.0), lo que hay que considerar si se redistribuye o se reentrena.
-- El entrenamiento no puede repetirse solo con el repositorio; `scripts/resonance/net/README.md` indica que falta.
-- No es un archivo ONNX ni es utilizable fuera del lector propio de Syrinx.
-- Riesgo de alucinacion: no aplica en el sentido de modelos de lenguaje; el equivalente es la salida erronea o sin valor en las condiciones descritas arriba.
-- Sesgos conocidos: el modelo se entrena con voz leida y de corpus publicos, con solo 353 hablantes de tono por debajo de 95 Hz entre 4.799, y las bandas de referencia derivan de 120 mujeres y 120 hombres.
+- Los cambios reales se muestran más pequeños de lo que son: a los 5 s un cambio del 6 % aparece como 2-5 % y uno del 12 % como 7-12 %; en voces ligeras y agudas puede quedar por debajo de la mitad.
+- El modelo lee cualquier voz, incluida la de un vídeo u otra persona, y no puede identificar a quién pertenece.
+- Una sola vocal sostenida o cantada aporta poca información y puede dar lecturas muy erróneas.
+- En voces finas, ligeras o suaves, y en una palabra repetida una y otra vez, la red suele mostrar poca confianza y la página presenta un valor aproximado (error declarado de hasta 12 % en lugar de 5 %); en la palabra repetida esos valores fallan un 16,7 % / 10,7 % (más del doble o casi el doble de lo declarado), frente a un 6,6 % / 5,6 % en otras once clases de voz. Las voces muy agudas (más de 300 Hz) a menudo no obtienen lectura o la obtienen errónea.
+- Cuando una persona sube su propia voz, el marcador se mueve menos que en la lectura anterior (+1,9 / +3,1 frente a +2,8 / +7,5 %), y no se sabe cuál está más cerca de la verdad.
+- Al pasar solo de un tono bajo a uno alto en una única vocal, puede leerse un cambio que los formantes medidos no muestran (la "a" de mujeres 5,7 % demasiado baja, la "o" de hombres 7,5 % demasiado alta).
+- En voz sin cambios la página sigue diciendo "más clara" o "más oscura" en torno al 4 % del tiempo.
+- En los conjuntos de desarrollo no pasó 11 de los límites de su plan de evaluación; el propio autor indica que su estudio no demuestra que lea cambios mejor que la red anterior (error 1,03 / 1,00 veces).
+- La evaluación se realizó a nivel de la página y frente a su versión anterior, no sobre el modelo aislado, y la model card advierte de que los límites no superados son propios de la red.
+- Advertencia explícita del autor: la posición en la escala es una estimación; no dice nada sobre el sexo o género de una persona ni constituye una medición del tracto vocal.
+- La licencia MIT cubre los pesos, pero los datos de entrenamiento mantienen sus licencias (CC0 para Common Voice 22, CC BY 4.0 para LibriSpeech y Samrómur Milljón), por lo que conviene revisar las obligaciones derivadas de los datos.
+- Uso práctico restringido: el archivo solo es útil con el lector propio del proyecto Syrinx y no puede cargarse con ONNX, llama.cpp u otros formatos estándar; requiere cargarlo desde un commit fijado y verificar tamaño y sha256.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Alice-Sabrina-Ivy/syrinx-resonance-net
+- Hugging Face: https://huggingface.co/Alice-Sabrina-Ivy/syrinx-resonance-net
 - Repositorio Syrinx: https://github.com/Alice-Sabrina-Ivy/Syrinx
-- LibriSpeech: https://www.openslr.org/12
-- Samromur Milljon: https://huggingface.co/datasets/language-and-voice-lab/samromur_milljon
-- Common Voice 22 (copia referenciada): https://huggingface.co/datasets/fsicoli/common_voice_22_0
+- LibriSpeech (OpenSLR 12): https://www.openslr.org/12
+- Samrómur Milljón: https://huggingface.co/datasets/language-and-voice-lab/samromur_milljon
+- Common Voice 22 (copia usada): `fsicoli/common_voice_22_0`
+- Resultados de la comprobación cerrada: `measurements/closed-check-2026-12-26.md` en el repositorio Syrinx
+- Hashes y archivo: `resonance-p1-a.bin`, sha256 `863675ca1ec8f99bcef1ef8eb75208ec64a5cea7ef862d8852cbc613980a19e8`

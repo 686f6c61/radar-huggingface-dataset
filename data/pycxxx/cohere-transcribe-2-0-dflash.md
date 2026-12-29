@@ -2,131 +2,123 @@
 
 ## Resumen
 
-`pycxxx/cohere-transcribe-2.0-dflash` es un borrador de decodificacion especulativa (draft model) para el modelo de reconocimiento automatico del habla Cohere Transcribe 2.0 de CohereLabs. No es un modelo de ASR autonomo: necesita el modelo objetivo y un motor que implemente el formato de borrador (`format_version` 1), como tsplash. Su funcion es proponer hasta 15 tokens en una sola pasada para que el modelo objetivo los verifique de una vez, acelerando la decodificacion sin cambiar la transcripcion final.
+`pycxxx/cohere-transcribe-2.0-dflash` es un modelo borrador (draft) de decodificacion especulativa para el modelo de reconocimiento automatico del habla Cohere Transcribe 2.0 de CohereLabs. No es un modelo ASR autonomo: propone bloques de hasta 15 tokens en una sola pasada que el modelo objetivo verifica tambien en una pasada, manteniendo la transcripcion final identica a la del objetivo greedy salvo diferencias de redondeo. Lo publica el usuario pycxxx bajo licencia Apache 2.0.
 
-El borrador tiene 35,8 millones de parametros (72 MB en BF16) y solo 2 capas, que leen las claves y valores (K/V) de las capas 3 y 7 del decodificador del modelo objetivo (indexadas desde 0). Sus pesos iniciales parten de las capas del decodificador del target.
+La innovacion principal es anadir cross-attention hacia la salida del encoder de audio del modelo objetivo. En ASR, las palabras siguientes dependen de audio aun no transcrito, por lo que un borrador solo textual adivina mal; leyendo las claves y valores ya calculados por el objetivo, el borrador "escucha hacia delante" y multiplica los tokens aceptados por pasada (de 1,75 a 7,00 en habla leida con 5 capas). Con solo 2 capas y 44,9 M de parametros, la velocidad por token en MLX resulta mayor que con 5 capas.
 
-Es relevante ahora porque reduce de forma medible la latencia de decodificacion de un sistema de transcripcion multilingue (14 idiomas) en hardware consumer, con un artefacto muy pequeno y entrenado en unos 80 minutos en un Apple M5 Pro, lo que lo convierte en una pieza reutilizable y de bajo coste dentro de un pipeline de ASR.
+Es relevante ahora porque reduce los tiempos de transcripcion entre un 28 % y un 86 % frente a implementaciones sin borrador como transcribe.cpp o mlx-audio, con un modelo objetivo de 8 capas de decoder y soporte para 14 idiomas. El proyecto es experimental y su formato (format_version 2) no es compatible con checkpoints DFlash 2 estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Borrador de decodificacion especulativa (dflash) de 2 capas que lee las K/V de las capas 3 y 7 del decodificador del target |
-| Parametros totales | 35.805.952 (35,8 M) |
+| Arquitectura | Transformer borrador de decodificacion especulativa (DFlash 2 con cross-attention) |
+| Parametros totales | 44,9 M (44.861.184 segun metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en BF16; el motor tsplash usa pesos de decodificador en int8) |
+| Longitud de contexto | No disponible; propone bloques de hasta 15 tokens por pasada |
+| Tipos de cuantizacion | No especificados para el borrador; los pesos se publican en BF16 (90 MB) |
 | Idiomas soportados | ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (72 MB en BF16; el repo ocupa 0,1 GB) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El borrador es una variante reducida del decodificador del modelo objetivo: 2 capas que consumen las claves y valores de las capas 3 y 7 del decodificador de Cohere Transcribe 2.0. Propone hasta 15 tokens por pasada y el modelo objetivo los verifica en una sola pasada; la transcripcion resultante es la transcripcion greedy del objetivo, salvo diferencias de redondeo entre pasadas anchas y de un token. El formato de borrador que debe soportar el motor es `format_version` 1.
+El borrador sigue el diseno DFlash 2: un bloque enmascarado cuyas posiciones se ven entre si, K/V propios derivados de los estados ocultos de cinco capas del objetivo ([1, 2, 3, 4, 5], indices 0-based), dos convoluciones dinamicas de dos taps alrededor de cada subcapa y un selector sobre 16 candidatos con rango 256. Consta de 2 capas que leen el encoder del objetivo mediante cross K/V de las capas [3, 7] del decoder objetivo, e inicializa sus pesos a partir de esas mismas capas. El formato de checkpoint es `format_version` 2, distinto del DFlash 2 estandar.
 
-El entrenamiento uso 20.000 pasos de AdamW en MLX sobre un Apple M5 Pro (alrededor de 80 minutos), con tasa de aprendizaje 6e-4 y decaimiento coseno, y 16 posiciones aleatorias por clip. El borrador aprendio a predecir las transcripciones greedy del propio objetivo (en modo literal y limpio), sin usar transcripciones del dataset; se conservo el checkpoint con mejor puntuacion de desarrollo (paso 19.000). Los datos de audio suman 195 horas: FLEURS (CC-BY-4.0, 97 h, 14 idiomas), Multilingual LibriSpeech (CC-BY-4.0, 49 h, 7 idiomas), Common Voice 22 (CC0-1.0, 42 h, 6 idiomas) y Zeroth-Korean (CC-BY-4.0, 7 h, coreano). Las particiones de entrenamiento, desarrollo y test provienen de los splits propios de cada dataset.
+Los datos de entrenamiento no se detallan en la informacion disponible; los tags apuntan a FLEURS, Multilingual LibriSpeech, Common Voice 22.0, Zeroth Korean, YODAS, VoxPopuli y People's Speech como fuentes del ecosistema del modelo objetivo. El autor reporta experimentos de 2.500 pasos sobre 56 horas y evaluaciones sobre 11,1 horas reservadas. La decodificacion especulativa se implementa en la herramienta tsplash (version 0.1.0 o superior), que requiere tanto el modelo objetivo como el borrador.
 
 ## Capacidades
 
-- Aceleracion de la decodificacion especulativa de Cohere Transcribe 2.0 mediante propuestas de hasta 15 tokens por pasada.
-- Verificacion en una sola pasada por parte del modelo objetivo, manteniendo su transcripcion greedy.
-- Cobertura multilingue de 14 idiomas en ASR: arabe, aleman, griego, ingles, espanol, frances, italiano, japones, coreano, neerlandes, polaco, portugues, vietnamita y chino.
-- Integracion con el motor tsplash (C++ y Metal), que implementa el formato de borrador requerido.
-- No dispone de tool calling, razonamiento multi-paso, vision ni audio de forma autonoma: es un componente auxiliar de ASR.
+- Generacion de propuestas de tokens para transcripcion en 14 idiomas (ar, de, el, en, es, fr, it, ja, ko, nl, pl, pt, vi, zh).
+- Propuesta de hasta 15 tokens por pasada (por defecto 7 en tsplash) verificados en una pasada por el objetivo.
+- Aprovechamiento del audio mediante cross-attention a la salida del encoder, sin recalcular el encoder.
+- Compatibilidad con modo por lotes (medido con batch 8) y con audio largo (podcast de 40 minutos).
+- No realiza transcripcion autonoma: no es utilizable sin Cohere Transcribe 2.0 ni sin un motor que implemente `format_version` 2.
+- No dispone de tool calling, agentes ni otras capacidades conversacionales por si mismo.
 
 ## Casos de uso
 
-- Transcripcion en tiempo casi real en portatil Apple Silicon: con tsplash, el borrador reduce el tiempo total de una grabacion de 35,3 s en ingles de 233,8 ms a 145,2 ms (1,61x) con batch 1, util para subtitulado o dictado interactivo.
-- Procesamiento por lotes de archivos en escritorio: para un lote de 28 clips de FLEURS en 14 idiomas, el tiempo total baja de 114,3 ms a 70,9 ms con batch 1 (1,61x), lo que acelera la transcripcion masiva de corpus.
-- Pipelines de evaluacion de ASR: permite obtener las mismas transcripciones greedy del objetivo con menor latencia, util para iterar rapido en pruebas de calidad sobre FLEURS, MLS o Common Voice.
-- Subtitulado multilingue en aplicaciones de edicion: la ventana de idiomas (14) y el coste bajo del borrador (72 MB en BF16) permiten incluirlo en herramientas de escritorio sin penalizar el tamano del instalador.
-- Integracion en servidores de transcripcion con GPU: en batch 8 el beneficio es menor (1,07x-1,14x), pero sigue ayudando en colas de trabajos con poca concurrencia.
-- Investigacion sobre decodificacion especulativa: el codigo de entrenamiento y el formato, publicados en el repositorio del autor, permiten reproducir el procedimiento y adaptarlo a otros targets o idiomas.
+- Transcripcion masiva de audio: integrado en tsplash acelera el proceso entre un 28 % y un 86 % frente a transcribe.cpp o mlx-audio, lo que abarata el coste de procesar grandes volumenes de grabaciones en 14 idiomas.
+- Subtitulado en tiempo casi real en local: la reduccion de latencia (135 ms para 35,3 s de audio en ingles en un M5 Pro) facilita la generacion de subtitulos en flujos interactivos.
+- Procesado de podcasts y reuniones largas: un podcast chino de 40 minutos se transcribe en 8,9 s con carga incluida, adecuado para ingestas periodicas en pipelines de datos.
+- Servicios de transcripcion por lotes en produccion: el soporte de batch 8 con solo 93,0 ms frente a 99,0 ms sin borrador mejora el throughput en colas de trabajo compartidas.
+- Investigacion sobre decodificacion especulativa multimodal: el proyecto incluye codigo de entrenamiento y formato en un repositorio publico, util para experimentar con cross-attention en borradores ASR.
+- Despliegue en hardware Apple Silicon: probado sobre MLX en un M5 Pro, encaja en entornos sin GPU NVIDIA para transcripciones privadas.
+- Filtrado de contenido en idiomas con recursos limitados: los idiomas de menor cobertura (por ejemplo griego o vietnamita) mantienen around 9-10 tokens por pasada en habla leida, reduciendo el tiempo de transcripcion sin sacrificar el resultado del objetivo.
 
 ## Benchmarks y rendimiento
 
-Tokens verificados por pasada (audio de test oficial, 2,6 horas, 15 propuestas; un valor de 1 equivale a ninguna ganancia). Se comparan dos modos del borrador (verbatim y clean) con la linea base "CTC head", que usa la cabeza de marcas de tiempo de palabras del objetivo como proponente:
+No se han publicado resultados de benchmarks en la informacion disponible para tareas estandar como MMLU o HumanEval (no aplicables a ASR). Se ofrecen, sin embargo, metricas propias de decodificacion especulativa y velocidad.
 
-| Idioma | Verbatim | Clean | CTC head, verbatim | CTC head, clean |
-| --- | ---: | ---: | ---: | ---: |
-| ar | 9.36 | 9.33 | 1.00 | 1.00 |
-| de | 6.38 | 6.38 | 1.00 | 1.00 |
-| el | 6.24 | 6.32 | 1.00 | 1.00 |
-| en | 5.20 | 5.26 | 1.01 | 1.01 |
-| es | 7.26 | 7.17 | 1.00 | 1.00 |
-| fr | 6.70 | 6.70 | 1.00 | 1.00 |
-| it | 6.71 | 6.70 | 1.01 | 1.01 |
-| ja | 6.15 | 6.20 | 1.00 | 1.00 |
-| ko | 6.69 | 6.67 | 1.01 | 1.01 |
-| nl | 6.22 | 6.16 | 1.00 | 1.00 |
-| pl | 7.00 | 7.04 | 1.00 | 1.00 |
-| pt | 6.28 | 6.29 | 1.00 | 1.00 |
-| vi | 6.11 | 6.14 | 1.01 | 1.01 |
-| zh | 5.20 | 5.23 | 1.00 | 1.00 |
-| **All** | 6.51 | 6.52 | 1.00 | 1.00 |
+Tokens por pasada de verificacion (audio reservado de 11,1 horas, propuestas de 15):
 
-Por fuente: FLEURS 6,46; Multilingual LibriSpeech 7,05; Common Voice 22 5,48.
+| Idioma | Habla leida | Habla espontanea |
+|---|---:|---:|
+| ar | 11,87 | 5,54 |
+| de | 10,89 | 11,57 |
+| el | 9,24 | 9,96 |
+| en | 8,94 | 11,71 |
+| es | 10,88 | 11,85 |
+| fr | 10,52 | 11,49 |
+| it | 10,12 | 10,81 |
+| ja | 9,74 | 9,67 |
+| ko | 10,04 | 9,47 |
+| nl | 9,56 | 11,99 |
+| pl | 10,52 | 10,70 |
 
-Velocidad medida en tsplash (C++ y Metal, pesos de decodificador en int8), 7 propuestas, Apple M5 Pro, macOS 27.0.1, 2026-12-26 (milisegundos por grabacion; el total incluye el codificador):
+Comparativa de disenos (56 horas, 2.500 pasos, tokens por pasada):
 
-| Grabacion | Batch | Decoder, plain | Decoder, draft | Total, plain | Total, draft | Total speedup |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Ingles, 35,3 s | 1 | 119,7 | 32,0 | 233,8 | 145,2 | 1,61x |
-| Chino, 31,1 s | 1 | 79,7 | 20,2 | 162,4 | 102,3 | 1,59x |
-| FLEURS, 28 clips | 1 | 62,9 | 19,5 | 114,3 | 70,9 | 1,61x |
-| Ingles, 35,3 s | 8 | 35,2 | 17,6 | 144,9 | 127,5 | 1,14x |
-| Chino, 31,1 s | 8 | 15,0 | 9,1 | 94,0 | 88,2 | 1,07x |
+| Diseno | Leida | Espontanea |
+|---|---:|---:|
+| DFlash, 5 capas | 1,71 | 1,58 |
+| DFlash 2, 5 capas | 1,75 | 1,59 |
+| DFlash con cross-attention, 5 capas | 5,27 | 4,42 |
+| DFlash 2 con cross-attention, 5 capas | 7,00 | 5,44 |
+| Este diseno (2 capas) | 5,99 | 4,54 |
 
-Medianas de 6 ejecuciones; la fila de FLEURS es la media de 28 clips de test en 14 idiomas, 2 ejecuciones por clip. Las transcripciones fueron identicas con y sin borrador en todas las ejecuciones; 11 y 15 propuestas resultaron mas lentas que 7 en todas las filas.
+Velocidad total por grabacion (pesos de 8 bits, MacBook Pro M5 Pro de 20 nucleos GPU y 64 GB):
 
-Estimaciones de MLX (no medidas en motor) en BF16 sobre M5 Pro, con decodificacion de un token a 1,83 ms:
-
-| Propuestas | Tokens por pasada | Pasada de verificacion, ms | Borrador y verificacion, ms | Aceleracion estimada del decodificador |
-| ---: | ---: | ---: | ---: | ---: |
-| 3 | 3,47 | 2,10 | 3,22 | 2,0x |
-| 5 | 4,63 | 2,16 | 3,36 | 2,5x |
-| 7 | 5,42 | 2,24 | 3,54 | 2,8x |
-| 9 | 5,93 | 2,18 | 3,79 | 2,9x |
-| 11 | 6,25 | 2,13 | 3,91 | 2,9x |
-| 15 | 6,51 | 2,09 | 4,10 | 2,9x |
+| Grabacion | Batch | transcribe.cpp | mlx-audio | tsplash sin borrador | tsplash con borrador |
+|---|---:|---:|---:|---:|---:|
+| Ingles, 35,3 s | 1 | 380,2 ms | 338,8 ms | 228,2 ms | 135,0 ms |
+| Chino, 31,1 s | 1 | 269,4 ms | 230,2 ms | 162,0 ms | 100,8 ms |
+| Chino, 31,1 s | 8 | 266,0 ms | no disponible | 99,0 ms | 93,0 ms |
 
 ## Requisitos de hardware
 
-- VRAM del borrador: 72 MB en BF16 (0,1 GB de repositorio); el modelo objetivo Cohere Transcribe 2.0 anade su propio consumo, no disponible en la informacion proporcionada.
-- GPU recomendadas: el autor midio con Apple M5 Pro (Metal); no se publican mediciones en GPU NVIDIA o AMD.
-- Cabida en GPU consumer: el borrador cabe en cualquier GPU consumer, pero el sistema completo depende del target y de un motor con soporte del formato de borrador.
-- Despliegue: motor tsplash (C++ y Metal, `format_version` 1); tambien hay decodificacion en MLX para estimaciones. vLLM, llama.cpp, Ollama y TGI no estan listados como soportados en la informacion disponible.
-- Latencia y throughput: con 7 propuestas en batch 1, 145,2-233,8 ms totales para grabaciones de 31-35 s; en batch 8, 88,2-127,5 ms totales. La estimacion de decodificador es de 1,83 ms por token en BF16 en M5 Pro.
+- El borrador ocupa 90 MB en BF16, por lo que la VRAM adicional sobre el modelo objetivo es minima (menos de 200 MB con estados intermedios).
+- Hardware recomendado: la documentacion solo reporta pruebas en un MacBook Pro con M5 Pro de 20 nucleos GPU y 64 GB de memoria; no hay datos para A100, H100 ni RTX 4090.
+- Es compatible con consumer GPU por su tamano, pero la via de ejecucion documentada es tsplash con MLX, orientada a Apple Silicon; no se confirma soporte CUDA.
+- Opciones de despliegue: tsplash (unica herramienta que implementa el formato de borrador documentada), transcribe.cpp y mlx-audio pueden usar el modelo, pero sin el borrador.
+- Latencia reportada: 135,0 ms para 35,3 s de ingles (batch 1) y 8,9 s para un podcast chino de 40 minutos con carga; throughput no detallado aparte de los valores por batch.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| pycxxx/cohere-transcribe-2.0-dflash | Borrador de decodificacion especulativa para ASR | 35,8 M | No disponible | 6,51 tokens verificados por pasada (15 propuestas); 1,61x medido en batch 1 | Apache-2.0 | Hugging Face y GitHub |
-| CohereLabs/cohere-transcribe-2.0 | Modelo objetivo ASR (base del borrador) | No disponible | No disponible | No disponible en la informacion proporcionada | Apache-2.0 (segun el borrador) | Hugging Face |
-| CTC head del target | Linea base de proponente sin entrenamiento | No disponible | No disponible | 1,00-1,01 tokens por pasada | Apache-2.0 (segun el borrador) | Integrada en el target |
+| Modelo | Parametros | Contexto | Funcion | Licencia | Estado |
+|---|---|---|---|---|---|
+| Este borrador (`cohere-transcribe-2.0-dflash`) | 44,9 M | Propuestas de hasta 15 tokens | Borrador especulativo para Cohere Transcribe 2.0 | Apache 2.0 | Experimental |
+| DFlash 2 estandar | No disponible | Propuestas similares | Borrador para LLM, sin cross-attention | No disponible | Referencia de diseno |
+| Cohere Transcribe 2.0 | No disponible | No disponible | Modelo ASR base, objetivo de este borrador | Aparece en el ecosistema como CohereLabs | Base |
+| transcribe.cpp / mlx-audio sin borrador | No disponible | No disponible | Implementacion ASR directa | No disponible | Herramientas de inferencia |
 
-No se dispone en la informacion proporcionada de otros borradores de decodificacion especulativa comparables para este target.
+No hay modelos equivalentes de borrador ASR con cross-attention publicados en la informacion disponible para comparar rendimiento directamente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de ASR autonomo: requiere el modelo objetivo y un motor que implemente el formato de borrador `format_version` 1 (por ejemplo, tsplash).
-- Entrenado y evaluado con habla leida; se esperan menos tokens aceptados en audio espontaneo, con ruido, largo o con cambio de codigo.
-- La velocidad solo se ha medido en un Mac (M5 Pro); en lotes la ganancia es mucho menor (1,07x-1,14x en batch 8).
-- El conjunto de entrenamiento es pequeno (195 horas) frente a lo habitual para este tipo de borradores.
-- Usar 11 o 15 propuestas fue mas lento que 7 en todas las filas medidas en tsplash.
-- No se documentan sesgos por idioma o dialecto, ni riesgo de alucinacion especifico; la transcripcion es la del objetivo greedy, sujeto a sus propios errores.
-- Las licencias de los audios de entrenamiento (CC-BY-4.0, CC0-1.0) deben respetarse en caso de redistribucion del conjunto de datos derivado.
-- Al ser Apache-2.0, el uso comercial esta permitido; no obstante, la disponibilidad y calidad del target Cohere Transcribe 2.0 condicionan el uso en produccion.
+- Proyecto experimental en desarrollo y pruebas: el diseno, los pesos y el formato de borrador pueden cambiar sin aviso; se recomienda fijar una revision.
+- No es un modelo de reconocimiento del habla; necesita Cohere Transcribe 2.0 y un motor compatible con `format_version` 2 (actualmente tsplash).
+- Incompatible con checkpoints DFlash 2 estandar por incluir cross-attention.
+- La transcripcion final es la del objetivo greedy; no corrige errores de reconocimiento, solo acelera.
+- El rendimiento medido solo cubre Apple Silicon con MLX; no hay datos para GPU NVIDIA ni para otros backends.
+- En habla espontanea el arabe obtiene 5,54 tokens por pasada, notablemente por debajo del resto de idiomas.
+- Los resultados de evaluacion excluyeron 99 clips cuyo texto aparece en entrenamiento; YODAS no identifica canales, por lo que puede haber solapamiento de hablantes entre entrenamiento y evaluacion.
+- La licencia Apache 2.0 permite uso comercial, pero el estado inestable del formato implica riesgo de compatibilidad en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/pycxxx/cohere-transcribe-2.0-dflash
-- Modelo objetivo: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
-- Motor tsplash: https://github.com/pycxxx/tsplash
-- Codigo de entrenamiento y formato: https://github.com/pycxxx/cohere-transcribe-2.0-dflash
-- Dataset FLEURS: https://huggingface.co/datasets/google/fleurs
-- Dataset Multilingual LibriSpeech: https://huggingface.co/datasets/facebook/multilingual_librispeech
-- Dataset Common Voice 22: https://huggingface.co/datasets/fsicoli/common_voice_22_0
-- Dataset Zeroth-Korean: https://huggingface.co/datasets/kresnik/zeroth_korean
+- Modelo base: https://huggingface.co/CohereLabs/cohere-transcribe-2.0
+- Repositorio de entrenamiento y formato: https://github.com/pycxxx/cohere-transcribe-2.0-dflash
+- Herramienta tsplash: https://github.com/pycxxx/tsplash
+- Paper DFlash: https://arxiv.org/abs/2602.06036
+- Blog DFlash 2: https://inco.ai/blog/dflash2/

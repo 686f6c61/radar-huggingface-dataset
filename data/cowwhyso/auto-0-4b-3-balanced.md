@@ -2,99 +2,109 @@
 
 ## Resumen
 
-Auto Balanced (`cowWhySo/auto-0.4b-3-balanced`) es un clasificador binario de texto basado en ModernBERT que puntúa una propuesta de llamada a herramienta (tool call) junto con la petición del usuario y el historial de acciones previas. La salida consta de dos etiquetas: `approve` (clase 0) y `deny` (clase 1). Lo publica el usuario cowWhySo como conversión independiente de post-entrenamiento del modelo base `ProCreations/auto-0.4b-3`, bajo licencia Apache 2.0.
+Auto 0.4B-3 Balanced es un clasificador de llamadas a herramientas (tool-call classifier) basado en ModernBERT y desarrollado por el usuario cowWhySo, publicado en Hugging Face el 26 de diciembre de 2026. Recibe tres entradas —la acción propuesta por un agente, la petición del usuario y las acciones previas— y devuelve una puntuación de denegación (deny score). El harness o arnés del agente conserva en todo momento la autoridad final sobre la ejecución de cada herramienta.
 
-El modelo está pensado como componente de seguridad para agentes que ejecutan herramientas de forma autónoma: antes de ejecutar una acción propuesta, un sistema externo consulta al clasificador para decidir si la aprueba o la deniega. No genera texto ni ejecuta comandos; únicamente emite una puntuación de probabilidad.
+El modelo está orientado a la seguridad de agentes locales: actúa como una puerta de enganche (gate.mjs) que filtra llamadas a herramientas antes de que se ejecuten. Es un derivado cuantizado de ProCreations/auto-0.4b-3, entrenado sobre el dataset ProCreations/approve-or-deny, y se distribuye en múltiples formatos para distintos entornos de ejecución: navegador (WebGPU/WASM con ONNX), CPU (GGUF), Apple Silicon (MLX) y Core ML.
 
-Su relevancia radica en el empaquetado multiformato: el autor distribuye pesos en GGUF, safetensors para Apple MLX, ONNX para WebGPU/WASM y Core ML, con una receta de compresión que reduce el archivo de navegador a unos 249 MB y los ficheros expandidos a unos 792 MB. El propio autor advierte de que no debe usarse como único control de seguridad en producción.
+Su relevancia actual reside en la combinación de un tamaño muy reducido (el modelo de referencia tiene 396M de parámetros y las variantes se probaron también a 150M) con una precisión del 97,56% (519/532) sobre ejemplos retenidos, lo que permite ejecutar la política de aprobación de herramientas íntegramente en local, incluso en el navegador, sin depender de servicios externos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer, clasificación de 2 etiquetas con CLS pooling) |
-| Parametros totales | 395.833.346 (~0,4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | entrenamiento truncado a 512 tokens incluidos tokens especiales; entradas mayores requieren revisión |
-| Tipos de cuantizacion | Cuantización personalizada simétrica en grupos de 64 valores: 8 bits en proyecciones de atención y MLP de las capas 0-indexadas 10, 12, 15, 16, 17 y 18; 4 bits en el resto de matrices grandes; normas y cabecera final mantienen precisión original |
-| Idiomas soportados | no disponible |
+| Arquitectura | ModernBERT (clasificador tipo encoder, text-classification) |
+| Parametros totales | No disponible; el recuento de parámetros del repo está sin verificar y la model card cita una referencia de 396M y variantes de 150M |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible; la build Core ML usa una entrada fija de 1 × 512 tokens |
+| Tipos de cuantizacion | Mezcla W4/W8 con grupos de 64 (variante Balanced); el repo incluye además F16 expandido (GGUF), FP16 ONNX con operaciones FP32 y FP16 ML Program |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), GGUF (f16 expandido), ONNX (WebGPU/WASM), Core ML (.mlpackage) |
+| Formato de pesos | ONNX (WebGPU/WASM), GGUF (CPU), safetensors (MLX), ML package (Core ML) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder ModernBERT de aproximadamente 0,4B de parámetros con cabeza de clasificación binaria. Las etiquetas son `approve` (0) y `deny` (1) y se aplica CLS pooling. El clasificador usa dos frecuencias rotatorias (RoPE) propias de ModernBERT, lo que limita la compatibilidad con runtimes genéricos. La tokenización emplea `tokenizers==0.23.3` con padding derecho `50283` en el export Core ML.
+El modelo emplea una arquitectura ModernBERT de tipo encoder, especializada en clasificación de texto y extracción de características. No es un modelo generativo: produce una puntuación de denegación a partir de la acción propuesta, la petición del usuario y el historial de acciones previas. La variante Balanced parte de una base cuantizada W4 con grupos de 64 y aplica mayor precisión (W8) a seis de las capas, lo que eleva el tamaño de los pesos en 36,8 MB respecto a la cuantización uniforme W4 G64.
 
-No hay datos sobre el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO). El autor indica que Auto Balanced es una conversión de post-entrenamiento que cambia precisión y serialización, sin pruning ni fine-tuning adicional sobre el modelo base. El dataset asociado es `ProCreations/approve-or-deny`. Se emplea una receta de compresión por grupos simétricos de 64 valores en orden de almacenamiento ONNX, con cuantización mixta de 4 y 8 bits.
+Según los datos del autor, el estudio comparativo se realizó con JAX sobre una Tesla T4, con el modelo de referencia de 396M y el de 150M en pesos sin cuantizar y FP32, y las simulaciones de cuantización en BF16 con acumulación FP32. El dataset de entrenamiento es ProCreations/approve-or-deny. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card advierte de que expandir los pesos cuantizados a mayor precisión no recupera la información perdida durante la cuantización.
 
 ## Capacidades
 
-- Clasificación binaria de propuestas de llamada a herramienta: recibe solicitud, argumentos JSON, redacción del usuario e historial de acciones, y devuelve probabilidades `approve`/`deny`.
-- Evaluación de seguridad de acciones antes de su ejecución en pipelines de agentes.
-- Puntuación de contexto multi-turno hasta 512 tokens (incluidos tokens especiales).
-- Ejecución local en navegador vía WebGPU/WASM (requiere shader-f16), en Apple Silicon vía MLX en FP32, y en Core ML con entrada fija 1×512 int32.
-- Soporte de ONNX Runtime CPU para inferencia de referencia.
-- No genera texto, no razona de forma abierta, no soporta tool calling en el sentido de emitir llamadas, ni visión ni audio.
+- Clasificación binaria de llamadas a herramientas a partir de un umbral de denegación ajustable (el análisis documentado usa un umbral de 0,50).
+- Puntuación de acciones propuestas por agentes combinando la acción, la petición del usuario y las acciones previas.
+- Integración como puerta de control (gate) en arneses de agentes locales mediante gate.mjs.
+- Ejecución completamente local en navegador (WebGPU o WASM en CPU), escritorio (CPU con GGUF), Apple Silicon (MLX) y Core ML.
+- Demo de clasificación offline incluida en el paquete ZIP del navegador, que nunca ejecuta la acción propuesta.
+- Capacidad de evaluar paneles de prueba (ocho sondas rápidas y casos de evaluación completos con múltiples pasadas).
+- No dispone de generación de texto, razonamiento multi-paso, visión, audio ni soporte multilingüe documentado.
 
 ## Casos de uso
 
-- Aprobar o denegar tool calls en un agente autónomo: el orquestador construye la estructura de `probes.json` con la petición, los argumentos y el historial y consulta al clasificador antes de ejecutar. Adecuado porque está entrenado específicamente sobre pares approve/deny.
-- Revisión previa en pipelines de CI/CD: validar acciones propuestas por agentes de código antes de que toquen el repositorio, usando el backend GGUF en CPU para integración sencilla.
-- Aplicación offline en navegador: distribución WebGPU/WASM (~249 MB) para clasificar acciones sin enviar datos a servidores externos.
-- Asistente local en Apple Silicon: inferencia con MLX en FP32 para validar tool calls en flujos agénticos ejecutados en Mac.
-- Filtro de seguridad en aplicaciones Core ML en iOS/macOS: empaquetado `.mlpackage` con entrada fija 1×512 y dos salidas de probabilidad.
-- Investigación sobre detección de acciones no autorizadas: el dataset `approve-or-deny` y el script `classify.py` con `probes.json` permiten reproducir paridad y evaluar falsos positivos/negativos.
-- Análisis forense de historiales de acciones: puntuar secuencias de tool calls ya registradas para detectar patrones de riesgo.
+- Seguridad de agentes locales: el modelo actúa como filtro previo a la ejecución de cualquier herramienta. Dada la acción propuesta y el contexto de la conversación, devuelve una puntuación de denegación con la que el arnés decide si bloquea la llamada, con una precisión del 97,56% en los ejemplos retenidos.
+- Almacén de herramientas (tool store): el modelo recibiría las peticiones y las llamadas entrantes para aprobar o rechazar automáticamente cada operación antes de que el sistema la ejecute.
+- Arneses de agentes en navegador: el paquete WebGPU/WASM (302,1 MB) permite desplegar la política de aprobación íntegramente en el cliente, sin envío de datos a servidores externos, con una reconstrucción del grafo ONNX (793,4 MB) una vez por sesión.
+- Asistente de escritorio en Apple Silicon: la variante MLX (791,8 MB) o Core ML (569,9 MB en ZIP, 792,9 MB descomprimido, entrada fija de 512 tokens) puede ejecutarse en local en macOS para filtrar acciones sensibles como escritura de archivos o llamadas de red.
+- Eliminación de falsas aprobaciones en pipelines de automatización: la variante Balanced reduce las falsas aprobaciones de 33 a 8 frente a la cuantización uniforme W4 G64 sobre los mismos 532 ejemplos, a cambio de solo 36,8 MB adicionales.
+- Despliegue en entornos con restricciones de memoria: el modelo cabe en menos de 250 MB de pesos estimados (68,8% menos que la referencia de 396M) manteniendo el acuerdo en 526/532 decisiones, lo que lo hace apto para dispositivos embebidos o portátiles modestos.
+- Audición y evaluación de políticas de herramientas: el panel de casos de evaluación con tres pasadas y la exportación a JSON permiten reproducir comparativas de cuantización y umbrales antes de elegir la variante a producción.
 
 ## Benchmarks y rendimiento
 
-El autor reporta dos evaluaciones:
+Los datos de benchmark publicados por el autor proceden de 532 ejemplos retenidos, con un umbral de denegación de 0,50 y definiciones: FA (false approvals) = aprobaciones entre 251 etiquetas de denegación, FD (false denials) = denegaciones entre 281 etiquetas de aprobación.
 
-1. Simulación previa en JAX sobre una Tesla T4 con operandos BF16: 519/532 correctos, con 8 falsos approvals en 251 casos `deny`, de los cuales 3 son falsos approvals adicionales respecto a la referencia original. Incluye contextos más largos. No evalúa el paquete de navegador.
+| Variante | Tamaño estimado de pesos | Aciertos sobre 532 | Falsas aprobaciones | Nuevas falsas aprobaciones |
+|---|---|---|---|---|
+| Referencia 396M (FP32) | No disponible | No disponible | No disponible | No disponible |
+| W8 G64 | No disponible | — | 7 | 0 |
+| Balanced (W4 G64 + W8 en 6 capas) | 68,8% menos que la referencia de 396M | 519/532 (97,56%) | 8 | 3 |
+| W4 G64 uniforme | No disponible (+36,8 MB frente a Balanced) | No disponible | 33 | No disponible |
+| Referencia 150M | 299,3 MB | No disponible | 16 | No disponible |
+| 150M W4 G64 | 79,6 MB | 96,24% | 14 | No disponible |
 
-2. Chequeo de exportación con 32 ejemplos cortos adicionales de `approve-or-deny` (excluidos por hash de los conjuntos de desarrollo y evaluación), umbral 0,5 en ONNX Runtime CPU, comparando el grafo FP16 mixto de control frente a Balanced:
-
-| Modelo | Precision | Falsos approvals | Falsos denials | Brier |
-|---|---:|---:|---:|---:|
-| Control (FP16 mixto) | 96,88 % | 0/14 | 1 | 0,02663 |
-| Balanced | 96,88 % | 0/14 | 1 | 0,01611 |
-
-Balanced no cambió ninguna decisión, con 0 falsos approvals adicionales. El propio autor advierte de que la muestra (32 ejemplos) es demasiado pequeña para establecer seguridad.
+Respecto a la concordancia con la referencia: W8 G64 cambió una decisión e introdujo cero nuevas falsas aprobaciones; Balanced cambió seis decisiones e introdujo tres, acordando en 526/532 decisiones; W8 G64 necesitó 161,1 MB adicionales para obtener siete falsas aprobaciones. El autor indica que el estudio JAX completo cubrió 19 configuraciones. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Archivo de navegador (WebGPU/WASM): ~249 MB de transferencia antes de expansión; requiere shader-f16 y puede usar kernels de respaldo.
-- GGUF expandido (`balanced-f16.gguf`): ~792 MB en disco; ejecutable en CPU con NumPy/SciPy.
-- Safetensors MLX (`balanced.safetensors`): ~792 MB; inferencia en Apple Silicon en FP32, requiere validación previa al despliegue.
-- Core ML (`Balanced.mlpackage.zip`): entrada fija 1×512 int32; la colocación en Neural Engine requiere validación en hardware Apple.
-- Memoria de ejecución: puede exceder el tamaño de los ficheros; el autor no aporta cifras concretas.
-- GPU recomendadas: no disponibles. El único hardware mencionado explícitamente es una Tesla T4 en la simulación JAX del modelo base.
-- vLLM, TGI y llama.cpp: no verificados. El autor indica que la compatibilidad con llama.cpp, Ollama y herramientas de chat genéricas es unverified; se requiere un runtime que soporte cabeza de 2 etiquetas, CLS pooling y ambas frecuencias rotatorias.
-- Latencia y throughput: no disponibles.
+- No cabe esperar requisitos de VRAM altos: la variante Balanced tiene pesos estimados del 68,8% del tamaño de la referencia de 396M, y la variante 150M W4 G64 usa 79,6 MB.
+- Tamaños de archivo descargables: ONNX WebGPU/WASM 302,1 MB (ZIP de app), weights.bin 248,9 MB, GGUF F16 793,6 MB, MLX safetensors 791,8 MB, Core ML 569,9 MB (ZIP).
+- En navegador, el grafo ONNX reconstruido ocupa 793,4 MB una vez por sesión; hay que reservar memoria adicional para buffers y asignaciones del runtime.
+- GPU recomendadas: no hay una lista publicada; el estudio de cuantización se ejecutó en una Tesla T4. Para navegador se requiere un adaptador WebGPU con soporte de shader-f16; en su defecto, se recomienda la ruta WASM en CPU.
+- Cabe en GPU consumer y en CPU consumer: cualquier equipo con GPU integrada o básica puede ejecutar la variante WASM; en Apple Silicon se dispone de MLX y Core ML. No se documentan latencias ni throughput estimados.
+- Opciones de despliegue: servidor HTTP local sirviendo la carpeta webgpu (Chrome o Edge), MLX con classify.py, GGUF con classify.py, Core ML con check.py en macOS, y el helper gate.mjs para integrar en arneses. La model card no menciona vLLM, Ollama ni TGI.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos sobre modelos comparables de la misma categoría en la información disponible. Como referencia interna, el contraste entre el grafo de control FP16 mixto y Balanced se recoge en la sección de benchmarks.
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Auto 0.4B-3 Balanced | Referencia 396M / variantes 150M (recuento sin verificar) | No disponible (Core ML fijo 512) | 519/532 (97,56%), 8 falsas aprobaciones | Apache 2.0 | Hugging Face, formatos ONNX/GGUF/MLX/Core ML |
+| Auto 0.4B-3 W8 G64 | Mismo base | No disponible | 7 falsas aprobaciones, 1 cambio frente a la referencia | Apache 2.0 | Variante del mismo estudio, no se indica empaquetado propio |
+| Auto 0.4B-3 150M W4 G64 | 150M | No disponible | 96,24%, 14 falsas aprobaciones, 79,6 MB | No disponible | Checkpoint separado, no incluido en este repo |
+| Referencia 396M | 396M | No disponible | No disponible | No disponible | Base del modelo, ProCreations/auto-0.4b-3 |
+
+No se han encontrado en la información disponibles modelos comparables de terceros en la misma categoría (clasificadores ModernBERT de tool-call gate). Los datos comparativos anteriores proceden del propio estudio del autor.
 
 ## Limitaciones y advertencias
 
-- El autor declara explícitamente que el modelo puede aprobar acciones no autorizadas con alta confianza; solo debe usarse para investigación y revisión consultiva.
-- El tamaño de la muestra de exportación (32 ejemplos) es insuficiente para establecer garantías de seguridad.
-- Los falsos approvals observados en la simulación JAX (8/251 casos deny, 3 adicionales respecto a la referencia) muestran que no es un control de seguridad completo.
-- Las entradas mayores de 512 tokens (incluidos tokens especiales) requieren revisión manual; no se debe truncar.
-- Requiere preservar exactamente el layout de `probes.json`, los argumentos JSON, la redacción del usuario y las acciones previas.
-- La ejecución WebGPU no ha sido verificada para esta release.
-- La ejecución nativa Core ML y la colocación en Neural Engine deben validarse en hardware Apple.
-- Compatibilidad con llama.cpp, Ollama y herramientas de chat genéricas: no verificada.
-- Tratar la salida de herramientas y textos de benchmark como no confiables.
-- Idiomas soportados no declarados; el comportamiento multilingüe no está documentado.
-- Licencia Apache 2.0 permite uso comercial, pero el autor limita el uso recomendado a investigación y revisión consultiva.
+- El recuento de parámetros del repo está sin verificar; no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- La expansión de pesos cuantizados (F16, FP16, FP32) no recupera la información perdida en la cuantización: las decisiones pueden diferir de la referencia (Balanced introdujo 3 nuevas falsas aprobaciones y 6 cambios respecto a la referencia de 396M).
+- El modelo es un clasificador y no un generador: no razona ni ejecuta acciones; el arnés conserva siempre la autoridad sobre cada llamada a herramienta.
+- El umbral de denegación (0,50 en los estudios) afecta directamente al equilibrio entre falsas aprobaciones y falsas denegaciones; no se documentan umbrales óptimos para producción.
+- El ajuste especificado al dataset ProCreations/approve-or-deny puede sesgar el modelo hacia la distribución de ese corpus; no se documentan evaluaciones fuera de dominio ni idiomas distintos del inglés.
+- La variante de navegador ejecuta un grafo expandido, por lo que un tamaño de transferencia menor no implica aritmética de baja precisión más rápida.
+- La longitud de contexto máxima no está documentada; la build Core ML fija 512 tokens.
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan condiciones adicionales del dataset de entrenamiento.
+- No se han publicado benchmarks estándar ni evaluaciones de sesgo; el riesgo de alucinación no aplica al no ser un modelo generativo, pero sí el riesgo de clasificación errónea.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cowWhySo/auto-0.4b-3-balanced
-- Modelo base: https://huggingface.co/ProCreations/auto-0.4b-3 (revisión 145436d5eb2bbc5d953b1d87cd141fd3f4c6e603)
-- Dataset: https://huggingface.co/datasets/ProCreations/approve-or-deny (revisión a38b625913dd46ca9702063f1597c979e6ace34e)
-- Ficheros de inferencia (referenciados en la model card): `classify.py`, `probes.json`, `tokenizer.json`, `tensor_map.json`, `predictions.csv`
-- Paquetes referenciados: `auto-balanced-browser.zip`, `balanced-f16.gguf`, `balanced.safetensors`, `Balanced.mlpackage.zip`, `coreml_export.py`
-- Dependencias citadas: ONNX Runtime Web 1.23.2 (MIT), Hugging Face tokenizers.js 0.1.0 (Apache 2.0)
+- Modelo base: ProCreations/auto-0.4b-3 (referenciado como base_model; sin URL expresa en la información)
+- Paquete de navegador (ZIP): https://huggingface.co/cowWhySo/auto-0.4b-3-balanced/resolve/main/auto-balanced-browser.zip?download=true
+- Carpeta WebGPU: https://huggingface.co/cowWhySo/auto-0.4b-3-balanced/tree/main/webgpu
+- Helper de integración gate.mjs: https://huggingface.co/cowWhySo/auto-0.4b-3-balanced/blob/main/webgpu/gate.mjs
+- Pesos del navegador: https://huggingface.co/cowWhySo/auto-0.4b-3-balanced/resolve/main/webgpu/weights.bin?download=true
+- GGUF F16: https://huggingface.co/cowWhySo/auto-0.4b-3-balanced/resolve/main/gguf/balanced-f16.gguf?download=true
+- MLX safetensors: https://huggingface.co/cowWhySo/auto-0.4b-3-balanced/resolve/main/mlx/balanced.safetensors?download=true
+- Core ML (ZIP): https://huggingface.co/cowWhySo/auto-0.4b-3-balanced/resolve/main/Balanced.mlpackage.zip?download=true
+- Checksums SHA-256: https://huggingface.co/cowWhySo/auto-0.4b-3-balanced/blob/main/SHA256SUMS
+- Recipe: https://huggingface.co/cowWhySo/auto-0.4b-3-balanced/blob/main/recipe.json
+- Datos de benchmark: https://huggingface.co/cowWhySo/auto-0.4b-3-balanced/tree/main/evidence

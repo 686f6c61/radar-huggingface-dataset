@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Hieronymus-2.4M es un modelo de lenguaje de 2,4 millones de parámetros desarrollado por gorpix (bajo el nombre de proyecto "Hieronymus 1.0"), pensado como un asistente conversacional mínimo que quepa en un disquete de 1,44 MB y funcione sin conexión en un PC con Windows 3.1 y un 486DX2. Deriva de Tiny 2.1 de WollyMonjac (licencia MIT) y se distribuye en safetensors FP32, en binarios cuantizados propios y como imágenes de disquete de 3,5 pulgadas.
+Hieronymus-2.4M (tambien referido como Hieronymus 1.1) es un modelo de lenguaje asistente de tipo decoder-only transformer con solo 2.436.674 parametros en su backbone, desarrollado por el usuario gorpix y derivado de Tiny 2.1 de WollyMonjac (licencia MIT). El objetivo explicito del proyecto es un modelo asistente que quepa en dos disquetes de 1,44 MB y sea capaz de ejecutarse de forma offline bajo Windows 3.1 sobre un procesador 486DX2, ademas de disponer de un motor Python en un unico archivo (NumPy) para su uso en equipos modernos.
 
-El modelo resuelve el problema de demostrar que un transformer decodificador completo puede entrenarse con cuantización desde el primer paso (QAT) y ejecutarse en hardware de los años 90. Incorpora innovaciones poco habituales a esta escala: atención con consultas agrupadas (GQA), ReLU² en la FFN, bucle de capas (layers 2–3 se ejecutan dos veces con gates aprendidos, 9 pasadas de capa por token) y una memoria de n-gramos hash opcional llamada Engram de 2,1 M de parámetros adicionales.
+El modelo esta disenado para responder preguntas cortas, mantener una conversacion breve, emitir trazas de razonamiento en acertijos pequenos y llamar a herramientas internas (calculadora, reloj, notas, dados y conversion de bases). Su relevancia actual es retroinformatica y de investigacion: demuestra una arquitectura muy compacta con tecnicas modernas (GQA, ReLU², transformer con bucle o "looped", memoria n-grama Engram y entrenamiento consciente de cuantizacion) bajo un presupuesto de computo y memoria extremadamente reducido.
 
-Su relevancia actual es de investigación y didáctica: es un caso extremo de eficiencia, con contexto de 256 tokens, vocabulario BPE de 1.024 tokens, entrenamiento mayoritariamente sintético y resultados modestos en benchmarks (32,3 % en ARC-Easy, 65,6 % en BLiMP). No está pensado para uso en producción generalista.
+La version 1.1-1226 (26 de diciembre de 2026) es un pulido de 25.000 pasos sobre la 1.0 inicial, orientado a corregir anos de eventos historicos (pre-2000), recuperacion de hechos en formato libre y colisiones de sufijos en paises inventados. La ventana de contexto es de 256 tokens y el unico idioma declarado es el ingles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decodificador solo, pre-norm con RMSNorm, embeddings posicionales rotatorios (RoPE), embeddings de entrada/salida ligados, 7 capas físicas con bucle en las capas 2–3 (9 pasadas por token), anchura 192, GQA 6 cabezas de consulta / 2 de clave-valor con tamaño de cabeza 32, FFN de 576 ocultas con ReLU², más memoria n-gram (Engram) opcional de 32.768 × 64 en tabla hash de 2-, 3- y 4-gramos leída tras el bucle |
-| Parámetros totales | 2.436.674 (backbone) + 2.109.442 (Engram opcional) |
-| Parámetros activos | No aplica: no es MoE (todas las capas se ejecutan en cada token; 9 pasadas de capa por token) |
+| Arquitectura | Decoder-only transformer con pre-norm (RMSNorm), embeddings posicionales rotatorios (RoPE) y embeddings de entrada/salida compartidos; bucle en capas 2-3; memoria n-grama opcional (Engram) |
+| Parametros totales | 2.436.674 (backbone) + 2.109.442 adicionales en la memoria n-grama opcional |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | 256 tokens |
-| Tipos de cuantización | IQ4_NL_M (etiqueta del proyecto, no un tipo de llama.cpp): mezcla de 4 bits no uniforme (entrada de FFN), 5 bits no uniforme (atención y salida de FFN) y 7 bits uniforme (embeddings y última capa), con escalas por fila. Engram a 4 bits. Backbone en FP32 sin cuantizar también disponible |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | QAT con etiqueta de proyecto IQ4_NL_M (receta mixta: 4-bit no uniforme en entrada FFN, 5-bit no uniforme en atencion y salida FFN, 7-bit uniforme en embeddings y ultima capa, con escalas por fila); memoria Engram en 4-bit |
+| Idiomas soportados | Ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP32), binarios cuantizados propios (`.BIN`), imágenes de disquete de 1,44 MB (`.IMG`); GGUF disponible en el repositorio de onicubag (no ejecutable en llama.cpp según la model card) |
+| Formato de pesos | safetensors (FP32, model.safetensors y engram.safetensors), binarios propios cuantizados (HIERONYM.BIN, ENGRAM.BIN), imagenes de disquete .IMG, y GGUF de la version 1.0 en repositorio de terceros (onicubag/Hieronymus-2.4M) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer decodificador pre-norm con RMSNorm, RoPE y embeddings ligados. Cuenta con 7 capas físicas de anchura 192; las capas 2 y 3 se recorren una segunda vez con ganancias de normalización propias y gates de mezcla aprendidos (0,29 y 0,58), lo que da 9 pasadas de capa por token. La atención usa GQA con 6 cabezas de consulta y 2 de clave-valor, con tamaño de cabeza 32. La FFN tiene 576 unidades ocultas con ReLU al cuadrado. Opcionalmente se añade Engram, una tabla hash de 32.768 entradas de dimensión 64 con buckets de 2-, 3- y 4-gramos, leída tras el bucle de capas y sumada mediante un gate coseno aprendido. El vocabulario es BPE a nivel de carácter de 1.024 tokens (97 caracteres base y 927 fusiones).
+El backbone es un transformer decoder-only con normalizacion previa RMSNorm, embeddings posicionales rotatorios y pesos de embedding de entrada y salida compartidos. Consta de 7 capas fisicas de anchura 192, atencion con 6 cabezas de consulta y 2 cabezas clave-valor (GQA) con tamano de cabeza 32, y un bloque feed-forward de 576 unidades ocultas con ReLU al cuadrado. Las capas 2-3 se ejecutan una segunda vez con ganancias de normalizacion propias y compuertas de mezcla aprendidas (0,29 y 0,58), dando 9 pasadas de capa por token. Ademas, el modelo incorpora una memoria n-grama ("Engram") opcional: una tabla hash de 32.768 entradas por 64 dimensiones de buckets de 2, 3 y 4 gramas, leida despues del bucle y anadida mediante una compuerta coseno aprendida, almacenada en 4 bits. El tokenizador es un BPE de 1.024 tokens a nivel de caracter (97 caracteres base y 927 fusiones).
 
-El entrenamiento partió de pesos aleatorios durante 350.000 pasos con batch de 64 y el optimizador SNOO, usando QAT desde el paso 1 (las filas de embedding se limitan a ±44 códigos). Los datos son mayoritariamente generados por programa: ejercicios de razonamiento, historias con trazas, llamadas a herramientas y diálogo, con respuestas y trazas calculadas por código, más grupos de hechos curados y un 16 % de prosa limpia. Los tres últimos checkpoints se promediaron, se pulieron 25.000 pasos con tasa de aprendizaje baja y se promediaron al 50 % con el promedio sin pulir. Existen dos modos: STD (solo backbone) y PRO (añade la memoria Engram, que mejora sobre todo el recuerdo de hechos y formulaciones entrenadas).
+El entrenamiento parte de pesos aleatorios durante 350.000 pasos (batch 64, optimizador SNOO) sobre datos mayoritariamente generados por programa: ejercicios de razonamiento, historias con trazas, llamadas a herramientas y dialogos, con respuestas y trazas calculadas por codigo. Se anaden colecciones curadas de hechos y un 16 % de prosa limpia. Los tres ultimos checkpoints se promedian, se pulen durante 25.000 pasos con tasa de aprendizaje baja y se promedian al 50/50 con el promedio sin pulir. La cuantizacion se aplica con entrenamiento consciente de cuantizacion desde el paso 1 y se limitan las filas de embedding a codigos de +-44. No se mencionan fases de RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto y respuestas factuales cortas sobre ciencia, geografía, animales y temas cotidianos, en una a tres frases.
-- Razonamiento escrito para puzzles de ordenación y problemas narrativos de varios pasos, con trazas explícitas que terminan en "So ...".
-- Llamada a herramientas integradas: calculadora aritmética, temporizador/reloj y fecha, notas, cuenta atrás, dados y lanzamiento de monedas, y conversión entre hexadecimal, binario y decimal.
-- Conversación de corto alcance: mantiene el turno anterior y recuerda datos del usuario dentro de la ventana de 256 tokens.
-- Reconocimiento de entidades desconocidas: responde explícitamente que no conoce a la persona inventada.
-- Generación de chistes y respuestas conversacionales simples.
-- Modo PRO con memoria de n-gramos para recuperación de hechos aprendidos.
-- No dispone de capacidades de visión, audio, tool calling externo ni agentes multi-paso fuera de las herramientas integradas.
+- Generacion de texto en ingles y respuestas cortas factuales sobre ciencia, geografia, animales y temas cotidianos.
+- Mantenimiento de una conversacion breve con memoria de nombre y preferencias a lo largo de varios turnos, dentro de los 256 tokens de contexto.
+- Razonamiento paso a paso en acertijos pequenos con emision de trazas de razonamiento (por ejemplo, ordenaciones de altura).
+- Llamada a herramientas internas: calculadora, reloj, notas, dados y conversion de bases numericas.
+- Capacidad de reconocer que no sabe determinada informacion ("Sorry, I do not know that person").
+- Escritura de chistes y respuesta de identidad caracterizada.
+- Dos modos de ejecucion: STD (solo backbone) y PRO (anade la memoria n-grama, util para recuperar hechos y redactado entrenados).
+- Capacidades multilingues: solo ingles declarado.
+- No hay soporte de vision, audio ni agentes multi-paso complejos documentado.
 
 ## Casos de uso
 
-- Demostración de IA en hardware retro: ejecución completa del modelo desde un disquete en Windows 3.1 sobre un 486DX2, útil para exhibiciones de historia de la informática y material docente.
-- Investigación en QAT extremo: reproducción de un pipeline de cuantización desde el paso 1 con un modelo que cabe en 2,10 MB, como banco de pruebas de técnicas de compresión a escala mínima.
-- Estudio de arquitecturas con bucle de capas: el diseño de reutilización de capas 2–3 con gates aprendidos permite analizar el compromiso entre profundidad efectiva y número de parámetros.
-- Análisis de memorias n-gram hash: comparación entre los modos STD y PRO para medir cuánto aporta una tabla de 2,1 M de parámetros a la recuperación de hechos en un modelo de 2,4 M.
-- Asistente de escritorio sin conexión para tareas acotadas: respuestas a preguntas breves, conversión de bases numéricas, reloj y notas en entornos aislados.
-- Evaluación de tokenizadores BPE pequeños: el vocabulario de 1.024 tokens sirve para estudiar la relación entre granularidad del tokenizador y calidad en tareas de razonamiento.
-- Educación en mecánica de transformers: el motor Python de 42 KB (`hieronymus.py`, Python + NumPy) permite inspeccionar cada paso de inferencia en un aula.
-- Banco de pruebas de cuantización mixta no uniforme: la mezcla de 4, 5 y 7 bits con escalas por fila puede evaluarse frente a cuantizaciones uniformes en tareas de perplejidad y precisión.
+- Demostracion de IA en hardware retroinformatico: ejecucion offline bajo Windows 3.1 en un 486DX2 desde dos disquetes de 1,44 MB, valido para exhibiciones de museos, educacion historica de la informatica y articulos sobre IA embebida.
+- Asistente de proposito general para preguntas cortas en entornos sin red: da respuestas factuales breves y reconoce cuando no sabe, con un pie de modelo inferior a 20 MB en formato cuantizado.
+- Calculo asistido y conversion de unidades: las llamadas a la herramienta de calculadora permiten resolver multiplicaciones y conversiones hexadecimales de forma determinista en lugar de depender de la aritmetica del modelo.
+- Practica docente de arquitecturas transformer compactas: el repositorio incluye config.json, tokenizador y un motor Python de 42 KB, lo que facilita su estudio y modificacion en asignaturas de deep learning.
+- Chat de baja latencia en microcontroladores o sistemas embebidos: el backbone cuantizado ocupa 2,10 MB y la memoria n-grama 1,19 MB, adecuado para demostraciones de inferencia en dispositivos con poca RAM.
+- Juegos y simuladores retro: por su pequeno tamano y velocidad, puede integrarse en recreativas o emuladores para generar dialogos de personajes sin conexion y sin GPU.
+- Evaluacion de tecnicas QAT a baja precision: permite comprobar el efecto de esquemas mixtos de 4/5/7 bits sobre un modelo entrenado con compuertas y bucle.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor, no verificados (`verified: false`):
+Resultados declarados por el autor en la model card (todos con verified: false):
 
-| Tarea | Dataset | Métrica | Valor |
+| Tarea | Conjunto de evaluacion | Metrica | Valor |
 |---|---|---|---|
-| Elección múltiple | ARC-Easy (subconjunto de test de 300 preguntas, allenai/ai2_arc) | accuracy, normalizada por byte | 32,3 |
-| Elección múltiple | SciQ (subconjunto de test de 300 preguntas, sin contexto, allenai/sciq) | accuracy, normalizada por byte | 34,3 |
-| Generación de texto | bAbI tareas 1 y 15 (50 de cada, facebook/babi_qa) | accuracy greedy, palabra dorada en la respuesta | 27,0 |
-| Clasificación de texto | BLiMP (500 pares mínimos, nyu-mll/blimp) | accuracy | 65,6 |
+| Multiple-choice | ARC-Easy (subconjunto de 300 preguntas) | Accuracy (per-byte normalized) | 32,7 |
+| Multiple-choice | SciQ (subconjunto de 300 preguntas, closed book) | Accuracy (per-byte normalized) | 33,7 |
+| Text-generation | bAbI tasks 1 + 15 (50 cada una) | Accuracy greedy, palabra dorada en la respuesta | 36,0 |
+| Text-classification | BLiMP (500 pares minimos) | Accuracy | 65,4 |
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la información disponible. No hay comparaciones con modelos similares en la model card.
+Datos adicionales de la model card para la version 1.1-1226: Public Fair 31,2 -> 34,1; bAbI 1+15 27,0 -> 36,0; tasa de alucinacion 39,2 -> 35,0 (AUC 0,768 -> 0,807); auditoria de anos de evento 4/18 -> 11/18 PRO; auditoria TXT libre 23,8 % -> 49,7 % PRO. No se proporcionan resultados comparativos con otros modelos.
 
 ## Requisitos de hardware
 
-- Inferencia en el objetivo de diseño: Windows 3.1 sobre 486DX2, con el modelo desempaquetado íntegramente desde un disquete de 3,5 pulgadas a RAM; el descompresor, el motor y la tabla de n-gramos opcional ocupan un segundo disquete.
-- Huella en memoria en PC moderno: el backbone cuantizado ocupa 2,10 MB y la memoria Engram cuantizada 1,19 MB; en FP32, 9,75 MB y 8,44 MB respectivamente. Cabe en cualquier GPU consumer, incluidos segmentos integrados, con un consumo de VRAM insignificante.
-- Formatos de ejecución: motor Python autónomo `hieronymus.py` (42 KB, Python + NumPy) e imágenes `.IMG` para el entorno retro. Los binarios `.BIN` solo funcionan en los motores propios de Hieronymus, no en llama.cpp. Existe un GGUF en https://huggingface.co/onicubag/Hieronymus-2.4M, pero la model card no confirma su compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: practicamente nula en GPU. El backbone cuantizado ocupa 2,10 MB y la memoria n-grama 1,19 MB; los safetensors en FP32 ocupan 9,75 MB y 8,44 MB respectivamente.
+- GPU recomendadas: no se requieren; el modelo esta pensado para CPU 486DX2 en Windows 3.1. En equipos modernos funciona con Python y NumPy sin aceleracion por GPU.
+- Cabida en GPU de consumo: si, en cualquier GPU de consumo e incluso en CPU, pero no es el objetivo del proyecto.
+- Opciones de despliegue: motor hieronymus.py (Python + NumPy) para equipos modernos; im genes de disquete HIERDSK1.IMG y HIERDSK2.IMG para Windows 3.1; existe un GGUF de la version 1.0 publicado por onicubag, pero el autor aclara que los binarios cuantizados propios no se ejecutan en llama.cpp. No hay soporte documentado para vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles. No se publican cifras de tokens por segundo ni de latencia en la documentacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Hieronymus-2.4M | 2,4 M backbone + 2,1 M Engram opcional | 256 tokens | MIT | Transformer con bucle, GQA, ReLU², QAT desde el paso 1, ejecutable en 486DX2 con Windows 3.1 |
-| Tiny 2.1 (WollyMonjac) | no disponible | no disponible | MIT | Modelo base del que deriva Hieronymus; resto de especificaciones no disponibles |
-| Alternativas comparables de otros autores | no disponible | no disponible | no disponible | No hay modelos comparables identificados en la información proporcionada |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Hieronymus-2.4M | 2,44 M (+2,11 M Engram) | 256 tokens | Ingles | MIT | safetensors, binarios propios, IMG, GGUF (v1.0 de terceros) | Loop en capas 2-3, GQA, ReLU², QAT desde el paso 1 |
+| Tiny 2.1 (WollyMonjac) | no disponible | no disponible | no disponible | MIT | no disponible | Modelo base del que deriva Hieronymus-2.4M |
+| Modelos tipo GPT-2 small | 124 M | 1.024 tokens | Ingles | MIT | safetensors, GGUF | Tamano ~50 veces mayor; no cabe en disquete |
+| Modelos sub-1M tipo SmolLM-135M | 135 M | 2.048 tokens | Multilingue | Apache 2.0 | safetensors, GGUF | Orientados a inferencia en movil, no a retroinformatica |
 
-No se dispone de datos de rendimiento de los modelos comparables en la información dada, por lo que no es posible establecer una comparación cuantitativa.
+No se dispone de datos para añadir otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo alto de alucinación fuera de los dominios entrenados: con 2,4 M de parámetros el conocimiento factual es muy limitado, aunque en el ejemplo de la model card admite no conocer a una persona inventada.
-- Sesgos: no hay documentación sobre sesgos; el entrenamiento con datos generados por programa y prosa curada puede sesgar las respuestas hacia los hechos y formatos del dataset.
-- Idioma: solo inglés; no hay soporte multilingüe.
-- Contexto de 256 tokens: insuficiente para documentos largos, conversaciones prolongadas o tareas de varios pasos con estado extenso.
-- Licencia MIT: permite uso comercial y modificación, pero la model card está marcada como WIP (trabajo en curso) y las instrucciones de uso en producción no están documentadas.
-- Cuantización no estándar: los archivos `.BIN` usan códigos propios y no funcionan en llama.cpp; los pesos en safetensors son la opción portable.
-- Motor Python de referencia: pensado para PCs modernas y verificación, no como servidor de producción; no se documenta soporte en vLLM, TGI, Ollama o llama.cpp.
-- Benchmarks declarados por el autor y sin verificar; los valores de ARC-Easy (32,3 %) y SciQ (34,3 %) están normalizados por byte, una métrica que no es directamente comparable con accuracy estándar.
-- La memoria Engram solo mejora el recuerdo de hechos vistos durante el entrenamiento y puede reforzar errores memorizados.
-- Herramientas integradas (calculadora, reloj, etc.) se ejecutan en el motor del proyecto; no hay interfaz de tool calling estándar para integrarse con marcos externos.
+- Riesgo elevado de alucinacion: la model card reporta una tasa de alucinacion del 35,0 % en la version 1.1, y de 39,2 % en la 1.0.
+- Ventana de contexto muy reducida (256 tokens), lo que impide conversaciones largas o procesamiento de documentos.
+- Solo soporta ingles; no se declara ni garantiza ningun otro idioma.
+- Vocabulario BPE de 1.024 tokens a nivel de caracter, lo que limita la representacion y la cobertura linguistica frente a tokenizadores estandar.
+- La memoria n-grama Engram puede favorecer la repeticion literal de textos y hechos vistos en entrenamiento; el autor advierte de que el modo PRO ayuda principalmente a la recuperacion memorizada.
+- Datos de benchmarks sin verificacion independiente (verified: false); las cifras corresponden a subconjuntos reducidos (300 preguntas en ARC-Easy y SciQ, 50 por tarea en bAbI, 500 pares en BLiMP).
+- Los binarios cuantizados propios no son compatibles con llama.cpp; el GGUF disponible corresponde a la version 1.0 y esta alojado en un repositorio de terceros.
+- Limitacion de hardware epoca: las imagenes de disquete y el binario de la version 1.1 no estan documentados como ejecutables en sistemas distintos de los motores Hieronymus.
+- Licencia MIT: permite uso comercial, pero el modelo hereda tecnicas y base de Tiny 2.1; conviene revisar las condiciones del proyecto original.
+- No hay datos publicados de latencia, throughput ni coste energetico.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/gorpix/Hieronymus-2.4M
-- GGUF en Hugging Face: https://huggingface.co/onicubag/Hieronymus-2.4M
-- Modelo base citado (Tiny 2.1, WollyMonjac): no disponible URL
-- Papers y blogs: no disponibles
-- Repositorios de código y demos: no disponibles
+- GGUF de la version 1.0 en terceros: https://huggingface.co/onicubag/Hieronymus-2.4M
+- Otros enlaces (paper, blog, repositorio, demo): no disponibles en la informacion proporcionada.

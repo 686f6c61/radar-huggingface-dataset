@@ -2,89 +2,99 @@
 
 ## Resumen
 
-Threads-Grammar-135M es un modelo de 135 millones de parametros desarrollado por SFRNai, especializado en correccion gramatical y reescritura de mensajes de texto cotidianos en ingles. Es un ajuste fino (finetune) de SmolLM2-135M de Hugging Face TB y forma parte de la familia "Threads Models" del autor. Su proposito es corregir mayusculas, puntuacion, ortografia, frases mal separadas y errores gramaticales frecuentes en mensajes de telefono, disenado para ejecutarse integramente en el dispositivo (on-device) dentro del teclado SFRN FreeBoard, sin acceso a red.
+Threads-Grammar-135M es un modelo de reescritura de texto en inglés desarrollado por SFRNai, afinado sobre SmolLM2-135M de Hugging Face TB (135 millones de parámetros totales). Su propósito es corregir mayúsculas, puntuación, ortografía, frases concatenadas y errores gramaticales habituales en mensajes cortos de móvil, con un enfoque explícito de ejecución local en el dispositivo sin acceso a red. Forma parte de la familia Threads Models y está pensado para integrarse en el teclado SFRN SpiritBoard.
 
-El modelo resuelve el problema de la correccion ligera de texto informal de forma local, sin depender de APIs en la nube, lo que lo hace relevante para aplicaciones de teclado, privacidad y latencia baja en entornos con recursos muy limitados. Mantiene la misma arquitectura y tokenizer que SmolLM2-135M, con un formato de prompt basado en identificadores de token especificos y un pipeline de decodificacion externo que combina busqueda por haz, reglas de guarda y un selector basado en puntuaciones de modelos de lenguaje.
+Es relevante porque demuestra que un modelo de 135 millones de parámetros, cuantizable y desplegable en GPU de consumo o incluso en CPU/móvil, puede alcanzar una tasa de acierto de frase completa del 94,4% en un conjunto sellado de 1.000 mensajes de teléfono cuando se combina con un pipeline de postprocesado (beam search, guardas de reglas, selector con puntuación de modelo y comprobaciones de lenguaje). Es un caso práctico de corrección gramatical orientada a privacidad y baja latencia.
 
-La relevancia actual radica en que demuestra que un modelo de 135M parametros puede alcanzar un 94,4% de coincidencia exacta en un conjunto de pruebas sellado de 1.000 mensajes de telefono, lo que abre la puerta a correccion gramatical de bajo coste en moviles y dispositivos embebidos.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (identica a SmolLM2-135M, mismos nombres y formas de tensores) |
-| Parametros totales | 134.515.008 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en la model card (los pesos se distribuyen en safetensors) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer tipo Llama (misma arquitectura y tokenizador que SmolLM2-135M) |
+| Parámetros totales | 134.515.008 (según metadatos del Hub) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (heredada de SmolLM2-135M; valor concreto no especificado en la información disponible) |
+| Tipos de cuantización | no disponible en la model card; al ser safetensors y compatible con SmolLM2-135M, admite cuantizaciones estándar de llama.cpp/AWQ/GPTQ, pero no se listan oficialmente |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (tensor names y shapes idénticos a SmolLM2-135M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza exactamente la arquitectura y el tokenizer de SmolLM2-135M: un transformer decoder-only de 134.515.008 parametros, sin modificaciones estructurales, de modo que el archivo de pesos emplea los mismos nombres y formas de tensores que el modelo base. No se describe en la informacion disponible ninguna innovacion arquitectonica adicional (decodificacion especulativa, atencion lineal, MoE o hibridacion).
+La arquitectura es la de SmolLM2-135M, un transformer causal de 134,5 millones de parámetros con el mismo tokenizador. El modelo no introduce cambios estructurales: los pesos usan los mismos nombres y formas de tensor que el modelo base, por lo que es intercambiable en herramientas que esperan un checkpoint Llama-compatible.
 
-El entrenamiento se realizo con datos generados internamente por el autor: pares de errores generados y pares escritos a mano. Segun la model card, no se emplearon conjuntos de datos publicos de correccion para el entrenamiento. Los pesos actuales (25 de diciembre de 2026) incorporan entrenamiento adicional con frases de estilo de aprendiz (learner-style) generadas internamente, lo que mejora el rendimiento en escritura de aprendices pero reduce ligeramente el resultado en el test de mensajes de telefono respecto a los pesos anteriores (24 de diciembre de 2026). No se indica si hubo RLHF, DPO u otras tecnicas de alineacion. El pipeline completo de inferencia que acompaña a los pesos incluye busqueda por haz (4 candidatos), guardia de reglas, un selector basado en la puntuacion del modelo mas 0,6 veces la puntuacion del SmolLM2-135M original (con +1 si no hay cambios) y dos comprobaciones con modelos de lenguaje; el codigo del pipeline no esta incluido en el repositorio y los pesos por si solos obtienen puntuaciones inferiores.
+El entrenamiento se realizó con datos generados internamente por el autor: pares de texto con errores y pares escritos manualmente. No se emplearon conjuntos públicos de corrección. Según la model card, la versión actual (25 de diciembre de 2026) añade entrenamiento con frases de estilo de aprendices elaboradas internamente, lo que mejora el rendimiento en escritura de aprendices a costa de una ligera bajada en el test de mensajes de móvil frente a la versión anterior (24 de diciembre de 2026). El formato de prompt se especifica por identificadores de token, no por texto: `[1] texto sucio [2] texto limpio [0]`, alimentando `[1] + sucio + [2]` y decodificando hasta `[0]`. No se documenta uso de RLHF o DPO.
+
+El pipeline completo que produce los resultados publicados incluye búsqueda por haz con 4 candidatos, una guarda basada en reglas, un selector que combina la puntuación del modelo con 0,6 veces la puntuación del SmolLM2-135M original (más 1 si el texto no cambia) y dos comprobaciones finales con modelo de lenguaje. El código del pipeline no está en el repositorio: los pesos por sí solos obtienen puntuaciones inferiores.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a reescritura y correccion gramatical.
-- Correccion de mayusculas, puntuacion, ortografia y errores gramaticales comunes en mensajes informales.
-- Union de frases mal separadas (run-together sentences).
-- Funcionamiento on-device sin acceso a red, pensado para teclados y aplicaciones moviles.
-- Ejecucion con un formato de prompt especifico por identificadores de token: `[1] messy text [2] clean text [0]`; se alimenta `[1] + messy + [2]` y se decodifica hasta `[0]`.
-- Soporte de tool calling / function calling: no disponible.
+- Corrección gramatical en inglés para mensajes cortos: mayúsculas, puntuación, ortografía, frases concatenadas y errores gramaticales frecuentes.
+- Reescritura de texto sucio a texto limpio mediante formato de prompt basado en identifiers de token.
+- Ejecución totalmente local en el dispositivo, sin acceso a red, orientada a privacidad.
+- Capacidad de corrección de escritura de aprendices (mejorada en la versión actual con datos de estilo learner).
+- Soporte de tool calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles.
-- Modo de pensamiento o vision/audio: no disponible.
+- Capacidades multilingües: limitadas al inglés.
+- Capacidad especial: modelo pequeño (135 M) pensado para integración en teclados y aplicaciones on-device.
 
 ## Casos de uso
 
-- Correccion en teclados moviles: integrar el modelo en un teclado tipo SFRN FreeBoard para corregir automaticamente el texto antes de enviarlo, sin conexion a red y con privacidad total, aprovechando su tamano de 135M parametros para ejecucion local.
-- Reescritura de mensajes de chat: limpiar puntuacion y mayusculas en mensajes informales de aplicaciones de mensajeria antes de publicarlos, usando el formato de prompt por identificadores de token.
-- Preprocesado de texto para analisis posterior: normalizar mensajes de usuario antes de alimentar un pipeline de procesamiento de lenguaje natural, reduciendo ruido ortografico y gramatical.
-- Asistencia a estudiantes de ingles: corregir frases de estilo de aprendiz, ya que los pesos actuales se entrenaron especificamente con frases de este tipo para mejorar en escritura de aprendices.
-- Prototipado de bajo coste en investigación: servir como modelo base ligero para experimentos de correccion gramatical en dispositivos con recursos limitados, al estar bajo licencia Apache 2.0 y derivar de SmolLM2-135M.
-- Filtrado y revisión de contenido generado: como paso previo en pipelines de generacion de texto para corregir errores ortograficos en salidas de modelos pequenos en entornos sin conexion.
+- Corrección en teclados móviles: integrado como módulo de reescritura dentro del teclado SFRN SpiritBoard, el modelo corrige el texto del usuario antes de enviarlo, con inferencia local que evita enviar datos a servidores.
+- Mensajería y chats de baja latencia: el tamaño de 135 M permite corregir mensajes de hasta una frase con latencia de milisegundos en GPU de consumo o de decenas de milisegundos en CPU, adecuado para autocompletado y corrección en tiempo real.
+- Aplicaciones de privacidad estricta: al no requerir red ni servicios externos, encaja en entornos sanitarios, legales o corporativos donde no se permite sacar texto del dispositivo.
+- Preprocesado de datos de usuario: normalizar mensajes ruidosos (mayúsculas, puntuación, spelling) antes de alimentar otro modelo o pipeline de análisis, mejorando la calidad de la entrada.
+- Asistencia a estudiantes de inglés: la versión actual está entrenada con frases de estilo aprendiz, por lo que puede usarse para señalar y corregir errores comunes en ejercicios cortos.
+- Prototipado rápido de corrección gramatical: por su licencia Apache 2.0 y tamaño reducido, es un punto de partida económico para equipos que quieren afinar su propio corrector sin partir de un modelo grande.
+- Evaluación comparativa de pipelines: sirve como caso de estudio de cómo un pipeline de beam search, guardas de reglas y selección con modelo base mejora sustancialmente las métricas frente a los pesos solos.
 
 ## Benchmarks y rendimiento
 
-| Test | Puntuacion |
-|---|---|
-| JFLEG test (scorer oficial) | 55.2 GLEU |
-| CoNLL-2014 (scorer oficial) | 33.5 F0.5 |
-| Test sellado, 1.000 mensajes de telefono, coincidencia estricta de frase completa | 944 / 1.000 = 94.4% |
+Resultados publicados por el autor (pesos actuales del 25 de diciembre de 2026, pipeline completo):
 
-Los pesos anteriores (24 de diciembre de 2026, commit anterior del repositorio) obtuvieron 953 / 1.000 en el test sellado y 53.8 GLEU en JFLEG test. Los resultados anteriores corresponden al pipeline completo (busqueda por haz, guardia de reglas, selector y comprobaciones con modelos de lenguaje); los pesos por si solos obtienen puntuaciones inferiores. No se han publicado mas resultados de benchmarks en la informacion disponible.
+| Test | Resultado |
+|---|---|
+| JFLEG test (scorer oficial) | 55,2 GLEU |
+| CoNLL-2014 (scorer oficial) | 33,5 F0.5 |
+| Test sellado, 1.000 mensajes de teléfono, coincidencia estricta de frase completa | 944 / 1.000 = 94,4% |
+
+Versión anterior (24 de diciembre de 2026):
+
+| Test | Resultado |
+|---|---|
+| Test sellado (1.000 mensajes de teléfono) | 953 / 1.000 |
+| JFLEG test | 53,8 GLEU |
+
+Nota: los resultados corresponden al pipeline completo (búsqueda por haz con 4 candidatos, guarda de reglas, selector combinado con SmolLM2-135M y dos comprobaciones de lenguaje). Los pesos solos obtienen puntuaciones inferiores, sin cifras publicadas. No se han publicado resultados de benchmarks adicionales ni comparativas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 134.515.008 parametros en safetensors (repo de 1,1 GB), la inferencia en precision completa requiere aproximadamente 0,5-1 GB de memoria, y en cuantizacion de 4 bits aproximadamente 0,1-0,2 GB (estimacion orientativa, no confirmada en la model card).
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: si, por su tamano de 135M parametros es apto para GPU de consumo e incluso CPU; no se indican modelos concretos.
-- Opciones de despliegue: no disponible en la model card; al ser compatible con la arquitectura SmolLM2-135M y formato safetensors, es desplegable en frameworks estandar de transformers, aunque el autor no detalla opciones.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada en FP16: aproximadamente 0,27 GB para los pesos (134,5 M de parámetros en 16 bits), más activaciones y caché KV mínimas; el repositorio ocupa 1,1 GB por incluir pesos y ficheros adicionales.
+- En cuantización de 8 bits: en torno a 0,14 GB de pesos; en 4 bits, en torno a 0,07 GB.
+- GPU recomendadas: no requiere GPU dedicada; cabe holgadamente en cualquier GPU de consumo (RTX 3060, RTX 4090, GTX 1650) y también funciona en CPU moderna e integrada.
+- Cabe en GPU de consumo y en dispositivos móviles de gama media; es apto para ejecución on-device.
+- Opciones de despliegue: compatible con llama.cpp y Ollama por ser Llama-compatible con safetensors; también con Transformers de Hugging Face. La model card no documenta despliegues con vLLM o TGI, pero al ser un transformer Llama estándar son compatibles en principio.
+- Latencia y throughput: no disponible; no se publican cifras oficiales de latencia ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Threads-Grammar-135M | 134.515.008 | no disponible | Apache 2.0 | Correccion gramatical en ingles on-device |
-| SmolLM2-135M (modelo base) | 135M | no disponible | Apache 2.0 | Modelo de lenguaje general en ingles |
-| Alternativas de correccion gramatical de tamano similar | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Threads-Grammar-135M | 134,5 M | no disponible | 94,4% coincidencia exacta en 1.000 mensajes; 55,2 GLEU en JFLEG | Apache 2.0 | Hugging Face (SFRNai/Threads-Grammar-135M) |
+| SmolLM2-135M (base) | 135 M | no disponible | Referencia base; no es un corrector gramatical especializado | Apache 2.0 | Hugging Face (HuggingFaceTB/SmolLM2-135M) |
+| Modelos de corrección gramatical tipo GECToR / T5-small | no disponible | no disponible | No hay datos comparables en la información disponible | variable | variable |
 
-No se dispone de datos comparativos de rendimiento con otros modelos de correccion gramatical en la informacion proporcionada; el unico dato comparativo es frente a los propios pesos anteriores del mismo modelo (953/1.000 y 53.8 GLEU frente a 944/1.000 y 55.2 GLEU).
+Los datos de comparación con otros modelos de corrección gramatical no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion: no se cuantifica; al tratarse de un modelo de reescritura, puede introducir cambios no deseados en el texto, por lo que el autor emplea un pipeline de guardia de reglas y comprobaciones con modelos de lenguaje.
-- Limitacion de idioma: solo soporta ingles; no se debe usar para otros idiomas.
-- Limitacion de contexto: la longitud de contexto no esta indicada en la model card.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las redistribuciones y modelos derivados deben conservar el archivo `NOTICE` y acreditar "Threads Models by SFRNai"; ademas, es un derivado de SmolLM2-135M de Hugging Face TB (Apache 2.0).
-- Caveat de produccion: los pesos por si solos obtienen puntuaciones inferiores; el rendimiento reportado (94,4% en el test sellado) corresponde al pipeline completo, cuyo codigo no esta incluido en el repositorio. El modelo requiere el formato de prompt exacto por identificadores de token `[1]`, `[2]`, `[0]` para funcionar correctamente.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, lo que indica que su validacion externa es practicamente inexistente.
+- Riesgo de alucinación: como todo modelo de lenguaje pequeño, puede introducir cambios no solicitados o inventar correcciones; el pipeline de guardas mitiga este riesgo, pero los pesos solos no.
+- Rendimiento dependiente del pipeline: las cifras publicadas (94,4%, 55,2 GLEU) se obtienen solo con el pipeline completo; el código del pipeline no está en el repositorio, por lo que reproducirlas exige reimplementarlo.
+- Solo inglés: no soporta castellano ni otros idiomas.
+- Sin datos de contexto, cuantizaciones ni rendimiento oficiales: la model card no publica longitud de contexto, soporte de cuantizaciones ni cifras de latencia.
+- Datos de entrenamiento cerrados: los datos son generados internamente y no se publican, lo que dificulta auditar sesgos o cobertura.
+- Licencia Apache 2.0: permite uso comercial y modificaciones, pero las redistribuciones y modelos derivados deben conservar el fichero NOTICE y acreditar "Threads Models by SFRNai" y el modelo base SmolLM2-135M de Hugging Face TB.
+- Modelo muy poco adoptado (52 descargas, 0 likes en el momento de la consulta); no hay comunidad ni soporte más allá del repositorio.
 
 ## Enlaces
 

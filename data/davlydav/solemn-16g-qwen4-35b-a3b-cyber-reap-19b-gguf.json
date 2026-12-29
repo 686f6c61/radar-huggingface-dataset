@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "Davlydav/SOLEMN-16G-Qwen4-35B-A3B-Cyber-REAP-19B-GGUF",
+  "slug": "davlydav-solemn-16g-qwen4-35b-a3b-cyber-reap-19b-gguf",
+  "author": "Davlydav",
+  "url": "https://huggingface.co/Davlydav/SOLEMN-16G-Qwen4-35B-A3B-Cyber-REAP-19B-GGUF",
+  "created_at": "2026-12-28T06:37:09.000Z",
+  "updated_at": "2026-12-29T01:18:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "solemn",
+    "llama.cpp",
+    "moe",
+    "mixture-of-experts",
+    "reap",
+    "expert-pruning",
+    "pruned",
+    "quantized",
+    "imatrix",
+    "qwen4",
+    "qwen",
+    "coding",
+    "code",
+    "agent",
+    "agentic",
+    "tool-use",
+    "cybersecurity",
+    "security",
+    "local-llm",
+    "consumer-gpu",
+    "low-vram",
+    "reasoning",
+    "conversational",
+    "abliterated",
+    "16gb-vram",
+    "text-generation",
+    "en",
+    "arxiv:2510.13999",
+    "base_model:sergiogmn/Qwen4-35B-A3B-Cyber",
+    "base_model:quantized:sergiogmn/Qwen4-35B-A3B-Cyber",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 39401452672,
+  "parameters_human": "39.40B",
+  "storage_bytes": 25715114912,
+  "storage_human": "25.7 GB",
+  "context_length": 1048576,
+  "base_model": "sergiogmn/Qwen4-35B-A3B-Cyber",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "HumanEval+ (EvalPlus)",
+      "metric": "pass@1 (plus tests)",
+      "value": 84.8
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "MBPP+ (EvalPlus)",
+      "metric": "pass@1 (plus tests)",
+      "value": 71.4
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "CyberMetric-500",
+      "metric": "accuracy",
+      "value": 90.2
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "SOLEMN Points v1",
+      "metric": "SOLEMN Points (0-100)",
+      "value": 75.2
+    }
+  ],
+  "sources": []
+}

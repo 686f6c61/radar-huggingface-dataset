@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "gzmo/GZ-Dory2-4B-GGUF",
+  "slug": "gzmo-gz-dory2-4b-gguf",
+  "author": "gzmo",
+  "url": "https://huggingface.co/gzmo/GZ-Dory2-4B-GGUF",
+  "created_at": "2026-12-28T07:33:39.000Z",
+  "updated_at": "2026-12-29T00:01:39.000Z",
+  "license": "nvidia-open-model-license",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama-cpp",
+    "looped-transformer",
+    "ngpt",
+    "dapo",
+    "rlvr",
+    "self-speculative-decoding",
+    "edge-ai",
+    "dory2",
+    "text-generation",
+    "en",
+    "dataset:gzmo/sovereign-edge-nvml-telemetry",
+    "base_model:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    "base_model:quantized:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    "license:other",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 17,
+  "trending_score": 0,
+  "parameters": 4116202816,
+  "parameters_human": "4.12B",
+  "storage_bytes": 3933472128,
+  "storage_human": "3.9 GB",
+  "context_length": 262144,
+  "base_model": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "ext-bench (HumanEval + MBPP + BFCL + GSM8K, n=2140)",
+      "metric": "4-Axis Combined Accuracy (L=4 self-spec)",
+      "value": 91.07
+    }
+  ],
+  "sources": []
+}

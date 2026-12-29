@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Kintsugi2-35B-A3B-i1-GGUF",
+  "slug": "mradermacher-kintsugi2-35b-a3b-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Kintsugi2-35B-A3B-i1-GGUF",
+  "created_at": "2026-12-28T23:23:58.000Z",
+  "updated_at": "2026-12-28T23:24:22.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 99693460,
+  "parameters_human": "99.7M",
+  "storage_bytes": 399032832,
+  "storage_human": "399 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,106 +2,103 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-GSM8K-SFT-LoRA es un adaptador LoRA de rango 8 entrenado mediante supervisión (SFT) sobre el modelo base Qwen/Qwen3.5-0.8B, un transformer causal de 0,8 mil millones de parámetros orientado a generación de texto. Lo publica el usuario G1lollipop como artefacto de investigación del proyecto LLM-Post-Training-Lab, que compara SFT, DPO y GRPO sobre una única GPU de portátil con 8 GB de VRAM.
+Qwen3.5-0.8B-GSM8K-SFT-LoRA es un adaptador LoRA de rango 8 publicado por el usuario G1lollipop sobre el modelo base Qwen/Qwen3.5-0.8B (revision 2fc06364715b967f1860aea9cf38778875588b17). Se ha entrenado con aprendizaje supervisado (SFT) sobre 3.000 soluciones de aritmetica de primaria procedentes del fichero de entrenamiento de GSM8K (openai/gsm8k), con el objetivo de mejorar la resolucion de problemas matematicos de enunciado verbal en un modelo de menos de mil millones de parametros.
 
-El adaptador se ha afinado con 3.000 soluciones de matemáticas de primaria procedentes del fichero de entrenamiento de GSM8K (openai/gsm8k). El problema que resuelve es concreto: el modelo base resuelve mal los problemas aritméticos de varios pasos y, sobre todo, no respeta el formato de respuesta esperado. Con el adaptador, la tasa de acierto en el split de test oficial de GSM8K pasa del 32,3 % (426 de 1.319) al 43,8 % (578 de 1.319), y las respuestas que alcanzan el límite de 384 tokens caen de 220 a 51.
+El adaptador resuelve 578 de las 1.319 preguntas del split de test oficial de GSM8K (43,8%), frente a 426 (32,3%) del modelo base sin ajustar, una mejora de 11,52 puntos porcentuales. Ademas de la exactitud, reduce la longitud media de respuesta de 146,8 a 101,4 tokens y aumenta la tasa de lineas finales con formato valido de 1.063 a 1.263 casos.
 
-Su relevancia es metodológica más que de rendimiento bruto: demuestra que un ajuste LoRA de rango muy bajo, entrenado en hardware de consumo, mejora de forma medible el razonamiento aritmético y la adherencia al formato de un modelo de menos de mil millones de parámetros, con un protocolo de evaluación fijado de antemano y publicado.
+Su relevancia es metodologica: forma parte de LLM-Post-Training-Lab, un proyecto que compara SFT, DPO y GRPO sobre el mismo modelo en una unica GPU de portatil con 8 GB de memoria, lo que lo convierte en un artefacto de investigacion reproducible para estudiar post-entrenamiento eficiente en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (modelo base Qwen3.5-0.8B); adaptador LoRA de rango 8 sobre el modelo de texto |
-| Parametros totales | 0,8 mil millones en el modelo base; el adaptador LoRA añade un conjunto reducido de matrices de bajo rango (rango 8) |
+| Arquitectura | Adapter LoRA de rango 8 sobre transformer causal Qwen3.5-0.8B (texto) |
+| Parametros totales | No disponible (modelo base: 0,8B; el adaptador es de rango 8) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada; la evaluacion se realizo en BF16 |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No especificado por el autor; el adaptador se evalua en BF16 |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT/LoRA); requiere cargar el modelo base por separado |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen/Qwen3.5-0.8B en la revisión `2fc06364715b967f1860aea9cf38778875588b17`. Se trata de un LoRA de rango 8 entrenado con aprendizaje supervisado (SFT) sobre 3.000 soluciones del fichero de entrenamiento de GSM8K. El adaptador se entrenó únicamente sobre el modelo de texto: sus nombres de tensor coinciden con los de `AutoModelForCausalLM`, y el tokenizador y la plantilla de chat se heredan sin cambios del modelo base, por lo que no se incluyen en el repositorio.
+El modelo base es Qwen3.5-0.8B, un transformer causal de 0,8 mil millones de parametros, y el artefacto publicado es un adaptador LoRA de rango 8 entrenado con SFT sobre 3.000 soluciones de matematicas de primaria del fichero de entrenamiento de GSM8K. El entrenamiento se realizo sobre la revision 2fc06364715b967f1860aea9cf38778875588b17 del modelo base y los nombres de tensores del adaptador coinciden con los de AutoModelForCausalLM, por lo que debe cargarse con esa clase.
 
-El prompt de entrenamiento y evaluación fuerza una estructura concreta: razonamiento paso a paso con una ecuación corta por paso y una última línea con el formato exacto `#### <numero>`, sin unidades ni puntuación final. La decodificación usada en las puntuaciones es greedy, con un solo haz, un máximo de 384 tokens nuevos y lotes de 32 con padding a la izquierda. El modo de razonamiento (etiquetas think) se desactiva mediante `enable_thinking=False`, de modo que la plantilla añade un bloque de pensamiento vacío. La generación se detiene en `<|endoftext|>`. No se documenta en la información disponible el uso de RLHF, DPO ni GRPO para este adaptador concreto (el proyecto comparativo sí evalúa esas técnicas en otros artefactos).
+El adaptador no incluye tokenizer ni plantilla de chat: ambos se heredan sin cambios del modelo base. El prompt de evaluacion exige razonamiento paso a paso y una linea final con el formato exacto "#### <numero>"; se desactiva el modo de razonamiento mediante enable_thinking=False, de modo que la plantilla de chat inserta un bloque de etiquetas think vacio. No se ha publicado informacion sobre mezcla de datos adicional, tecnicas de alineacion como RLHF o DPO, ni innovaciones arquitectonicas propias.
 
 ## Capacidades
 
-- Generación de texto en inglés con razonamiento aritmético de varios pasos orientado a problemas de matemáticas de primaria.
-- Resolución de problemas verbales tipo GSM8K con descomposición explícita en pasos y ecuación por paso.
-- Adherencia estricta a un formato de salida prescrito: última línea `#### <numero>`.
-- Reducción del truncamiento: solo 51 de 1.319 respuestas alcanzan el tope de 384 tokens, frente a 220 del modelo base.
-- Eficiencia en tokens: 101,4 tokens medios por respuesta frente a 146,8 del modelo base, con 4,32 respuestas correctas por cada 1.000 tokens generados frente a 2,20.
-- No se documenta soporte de tool calling, function calling, uso de agentes, visión, audio ni capacidades multilingües más allá del inglés.
-- El adaptador no incluye tokenizador ni plantilla de chat propios: hereda los del modelo base.
+- Generacion de texto en ingles y resolucion de problemas aritmeticos de enunciado verbal (GSM8K), con salida razonada paso a paso.
+- Cumplimiento estricto de formatos de salida cuando se le indica en el prompt (linea final "#### <numero>").
+- Reduccion de respuestas truncadas: solo 51 de 1.319 generaciones alcanzan el limite de 384 tokens, frente a 220 del modelo base.
+- Inferencia determinista reproducible con decodificacion greedy (do_sample=False).
+- No dispone de soporte documentado de tool calling, function calling, agentes, vision, audio ni capacidades multilingues; el idioma declarado es unicamente ingles.
+- El modo de razonamiento del modelo base queda desactivado en la evaluacion; no hay datos sobre su comportamiento con thinking activo.
 
 ## Casos de uso
 
-- Evaluación de técnicas de post-entrenamiento: sirve como referencia reproducible de SFT con LoRA de rango 8 sobre un modelo de 0,8B, con protocolo de test fijado de antemano y publicado en el repositorio del proyecto. Útil para comparar contra DPO y GRPO en el mismo presupuesto de hardware.
-- Tutoría de matemáticas de primaria en inglés: el modelo produce soluciones paso a paso con una ecuación por línea, un formato directamente consumible por una interfaz educativa que valide la última línea.
-- Generación de datos sintéticos de razonamiento matemático: con 43,8 % de acierto en GSM8K y respuestas cortas (101,4 tokens medios), puede usarse para filtrar y ampliar conjuntos de entrenamiento de modelos mayores, descartando las respuestas cuya última línea no sea válida.
-- Extracción automática de respuestas numéricas en pipelines de corrección: el formato `#### <numero>` permite un parseo determinista sin heurísticas de expresiones regulares complejas.
-- Prototipado en portátil con GPU de 8 GB: el par base + adaptador en BF16 cabe en una GPU de consumo (la evaluación se hizo en una RTX 5060 Laptop), lo que permite iterar en local antes de escalar.
-- Clasificación y filtrado de problemas matemáticos por dificultad: las tasas de truncamiento y de líneas finales válidas por pregunta permiten identificar qué enunciados son demasiado largos o ambiguos para un modelo de este tamaño.
-- Base para ajustes posteriores: al ser un adaptador PEFT independiente y de licencia Apache 2.0, puede combinarse o sustituirse por otros adaptadores sobre el mismo modelo base sin redistribuir los pesos completos.
+- Evaluacion academica de post-entrenamiento: permite reproducir en una GPU de consumo con 8 GB la comparacion SFT frente a DPO y GRPO sobre un mismo modelo base, con un plan de evaluacion fijado de antemano (OFFICIAL_TEST_PLAN.md).
+- Tutoria de matematicas de primaria: el adaptador genera soluciones paso a paso y devuelve el resultado en un formato parseable ("#### <numero>") que un corrector automatico puede extraer directamente.
+- Generacion de datos sinteticos de razonamiento matematico: con 43,8% de exactitud en GSM8K y respuestas cortas (media de 101,4 tokens), puede producir borradores encadenados para filtrar y reutilizar en entrenamientos posteriores.
+- Piezas de un ensamble o cascada de verificacion: al ser un LoRA de rango 8 aplicable sobre el mismo modelo base, se puede cargar y descargar dinamicamente segun el tipo de consulta, sin duplicar el peso base de 0,8B.
+- Aplicaciones educativas embebidas en el dispositivo: el modelo cabe en portatiles con RTX 5060 y en hardware modesto, por lo que es adecuado para demos offline de resolution de problemas.
+- Estudio de la contribucion del formateo a las metricas: el proyecto documenta que 10 de las 41 ganancias sobre el slice primario provienen de preguntas donde el modelo original no producia una linea final valida, lo que lo convierte en un caso de estudio sobre evaluacion y parseo.
 
 ## Benchmarks y rendimiento
 
-Resultados en el split de test oficial de GSM8K (1.319 preguntas), ejecutados en una NVIDIA A10 con lotes de 64, greedy, máximo 384 tokens nuevos y el prompt descrito:
+Particiones de desarrollo retenidas del fichero de entrenamiento de GSM8K (reutilizadas durante el proyecto, segun el autor):
 
-| Modelo | Correctas (de 1.319) | Cambio (pp) | Puntuacion laxa | Lineas finales validas | Tope de 384 tokens | Tokens medios | Correctas por 1.000 tokens |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Qwen3.5-0.8B original | 426 (32,3 %) | -11,52 | 446 | 1.063 | 220 | 146,8 | 2,20 |
-| Este adaptador (SFT-3000) | 578 (43,8 %) | referencia | 579 | 1.263 | 51 | 101,4 | 4,32 |
-| Media de las cinco ejecuciones E10 | 661,6 (50,2 %) | +6,34 | 662,6 | 1.275,2 | 41,6 | 110,4 | 4,54 |
-
-Resultados en particiones de desarrollo retenidas del fichero de entrenamiento (no comparables con puntuaciones publicadas de test):
-
-| Modelo | Particion primaria (192) | Particion secundaria (64) | Lineas finales validas (192) | Tope de 384 tokens (192) | Tokens generados (192) |
+| Modelo | Slice primario (192) | Slice secundario (64) | Lineas finales validas (192) | Limite de 384 tokens (192) | Tokens generados (192) |
 |---|---:|---:|---:|---:|---:|
-| Qwen3.5-0.8B original | 66 (34,4 %) | 25 (39,1 %) | 150 | 38 | 29.654 |
-| Este adaptador (SFT-3000) | 86 (44,8 %) | 32 (50,0 %) | 183 | 9 | 20.199 |
+| Qwen3.5-0.8B original | 66 (34,4%) | 25 (39,1%) | 150 | 38 | 29.654 |
+| Este adaptador (SFT-3000) | 86 (44,8%) | 32 (50,0%) | 183 | 9 | 20.199 |
 
-En la partición primaria, el adaptador resuelve 41 preguntas que el modelo original fallaba y pierde 21 que este acertaba (McNemar exacto, p = 0,015, sin ajuste por comparaciones múltiples). Diez de esas 41 ganancias corresponden a preguntas en las que el modelo original no produjo ninguna línea final válida, por lo que parte de la mejora es de formato. El autor advierte de que ambas particiones se reutilizaron muchas veces durante el proyecto y que las cifras deben tratarse como exploratorias.
+La diferencia en el slice primario es de 41 ganancias y 21 perdidas (McNemar exacto p = 0,015, sin ajuste por comparaciones multiples).
+
+Split de test oficial de GSM8K (1.319 preguntas, NVIDIA A10, batch de 64, decodificacion greedy, maximo 384 tokens nuevos):
+
+| Modelo | Correctas (de 1.319) | Cambio (pp) | Score lenient | Lineas finales validas | Limite 384 tokens | Tokens medios | Correctas por 1.000 tokens |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Qwen3.5-0.8B original | 426 (32,3%) | -11,52 | 446 | 1.063 | 220 | 146,8 | 2,20 |
+| Este adaptador (SFT-3000) | 578 (43,8%) | referencia | 579 | 1.263 | 51 | 101,4 | 4,32 |
+| Media de las cinco ejecuciones E10 | 661,6 (50,2%) | +6,34 | 662,6 | 1.275,2 | 41,6 | 110,4 | 4,54 |
+
+No se han publicado resultados de otros benchmarks (MMLU, HumanEval, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base tiene 0,8B parámetros. En BF16 ocupa aproximadamente 1,6 GB de pesos, más el adaptador LoRA (de tamaño despreciable) y la caché KV; el autor ejecutó la evaluación en una RTX 5060 Laptop con 8 GB de VRAM y lotes de 32 con padding a la izquierda.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para BF16 en lotes pequeños; el autor usó una RTX 5060 Laptop para desarrollo y una NVIDIA A10 para el test oficial con lotes de 64. No se documentan requisitos para cuantización de 4 u 8 bits.
-- Cabe en GPU de consumo: sí, en tarjetas de gama media y portátiles con 8 GB o más (RTX 3060, RTX 4060, RTX 5060 Laptop, entre otras). No se han publicado pruebas en GPU integradas ni en CPU.
-- Opciones de despliegue: la única vía documentada es PEFT + Transformers (`AutoModelForCausalLM` y `PeftModel.from_pretrained`), con `torch==2.11.0`, `transformers==5.27.1` y `peft==0.22.0`, atención SDPA y `use_kernels=False`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y al ser un adaptador LoRA no es un GGUF autónomo.
-- Latencia y throughput: no se han publicado cifras de latencia ni de throughput. Los únicos datos de coste son los tokens generados (101,4 de media por respuesta en test) y el número de respuestas que alcanzan el tope de 384 tokens (51 de 1.319).
+- El adaptador es un LoRA sobre un modelo de 0,8B: en BF16 los pesos del base ocupan aproximadamente 1,6 GB y el adaptador, al ser de rango 8, anade una fraccion minima de esa cifra.
+- El autor indica que todo el proyecto se desarrollo y comparo en una GPU de portatil con 8 GB de VRAM (RTX 5060 Laptop), lo que confirma que el modelo cabe holgadamente en GPU de consumo de este rango.
+- La evaluacion oficial de test se ejecuto en una NVIDIA A10 con batches de 64 y BF16.
+- Opciones de despliegue documentadas: transformers 5.27.1 + peft 0.22.0 con torch 2.11.0, attention SDPA (attn_implementation="sdpa") y use_kernels=False. No se han documentado vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- Rendimiento medido en el test oficial: 101,4 tokens generados de media por pregunta y 4,32 respuestas correctas por cada 1.000 tokens generados (2,20 en el modelo base). No se publican medidas de latencia en milisegundos por token.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | GSM8K test | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B (base) | 0,8B | No disponible | 32,3 % (426/1.319) | Apache 2.0 | Hugging Face |
-| Este adaptador (SFT-3000) | 0,8B + LoRA rango 8 | No disponible | 43,8 % (578/1.319) | Apache 2.0 | Hugging Face (adaptador PEFT) |
-| Media de las cinco ejecuciones E10 del mismo proyecto | 0,8B + LoRA | No disponible | 50,2 % (661,6/1.319) | Apache 2.0 (según el proyecto) | No disponible como artefacto publicado en esta ficha |
+| G1lollipop/Qwen3.5-0.8B-GSM8K-SFT-LoRA | 0,8B + LoRA rango 8 | No disponible | 578/1.319 (43,8%) | Apache-2.0 | Hugging Face (adaptador PEFT) |
+| Qwen/Qwen3.5-0.8B | 0,8B | No disponible | 426/1.319 (32,3%) | Apache-2.0 | Hugging Face |
+| Media de las cinco ejecuciones E10 del mismo proyecto | 0,8B | No disponible | 661,6/1.319 (50,2%) | No disponible | GitHub (LLM-Post-Training-Lab) |
 
-No se dispone en la información proporcionada de comparaciones con otros modelos de tamaño similar (por ejemplo, otros modelos de menos de 1B) en GSM8K, ni de datos de contexto, cuantización o rendimiento de terceros. La comparativa se limita, por tanto, al modelo base y a las variantes del mismo proyecto.
+No se dispone de datos de benchmarks ni de especificaciones de contexto para otros modelos comparables de este tamano en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dominio muy estrecho: el adaptador se entrenó solo con 3.000 soluciones de GSM8K. Fuera de problemas aritméticos de primaria en inglés, su comportamiento no está caracterizado y puede degradarse respecto al modelo base.
-- Riesgo de sobreajuste al formato: parte de la mejora (10 de las 41 ganancias en la partición primaria) proviene de que el modelo base no emitía una línea final válida. El adaptador está optimizado para el formato `#### <numero>` y puede fallar si se le pide otra convención de salida.
-- Las puntuaciones dependen de un prompt exacto: sin mensaje de sistema, con etiquetas think vacías, greedy, un haz y 384 tokens máximos. Cambiar el prompt, la decodificación, el lote o las versiones de las librerías altera los resultados, según advierte el autor.
-- Las puntuaciones de las particiones de desarrollo son exploratorias: esas particiones se reutilizaron muchas veces durante el proyecto y no deben compararse con puntuaciones publicadas de test de GSM8K.
-- Sesgos: no se ha publicado ningún análisis de sesgos del adaptador ni del modelo base en la información disponible.
-- Alucinación: el adaptador no incorpora mecanismos de verificación; en problemas fuera de distribución puede producir cadenas de razonamiento plausibles con un resultado numérico incorrecto.
-- Idioma: solo inglés. No hay evaluación en castellano ni en otros idiomas.
-- Licencia: Apache 2.0, permisiva para uso comercial, pero el adaptador no incluye el modelo base; deben respetarse también las condiciones de Qwen/Qwen3.5-0.8B en la revisión indicada.
-- Dependencia de versión: el autor fija revisiones concretas de torch, transformers y peft. Otras combinaciones pueden cambiar respuestas.
-- Repositorio de tamaño 0,0 GB y sin tokenizador ni plantilla de chat: es imprescindible cargar el modelo base para poder ejecutarlo.
-- Artefacto de investigación con 26 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni mantenimiento continuado.
+- Las puntuaciones del slice de desarrollo no son comparables con resultados publicados de test: el autor advierte explicitamente de que ambas particiones se reutilizaron muchas veces y que las cifras deben tratarse como exploratorias.
+- La exactitud depende del prompt exacto y de la decodificacion: sin la plantilla y el formato "#### <numero>", las puntuaciones pueden variar. Otro hardware, batch o version de librerias tambien cambia algunas respuestas.
+- El adaptador solo cobre tareas de aritmetica de primaria en ingles; no hay evaluacion de sesgos, toxicidad ni alucinacion fuera de ese dominio.
+- Idioma limitado al ingles segun los metadatos; el rendimiento en castellano no esta documentado.
+- Requiere cargar el modelo base en la revision exacta y con AutoModelForCausalLM; el repositorio no incluye tokenizer ni plantilla de chat.
+- Licencia Apache-2.0: permite uso comercial, pero no se documentan restricciones adicionales del proyecto ni garantias de calidad para produccion.
+- Es un artefacto de investigacion de un autor individual con 71 descargas y 0 likes en el momento de redactar esta ficha; no hay senales de mantenimiento continuado.
+- No se han publicado datos de contexto, cuantizacion ni soporte de tool calling, lo que limita su uso como componente de agentes o pipelines complejos.
 
 ## Enlaces
 
-- Adaptador en Hugging Face: https://huggingface.co/G1lollipop/Qwen3.5-0.8B-GSM8K-SFT-LoRA
+- Modelo en Hugging Face: https://huggingface.co/G1lollipop/Qwen3.5-0.8B-GSM8K-SFT-LoRA
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio del proyecto LLM-Post-Training-Lab: https://github.com/G1lollipop/LLM-Post-Training-Lab
-- Plan de evaluación en el test oficial: https://github.com/G1lollipop/LLM-Post-Training-Lab/blob/main/OFFICIAL_TEST_PLAN.md
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Dataset: https://huggingface.co/datasets/openai/gsm8k
+- Repositorio del proyecto: https://github.com/G1lollipop/LLM-Post-Training-Lab
+- Plan de evaluacion en test oficial: https://github.com/G1lollipop/LLM-Post-Training-Lab/blob/main/docs/gsm8k/OFFICIAL_TEST_PLAN.md

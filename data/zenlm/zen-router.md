@@ -1,92 +1,95 @@
 # zenlm/zen-router
 
 ## Resumen
-Zen Router 0.6B es un modelo de enrutamiento experimental desarrollado por Zen AI Team (Hanzo AI) que lee un prompt de entrada y predice qué modelo de un catálogo dado resulta más adecuado para responderlo. Se trata de un encoder-pooled router construido sobre el backbone congelado `zenlm/zen-nano-0.6b` (arquitectura Zen 3, 0.6B densos) al que se añaden unas cabezas de enrutamiento de ~1,2 MB, de modo que solo estas ultimas se entrenan.
 
-El modelo resuelve el problema de la selección de modelo en una pasada hacia adelante: emite simultáneamente la clase de tarea (código, razonamiento, matemáticas, creativo, visión, contexto largo, chat barato, general), una distribución de enrutamiento sobre el catálogo de modelos disponible y un embedding de características que alimenta adaptación por usuario mediante bandits contextuales. Su objetivo de latencia (<50 ms en CPU y <10 ms en Metal a Q4) lo hace apto para ejecutarse delante de cada petición en gateways y dispositivos con recursos limitados.
+Zen Router es un modelo de enrutamiento (routing) experimental de 0,6B de parámetros desarrollado por Zen AI Team (Hanzo AI) bajo licencia Apache 2.0. Su función es leer un prompt y decidir qué modelo de un catálogo de 28 opciones es el más adecuado para responderlo, devolviendo en un único forward pass tres salidas: la clase de tarea, una distribución de enrutamiento sobre el catálogo de modelos y un embedding de características para personalización online. Está diseñado para ejecutarse en el camino crítico de cada petición, con objetivos de latencia de menos de 50 ms en CPU y menos de 10 ms en Metal con cuantización Q4.
 
-Es relevante porque convierte una decisión de sistema (qué modelo invocar según coste, latencia y calidad) en un paso de clasificación entrenable y ligero, sin reentrenar el backbone. El modelo se publica con licencia Apache 2.0 y soporte para 32K tokens de contexto.
+La arquitectura es un backbone causal de tipo Zen 3 (`ZenForCausalLM`) de 0,6B denso y 32K de contexto, congelado, sobre el que se entrenan únicamente unas cabezas de enrutamiento de aproximadamente 1,2 MB. El modelo se sirve a través del backbone `zenlm/zen-embedding-0.6B`. Soporta inglés y chino, y el pipeline declarado es `text-classification`. Su relevancia radica en que propone un enfoque de selección de modelo basado en aprendizaje por refuerzo (GRPO) optimizado contra un objetivo explícito de calidad, coste y latencia, alineado con los SLO del gateway que lo consume.
 
-## Especificaciones tecnicas
+El proyecto se marca explícitamente como experimental y los pesos publicados provienen de la "Run B" (backbone congelado, con datos privados no redistribuibles). Esto condiciona su reproducibilidad y explica que las métricas reportadas deban leerse con cautela.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder-pooled router sobre backbone causal `ZenForCausalLM` (arquitectura Zen 3), denso |
-| Parametros totales | 0,6B (backbone congelado, 596M) + ~1,2 MB de cabezas de enrutamiento |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Zen 3 (`ZenForCausalLM`), encoder-pooled router con backbone causal congelado y cabezas de routing |
+| Parámetros totales | 0,6 mil millones (backbone congelado) + ~1,2 MB en cabezas de routing |
+| Parámetros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 32K tokens |
-| Tipos de cuantizacion | GGUF Q4_K_M y MLX (generados por el pipeline `make quantize`) |
-| Idiomas soportados | En y zh |
+| Tipos de cuantización | GGUF Q4_K_M y MLX (según script `make quantize`); no se detalla el resto |
+| Idiomas soportados | inglés (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible de forma explícita; el repo se sirve vía `transformers` y el pipeline genera GGUF Q4_K_M y MLX |
+| Formato de pesos | no disponible (repo de 0,0 GB en Hugging Face; se menciona cuantización GGUF y MLX generada por scripts) |
 
 ## Arquitectura y entrenamiento
-Zen Router emplea un backbone transformer causal denso de la arquitectura Zen 3 (`ZenForCausalLM`, 596M de parámetros, dimensión oculta 1024, 28 capas) congelado, sobre el que se añaden tres cabezas específicas que operan sobre el último estado oculto agrupado (pooled): una para clasificación de tarea, otra para la distribución de enrutamiento sobre el catálogo de modelos y otra que produce un embedding de características. El tamaño del head de enrutamiento se deriva del catálogo de modelos enrutables (configuración `classes_from: catalog`), lo que permite añadir un modelo enrutable con una sola fila del catálogo. Además, se entrenó un modo generativo que realiza decodificación restringida de una única etiqueta de ruta con el formato `<route model="..." level="fast|balanced|max"/>` para uso en pasarelas que solo manejan texto de entrada y salida.
 
-El entrenamiento consta de dos etapas: SFT sobre pares `(prompt → tarea, mejor_modelo)` construidos a partir de perfiles de evaluación y telemetría de pasarela, y una segunda etapa de ajuste por recompensa con GRPO sobre la función `quality − λ·cost − μ·latency`, la misma que impone el SLO en el lado de servicio. El catálogo configurable contempla 28 modelos (tres locales de Zen, niveles de Zen cloud, y proveedores externos como Anthropic, OpenAI, Gemini, Grok, Kimi y MiniMax). Los pesos publicados provienen de la ejecución B, con backbone congelado; las métricas declaradas proceden de comandos ejecutados realmente (no proyectados), sobre Apple M4 Max de 128 GB con fp32.
+El modelo parte de un backbone transformer causal de 596M parámetros (hidden 1024, 28 capas) de la arquitectura Zen 3, servido mediante `zenlm/zen-embedding-0.6B`. Sobre el estado oculto final poolado se aplican tres cabezas: una de clasificación de tarea con 8 clases (code, reasoning, math, creative, vision, long-context, cheap-chat, general), una de routing con tantas clases como modelos del catálogo (28 en la última versión, dimensionada dinámicamente desde `catalog.yaml`) y una de embedding de características de baja dimensionalidad. También se entrena un modo generativo con decodificación restringida de una etiqueta de ruta concreta para gateways que solo admiten texto de entrada y salida.
+
+El entrenamiento se realizó en dos fases. La primera es SFT sobre pares `(prompt → tarea, mejor modelo)` construidos a partir de perfiles de evaluación y telemetría del gateway. La segunda es ajuste por recompensa con GRPO sobre la función `quality − λ·cost − μ·latency`, que replica el objetivo SLO del lado de serving. En la Run A (fine-tune completo, 5.455 filas únicas, batch 16, secuencia 512, una época, ~17 minutos en Apple M4 Max con 128 GB) se obtuvo una precisión de tarea del 0,824 y de routing del 0,961 en holdout, aunque con un desequilibrio severo de clases (94,6% de las filas etiquetadas como `claude-opus-4-8`) que hace que esa cifra sea sospechosa de memorización. La Run B publicada combina datos locales con un corpus agéntico privado de 9,9B tokens y 2,3M muestras, del cual solo 4.420 filas tenían señal de routing extraíble, resultando en 9.713 filas únicas tras deduplicación.
 
 ## Capacidades
-- Clasificación de tarea en ocho categorías: code, reasoning, math, creative, vision, long-context, cheap-chat y general.
-- Enrutamiento sobre un catálogo de hasta 28 modelos, emitiendo una distribución de probabilidad sobre modelos candidatos.
-- Decodificación condicionada por SLO del llamador (techo de coste, presupuesto de latencia, suelo de calidad).
-- Embedding de características compacto para adaptación personalizada por usuario mediante bandits contextuales en línea.
-- Modo generativo con decodificación restringida de una etiqueta de ruta `<route .../>` para gateways de solo texto.
-- Ejecución con una única pasada hacia adelante (one forward pass) por prompt.
-- Cuantización a GGUF Q4_K_M y MLX para despliegue en dispositivos pequeños.
+
+- Clasificación de tarea en 8 categorías (código, razonamiento, matemáticas, creativo, visión, contexto largo, chat barato, general).
+- Enrutamiento probabilístico sobre un catálogo configurable de modelos (28 modelos en la versión actual), con soporte para restricciones de SLO (techo de coste, presupuesto de latencia, suelo de calidad).
+- Generación de etiqueta de ruta en modo texto-a-texto mediante decodificación restringida, para gateways sin acceso a las cabezas.
+- Emisión de embeddings de características para adaptación online mediante bandit contextual por usuario, sin reentrenamiento.
+- Clasificación multilingüe limitada a inglés y chino.
+- No se reporta soporte de tool calling, visión, audio ni razonamiento multi-paso; es un modelo de enrutamiento, no de generación general.
 
 ## Casos de uso
-- Gateway de inferencia multi-modelo: colocado antes de cada petición, el router selecciona el modelo del catálogo que mejor equilibra calidad, coste y latencia según el SLO configurado, evitando decidir por reglas fijas o heurísticas.
-- Enrutamiento en el borde (edge): gracias a su tamaño de 0,6B y su objetivo de latencia (<50 ms CPU, <10 ms Metal a Q4), puede ejecutarse en dispositivos con recursos limitados para decidir si la petición se atiende localmente o se envía a un modelo en la nube.
-- Clasificación previa de solicitudes: la cabeza de tarea permite etiquetar automáticamente cada prompt (código, matemáticas, razonamiento, etc.) como paso previo a colas de procesamiento, presupuestos o filtros de calidad.
-- Optimización de coste en producción: la distribución de ruta, entrenada con la función `quality − λ·cost − μ·latency`, permite descartar sistemáticamente modelos caros para prompts que pueden resolverse con modelos más económicos.
-- Personalización por usuario: el embedding de características alimenta un bandit contextual que adapta las decisiones de enrutamiento a cada usuario sin reentrenar el router.
-- Pasarelas de solo texto: en entornos donde no se puede consumir una salida estructurada, el modo generativo con etiqueta de ruta permite integrar el router mediante texto plano de entrada y salida.
-- Evaluación y asignación de tareas en entornos de desarrollo: la clasificación de tarea combinada con la ruta facilita asignar automáticamente peticiones de código o de contexto largo a los modelos especializados del catálogo.
+
+- Enrutamiento de peticiones en gateways LLM: situar Zen Router delante de cada solicitud permite seleccionar el modelo óptimo en función de la tarea y del SLO del cliente (coste, latencia, calidad), con latencia objetivo inferior a 50 ms en CPU.
+- Control de costes en producción: al elegir dinámicamente entre modelos de distintos proveedores (Anthropic, OpenAI, Gemini, tiers locales), se reduce el gasto evitando modelos de gama alta para tareas triviales de tipo `cheap_chat`.
+- Personalización por usuario en plataformas de asistentes: el embedding de características alimenta un bandit contextual que ajusta las preferencias de enrutamiento por cliente en producción sin necesidad de reentrenar el modelo.
+- Filtrado previo de consultas de contexto largo: detectar solicitudes que requieren ventanas extensas y enviarlas a modelos preparados para ello, evitando truncamientos o fallos.
+- Sistemas de clasificación de tareas en plataformas de developer tools: etiquetar prompts entrantes en 8 categorías para enrutar luego a flujos específicos (compilación, generación de código, matemáticas, creatividad).
+- Despliegue en dispositivos heterogéneos con GGUF Q4_K_M o MLX: ejecución en equipos Apple o CPUs modestas actuando como enrutador local dentro de un assistant runtime on-device.
+- Integración en pipelines agénticos que necesitan decidir entre modelos locales y de proveedores externos en función de presupuestos explícitos (tokens, milisegundos, calidad mínima).
 
 ## Benchmarks y rendimiento
-Los resultados publicados corresponden a dos ejecuciones reales de SFT sobre datos de uso de un asistente de IA real. Los pesos publicados pertenecen a la ejecución B (backbone congelado, corpus privado).
 
-| Run | Métrica | Valor |
-|---|---|---|
-| Run A (local, full fine-tune) | task_acc (holdout, n=1.091) | 0.824 |
-| Run A | route_acc (holdout) | 0.961 |
-| Run A | top3 | 0.999 |
+| Run | Tarea | Precisión tarea | Precisión routing | Top-3 | Observaciones |
+|---|---|---|---|---|---|
+| Run A (local logs, full fine-tune) | Holdout n=1.091 | 0,824 | 0,961 | 0,999 | Baselines: 94,2% mayoritario; 19 de 28 modelos sin filas |
+| Run B (datos privados, backbone congelado, pesos publicados) | No se reporta métrica final en el extracto | no disponible | no disponible | no disponible | Entrenamiento sobre 9.713 filas únicas tras deduplicación |
 
-Advertencias declaradas sobre la ejecución A: el desequilibrio de clases es elevado (`claude-opus-4-8` concentra el 94,6 %, `claude-haiku-4-5` el 4,9 %, y 19 modelos del catálogo tienen cero filas; tareas: code 59,6 %, general 24 %, cheap_chat 8,5 %, math 5,3 %, reasoning 2,6 %, long_context 0,07 %, vision y creative 0 %); la `route_acc` apenas supera la línea base mayoritaria del 94,2 % y la cabeza emite solo 2 de 24 modelos, lo que sugiere memorización de etiquetas más que habilidad de enrutamiento. La ejecución B, cuyo detalle de métricas finales no se incluye completo en la información disponible, usó 9.713 filas únicas tras combinar los datos locales con el corpus agéntico privado.
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Las métricas de la tabla son específicas del problema de enrutamiento y no comparables con benchmarks de generación.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; el backbone es de 0,6B parámetros y el pipeline genera cuantizaciones GGUF Q4_K_M y MLX, lo que permite ejecución en dispositivos pequeños.
-- GPU recomendadas: no disponible; las mediciones se realizaron en Apple M4 Max con 128 GB de memoria unificada (MPS, fp32).
-- Cabe en GPU de consumo: sí, por el tamaño del modelo (0,6B) y la disponibilidad de cuantización Q4_K_M y MLX; el detalle exacto por tarjeta no está confirmado.
-- Opciones de despliegue: `transformers` (pipelines de clasificación de texto), GGUF Q4_K_M y MLX; no se indica compatibilidad con vLLM, Ollama o TGI en la información disponible.
-- Latencia y throughput estimados: latencia objetivo <50 ms en CPU y <10 ms en Metal a Q4; no se proporcionan cifras de throughput.
+
+- VRAM estimada para inferencia: el backbone tiene ~596M parámetros; en fp32 son ~2,4 GB, en bf16 ~1,2 GB y en Q4 (GGUF Q4_K_M) ~350-400 MB. Las cabezas de routing añaden ~1,2 MB.
+- GPUs recomendadas: el hardware de entrenamiento reportado es Apple M4 Max con 128 GB de memoria unificada. Para inferencia en servidor: cualquier GPU con 4-6 GB de VRAM es suficiente en bf16, o 1-2 GB en Q4.
+- Cabe holgadamente en GPUs de consumo: RTX 3060, 4060, 4070, 4080, 4090 y similares, además de Mac con Apple Silicon mediante MLX o Metal.
+- Opciones de despliegue: los tags indican `transformers` y `endpoints_compatible`; el repo incluye scripts para generar GGUF Q4_K_M y MLX, compatibles con llama.cpp y Ollama para el primero, y MLX en Mac para el segundo. No se menciona integración explícita con vLLM ni TGI.
+- Latencia objetivo: < 50 ms en CPU y < 10 ms en Metal con Q4. No se reporta throughput medido.
 
 ## Comparativa con modelos similares
-No se han identificado en la información modelos directamente comparables (routers de selección de modelo con distribución sobre catálogo y embedding de características). Como referencia de arquitectura y tamaño, el backbone base empleado es `zenlm/zen-nano-0.6b`, que comparte los 596M parámetros y la arquitectura Zen 3.
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia |
-|---|---|---|---|---|
-| zenlm/zen-router | Router encoder-pooled | 0,6B + ~1,2 MB cabezas | 32K | Apache 2.0 |
-| zenlm/zen-nano-0.6b | Backbone causal LM base | 0,6B | No disponible | Apache 2.0 |
+| Modelo | Parámetros | Contexto | Rol | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Zen Router 0.6B | 0,6B + 1,2 MB cabezas | 32K | Enrutamiento y clasificación de tareas | Apache 2.0 | Hugging Face (`zenlm/zen-router`) |
+| zenlm/zen-embedding-0.6B | 0,6B | no disponible | Backbone de embeddings usado como base | Apache 2.0 | Hugging Face |
+| hanzo-router (`Heuristic::classify`) | no disponible (heurístico) | no disponible | Taxonomía de tareas en gateway Zen | no disponible | Integrado en el stack Zen |
+| Modelos de routing tipo Fine-tuned DeBERTa / BERT-base | ~110M-350M | 512-8K | Clasificación de tareas y enrutamiento | Variable por modelo | Ampliamente disponible en HF |
+
+La comparación con otros routers basados en BERT o DeBERTa no está cuantificada en la información disponible. El punto diferencial declarado de Zen Router es la ventana de 32K y la inclusión de un catálogo de routing configurable con cabezas SLO-aware.
 
 ## Limitaciones y advertencias
-- Modelo experimental: la model card lo marca como estado experimental; la fiabilidad del enrutamiento no está validada en producción.
-- Desequilibrio de datos: en la ejecución A, el 94,6 % de las etiquetas pertenece a un solo modelo y 19 de los 28 modelos del catálogo no tienen filas; la alta precisión de ruta es en gran medida memorización de etiquetas.
-- Distinguir memorización de habilidad: la `route_acc` apenas supera la línea base mayoritaria, por lo que la utilidad real del enrutamiento es incierta.
-- Proxy de calidad fijo (`quality = 1.0`): la calidad contrafactual de los modelos no observados no se puede medir, lo que sesga la señal de recompensa.
-- Datos de latencia ausentes (`latency_ms = 0` en los registros), lo que limita el entrenamiento de la componente de latencia de la función de recompensa.
-- Corpus privado no redistribuible: los pesos publicados provienen de una ejecución entrenada con datos internos que no se pueden reproducir completamente.
-- Alcance limitado de tareas: las clases vision, creative y long-context tienen prácticamente cero muestras en la ejecución A.
-- Solo inglés y chino como idiomas declarados, con cobertura no documentada para el resto de idiomas.
-- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la ausencia de benchmarks estándar aconsejan cautela en producción.
-- Mapa de IDs de modelo normalizado 1:1 al catálogo; añadir o renombrar modelos exige actualizar el catálogo y, si cambia el número de clases, reentrenar las cabezas.
+
+- Modelo marcado como experimental; los pesos publicados provienen de la Run B con backbone congelado y entrenamiento sobre datos privados no redistribuibles, lo que dificulta la reproducción.
+- Sesgo de etiquetas severo en la Run A: 94,6% de las filas eran `claude-opus-4-8`, 19 de 28 modelos tenían cero filas y 0% en las clases `vision` y `creative`, lo que limita la generalización del head de routing a proveedores no representados.
+- En la Run A el head de routing emitió solo 2 de los 24 modelos disponibles; la precisión de routing del 0,961 parece reflejar memorización de etiquetas y no habilidad de enrutamiento real. El propio autor lo señala como caveat.
+- La calidad usada durante el entrenamiento es un proxy fijo (1,0) porque la calidad contrafactual de los modelos que no respondieron es inobservable; además, la latencia figurada en los datos era 0 por no estar en los logs, lo que sesga el término `μ·latency` del objetivo GRPO.
+- Idiomas soportados limitados a inglés y chino; no se reporta cobertura de castellano ni de otras lenguas.
+- Aunque los datos del backbone son públicos y la licencia es Apache 2.0, el entrenamiento de la versión publicada depende de un corpus agéntico privado no redistribuible, lo que puede afectar a la auditabilidad en producción.
+- No se recomienda usar el modelo para tareas de generación general; su función es exclusivamente de enrutamiento y clasificación.
+- Riesgo de alucinación no aplica a este tipo de modelo en generación abierta, pero sí puede haber clasificaciones erróneas cuando los prompts caen en categorías poco representadas en los datos de entrenamiento.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/zenlm/zen-router
-- Backbone base: https://huggingface.co/zenlm/zen-nano-0.6b
+- Backbone de embeddings: https://huggingface.co/zenlm/zen-embedding-0.6B
 - Colección Zen Router: https://huggingface.co/collections/zenlm/zen-router-model-selection
 - Sitio del proyecto: https://zenlm.io
-- Paper de referencia (arXiv:2403.12031): https://arxiv.org/abs/2403.12031
-- Precios de referencia del catálogo: https://pricing.hanzo.ai
+- Precios del catálogo de proveedores referenciado: https://pricing.hanzo.ai
+- Referencia arXiv incluida en los tags: https://arxiv.org/abs/2403.12031

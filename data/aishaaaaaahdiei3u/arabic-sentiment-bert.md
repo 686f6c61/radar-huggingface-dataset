@@ -2,89 +2,117 @@
 
 ## Resumen
 
-Arabic-sentiment-bert es un modelo de clasificación de texto en árabe desarrollado por el usuario de Hugging Face Aishaaaaaahdiei3u como parte de un trabajo práctico de la plataforma. Se trata de un BERT base afinado para clasificar reseñas y opiniones en tres clases (positivo, negativo y neutro), construido sobre el modelo preentrenado AraBERTv02 de aubmindlab y entrenado con un dataset propio que combina reseñas de libros (LABR) y reseñas generales en árabe (arabic_100k_reviews).
+`arabic-sentiment-bert` es un modelo de clasificación de texto en árabe que etiqueta reseñas en tres clases de sentimiento: negativo, neutro y positivo. Lo publica el usuario de Hugging Face Aishaaaaaahdiei3u (Aisha Mohammed, Universidad de Ciencia y Tecnología, Taiz, rama de Al-Hawban) como segunda iteración de un proyecto académico; parte del modelo base `aubmindlab/bert-base-arabertv02` y se ha ajustado sobre una mezcla de LABR y Arabic 100K Reviews.
 
-El modelo cuenta con 135 millones de parámetros y una ventana de contexto máxima de 64 tokens en el proceso de afinado, lo que lo limita a textos cortos como opiniones individuales, comentarios o titulares. La relevancia actual reside en su carácter reproducible y abierto (licencia Apache 2.0, pesos en safetensors y ONNX, compatibles con transformers y text-embeddings-inference), que facilita su integración en pipelines de análisis de sentimiento en árabe sin necesidad de recursos de entrenamiento propios.
+El problema que resuelve es el análisis de sentimiento en árabe estándar sobre reseñas de libros y textos generales, incluyendo la clase neutra, que suele ser la más difícil de separar. Es relevante porque ofrece pesos safetensors y una versión ONNX INT8 para navegador, con métricas de test publicadas y trazabilidad del proceso de ajuste (dos épocas, selección por Macro F1).
 
-El modelo todavía no registra descargas ni valoraciones en el Hub y procede de una iniciativa didáctica, por lo que debe evaluarse como una base experimental más que como una solución de producción contrastada.
+Arquitectura BERT base (encoder transformer) con 135.195.651 parámetros y ventana de entrenamiento de 64 tokens. La licencia es Apache 2.0 para los pesos, aunque el autor advierte que los derechos de los textos fuente pertenecen a sus titulares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT base (transformer encoder, 12 capas) sobre AraBERTv02 |
-| Parametros totales | 135.195.651 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 64 tokens en el entrenamiento (contexto nativo de BERT base: 512 tokens) |
-| Tipos de cuantizacion | no disponible (repo incluye safetensors y ONNX) |
-| Idiomas soportados | árabe (ar) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, ONNX (también transformers) |
+| Arquitectura | BERT base (encoder transformer), base `aubmindlab/bert-base-arabertv02` |
+| Parametros totales | 135.195.651 (más cabeza de clasificación de 3 clases) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 64 tokens en el ajuste (tokenizador AraBERTv02 con vocabulario propio); la arquitectura base admite hasta 512, pero no se validó más allá de 64 |
+| Tipos de cuantizacion | FP16 y ONNX INT8 (versión para navegador publicada en el Space) |
+| Idiomas soportados | Árabe (`ar`) |
+| Licencia | Apache 2.0 (pesos); derechos de los textos fuente reservados a sus titulares |
+| Formato de pesos | safetensors (`model.safetensors`, FP16), además de ONNX INT8 en el Space |
 
 ## Arquitectura y entrenamiento
 
-El modelo utiliza la arquitectura BERT estándar de 12 capas, heredada de aubmindlab/bert-base-arabertv02, un modelo preentrenado sobre corpus masivos en árabe. Sobre esa base se realizó un ajuste fino supervisado para clasificación en tres clases (negative, neutral, positive). Los detalles exactos del preentrenamiento de AraBERTv02 no están documentados en la información disponible.
+El modelo es un ajuste fino de `aubmindlab/bert-base-arabertv02`, un encoder BERT base preentrenado sobre grandes volúmenes de texto árabe. En la segunda iteración se congelaron las capas de embeddings y las 11 primeras capas del encoder, y se entrenaron la última capa, la capa de pooling y la cabeza de clasificación de 3 clases. Se usaron 7.164 ejemplos de entrenamiento, batch de 32, longitud máxima de 64 tokens, optimizador AdamW con tasa de aprendizaje 0,00003 y dos épocas. El checkpoint se seleccionó por Macro F1 sobre un conjunto de validación de 894 reseñas (época 1: 62,98 % de precisión y Macro F1 0,6317; época 2: 64,77 % y 0,6429).
 
-El ajuste se realizó sobre 8.956 ejemplos balanceados (aproximadamente 2.983 por clase) extraídos de dos fuentes: LABR, con reseñas de libros puntuadas de 1 a 5 convertidas a negativo (1-2), neutro (3) y positivo (4-5), y arabic_100k_reviews, con reseñas generales etiquetadas como Positive, Mixed o Negative. La partición fue estratificada (7.164 de entrenamiento, 894 de validación y 898 de test), aunque el entrenamiento efectivo se hizo sobre una muestra de 3.000 ejemplos (1.000 por clase) por limitaciones de tiempo en CPU. Se aplicaron dos épocas, tasa de aprendizaje 2e-5, tamaño de lote 32 y longitud máxima de 64 tokens.
+Los datos proceden de una mezcla propia (`Aishaaaaaahdiei3u/arabic-sentiment-reviews`), construida a partir de LABR (reseñas de libros con estrellas 1–5, mapeadas a negativo 1–2, neutro 3, positivo 4–5) y `arabic_100k_reviews` (Positive/Mixed/Negative, mapeadas a positivo/neutro/negativo). El conjunto completo tiene 8.956 ejemplos balanceados (unas 2.983 instancias por clase), con partición estratificada 7.164 / 894 / 898. La versión inicial se entrenó sobre una muestra equilibrada de 3.000 ejemplos. No hay datos publicados de RLHF, DPO ni decodificación especulativa.
 
 ## Capacidades
 
-- Clasificación de sentimiento en árabe en tres categorías (positive, neutral, negative).
-- Análisis de opiniones y reseñas de libros y productos.
-- Compatible con el pipeline `sentiment-analysis` de transformers y con text-embeddings-inference.
-- No soporta tool calling, razonamiento multi-paso ni generación de texto abierta.
-- No tiene capacidades multimodales (visión ni audio).
-- No dispone de modo "thinking" ni etiquetas think.
+- Clasificación de texto en árabe en tres etiquetas: `negative`, `neutral` y `positive`.
+- Análisis de sentimiento sobre reseñas de libros (dominio LABR) y textos generales (dominio Arabic 100K).
+- Inferencia vía `transformers` (`pipeline("text-classification")`) sin necesidad de código de integración manual.
+- Ejecución en navegador mediante el modelo ONNX INT8 publicado en el Space de Gradio.
+- Ajuste opcional de la decisión para la clase neutra (subir el logit de neutro en 0,35 antes de softmax), que mejora la detección de neutros.
+- No soporta tool calling, agentes, visión, audio ni generación de texto: es un modelo discriminativo de clasificación.
 
 ## Casos de uso
 
-- Análisis de opiniones de productos en comercio electrónico: procesar reseñas cortas de usuarios en árabe y agregar la polaridad para monitorizar la satisfacción por producto o vendedor.
-- Monitorización de marcas en redes sociales: clasificar comentarios breves en árabe que habitualmente no superan los 64 tokens, detectando crisis de reputación a partir de la proporción de clases negativas.
-- Análisis de reseñas de libros y editoriales: el modelo está entrenado específicamente con LABR, por lo que resulta adecuado para extraer la opinión dominante sobre obras en árabe.
-- Moderación de contenido en foros: identificar comentarios claramente negativos antes de revisiones manuales, aunque con la cautela de que la precisión ronda el 61%.
-- Estudio académico o docente: modelo reproducible con dataset, scripts y métricas documentadas, útil para prácticas sobre afinado de BERT y evaluación en NLP árabe.
-- Prototipado rápido de clasificación: con ONNX y text-embeddings-inference, sirve de punto de partida en entornos con recursos limitados, aunque las métricas no recomiendan pasar directamente a producción.
+- Monitorización de reseñas de libros en árabe: se pasa cada reseña truncada a 64 tokens y se agrega el porcentaje de opiniones negativas, neutras y positivas por título o catálogo; la mezcla de entrenamiento incluye LABR, segmento clave para este escenario.
+- Clasificación a escala de comentarios de usuarios en un foro o marketplace: el modelo es reversible a safetensors y ONNX, con ~52 ms de latencia mediana en CPU Xeon con dos hilos, lo que permite lotes de alta concurrencia en servidor sin GPU.
+- Análisis de encuestas abiertas: pese a la ventana de 64 tokens, se puede partir cada respuesta en fragmentos y agregar los logits por documento para estimar la distribución de sentimiento.
+- Etiquetado asistido en un pipeline de anotación: se prefiltran neutrales o positivos para que los anotadores humanos solo revisen los casos de baja confianza, dado que la clase neutra concentra la mayor parte del error.
+- Clasificación en cliente o extensión de navegador: la versión ONNX INT8 permite puntuar críticas directamente en el dispositivo sin enviar texto al servidor, útil para privacidad.
+- Detección de riesgo reputacional en referencias arabo-hablantes: aplicar el umbral sobre logits de `negative` para activar alertas cuando el modelo identifica la reseña como negativa con cierta confianza, y revisar manualmente las cercanas al umbral.
+- Investigación sobre neutralización de dominios: sirve como línea base para experimentos de adaptación de dominio en árabe (por ejemplo, reseñas de restaurantes), que el autor no evaluó y deja como trabajo futuro.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Accuracy | F1-Macro |
-|---|---|---|
-| Validación | 61,6 % | 0,609 |
-| Test | 61,8 % | 0,607 |
+Resultados publicados por el autor en el conjunto de test (898 reseñas):
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las métricas anteriores figuran en el archivo `training_summary.json` y en el informe de clasificación incluido en el repositorio.
+| Version | Precision | Macro F1 |
+|---|---|---|
+| V1 (registro de entrenamiento) | 61,80 % | 0,6075 |
+| V2, representaciones almacenadas FP16 | 62,69 % | 0,6230 |
+| V2, PyTorch completo | 62,69 % | 0,6230 |
+| V2, ONNX INT8 para navegador | 62,81 % | 0,6256 |
+
+Matriz de confusión de la versión ONNX INT8 (filas = clase real, columnas = predicción; orden: negativo, neutro, positivo):
+
+| Clase real | Negativo | Neutro | Positivo |
+|---|---|---|---|
+| Negativo | 203 | 63 | 33 |
+| Neutro | 73 | 145 | 81 |
+| Positivo | 17 | 67 | 216 |
+
+Métricas de validación por época: época 1 (loss 0,7658; precisión 62,98 %; Macro F1 0,6317), época 2 (loss 0,7289; precisión 64,77 %; Macro F1 0,6429). Con el ajuste de logits de neutro (+0,35) el F1 de neutro en test sube del 50,52 % al 54,52 % y las instancias neutras detectadas pasan de 145 a 178 sobre 299, con un descenso de la precisión de neutro del 52,73 % al 50,28 % y un aumento de precisión global de una sola unidad (564 → 565 de 898).
+
+Prueba independiente (no usada para ajustar): 29 aciertos sobre 36 ejemplos yemeníes sintéticos redactados con ayuda de ChatGPT, muestra pequeña que no representa a clientes reales. La versión V1 obtuvo 61,80 % / 0,6075, frente al 62,69 % / 0,6230 de V2 en el mismo test.
+
+No hay resultados publicados de benchmarks estándar como MMLU, HumanEval o GSM8K, que no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- Con 135 millones de parámetros, el modelo ocupa alrededor de 540 MB en float32, unos 270 MB en float16 y en torno a 140 MB en int8.
-- Cabe en cualquier GPU de consumo: RTX 3060, RTX 4070, RTX 4090, así como en CPU con tiempos de inferencia aceptables para lotes pequeños.
-- Para producción con alto volumen se recomienda A10, L4 o A100, aunque el tamaño real no exige aceleradores de gama alta.
-- Opciones de despliegue: transformers (pipeline de text-classification), text-embeddings-inference, ONNX Runtime y servidores compatibles con endpoints del Hub. No se indica soporte explícito de vLLM, llama.cpp u Ollama.
-- No se han publicado medidas de latencia ni de throughput en la información disponible.
+- Inferencia en FP32/FP16: parámetros de 135,2 M → ~540 MB en FP32, ~270 MB en FP16, ocupación pico práctica por debajo de 1 GB en GPU.
+- Inferencia con ONNX INT8: medida en Xeon Platinum 8573C con ONNX Runtime 1.32.0 y dos hilos, 1513,9 MiB de memoria máxima del proceso completo (incluye runtime y tokenizador), 3,687 s de carga de sesión y tokenizador, latencia mediana de 52,4 ms por petición y p95 de 99,1 ms; los tiempos incluyen tokenización e inferencia y excluyen descarga.
+- GPU: cabe holgadamente en cualquier GPU consumer con más de 1 GB de VRAM (GTX 1650, RTX 3060, RTX 4090), así como en T4, A100 o H100 sin necesidad de paralelización.
+- CPU: es viable como servicio con vLLM no aplica (modelo de clasificación, no generativo); alternativas: `transformers` en servidor, `text-embeddings-inference`, ONNX Runtime y ejecución directa en navegador mediante WebGPU/WASM (la versión INT8 está publicada en el Space).
+- Detalle importante: el autor remarca que la versión de navegador mide con ONNX Runtime en CPU; los resultados en móvil y navegador pueden variar.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Aishaaaaaahdiei3u/arabic-sentiment-bert | 135 M | 512 (entrenado a 64) | Clasificación de sentimiento en árabe (3 clases) | Apache 2.0 | Hub de Hugging Face |
-| aubmindlab/bert-base-arabertv02 | 136 M | 512 | Modelo base en árabe (preentrenamiento) | Apache 2.0 | Hub de Hugging Face |
-| marbert / CAMeLBERT | ~110-136 M | 512 | Modelos base en árabe / marroquí | variable (verificar) | Hub de Hugging Face |
+| `Aishaaaaaahdiei3u/arabic-sentiment-bert` (este) | 135,2 M | 64 tokens (ajuste) | 3 clases (neg/neut/pos) | Apache 2.0 | Hugging Face + ONNX INT8 + Space |
+| `aubmindlab/bert-base-arabertv02` (base) | ~136 M | 512 tokens (preentrenamiento) | Sin cabeza de clasificación (necesita ajuste) | Apache 2.0 (según el autor del base) | Hugging Face |
+| `Aishaaaaaahdiei3u/arabic-sentiment-bert` V1 (revisión `140fed49...`) | 135,2 M | 64 tokens | 3 clases | Apache 2.0 | Hugging Face |
+| `CAMeL-Lab/bert-base-arabic-camelbert-*` (familia) | variable, base ~135 M | hasta 512 tokens | requiere ajuste para sentimiento | depende del modelo | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada. Las alternativas de la misma categoría (clasificación de sentimiento en árabe) no han sido cuantificadas aquí.
+No se han publicado en la información disponible comparativas numéricas con otros modelos de análisis de sentimiento en árabe; el único contraste cuantitativo documentado es frente a la propia V1, que mejora 0,89 puntos de precisión y 0,0155 de Macro F1.
 
 ## Limitaciones y advertencias
 
-- Precisión moderada: 61,8 % en el conjunto de test, insuficiente para tareas críticas sin una capa adicional de validación humana o mejora del modelo.
-- El entrenamiento efectivo se realizó sobre solo 3.000 ejemplos (de los 7.164 disponibles), lo que limita la generalización.
-- La longitud máxima de 64 tokens durante el afinado restringe el uso a textos cortos; los documentos extensos deben segmentarse antes.
-- El modelo se entrenó con reseñas escritas y puede degradarse con dialectos árabes muy coloquiales o textos extremadamente breves.
-- Existe riesgo de alucinación en las etiquetas cuando la confianza es baja, por lo que se recomienda revisar la puntuación devuelta, especialmente en los límites entre neutral y las clases polares.
-- El modelo procede de un trabajo práctico, no registra descargas ni valoraciones y no hay evidencia de validación independiente.
-- Licencia Apache 2.0 permite uso comercial, pero no se detalla el origen de los datos de entrenamiento en profundidad; conviene revisar los términos de LABR y arabic_100k_reviews.
+- Ventana de entrenamiento de solo 64 tokens: reseñas más largas se truncan al uso, con la consiguiente pérdida de señal; evaluar con `max_length=64` como mínimo y no asumir comportamiento fuera de esa longitud.
+- El rendimiento en el dominio de destino es mediocre: 62,8 % de precisión y 0,6256 de Macro F1 en test, con confusión notable entre neutro y las otras dos clases (81 neutrales predichos como positivos, 73 como negativos).
+- La clase neutra es la más débil: influye la ambigüedad del mapeo de etiquetas del dataset (Mixed → neutro, 3 estrellas → neutro).
+- No se ha evaluado en datos yemeníes reales ni en muestras independientes de restaurantes de Taiz; el único test fuera de distribución son 36 ejemplos sintéticos, no representativos.
+- Sesgos de dominio y de género textual: LABR son reseñas de libros y Arabic 100K textos generales; el modelo puede degradar en dialectos, jerga o dominios alejados (restaurantes, redes sociales, noticias).
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí hay riesgo de falsos positivos/negativos en la clasificación; usar umbrales por clase y revisión humana en decisiones sensibles.
+- Licencia Apache 2.0 sobre los pesos, pero el autor advierte que los textos originales mantienen los derechos de sus titulares y que el uso del dataset requiere verificar los permisos de las fuentes.
+- Trazabilidad: los archivos `training_summary.json`, `classification_report.txt` y los ONNX antiguos pertenecen a la V1; el ONNX INT8 aprobado para navegador se publica en el Space, no en el repo principal. El entrenamiento se hizo con apoyo de ChatGPT, según el propio autor.
+- Repositorio pequeño (1,7 GB, 73 descargas) y sin validación comunitaria; conviene reproducir la evaluación antes de integrarlo en producción.
+- Limitación de idioma: solo árabe; entradas en otros idiomas o mezclas de alfabetos pueden producir salidas sin sentido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Aishaaaaaahdiei3u/arabic-sentiment-bert
-- Dataset asociado: https://huggingface.co/datasets/Aishaaaaaahdiei3u/arabic-sentiment-reviews
 - Modelo base: https://huggingface.co/aubmindlab/bert-base-arabertv02
-- Aplicación interactiva (Space): https://huggingface.co/spaces/Aishaaaaaahdiei3u/arabic-sentiment-gradio
+- Dataset: https://huggingface.co/datasets/Aishaaaaaahdiei3u/arabic-sentiment-reviews
+- Versión V1: https://huggingface.co/Aishaaaaaahdiei3u/arabic-sentiment-bert/tree/140fed49d72bbf6ec535121d9da2a225759b7495
+- Notebook de entrenamiento: https://huggingface.co/Aishaaaaaahdiei3u/arabic-sentiment-bert/blob/main/AraBERT-v2.ipynb
+- Demostración (Space): https://huggingface.co/spaces/Aishaaaaaahdiei3u/arabic-sentiment-gradio
+- ONNX INT8 para navegador: https://huggingface.co/spaces/Aishaaaaaahdiei3u/arabic-sentiment-gradio/blob/main/arabert-int8.onnx
+- Revisión del dataset: https://huggingface.co/datasets/Aishaaaaaahdiei3u/arabic-sentiment-reviews/tree/2b32c0c0e44c70a632a374fcf0c445deb48d6893
+- Archivos de métricas y matriz de confusión en el repo: `metrics.json`, `full-test.json`, `web-test.json`, `neutral.json`, `learning.png`, `yemen-test.json`
+
+No se han encontrado en la búsqueda web enlaces relevantes a este modelo: los resultados devueltos corresponden a la filmografía de un director de cine y no guardan relación con el proyecto.

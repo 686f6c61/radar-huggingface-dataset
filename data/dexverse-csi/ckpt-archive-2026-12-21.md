@@ -2,104 +2,114 @@
 
 ## Resumen
 
-`Dexverse-CSI/ckpt-archive-2026-12-21` no es un modelo generativo de texto, sino un repositorio de archivo de checkpoints de investigación en robótica y aprendizaje por imitación, publicado por el usuario **Dexverse-CSI**. Agrupa 39 carpetas con un total de 297 GB de pesos, correspondientes a políticas de control robótico (no modelos de lenguaje) cuyos últimos pesos se guardaron entre el 21 y el 27 de diciembre de 2026 (hora estándar de Corea, KST).
+`Dexverse-CSI/ckpt-archive-2026-12-21` es un repositorio de archivo publicado por Dexverse-CSI en Hugging Face que agrupa 39 carpetas de checkpoints entrenados para el benchmark de robótica DexJoCo-X (variantes de una y dos manos). El repo pesa 296 GB y sus pesos están en formato safetensors. Aunque el ID del repositorio parece un identificador de modelo, no lo es: es un almacén semanal de checkpoints, no un modelo con una identidad única.
 
-Los checkpoints pertenecen principalmente a dos familias de arquitecturas: variantes de **pi05** y variantes de **SmolVLA**, entrenadas y evaluadas sobre el benchmark **DexJoCo-X** (tareas de manipulación robótica con una y dos manos) y sobre **DexVerse**. Las carpetas contienen gran cantidad de experimentos de ablación: espacios de acción en articulaciones o en espacio canónico de dedos, cabezas de decodificación jerárquicas o compartidas, y alineaciones por puntos de contacto, posición de almohadillas y puntos funcionales (GPO).
+Las políticas incluidas usan dos backbones distintos: pi05 (una familia de modelos visión-lenguaje-acción) y SmolVLA (una variante compacta de VLA basada en SmolLM y un módulo de acción). Las tareas son de manipulación robótica de una o dos manos con espacio de acción en articulaciones (joint space) y variantes de espacio latente para dedos (DexFormer y espacios jerárquicos HF18s). Las evaluaciones reportadas por el autor son ratios éxito/total sobre 1050 episodios (o 900/450 según qué celdas se entrenen).
 
-El interés de este repositorio ahora mismo es documental: sirve como historial semanal reproducible de resultados de políticas de manipulación diestra (porcentajes de éxito sobre 1050 o 900 episodios), no como un modelo listo para desplegar. La propia model card advierte de que los decodificadores de espacio latente (espacio de la mano) no están incluidos, por lo que estos pesos no son autosuficientes para ejecutar las tareas.
+No es un modelo listo para producción ni un checkpoint único reutilizable: es un paquete de comparaciones experimentales entre arquitecturas, espacios de acción y esquemas de normalización, útil para investigadores que quieran reproducir o auditar los resultados de DexJoCo-X durante la semana 2026-12-21/2026-12-27 (KST). Su relevancia hoy es documental: consolida en un solo lugar todas las variantes y sus métricas de éxito.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Políticas de control robótico: pi05 y SmolVLA (sin detalles de arquitectura interna en la información disponible) |
-| Parametros totales | No disponible (297 GB de pesos en 39 carpetas, tamaño por checkpoint no disponible) |
+| Arquitectura | Mezcla de checkpoints VLA: pi05 y SmolVLA (no disponible la arquitectura exacta de cada backbone) |
+| Parametros totales | No disponible (varía por checkpoint) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (no aplica: políticas de manipulación, no modelos de lenguaje) |
-| Tipos de cuantizacion | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos safetensors sin cuantizaciones publicadas) |
 | Idiomas soportados | No disponible |
 | Licencia | No disponible |
-| Formato de pesos | Carpetas `<folder>/checkpoints/<step>/pretrained_model/`; formato de fichero no especificado en la model card |
+| Formato de pesos | safetensors (`<carpeta>/checkpoints/<step>/pretrained_model/`) |
+| Tamano del repositorio | 296 GB, 39 carpetas |
+| Fecha de creacion | 2026-12-26 |
+| Ultima actualizacion | 2026-12-26 |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El archivo reúne políticas de imitación para robots manipuladores con mano diestra. Los backbones documentados son **pi05** (en la variante `pi05-dexjoco-x-jointw2all_tn-both-all-pi05-ft-noemb-b128-s30k` y similares) y **SmolVLA** (en las variantes `smolvla-dexjoco-x-...`). Los espacios de acción incluyen el espacio articular (valores de articulación, valores de muñeca ×2 y normalización sobre todas las columnas), el espacio canónico de articulaciones de DexFormer (`dxf18w2`, `dxf42bw2`) y un espacio jerárquico de dedos HF18s con 32 dimensiones latentes (6×5 de dedos más 2 de mano).
+El repositorio archiva políticas de manipulación robótica entrenadas sobre el benchmark DexJoCo-X para tareas de una mano (21 celdas) y de dos manos (42 celdas). Los backbones empleados son pi05 (checkpoints con `pi05` en el nombre y ajuste fino con `noemb`, `b128`, entre 30k y 50k steps) y SmolVLA (variantes `dxf18w2`, `dxf42bw2`, `hf18s...` con pasos de 20k y batch 128). La mayoría de los checkpoints siguen un esquema de fine-tuning sobre el backbone con normalización global o por celda y cabezas de acción en distintos espacios: articulaciones explícitas, DexFormer en espacio canónico, o espacios jerárquicos de dedos con 32 dimensiones latentes (6x5 de dedos + 2 de mano).
 
-El entrenamiento se organiza por número de pasos (5k a 50k) y por número de "celdas" (tareas/condiciones): 42 celdas completas para Dexter-JoCo-X con una y dos manos, 21 celdas para una mano, o 18 celdas en ablaciones que excluyen `hammer_nail:xhand`, `pick_bucket:allegro` y `single_hand_hanoi:wuji`. Varias variantes de SmolVLA incorporan una cabeza **jerárquica compartida** con flujo separado para muñeca | mano | 5 dedos (pesos de dedos compartidos), así como características adicionales de alineación: `hf18s-pad1`, `hf18s-padsp1`, `hf18s-padsrc1000`, `hf18s-patch1000`, posición de punta `1000` y **GPO** (puntos funcionales fijos por tarea, mano y objeto, leídos de las demostraciones). No se documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; en la información disponible no aparecen técnicas como decodificación especulativa o atención lineal.
+Las variantes SmolVLA de la familia `hf18s` combinan dicho espacio jerárquico con señales auxiliares: alineaciones de pads de contacto (padpos, padsp, padsrc, pad, patch, patchtip), posiciones de punta de dedo (tip1000), y una representación de "punto funcional fijo por tarea, mano y objeto" (GPO) tomada de las demostraciones. Algunas variantes tienen cabezas jerárquicas con pesos compartidos entre los cinco streams de dedos con MLP de ancho 7808. En todos los casos son políticas entrenadas supervisadamente sobre demostraciones (imitación), sin datos de refuerzo ni de RLHF/DPO en la información disponible.
+
+Los resultados del autor son ratios de éxito sobre episodios de evaluación y se recalculan a partir de las carpetas crudas de evaluación, excluyendo diagnósticos y evaluaciones con la maquetación antigua.
 
 ## Capacidades
 
-- Control robótico de manipulación con una mano y con dos manos sobre el benchmark DexJoCo-X.
-- Generación de acciones en espacio articular y en espacios latentes jerárquicos de dedos.
-- Variantes con cabeza compartida por flujo (muñeca, mano, dedos) que reutilizan pesos entre dedos.
-- Alineaciones geométricas opcionales: almohadillas de contacto, posición de puntas y puntos funcionales GPO.
-- Evaluación sistemática por pasos de entrenamiento (5k, 10k, 15k, 20k, 25k, 30k, 35k, 40k, 45k, 50k).
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión general, tool calling, agentes ni multilingüismo.
+- Políticas de manipulación robótica de una mano (21 celdas) y dos manos (42 celdas) sobre DexJoCo-X.
+- Acciones emitidas en espacio de articulaciones (valores de junta + valor de muñeca duplicado) o en espacios latentes de dedos (DexFormer, HF18s).
+- Ajuste fino con batch 128 y pasos entre 5k y 50k según checkpoint.
+- Variantes con señales auxiliares de contacto (pads) y posición de punta de dedo.
+- Variantes con un punto funcional fijo (GPO) por tarea, mano y objeto, extraído de demostraciones.
+- Variantes con cabeza jerárquica y pesos compartidos entre dedos.
+- No hay capacidades de texto, visión, tool calling, agentes ni multilingües declaradas: son checkpoints de política robótica.
 
 ## Casos de uso
 
-- Reproducción de experimentos de imitación robótica: usar los checkpoints con su número de paso exacto (por ejemplo, `...-s40k`, paso 40k) para replicar los porcentajes de éxito publicados en la tabla de la model card.
-- Estudio de escalado por pasos de entrenamiento: comparar éxito entre 10k, 20k y 30k pasos en la misma configuración (`pi05-dexjoco-x-jointw2all_tn-both-all-...`) para analizar la curva de aprendizaje.
-- Ablación de espacios de acción: contrastar espacio articular frente a espacio canónico DexFormer frente a espacio jerárquico HF18s sobre las mismas 18 celdas de entrenamiento.
-- Investigación sobre cabezas jerárquicas compartidas: evaluar si compartir pesos entre los cinco dedos afecta al éxito en las celdas no vistas (las tres excluidas en las ablaciones).
-- Diseño de representaciones de contacto: comparar las variantes con almohadillas (`pad1`, `padsp1`, `padsrc1000`) frente a las de superficie (`patch1000`) y punta, midiendo su efecto en las celdas excluidas del entrenamiento.
-- Referencia de evaluación interna: usar los recuentos éxito/total (por ejemplo, 634/1050 = 60,4% en una mano a 40k pasos) como línea base para nuevas políticas.
+- Comparar el efecto del número de pasos de fine-tuning sobre el éxito de una mano en pi05: los checkpoints `s30k`, `s40k`, `s50k` permiten trazar la curva 15.5% (10k) → 42.0% (20k) → 54.3% (30k) → 50.8% (40k) → 59.3% (50k).
+- Evaluar la degradación al pasar de una mano a dos manos en pi05: los mismos checkpoints reportan ambos regímenes (por ejemplo 54.3% una mano frente a 26.3% dos manos en 30k) para estudiar el coste de coordinación bimanual.
+- Ablación de espacios de acción con SmolVLA: comparar DexFormer canónico (`dxf18w2`, 60.6% éxito en celdas entrenadas) frente a espacios jerárquicos HF18s con distintas señales (padpos, padsrc, patchtip, etc.) y medir el éxito en celdas retenidas.
+- Replicar configuraciones con cabeza jerárquica compartida: usar `hf18spadpos` o `hf18spadsrctip` como base para nuevos experimentos con pads de contacto o tips.
+- Auditar reproducibilidad de resultados: los ratios se recalculan desde las carpetas crudas de evaluación, lo que permite volver a procesarlas con otro criterio de agregación.
+- Investigar generalización fuera de distribución: las variantes `dxf18w2` y `hf18s` entrenadas en 18 celdas dejan fuera tres (`hammer_nail:xhand`, `pick_bucket:allegro`, `single_hand_hanoi:wuji`) y reportan éxito 0/150 en las retenidas, útil para cuantificar el olvido o la falta de transferencia.
+- Servir como archivo de referencia semanal: 39 carpetas con checkpoints datados permiten registrar exactamente qué pesos se produjeron cada semana en el proyecto DexJoCo-X/DexVerse.
 
 ## Benchmarks y rendimiento
 
-Resultados de éxito/total recalculados por el autor a partir de las carpetas de evaluación originales; se excluyen las ejecuciones de diagnóstico y se omiten los resultados de DexVerse por usar una disposición antigua.
+Los resultados publicados por el autor son ratios de éxito/total sobre 1050 episodios de evaluación (o 900/450 en configuraciones con celdas retenidas). Se muestran a continuación las cifras clave.
 
-| Checkpoint / carpeta | Backbone | Configuración | Resultado |
+| Checkpoint | Configuración | Éxito una mano | Éxito dos manos |
 |---|---|---|---|
-| `pi05-dexjoco-x-jointw2all_tn-both-all-pi05-ft-noemb-b128-s30k` | pi05 | Una + dos manos, 42 celdas | 10k una mano: 163/1050 (15,5%); 20k una mano: 441/1050 (42,0%); 20k dos manos: 179/1050 (17,0%); 30k una mano: 570/1050 (54,3%); 30k dos manos: 276/1050 (26,3%) |
-| `pi05-dexjoco-x-jointw2all_tn-both-all-pi05-ft-noemb-b128-s40k` | pi05 | Una + dos manos, 42 celdas | 40k una mano: 533/1050 (50,8%); 40k dos manos: 312/1050 (29,7%) |
-| `pi05-dexjoco-x-jointw2all_tn-both-all-pi05-ft-noemb-b128-s50k` | pi05 | Una + dos manos, 42 celdas | 50k una mano: 623/1050 (59,3%); 50k dos manos: 123/800 (15,4%) [16 celdas] |
-| `pi05-dexjoco-x-jointw2all_tn-single-all-pi05-ft-noemb-b128-s30k` | pi05 | Una mano, 21 celdas | 10k: 287/1050 (27,3%); 20k: 458/1050 (43,6%); 30k: 603/1050 (57,4%) |
-| `pi05-dexjoco-x-jointw2all_tn-single-all-pi05-ft-noemb-b128-s40k` | pi05 | Una mano, 21 celdas | 40k: 634/1050 (60,4%) |
-| `smolvla-dexjoco-x-dxf18w2_tn-single-diag-abl1219-ft-wide7808-noemb-b128-s20k` | SmolVLA (MLP ×7808) | Una mano, 18 celdas | 545/900 (60,6%) en celdas entrenadas |
-| `smolvla-dexjoco-x-dxf42bw2_tn-both-diag-base-ft-hist5-all-noemb-b128-s30k` | SmolVLA | Una + dos manos, 42 celdas | 30k una mano: 304/1050 (29,0%); 30k dos manos: 153/900 (17,0%) |
-| `smolvla-dexjoco-x-hf18shw2_tn-single-diag-abl1221-ft-noemb-b128-s20k` | SmolVLA (HF18s) | Una mano, 18 celdas | Celdas entrenadas: 547/900 (60,8%); celdas excluidas: 0/150 (0,0%) |
-| `smolvla-dexjoco-x-hf18spadposw2gpo_...-mshier-shared-noemb-b128-s20k` | SmolVLA (HF18s + padpos1000 + GPO, jerárquica compartida) | 18 celdas | Celdas excluidas: 94/450 (20,9%) |
-| `smolvla-dexjoco-x-hf18spadspw2gpo_...-mshier-shared-noemb-b128-s20k` | SmolVLA (HF18s + padsp1 + GPO) | 18 celdas | Celdas excluidas: 119/450 (26,4%) |
-| `smolvla-dexjoco-x-hf18spadsrctipw2gpo_...-mshier-shared-noemb-b128-s20k` | SmolVLA (HF18s + punta + padsrc + GPO) | 18 celdas | Celdas excluidas: 99/450 (22,0%) |
-| `smolvla-dexjoco-x-hf18spadsrcw2gpo_...-mshier-shared-noemb-b128-s20k` | SmolVLA (HF18s + padsrc + GPO) | 18 celdas | Celdas excluidas: 139/450 (30,9%) |
-| `smolvla-dexjoco-x-hf18spadw2gpo_...-mshier-shared-noemb-b128-s20k` | SmolVLA (HF18s + pad1 + GPO) | 18 celdas | Celdas excluidas: 131/450 (29,1%) |
-| `smolvla-dexjoco-x-hf18spatchtipw2gpo_...-mshier-shared-noemb-b128-s20k` | SmolVLA (HF18s + punta + superficie + GPO) | 18 celdas | Celdas excluidas: 67/450 (14,9%) |
-| `smolvla-dexjoco-x-hf18spatchw2gpo_...-mshier-shared-noemb-b128-s20k` | SmolVLA (HF18s + superficie + GPO) | 18 celdas | Celdas excluidas: 100/450 (22,2%) |
+| pi05-dexjoco-x jointw2all_tn-both-all s30k | pi05, 42 celdas | 570/1050 (54.3%) a 30k | 276/1050 (26.3%) a 30k |
+| pi05-dexjoco-x jointw2all_tn-both-all s40k | pi05, 42 celdas | 533/1050 (50.8%) a 40k | 312/1050 (29.7%) a 40k |
+| pi05-dexjoco-x jointw2all_tn-both-all s50k | pi05, 42 celdas | 623/1050 (59.3%) a 50k | 206/1050 (19.6%) a 50k (21 celdas) |
+| pi05-dexjoco-x jointw2all_tn-single-all s30k | pi05, 21 celdas | 603/1050 (57.4%) a 30k | no aplica |
+| pi05-dexjoco-x jointw2all_tn-single-all s40k | pi05, 21 celdas | 634/1050 (60.4%) a 40k | no aplica |
+| smolvla-dexjoco-x-dxf18w2 (wide 7808) | SmolVLA, 18 celdas entrenadas | 545/900 (60.6%) | no aplica |
+| smolvla-dexjoco-x-dxf42bw2 s30k | SmolVLA, 42 celdas | 304/1050 (29.0%) | 184/1050 (17.5%) |
+| smolvla-dexjoco-x-hf18shw2 | SmolVLA, 18 celdas entrenadas | 547/900 (60.8%); 0/150 en retenidas | no aplica |
+| smolvla-dexjoco-x-hf18s+padpos (mshier shared) | SmolVLA, 18 celdas entrenadas | 94/450 (20.9%) en retenidas | no aplica |
+| smolvla-dexjoco-x-hf18s+padsp (mshier shared) | SmolVLA, 18 celdas entrenadas | 119/450 (26.4%) en retenidas | no aplica |
+| smolvla-dexjoco-x-hf18s+padsrc (mshier shared) | SmolVLA, 18 celdas entrenadas | 139/450 (30.9%) en retenidas | no aplica |
+| smolvla-dexjoco-x-hf18s+pad (mshier shared) | SmolVLA, 18 celdas entrenadas | 131/450 (29.1%) en retenidas | no aplica |
+| smolvla-dexjoco-x-hf18s+patch (mshier shared) | SmolVLA, 18 celdas entrenadas | 100/450 (22.2%) en retenidas | no aplica |
+| smolvla-dexjoco-x-hf18s+patchtip (mshier shared) | SmolVLA, 18 celdas entrenadas | 67/450 (14.9%) en retenidas | no aplica |
 
-No hay resultados de MMLU, HumanEval, GSM8K ni de benchmarks de lenguaje: este repositorio no contiene modelos de lenguaje. La model card está truncada y podría haber más filas no disponibles.
+No hay resultados de benchmarks de texto estándar (MMLU, HumanEval, GSM8K, etc.) en la información proporcionada; la evaluación es exclusivamente sobre el benchmark robótico DexJoCo-X.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (la información solo indica un volumen agregado de 297 GB distribuido en 39 carpetas).
-- GPU recomendadas: no disponible. No se especifican A100, H100 ni RTX 4090.
-- ¿Cabe en GPU de consumo?: no disponible (depende del tamaño de cada checkpoint individual, que no se documenta).
-- Opciones de despliegue: no disponible. No se mencionan vLLM, llama.cpp ni Ollama; la estructura de carpetas (`checkpoints/<step>/pretrained_model/`) sugiere carga directa desde código de entrenamiento robótico, no un servidor de inferencia estándar.
-- Latencia y throughput: no disponible.
+- VRAM para inferencia: no disponible (varía por checkpoint; el repositorio pesa 296 GB en total y mezcla pi05 y SmolVLA, con fine-tunings de batch 128 y pasos hasta 50k).
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: no disponible; los pesos están en safetensors y siguen una estructura `<carpeta>/checkpoints/<step>/pretrained_model/`. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI (se trata de políticas VLA, no de modelos de texto).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Resultado publicado | Licencia | Disponibilidad |
+| Modelo | Backbone | Espacio de acción | Celdas | Éxito reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `Dexverse-CSI/ckpt-archive-2026-12-21` (pi05, 40k single) | Archivo de checkpoints (política robótica) | No disponible | No disponible | 634/1050 (60,4%) en una mano | No disponible | 0 descargas, 0 likes |
-| `smolvla-dexjoco-x-dxf18w2_tn-single-diag-abl1219-...` (SmolVLA, 20k) | Checkpoint SmolVLA en el mismo repo | No disponible | No disponible | 545/900 (60,6%) en celdas entrenadas | No disponible | Incluido en el mismo archivo |
-| `smolvla-dexjoco-x-hf18shw2_...` (SmolVLA HF18s, 20k) | Checkpoint SmolVLA con cabeza jerárquica | No disponible | No disponible | 547/900 (60,8%) en celdas entrenadas; 0/150 en excluidas | No disponible | Incluido en el mismo archivo |
+| pi05 (jointw2all, s50k) | pi05 | Articulaciones explícitas | 42 (21/42) | 59.3% una mano / 19.6% dos manos | no disponible | Hugging Face (Dexverse-CSI) |
+| SmolVLA dxf18w2 (wide 7808) | SmolVLA | DexFormer canónico | 18 entrenadas | 60.6% en entrenadas | no disponible | Hugging Face (Dexverse-CSI) |
+| SmolVLA hf18s+padpos | SmolVLA | HF18s jerárquico con padpos | 18 entrenadas + 3 retenidas | 20.9% en retenidas | no disponible | Hugging Face (Dexverse-CSI) |
+| SmolVLA hf18s+padsp | SmolVLA | HF18s jerárquico con padsp | 18 entrenadas + 3 retenidas | 26.4% en retenidas | no disponible | Hugging Face (Dexverse-CSI) |
 
-No se dispone de información sobre otros archivos de checkpoints ni sobre modelos comparables de terceros. No disponible.
+Estas comparativas son internas al propio repositorio: no se dispone de referencias externas a pesos de políticas de manipulación publicados con las mismas métricas y condiciones.
 
 ## Limitaciones y advertencias
 
-- **No es un modelo de texto**: no sirve para generación, razonamiento, código ni conversación. Es un archivo de políticas de control robótico.
-- **Decodificadores de espacio latente ausentes**: la model card indica explícitamente que los decodificadores de espacio de la mano no están en el repositorio, por lo que estos pesos no son suficientes para ejecutar la mano completa.
-- **Licencia no declarada**: la licencia es "no disponible", lo que impide confirmar el uso comercial en producción.
-- **Repositorio de descarga cero**: 0 descargas y 0 likes; no hay validación externa de los pesos.
-- **Documentación truncada**: la model card proporcionada se corta en la fila `smolvla-dexjoco-x-hf18stip1000w2gpo_tn-single-diag`, por lo que faltan posibles entradas de la tabla.
-- **Resultados parciales por configuración**: en una mano/42 celdas los porcentajes caen con los pasos al comparar la variante integrada con la específica de una sola mano; los resultados de dos manos son mucho más bajos (26,3%–29,7%) que los de una mano.
-- **Generalización limitada a tareas no entrenadas**: en `hf18shw2` las celdas excluidas marcan 0/150 (0,0%), lo que indica un sobreajuste fuerte a las tareas de entrenamiento; las variantes con alineaciones GPO suben hasta el 30,9% en esas celdas, pero no a niveles de una mano entrenada.
-- **Sin datos de sesgo, alucinación, idioma ni contexto**: no disponibles porque el objeto no es un modelo lingüístico.
-- **Idioma de la documentación**: las etiquetas de la model card están en coreano e inglés.
+- Licencia no disponible en la model card ni en los metadatos: no debe asumirse uso comercial permitido.
+- Idiomas y pipeline no disponibles en los metadatos.
+- El repositorio es un archivo semanal de checkpoints (39 carpetas), no un modelo singular; no tiene un `pipeline_tag`, ni parámetros totales declarados, ni README de uso en español.
+- No incluye decodificadores en espacio latente (latent-space decoders): los repositorios hermanos que sí los contienen no están aquí.
+- Las cifras de éxito son ratios sobre número fijo de episodios (1050, 900 o 450) calculados por el propio autor; no hay pruebas independientes publicadas.
+- Los resultados de DexVerse con la maquetación antigua se omiten deliberadamente por el autor.
+- Las variantes con 18 celdas entrenadas dejan fuera tres celdas específicas y reportan 0/150 de éxito en las retenidas: la generalización fuera de distribución está lejos de ser satisfactoria.
+- Algunas variantes con 21/42 celdas reportan成功率 del orden de 15-30%, y las variantes dos manos caen por debajo del 30%, lo que limita su uso directo en robótica bimanual sin ajuste adicional.
+- El repositorio no documenta el tipo de robot, el conjunto de demostraciones, ni las métricas de seguridad necesarias para despliegue en producción.
+- El tamaño del repo (296 GB) hace inviable su manejo por descarga completa en la mayoría de entornos; conviene filtrar por carpeta y paso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Dexverse-CSI/ckpt-archive-2026-12-21
-- Paper, blog, repositorio de código y demos: no disponibles en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/Dexverse-CSI/ckpt-archive-2026-12-21
+- Página del autor: https://huggingface.co/Dexverse-CSI
+- No se han encontrado enlaces adicionales relevantes (papers, blog, demos o repos) en la búsqueda web realizada. El único resultado devuelto, `https://shattered.io/across-bridge-sdk-automate-l2-transfers-2026/`, no guarda relación con este repositorio y no se incluye por no ser fuente fiable.

@@ -5,7 +5,7 @@
   "author": "Lantern-Field",
   "url": "https://huggingface.co/Lantern-Field/Alloy-161M-Preview",
   "created_at": "2026-12-26T18:32:59.000Z",
-  "updated_at": "2026-12-26T18:50:32.000Z",
+  "updated_at": "2026-12-28T05:38:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 85,
+  "downloads_30d": 111,
   "trending_score": 0,
   "parameters": 160652000,
   "parameters_human": "160.7M",

@@ -5,7 +5,7 @@
   "author": "1bit-MONSTER",
   "url": "https://huggingface.co/1bit-MONSTER/Uni-Merge-Qwen3.5-9B-General-10in1-GGUF",
   "created_at": "2026-12-24T10:56:52.000Z",
-  "updated_at": "2026-12-24T11:37:46.000Z",
+  "updated_at": "2026-12-28T20:31:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 914,
+  "downloads_30d": 1396,
   "trending_score": 0,
   "parameters": 9197093888,
   "parameters_human": "9.20B",

@@ -2,98 +2,105 @@
 
 ## Resumen
 
-Dory 2.0 4B LoopSafe GGUF es un paquete de cuantizaciones GGUF del modelo base NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16, desarrollado por NVIDIA Labs y cuantizado y optimizado por el usuario JoaoZaokk. El modelo base es un transformer recurrente de 4.116.202.816 parámetros, diseñado para iterar sobre bloques recurrentes y mejorar la calidad con múltiples pasadas de cómputo, una arquitectura también conocida como "loop" o "per_loop".
+Dory 2.0 4B es un modelo de lenguaje de 4.100 millones de parametros desarrollado por NVIDIA Nemotron Labs, con arquitectura de transformer recurrente (recurrent transformer) en el que la misma pila de capas se aplica varias veces (K pasadas o "loops") por token generado. El autor JoaoZaokk publica en este repositorio una familia de cuantizaciones GGUF especificas para `llama.cpp`, bautizadas LoopSafe, disenadas para explotar la propiedad de contraccion de error de la recurrencia: en lugar de que las pasadas adicionales amplifiquen el error de cuantizacion, lo reducen (`LAR = KLD(K=4) / KLD(K=1) < 1.0` en las 19 cuantizaciones evaluadas).
 
-El repositorio publica 7 variantes GGUF cuantizadas de precisión mixta calibradas específicamente para la arquitectura recurrente de Dory 2.0, con recetas propias llamadas LoopSafe y LoopSafe-v3. El trabajo se ejecutó en tres rondas experimentales que evaluaron 20 modelos en una RTX PRO 6000 Blackwell con CUDA `sm_120` y `llama.cpp`. La propuesta central es que la recurrencia del modelo actúa como mecanismo de corrección de errores de cuantización: en todas las variantes cuantizadas, la relación KLD entre 4 pasadas y 1 pasada (`LAR`) se mantiene por debajo de 1,0, lo que significa que más pasadas recurrentes reducen el error de cuantización en lugar de amplificarlo.
+El interes practico esta en que las recetas mezcladas de precision (v1 y v3) protegen tensores sensibles como `gdp_attn_v`, consiguen mejor fidelidad que cuantizaciones uniformes de tamano equivalente (por ejemplo, `Q5_K_M-RecQ8` supera a `Q6_K` en KLD con menos peso) y eliminan los bucles degenerados de generacion en la auditoria conductual v4 (0/240 loops reales en los cuatro perfiles LoopSafe-v3). El repositorio incluye 7 GGUFs en la frontera de Pareto (de 2,035 a 4,085 GiB), 2 matrices de importancia, un parche upstream para un `SIGSEGV` de `llama-imatrix` en nodos `ggml_arange` de `dory2.cpp`, recetas y JSON de evaluacion completos.
 
-El repositorio incluye además dos matrices de importancia, un parche para un fallo SIGSEGV de `llama-imatrix`, recetas reproducibles, corpus de calibración, evaluaciones JSON de los 20 modelos y un archivo `SHA256SUMS.txt` con los hashes de todos los ficheros.
+Relevante ahora porque ofrece una via de despliegue en GPU de consumo de un modelo Nimotron Labs recurrente de 4B con cuantizaciones de 2 a 4 GiB, rendimiento de hasta 343,7 tok/s (p=12) en una RTX PRO 6000 Blackwell y evidencia reproducible de que la recurrencia puede amortiguar, en vez de amplificar, el error de cuantizacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer recurrente (recurrent-transformer), con bloques iterados y capas recurrentes `blk.14..50`, adaptadores recurrentes y parámetros `ssm_alpha/beta/out` |
-| Parámetros totales | 4.116.202.816 |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la información proporcionada; las evaluaciones usan `n_ctx=512` |
-| Tipos de cuantización | GGUF: Q8_0, mezcla LoopSafe con RecQ8, LoopSafe-v3 en precisión mixta (~3,1 GiB, ~2,8 GiB, ~2,4 GiB, ~2,0 GiB), IQ4_XS con RecQ6K |
-| Idiomas soportados | Inglés (`en`), portugués (`pt`) |
-| Licencia | OpenMDW-1.1 (incluida en la licencia `other` de Hugging Face) |
-| Formato de pesos | GGUF (base en BF16: `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16`) |
+| Arquitectura | Transformer recurrente (recurrent transformer) con atencion `gdp_attn_v`; pila de capas aplicada K veces por token |
+| Parametros totales | 4.116.202.816 (segun metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (evaluado con `n_ctx=512` en los tests de KLD) |
+| Tipos de cuantizacion | GGUF: Q8_0, Q5_K_M con RecQ8, IQ4_XS con RecQ6K, y recetas mixtas LoopSafe v1 y LoopSafe v3 (perfiles de 2,0 / 2,4 / 2,8 / 3,1 GiB) |
+| Idiomas soportados | Ingles (en) y portugues (pt) |
+| Licencia | OpenMDW-1.1 (`other`, enlace a https://openmdw.ai/license/1-1/) |
+| Formato de pesos | GGUF (libreria `gguf`, `llama-cpp`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia NVIDIA Nemotron Labs Dory 2.0 y emplea una arquitectura de transformer recurrente: un conjunto de bloques se ejecuta de forma iterada (K pasadas o "loops") en lugar de una sola vez. El repositorio quantizado distribuye la precisión de forma distinta en cada bloque, protegiendo de manera explícita los adaptadores recurrentes, los parámetros `ssm_alpha/beta/out` y las capas `gdp_attn_v`, y sacrificando precisión en `token_embd` y en las capas FFN no recurrentes tempranas (`blk.1..13`). Esta asignación se documenta en `recipes/build_loopsafe_v3_specs.py` y se validó en tres rondas experimentales con 20 modelos.
+Dory 2.0 4B parte de un transformer recurrente: el modelo no apila K bloques distintos, sino que reutiliza la misma pila de capas en K pasadas sucesivas sobre el estado oculto. La model card del repositorio de cuantizaciones documenta la propiedad clave en la linea base BF16: pasar de K=1 a K=4 reduce la perplejidad de 4,1434 a 3,7738 (-8,9% en `per_loop`) y a 3,8010 en `last_loop`, es decir, las pasadas extra mejoran la calidad en lugar de degradarla.
 
-Un hallazgo técnico destacado es la divergencia entre GGUF y NVFP4: replicar la asignación oficial NVFP4 de NVIDIA en GGUF, que rebaja la precisión de las 23/23 capas `gdp_attn_v`, resultó 7,0 veces peor en KLD con K=4 (`0,012077` frente a `0,001717`). Al revertir esa decisión y proteger `gdp_attn_v`, la variante LoopSafeV3-2p8GB redujo el KLD(K=4) un 42,4% (`0,008391` a `0,004836`). El repositorio no documenta el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO del modelo base.
+El repositorio no detalla el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO; esa informacion no esta disponible en la fuente proporcionada. Lo que si documenta es el trabajo de cuantizacion: tres rondas experimentales con 20 modelos evaluados sobre una RTX PRO 6000 Blackwell con `llama.cpp` CUDA `sm_120`, calibracion con `llama-imatrix` usando las matrices `dory2_imatrix_k4.gguf` y `dory2_imatrix_k4_r3.gguf`, y una auditoria conductual `v4` sobre 60 prompts (`dory2_error_hunt_suite.json`, K=4, `per_loop`, p=12, `max_tokens=6144`, temp=1.0, top_p=0.95).
+
+Hallazgos tecnicos destacados por el autor: replicar la asignacion NVFP4 de NVIDIA en GGUF degrada 23/23 tensores `gdp_attn_v` y empeora 7,0x en `KLD(K=4)` frente a `Q5_K_M-RecQ8` (0,012077 frente a 0,001717); proteger `gdp_attn_v` en LoopSafe-v3 reduce `KLD(K=4)` un 42,4% a 2,8 GiB (0,008391 -> 0,004836); en cuantizaciones uniformes de 3 bits la contraccion de error practicamente desaparece (`Q3_K_M: 0.941`, `IQ3_M: 0.974`). El repositorio tambien incluye un parche de 7 lineas (`patches/imatrix_nullsrc_fix.patch`) que corrige un `SIGSEGV 139` en nodos `ggml_arange` de `dory2.cpp` durante `llama-imatrix`.
 
 ## Capacidades
 
-- Generación de texto conversacional y completitud de texto (`pipeline_tag: text-generation`, etiqueta `conversational`).
-- Razonamiento iterativo mediante pasadas recurrentes configurables (K=1, K=4, etc.), con una amplificación de error decreciente al aumentar K.
-- Modo de razonamiento con etiquetas think: el autor documenta un bucle de un carácter en las etiquetas think en el caso `ptbr_02` con la variante Q8_0, corregido en las variantes LoopSafe y LoopSafe-v3.
-- Capacidades matemáticas, de código y de generación de JSON: las variantes LoopSafeV3-3p1GB y LoopSafeV3-2p4GB obtienen `math+code+json=36/36`.
-- Capacidades multilingües: inglés y portugués.
-- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
-- No se documentan capacidades de visión, audio, tool calling ni function calling en la información disponible.
+- Generacion de texto conversacional en ingles y portugues (`pipeline: text-generation`, etiqueta `conversational`).
+- Razonamiento recurrente: multiples pasadas (K) sobre la misma pila de capas por token, con ganancia de perplejidad al aumentar K en BF16.
+- Razonamiento matematico, codigo y JSON: los perfiles LoopSafe-v3 de 3,1 y 2,4 GiB reportan `math+code+json=36/36` en la suite conductual.
+- Modo de razonamiento con etiquetas think (la auditoria v4 contabiliza loops de caracteres dentro de la etiqueta think; en Q8_0 y Q5_K_M aparecio 1 loop en `ptbr_02`).
+- Estabilidad de generacion bajo recurrencia: 0 bucles reales en 0/240 en los cuatro perfiles LoopSafe-v3 auditados.
+- Compatibilidad con endpoints (`endpoints_compatible`) y despliegue via `llama.cpp` con CUDA.
+- No se documenta soporte de tool calling, function calling, agentes, vision ni audio en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: las variantes de 2,0 a 3,6 GiB caben en GPUs con 4-8 GB de VRAM usando `llama.cpp`, lo que permite ejecutar un modelo de 4B con razonamiento iterativo en estaciones de trabajo modestas.
-- Razonamiento matemático y generación de código en producción: las variantes LoopSafeV3 de 3,1 GiB y 2,4 GiB obtienen 36/36 en la suite `math+code+json`, por lo que son adecuadas para tareas de cálculo y autocompletado de código con formato JSON garantizado.
-- Servicios conversacionales en portugués e inglés: el modelo soporta ambos idiomas y un modo conversacional; el caso `ptbr_02` del audit `v4` sugiere uso específico en portugués de Brasil.
-- Despliegue con presupuesto de VRAM muy reducido: la variante de ~2,0 GiB (2,035 GiB) reduce el KLD un 11,8% frente a `Q3_K_M` manteniendo 58/60 en `v4_clean`, útil para entornos en los que el peso del modelo debe ocupar menos de 2,5 GiB.
-- Investigación sobre cuantización de transformers recurrentes: el repositorio incluye recetas, matrices de importancia, corpus de calibración y JSON de evaluación, lo que permite reproducir y extender el estudio a otras arquitecturas recurrentes.
-- Generación reproducida con verificación de integridad: `SHA256SUMS.txt` cubre todos los ficheros, lo que permite verificar la integridad de los pesos en entornos regulados o de auditoría.
-- Ajuste de rendimiento bajo demanda: las variantes permiten elegir entre fidelidad máxima (Q8_0, `KLD(K=4)=0,000628`, `Top-1=99,10%`), equilibrio (~3,1 GiB, `LAR=0,7894`) o velocidad (2,8 GiB, 343,69 tok/s con `p=12`).
+- Generacion de texto en ingles y portugues en local: el modelo cabe en 2-4 GiB en GGUF y se ejecuta con `llama.cpp`, lo que permite asistentes conversacionales o generacion de contenido en GPU de consumo para mercados anglo y lusofono.
+- Razonamiento matematico y generacion de JSON estructurado: el perfil `LoopSafeV3-3p1GB` obtiene 36/36 en el bloque `math+code+json` de la suite conductual, apto para pipelines que extraen datos estructurados de texto.
+- Evaluacion de arquitecturas recurrentes en investigacion: el modelo permite estudiar como K pasadas afectan la perplejidad (4,1434 con K=1 frente a 3,7738 con K=4 en BF16) y como la contraccion de error (`LAR < 1.0`) se mantiene tras cuantizar.
+- Despliegue de bajo consumo en servidores con GPU pequena: los perfiles de 2,0 y 2,4 GiB (`LoopSafeV3-2p0GB` y `LoopSafeV3-2p4GB`) ofrecen 0 loops reales y 58/60 en `v4_clean`, adecuados para entornos con presupuesto de VRAM reducido.
+- Servicios de inferencia con requisitos de rendimiento: `LoopSafeV3-2p8GB` alcanza 343,7 tok/s con p=12 en RTX PRO 6000 Blackwell, util en aplicaciones de baja latencia de generacion corta.
+- Replicacion y auditoria de cuantizaciones: el repositorio incluye recetas (`recipes/`), corpus de calibracion (`calib/`), JSON de evaluacion de 20 modelos (`eval/`) y `SHA256SUMS.txt`, lo que permite reproducir y verificar cada GGUF en un pipeline de validacion interna.
+- Integracion en CI/CD de cuantizacion: el parche `imatrix_nullsrc_fix.patch` resuelve el `SIGSEGV` de `llama-imatrix` en nodos `ggml_arange`, desbloqueando la generacion automatizada de matrices de importancia para Dory 2.0.
 
 ## Benchmarks y rendimiento
 
-| Variante | Tamano (GiB) | KLD(K=4) | Top-1(K=4) | LAR | last_loop KLD4 | v4_strict | v4_clean | Loops reales | tok/s (p=12) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 4,085 | 0,000628 | 99,10% | 0,8241 | 0,000712 | 49/60 | 53/60 | 1 | 288,7 |
-| LoopSafe-Q5_K_M-RecQ8 | 3,604 | 0,001717 | 98,58% | 0,8417 | 0,001747 | 52/60 | 54/60 | 0 | 315,7 |
-| LoopSafeV3-3p1GB | 3,131 | 0,002137 | 98,33% | 0,7894 | 0,002249 | 54/60 | 57/60 | 0 | 293,3 |
-| LoopSafeV3-2p8GB | 2,802 | 0,004836 | 97,85% | 0,7635 | 0,004833 | 53/60 | 56/60 | 0 | 343,7 |
-| LoopSafe-IQ4_XS-RecQ6K | 2,824 | 0,006786 | 97,49% | 0,8048 | no disponible | 52/60 | 58/60 | 0 | 294,7 |
-| LoopSafeV3-2p4GB | 2,495 | 0,012440 | 96,63% | 0,8174 | 0,012361 | 50/60 | 53/60 | 0 | 308,5 |
-| LoopSafeV3-2p0GB | 2,035 | 0,054975 | 92,59% | 0,8399 | 0,054666 | 53/60 | 58/60 | 0 | 334,4 |
+Datos publicados en la model card del repositorio (medidos contra BF16 K=4 `per_loop`, 40 chunks, `n_ctx=512`, `flash_attn=on`; auditoria conductual v4 sobre 60 prompts, p=12):
 
-Las métricas se midieron frente al BF16 con K=4 y `per_loop` sobre 40 chunks con `n_ctx=512` y `flash_attn=on`. `LAR` es la ratio KLD(K=4)/KLD(K=1): valores por debajo de 1,0 indican que la recurrencia contrae el error de cuantización. Las puntuaciones de comportamiento (`v4_strict`, `v4_clean`) proceden de la suite de 60 prompts `dory2_error_hunt_suite.json` con K=4, `per_loop`, `p=12`, `max_tokens=6144`, `temp=1.0` y `top_p=0.95`, reevaluadas con `eval/rescore_dory2_behavioral_v4.py`. En el modelo base BF16, pasar de K=1 a K=4 redujo la perplejidad de 4,1434 a 3,7738 (-8,9%). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Archivo | Tamano (GiB / GB) | KLD(K=4) | Top-1(K=4) | LAR | KLD4 ultimo loop | v4_strict | v4_clean | Loops reales | tok/s (p=12) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `Dory2.0-4B-Q8_0.gguf` | 4,085 / 4,386 | 0,000628 | 99,10% | 0,8241 | 0,000712 | 49/60 | 53/60 | 1 | 288,7 |
+| `LoopSafe-Q5_K_M-RecQ8.gguf` | 3,604 / 3,870 | 0,001717 | 98,58% | 0,8417 | 0,001747 | 52/60 | 54/60 | 0 | 315,7 |
+| `LoopSafeV3-3p1GB.gguf` | 3,131 / 3,361 | 0,002137 | 98,33% | 0,7894 | 0,002249 | 54/60 | 57/60 | 0 | 293,3 |
+| `LoopSafeV3-2p8GB.gguf` | 2,802 / 3,009 | 0,004836 | 97,85% | 0,7635 | 0,004833 | 53/60 | 56/60 | 0 | 343,7 |
+| `LoopSafe-IQ4_XS-RecQ6K.gguf` | 2,824 / 3,032 | 0,006786 | 97,49% | 0,8048 | - | 52/60 | 58/60 | 0 | 294,7 |
+| `LoopSafeV3-2p4GB.gguf` | 2,495 / 2,679 | 0,012440 | 96,63% | 0,8174 | 0,012361 | 50/60 | 53/60 | 0 | 308,5 |
+| `LoopSafeV3-2p0GB.gguf` | 2,035 / 2,185 | 0,054975 | 92,59% | 0,8399 | 0,054666 | 53/60 | 58/60 | 0 | 334,4 |
+
+Datos de referencia adicionales de la model card: BF16 con K=1 tiene PPL 4,1434; con K=4 `per_loop` 3,7738 (-8,9%) y `last_loop` 3,8010. `Q5_K_M-RecQ8` (KLD4 0,001717) supera a `Q6_K` uniforme (0,002074). `LoopSafeV3-2p4GB` reduce KLD4 un 15,0% frente a `Q4_K_M`; `LoopSafeV3-2p0GB` lo reduce un 11,8% frente a `Q3_K_M`.
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 2,0 y 4,1 GiB de pesos según la variante, más overhead de contexto; cabe en GPUs de 4-8 GB de VRAM para las variantes de 2,0 a 3,6 GiB.
-- GPU recomendadas: el autor validó en una RTX PRO 6000 Blackwell (CUDA `sm_120`); cualquier GPU compatible con `llama.cpp` CUDA debería funcionar, incluidas RTX 4090 y series RTX 30/40 de gama media.
-- Cabe en GPU de consumo: sí, en las variantes LoopSafeV3 (2,0 a 3,1 GiB) y LoopSafe-Q5_K_M-RecQ8 (3,6 GiB).
-- Opciones de despliegue: `llama.cpp` (con soporte CUDA, `flash_attn=on`), `llama-imatrix` para calibración y plataformas compatibles con GGUF; también es compatible con endpoints de Hugging Face.
-- Throughput estimado: entre 288,7 y 343,7 tok/s con `p=12` en la RTX PRO 6000 Blackwell; la variante más rápida es LoopSafeV3-2p8GB (343,69 tok/s).
-- Latencia: no disponible de forma separada; el throughput anterior se midió con 12 pasadas (`p=12`) por token generado.
+- VRAM estimada para inferencia: entre ~2,2 GB (perfil LoopSafeV3-2p0GB, 2,035 GiB de pesos) y ~4,4 GB (Q8_0, 4,085 GiB de pesos), mas la memoria de contexto y el KV cache.
+- GPU recomendadas: las mediciones del autor se realizaron sobre una NVIDIA RTX PRO 6000 Blackwell con CUDA `sm_120`; por tamano, cualquier GPU consumer con 6-8 GB de VRAM puede ejecutar los perfiles de 2-4 GiB.
+- Cabe en GPU consumer: si, en tarjetas de 6 GB o mas (por ejemplo RTX 3060 6 GB, RTX 4060 8 GB) usando los perfiles de 2,0 a 3,1 GiB; las de 8 GB en adelante cubren tambien Q8_0 con contexto moderado.
+- Opciones de despliegue: `llama.cpp` (libreria declarada, backend CUDA verificado por el autor), compatible con endpoints; no se documentan vLLM, Ollama ni TGI en la informacion disponible.
+- Throughput medido (RTX PRO 6000 Blackwell, p=12): 343,7 tok/s con LoopSafeV3-2p8GB; 334,4 tok/s con LoopSafeV3-2p0GB; 315,7 tok/s con Q5_K_M-RecQ8; 288,7 tok/s con Q8_0. No se publican cifras de latencia (TTFT) ni de throughput en otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento comparado |
-|---|---:|---|---|---|---|
-| NVIDIA-Nemotron-Labs-Dory2.0-4B-LoopSafe (este repo) | 4,116B | No disponible | OpenMDW-1.1 | GGUF en HF | KLD(K=4) de 0,000628 (Q8_0) a 0,054975 (2,0 GiB) |
-| NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16 (base) | 4,116B | No disponible | OpenMDW-1.1 | BF16 en HF | Referencia; PPL 3,7738 con K=4 |
-| LoopSafeV2-NVFP4Mirror-3p5GB (ronda 2, descartado) | 4,116B | No disponible | OpenMDW-1.1 | No disponible en este repo | KLD(K=4)=0,012077, 7,0x peor que LoopSafe-Q5_K_M-RecQ8 |
+| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| Dory 2.0 4B LoopSafe GGUF (este) | 4,12 B | No disponible | KLD4 0,000628-0,054975; LAR 0,7635-0,8417; 288,7-343,7 tok/s (RTX PRO 6000 Blackwell) | OpenMDW-1.1 | GGUF en el Hub |
+| `nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16` | 4,12 B | No disponible | PPL 4,1434 (K=1) / 3,7738 (K=4, per_loop) | OpenMDW-1.1 | BF16 en el Hub |
+| `Q6_K` uniforme (misma base) | 4,12 B | No disponible | KLD4 0,002074 | OpenMDW-1.1 | Cuantizacion GGUF generica |
+| `Q4_K_M` / `Q3_K_M` uniformes (misma base) | 4,12 B | No disponible | KLD4 superiores en 15,0% y 11,8% frente a LoopSafeV3-2p4GB y -2p0GB respectivamente | OpenMDW-1.1 | Cuantizacion GGUF generica |
 
-No se dispone de datos de modelos externos comparables de la misma categoría en la información proporcionada.
+No se dispone de datos de modelos comparables de otros desarrolladores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a inglés y portugués; el resto de idiomas no están cubiertos.
-- La cuantización a 3 bits o menos degrada significativamente la fidelidad: `KLD(K=4)=0,054975` y `Top-1=92,59%` en la variante de 2,0 GiB, frente a `0,000628` y `99,10%` en Q8_0.
-- En cuantizaciones uniformes de 3 bits (`Q3_K_M`, `IQ3_M`), la contracción de error recurrente casi desaparece (`LAR` de 0,941 y 0,974), por lo que no se recomienda su uso en tareas sensibles al error.
-- La variante Q8_0 conserva un bucle de un carácter en las etiquetas think en el caso `ptbr_02` del audit `v4`; las variantes LoopSafe y LoopSafe-v3 lo corrigen con 0 loops reales.
-- El modelo no está validado en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las métricas publicadas son de fidelidad de cuantización y comportamiento específicas del autor.
-- La licencia OpenMDW-1.1 debe revisarse antes de uso comercial: las condiciones no se detallan en la información proporcionada.
-- El repositorio tiene 0 descargas y 0 likes; no existe evidencia de validación por terceros.
-- Las evaluaciones de comportamiento se hicieron con 60 prompts y no sustituyen una evaluación de alucinación o sesgos a gran escala.
+- Sesgos conocidos: no documentados; solo se evalua en ingles y portugues, por lo que el comportamiento en otros idiomas no esta verificado.
+- Riesgo de alucinacion: no se publican evaluaciones de verdad factual; el perfil Q8_0 presenta 1 loop de caracteres dentro de la etiqueta think en `ptbr_02` y 49/60 en `v4_strict`, por lo que ni siquiera la cuantizacion maxima es inmune a bucles.
+- Degradacion en cuantizaciones agresivas: en las uniformes de 3 bits (`Q3_K_M`, `IQ3_M`) la contraccion de error casi desaparece (LAR 0,941 y 0,974); el perfil LoopSafeV3-2p0GB tiene KLD4 de 0,054975 y Top-1 de 92,59%, muy por debajo de los perfiles de 2,8-3,6 GiB.
+- No replicar en GGUF la asignacion NVFP4 de NVIDIA: degrada 23/23 tensores `gdp_attn_v` y empeora 7,0x en KLD4.
+- Contexto: no se declara la longitud maxima soportada; las evaluaciones usan `n_ctx=512` y la capacidad para contextos largos no esta verificada.
+- Licencia OpenMDW-1.1: requiere revisar los terminos en https://openmdw.ai/license/1-1/ antes de uso comercial; figuran tanto `license: other` como `openmdw-1.1` en los metadatos, por lo que conviene confirmar la condicion exacta de uso comercial.
+- Caveat de produccion: el propio autor indica un `SIGSEGV 139` en `llama-imatrix` sobre nodos `ggml_arange` de `dory2.cpp`; sin aplicar `patches/imatrix_nullsrc_fix.patch` el flujo de calibracion puede fallar.
+- El modelo es un 4B base con capacidad limitada de razonamiento complejo en comparacion con modelos mayores; no se documenta soporte de tool calling ni agentes.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/JoaoZaokk/NVIDIA-Nemotron-Labs-Dory2.0-4B-LoopSafe-GGUF
+- Repositorio HF (cuantizaciones GGUF): https://huggingface.co/JoaoZaokk/NVIDIA-Nemotron-Labs-Dory2.0-4B-LoopSafe-GGUF
 - Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Referencia arXiv: https://arxiv.org/abs/2610.12582
+- Referencia arXiv indicada en los tags: arxiv:2610.12582
+- Archivos internos del repo (informacion proporcionada): `imatrix/dory2_imatrix_k4.gguf`, `imatrix/dory2_imatrix_k4_r3.gguf`, `patches/imatrix_nullsrc_fix.patch`, `recipes/`, `calib/`, `eval/`, `SHA256SUMS.txt`

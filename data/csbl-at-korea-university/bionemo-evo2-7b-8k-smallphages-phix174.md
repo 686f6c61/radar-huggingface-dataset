@@ -2,84 +2,103 @@
 
 ## Resumen
 
-El modelo `bionemo-evo2-7b-8k-smallphages-phix174` es un ajuste fino (fine-tuning) del modelo genómico Evo 2 de 7 mil millones de parámetros, publicado por el grupo CSBL (Computational Synthetic Biology Lab) de la Korea University. El nombre indica que parte de la variante Evo 2 con ventana de contexto de 8 000 tokens y que ha sido especializado sobre un conjunto de genomas de fagos pequeños, con el bacteriófago PhiX174 como referencia. Evo 2 es un modelo de lenguaje genómico desarrollado originalmente por el Arc Institute y NVIDIA, diseñado para modelar secuencias de ADN a escala nucleotídica.
+bionemo-evo2-7b-8k-smallphages-phix174 es un modelo de lenguaje especializado en genomica entrenado por CSBL (Korea University) a partir de `arcinstitute/savanna_evo2_7b_base`, un transformer de 7.000 millones de parametros con ventana de contexto de 8.000 nucleotidos. El modelo ha sido ajustado por supervisión sobre 26.296 genomas de bacteriofagos filtrados por longitud (≤ 10 kb) con el framework BioNeMo 2.7.1 de NVIDIA, siguiendo el esquema de King et al. (*Science*, 2026).
 
-La relevancia de este modelo es acotada pero específica: se trata de un artefacto de investigación orientado a la modelización de genomas virales pequeños, un dominio donde los modelos genómicos generalistas suelen estar infrainrepresentados. La ficha de Hugging Face no aporta documentación técnica, métricas ni detalles del procedimiento de entrenamiento, por lo que la mayor parte de las especificaciones deben considerarse no disponibles.
+Su funcion principal es la generacion de secuencias genomicas de bacteriofagos pequenos condicionadas por una etiqueta de identidad nucleotidica respecto al fago ΦX174 (NC_001422.1). Cada secuencia se prefija con una etiqueta de control (`+~`, `+^`, `+#`, `+$`, `+!`) que permite dirigir la generacion hacia genomas mas o menos similares a ΦX174. Se publican dos esquemas de etiquetado: `tag-Arc` (bins fijos de King et al.) y `tag-Rank` (quintiles de identidad calculados dentro de los datos de entrenamiento).
 
-El modelo se publica bajo licencia Apache 2.0, lo que permite uso comercial y modificación, aunque la ausencia de documentación y de resultados de evaluación limita seriamente su uso en producción sin una validación previa por parte del usuario.
+La relevancia actual radica en que se trata de un caso de uso muy especifico de modelos genomicos de lenguaje como herramienta de diseno computacional de fagos (fagoterapia), con 8 checkpoints NeMo2 (pesos sin estado de optimizador, ~12 GiB cada uno) y metricas de validacion/test publicadas (NLL de 0.79 a 2.70 segun epoca).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de Evo 2, transformer genómico; sin confirmar en la model card) |
-| Parametros totales | 7B (según el identificador del modelo) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | 8 192 tokens (según el identificador "8k") |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de secuencias genómicas, no de lenguaje natural) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer tipo Evo2 (base `savanna_evo2_7b_base`), entrenado con Transformer Engine en precision FP8 híbrida |
+| Parametros totales | 7.000 millones (7B) |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | 8.000 nt nominal (10.240 nt usados durante el entrenamiento por muestra) |
+| Tipos de cuantizacion | no disponible (checkpoints FP8 con estado de escalado FP8; precision FP8 Transformer Engine) |
+| Idiomas soportados | no disponible (modelo de secuencias genomicas, no de lenguaje natural) |
+| Licencia | NVIDIA Open Model License (campo `other`), con componentes Apache 2.0 |
+| Formato de pesos | NeMo2 (carpetas `context/` y `weights/`, ~12 GiB por checkpoint, sin estado de optimizador) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura en la model card. Por el identificador y el linaje declarado, se trata de un derivado de Evo 2, un modelo autorregresivo de secuencias genómicas que opera sobre tokens de ADN (habitualmente con tokenización por nucleótidos o por pares de bases) y que emplea atención de contexto largo para capturar dependencias a escala de genoma. La variante de 7B con contexto de 8k corresponde a la familia de modelos Evo 2 descrita públicamente por el Arc Institute.
+El modelo parte de `evo2/7b-8k:1.0` (conversion NeMo2 de `arcinstitute/savanna_evo2_7b_base`), un transformer de 7.000 millones de parametros con ventana de 8.000 nucleotidos. Sobre esa base se realiza un ajuste supervisado en BioNeMo Framework 2.7.1 empleando precision FP8 con Transformer Engine (formato híbrido) y conservando el estado de escalado FP8 en el checkpoint.
 
-El ajuste fino se ha realizado, según el nombre, sobre fagos pequeños con PhiX174 como referencia, un genoma circular de ADN de cadena sencilla de 5 386 nucleótidos. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si se emplearon técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales.
+El conjunto de datos comprende 26.296 genomas de bacteriofagos con longitud ≤ 10 kb procedentes de NCBI Virus, OpenGenome2 IMG/VR, MGV, GPD y PhageScope, con deduplicacion consciente de rotaciones para genomas circulares. La particion resultante es de 24.718 genomas de entrenamiento, 263 de validacion y 1.315 de test. Los genomas ΦX174 (NC_001422.1), M13 (NC_003287.2) y MS2 (NC_001417.2) se fijaron dentro del conjunto de entrenamiento. Cada muestra se formatea como `<etiqueta><genoma>` seguido de un token de fin de documento que el modelo aprende a predecir; la perdida incluye la prediccion de EOD.
+
+Hiperparametros: batch global de 32 (8 GPUs × micro-batch 1 × 4 pasos de acumulacion de gradiente), learning rate 1e-5 con decaimiento coseno y 1.039 pasos de warmup (5% del total, LR minimo 1e-6), 20.780 pasos (~27 epocas), gradient clipping 1.0, weight decay 0.1 y dropout 0.0 tanto en hidden como en atencion. Se publican 8 checkpoints: 2 esquemas × {minval, epoca 8, epoca 16, ultima epoca 27}.
 
 ## Capacidades
 
-- Modelado de secuencias genómicas: generación y puntuación de probabilidad de secuencias de ADN, presumiblemente especializado en genomas de fagos pequeños.
-- Generación de secuencias plausibles dentro del dominio de los bacteriófagos pequeños, útil para tareas de diseño in silico.
-- Cálculo de verosimilitud de secuencias (scoring), aplicable a la evaluación de variantes o secuencias candidatas.
-- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso ni comportamiento agéntico.
-- No se documentan capacidades multilingües en lenguaje natural; el modelo opera sobre alfabeto nucleotídico.
-- No se documentan modos especiales como thinking mode, visión o audio.
+- Generacion de secuencias de ADN de bacteriofagos pequenos (≤ 10 kb) en un solo paso autoregresivo.
+- Generacion condicionada por etiqueta de identidad nucleotidica respecto a ΦX174 (`+~` ≥95%, `+^` 80–95% en `tag-Arc`; quintiles en `tag-Rank`).
+- Prediccion de token de fin de documento, permitiendo que la generacion termine de forma autonoma.
+- Modelado de secuencias largas con contexto de 8.000 a 10.240 nucleotidos por muestra.
+- Generacion condicionada con prefijo (prompt): p. ej. etiqueta `+~` seguida de los primeros N nt del genoma de ΦX174.
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades multilingues: no aplica (modelo de secuencias genomicas).
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Generación de genomas sintéticos de fagos: el modelo puede muestrear secuencias de ADN con estadísticas compatibles con las de fagos pequeños, sirviendo como punto de partida para propuestas de diseño en biología sintética.
-- Puntuación de variantes genómicas: al ser un modelo autorregresivo, permite calcular la log-verosimilitud de secuencias mutadas y compararlas con la referencia PhiX174 para priorizar variantes de interés.
-- Análisis de regiones reguladoras en genomas virales: con 8k tokens de contexto, puede modelar dependencias que abarcan genomas completos de fagos pequeños, algo relevante para estudiar elementos reguladores distribuidos.
-- Investigación en modelos de lenguaje genómico: sirve como caso de estudio de ajuste fino de Evo 2 sobre dominios estrechos, útil para grupos que replican o comparan estrategias de especialización.
-- Filtrado de secuencias en pipelines de síntesis: integrado como modelo de scoring en un pipeline bioinformático, puede descartar secuencias generadas que se desvíen de la distribución del dominio de fagos.
-- Docencia y experimentación académica: al ser Apache 2.0 y de tamaño 7B, es viable para laboratorios con recursos moderados que quieran experimentar con modelos genómicos sin depender de pesos cerrados.
+- Diseno computacional de fagos para fagoterapia: generar genomas de bacteriofagos pequenos condicionados con la etiqueta `+~` para producir secuencias con alta identidad a ΦX174, potencialmente utiles en investigacion sobre terapia fagica contra patogenos de interes.
+- Exploracion de diversidad genomica de fagos: usar etiquetas `+!` o `+$` para muestrear genomas de identidad baja a ΦX174 y estudiar el espacio de secuencias alrededor de un genero de referencia.
+- Generacion guiada por prefijo: introducir los primeros N nt de un genoma conocido (p. ej. ΦX174) precedidos por la etiqueta adecuada para completar la secuencia de forma coherente.
+- Benchmarking de modelos genomicos: los pares de checkpoints `tag-Arc`/`tag-Rank` con NLL publicados (train/val/test, global y *Microviricetes*) permiten evaluar el efecto del esquema de etiquetado en tareas de generacion condicionada.
+- Analisis de modelos de lenguaje genomicos: usar el modelo como referencia para estudiar como la etiqueta de control influye en la distribucion de secuencias generadas.
+- Investigacion sobre fagos *Microviridae*: el conjunto de validacion y test incluye subconjuntos de *Microviricetes* (176/263 y 889/1.315), lo que permite medir especificamente el rendimiento en ese grupo taxonomico.
+- Prototipado de pipelines de BioNeMo: al estar en formato NeMo2, el modelo se integra directamente en flujos de inferencia y ajuste de BioNeMo Framework 2.7.1 en infraestructura NVIDIA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica perdidas de validacion y test (NLL) para cada checkpoint y esquema de etiquetado:
+
+| Checkpoint | Esquema | Paso | Val NLL (total) | Test NLL (total) | Val *Microviricetes* | Test *Microviricetes* |
+|---|---|---|---|---|---|---|
+| epoch-04/05 minval | tag-Rank / tag-Arc | 3.091 / 3.864 | 0.794 / 0.795 | 0.804 / 0.803 | 0.718 / 0.720 | 0.747 / 0.743 |
+| epoch-08 | ambos | 6.183 | 0.847 / 0.845 | 0.849 / 0.849 | 0.766 / 0.763 | 0.789 / 0.787 |
+| epoch-16 | ambos | 12.367 | 1.688 / 1.673 | 1.695 / 1.679 | 1.508 / 1.500 | 1.569 / 1.561 |
+| epoch-27-last | ambos | 20.779 | 2.696 / 2.700 | 2.695 / 2.699 | 2.382 / 2.380 | 2.455 / 2.460 |
+
+Tamanos: `val` n=176 (*Microviricetes*) / 263 (total); `test` n=889 (*Microviricetes*) / 1.315 (total). No se publican resultados de benchmarks tipo MMLU, HumanEval o GSM8K, que no aplican a este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en fp16, aproximadamente 14-16 GB para los pesos de 7B más overhead de activaciones; en cuantización de 8 bits, en torno a 8 GB; en 4 bits, alrededor de 4-5 GB (estimaciones genéricas para 7B, no verificadas para este modelo).
-- GPU recomendadas: A100 40/80 GB o H100 para inferencia en fp16 con lotes grandes y contexto completo; L40S o RTX 6000 Ada como alternativas profesionales.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en fp16 con contexto de 8k y lotes pequeños; en RTX 3090/4080 (16 GB) requiere cuantización de 8 bits; en GPUs de 8 GB solo con cuantización de 4 bits.
-- Opciones de despliegue: al ser un modelo de secuencias genómicas, no es directamente compatible con servidores de inferencia para LLM sin adaptar la tokenización; sería necesario verificar la compatibilidad con vLLM, TGI o llama.cpp, que no está documentada.
+- VRAM estimada: no disponible de forma explicita en la informacion proporcionada. Como referencia, un checkpoint NeMo2 sin optimizador ocupa ~12 GiB; en precision FP8 la inferencia requiere del orden de 12–16 GiB de VRAM para pesos mas activaciones de contexto (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: no especificadas. El entrenamiento se realizo con 8 GPUs NVIDIA y Transformer Engine FP8; para inferencia se asume soporte de FP8 (generacion Ampere/Hopper/Blackwell).
+- Cabe en GPU consumer: no confirmado; dependiendo de la cuantizacion y del soporte FP8, podria caber en GPUs de 24 GB como la RTX 4090, pero no hay datos del autor.
+- Opciones de despliegue: BioNeMo Framework 2.7.1 (container NGC) en formato NeMo2. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| bionemo-evo2-7b-8k-smallphages-phix174 | 7B | 8k | Fagos pequeños (fine-tuning) | Apache 2.0 | Hugging Face |
-| Evo 2 (variante base 7B) | 7B | hasta 1M en variantes mayores | Genómica general | no disponible en la informacion | no disponible en la informacion |
-| Nucleotide Transformer | 500M-2.5B | 1k-12k | Genómica general | no disponible en la informacion | no disponible en la informacion |
-| DNABERT-2 | ~117M | 512 | Genómica general | no disponible en la informacion | no disponible en la informacion |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| bionemo-evo2-7b-8k-smallphages-phix174 (este) | 7B | 8k nt (10.240 nt en entrenamiento) | NVIDIA Open Model License + Apache 2.0 | HF (963 descargas) |
+| arcinstitute/savanna_evo2_7b_base | 7B | 8k nt | (no disponible en la informacion) | HF (base) |
+| evo2/7b-8k:1.0 (NVIDIA BioNeMo NGC) | 7B | 8k nt | NVIDIA Open Model License | NGC |
+| Modelos genomicos comparables (p. ej. Evo2 40B) | no disponible | no disponible | no disponible | no disponible |
 
-La comparación es orientativa: no se dispone de métricas de rendimiento del modelo evaluado ni de las alternativas en la información proporcionada, por lo que la tabla solo refleja tamaño, contexto y licencia.
+No se han aportado datos de rendimiento comparativo entre alternativas en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card no describe el dataset de entrenamiento, el procedimiento de ajuste ni los hiperparámetros, lo que impide reproducir o auditar el modelo.
-- Dominio extremadamente estrecho: especializado en fagos pequeños, es probable que su rendimiento fuera de ese dominio sea pobre o impredecible.
-- Riesgo de alucinación biológica: como modelo generativo, puede producir secuencias de ADN sintácticamente plausibles pero biológicamente inviables; cualquier secuencia generada requiere validación experimental.
-- Sin métricas de evaluación: no hay benchmarks publicados, por lo que no puede compararse objetivamente con alternativas.
-- Idiomas: no aplica a lenguaje natural; no debe usarse para tareas de texto convencionales.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad sobre la calidad y seguridad de los resultados; no hay garantías del autor.
-- Caveat de producción: sin documentación de tokenización ni de formato de pesos, la integración en pipelines existentes requiere ingeniería inversa y validación adicional.
-- Riesgo de sesgo de datos: si el ajuste se hizo exclusivamente sobre PhiX174 y fagos relacionados, el modelo puede sobreajustar a esas secuencias y fallar en fagos con composición distinta.
+- Entrenado exclusivamente con genomas de bacteriofagos; no utilizar con secuencias viricas eucariotas ni con ADN no fagico.
+- Las secuencias generadas son disenos computacionales no validados experimentalmente.
+- El modelo solo cubre genomas pequenos (≤ 10 kb) y secuencias de ADN; no es un modelo de proposito general.
+- Riesgo de alucinacion biologica: puede generar secuencias plausibles pero inviables; cualquier resultado debe validarse in silico y en laboratorio.
+- El esquema de etiquetas define el comportamiento: usar una etiqueta incorrecta sesga la generacion hacia el nivel de identidad equivocado; verificar la definicion de `+~`, `+^`, `+#`, `+$`, `+!` en cada esquema (`tag-Arc` vs `tag-Rank`).
+- Licencia NVIDIA Open Model License (campo `other`): revisar los terminos antes de uso comercial; el autor indica tambien componentes Apache 2.0.
+- Formato NeMo2 no estandar: requiere BioNeMo Framework 2.7.1 o conversion para otros runtimes.
+- No hay datos publicados de latencia, throughput ni cuantizaciones alternativas.
+- Sesgos conocidos no documentados; el conjunto de datos procede de bases publicas (NCBI Virus, IMG/VR, MGV, GPD, PhageScope) y hereda sus sesgos de muestreo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CSBL-at-Korea-University/bionemo-evo2-7b-8k-smallphages-phix174
-- No se han encontrado en la búsqueda web papers, blogs, repositorios o demos adicionales asociados a este modelo concreto.
+- [Modelo en Hugging Face](https://huggingface.co/CSBL-at-Korea-University/bionemo-evo2-7b-8k-smallphages-phix174)
+- [Modelo base: arcinstitute/savanna_evo2_7b_base](https://huggingface.co/arcinstitute/savanna_evo2_7b_base)
+- [BioNeMo Framework container (NGC)](https://catalog.ngc.nvidia.com/orgs/nvidia/clara/containers/bionemo-framework/-)
+- [NVIDIA Open Model License](https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/)
+- Referencia: King et al., *Science*, 2026 (supervised fine-tuning)
+- Referencia genomica: ΦX174 NC_001422.1, M13 NC_003287.2, MS2 NC_001417.2 (NCBI)

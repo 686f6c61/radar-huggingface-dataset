@@ -1,96 +1,85 @@
 # 1bit-MONSTER/OpenELM-1.1B-Instruct-GGUF
 
 ## Resumen
+OpenELM-1.1B-Instruct-GGUF es un reempaquetado en formato GGUF (cuantización Q4_K_M) del modelo OpenELM-1_1B-Instruct de Apple, publicado por el usuario 1bit-MONSTER en Hugging Face. El modelo base es un transformer de aproximadamente 1.080 millones de parámetros orientado a instrucciones, pensado para ejecutarse en hardware modesto.
 
-OpenELM-1.1B-Instruct es un modelo de lenguaje de 1.079.891.456 parámetros desarrollado por Apple, publicado originalmente bajo la Apple Machine Learning Research License (apple-amlr). Forma parte de la familia OpenELM, una serie de modelos eficientes diseñados para investigación en procesamiento de lenguaje natural, y esta ficha concreta documenta una redistribución comunitaria en formato GGUF (cuantización Q4_K_M) alojada por el usuario 1bit-MONSTER, que no ha cuantizado ni convertido los pesos, sino que re-aloja los bytes de RichardErkhov en una revisión concreta.
+El repositorio concreto no cuantiza ni convierte los pesos: re-aloja sin cambios los bytes generados por RichardErkhov en el repositorio `RichardErkhov/apple_-_OpenELM-1_1B-Instruct-gguf`, y añade mediciones de rendimiento para el motor 1bit en Strix Halo. Su relevancia ahora es que permite ejecutar un modelo de Apple de ~1B parámetros en CPU y GPUs de gama baja mediante llama.cpp o el motor 1bit, aunque el propio autor advierte que esta cuantización Q4_K_M no alcanza su umbral de calidad (91,7 % de coincidencia top-1 frente al BF16).
 
-El interés de esta publicación es doble: por un lado, ofrece una vía práctica de ejecutar el modelo Instruct de Apple en entornos con llama.cpp o el motor 1bit; por otro, el propio autor advierte que la cuantización Q4_K_M no alcanza su umbral de calidad (91,7 % de coincidencia top-1 y KLD media de 0,0228 frente al BF16, medido sobre 16 x 512 fragmentos de wikitext-2 en CPU), y recomienda usar Q8_0 o superior si se busca fidelidad.
-
-La relevancia actual es limitada: se trata de un modelo de 1.1B parámetros con licencia estrictamente de investigación, sin uso comercial permitido, y con una cuantización que el propio publicador desaconseja para calidad. Es útil como referencia para experimentación académica y para probar pipelines de cuantización GGUF, no como base para productos.
+La licencia del modelo base es la Apple Machine Learning Research License (AMLR), que restringe el uso a investigación científica no comercial y desarrollo académico. Para uso en producción con calidad de referencia se recomienda una cuantización Q8_0 o superior del mismo modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la informacion proporcionada (modelo base transformer de la familia OpenELM de Apple) |
-| Parametros totales | 1.079.891.456 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (OpenELM) |
+| Parametros totales | 1.079.891.456 (~1,08B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico archivo incluido); el autor recomienda Q8_0 o superior para calidad |
+| Tipos de cuantizacion | Q4_K_M (único archivo incluido en este repo); el autor recomienda Q8_0 o superior |
 | Idiomas soportados | no disponible |
-| Licencia | apple-amlr (Apple Machine Learning Research License), uso solo de investigacion |
-| Formato de pesos | GGUF |
+| Licencia | apple-amlr (Apple Machine Learning Research License), solo investigación no comercial |
+| Formato de pesos | GGUF (`OpenELM-1_1B-Instruct.Q4_K_M.gguf`) |
 
 ## Arquitectura y entrenamiento
+OpenELM es una familia de modelos de lenguaje decoder-only desarrollada por Apple, basada en una arquitectura transformer convencional en la que la eficiencia se consigue distribuyendo los parámetros de forma no uniforme entre las capas y usando operaciones de atención y feed-forward optimizadas. El modelo base de esta ficha es la variante Instruct de 1,1B parámetros, afinada para seguir instrucciones.
 
-No se dispone de detalles de arquitectura ni de entrenamiento en la informacion proporcionada para esta publicacion. El modelo base es apple/OpenELM-1_1B-Instruct, de la familia OpenELM de Apple, pero esta ficha no incluye datos sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas del modelo base en la información disponible.
-
-El único dato técnico relevante de esta publicación es el proceso de cuantización: se trata de un archivo Q4_K_M generado por RichardErkhov y re-alojado sin modificaciones por 1bit-MONSTER. El autor reporta que la cuantización mide 91,7 % de coincidencia top-1 y una KLD media de 0,0228 frente al BF16 del modelo original, sobre 16 contextos de 512 tokens de wikitext-2, en CPU, con fecha 2026-11-29. Su umbral de calidad para una cuantización anunciada es del 95 %, por lo que este archivo queda por debajo de su propio estándar.
+En cuanto al entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO), la información proporcionada no incluye esos detalles. El repositorio de 1bit-MONSTER no aporta datos de entrenamiento propios: se limita a re-alojar la cuantización de RichardErkhov y documentar mediciones de rendimiento del motor 1bit (pp512: 7356 tok/s; tg128: 234 tok/s en Strix Halo con backend Vulkan, mediciones de septiembre de 2026 cuyo backend ha sido eliminado). Según la model card, en la versión del motor 1bit OS v2026.49-rc1 el modelo no se ejecuta en la ruta HRX GPU debido a un nodo RMS_NORM por cabeza no soportado (issue #3554 del repositorio del motor).
 
 ## Capacidades
-
-- Generacion de texto en modo instruct (el modelo base es una variante Instruct).
-- No se documentan en la informacion disponible capacidades de codigo, matematicas, vision, audio ni tool calling.
-- No se documenta soporte de function calling ni de agentes multi-paso.
-- No se documenta modo thinking ni etiquetas think.
-- Capacidades multilingues: no disponibles.
-- El autor indica que en el motor 1bit OS v2026.49-rc1 el modelo no se ejecuta en la GPU HRX por un nodo RMS_NORM por cabeza no soportado.
+- Generación de texto en modo instruct (modelo afinado para instrucciones).
+- Razonamiento básico y respuesta a preguntas, limitado por el tamaño del modelo (~1B parámetros) y por el contexto no especificado.
+- Ejecución local en CPU y en GPUs de baja potencia mediante GGUF (llama.cpp, Ollama u otros runners compatibles).
+- Compatible con endpoints de Hugging Face (etiqueta `endpoints_compatible`).
+- Capacidades de tool calling, agentes, visión, audio o modo thinking: no disponibles en la información proporcionada.
+- Capacidades multilingües: no disponibles; la model card no declara idiomas.
 
 ## Casos de uso
-
-- Investigacion academica sobre modelos pequenos: el modelo puede usarse en experimentos de generacion de texto controlados dentro de entornos academicos, ya que la licencia apple-amlr restringe el uso a investigación científica no comercial.
-- Evaluacion de pipelines de cuantizacion GGUF: sirve para comparar la fidelidad de Q4_K_M frente a BF16 usando la metodología reportada (coincidencia top-1 y KLD sobre wikitext-2), como caso de estudio de pérdida de calidad en modelos de ~1B.
-- Pruebas de integracion con llama.cpp: al ser un GGUF estándar, permite validar flujos de carga, inferencia y benchmark en CPU o GPU con llama.cpp antes de escalar a modelos mayores.
-- Desarrollo y depuracion del motor 1bit: el issue documentado sobre el nodo RMS_NORM por cabeza en la GPU HRX convierte este archivo en un caso de prueba para corregir compatibilidad de kernels.
-- Docencia sobre licencias de modelos abiertos: el contraste entre "open" en el nombre y una licencia restrictiva de solo investigación es un ejemplo práctico para discutir implicaciones legales en clase.
-- Comparativas de eficiencia en hardware de consumo: con 1.1B parámetros y un archivo de ~0.7 GB, permite medir throughput en equipos modestos (el autor reporta 7356 tok/s en pp512 y 234 tok/s en tg128 con backend Vulkan en Strix Halo, mediciones de 2026-09 ya obsoletas).
+- Evaluación de cuantizaciones y motores de inferencia: sirve como banco de pruebas para comparar la pérdida de calidad (KLD 0,0228, 91,7 % top-1) de Q4_K_M frente al BF16 del modelo original antes de adoptar una cuantización en un pipeline.
+- Investigación académica sobre modelos compactos: por su licencia AMLR y su tamaño, encaja en estudios sobre eficiencia, destilación o análisis de arquitecturas tipo OpenELM en entornos sin fines comerciales.
+- Prototipado de asistentes locales en portátiles: puede ejecutarse en CPU o GPU integrada para generar borradores de texto, resúmenes cortos o clasificación simple sin conexión a la nube.
+- Pruebas de integración con el motor 1bit: el repositorio ofrece comandos de ejecución (`1bit serve -m ... --device hrx`) y métricas de rendimiento, útil para validar infraestructura antes de desplegar modelos mayores.
+- Generación de código o texto en entornos de desarrollo sin acceso a internet: con un modelo de ~1B y cuantización Q4_K_M cabe en memoria y permite autocompletado o sugerencias básicas, aunque con calidad limitada.
+- Experimentación con GPUs AMD Strix Halo: la documentación enlazada guía la ejecución local en Ryzen AI MAX+ 395, útil para probar despliegue en hardware de escritorio con memoria unificada.
+- Benchmarking de throughput y latencia: los números pp512 y tg128 permiten comparar el rendimiento de distintas configuraciones de hardware y cuantizaciones en un caso reproducible.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los únicos datos numéricos son de fidelidad de cuantización y de rendimiento de inferencia:
-
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Coincidencia top-1 vs BF16 | 91,7 % | 16 x 512 wikitext-2, CPU, 2026-11-29 |
-| KLD media vs BF16 | 0,0228 | 16 x 512 wikitext-2, CPU, 2026-11-29 |
-| pp512 (prefill) | 7356 tok/s | Strix Halo, backend Vulkan, 2026-09 (backend retirado) |
-| tg128 (generacion) | 234 tok/s | Strix Halo, backend Vulkan, 2026-09 (backend retirado) |
+No se han publicado resultados de benchmarks en la información disponible. El único dato de calidad es interno del repositorio: la cuantización Q4_K_M obtiene un 91,7 % de coincidencia top-1 y un KLD medio de 0,0228 frente al BF16 de `apple/OpenELM-1_1B-Instruct` en 16 fragmentos de 512 tokens de wikitext-2 (CPU, 2026-11-29), por debajo del umbral del 95 % fijado por el autor.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el archivo Q4_K_M ocupa aproximadamente 0,7 GB, por lo que la inferencia cabe en cualquier GPU de consumo con al menos 1-2 GB de memoria libre, o incluso en CPU.
-- GPU recomendadas: no se especifican requisitos mínimos; el autor reporta mediciones en Strix Halo (GPU integrada) con Vulkan, backend ya retirado.
-- Cabe en GPU de consumo: sí, con margen amplio, dado el tamano del archivo.
-- Opciones de despliegue: llama.cpp (ruta GGUF estándar) y el motor 1bit (`1bit serve -m OpenELM-1_1B-Instruct.Q4_K_M.gguf --device hrx`).
-- Advertencia de compatibilidad: en 1bit OS v2026.49-rc1 el modelo no se ejecuta en la GPU HRX por un nodo RMS_NORM por cabeza no soportado (issue engine#3554).
-- Latencia y throughput: los únicos datos disponibles son los de la tabla anterior (Vulkan, Strix Halo, 2026-09), no re-medidos para la ruta HRX actual.
+- VRAM estimada para inferencia en Q4_K_M: el repositorio ocupa 0,7 GB, por lo que la cuantización cabe en menos de 1 GB de memoria; una Q8_0 o mayor requeriría aproximadamente entre 1 y 2,5 GB.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 2 GB de VRAM (por ejemplo, GTX 1050, RTX 3050 o superiores) y también en GPUs integradas con memoria unificada.
+- GPU recomendadas: no hay recomendaciones específicas en la información; se menciona AMD Strix Halo (Ryzen AI MAX+ 395, Radeon 8060S) con el motor 1bit.
+- Opciones de despliegue: formato GGUF compatible con llama.cpp, Ollama y el motor 1bit (`1bit serve -m OpenELM-1_1B-Instruct.Q4_K_M.gguf --device hrx`). Compatible con endpoints de Hugging Face según los tags.
+- Latencia y throughput: en Strix Halo con backend Vulkan (medición de 2026-09, backend ya retirado): pp512 7356 tok/s y tg128 234 tok/s. En la ruta HRX GPU el modelo falla en la versión 1bit OS v2026.49-rc1; se están remidiendo valores.
+- Advertencia: en la versión actual del motor 1bit el modelo no se ejecuta en HRX GPU por un nodo RMS_NORM no soportado.
 
 ## Comparativa con modelos similares
+No se han publicado datos comparativos en la información disponible. Por tamaño (~1,1B parámetros), los modelos de la misma categoría serían otros transformers decoder-only compactos (por ejemplo, OpenELM-450M, OpenELM-3B o modelos de ~1B de otros autores), pero la búsqueda no proporciona parámetros, contexto, rendimiento ni disponibilidad de esos alternativas, por lo que la comparativa no puede elaborarse con datos verificables.
 
-No se dispone de datos de benchmarks del modelo base ni de alternativas en la informacion proporcionada, por lo que no es posible establecer una comparativa de rendimiento rigurosa. A modo de contexto estructural:
-
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| OpenELM-1.1B-Instruct (esta ficha, GGUF Q4_K_M) | 1,08B | no disponible | apple-amlr (solo investigacion) | GGUF |
-| Alternativas de ~1B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OpenELM-1.1B-Instruct (GGUF Q4_K_M, 1bit-MONSTER) | 1,08B | no disponible | 91,7 % top-1 vs BF16 (wikitext-2) | AMLR, solo investigación | HF, GGUF |
+| Alternativas de ~1B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- Licencia restrictiva: apple-amlr limita el uso a investigación científica no comercial y desarrollo académico; no se permite uso comercial, desarrollo de productos ni integración en productos o servicios comerciales.
-- Calidad de cuantizacion por debajo del umbral del propio publicador: 91,7 % de coincidencia top-1 frente al 95 % exigido; se recomienda Q8_0 o superior para calidad.
-- Sin datos de benchmarks de calidad publicados en esta ficha: no se puede evaluar el rendimiento real en tareas como razonamiento, codigo o matematicas.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplicable el riesgo habitual de modelos de 1B parámetros.
-- Idiomas soportados no documentados.
-- Longitud de contexto no documentada.
-- Incompatibilidad conocida con la GPU HRX del motor 1bit en la version indicada.
-- Las mediciones de rendimiento corresponden a un backend (Vulkan) ya retirado y no reflejan el estado actual del motor.
-- El repositorio no ha sido cuantizado ni verificado por el publicador más allá de la re-subida de bytes de un tercero.
+- La cuantización Q4_K_M está por debajo del umbral de calidad fijado por el autor (91,7 % de coincidencia top-1 frente al 95 % exigido); para calidad de referencia se recomienda Q8_0 o superior.
+- Licencia AMLR: uso restringido a investigación científica no comercial y desarrollo académico; prohibido el uso comercial, desarrollo de productos o integración en productos o servicios comerciales.
+- El modelo base tiene ~1,08B parámetros, por lo que su razonamiento, coherencia en contexto largo y seguimiento de instrucciones complejas son limitados frente a modelos de mayor tamaño.
+- No se especifican idiomas soportados ni longitud de contexto; no se puede asumir buen rendimiento en español ni en conversaciones multi-turno extensas.
+- Riesgo de alucinación inherente a modelos de este tamaño; conviene validar las salidas en aplicaciones sensibles.
+- En la versión 1bit OS v2026.49-rc1 el modelo no se ejecuta en la ruta HRX GPU (issue #3554); las métricas de rendimiento publicadas provienen de un backend Vulkan ya eliminado.
+- Este repositorio no cuantiza ni convierte: re-aloja bytes de terceros (RichardErkhov) sin cambios, por lo que la trazabilidad del proceso original depende de dicho repositorio.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
-
-- Hugging Face (esta publicacion): https://huggingface.co/1bit-MONSTER/OpenELM-1.1B-Instruct-GGUF
+- Repositorio HF: https://huggingface.co/1bit-MONSTER/OpenELM-1.1B-Instruct-GGUF
 - Modelo base: https://huggingface.co/apple/OpenELM-1_1B-Instruct
-- Cuantizacion original: https://huggingface.co/RichardErkhov/apple_-_OpenELM-1_1B-Instruct-gguf
-- Repositorio del motor 1bit: https://github.com/1bit-MONSTER/engine
-- Issue de compatibilidad HRX: https://github.com/1bit-MONSTER/engine/issues/3554
-- Pagina de familias del publicador: https://huggingface.co/1bit-MONSTER#families
+- Cuantización original: https://huggingface.co/RichardErkhov/apple_-_OpenELM-1_1B-Instruct-gguf
+- Motor 1bit (GitHub): https://github.com/1bit-MONSTER/engine
+- Issue del motor (HRX GPU / RMS_NORM): https://github.com/1bit-MONSTER/engine/issues/3554
+- Guía de Strix Halo: https://1bit.gg/strix-halo.html
+- Modelos medidos: https://1bit.gg/models.html
+- Metodología de medición: https://1bit.gg/bench.html
+- Notas semanales de laboratorio: https://huggingface.co/spaces/1bit-MONSTER/weekly-milestones
+- Familia de modelos 1bit: https://huggingface.co/1bit-MONSTER#families
+- Punto de partida: https://huggingface.co/1bit-MONSTER#start-here

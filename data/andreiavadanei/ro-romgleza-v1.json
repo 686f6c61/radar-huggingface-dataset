@@ -5,7 +5,7 @@
   "author": "Andreiavadanei",
   "url": "https://huggingface.co/Andreiavadanei/ro-romgleza-v1",
   "created_at": "2026-12-27T21:14:44.000Z",
-  "updated_at": "2026-12-27T21:20:22.000Z",
+  "updated_at": "2026-12-28T18:29:31.000Z",
   "license": "gpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -16,6 +16,7 @@
   ],
   "tags": [
     "tinyasr",
+    "tinyasr_zapformer",
     "asr",
     "automatic-speech-recognition",
     "romanian",

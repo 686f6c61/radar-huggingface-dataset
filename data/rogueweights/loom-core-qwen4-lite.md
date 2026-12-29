@@ -2,89 +2,92 @@
 
 ## Resumen
 
-LoomCore v1.1 Lite (`RogueWeights/loom-core-qwen4-lite`) es un "sistema operativo de inteligencia estructural" de 4 buses extraido del modelo MoE de pesos abiertos `Qwen4-35B-A3B` (Qwen Team, Alibaba Cloud). El repositorio ocupa 2,8 GB en disco (2,84 GB segun el autor) y se distribuye como libreria MLX para Apple Silicon, con licencia Apache 2.0. No es un modelo generativo autonomo al uso: es un backbone estructural puro en MLX que debe emparejarse con un modelo host denso pequeno (`OLMo-2-1B`, `Gemma-3-1B` o `SmolLM3-3B`) y adaptadores `.loomkey` de 54-96 MB.
+LoomCore v1.1 Lite (`RogueWeights/loom-core-qwen4-lite`) es un "sistema operativo estructural" de 2,84 GB extraido del modelo MoE abierto `Qwen4-35B-A3B` (Qwen Team, Alibaba Cloud) mediante escaneo de pesos sin datos, sin destilacion y descartando la tabla PLE `L01` (17,9 GB) y los expertos enrutados (26,2 GB). Lo publica RogueWeights el 26 de diciembre de 2026 bajo licencia Apache-2.0 y en formato MLX para Apple Silicon.
 
-La propuesta central es la modularidad: en lugar de cargar el modelo donante completo (con su tabla `L01 PLE` de 17,9 GB y sus expertos enrutados densos de 26,2 GB), el autor extrae 40 capas conectadas y las combina con "cartuchos de habilidades" (`.loomcart`) Q4 de 906 MB que inyectan idiomas y capacidades nuevas en aproximadamente 145 ms, manteniendo un consumo total de RAM vivo de 4,5-7,3 GB y una velocidad de 44-68 tokens por segundo.
-
-Es relevante porque plantea una alternativa al despliegue monolitico de modelosMoE en hardware de consumo: separa razonamiento estructural, conocimiento y habilidades en ficheros intercambiables que caben en memoria unificada de Apple Silicon. El modelo se publico el 26 de diciembre de 2026 y no registra descargas ni likes en el momento de la consulta, por lo que su madurez y ecosistema estan por verificar de forma independiente.
+El modelo no funciona como un LLM autonomo clasico, sino como un co-procesador o "backbone" estructural que se empareja con un host intacto (por ejemplo `Qwen3.5-4B` o `OLMo-2-1B`) y con cartuchos de conocimiento `.loomcart/` paginados en Q4. Segun la model card, la combinacion рекомендуada (Round-Trip Co-Processor con host `Qwen3.5-4B`) alcanza 35-48 tok/s usando 7,7-8,9 GB de RAM, y el modo "One-Way Ultra-Tiny" con un host de 1B-3B alcanza 44-68 tok/s en 4,5-7,3 GB de RAM, con un intercambio en caliente de cartuchos de unos 145 ms. Es relevante porque propone un paradigma de despliegue modular en el que el conocimiento concreto se carga y descarga como cartuchos sobre un nucleo estructural de 40 capas, en lugar de servir un modelo monolitico de 35B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido con 4-stream hyper-connections y DeltaNet/QSA; 40 capas conectadas |
-| Parametros totales | No disponible (los ficheros suman 2,84 GB: 2,39 GB de `loomcore.safetensors` y 0,45 GB de `l00_forge_experts.safetensors`) |
-| Parametros activos | No disponible |
+| Arquitectura | Backbone estructural de 40 capas extraido de MoE (`Qwen4-35B-A3B`); DeltaNet/QSA, 4-stream hyper-connections, routers y normas; backbone puro MLX |
+| Parametros totales | No disponible (repo de 2,84 GB; `loomcore.safetensors` 2,39 GB + `l00_forge_experts.safetensors` 0,45 GB) |
+| Parametros activos | No disponible (el donor era MoE `35B-A3B`, pero los expertos enrutados se descartan en el extracto) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q6 (DeltaNet/QSA/embed/lm_head/shared_expert), Q8 (4-stream hyper-connections), BF16 (routers/norms), Q4 (expertos de la capa 0 y cartuchos `.loomcart`) |
-| Idiomas soportados | No disponibles (el autor indica que se pueden inyectar idiomas mediante cartuchos `.loomcart`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (MLX) y ficheros propios `.loomkey` y `.loomcart` |
+| Tipos de cuantizacion | Pesos mixtos: Q6 (DeltaNet/QSA/embed/lm_head/shared_expert), Q8 (4-stream hyper-connections), BF16 (routers/norms), Q4 (capa 0 verbatim tape forge); cartuchos `.loomcart` en Q4 |
+| Idiomas soportados | No disponible (la model card menciona que el host `Qwen3.5-4B` es multilingue con vocabulario compartido de 248K) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (MLX), mas `config.json`, `manifest.json` con verificación SHA-256 y tokenizer de Qwen4 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura esta descrita por el autor como un "OS estructural" de 40 capas extraido del modelo donante `Qwen4-35B-A3B`, sin destilacion. El nucleo (`loomcore.safetensors`, 2,39 GB) combina DeltaNet, QSA, embeddings y `lm_head` en Q6; conexiones hiper-conectadas de 4 flujos en Q8; y routers y capas de normalizacion en BF16. El fichero `l00_forge_experts.safetensors` (0,45 GB) aloja expertos de la capa 0 cuantizados a Q4 que el autor identifica como criticos para la precision numerica y de digitos ("forge de cinta verbatim", `s3`). El repositorio incluye `config.json`, `manifest.json` con verificacion SHA-256 y los ficheros del tokenizer de Qwen4.
+LoomCore v1.1 Lite es un extracto estructural de 40 capas obtenido de los pesos estaticos de `Qwen4-35B-A3B` mediante el escaneo "zero-data weight scanner" (`scry`), sin destilacion ni reentrenamiento. Conserva componentes estructurales como las capas DeltaNet/QSA, las hyper-connections de 4 flujos, los routers y las normas, y una capa 0 (`l00_forge_experts.safetensors`, 0,45 GB) descrita como "verbatim tape forge" que la model card senala como critica para la precision numerica y de digitos. No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF/DPO o alineacion.
 
-No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. El autor tampoco detalla el mecanismo de extraccion mas alla de descartar la tabla parcial de embeddings `L01 PLE` y los expertos densos enrutados. La caracteristica tecnica diferencial declarada es la composicion en tiempo de carga: backbone MLX puro (sin requerir `omlx` ni `mlx-vlm`) mas adaptador `.loomkey` mas uno o mas cartuchos `.loomcart`, con un tiempo de inyeccion estimado de 145 ms.
+El despliegue se organiza en dos modos. En el modo Round-Trip Co-Processor, un host intacto (`Qwen3.5-4B` o `NVIDIA Dory 2.0 4B` de 4 bucles) conversa con LoomCore, que actua como co-procesador respaldado por cartuchos `.loomcart` paginados automaticamente en Q4; la model card afirma que este modo preserva los benchmarks de matematicas y codigo del host (`ARC 89/100`, `GSM8K 13/50`) ademas de la recuperacion de especialistas. En el modo One-Way Ultra-Tiny, LoomCore se dirige desde un host de 1B-3B (`OLMo-2-1B`, `Gemma-3-1B`, `SmolLM3-3B`) mediante un `.loomkey/` de 54-96 MB llamado "Plato's Key". El runtime (CLI `loom` de `rogueweights-loom >= 0.6.0`) es propietario y no forma parte del paquete de pesos.
 
 ## Capacidades
 
-- Generacion de texto delegada al modelo host denso emparejado (`OLMo-2-1B`, `Gemma-3-1B` o `SmolLM3-3B`); el backbone aporta la estructura de razonamiento.
-- Precision numerica y de digitos reforzada por los expertos Q4 de la capa 0 (segun el autor).
-- Inyeccion dinamica de habilidades y idiomas mediante cartuchos `.loomcart` Q4.
-- Intercambio de adaptadores de host mediante ficheros `.loomkey` de 54-96 MB.
-- Ejecucion nativa en Apple Silicon sobre MLX, sin dependencias de frameworks VLM adicionales.
-- Soporte de tool calling, function calling, agentes y vision: no disponible.
+- Generacion de texto asistida por el host: LoomCore no genera texto de forma autonoma; aporta estructura y recuperacion de conocimiento al host intacto emparejado.
+- Recuperacion de conocimiento especializado por cartuchos: intercambio en caliente de `.loomcart` en Q4 con latencia de ~145 ms segun la model card.
+- Precision numerica y de digitos: la capa 0 verbatim tape forge (`s3`) esta disenada para sostener matematicas y codigo.
+- Razonamiento multi-bucle: compatible con hosts de 4 bucles como `NVIDIA Dory 2.0 4B`.
+- Integracion tipo co-procesador: servidor local con CLI (`loom serve --coprocessor`, `loom chat`) y consola interactiva (`loom console`) para el modo One-Way.
+- Capacidades multilingues: dependen del host emparejado; el vocabulario compartido de 248K de `Qwen3.5-4B` se cita como soporte.
+- Tool calling, function calling, capacidades de agentes, vision y audio: no documentados en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente local de escritorio en Mac: el backbone (2,84 GB) mas un host de ~1-3 B mas un cartucho Q4 cabe en 4,5-7,3 GB de memoria unificada, lo que permite ejecutar un asistente conversacional en un MacBook sin GPU dedicada.
-- Razonamiento matematico con precision de digitos: la carga de `l00_forge_experts.safetensors` a Q4 esta disenada especificamente para calculos numericos, por lo que resulta adecuado en herramientas de contabilidad o analisis de tablas donde los errores de digitos son criticos.
-- Cambio de idioma sin reentrenamiento: cargar un cartucho `.loomcart` adecuado en lugar de descargar un modelo completo; el cambio de idioma se consigue con 906 MB adicionales y ~145 ms de inyeccion.
-- Experimentacion con arquitecturas modulares: util para investigadores que quieran comparar el comportamiento del backbone con distintos modelos host y aislar el efecto del adaptador `.loomkey`.
-- Prototipado de agentes en entornos de memoria limitada: la separacion entre estructura, adaptador y habilidades permite iterar sobre el comportamiento del agente sin recargar el modelo completo.
-- Evaluacion de MLX como runtime de produccion: el paquete `rogueweights-loom` se instala con `pip` y ofrece CLI (`loom pull`, `loom console --demo`), lo que facilita integrarlo en scripts de prueba y benchmarking en macOS.
+- Despliegue local en Mac con Apple Silicon: ejecutar un par host + LoomCore en 7,7-8,9 GB de RAM a 35-48 tok/s según la model card, sin necesidad de GPU dedicada.
+- Asistentes de dominio con carga y descarga de conocimiento: cargar y sustituir cartuchos `.loomcart` especializados (documentacion interna, guias tecnicas) segun la consulta, con ~145 ms por intercambio, para ofrecer respuestas de nicho sin servir un modelo mayor.
+- Entornos con memoria muy limitada: usar el modo One-Way con un host de 1B-3B y un `.loomkey/` de 54-96 MB para ejecutar desde 4,5 GB de RAM, adecuado para portatiles o equipos sin GPU.
+- Asistencia matematica y de codigo en el dispositivo: combinar con un host que conserve sus benchmarks (`ARC 89/100`, `GSM8K 13/50`) y la capa 0 verbatim para tareas que exigen precision numerica.
+- Investigacion sobre interpretabilidad y modularidad: usar los pesos estructurales extraidos y el escaner `scry` (repositorio de RogueWeights) para estudiar circuitos y expertos internos de un modelo MoE abierto.
+- Prototipado de demos locales: el servidor `loom serve --coprocessor` expone una API local (`http://127.0.0.1:8790`) para integrar el par host + LoomCore enaplicaciones de escritorio o scripts de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo indica cifras operativas declaradas: 145 ms de inyeccion de cartuchos, 4,5-7,3 GB de RAM viva y 44-68 tokens por segundo en Apple Silicon.
+No se han publicado resultados de benchmarks del modelo en la informacion disponible. La model card cita cifras del host emparejado en el modo Round-Trip (`ARC 89/100`, `GSM8K 13/50`) y metricas de rendimiento del despliegue (35-48 tok/s en 7,7-8,9 GB de RAM; 44-68 tok/s en 4,5-7,3 GB de RAM), pero no resultados propios de LoomCore frente a modelos comparables.
 
 ## Requisitos de hardware
 
-- RAM viva declarada por el autor: 4,5-7,3 GB en total (backbone + host denso + adaptador + cartucho).
-- GPU: orientado a Apple Silicon con soporte MLX; no se mencionan GPU NVIDIA ni AMD.
-- Cabe en un Mac con 8 GB de memoria unificada como minimo practico; 16 GB o mas ofrece margen para contextos largos y varios cartuchos simultaneos.
-- Despliegue: `pip install "rogueweights-loom[mlx] @ git+https://github.com/rogueweights/loom.git"`, con los comandos `loom pull --bundle chimera` y `loom console --demo`.
-- No hay informacion sobre compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput declarados: 44-68 tok/s; tiempo de carga/injecion de cartuchos ~145 ms.
+- VRAM/RAM estimada: la model card indica 7,7-8,9 GB en modo Round-Trip Co-Processor y 4,5-7,3 GB en modo One-Way Ultra-Tiny.
+- Plataforma: backend MLX; la etiqueta `apple-silicon` indica soporte para Mac con chips Apple M-series. No se documenta soporte CUDA ni x86.
+- GPU dedicadas (A100, H100, RTX 4090): no disponibles; el modelo se distribuye solo en MLX.
+- Encaje en GPU de consumo: afirmado para Apple Silicon (memoria unificada), no documentado para GPU discretas.
+- Opciones de despliegue: CLI `loom` de `rogueweights-loom >= 0.6.0` con `pip install "rogueweights-loom[mlx] @ git+https://github.com/rogueweights/loom.git"`; comandos `loom serve --coprocessor` y `loom console`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 35-48 tok/s (Round-Trip) y 44-68 tok/s (One-Way), con ~145 ms de intercambio de cartuchos, según la model card.
+- Requisitos adicionales: host externo (por ejemplo `Qwen3.5-4B`, `OLMo-2-1B`, `Gemma-3-1B`, `SmolLM3-3B`) y cartuchos `.loomcart` completos; sin ellos no hay generacion de texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano en disco | Licencia | Contexto | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RogueWeights/loom-core-qwen4-lite | Backbone estructural MLX + host + cartuchos | 2,84 GB | Apache 2.0 | No disponible | HF + GitHub |
-| Qwen4-35B-A3B (donante) | MoE pesos abiertos | ~44 GB segun el autor (17,9 + 26,2 GB citados) | Apache 2.0 | No disponible | HF |
-| OLMo-2-1B (host sugerido) | Transformer denso | No disponible | Apache 2.0 (segun proyecto OLMo) | No disponible | HF |
-| Gemma-3-1B (host sugerido) | Transformer denso | No disponible | Terminos de Gemma | No disponible | HF |
-| SmolLM3-3B (host sugerido) | Transformer denso | No disponible | No disponible | No disponible | HF |
-
-La comparativa directa de rendimiento no es posible porque el modelo no publica resultados de benchmarks y depende del modelo host elegido para cada ejecucion.
+| LoomCore v1.1 Lite (`RogueWeights/loom-core-qwen4-lite`) | No disponible (2,84 GB de pesos) | No disponible | No disponible; 35-68 tok/s según modo | Apache-2.0 | Hugging Face, MLX, Apple Silicon |
+| Qwen4-35B-A3B (donor) | 35B totales, ~3B activos (MoE) | No disponible | No disponible | Apache-2.0 | Pesos abiertos de Alibaba Cloud |
+| Loom-Core-150M-v1 (`RogueWeights`) | 144M | No disponible | No disponible | No disponible | Hugging Face |
+| Host `Qwen3.5-4B` (usado como emparejamiento) | 4B | No disponible (vocabulario compartido 248K) | ARC 89/100, GSM8K 13/50 segun la model card | No disponible | Citado por la model card |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere emparejarse con un modelo host denso y un adaptador `.loomkey` para funcionar; su comportamiento depende del host y de los cartuchos cargados.
-- No hay datos publicados de benchmarks, ni de parametros totales o activos, ni de longitud de contexto, lo que impide valorar de forma independiente su calidad.
-- Sin descargas ni likes en Hugging Face en la fecha de consulta; el proyecto no tiene validacion externa conocida.
-- El autor lo describe como extraido de `Qwen4-35B-A3B` sin destilacion; no hay evidencia publicada de que la extraccion conserve las capacidades del donante.
-- El runtime es especifico de MLX y de Apple Silicon: no es portable a instalaciones con CUDA sin reimplementacion.
-- Riesgo de alucinacion y sesgos no evaluados: no hay informacion sobre datos de entrenamiento, filtrado ni evaluaciones de sesgo.
-- Licencia Apache 2.0 en el repositorio; conviene verificar la licencia del modelo donante y de los hosts sugeridos antes de uso comercial en produccion.
-- El ecosistema CLI (`rogueweights-loom`) se instala desde un repositorio Git, no desde PyPI, lo que anade riesgo en pipelines de produccion.
+- Es un extracto estructural, no un modelo autonomo: sin host emparejado y sin cartuchos `.loomcart` no produce texto; esto invalida su uso directo como sustituto de un LLM.
+- Requiere el runtime propietario `rogueweights-loom` (Python, MLX) y un ecosistema propio (`scry`, `.loomkey`, `.loomcart`), lo que introduce dependencia de un unico proveedor y de un repositorio Git externo.
+- Documentacion tecnica incompleta: faltan parametros exactos, contexto, idiomas, datos de entrenamiento y benchmarks propios.
+- Exclusivo de Apple Silicon (MLX): no sirve para servidores con GPU NVIDIA/AMD ni para despliegue en contenedores Linux estandar.
+- Los cartuchos de conocimiento y las claves de host son repositorios separados; su disponibilidad y calidad condicionan las capacidades reales.
+- Las cifras de rendimiento y de benchmarks citadas provienen solo de la model card del autor y no se han verificado de forma independiente.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; al tratarse de un co-procesador, la fidelidad depende del host y de los cartuchos.
+- Licencia Apache-2.0 en los pesos, pero la licencia del runtime CLI no se especifica en la informacion disponible; verificar antes de uso comercial.
+- Repositorio con 76 descargas y 0 likes, creado el 26 de diciembre de 2026: ecosistema muy reciente y sin validacion de la comunidad.
 
 ## Enlaces
 
-- [Hugging Face: RogueWeights/loom-core-qwen4-lite](https://huggingface.co/RogueWeights/loom-core-qwen4-lite)
-- [Codigo y CLI](https://github.com/rogueweights/loom)
-- [Host Adapters (.loomkey)](https://huggingface.co/RogueWeights/loom-keys-qwen4)
-- [Skill Cartridges (.loomcart)](https://huggingface.co/RogueWeights/loom-cartridges-qwen4-q4)
-- [Showcase](https://rogueweights.com)
+- Modelo en Hugging Face: https://huggingface.co/RogueWeights/loom-core-qwen4-lite
+- Codigo y CLI Loom: https://github.com/rogueweights/loom
+- Matriz de compatibilidad: https://github.com/rogueweights/loom/blob/main/COMPATIBILITY.md
+- Escaner de pesos sin datos (scry): https://github.com/rogueweights/scry
+- Host adapters `.loomkey`: https://huggingface.co/RogueWeights/loom-keys-qwen4
+- Cartuchos de habilidades `.loomcart`: https://huggingface.co/RogueWeights/loom-cartridges-qwen4-q4
+- Nucleo nativo en bucle (144M): https://huggingface.co/RogueWeights/Loom-Core-150M-v1
+- Paper "Reading Circuits from Static Weights": https://doi.org/10.5281/zenodo.25643571
+- Paper "The Hidden Operating System Inside Large Language Models": https://doi.org/10.5281/zenodo.25676413
+- Showcase: https://rogueweights.com

@@ -2,84 +2,95 @@
 
 ## Resumen
 
-EXAONE-Deep-7.8B-Multitask-RL es un ajuste fino (fine-tuning) de tipo reinforcement learning sobre el modelo base LGAI-EXAONE/EXAONE-Deep-7.8B, publicado por el usuario OctoReasoner en Hugging Face. El modelo está orientado a generación de texto, generación de código y razonamiento sobre código (code-reasoning), y se ha entrenado con técnicas de aprendizaje por refuerzo (se citan CISPO y el framework verl) sobre el dataset OctoReasoner/FinalMix3.
+OctoReasoner/EXAONE-Deep-7.8B-Multitask-RL es un modelo de lenguaje de 7.818.448.896 parametros (~7,8 B) obtenido por ajuste fino con aprendizaje por refuerzo sobre el modelo base LGAI-EXAONE/EXAONE-Deep-7.8B de LG AI Research. El autor del adaptado es OctoReasoner y el entrenamiento se ha orientado a multitarea, con enfasis en generacion y razonamiento de codigo (tags `code`, `code-generation`, `code-reasoning`).
 
-Con 7.818.448.896 parámetros (7,8B) y formato safetensors, se posiciona como un modelo de tamaño medio apto para despliegue en GPU de consumo con cuantización. Su relevancia radica en ser un ejemplo de ajuste por RL de un modelo de razonamiento ya existente (EXAONE-Deep) para tareas multitarea centradas en código, con licencia EXAONE de tipo "other".
+El modelo se distribuye en formato safetensors para la libreria `transformers`, con codigo personalizado (`custom_code`), lo que exige confiar en el codigo remoto del repositorio al cargarlo. El repositorio, creado el 25 de diciembre de 2026 y actualizado el 26 de diciembre de 2026, ocupa 15,6 GB y su acceso esta restringido (gated): requiere aceptar las condiciones en Hugging Face. Con 10 descargas y 0 likes, se trata de una publicacion muy reciente y poco contrastada, por lo que cualquier evaluacion debe considerar la ausencia de validacion externa.
 
-La información pública disponible es limitada: el repositorio fue creado el 25 de diciembre de 2026, tiene 0 descargas y 0 likes, y el acceso está restringido (gated), por lo que muchos detalles de entrenamiento y evaluación no están disponibles.
+Su relevancia actual es limitada pero concreta: es un experimento de RL multitarea sobre un modelo denso de ~7,8 B con licencia EXAONE y acceso gated, util para quien quiera estudiar la aplicacion de tecnicas como CISPO con el framework verl sobre una base de razonamiento existente, o evaluar si el ajuste mejora el rendimiento en tareas de codigo frente al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (hereda de LGAI-EXAONE/EXAONE-Deep-7.8B); detalles internos no disponibles |
-| Parametros totales | 7.818.448.896 (7,8B) |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Arquitectura | Transformer denso (herencia del modelo base EXAONE-Deep-7.8B; detalles de capas y atencion no disponibles) |
+| Parametros totales | 7.818.448.896 (~7,8 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible oficialmente; al ser safetensors en transformers, admite cuantización post-entrenamiento estándar (GPTQ, AWQ, GGUF) no verificada en la ficha |
+| Tipos de cuantizacion | No disponible (solo pesos safetensors publicados; no consta version GGUF) |
 | Idiomas soportados | No disponibles |
-| Licencia | EXAONE (etiqueta "license:other", licencia exaone) |
-| Formato de pesos | safetensors (repo de 15,6 GB) |
+| Licencia | EXAONE (`license:other`, acceso gated con condiciones) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LGAI-EXAONE/EXAONE-Deep-7.8B, un transformer decoder-only de 7,8B parámetros perteneciente a la familia EXAONE Deep de LG AI Research, orientado a razonamiento. Sobre esa base, OctoReasoner aplica un ajuste fino con aprendizaje por refuerzo multitarea. Las etiquetas del repositorio indican el uso de CISPO (una variante de optimización de política para RL) y el framework verl, además de clasificarse como "reinforcement-learning".
+El modelo parte de LGAI-EXAONE/EXAONE-Deep-7.8B, una arquitectura transformer densa de unos 7,8 B de parametros. Sobre esa base se aplico un ajuste fino con aprendizaje por refuerzo multitarea. Los tags del repositorio indican el uso de CISPO (una variante de optimizacion de politica con importancia muestreada) y del framework verl para el entrenamiento con RL, y el dataset declarado es OctoReasoner/FinalMix3. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases adicionales de SFT, DPO o RLHF.
 
-El dataset de entrenamiento citado es OctoReasoner/FinalMix3. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, si hubo fases previas de SFT, DPO o RLHF, ni sobre innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.). El modelo requiere código personalizado ("custom_code") para cargarse con transformers, lo que sugiere modificaciones en la configuración o en la clase del modelo.
+El modelo conserva el pipeline `text-generation` y el formato conversacional de `transformers`. El repositorio incluye codigo personalizado (`custom_code`), lo que implica que la implementacion de la arquitectura o de la logica de razonamiento no esta cubierta por las clases estandar de `transformers` y requiere `trust_remote_code=True`. Los tags `reinforcement-learning`, `cispo` y `verl` confirman el enfoque metodologico, pero no hay informacion publica sobre hiperparametros, curvas de recompensa ni validaciones del proceso de RL.
 
 ## Capacidades
 
-- Generación de texto conversacional (tag "conversational").
-- Generación de código y razonamiento sobre código (tags "code", "code-generation", "code-reasoning").
-- Razonamiento multitarea potenciado mediante ajuste por refuerzo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el modelo base EXAONE-Deep está orientado a razonamiento, pero no se confirma para este ajuste.
-- Capacidades multilingües: no disponibles (idiomas no especificados).
-- Capacidades especiales (modo thinking, visión, audio): no disponibles; el nombre "Deep" del base sugiere razonamiento extendido, pero no se detalla.
+- Generacion de texto conversacional (pipeline `text-generation`, formato de dialogo).
+- Generacion de codigo y razonamiento sobre codigo, segun los tags `code`, `code-generation` y `code-reasoning`.
+- Razonamiento multitarea derivado del ajuste con RL (etiqueta `reinforcement-learning`).
+- Capacidad de razonamiento "deep" heredada del modelo base EXAONE-Deep (el modelo base emplea etiquetas think; no se detalla si el ajuste las conserva o modifica).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multietapa: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (no se listan idiomas).
+- Capacidades de vision o audio: no disponibles (modelo solo de texto).
 
 ## Casos de uso
 
-- Asistente de programación en IDE: el modelo puede generar y explicar código en tareas de autocompletado y corrección, aprovechando su especialización en code-generation y code-reasoning.
-- Revisión de código en pipelines de CI/CD: integrado como paso de análisis para detectar errores lógicos o proponer parches, dado su entrenamiento en razonamiento sobre código.
-- Generación de tests unitarios: a partir de fragmentos de código, el modelo puede producir casos de prueba y razonar sobre los bordes del contrato de una función.
-- Explicación de código heredado: el modelo puede documentar y resumir funciones complejas, útil en tareas de mantenimiento y onboarding de equipos.
-- Resolución de problemas algorítmicos: entrenado con RL multitarea, es adecuado para practicar y resolver ejercicios de programación con razonamiento paso a paso.
-- Chat técnico conversacional: su tag "conversational" permite usarlo como asistente de dudas técnicas en entornos de desarrollo, siempre que se valide el contexto disponible.
-- Prototipado de agentes de código: aunque el soporte de tool calling no está confirmado, puede emplearse como núcleo generador en flujos de agente con orquestación externa.
+- Generacion de codigo asistida en entornos de desarrollo: el modelo puede completar funciones y explicar fragmentos de codigo gracias a su entrenamiento especifico en tareas de codigo y razonamiento; es adecuado para prototipado rapido en local con un unico modelo de ~7,8 B.
+- Revision y depuracion de codigo: dado su enfoque en `code-reasoning`, puede analizar errores en fragmentos de codigo y proponer correcciones dentro de un flujo conversacional de varias iteraciones.
+- Investigacion sobre aprendizaje por refuerzo: el repositorio documenta el uso de CISPO y verl sobre un modelo base conocido, por lo que sirve como referencia reproducible para estudiar tecnicas de RL en modelos de ~8 B.
+- Evaluacion comparativa frente al modelo base: permite medir el efecto del ajuste RL multitarea frente a LGAI-EXAONE/EXAONE-Deep-7.8B en tareas de codigo y razonamiento, siempre que se disponga de un conjunto de evaluacion propio.
+- Asistente de programacion en entornos con requisitos de licencia EXAONE: al compartir licencia con el modelo base, encaja en organizaciones que ya aceptan los terminos de la licencia EXAONE y necesitan un modelo de menos de 8 B.
+- Banco de pruebas de despliegue en `transformers` con codigo remoto: util para validar pipelines con `trust_remote_code=True` y medir requisitos reales de VRAM antes de adoptar modelos mayores de la familia EXAONE.
+- Generacion de texto tecnico y documentacion de codigo: puede redactar explicaciones y comentarios a partir de fragmentos de codigo, aprovechando la base conversacional y el ajuste en codigo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye cifras de MMLU, HumanEval, GSM8K ni de evaluaciones comparativas propias.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16/BF16, aproximadamente 15,6 GB de pesos, por lo que se necesitan en torno a 16-18 GB de VRAM. En cuantización de 8 bits, ~8 GB; en 4 bits, ~4-5 GB (estimaciones estándar para 7,8B, no verificadas en la ficha).
-- GPU recomendadas: A100 40GB, H100, L40S o RTX 4090 (24 GB) para FP16. Para cuantización 4/8 bits, RTX 3090/4090 o GPUs consumer con 8-24 GB.
-- Cabe en GPU de consumo: sí, en RTX 3090/4090 en FP16 ajustado o en cuantización; en GPUs de 8 GB solo con cuantización 4 bits.
-- Opciones de despliegue: transformers (requiere custom_code y acceso gated); vLLM, llama.cpp, Ollama o TGI no están confirmados para este modelo.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en fp16/bf16: aproximadamente 15,6 GB solo para pesos (7,818 B parametros x 2 bytes), mas KV cache y activaciones; en la practica se recomienda al menos 18-20 GB.
+- Cuantizacion a 8 bits: ~8 GB de pesos, viable en GPU consumer de 12-16 GB con margen limitado.
+- Cuantizacion a 4 bits (si se generan pesos GGUF/AWQ, no disponibles en el repo): ~4-5 GB de pesos, ejecutable en RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 24 GB.
+- GPU recomendadas para fp16/bf16: A100 40/80 GB, H100, L40S; en consumer, RTX 4090 24 GB es la opcion realista en precision nativa.
+- Cabe en GPU consumer: si, en cuantizaciones de 8 o 4 bits; en bf16 requiere al menos 20 GB de VRAM.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (unica via documentada); vLLM, TGI, llama.cpp u Ollama dependen de que se publique codigo compatible o conversiones a GGUF, actualmente no disponibles.
+- Latencia y throughput estimados: no disponibles (no se han publicado mediciones).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EXAONE-Deep-7.8B-Multitask-RL (este) | 7,8B | No disponible | Sin benchmarks publicados | EXAONE (other) | Gated en HF |
-| LGAI-EXAONE/EXAONE-Deep-7.8B (base) | 7,8B | No disponible en esta ficha | Benchmarks del base no incluidos aquí | EXAONE | Público/gated según HF |
-| Otros ajustes RL de 7-8B para código | No disponible | No disponible | No disponible | Variable | Variable |
+| OctoReasoner/EXAONE-Deep-7.8B-Multitask-RL | ~7,8 B densos | No disponible | Sin benchmarks publicados | EXAONE (`license:other`), gated | Hugging Face, acceso restringido, 10 descargas |
+| LGAI-EXAONE/EXAONE-Deep-7.8B (modelo base) | ~7,8 B densos | No disponible en esta ficha | Documentado por LG AI Research (cifras no disponibles aqui) | EXAONE | Hugging Face, gated |
+| Qwen2.5-7B-Instruct | ~7,6 B densos | 128 K (segun documentacion del modelo) | Ampliamente evaluado (cifras no verificadas aqui) | Apache 2.0 (segun documentacion del modelo) | Hugging Face, acceso abierto |
+| Llama 3.1 8B Instruct | ~8,0 B densos | 128 K (segun documentacion del modelo) | Ampliamente evaluado (cifras no verificadas aqui) | Llama 3.1 Community License | Hugging Face, acceso con aceptacion de licencia |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
+La comparativa se limita a datos estructurales disponibles; no hay cifras de rendimiento publicadas para el modelo OctoReasoner que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el ajuste por RL sobre un dataset propio (FinalMix3) puede introducir sesgos no documentados.
-- Riesgo de alucinación: presente como en cualquier LLM de 7,8B; no hay evaluación publicada que lo cuantifique.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están especificados, lo que impide garantizar su comportamiento multilingüe.
-- Restricciones de licencia: licencia EXAONE ("other"), con condiciones específicas de uso comercial que deben revisarse antes de producción; el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- Caveats para producción: el repositorio tiene 0 descargas y 0 likes, creado recientemente (25/12/2026), sin benchmarks ni documentación de evaluación; requiere código personalizado ("custom_code") para cargarse; no se confirma soporte de tool calling, agentes ni despliegue en vLLM/llama.cpp. Se recomienda validación exhaustiva antes de uso en producción.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de que el ajuste RL mejore al modelo base; el rendimiento real en tareas de codigo o razonamiento es desconocido.
+- Repositorio reciente y practicamente sin uso: 10 descargas, 0 likes y creado el 25 de diciembre de 2026; no existe validacion por parte de la comunidad.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que anade friccion y restricciones de redistribucion.
+- Licencia EXAONE (`license:other`): no es una licencia permisiva estandar; deben revisarse las condiciones de uso comercial y las obligaciones de atribucion antes de desplegarlo en produccion.
+- Codigo personalizado (`custom_code`): cargar el modelo exige `trust_remote_code=True`, lo que implica ejecutar codigo arbitrario del repositorio; debe auditarse antes de usar en entornos sensibles.
+- Sin informacion sobre idiomas: no se declara cobertura multilingue ni calidad por idioma; el espanol no esta verificado.
+- Contexto desconocido: no se especifica la longitud de contexto, lo que impide planificar usos con documentos largos o conversaciones extensas.
+- Riesgo de alucinacion: al ser un modelo de ~7,8 B ajustado con RL sin validacion externa, cabe esperar alucinaciones en codigo, APIs inventadas y razonamientos erroneos.
+- Sesgos no evaluados: no hay informacion sobre sesgos ni sobre el dataset OctoReasoner/FinalMix3 (composicion y filtrado desconocidos), lo que impide valorar riesgos de contenido.
+- No hay pesos cuantizados publicados (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware consumer y en tiempos de ejecucion como llama.cpp u Ollama.
+- Restricciones de produccion: la combinacion de acceso gated, licencia no estandar, codigo remoto y ausencia de benchmarks desaconseja su uso directo en produccion sin evaluacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/OctoReasoner/EXAONE-Deep-7.8B-Multitask-RL
+- Modelo en Hugging Face: https://huggingface.co/OctoReasoner/EXAONE-Deep-7.8B-Multitask-RL
 - Modelo base: https://huggingface.co/LGAI-EXAONE/EXAONE-Deep-7.8B
-- Dataset: https://huggingface.co/datasets/OctoReasoner/FinalMix3
-- Paper, blog, repositorio o demo adicionales: no disponibles en la información proporcionada.
+- Dataset de entrenamiento declarado: https://huggingface.co/datasets/OctoReasoner/FinalMix3
+- Framework verl: https://github.com/volcengine/verl (repositorio del framework de RL mencionado en los tags)
+- Otros enlaces (papers, blogs, demos): no disponibles en la informacion proporcionada.

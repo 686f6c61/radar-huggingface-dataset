@@ -2,92 +2,110 @@
 
 ## Resumen
 
-Haas-ja-v1.5-CoreML-INT8 es un paquete de modelos Core ML del sistema de reconocimiento automático del habla (ASR) en japones Haas-ja-v1.5, desarrollado por Third Intelligence y convertido a Core ML por el usuario okayuji. Incluye un codificador FastConformer cuantizado a INT8 para ejecutarse en el Apple Neural Engine (ANE), junto con las redes decoder y joint, el vocabulario SentencePiece de 3.072 piezas y las constantes de preprocesado (ventana de analisis y banco de filtros mel). El repositorio ocupa 0,6 GB.
+Haas-ja-v1.5-CoreML-INT8 es un paquete de Core ML del modelo de reconocimiento automatico del habla en japones Haas-ja-v1.5, publicado por el usuario okayuji sobre el modelo base third-intelligence/Haas-ja-v1.5. Incluye un encoder cuantizado a INT8 que se ejecuta en el Apple Neural Engine, junto con las redes decoder y joint, el vocabulario y las constantes de preprocesado necesarias para construir un pipeline de dictado en dispositivo.
 
-El modelo resuelve el dictado en japones en dispositivo (on-device) sobre Apple Silicon, con una ventana fija de 15,04 s y una arquitectura TDT (Token-and-Duration Transducer). Es relevante porque permite inferencia local sin conexion con una precision casi identica a la referencia PyTorch en fp32: CER estricto de 3,413 % frente a 3,312 % de la referencia, y un rendimiento de RTFx 246-247 en un M4 Max. No obstante, el paquete no incluye codigo de inferencia: esta pensado para desarrolladores que ya tienen un pipeline montado y quieren exactamente este formato de ficheros y sus constantes.
+El modelo resuelve la transcripcion de audio en japones en Apple Silicon (macOS 14 o iOS 17 en adelante por el formato del paquete), con una arquitectura FastConformer y decodificacion TDT (Token-and-Duration Transducer). Es relevante porque ofrece una alternativa local, sin conectividad ni envio de audio a servidores, con un rendimiento de RTFx 246-247 y un CER del 3,349 % en FLEURS ja_jp test, muy cercano al de la referencia en fp32.
+
+No incluye codigo de inferencia: esta pensado para desarrolladores que quieran este formato de archivos concreto y dispongan ya de un host compatible. Quien necesite inferencia lista para usar, estilo de salida conmutable o condicionamiento de hablante debe acudir al paquete oficial third-intelligence/Haas-ja-v1.5-CoreML.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer encoder + TDT (Token-and-Duration Transducer), con decoder y joint |
+| Arquitectura | FastConformer con decodificador TDT (transducer) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana fija de 15,04 s de audio (1504 frames de entrada) |
-| Tipos de cuantizacion | Encoder INT8 (lineal simetrica, per channel); decoder, joint_enc y joint en FLOAT32; conversion intermedia a FLOAT16 |
-| Idiomas soportados | Japones (ja) unicamente |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Core ML (.mlpackage): encoder, joint_enc, decoder, joint; mas vocab.json, window.f32, mel_filter.f32 y frontend.json |
+| Longitud de contexto | ventana fija de 15,04 s por segmento en el encoder; el audio largo se segmenta por ventanas segun frontend.json |
+| Tipos de cuantizacion | encoder INT8 con cuantizacion lineal simetrica por canal, partiendo de FLOAT16; decoder, joint_enc y joint en FLOAT32 |
+| Idiomas soportados | japones (ja) unicamente |
+| Licencia | Apache-2.0 |
+| Formato de pesos | paquetes Core ML (.mlpackage), mas frontend.json, vocab.json y window.f32; tamano del repo 0,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Haas-ja-v1.5 de Third Intelligence, del que este repositorio es una conversión cuantizada y empaquetada. La arquitectura combina un codificador FastConformer con una cabeza TDT: el codificador procesa 128 bins mel de audio a 16 kHz y produce una secuencia de 1024 dimensiones por frame; la red decoder (con estados recurrentes y convolucionales, inicializados a cero) y la red joint predicen el token y su duracion (0 a 4 frames) sobre un vocabulario de 3.072 tokens SentencePiece, con blank = 3072 y 3.073 clases en total.
+El paquete se ha convertido desde el archivo oficial Haas-ja-v1.5.nemo con coremltools 9.0, siguiendo la configuracion de Sanami/haas-ja-coreml. El encoder es un FastConformer con ventana fija de 15,04 s, convertido inicialmente a FLOAT16 y cuantizado a pesos INT8 (lineal simetrica, por canal). El resto de componentes (decoder, joint_enc y joint) se mantienen en FLOAT32. La decodificacion es de tipo TDT, de ahi la etiqueta del modelo.
 
-La conversión se realizo con coremltools 9.0 desde el fichero oficial `Haas-ja-v1.5.nemo`. El codificador se convirtio a FLOAT16 y se cuantizo a INT8; las 120 LayerNorms del codificador escalan su entrada por 1/16 y su epsilon por 1/256 para mantener las sumas de cuadrados dentro del rango de float16 sin cambiar la funcion. Solo se incluye la ruta por defecto: estilo de salida `verbatim` (vector de modo a cero), sin condicionamiento de hablante y sin streaming. No hay informacion sobre el numero de tokens de entrenamiento ni sobre procesos de RLHF/DPO en la informacion proporcionada.
+Haas-ja-v1.5 anade a la arquitectura de v1.0 un estilo de salida (verbatim o intended) y una condicion opcional de hablante. Este paquete contiene solo una ruta: intended, sin condicionamiento de hablante. En modo intended el modelo suma un vector aprendido de 640 valores a la entrada de la prediction network en cada paso; aqui ese vector se incorpora a todas las filas de la tabla de embeddings de etiquetas en decoder.mlpackage, lo que supone el mismo calculo y conserva exactamente operaciones, entradas, salidas, nombres y formas de tensor de v1.0. El estilo no puede cambiarse en tiempo de ejecucion.
+
+No se dispone de informacion sobre la composicion del dataset de entrenamiento, numero de tokens ni procedimiento de ajuste (RLHF, DPO u otros) del modelo base en los datos proporcionados.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en japones, con puntuacion y tokenizacion SentencePiece mediante TDT.
-- Procesado por ventanas de 15,04 s con manejo de audio largo segun las reglas de `frontend.json`.
-- Inferencia on-device en Apple Silicon usando el Apple Neural Engine para el codificador.
-- Salida de tokens con duraciones asociadas (TDT), lo que permite decodificacion con blank y control de tiempos.
-- Solo estilo `verbatim`: no se incluye el modo `intended`, el condicionamiento de hablante ni el streaming.
-- No incluye tool calling, capacidades multimodales, generacion de texto ni razonamiento: es exclusivamente ASR.
+- Reconocimiento automatico del habla en japones (transcripcion de audio a texto).
+- Ejecucion del encoder en el Apple Neural Engine mediante .cpuAndNeuralEngine; los otros tres paquetes se cargan con .cpuOnly.
+- Procesado de audio largo mediante segmentacion en ventanas de 15,04 s definida en frontend.json.
+- Estilo de salida intended: omite muletillas y falsos arranques (por ejemplo, えー). La primera revision del repositorio (uso de verbatim) puede recuperarse descargando la revision b880aab91454f333190d9993f4a671b987df6687.
+- Compatibilidad de interfaz con okayuji/Haas-ja-v1.0-CoreML-INT8: mismo layout de archivos, mismas entradas y salidas del modelo.
+- Inspeccion de la interfaz sin ejecutar inferencia con coremltools (load_spec sobre el mlmodel del encoder).
+- Sin soporte de tool calling, agentes, vision, audio generativo ni otras modalidades: es un modelo ASR puro.
 
 ## Casos de uso
 
-- Dictado en dispositivo en macOS/iOS: integrar el codificador en el ANE y el resto de paquetes en CPU para transcribir voz en tiempo real o por lotes con una ventana de 15,04 s y CER de 3,413 %, sin enviar audio a la nube.
-- Migrar hosts existentes escritos para Haas-ja-v1.0-CoreML-INT8: el formato de ficheros, entradas y salidas es identico, por lo que se sustituyen los paquetes y se gana en precision (CER de 3,664 % a 3,413 % en la misma maquina).
-- Transcripcion de reuniones o notas de voz japonesas en local: dividir el audio largo en ventanas de 15,04 s y concatenar segmentos usando `frontend.json`.
-- Desarrollo de pipelines propios: el paquete expone firmas concretas (audio_signal [1, 128, 1504], length, encoded [1, 1024, 188], etc.) para construir un decodificador TDT personalizado en Python o Swift.
-- Aplicaciones de privacidad estricta: el audio no sale del dispositivo y la licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
-- Evaluacion experimental de cuantizacion INT8 en ASR: comparar CER de este paquete (3,413 % estricto) con la referencia fp32 (3,312 %) en el conjunto FLEURS ja_jp test de 650 utterances.
+- Dictado en dispositivo para macOS: integrado en una aplicacion de escritorio tipo KeyVoice para Mac, transcribe voz en japones localmente en Apple Silicon sin enviar audio a la nube, gracias al encoder INT8 en Neural Engine y a la carga posterior rapida (0,07-0,08 s si el modelo compilado se conserva en la misma ruta).
+- Procesamiento por lotes de grabaciones largas: el pipeline segmenta el audio en ventanas de 15,04 s y decodifica con TDT a RTFx 246-247, por lo que es adecuado para transcribir horas de audio archivado en tiempo casi real invertido (minutos de audio por segundo de proceso).
+- Hosts ya desarrollados para Haas-ja-v1.0-CoreML-INT8: al mantener el mismo layout, entradas y salidas, los desarrolladores pueden sustituir el paquete sin reescribir su pipeline ni adaptar nombres o formas de tensor.
+- Aplicaciones de notas de reunion en iOS/macOS: la compatibilidad con iOS 17 y macOS 14 en adelante permite dictado sin conexion en entornos con privacidad estricta donde no se autoriza salida de audio.
+- Sistemas de transcripcion con control de estilo del texto: el modo intended elimina muletillas y falsos arranques, lo que reduce el postprocesado en produccion de subtitulos o actas limpias.
+- Evaluacion comparativa de ASR japones: el paquete sirve como referencia reproducible con CER medido sobre las 650 emisiones de FLEURS ja_jp test, util para comparar el impacto de la cuantizacion INT8 frente al modelo en fp32 (diferencia de 0,019 puntos porcentuales en CER estricto con las mismas ventanas).
 
 ## Benchmarks y rendimiento
 
-Condiciones: Apple M4 Max, 128 GB, macOS 27.3, coremltools 9.0; encoder en CPU_AND_NE y resto en CPU_ONLY. CER sobre 650 utterances de FLEURS ja_jp test con jacer v1.2.0.
+Condiciones: Apple M4 Max, 128 GB, macOS 27.3 (26C62), medido el 2026-12-26 con un entorno de pruebas en Python (coremltools 9.0), encoder en CPU_AND_NE y el resto en CPU_ONLY. CER sobre las 650 emisiones de FLEURS ja_jp test puntuado con jacer v1.2.0.
 
-| Sistema | CER estricto | CER flex | CER kana | Notas |
-|---|---|---|---|---|
-| Estos paquetes Core ML INT8 | 3,413 % | 2,685 % | 2,272 % | Medido en el harness |
-| Referencia PyTorch fp32 CPU | 3,312 % | 2,657 % | 2,240 % | Mismo audio y scoring |
-| Model card oficial | 3,34 % | 2,68 % | 2,22 % | Publicado en asr-ja-bench v2.0 |
-| v1.0 Core ML INT8 | 3,664 % | 2,957 % | 2,330 % | Mismo harness y Mac |
+| Sistema | CER estricto | CER flex | CER kana |
+|---|---|---|---|
+| Estos paquetes (INT8) | 3,349 % | 2,623 % | 2,238 % |
+| Referencia en modo intended (PyTorch fp32, CPU, mismas ventanas) | 3,330 % | 2,614 % | 2,233 % |
+| Primera revision de este repositorio (estilo verbatim) | 3,413 % | 2,685 % | 2,272 % |
+| Model card oficial (asr-ja-bench v2.0, verbatim, no medido aqui) | 3,34 % | 2,68 % | 2,22 % |
+| Conjunto v1.0 de okayuji (mismo entorno y Mac) | 3,664 % | 2,957 % | 2,330 % |
 
-Rendimiento: RTFx de 246-247 en 50 utterances de FLEURS; codificador en una ventana de 15,04 s en 28,3-28,4 ms (mediana de 30); primera carga del codificador 8,6 s, cargas posteriores 0,07-0,08 s.
+| Metrica | Valor | Notas |
+|---|---|---|
+| Velocidad global, 50 emisiones FLEURS | RTFx 246-247 | segundos de audio por segundo de proceso, dos ejecuciones |
+| Encoder, una ventana de 15,04 s | 28,3-28,4 ms | mediana de 30 |
+| Primera carga del encoder en una maquina | 8,6 s | incluye preparacion en dispositivo para el Neural Engine |
+| Cargas posteriores del encoder | 0,07-0,08 s | si el modelo compilado se mantiene en la misma ruta |
+
+Ejemplo cualitativo: en una emision de 6,36 s de FLEURS (ja_jp test, 12677001980660723842.wav) la salida coincide token a token (19 tokens) con la referencia PyTorch fp32 en modo intended: "群島や湖では、必ずしもヨットは必要ありません。"
 
 ## Requisitos de hardware
 
-- Plataforma: Apple Silicon (Mac con macOS 14 o superior; iOS 17 o superior segun el formato del paquete). Medido en un unico Mac M4 Max con 128 GB y macOS 27.3.
-- Computo: codificador en CPU y Neural Engine (`.cpuAndNeuralEngine`), decoder, joint_enc y joint en CPU (`.cpuOnly`).
-- VRAM/RAM: no disponible; el repo ocupa 0,6 GB.
-- No cabe en GPU NVIDIA: el paquete es Core ML y no se puede ejecutar con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 28,3-28,4 ms por ventana de 15,04 s en el codificador; RTFx 246-247 global.
+- Plataforma: Apple Silicon exclusivamente, con macOS 14 o iOS 17 en adelante por el formato del paquete. Medido solo en un Mac (M4 Max, 128 GB, macOS 27.3).
+- El encoder (INT8) puede ejecutarse en Apple Neural Engine con la opcion de computo .cpuAndNeuralEngine; decoder, joint_enc y joint se cargan con .cpuOnly.
+- No cabe ni esta disenado para GPU NVIDIA u otros aceleradores; no hay variantes GGUF ni para vLLM, llama.cpp, Ollama o TGI.
+- Tamano del repositorio: 0,6 GB, lo que determina el espacio de almacenamiento necesario en dispositivo.
+- Rendimiento medido: 28,3-28,4 ms por ventana de 15,04 s en el encoder; RTFx 246-247 en el conjunto de 50 emisiones; primera carga 8,6 s y cargas posteriores 0,07-0,08 s.
+- VRAM no aplicable: el despliegue es en memoria unificada de Apple Silicon; no se publican cifras de memoria en uso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Formato | Cuantizacion | CER estricto (FLEURS ja_jp) | Licencia | Disponibilidad |
+| Modelo | Formato / acelerador | Tamano | CER FLEURS ja_jp (estricto) | Licencia | Notas |
 |---|---|---|---|---|---|
-| okayuji/Haas-ja-v1.5-CoreML-INT8 | Core ML | Encoder INT8, resto FP32 | 3,413 % | Apache 2.0 | Hugging Face |
-| third-intelligence/Haas-ja-v1.5-CoreML | Core ML (código y formato oficial) | no disponible | no disponible | no disponible | Hugging Face (enlace en la card) |
-| okayuji/Haas-ja-v1.0-CoreML-INT8 | Core ML | Encoder INT8 | 3,664 % | Apache 2.0 | Hugging Face |
-| third-intelligence/Haas-ja-v1.5 (PyTorch) | NeMo | FP32 | 3,312 % (ref.) / 3,34 % (oficial) | no disponible | Hugging Face |
+| okayuji/Haas-ja-v1.5-CoreML-INT8 (este) | Core ML, Apple Neural Engine | Repo 0,6 GB | 3,349 % (medido aqui) | Apache-2.0 | Solo estilo intended, sin condicionamiento de hablante, sin codigo de inferencia |
+| okayuji/Haas-ja-v1.0-CoreML-INT8 | Core ML, Apple Neural Engine | no disponible | 3,664 % (mismo entorno) | Apache-2.0 | Generacion anterior; este paquete mejora el CER y conserva el layout |
+| third-intelligence/Haas-ja-v1.5-CoreML (oficial) | Core ML | no disponible | no disponible | no disponible | Inferencia lista para usar, estilo conmutable, focus mode y streaming; formato diferente |
+| Haas-ja-v1.5 (modelo base .nemo, PyTorch) | NeMo / PyTorch, CPU o GPU | no disponible | 3,330 % (fp32, mismas ventanas) | Apache-2.0 (heredada) | Referencia de precision; mayor coste que la version INT8 en Neural Engine |
 
 ## Limitaciones y advertencias
 
-- No incluye codigo de inferencia: no es un paquete listo para usar desde cero; requiere un pipeline TDT propio o adaptar uno existente.
-- Solo japones; no soporta otros idiomas.
-- Solo ruta `verbatim`: no hay modo `intended`, condicionamiento de hablante ni streaming. Si se necesitan esas funciones, hay que usar el paquete oficial third-intelligence/Haas-ja-v1.5-CoreML, de formato distinto.
-- El estado interno (`rec_out`, `conv_out`) tiene un layout privado distinto al de v1.0; no se puede reutilizar estado entre ambos conjuntos.
-- Ventana fija de 15,04 s: el audio mas largo debe segmentarse segun `frontend.json`.
-- Validacion realizada en una sola maquina (M4 Max); el rendimiento en otros chips Apple Silicon no esta medido.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; el CER de 3,413 % refleja errores de sustitucion/insercion habituales en ASR.
-- Licencia Apache 2.0 con uso comercial permitido.
+- No incluye codigo de inferencia: no sirve para ejecutar reconocimiento solo con esta descarga. Requiere un host propio que implemente la carga y el pipeline segun frontend.json.
+- El estilo de salida queda fijado en intended y no puede cambiarse en tiempo de ejecucion. Para verbatim hay que usar la revision b880aab91454f333190d9993f4a671b987df6687.
+- No incluye condicionamiento de hablante (focus mode) ni streaming; esas funciones solo estan en el paquete oficial third-intelligence/Haas-ja-v1.5-CoreML, con formato distinto.
+- Solo japones. No se ha entrenado ni evaluado para otros idiomas en la informacion disponible.
+- Medido en un unico equipo (M4 Max, macOS 27.3): el rendimiento en otros chips Apple puede diferir y no hay cifras publicadas.
+- Dependencia de plataforma: requiere Apple Silicon y macOS 14 o iOS 17 o superiores; inutilizable en Linux, Windows o aceleradores no Apple.
+- Para audio mas alla de 15,04 s el encoder trabaja por ventanas; la segmentacion y las reglas de decodificacion dependen de frontend.json, por lo que un host mal implementado puede degradar la precision.
+- Riesgo de alucinacion propio de los sistemas ASR: en audio ruidoso o silencios largos puede insertar texto no pronunciado; las cifras de CER publicadas corresponden a FLEURS, limpio y de lectura.
+- Licencia Apache-2.0: uso comercial permitido, con atribucion y aviso de licencia. Deben revisarse tambien las condiciones del modelo base.
+- La cuantizacion INT8 introduce una pequena perdida frente a fp32 (3,349 % frente a 3,330 % de CER estricto).
+- La descarga esta poco validada por la comunidad (88 descargas, 0 likes) y la carga inicial de 8,6 s puede afectar a arranques frecuentes si no se conserva el modelo compilado.
 
 ## Enlaces
 
-- https://huggingface.co/okayuji/Haas-ja-v1.5-CoreML-INT8
-- https://huggingface.co/third-intelligence/Haas-ja-v1.5
-- https://huggingface.co/third-intelligence/Haas-ja-v1.5-CoreML
-- https://huggingface.co/okayuji/Haas-ja-v1.0-CoreML-INT8
-- https://huggingface.co/Sanami/haas-ja-coreml
+- Repositorio Hugging Face: https://huggingface.co/okayuji/Haas-ja-v1.5-CoreML-INT8
+- Modelo base: https://huggingface.co/third-intelligence/Haas-ja-v1.5
+- Paquete oficial Core ML con inferencia lista: https://huggingface.co/third-intelligence/Haas-ja-v1.5-CoreML
+- Generacion anterior con el mismo layout: https://huggingface.co/okayuji/Haas-ja-v1.0-CoreML-INT8
+- Configuracion de conversion Core ML: https://huggingface.co/Sanami/haas-ja-coreml
+- Revision con estilo verbatim: https://huggingface.co/okayuji/Haas-ja-v1.5-CoreML-INT8/tree/b880aab91454f333190d9993f4a671b987df6687

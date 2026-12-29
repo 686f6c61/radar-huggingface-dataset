@@ -1,99 +1,116 @@
 # Aishaaaaaahdiei3u/thawq-model
 
 ## Resumen
-Thawq (ذوق) es un clasificador binario de sentimiento para reseñas de restaurantes en árabe, desarrollado por el usuario Aishaaaaaahdiei3u. Asigna a cada texto árabe una etiqueta de satisfecho (1) o insatisfecho (0). No es un modelo de lenguaje generativo, sino un pipeline clásico de limpieza de texto, gestión de negaciones, vectorización TF-IDF (hasta 8000 palabras y bigramas) y una red neuronal densa con una capa oculta de 32 neuronas.
 
-Su relevancia es práctica: con un artefacto de solo 2,4 MB logra una precisión de 0,897 en 7049 reseñas de prueba y 0,884 específicamente en reseñas de restaurantes, frente a 0,634 de la línea base trivial. En la comparación contra un BERT árabe ligero (`bert-mini-arabic`, 11,8 MB), la precisión global fue muy similar (0,891 frente a 0,900), por lo que el autor priorizó el modelo simple por tamaño y velocidad.
+Thawq (ذوق) es un clasificador binario de sentimiento para resenas de restaurantes en arabe, desarrollado por el usuario Aishaaaaaahdiei3u y publicado en Hugging Face bajo licencia MIT. Convierte una resena en dos clases: satisfecho (1) o no satisfecho (0). El pipeline declarado es `text-classification` y el unico idioma soportado es el arabe.
 
-Está pensado para aplicaciones de análisis de reputación y satisfacción de clientes en árabe (restaurantes y entregas a domicilio), con licencia MIT y descargas nulas en el momento de la consulta.
+El modelo no es un transformer preentrenado, sino un clasificador clasico: limpieza de texto, tratamiento de la negacion (por ejemplo, «مو حلو» se convierte en «لا_حلو»), vectorizacion TF-IDF con hasta 8000 palabras y pares de palabras, y una red neuronal con una sola capa oculta de 32 neuronas. El artefacto principal es un unico `model.json` de 2,4 MB que contiene el vocabulario y los pesos.
+
+Su relevancia radica en la eficiencia: con 2,4 MB frente a los 11,8 MB de `bert-mini-arabic`, obtiene una precision de 0,897 en 7049 resenas de prueba y se acerca al transformer en el subconjunto de restaurantes (0,879 frente a 0,872), lo que lo hace atractivo para despliegues con recursos muy limitados o inferencia en CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal densa (perceptrón multicapa) sobre características TF-IDF; no es un transformer |
-| Parametros totales | No disponible (artefacto de 2,4 MB; vocabulario de hasta 8000 términos y bigramas y una capa oculta de 32 neuronas) |
+| Arquitectura | Red neuronal feed-forward sobre vectorizacion TF-IDF (8000 palabras y pares de palabras), una capa oculta de 32 neuronas |
+| Parametros totales | No disponible (no se informa del numero de pesos; el artefacto `model.json` ocupa 2,4 MB) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; entrada procesada como bolsa de términos TF-IDF |
-| Tipos de cuantizacion | No aplica (pesos en `model.json` con numpy) |
-| Idiomas soportados | Árabe (ar) |
+| Longitud de contexto | No disponible (el modelo opera sobre el vector TF-IDF de la resena completa, sin ventana de contexto declarada) |
+| Tipos de cuantizacion | No disponible (los pesos se almacenan en `model.json`; no se documentan formatos cuantizados) |
+| Idiomas soportados | Arabe (`ar`) |
 | Licencia | MIT |
-| Formato de pesos | JSON (`model.json`); código de inferencia en Python (`predict.py`) |
+| Formato de pesos | `model.json` (vocabulario y pesos de la red neuronal); no se publican safetensors ni GGUF |
+| Tarea | Clasificacion de texto binaria (sentimiento de resenas de restaurantes) |
+| Metricas declaradas | Accuracy y F1 |
+| Dataset de entrenamiento | Aishaaaaaahdiei3u/thawq-reviews |
 
 ## Arquitectura y entrenamiento
-El pipeline consta de tres etapas: limpieza del texto árabe, normalización de la negación (por ejemplo, «مو حلو» se transforma en «لا_حلو») y vectorización TF-IDF con un máximo de 8000 palabras y bigramas. Sobre esas características se entrena una red neuronal con una única capa oculta de 32 neuronas que produce la clasificación binaria.
 
-Los datos provienen de dos fuentes: Talabat (conjunto de reseñas de entregas, 2025, CC BY 4.0) y RES.csv de ElSahar y El-Beltagy (2015), que se usó en entrenamiento pero no se redistribuye por tener licencia no especificada. Se añadieron 320 frases negativas cortas generadas por código, únicamente al conjunto de entrenamiento y excluidas del conjunto de prueba, para mejorar el tratamiento de la negación. El conjunto de prueba alcanza las 7049 reseñas. No se documenta el número total de tokens ni el tamaño del conjunto de entrenamiento. La comparación con `bert-mini-arabic` se realizó entrenando en Kaggle con GPU T4 sobre los mismos datos, con un reparto 80/10/10 que reentrenó el modelo simple y explica las ligeras diferencias entre tablas.
+El pipeline es secuencial: limpieza del texto, normalizacion de la negacion (el ejemplo citado en la model card es «مو حلو» convertido en «لا_حلو»), extraccion de caracteristicas mediante TF-IDF limitado a 8000 palabras y pares de palabras, y clasificacion con una red neuronal de una capa oculta de 32 neuronas que produce la etiqueta binaria 1 (satisfecho) o 0 (no satisfecho). Durante el entrenamiento se anadieron 320 frases de negacion cortas generadas por codigo; estas se incorporaron unicamente al conjunto de entrenamiento y no al de prueba.
+
+El entrenamiento se realizo sobre el dataset `thawq-reviews`, que combina resenas de Talabat (dataset de Mendeley, Dheya Mustafa, 2025, licencia CC BY 4.0) y `RES.csv` (ElSahar y El-Beltagy, 2015), este ultimo usado solo en entrenamiento y no redistribuido porque su licencia no esta definida. Se evaluo en 7049 resenas de prueba y, en una comparacion posterior, frente a `bert-mini-arabic` entrenado en Kaggle con GPU T4 y el mismo dato, sobre 3525 resenas no vistas. En esa comparacion el modelo simple se reentreno con una particion 80/10/10, por lo que sus cifras difieren ligeramente de la tabla principal. La model card indica que se eligio el modelo simple por ser mas pequeno y rapido, con un resultado cercano en resenas de restaurantes.
 
 ## Capacidades
-- Clasificación binaria de sentimiento (satisfecho/insatisfecho) en reseñas árabes de restaurantes y servicios de entrega.
-- Manejo explícito de negaciones mediante la normalización de expresiones negativas antes de la vectorización.
-- Extracción de características con TF-IDF sobre palabras y bigramas (hasta 8000 términos).
-- Inferencia muy ligera: solo requiere numpy y el archivo `model.json`.
-- No soporta generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling, agentes ni razonamiento multi-paso.
-- Sin capacidades multilingües: solo árabe.
+
+- Clasificacion binaria de sentimiento en resenas de restaurantes en arabe (clase 1: satisfecho; clase 0: no satisfecho).
+- Manejo explicito de la negacion mediante normalizacion previa del texto.
+- Clasificacion de resenas de restaurantes (subconjunto RES) y de resenas de reparto (subconjunto Talabat).
+- Inferencia en Python con dependencias minimas (`numpy`), sin necesidad de framework de deep learning completo.
+- No soporta tool calling ni function calling.
+- No soporta razonamiento multi-paso ni uso como agente.
+- No tiene capacidades multilingues: solo arabe.
+- No tiene modo de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
-- Monitorización de reputación de restaurantes: procesar en lote las reseñas de un local y obtener la proporción de satisfacción por establecimiento para detectar caídas de calidad.
-- Análisis de opiniones en plataformas de entrega a domicilio: clasificar las reseñas de Talabat y similares para medir la satisfacción del reparto y de la comida por separado.
-- Enrutamiento de incidencias en atención al cliente: marcar automáticamente la reseña insatisfecha (etiqueta 0) para que pase a un equipo de soporte o a un gestor humano.
-- Paneles de control para cadenas de restauración: agregar las etiquetas por sucursal, ciudad o franja horaria y alimentar informes periódicos.
-- Investigación sobre sentimiento árabe: usar el modelo como baseline económico y reproducir la comparación con `bert-mini-arabic` a partir del notebook `Thawq.ipynb`.
-- Filtrado previo antes de modelos generativos: clasificar una gran cantidad de reseñas en un servidor CPU y reservar los modelos más costosos para casos ambiguos o de baja confianza.
-- Despliegue en dispositivos con recursos limitados: al ocupar 2,4 MB, se puede integrar en microservicios o aplicaciones móviles sin GPU.
+
+- Moderacion y analisis de opiniones en plataformas de reparto: clasificar automaticamente cada resena de restaurante como positiva o negativa para priorizar incidencias de calidad; el modelo es adecuado porque su accuracy en el subconjunto Talabat es 0,902.
+- Cuadro de mando de satisfaccion por restaurante: procesar el historico de resenas en lotes y agregar la proporcion de sentimiento positivo por local, aprovechando que el modelo corre en CPU con un artefacto de 2,4 MB.
+- Enrutamiento de reclamaciones: enviar a un equipo de atencion al cliente solo las resenas clasificadas como negativas, reduciendo el volumen de revision manual.
+- Analisis de opiniones tras cambios de menu o cierres temporales: comparar la tasa de sentimiento positivo antes y despues en resenas recogidas por fecha, dado el bajo coste por inferencia.
+- Inferencia en el borde o en entornos sin GPU: el modelo se ejecuta con `numpy` y `predict.py`, util para desplegar la clasificacion dentro de un servidor pequeno o en un flujo local.
+- Etiquetado previo para curar datos de entrenamiento: usar las predicciones como primera pasada de etiquetado de resenas y revisar manualmente solo las de baja confianza.
+- Evaluacion academica de lineas base: servir como referencia ligera frente a transformers en estudios de sentimiento arabe, con una accuracy de 0,897 y un tamano de 2,4 MB.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo simple sobre 7049 reseñas de prueba:
+Resultados sobre 7049 resenas de prueba:
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| Precisión global | 0,897 |
-| Precisión en reseñas de restaurantes (RES) | 0,884 |
-| Precisión en reseñas de entrega (Talabat) | 0,902 |
+| Accuracy | 0,897 |
+| Accuracy en resenas de restaurantes (RES) | 0,884 |
+| Accuracy en resenas de reparto (Talabat) | 0,902 |
 | Macro F1 | 0,889 |
-| Línea base trivial (predecir siempre la clase mayoritaria) | 0,634 |
+| Linea base (predecir siempre la clase mayoritaria) | 0,634 |
 
-Comparación con `bert-mini-arabic` sobre 3525 reseñas no vistas en entrenamiento (modelo simple reentrenado con reparto 80/10/10):
+Comparacion frente a `bert-mini-arabic` (ambos entrenados con los mismos datos, evaluados sobre 3525 resenas no vistas; el modelo simple reentrenado con particion 80/10/10):
 
 | Prueba | Modelo simple | BERT ligero |
 |---|---|---|
-| Precisión general | 0,891 | 0,900 |
-| Reseñas de restaurantes | 0,879 | 0,872 |
-| Reseñas de entrega | 0,897 | 0,912 |
-| Reseñas con negación | 0,878 | 0,867 |
-| Tamaño del archivo | 2,4 MB | 11,8 MB |
+| Accuracy general | 0,891 | 0,900 |
+| Resenas de restaurantes | 0,879 | 0,872 |
+| Resenas de reparto | 0,897 | 0,912 |
+| Resenas con negacion | 0,878 | 0,867 |
+| Tamano del fichero | 2,4 MB | 11,8 MB |
+
+No se publican resultados de MMLU, HumanEval ni GSM8K; el modelo solo aborda clasificacion binaria de texto en arabe.
 
 ## Requisitos de hardware
-- Inferencia íntegra en CPU; no requiere GPU.
-- VRAM estimada: 0 GB. Memoria RAM mínima del orden de decenas de megabytes, incluyendo el vocabulario TF-IDF y los pesos.
-- Cabe en cualquier GPU de consumo; no se aprovecha de ella.
-- Despliegue mediante Python y numpy con `predict.py`, o reimplementando el pipeline TF-IDF más red neural en el lenguaje que se prefiera.
-- No compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un transformer.
-- Latencia y throughput: no se publican cifras; por tamaño y arquitectura caben estimaciones del orden de milisegundos por inferencia en CPU, sin datos medidos disponibles.
-- También se puede probar desde la interfaz web de Hugging Face Spaces enlazada en la ficha.
+
+- VRAM para inferencia: no aplica en la practica; el modelo es una red de 32 neuronas sobre TF-IDF y se ejecuta en CPU con `numpy`.
+- GPU recomendadas: ninguna es necesaria. En la comparativa, el entrenamiento de `bert-mini-arabic` se realizo con una GPU T4 de Kaggle, pero el modelo simple no requiere aceleracion.
+- Cabe en cualquier GPU de consumo; tambien funciona sin GPU.
+- Opciones de despliegue: ejecucion directa con `predict.py` y `numpy`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, ya que no se publican pesos en esos formatos.
+- Latencia y throughput estimados: no disponible (no se reportan mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Precisión | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Thawq (este modelo) | No disponible (artefacto 2,4 MB) | No aplica (TF-IDF) | 0,897 (7049 pruebas) | MIT | Hugging Face, `model.json` y `predict.py` |
-| `bert-mini-arabic` | No disponible (artefacto 11,8 MB) | No disponible | 0,900 general / 0,872 restaurantes (3525 pruebas) | No disponible en la información | Comparado en la ficha del autor |
-| Alternativas comparables de clasificación de sentimiento árabe | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Thawq (este modelo) | `model.json` de 2,4 MB; red de 32 neuronas sobre TF-IDF | No disponible | Accuracy 0,897 en 7049 resenas; macro F1 0,889 | MIT | Hugging Face y Space publico |
+| `bert-mini-arabic` (referencia de la propia model card) | 11,8 MB en la comparacion | No disponible | Accuracy general 0,900; restaurantes 0,872; negacion 0,867 | No disponible | Usado solo en la comparacion descrita |
+| Otros clasificadores de sentimiento arabe basados en transformers | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+El unico competidor con datos en la informacion disponible es `bert-mini-arabic`, con una ventaja de 0,009 en accuracy general y 0,015 en resenas de reparto, pero peor resultado en restaurantes (0,872 frente a 0,879) y en negacion (0,867 frente a 0,878), con un fichero casi cinco veces mayor.
 
 ## Limitaciones y advertencias
-- Puede fallar con ironía y con reseñas de sentimiento mixto (quejas y elogios en el mismo texto).
-- Las negaciones con palabras poco representadas en los datos, como el ejemplo «المشاوي مو طرية», presentan mayor riesgo de error.
-- Cobertura limitada de dialectos árabes poco presentes en el conjunto de entrenamiento.
-- No es un modelo generativo: no produce texto ni explica sus decisiones; solo devuelve una etiqueta.
-- La licencia del conjunto RES.csv no está especificada, por lo que su redistribución no es segura; los pesos publicados tienen licencia MIT.
-- No se han publicado resultados de sesgos ni evaluaciones de robustez fuera del dominio de restaurantes y entregas.
-- Sin datos de calibración de probabilidades ni umbrales recomendados; la salida binaria debe validarse en producción con datos propios.
-- Creado y actualizado el 25 de diciembre de 2026, sin descargas ni valoraciones en el momento de la consulta; se recomienda evaluación propia antes de uso comercial.
+
+- Puede fallar con sarcasmo y con resenas que mezclan aspectos positivos y negativos.
+- El manejo de la negacion es fragil cuando la palabra anexa aparece pocas veces en los datos (la model card cita como ejemplo «المشاوي مو طرية»).
+- Cobertura limitada de dialectos poco representados en el conjunto de entrenamiento.
+- Solo arabe: no procesa resenas en otros idiomas.
+- La model card advierte explicitamente de que el modelo debe evaluarse en negacion, sarcasmo y variacion dialectal antes de usarse fuera de los datos de entrenamiento.
+- Se anadieron 320 frases de negacion generadas por codigo solo al entrenamiento; el rendimiento en negacion del mundo real puede diferir.
+- La comparacion con `bert-mini-arabic` se hizo con una particion distinta (80/10/10), por lo que los numeros del modelo simple no son directamente equiparables a la tabla principal.
+- La licencia MIT permite uso comercial, pero `RES.csv` se uso en entrenamiento sin redistribuirse por tener licencia no definida; conviene revisar ese aspecto antes de usos comerciales derivados del conjunto de datos.
+- La model card indica que ChatGPT ayudo a revisar la documentacion; los datos de la ficha proceden de la model card y no se han verificado de forma independiente.
+- Es un modelo binario de un solo dominio (restaurantes y reparto); no es apto para clasificacion multietiqueta ni para generacion de texto.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Aishaaaaaahdiei3u/thawq-model
-- Dataset de reseñas: https://huggingface.co/datasets/Aishaaaaaahdiei3u/thawq-reviews
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Aishaaaaaahdiei3u/thawq
-- Dataset Talabat (Mendeley): https://data.mendeley.com/datasets/gpg5s6g8s7/2
-- Repositorio con RES.csv: https://github.com/hadyelsahar/large-arabic-sentiment-analysis-resouces
+
+- Hugging Face: https://huggingface.co/Aishaaaaaahdiei3u/thawq-model
+- Space de demostracion: https://huggingface.co/spaces/Aishaaaaaahdiei3u/thawq
+- Dataset: https://huggingface.co/datasets/Aishaaaaaahdiei3u/thawq-reviews
+- Dataset Talabat (Mendeley, Dheya Mustafa, 2025): https://data.mendeley.com/datasets/gpg5s6g8s7/2
+- RES.csv (ElSahar y El-Beltagy, 2015): https://github.com/hadyelsahar/large-arabic-sentiment-analysis-resouces
+- Pagina de perfil citada en la model card: https://huggingface.co/ChickenBroster

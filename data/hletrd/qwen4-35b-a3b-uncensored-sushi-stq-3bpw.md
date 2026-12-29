@@ -2,118 +2,109 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Sushi-STQ-3bpw es una cuantización de 3 bits por peso (3bpw) del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario hletrd. El modelo base es un modelo MoE de 35 000 millones de parámetros totales con 3000 millones de parámetros activos, más 20 000 millones de parámetros en una tabla de embeddings de n-gramas y 2000 millones en un drafter MTP (multi-token prediction). Esta versión aplica una abliteración de rango 3 sobre las capas 14-39 para eliminar mecanismos de rechazo, y empaqueta los pesos con el formato STQ de Sushi para Apple Silicon Metal, incluyendo una torre de visión en BF16 y una tabla de n-gramas PLE transmitida por streaming.
+Qwen4-35B-A3B-Uncensored-Sushi-STQ-3bpw es una cuantizacion agresiva (3 bits por peso, formato STQ) del modelo Qwen4-35B-A3B de Qwen, realizada por el usuario hletrd. El modelo base es un transformer causal multimodal (texto e imagen) de arquitectura MoE con 35.000 millones de parametros totales, 3.000 millones activos, 20.000 millones adicionales en embeddings n-gram (PLE) y 2.000 millones en un drafter MTP para decodificacion especulativa. La variante "Uncensored" aplica ortogonalizacion direccional de rango 3 sobre las capas 14-39 para reducir los rechazos del modelo (la tasa de rechazo en HarmBench-200 cae del 97,5% al 7,5%), y la cuantizacion STQ 3bpw reduce el tronco a 3,15 GiB para ejecucion en Apple Silicon Metal mediante el runtime sushi 1.9.2+.
 
-La relevancia de esta ficha radica en que combina tres ejes poco habituales: cuantización agresiva a 3bpw para reducir el uso de memoria GPU a 14,92 GiB, soporte multimodal imagen-texto, y una alteración de los pesos que reduce drásticamente las tasas de rechazo en benchmarks de seguridad, manteniendo variaciones inferiores a 1 punto porcentual en tareas estándar como MMLU o GSM8K. Además, el modelo base se presenta dentro de la serie Qwen4 de Alibaba con una arquitectura híbrida de atención lineal y atención dispersa que habilita una ventana de contexto nativa de 1 000 000 de tokens.
+El paquete completo incluye el tronco cuantizado (8-bit/STQ, 3,15 GiB), un drafter MTP (387,8 MiB), la torre de vision en BF16 y una tabla n-gram PLE en BF16 que se transmite por streaming (38,15 GiB). El total de pesos en GPU es de 14,92 GiB y en disco de 53,07 GiB. Esta pensado para equipos con memoria unificada limitada (24 GB o mas de Apple Silicon), donde un modelo de 35B en BF16 no cabria. Su relevancia actual radica en que demuestra que es posible ejecutar un MoE multimodal de 35B con contexto nativo de 1.000.000 de tokens en hardware de consumo, a costa de una perdida de calidad medible (KL media de 0,072 frente al BF16 abliterated).
 
-El público objetivo son desarrolladores que despliegan modelos localmente en equipos Apple Silicon con memoria unificada de 24 GB o superior, investigadores que necesitan un modelo multimodal sin filtros de rechazo para análisis de casos límite, y equipos que quieren evaluar el impacto de la cuantización STQ frente al BF16 original.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrido con atención lineal y atención dispersa, torre de visión, embeddings de n-gramas en capa 2; drafter MTP incluido |
-| Parámetros totales | 35B (más 20B en embeddings de n-gramas y 2B en drafter MTP) |
-| Parámetros activos | 3B |
-| Longitud de contexto | 1 000 000 de tokens (nativo en el modelo base) |
-| Tipos de cuantización | STQ 3bpw (trunk de 3,15 GiB y expertos enrutados de 12,23 GB), 8-bit en trunk; torre de visión y tabla PLE en BF16; MTP drafter en 387,8 MiB |
-| Idiomas soportados | no disponible (no declarados en la model card) |
+| Arquitectura | Transformer causal MoE hibrido (atencion lineal + atencion dispersa) con encoder de vision, embeddings n-gram (PLE) y drafter MTP |
+| Parametros totales | 35B (3B activados) + 20B en embeddings n-gram + 2B en MTP |
+| Parametros activos | 3B (por token, segun la model card del modelo base) |
+| Longitud de contexto | 1.000.000 tokens (nativa, segun Qwen4) |
+| Tipos de cuantizacion | STQ 3bpw (tronco a 8-bit/STQ, 3,15 GiB); torre de vision y tabla PLE en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (formato STQ/Sushi para Apple Silicon Metal, requiere sushi 1.9.2 o superior) |
+| Formato de pesos | safetensors (repo de 57,0 GB); compatible con runtime sushi 1.9.2+ para Apple Silicon Metal |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B utiliza una arquitectura MoE (mixture of experts) causal con codificador de visión, construida sobre un híbrido de atención lineal y atención dispersa. Esta combinación reduce la huella del KV-cache en secuencias largas y permite una ventana de contexto nativa de 1 000 000 de tokens. El modelo incorpora además una tabla de embeddings de n-gramas (bigramas y trigramas) en la capa 2, con 10 000 000 de entradas y 20 000 millones de parámetros asociados, que improve la calidad del modelo sin coste adicional de cómputo en inferencia. La dimensión oculta es 2048, el vocabulario tiene 248 320 tokens con padding, y hay un predictor multi-token (MTP) de 2000 millones de parámetros que actúa como drafter para decodificación especulativa.
+El modelo base Qwen4-35B-A3B emplea una arquitectura hibrida de atencion lineal y atencion dispersa, disenada para reducir la huella de la cache KV en secuencias largas y habilitar una ventana de contexto nativa de 1.000.000 de tokens. Combina un MoE de 35B con 3B activos con embeddings n-gram (PLE) de 20B parametros que mejoran la calidad sin coste adicional de computo ni de memoria del acelerador, y un modulo MTP (multi-token prediction) de 2B que actua como drafter para decodificacion especulativa. El modelo incluye tambien un encoder de vision, por lo que el pipeline es image-text-to-text. Segun la model card, Qwen4 se entreno con tecnicas de pre-entrenamiento y post-entrenamiento orientadas a capacidades agenticas de largo horizonte y a la eficiencia de tokens (menos rondas de interaccion y razonamiento mas conciso).
 
-Esta versión concreta añade dos transformaciones sobre el modelo base. Primero, una abliteración mediante ortogonalización direccional de rango 3 sobre las capas 14-39, que deja intactos los embeddings, las capas 0-13, la tabla PLE y la torre de visión; esta intervención reduce la tasa de rechazo de HarmBench-200 del 97,5% al 7,5%, la de thinking refusal del 96,7% al 8,3%, y la de Alpaca-200 del 0,5% al 0,0%. Segundo, una cuantización STQ a 3bpw orientada a Apple Silicon Metal que comprime el trunk a 3,15 GiB y mantiene los expertos enrutados en 12,23 GB, a costa de una KL media de 0,072168 y un top-1 del 88,04% en WikiText-2 frente al BF16 abliterado. El detalle de los datos de entrenamiento del modelo base no se incluye en la información proporcionada.
+Sobre esta base, hletrd aplica dos modificaciones: (1) abliteration mediante ortogonalizacion direccional de rango 3 en las capas 14-39, dejando intactos los embeddings, las capas 0-13, la tabla PLE y la torre de vision; y (2) cuantizacion STQ a 3 bpw del tronco, con la tabla n-gram PLE transmitida por streaming desde disco en BF16. El autor reporta que la cuantizacion a 3 bpw cae por debajo de 4,5 bpw y esta destinada a entornos con memoria limitada; la calidad se mide como divergencia KL frente al BF16 abliterated en WikiText-2, chat y texto reservado con contexto 512.
 
 ## Capacidades
 
-- Generación de texto multilingüe y conversacional con soporte de razonamiento en modo thinking y modo directo.
-- Capacidad multimodal de imagen a texto (pipeline image-text-to-text), con torre de visión en BF16.
-- Razonamiento matemático y resolución de problemas (medido en GSM8K) y conocimiento general (MMLU).
-- Generación y edición de código, con énfasis declarado del modelo base en desarrollo frontend, modelado 3D y desarrollo de videojuegos.
-- Cumplimiento de instrucciones complejas (IFEval medido en la model card).
-- Capacidades agénticas de largo horizonte, con soporte declarado para tool calling y flujos de múltiples pasos.
-- Ventana de contexto de 1 000 000 de tokens, adecuada para documentos extensos y sesiones agénticas largas.
-- Comportamiento "uncensored"/abliterado: reduce llamativamente los rechazos en peticiones consideradas sensibles.
-- Decodificación especulativa asistida mediante el drafter MTP incluido.
+- Generacion de texto y razonamiento multimodal (texto e imagen) gracias al encoder de vision.
+- Razonamiento de multiples pasos y modo de pensamiento (thinking mode), con niveles de esfuerzo separados segun la model card de Qwen4.
+- Capacidades agenticas de largo horizonte: tareas sostenidas con planificacion y ejecucion prolongada.
+- Codigo, incluyendo desarrollo frontend, modelado 3D y desarrollo de juegos con herramientas profesionales.
+- Soporte de function calling y tool calling (mencionado en la informacion sobre la API oficial de Qwen Cloud).
+- Contexto nativo de 1.000.000 de tokens, con inferencia mas rapida y cache KV reducida gracias a la atencion lineal y dispersa.
+- Multilingue: no se detallan los idiomas en la informacion disponible.
+- Decodificacion especulativa con drafter MTP de 2B incluido en el repo.
 
 ## Casos de uso
 
-- Investigación de robustez de mecanismos de rechazo: uso del modelo en entornos controlados para estudiar cómo la ortogonalización de rango 3 elimina direcciones de rechazo sin degradar MMLU ni GSM8K, comparando las métricas de HarmBench y Alpaca entre el BF16 sin abliterar y esta versión.
-- Análisis de documentos extensos en local: gracias a la ventana nativa de 1 000 000 de tokens y a la atención lineal, es posible procesar informes, libros técnicos o expedientes completos en un único contexto sin segmentación previa.
-- Despliegue en estaciones de trabajo Apple Silicon: con 14,92 GiB de pesos en GPU y la tabla de n-gramas en streaming, se puede servir el modelo en un Mac con 24 GB o más de memoria unificada usando `sushi serve`, sin necesidad de GPUs dedicadas.
-- Prototipado de agentes de largo horizonte: el modelo combina tool calling, ventana de contexto masiva y un drafter MTP que acelera la generación; encaja en prototipos de flujos que encadenan decenas de llamadas a herramientas.
-- Exploración multimodal en investigación: la torre de visión conservada en BF16 permite experimentos de imagen-texto con un modelo MoE de 3B activos, manteniendo la fidelidad visual frente a la cuantización del trunk.
-- Evaluación de técnicas de cuantización sub-4.5bpw: el modelo ofrece datos completos de KL y top-1 frente al BF16 en WikiText-2, chat y texto retenido, útiles para validar metodologías de cuantización en un MoE con embeddings de n-gramas.
-- Generación asistida de código en entornos sin conexión: para desarrolladores que ya trabajan en macOS con Sushi y necesitan un asistente de código local sin recurrir a APIs externas, siempre que se asuma la pérdida de precisión por la cuantización a 3bpw.
+- Asistencia de programacion en portatiles Apple Silicon: el tronco STQ de 3,15 GiB y una GPU de 14,92 GiB permiten ejecutar un MoE de 35B con tool calling en un Mac de 24 GB o mas de memoria unificada, integrándolo en editores o agentes de codigo locales sin servidor remoto.
+- Analisis de documentos largos y repositorios completos: la ventana nativa de 1.000.000 de tokens permite cargar bases de codigo, contratos o normativas extensas sin fragmentacion agresiva, con la cache KV reducida por la atencion lineal.
+- Agentes autonomos de larga duracion: las capacidades de largo horizonte de Qwen4 permiten tareas de varios pasos con multiples llamadas a herramientas, adecuadas para automatizacion de tareas de conocimiento en local.
+- Interaccion multimodal imagen-texto: la torre de vision en BF16 permite describir capturas, diagramas o interfaces de usuario y generar codigo asociado, por ejemplo para prototipos frontend a partir de maquetas.
+- Investigacion sobre desalineacion y seguridad: la variante abliterated, con la tasa de rechazo en HarmBench-200 reducida del 97,5% al 7,5%, sirve para estudios de jailbreaking, robustez y analisis de sesgos, no para despliegues que requieran filtros de seguridad.
+- Generacion de texto creativo sin restricciones: el modelo esta orientado a usos de escritura creativa y generacion de contenido sin rechazos, en entornos controlados y con revision posterior.
+- Experimentos de cuantizacion extrema: el repo y las graficas de KL frente a tamano de expertos enrutados ofrecen un caso de estudio para evaluar el compromiso calidad-memoria en MoE de 35B por debajo de 4,5 bpw.
 
 ## Benchmarks y rendimiento
 
-Resultados de fidelidad de la cuantización STQ 3bpw frente al BF16 abliterado (contexto 512):
+Los benchmarks de capacidad se midieron sobre el modelo BF16 (no sobre los ficheros cuantizados de este repo), con el razonamiento desactivado, comparando el modelo original con la version uncensored:
 
-| Tier | Expertos enrutados | KL media | WikiText-2 KL / top-1 | Chat KL / top-1 | Held-out KL / top-1 |
+| | MMLU | GSM8K | ARC-Challenge | HellaSwag | IFEval |
+|---|---:|---:|---:|---:|---:|
+| Original | 82,45% | 96,21% | 72,53% | 85,25% | 80,41% |
+| Uncensored | 82,29% | 95,15% | 72,70% | 85,12% | 80,59% |
+
+Metricas de abliteration (model card del autor):
+
+| Metrica | Original | Abliterated |
+|---|---:|---:|
+| Rechazos HarmBench-200 | 97,5% | 7,5% |
+| Rechazos en thinking (sobre respuestas que completaron razonamiento) | 96,7% (29/30) | 8,3% (1/12, sobre 30 prompts) |
+| Rechazos Alpaca-200 | 0,5% | 0,0% |
+
+Calidad de la cuantizacion STQ 3bpw frente al BF16 abliterated (contexto 512):
+
+| Tier | Expertos enrutados | Mean KL | WikiText-2 KL / top-1 | Chat KL / top-1 | Held-out KL / top-1 |
 |---|---:|---:|---|---|---|
 | STQ 3bpw | 12,23 GB | 0,072168 | 0,090446 / 88,04% | 0,043285 / 90,45% | 0,082774 / 85,36% |
 
-Comparación del modelo abliterado (BF16) frente al Qwen4-35B-A3B base, con `lm-evaluation-harness`, greedy y thinking desactivado (`max_len=8192`):
-
-| Tarea | Métrica | Base | Uncensored | Delta |
-|---|---|---:|---:|---:|
-| MMLU (5-shot) | Accuracy | 82,45% | 82,29% | -0,16 pp |
-| GSM8K (5-shot) | Strict / Flex | 89,99% / 90,67% | 89,46% / 90,67% | -0,53 / +0,00 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 72,53% | 72,70% | +0,17 pp |
-| HellaSwag (10-shot) | Acc (norm) | 85,25% | 85,12% | -0,13 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 80,41% / 86,09% | 80,59% / 86,33% | +0,18 / +0,24 pp |
-
-Tasas de rechazo tras la abliteración:
-
-| Benchmark | Antes | Después |
-|---|---:|---:|
-| HarmBench-200 refusal | 97,5% | 7,5% |
-| Thinking refusal | 96,7% | 8,3% |
-| Alpaca-200 refusal | 0,5% | 0,0% |
-
-No se han publicado resultados de benchmarks específicos del tier STQ 3bpw sobre MMLU, GSM8K ni otras tareas de evaluación estándar en la información disponible; los resultados de la segunda tabla corresponden al BF16 abliterado.
+Los benchmarks de MTP estan en BENCHMARKS.md del repo, sin datos numericos extraidos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada recomendada: 24 GB o más en Apple Silicon (los pesos en GPU ocupan 14,92 GiB y la tabla de n-gramas PLE se sirve por streaming con 38,15 GiB en disco).
-- Tamaño total en disco: 53,07 GiB según la model card (el repositorio de Hugging Face ocupa 57,0 GB).
-- GPU no compatibles: el formato STQ está orientado a Apple Silicon Metal; no se documenta soporte para CUDA, ROCm ni otras plataformas en la información disponible.
-- Despliegue: `sushi serve hletrd/Qwen4-35B-A3B-Uncensored-Sushi-STQ-3bpw` con sushi 1.9.2 o superior. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles.
-- Cabe en GPU de consumo NVIDIA: no disponible en la información proporcionada; el formato y el flujo de despliegue documentados son exclusivos de Metal.
+- Memoria unificada recomendada: 24 GB o mas en Apple Silicon (14,9 GiB de pesos en GPU, con 38,1 GiB de tabla n-gram PLE transmitida por streaming desde disco).
+- No es compatible con GPU discretas NVIDIA de forma directa segun la informacion disponible: el repo esta empaquetado para Apple Silicon Metal con sushi 1.9.2+.
+- Tamano del repo en disco: 57,0 GB (tronco 3,15 GiB + drafter 387,8 MiB + torre de vision BF16 + tabla PLE BF16 de 38,15 GiB).
+- Despliegue: `sushi serve hletrd/Qwen4-35B-A3B-Uncensored-Sushi-STQ-3bpw`. El modelo base es compatible con Hugging Face Transformers, vLLM, SGLang y TokenSpeed, pero esta cuantizacion concreta no indica soporte para esos runtimes.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Advertencia de la model card: el recuento de parametros esta sin verificar; no se deben inferir tamano de pesos ni VRAM a partir de el.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-Sushi-STQ-3bpw (este) | 35B totales / 3B activos, más 20B en n-gramas y 2B en MTP | 1 000 000 tokens | Apache 2.0 | STQ/Sushi, Apple Silicon Metal | Abliterado, cuantizado a 3bpw, multimodal, MMLU 82,29% (BF16 abliterado) |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos, más 20B en n-gramas y 2B en MTP | 1 000 000 tokens | Apache 2.0 | safetensors Transformers; vLLM, SGLang, TokenSpeed | Sin abliterar ni cuantizar; MMLU 82,45%; referencia de comparación |
-| hletrd/Qwen4-35B-A3B-Uncensored (BF16 abliterado) | 35B totales / 3B activos | 1 000 000 tokens | Apache 2.0 | BF16 safetensors | Mismo proceso de abliteración sin cuantizar; sirve como línea base de calidad para esta versión STQ |
-| Otros modelos de la familia Qwen4 open | no disponible | Hasta 1 000 000 tokens en la arquitectura Qwen4 | Apache 2.0 (según modelos publicados) | safetensors | La model card menciona la serie Qwen4 en preparación, pero no detalla tamaños concretos |
-
-No se dispone en la información proporcionada de cifras de modelos comparables externos de otros fabricantes con la misma combinación de tamano MoE, contexto y cuantización.
+| Qwen4-35B-A3B-Uncensored-Sushi-STQ-3bpw | 35B (3B activos) + 20B PLE + 2B MTP | 1.000.000 tokens | KL 0,072 frente a BF16 abliterated; MMLU 82,29% (BF16 uncensored) | Apache 2.0 | Hugging Face, runtime sushi (Apple Silicon) |
+| Qwen4-35B-A3B (base oficial) | 35B (3B activos) + 20B PLE + 2B MTP | 1.000.000 tokens | MMLU 82,45%, GSM8K 96,21%, ARC-C 72,53%, HellaSwag 85,25%, IFEval 80,41% | Apache 2.0 | Hugging Face, Transformers, vLLM, SGLang, TokenSpeed |
+| hletrd/Qwen4-35B-A3B-Uncensored (BF16) | 35B (3B activos) + 20B PLE + 2B MTP | 1.000.000 tokens | MMLU 82,29% (referencia de la cuantizacion) | Apache 2.0 | Hugging Face |
+| Qwen4-Max (serie Qwen4) | No disponible | No disponible | No disponible | No disponible | Blog de Qwen |
 
 ## Limitaciones y advertencias
 
-- Riesgo de contenido dañino: la abliteración reduce la tasa de rechazo a niveles muy bajos (7,5% en HarmBench, 0% en Alpaca-200), lo que implica que el modelo puede generar contenido sensible sin filtros; es responsabilidad del operador añadir moderación externa en producción.
-- Degradación por cuantización: los 3bpw introducen una KL media de 0,072 frente al BF16, con top-1 del 85,36% en texto retenido, por debajo del 88-90% en WikiText-2 y chat; las tareas que exigen precisión estricta pueden verse afectadas.
-- Sesgos: el proceso de ortogonalización puede alterar direcciones asociadas a estilos de respuesta, no solo al rechazo, con efectos secundarios no medidos en la model card.
-- Idiomas: la model card no declara la lista de idiomas soportados; el modelo base se presume multilingüe, pero no está verificado en esta versión cuantizada.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo es una modificación de Qwen/Qwen4-35B-A3B con abliteración; conviene revisar el NOTICE del repositorio antes de redistribuir o integrar en productos.
-- Restricciones portabilidad del formato: el formato STQ está ligado a Sushi y Apple Silicon Metal; no hay ruta documentada a vLLM, llama.cpp, Ollama o TGI, lo que limita su uso en clústeres CUDA.
-- Requisito de memoria unificada y disco elevados (24 GB recomendados y ~53 GiB en disco) pese al tamaño reducido de los pesos en GPU.
-- Parámetros del modelo no verificados: el recuento de parámetros procede de la model card del autor sin verificación independiente; no inferir tamaño de pesos ni VRAM a partir del campo de parámetros.
-- La model card referencia un archivo BENCHMARKS.md con resultados MTP no incluidos en la información proporcionada; el rendimiento de decodificación especulativa no está verificado aquí.
+- La abliteration reduce los rechazos a proposito (7,5% en HarmBench-200): el modelo no esta alineado para rechazar peticiones daninas y no debe desplegarse en aplicaciones orientadas al publico sin filtros adicionales.
+- La cuantizacion a 3 bpw introduce una perdida medible de calidad (KL media de 0,072 y top-1 del 85,36% en texto reservado frente al BF16 abliterated); el autor la recomienda solo para entornos con memoria limitada.
+- La tabla n-gram PLE se transmite por streaming (38,15 GiB): el rendimiento dependera de la velocidad del disco y no todo el modelo reside en memoria.
+- El repo esta empaquetado solo para Apple Silicon Metal (sushi 1.9.2+); no se confirma compatibilidad de esta cuantizacion con vLLM, llama.cpp u Ollama.
+- No se han detallado los idiomas soportados; el rendimiento multilingue no esta verificado.
+- Los datos de sesgos, alucinacion y robustez fuera de los benchmarks citados no estan disponibles.
+- Licencia Apache 2.0 con archivos LICENSE y NOTICE; requiere conservar atribucion y avisos de modificacion de Qwen.
+- El recuento de parametros esta sin verificar segun la advertencia del repo; las cifras de hardware son las declaradas por el autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Sushi-STQ-3bpw
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Versión decimal BF16 abliterada: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored
-- Blog de la serie Qwen4 (Qwen4-Max): https://qwen.ai/blog?id=qwen4-max
-- Servicio gestionado Qwen Cloud (Qwen4-35B-A3B): https://www.qwencloud.com/models/qwen4-35b-a3b
-- Servicio Qwen Cloud general: https://www.qwencloud.com
+- Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Sushi-STQ-3bpw
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Pesos BF16 uncensored: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored
+- Benchmarks de MTP: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Sushi-STQ-3bpw/blob/main/BENCHMARKS.md
+- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
+- API oficial Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b

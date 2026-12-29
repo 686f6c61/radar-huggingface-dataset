@@ -2,106 +2,106 @@
 
 ## Resumen
 
-Qwen2.5-0.5B-Instruct para LiteRT-LM es una conversión cuantizada del checkpoint `Qwen/Qwen2.5-0.5B-Instruct` de Alibaba Qwen, realizada por litetune (versión 0.13.1) y empaquetada en bundles `.litertlm` para el runtime LiteRT-LM 0.21.0. El objetivo es desplegar un modelo de generación de texto de 0,5 mil millones de parámetros directamente en dispositivos (móviles Android/iOS, web, Flutter) con el runtime de Google para edge computing.
+`litetune/qwen2.5-0.5b-instruct-litert-lm` es una conversión y cuantización del modelo instructivo Qwen2.5-0.5B-Instruct de Alibaba Qwen, empaquetada para el runtime LiteRT-LM 0.21.0 con el objetivo de ejecutarse en dispositivos ("on-device"). El repositorio lo publica litetune y contiene dos paquetes `.litertlm` para CPU (int8 e int4) y cuatro builds compilados para las NPU de Qualcomm Snapdragon (SM8550, SM8650, SM8750 y SM8850).
 
-La conversión mantiene la naturaleza instruct del modelo base, con plantilla de chat incluida en el bundle, y ofrece varias recetas de cuantización: `dynamic_wi8_afp32` (int8, 647.394.224 bytes), `dynamic_wi4b32_afp32` con GPTQ (int4, 359.285.888 bytes) y cuatro variantes compiladas para NPUs de Qualcomm Snapdragon (SM8550, SM8650, SM8750 y SM8850), de unos 654-655 MB cada una, generadas con QAIRT 2.53.0.
+El modelo base es un transformer de 0,5 mil millones de parámetros con una ventana de contexto de 32.768 tokens y soporte declarado de más de 29 idiomas. Su relevancia ahora es práctica: permite desplegar un modelo instructivo con capacidad de conversación y generación de texto en teléfonos y equipos sin GPU, con paquetes de entre 359 MB y 655 MB, sin depender de la nube.
 
-Su relevancia es práctica: permite ejecutar un modelo instruct de Qwen2.5 en hardware móvil sin GPU de datacenter, con verificación de calidad frente al modelo original en transformers. No obstante, el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no se publican resultados de benchmarks estándar.
+La conversión incluye mediciones de calidad y rendimiento realizadas por el autor sobre 1.000 frases del conjunto `dair-ai/emotion`, además de cifras de prefill y decodificación en dos teléfonos reales (Galaxy S25 Ultra y Galaxy S23 Ultra). Los paquetes están licenciados bajo Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (hereda la de Qwen2.5-0.5B-Instruct) |
-| Parametros totales | ~0,5 mil millones (modelo base Qwen2.5-0.5B-Instruct) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 1024 posiciones de KV cache en los ficheros NPU; no disponible para los ficheros CPU/GPU en la informacion proporcionada |
-| Tipos de cuantizacion | int8 (`dynamic_wi8_afp32`), int4 (`dynamic_wi4b32_afp32` con GPTQ), y bundles compilados para NPU de Qualcomm |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.litertlm` (bundle LiteRT-LM; no safetensors ni GGUF) |
-
-Detalle de los ficheros incluidos:
-
-| Carpeta | Receta | Tamano de `model.litertlm` | sha256 (8 primeros) | Verificacion |
-|---|---|---|---|---|
-| `int8/` | `dynamic_wi8_afp32` | 647.394.224 bytes | `6e74053e` | passed |
-| `int4/` | `dynamic_wi4b32_afp32`, GPTQ | 359.285.888 bytes | `2c51b6bb` | passed |
-| `npu-SM8550/` | Compilado para NPU de Qualcomm SM8550 (QAIRT 2.53.0) | 654.741.203 bytes | `6305e33f` | no ejecutado en dispositivo |
-| `npu-SM8650/` | Compilado para NPU de Qualcomm SM8650 (QAIRT 2.53.0) | 654.708.435 bytes | `9ccf41a3` | no ejecutado en dispositivo |
-| `npu-SM8750/` | Compilado para NPU de Qualcomm SM8750 (QAIRT 2.53.0) | 654.315.219 bytes | `4d6889aa` | no ejecutado en dispositivo |
-| `npu-SM8850/` | Compilado para NPU de Qualcomm SM8850 (QAIRT 2.53.0) | 655.183.571 bytes | `6dfaf32c` | no ejecutado en dispositivo |
+| Arquitectura | Transformer (Qwen2.5, modelo base Qwen/Qwen2.5-0.5B-Instruct) |
+| Parametros totales | 0,5 mil millones (500M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 32.768 tokens (modelo base); los paquetes NPU fueron compilados con KV cache de 1024 posiciones y prefill de 128 tokens |
+| Tipos de cuantizacion | int8 e int4 (CPU); builds NPU compilados con QAIRT 2.53.0 |
+| Idiomas soportados | Más de 29 idiomas según el modelo base; el repositorio no lista idiomas concretos |
+| Licencia | Apache 2.0 |
+| Formato de pesos | `.litertlm` (LiteRT-LM); no se incluyen safetensors ni GGUF |
+| Tamano de los paquetes | int8 CPU: 647 MB; int4 CPU: 359 MB; NPU: ~654-655 MB |
+| Herramientas de conversion | litetune 0.13.1, litert-lm-builder 0.22.0.dev20261221, ai-edge-litert 2.6.0.dev20261221 |
+| Revision del modelo base | 7ae55760 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión cuantizada del checkpoint `Qwen/Qwen2.5-0.5B-Instruct` (revisión `7ae55760`) de Alibaba Qwen, que emplea una arquitectura transformer decoder-only con atención por query/grouped-query attention estándar de la familia Qwen2.5. Litetune no entrena desde cero: transforma y cuantiza el checkpoint original en bundles `.litertlm` compatibles con LiteRT-LM 0.21.0, manteniendo la plantilla de chat en el propio bundle para que el runtime la aplique al construir las conversaciones.
+El modelo subyacente es Qwen2.5-0.5B-Instruct, un transformer denso de 0,5B parámetros ajustado con instrucciones (instruction tuning) por Alibaba Qwen. El repositorio no documenta los datos de entrenamiento, el número de tokens vistos ni si se aplicaron RLHF, DPO u otras técnicas de alineación; esa información corresponde al modelo base y no está incluida en esta ficha.
 
-Dos recetas de cuantización se incluyen: una int8 dinámica (`dynamic_wi8_afp32`, pesos int8 con activaciones fp32) y una int4 dinámica de 4 bits por canal con GPTQ (`dynamic_wi4b32_afp32`). Los ficheros NPU se generaron con `litert-lm-builder` 0.22.0.dev20261221 y `ai-edge-litert` 2.6.0.dev20261221 (builds nightly), compilando el grafo para el backend NPU de LiteRT-LM en cada uno de los SoC Qualcomm indicados; se calibraron con longitudes de prefill de 128 tokens y KV cache de 1024 posiciones.
-
-La verificación (`litetune verify`) compara los ficheros CPU/GPU con `Qwen/Qwen2.5-0.5B-Instruct` en transformers en float32 sobre filas held-out de la tarea emotion, con una instrucción por frase para responder con una de seis palabras de emoción y puntuación por texto exacto. Antes de comparar respuestas, se comprueba que el fichero responde (sin salidas vacías, degeneradas ni tokens especiales) y que el runtime y la referencia renderizan los mismos tokens de prompt. Los ficheros NPU no se ejecutaron en dispositivo porque el backend CPU/GPU de LiteRT-LM no puede ejecutar el grafo compilado.
+La aportación técnica de este repositorio es el pipeline de conversión y cuantización de litetune: se transforma el modelo original en paquetes `.litertlm` ejecutables en LiteRT-LM, tanto en CPU como en la NPU de distintos SoC Snapdragon. Cada carpeta incluye un `convert.json` con la longitud de prefill (128 tokens), la KV cache (1024 posiciones), las longitudes de los prompts de calibración, las versiones de las herramientas y el sha256 del archivo. Los builds NPU se compilaron con QAIRT 2.53.0 para cada SoC concreto, por lo que no son portables entre dispositivos.
 
 ## Capacidades
 
-- Generación de texto e instrucciones conversacionales en formato instruct (heredado de Qwen2.5-0.5B-Instruct), con plantilla de chat incluida en el bundle.
-- Conversación multi-turno mediante `Engine.create_conversation()` del runtime LiteRT-LM.
-- Ejecución en dispositivo (on-device) en Android, iOS, web y Flutter a través de LiteRT-LM.
-- Ejecución en CPU, GPU y en el NPU de SoC Qualcomm compatibles (SM8550, SM8650, SM8750, SM8850) según el fichero elegido.
-- Capacidades de razonamiento, código y matemáticas: heredades del modelo base, aunque no se documentan métricas específicas en la información disponible.
-- Tool calling / function calling y soporte de agentes: no disponible en la información proporcionada para esta conversión.
-- Capacidades multilingües: no disponible (los idiomas no figuran en la ficha original).
-- Capacidad especial: conversión a int4 con GPTQ y compilación a NPU Qualcomm para despliegue móvil.
+- Generación de texto en formato conversacional (el paquete incluye la plantilla de chat y el runtime la aplica).
+- Comprensión y seguimiento de instrucciones, heredada del ajuste instructivo de Qwen2.5-0.5B-Instruct.
+- Capacidad multilingüe declarada de más de 29 idiomas según el modelo base.
+- Ejecución local en CPU (Apple M5 Pro probado) y en NPU de Qualcomm Snapdragon (SM8550 y SM8750 verificados en dispositivo; SM8650 y SM8850 compilados pero no probados).
+- No se documentan en el repositorio capacidades de tool calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Asistente conversacional offline en aplicaciones móviles: usando `int8/model.litertlm` o `int4/model.litertlm` con el backend CPU de LiteRT-LM, la app puede mantener conversaciones multi-turno sin conexión en Android o iOS, con el bundle cargando su propia plantilla de chat.
-- Clasificación ligera de texto en el dispositivo: la propia verificación del repo usa la tarea emotion con respuesta de una palabra, un patrón replicable para etiquetado de sentimiento, intención o categorías sobre frases cortas sin enviar datos a la nube.
-- Integración en apps Flutter multiplataforma: LiteRT-LM expone API para Flutter, web y móvil, de modo que un mismo modelo puede integrarse en un cliente multiplataforma para funciones de resumen, reescritura o respuesta a instrucciones breves.
-- Inferencia en NPU de móviles de gama alta: los bundles `npu-SM8750/` o `npu-SM8850/` permiten descargar la inferencia del CPU a la NPU en dispositivos con esos Snapdragon, útil para ahorrar batería en tareas de chat o autocompletado.
-- Prototipado de asistentes de voz o dictado: el modelo puede actuar como capa de corrección, formateado o generación de respuestas cortas a partir de transcripciones en el propio dispositivo, reduciendo la latencia frente a llamadas a un servidor.
-- Edge computing en dispositivos embebidos Linux/Android: LiteRT-LM y el bundle `.litertlm` permiten desplegar el modelo en dispositivos con recursos limitados para tareas de análisis de texto en local (logs, formularios, mensajes) sin depender de infraestructura cloud.
-- Evaluación comparativa de cuantizaciones: el par `int8/` e `int4/` permite medir el coste de calidad y la reducción de tamaño (647 MB frente a 359 MB) al elegir entre ambos para un producto móvil.
+- Clasificación y etiquetado de texto en el dispositivo: el propio autor valida el modelo con una tarea de clasificación de emociones (seis categorías) sobre 1.000 frases, lo que demuestra su viabilidad para filtrar o etiquetar contenido localmente sin enviar datos a un servidor.
+- Asistente de texto offline en aplicaciones móviles Android: los builds NPU para Snapdragon permiten integrar un chat básico en apps nativas con latencias de decenas de milisegundos por prompt y ~100 tokens/s de decodificación en un Galaxy S25 Ultra.
+- Autocompletado y generación de respuestas cortas en teclados o apps de mensajería: con paquetes de 359-647 MB en CPU, cabe en el almacenamiento de un móvil o un portátil modesto.
+- Prototipado y pruebas de pipelines LiteRT-LM: útil para desarrolladores que quieran validar el flujo `litert-lm run --from-huggingface-repo` antes de entrenar o convertir su propio modelo con litetune.
+- Procesamiento de prompts cortos en dispositivos embebidos: los builds NPU están calibrados para prompts de hasta 896 tokens renderizados, adecuados para consultas breves o resúmenes de fragmentos.
+- Evaluación comparativa de cuantización: el repositorio publica métricas de precisión frente al original (int4: 51,2% vs 41,7%), lo que lo convierte en un caso de estudio para medir el impacto de la cuantización en modelos pequeños.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La única métrica de calidad publicada es la verificación `litetune verify` sobre filas held-out de la tarea emotion, con puntuación por texto exacto frente a `Qwen/Qwen2.5-0.5B-Instruct` en transformers float32, y que el repo reporta como "passed" para `int8` e `int4`; no se incluyen los valores numéricos de acierto.
+Calidad en clasificación de emociones (`dair-ai/emotion`, 1.000 frases, respuesta exacta con una de seis palabras):
+
+| Modelo | Precision | Cambio vs. original |
+|---|---|---|
+| Original (Qwen2.5-0.5B-Instruct, fp32 en Transformers) | 41,7% | — |
+| `int8/` (CPU) | 40,0% | -1,7 puntos (sin diferencia clara) |
+| `int4/` (CPU) | 51,2% | +9,5 puntos (claramente superior) |
+
+Rendimiento en dispositivo (mediana sobre 1.000 filas, backend NPU de LiteRT-LM):
+
+| Carpeta | Telefono | Precision | Cambio vs. original | ms por prompt | tokens/s prefill | tokens/s decode |
+|---|---|---|---|---|---|---|
+| `npu-SM8750/` | Galaxy S25 Ultra | 44,4% | +2,7 puntos | 48 | 3.409 | 102 |
+| `npu-SM8550/` | Galaxy S23 Ultra | 44,0% | +2,3 puntos | 97 | 1.563 | 63 |
+
+Los builds `npu-SM8650/` y `npu-SM8850/` no se probaron en dispositivo. El autor indica que la prueba de emociones mide si la conversión altera las respuestas del modelo, no la calidad absoluta del mismo.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el bundle `int4` ocupa 359.285.888 bytes (~359 MB) y el `int8` 647.394.224 bytes (~647 MB); el modelo cabe en memoria de móviles de gama media y alta, según backend.
-- GPUs recomendadas: no disponible en la información proporcionada (la orientación del repo es on-device, no datacenter).
-- Cabida en GPU consumer: no aplica directamente; el runtime LiteRT-LM está pensado para CPU/GPU/NPU de dispositivo. En un PC con GPU consumer se podría ejecutar con LiteRT-LM si el runtime lo soporta, pero no hay datos de rendimiento.
-- Aceleradores alternativos: NPUs de Qualcomm Snapdragon SM8550, SM8650, SM8750 y SM8850 mediante los bundles `npu-*` (compilados con QAIRT 2.53.0); no se han probado en dispositivo según el autor.
-- Opciones de despliegue: LiteRT-LM 0.21.0 (CLI `litert-lm run` y API Python `litert_lm.Engine`), con backends CPU y GPU; integración en Android, iOS, web y Flutter vía la API de LiteRT-LM. vLLM, llama.cpp, Ollama y TGI no son compatibles con el formato `.litertlm` en la información disponible.
-- Límites de contexto en NPU: los ficheros NPU se calibraron con prefill de 128 tokens y KV cache de 1024 posiciones; prompts superiores a 896 tokens renderizados quedan fuera de la calibración y el propio `convert.json` indica que no se sirvan.
-- Latencia y throughput: no disponible.
+- CPU: los paquetes `int8/` (647 MB) e `int4/` (359 MB) se probaron en la CPU de un Apple M5 Pro con LiteRT-LM 0.21.0.
+- NPU Qualcomm: `npu-SM8550/` (Galaxy S23 Ultra), `npu-SM8650/`, `npu-SM8750/` (Galaxy S25 Ultra) y `npu-SM8850/`; cada build está compilado para un SoC concreto con QAIRT 2.53.0.
+- VRAM: no disponible; el despliegue objetivo es en dispositivo, sin GPU dedicada.
+- GPU: el backend GPU de LiteRT-LM no se probó según la model card.
+- Opciones de despliegue: LiteRT-LM 0.21.0 (`litert_lm.Engine` en Python o el CLI `litert-lm run`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.litertlm` es específico de LiteRT-LM.
+- Latencia y throughput: 48 ms por prompt y 102 tokens/s de decode en Galaxy S25 Ultra; 97 ms y 63 tokens/s en Galaxy S23 Ultra.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Despliegue | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `litetune/qwen2.5-0.5b-instruct-litert-lm` | ~0,5B | 1024 en NPU; no disponible en CPU/GPU | `.litertlm` | Apache-2.0 | Hugging Face, 0 descargas |
-| `Qwen/Qwen2.5-0.5B-Instruct` | 0,5B | no disponible en la informacion de esta busqueda (consultar model card oficial) | safetensors | Apache-2.0 | Hugging Face, modelo upstream |
-| Otras conversiones de Qwen2.5-0.5B-Instruct a formatos de borde (GGUF/ONNX) | 0,5B | no disponible | GGUF/ONNX | Apache-2.0 | no disponible |
+| `litetune/qwen2.5-0.5b-instruct-litert-lm` | 0,5B | 32.768 (base); 1024 KV cache en builds NPU | LiteRT-LM (CPU y NPU Snapdragon) | Apache 2.0 | Hugging Face, 63 descargas en el momento de la consulta |
+| `Qwen/Qwen2.5-0.5B-Instruct` | 0,5B | 32.768 | Transformers, GGUF, vLLM, llama.cpp | Apache 2.0 | Hugging Face, ampliamente usado |
+| Otros modelos de 0,5B (p. ej. variantes de Llama 3.2 1B cuantizadas) | no disponible en esta busqueda | no disponible | no disponible | no disponible | no disponible |
 
-El modelo base `Qwen/Qwen2.5-0.5B-Instruct` es el principal punto de comparación: esta ficha es el mismo checkpoint convertido a un formato ejecutable por LiteRT-LM, cuantizado y empaquetado para on-device. La ventaja diferencial frente al modelo base en safetensors es la ejecución en CPU/GPU/NPU de dispositivo; como contrapartida, los ficheros NPU no han sido probados en hardware real.
+La comparativa principal es con el propio modelo base: el paquete LiteRT-LM reduce el tamaño a 359-655 MB y habilita ejecución en NPU, a cambio de limitar el contexto efectivo en los builds NPU a 1024 posiciones de KV cache y 896 tokens de prompt renderizado.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una conversión reciente (26\\\\47/12/2026) sin validación comunitaria.
-- Los bundles `npu-*` no se han ejecutado en dispositivo: `litetune verify` no pudo medirlos porque el backend CPU/GPU de LiteRT-LM no ejecuta el grafo compilado. Se compilaron con builds nightly de `litert-lm-builder` y `ai-edge-litert`, lo que añade riesgo de incompatibilidad de versión.
-- En los ficheros NPU, prompts superiores a 896 tokens renderizados quedan fuera de la calibración y el `convert.json` desaconseja servirlos; el KV cache se compiló con 1024 posiciones.
-- El modelo hereda los sesgos, el riesgo de alucinación y las limitaciones lingüísticas de `Qwen2.5-0.5B-Instruct`, de 0,5 mil millones de parámetros; no es adecuado para razonamiento complejo ni tareas que exijan precisión factual alta sin verificación.
-- Licencia Apache-2.0: permite uso comercial, pero los ficheros están modificados respecto al original (convertidos y cuantizados) y se debe conservar la copia de `LICENSE` incluida.
-- Al ser una cuantización int8/int4, la calidad de las respuestas puede degradarse frente al modelo base en fp32; la verificación se limitó a la tarea emotion y no cubre todos los dominios.
-- No hay datos de benchmarks estándar, latencia, throughput ni consumo energético, por lo que la evaluación de rendimiento en producción requiere pruebas propias.
-- No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI; el despliegue queda restringido al ecosistema LiteRT-LM.
+- Los builds NPU para SM8650 y SM8850 no se han probado en un dispositivo real; su rendimiento y calidad son desconocidos.
+- Los prompts con más de 896 tokens renderizados quedan fuera de la calibración de los paquetes NPU; el `convert.json` indica explícitamente no servirlos.
+- El contexto efectivo de los builds NPU está limitado por una KV cache de 1024 posiciones, muy por debajo de los 32.768 tokens del modelo base.
+- El backend GPU de LiteRT-LM no se ha probado según la model card; no hay garantía de funcionamiento en GPU.
+- La evaluación de calidad se limita a una tarea de clasificación de emociones con 1.000 frases; no hay benchmarks de razonamiento, código ni matemáticas en la información disponible.
+- El modelo base de 0,5B tiene riesgo de alucinación y precisión limitada en tareas complejas, inherente a su tamaño.
+- El repositorio ocupa 4,9 GB aunque cada paquete individual pesa entre 359 MB y 655 MB; conviene descargar solo la carpeta necesaria con `--include`.
+- La licencia Apache 2.0 permite uso comercial y modificación, pero no se documentan restricciones adicionales específicas del autor de la conversión.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/litetune/qwen2.5-0.5b-instruct-litert-lm
+- Hugging Face: https://huggingface.co/litetune/qwen2.5-0.5b-instruct-litert-lm
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Herramienta litetune: https://litetune.dev y https://github.com/DenisovAV/litetune
-- Documentación de `litetune verify`: https://github.com/DenisovAV/litetune/blob/main/docs/verify.md
-- Mediciones de la familia (MEASUREMENTS.md): https://github.com/DenisovAV/litetune/blob/main/MEASUREMENTS.md
-- Uso de los ficheros en apps: https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
-- API de LiteRT-LM: https://developers.google.com/edge/litert-lm/api_overview
+- Página del modelo en litetune.dev: https://litetune.dev/models/qwen2-5-0-5b-instruct
+- Mediciones de litetune: https://litetune.dev/measurements#a-fifth-family-and-the-first-where-channelwise-four-bits-answered
+- Repositorio litetune en GitHub: https://github.com/DenisovAV/litetune
+- Documentación de uso en apps: https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
+- Web de litetune: https://litetune.dev

@@ -2,111 +2,94 @@
 
 ## Resumen
 
-QMIX (Team Deathmatch, Season 0) es un agente de aprendizaje por refuerzo multiagente entrenado para el entorno TDM de MARL-BattleGrounds (MARL-BGs), un benchmark en JAX donde dos equipos de cinco agentes (Mage, Warrior, Hunter, Rogue y Priest) se enfrentan en combate por equipos. El modelo lo publica la organizacion MARL-BattleGrounds y emplea el algoritmo QMIX, un metodo de aprendizaje de valores con descomposicion monotona de la funcion de valor conjunta en valores individuales por agente. La ejecucion es descentralizada: el modelo decide para cada agente por separado, sin intercambio de mensajes entre companeros de equipo.
+QMIX (Team Deathmatch, Season 0) es el clasico algoritmo de aprendizaje por refuerzo multiagente QMIX entrenado sobre MARL-BattleGrounds (MARL-BGs), un benchmark en JAX en el que dos equipos de cinco agentes (Mage, Warrior, Hunter, Rogue y Priest) combaten en partidas de Team Deathmatch. Lo publica el proyecto MARL-BattleGrounds junto con el articulo arXiv 2610.14883, y su codigo de aprendiz deriva de Mava (InstaDeep).
 
-El repositorio no contiene un unico modelo, sino 336 instantaneas portables del entrenamiento, desde el paso 0 hasta el paso 250.675.200, cada una exportada con `jax.export` y ejecutable bajo `jit` y `vmap` sin necesidad del codigo de entrenamiento. La instantanea que disputo la Temporada 0 corresponde al paso 219.095.040, quedo en cuarta posicion de nueve participantes y obtuvo un Elo de 1.300 (intervalo del 95 %: 1.288-1.313), en el tier Gold 3.
+El modelo resuelve el problema del control descentralizado con informacion global de entrenamiento: cada agente decide de forma independiente a partir de su observacion local, sin mensajes entre companeros de equipo, pero el entrenamiento utiliza una funcion de mezcla monotona sobre las utilidades por agente. La instantanea que jugo la Season 0 corresponde al paso 219.095.040 y quedo en cuarta posicion de nueve participantes en la tabla oficial de la temporada.
 
-Su relevancia es doble: por un lado, sirve como linea base reproducible para investigacion en MARL sobre un entorno de combate por equipos con decisiones descentralizadas; por otro, su formato de instantaneas portables permite arrancar nuevos entrenamientos desde cualquier punto, usarlo como oponente o companero en evaluaciones y reproducir partidas exactas en CPU o en GPU en modo determinista.
+Su relevancia ahora es de caracter instrumental: el repositorio publica 336 instantaneas portables exportadas con `jax.export` a lo largo de 250.675.200 transiciones de entorno, lo que permite reproducir enfrentamientos, evaluar agentes intermedios y arrancar nuevos entrenamientos contra una escalera de rivales. No es un modelo de lenguaje: no procesa texto ni idiomas, sino observaciones y acciones del entorno TDM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | QMIX (aprendizaje de valores multiagente con descomposicion monotona); red de agente exportada con `jax.export` |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entorno de juego por ticks, no modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (pesos en formato nativo JAX; no se documentan cuantizaciones) |
-| Idiomas soportados | no aplica (agente de control, sin capacidades linguisticas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.zip` portable por instantanea (programa de decision exportado con `jax.export` y pesos); metadatos en `steps.csv` y `config.json` |
-| Tamano del repositorio | 2,8 GB (la model card indica ~2,9 GB) |
-| Numero de instantaneas | 336 (paso 0 a 250.675.200) |
-| Semilla de entrenamiento | 12259871 |
-| Ejecucion | Descentralizada, sin mensajes entre companeros |
-| Libreria | `marl-battlegrounds` |
+| Arquitectura | QMIX: funcion de valor de accion por agente con mezclador monotono sobre utilidades individuales, ejecutada de forma descentralizada |
+| Parametros totales | No disponible (el repositorio no publica el recuento de parametros; el tamano total del repo es de 2,8 GB repartido entre 336 instantaneas y registros) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje); el alcance de la observacion lo define el entorno `tdm-alpha-v2` |
+| Tipos de cuantizacion | No disponible (los ficheros son programas JAX exportados con pesos; no se documentan cuantizaciones de bajo bit) |
+| Idiomas soportados | No aplica (no procesa lenguaje natural) |
+| Licencia | apache-2.0 |
+| Formato de pesos | Ficheros portables `.zip` con un programa de decision exportado con `jax.export` y sus pesos; metadatos en `config.json` y `steps.csv` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el algoritmo QMIX, que aprende una funcion de valor de accion conjunta Q_total y la descompone en valores individuales Q_i por agente mediante una red mezcladora con restricciones de monotonia, de modo que la accion greedy individual de cada agente es consistente con la accion greedy conjunta. La ejecucion es descentralizada: cada agente decide con su propia funcion de decision, sin mensajes entre companeros. El codigo del learner se adapta de Mava (InstaDeep); el repositorio documenta los commits exactos, las licencias y las modificaciones aplicadas en `method_sources.md`.
+QMIX es una extension de value-based MARL que factoriza la funcion de valor conjunta como un mezclador monotono de los valores individuales de cada agente. La informacion global solo se emplea durante el entrenamiento; en inferencia cada uno de los cinco agentes del equipo aplica su propia funcion de decision, sin intercambio de mensajes y sin coordinacion centralizada. Los ficheros publicados contienen un programa de decision por agente exportado con `jax.export`, compatible con ejecucion bajo `jit` y `vmap` sin el codigo de entrenamiento.
 
-El entrenamiento se realizo en dos ejecuciones encadenadas: la primera cubre los pasos 0 a 40.108.032 y la segunda continua desde ese punto hasta el paso 250.675.200. Un paso equivale a una transicion de entorno (un tick de partida). El repositorio incluye los registros de ambas ejecuciones (configuracion, curvas de aprendizaje, logs de actualizacion y partidas de validacion). La validacion se hizo contra un panel fijo formado por Recurrent MAPPO (modelo `recurrent-mappo-combat-support-pooled-step-250675200`), `tdm-alpha`, `tdm-beta` y `tdm-gamma`, con 128 partidas por comprobacion en los mapas de validacion 42, 43, 44 y 46. El estado de entrenamiento (critico, mezclador, optimizador) no se publica, por lo que la ejecucion original no puede reanudarse; solo es posible iniciar una nueva desde cualquier instantanea.
+El entrenamiento se compone de dos ejecuciones encadenadas: la primera cubre desde el paso 0 hasta el 40.108.032 y la segunda continua hasta el 250.675.200. Un paso equivale a una transicion de entorno, es decir, un tick de partida. La semilla de entrenamiento es 12259871 y el parametro `input_scale` del metodo es 0,01, valor que debe coincidir si se reanuda el entrenamiento desde cualquier instantanea. Las evaluaciones de validacion se realizaron contra un panel fijo de rivales (`Recurrent MAPPO` en su version `step-250675200`, `tdm-alpha`, `tdm-beta` y `tdm-gamma`), con 128 partidas por cada combinacion de mapa y oponente sobre los mapas 42, 43, 44 y 46, registrando margen de puntos, bajas y muertes por partida. No se documenta el uso de RLHF ni de DPO, habituales en modelos de lenguaje, pero ajenos a este paradigma.
 
 ## Capacidades
 
-- Control multiagente descentralizado en un entorno de combate por equipos de cinco contra cinco con cinco roles (Mage, Warrior, Hunter, Rogue y Priest).
-- Toma de decisiones por agente de forma independiente, sin comunicacion entre companeros.
-- Ejecucion bajo `jit` y `vmap` en JAX sin el codigo de entrenamiento, lo que permite lotes de partidas vectorizadas.
-- Portabilidad entre versiones de JAX: los ficheros funcionan con versiones de JAX hasta seis meses posteriores a la que los genero, segun la garantia de compatibilidad de programas exportados de JAX.
-- Reproducibilidad determinista en CPU o en GPU en modo determinista con las mismas entradas y semillas.
-- Uso como oponente, companero, sujeto de evaluacion o cliente de batalla dentro del ecosistema MARL-BGs.
-- Punto de partida para nuevos entrenamientos (`initial_actor`), reutilizando los pesos del actor y reiniciando el resto del learner.
+- Toma de decisiones descentralizada para equipos de cinco agentes con roles heterogeneos (Mage, Warrior, Hunter, Rogue y Priest).
+- Control basado en valor con asignacion de credito cooperativa aprendida mediante el mezclador monotono de QMIX.
+- Inferencia sin comunicacion entre companeros: `Teammate Messages: None`.
+- Ejecucion vectorizada sobre JAX: los ficheros soportan `jit` y `vmap` sin el codigo de entrenamiento.
+- Seleccion de instantaneas por paso durante el entrenamiento: `@final`, `@100M` o un paso exacto como `@99_950_592`.
+- Evaluacion integrada en el paquete mediante `marl_bgs.evaluate` sobre entornos como `tdm-alpha-v2`.
+- Reanudacion de entrenamiento desde cualquier instantanea como actor inicial, con reinicio limpio del critico, el mezclador y el estado del optimizador.
+- Reproducibilidad determinista en CPU o en GPU en modo determinista, con la misma version de MARL-BGs y el mismo JAX.
 
 ## Casos de uso
 
-- Linea base de investigacion en MARL: el modelo sirve como referencia QMIX reproducible sobre TDM para comparar nuevos algoritmos (MAPPO, VDN, QTRAN u otros) bajo el mismo protocolo de evaluacion y el mismo panel de oponentes.
-- Evaluacion de oponentes en curriculum: cualquier modelo nuevo puede enfrentarse a esta instantanea (o a la ladder completa de 336 guardados) para medir progreso con el Elo y el margen de puntos por partida.
-- Arranque en caliente de nuevos entrenamientos: mediante `initial_actor` con `@final` o cualquier paso intermedio, se reutilizan los pesos del actor y se acelera la convergencia en lugar de partir de cero.
-- Reproduccion de resultados cientificos: las partidas de la Temporada 0 pueden replicarse exactamente en CPU o GPU determinista, lo que facilita la verificacion de publicaciones que citen el benchmark.
-- Estudio de coordinacion descentralizada: al no usar mensajes entre companeros, permite analizar hasta que punto la descomposicion de valores de QMIX basta para coordinar roles heterogeneos sin comunicacion explicita.
-- Analisis de robustez y generalizacion: la comparacion entre instantaneas de distintos pasos (por ejemplo, `@100M` frente a `@final`) sobre mapas de validacion y de test permite estudiar la evolucion del comportamiento y el sobreajuste a mapas concretos.
-- Integracion en pipelines de evaluacion automatizada: la API `marl_bgs.evaluate` con `num_episodes` configurable permite incorporar el modelo como test de regresion en CI para entornos MARL.
+- Evaluacion reproducible de baselines MARL: cargar la instantanea de la Season 0 y medirla sobre los mapas de test 47-51 frente a TDM-Alpha, TDM-Beta y TDM-Gamma para obtener cifras comparables con el resto de participantes.
+- Referencia para nuevos metodos: usar la instantanea como oponente fijo en el banco de pruebas al implementar variantes de QMIX o de otros algoritmos value-based.
+- Arranque en caliente de entrenamientos: configurar `initial_actor` con `@final` para iniciar un nuevo run desde los pesos del modelo y reiniciar critico, mezclador y optimizador.
+- Curriculum de aprendizaje progresivo: entrenar contra una escalera de instantaneas de bajo a alto rendimiento, seleccionando cada rival por su resultado de validacion registrado en `steps.csv`.
+- Analisis de curvas de aprendizaje: recorrer las 336 instantaneas para estudiar la relacion entre pasos de entrenamiento y margen de puntos, bajas y muertes por partida.
+- Auditoria de reproducibilidad en entornos de investigacion: verificar los ficheros contra `steps.csv` (bytes y SHA-256) antes de ejecutar experimentos y replicar partidas con semillas identicas en modo determinista.
+- Integracion en torneos automaticos: cualquier nombre del repositorio es aceptado como oponente, companero o candidato en evaluaciones y en el `BattleClient`.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el `model-index` y en la model card:
-
-| Metrica | Valor |
-|---|---|
-| Tarea | Team Deathmatch (reinforcement-learning) |
-| Dataset de evaluacion | TDM Season 0 (`MARL-BattleGrounds/tdm-season-0-results`) |
-| Elo Temporada 0 | 1.300 (intervalo del 95 %: 1.288-1.313) |
-| Verificado | No (`verified: false`) |
-| Posicion en la Temporada 0 | 4 de 9 |
-| Tier | Gold 3 |
-| Instantanea evaluada | Paso 219.095.040 |
-
-No se han publicado en la informacion disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros), que ademas no aplican a un agente de control. Las metricas de validacion internas (`validation_point_margin`, `validation_kills`, `validation_deaths`) se registran en `steps.csv` y en `training-records/*/validation_results.json`, pero sus valores numericos no se incluyen en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato competitivo documentado es la clasificacion de la Season 0: posicion 4 de 9 en la tabla oficial de la temporada. Los registros de validacion (margen de puntos, bajas y muertes por partida frente a `Recurrent MAPPO`, `tdm-alpha`, `tdm-beta` y `tdm-gamma`, 128 partidas por par mapa-oponente sobre los mapas 42, 43, 44 y 46) existen en `steps.csv` y en `training-records/*/validation_results.json`, pero sus valores numericos no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamano del repositorio (2,8 GB) incluye las 336 instantaneas y los registros de entrenamiento, no el peso de una sola; el tamano de un unico fichero de modelo no se detalla en la informacion disponible.
-- GPU: la model card cita una RTX 5090 para la comprobacion de release (1.080 partidas en mapas de test 47-51). No se especifican requisitos minimos ni recomendaciones para A100, H100 u otras GPU.
-- GPU de consumo: el modelo se ha ejecutado en una RTX 5090, por lo que cabe en hardware de consumo de gama alta; no se confirma compatibilidad con GPU de gama media o baja.
-- CPU: soportada, con reproduccion determinista de partidas.
-- Despliegue: libreria `marl-battlegrounds` (carga con `marl_bgs.load_method`, evaluacion con `marl_bgs.evaluate`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles de forma numerica; la model card solo indica que la comprobacion de release jugo 1.080 partidas en una RTX 5090.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio no publica el recuento de parametros ni el consumo por instantanea. Cada fichero contiene exclusivamente la funcion de decision de un agente y sus pesos, y el conjunto de 336 instantaneas ocupa 2,8 GB en disco.
+- GPU recomendadas: el chequeo de release se ejecuto en una unica RTX 5090 en modo GPU normal con 1.080 partidas, lo que indica que el modelo funciona en hardware de consumo.
+- Compatibilidad con GPU de consumo: viable, dado que la verificacion oficial se hizo con una GPU consumer de generacion reciente; no se documentan cifras para tarjetas anteriores.
+- Modos de ejecucion: CPU o GPU dentro del paquete `marl-battlegrounds` (la ejecucion en GPU en modo determinista permite replicar exactamente las partidas). No se soportan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Latencia y throughput estimados: no disponibles. Solo se documentan escalas de ejecucion (1.080 partidas en una RTX 5090) y las compatibilidades de version de JAX, no medidas de latencia ni de partidas por segundo.
+- Nota de entorno: los ficheros funcionan con versiones de JAX hasta 6 meses posteriores a la que los genero, segun las garantias de compatibilidad de `jax.export`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Algoritmo | Ejecucion | Contexto / entorno | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tdm-season-0-qmix (este) | QMIX | Descentralizada, sin mensajes | TDM 5v5, 336 instantaneas hasta 250,7 M pasos | Apache 2.0 | Hugging Face |
-| recurrent-mappo-combat-support-pooled-step-250675200 | Recurrent MAPPO | No disponible en la informacion | TDM, usado como oponente de validacion | no disponible | Dataset de resultados de MARL-BGs |
-| tdm-alpha, tdm-beta, tdm-gamma | No disponible | No disponible | TDM, oponentes fijos de validacion y test | no disponible | MARL-BGs |
-
-Los tres oponentes citados se emplean como panel de validacion y test en la model card, pero la informacion proporcionada no detalla sus parametros, contexto, rendimiento ni licencia, por lo que la comparacion cuantitativa no esta disponible.
+| Modelo | Metodo | Ejecucion | Politica de comunicacion | Resultado Season 0 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| tdm-season-0-qmix (este modelo) | QMIX | Descentralizada | Sin mensajes | 4 de 9 | Apache-2.0 | Publicado (336 instantaneas, @final en paso 250.675.200) |
+| Recurrent MAPPO (`recurrent-mappo-combat-support-pooled-step-250675200`) | MAPPO recurrente | No disponible en la informacion | No disponible | No disponible (usado como rival de validacion) | No disponible | Publicado en el dataset de resultados, en `training-opponents/models/` |
+| Resto de participantes de Season 0 | No disponible | No disponible | No disponible | Puestos 1-3 y 5-9 | No disponible | Tabla oficial de la Season 0 |
 
 ## Limitaciones y advertencias
 
-- El Elo de 1.300 esta marcado como no verificado (`verified: false`) y procede del propio autor.
-- La instantanea de la Temporada 0 quedo cuarta de nueve, en tier Gold 3; no es el mejor modelo del benchmark.
-- El estado de entrenamiento (critico, mezclador, optimizador) no se publica: no se puede reanudar la ejecucion original, solo iniciar una nueva desde una instantanea.
-- La ejecucion es descentralizada y sin mensajes entre companeros, lo que limita la coordinacion explicita frente a metodos con comunicacion.
-- La compatibilidad de los ficheros exportados con JAX esta garantizada solo hasta seis meses posteriores a la version que los genero; versiones mas nuevas pueden requerir reexportacion.
-- La reproducibilidad exacta exige CPU o GPU en modo determinista; en GPU en modo normal pueden aparecer diferencias numericas.
-- El modelo esta especializado en un unico entorno y mapa del benchmark TDM; no es transferible a otros juegos ni tareas sin reentrenamiento.
-- No se documentan sesgos, tasas de alucinacion ni comportamiento fuera de distribucion; se desconoce su robustez ante configuraciones no vistas.
-- La licencia Apache 2.0 permite uso comercial, pero el codigo del learner derivado de Mava puede arrastrar obligaciones adicionales que deben revisarse en `method_sources.md`.
-- El repositorio ocupa 2,8 GB y cada fichero se descarga y verifica contra `steps.csv` antes de usarse; conviene planificar el almacenamiento y el ancho de banda.
+- No es un modelo de lenguaje ni generativo de texto: no tiene capacidades linguisticas, de vision, de tool calling ni de razonamiento simbolico.
+- Al ser un metodo value-based entrenado por refuerzo, hereda los sesgos del entorno de entrenamiento (mapas, reglas y distribucion del benchmark); el rendimiento fuera de los mapas y versiones del entorno de MARL-BGs no esta garantizado.
+- La reproducibilidad de partidas depende criticamente de la version de JAX y de MARL-BGs: una version con otro JAX reproduce el mismo modelo pero no necesariamente las mismas partidas.
+- El estado de entrenamiento no se publica, por lo que no se puede continuar el run original; solo iniciar uno nuevo desde alguna instantanea.
+- La seleccion de instantaneas es estricta: si un paso no tiene fichero, la API devuelve error y lista las cercanas; hay que consultar `steps.csv` (336 entradas entre el paso 0 y el 250.675.200).
+- El procedimiento `initial_actor` exige que el metodo (`qmix`) y el `input_scale` (0,01) coincidan con los del modelo; una configuracion distinta invalida el arranque.
+- La instantanea de la Season 0 es el paso 219.095.040, no la final; quien evalue `@final` estara midiendo un modelo distinto al que compitio en la temporada.
+- La informacion proporcionada no indica si el entorno `tdm-alpha-v2` requiere dependencias adicionales ni si funciona fuera de Linux; no se debe asumir compatibilidad con otros sistemas.
+- La licencia Apache-2.0 permite uso comercial, pero cualquier despliegue productivo heredaria la semantica del simulador de combate del benchmark y no un comportamiento de juego validado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MARL-BattleGrounds/tdm-season-0-qmix
-- Repositorio MARL-BattleGrounds: https://github.com/arm-2-lab/MARL-BattleGrounds
-- Fuentes de metodos (commits, licencias y cambios): https://github.com/arm-2-lab/MARL-BattleGrounds/blob/main/docs/method_sources.md
-- Guia de modelos publicados: https://github.com/arm-2-lab/MARL-BattleGrounds/blob/main/docs/released_models.md
-- Reglas del leaderboard (ejecucion y mensajes entre companeros): https://marl-battlegrounds.com/#leaderboard-rules~execution-and-teammate-messages
-- Mava (InstaDeep), codigo base del learner: https://github.com/instadeepai/Mava
+- Repositorio de codigo MARL-BattleGrounds: https://github.com/Ulixes-8/MARL-BattleGrounds
+- Articulo arXiv 2610.14883 (referenciado en las etiquetas del modelo): no disponible como URL directa en la informacion proporcionada
+- Fuentes de los metodos: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/method_sources.md
+- Guia de modelos publicados: https://github.com/Ulixes-8/MARL-BattleGrounds/blob/main/docs/released_models.md
+- Reglas del leaderboard y ejecucion: https://marl-battlegrounds.com/#leaderboard-rules~execution-and-teammate-messages
+- Dataset de resultados de la Season 0: https://huggingface.co/datasets/MARL-BattleGrounds/tdm-season-0-results
+- Resultados de la Season 0: https://huggingface.co/datasets/MARL-BattleGrounds/tdm-season-0-results/blob/main/season-0-ratings/RESULTS.md
+- Mava (codigo de aprendiz original): https://github.com/instadeepai/Mava
 - Garantias de compatibilidad de `jax.export`: https://docs.jax.dev/en/latest/export/export.html#compatibility-guarantees
-- Paper citado (arXiv:2610.14883): https://arxiv.org/abs/2610.14883

@@ -2,87 +2,94 @@
 
 ## Resumen
 
-DevKoshurSarvam es un ajuste fino (fine-tune) del modelo de traduccion `sarvamai/sarvam-translate`, publicado por el usuario Jibby1729 en Hugging Face. El modelo esta especializado en la traduccion entre ingles (en) y cachemir (ks), con enfasis explicito en el tratamiento de diacriticos del cachemir, un aspecto critico para la calidad de la escritura en esta lengua. Se distribuye como pesos en formato safetensors y emplea la arquitectura `gemma3_text` como base subyacente.
+DevKoshurSarvam es un modelo de traducción automática ajustado a partir de `sarvamai/sarvam-translate` por el usuario Jibby1729, orientado al par de idiomas inglés-kashmiri (en-ks). El modelo emplea la arquitectura `gemma3_text` de Google, con 3.880.263.168 parámetros y pesos en formato safetensors, lo que lo sitúa en la categoría de modelos de aproximadamente 4.000 millones de parámetros. Su pipeline declarado en Hugging Face es `translation` y su propósito principal es la traducción entre inglés y kashmiri con especial atención a los signos diacríticos del kashmiri.
 
-El modelo se presenta como una solucion para un par de idiomas poco cubierto por los sistemas de traduccion automatica comerciales: el cachemir es una lengua indoaria hablada por varios millones de personas, con una tradicion escrita en escritura persa-arabe y un uso de diacriticos que los modelos genericos suelen omitir o corregir de forma inconsistente. El ajuste fino busca mejorar la fidelidad de la transliteracion y la preservacion de marcas diacriticas en la salida.
-
-Es relevante ahora porque los modelos de traduccion multilingues suelen degradarse en pares de bajos recursos, y este tipo de fine-tunes comunitarios sobre bases especializadas intenta cubrir ese hueco. No obstante, la informacion publica es muy escasa: no hay datos de benchmarks, no se detalla el volumen del dataset de ajuste y el acceso esta restringido (gated), lo que limita su evaluacion y uso directo.
+Es relevante ahora porque el kashmiri es un idioma con recursos limitados (low-resource) y muy poca cobertura en los modelos de traducción generalistas; un ajuste específico desde un modelo base indio como Sarvam-Translate aborda directamente esa laguna. El modelo se entrenó con datos de `ai4bharat/BPCC` e `ai4bharat/IndicVoices`, dos corpus impulsados por AI4Bharat. Actualmente tiene 0 descargas y 1 like en el Hub, está marcado como acceso restringido (gated) y su licencia combina GPL-3.0 con los términos de Gemma, lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | gemma3_text (transformer decoder-only, segun el tag del modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | `gemma3_text` (transformer decoder-only de Gemma 3) |
+| Parametros totales | 3.880.263.168 |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (solo se distribuyen pesos safetensors) |
-| Idiomas soportados | en (ingles), ks (cachemir) |
-| Licencia | gpl-3.0-and-gemma-terms |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (en), kashmiri (ks) |
+| Licencia | GPL-3.0 y términos de Gemma (gpl-3.0-and-gemma-terms) |
 | Formato de pesos | safetensors |
+| Pipeline | translation |
+| Tamaño del repositorio | 9,2 GB |
+| Modelo base | sarvamai/sarvam-translate |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `sarvamai/sarvam-translate`, un modelo de traduccion de Sarvam AI, y se presenta con el tag `gemma3_text`, lo que indica que la base subyacente pertenece a la familia Gemma 3 en su variante de texto. Se trata de un fine-tune orientado a la tarea de traduccion en y ks, con atencion especial a la preservacion de diacriticos en cachemir, segun los tags del repositorio.
+El modelo se construye sobre la arquitectura `gemma3_text` de Google, es decir, un transformer decoder-only autocasual de aproximadamente 3.880 millones de parámetros, y parte del checkpooint `sarvamai/sarvam-translate` mediante ajuste fino (finetune). No es un modelo MoE ni híbrido: todos los parámetros están activos en cada paso de inferencia. La información disponible no detalla la longitud de contexto nativa ni las técnicas de atención específicas empleadas.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. Los datasets referenciados en los tags son `ai4bharat/BPCC` y `ai4bharat/IndicVoices`, ambos corpus de IA4Bharat orientados a lenguas indicas, lo que sugiere que el ajuste se realizo sobre datos paralelos y posiblemente datos de habla. No se documentan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.).
+Los datos de entrenamiento declarados provienen de dos datasets de AI4Bharat: `ai4bharat/BPCC` (corpus paralelos en paralelo) e `ai4bharat/IndicVoices` (corpus de reconocimiento de voz y texto en lenguas indias). El objetivo declarado incluye la traducción y el manejo correcto de los diacríticos del kashmiri. No se especifica el número total de tokens de entrenamiento, la composición exacta del dataset, ni si se aplicó RLHF, DPO u otro tipo de alineación.
 
 ## Capacidades
 
-- Traduccion automatica bidireccional entre ingles y cachemir.
-- Tratamiento explicito de diacriticos del cachemir en la salida, segun los tags del modelo.
-- Generacion de texto condicionada a la tarea de traduccion (pipeline `translation`).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas a en y ks.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Traducción automática entre inglés y kashmiri (en-ks) con atención a los signos diacríticos del kashmiri.
+- Generación de texto autorregresiva en los dos idiomas declarados.
+- Ajuste específico al dominio indio gracias a los datasets de AI4Bharat (BPCC, IndicVoices).
+- Soporte de tool calling / function calling: no disponible (no declarado para la tarea de traducción).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no declarado).
+- Modo de pensamiento (etiquetas think): no disponible.
+- Visión y audio: no disponible.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica del ingles al cachemir: el modelo puede emplearse para versionar guias y manuales dirigidos a hablantes de cachemir, con revision humana para verificar diacriticos en terminos especializados.
-- Localizacion de interfaces y contenido web: integrado en un pipeline de traduccion por lotes, permite generar versiones en cachemir de cadenas de UI y textos de ayuda, manteniendo la ortografia con diacriticos.
-- Preservacion y digitalizacion de patrimonio linguistico: util para traducir textos historicos o literarios del cachemir al ingles, donde la fidelidad diacritica es relevante para la investigacion linguistica.
-- Atencion al ciudadano en administraciones: traduccion de formularios, avisos y comunicaciones oficiales al cachemir para servicios publicos en regiones de habla cachemir.
-- Investigacion en linguistica computacional: como punto de partida para estudiar el rendimiento de modelos Gemma 3 ajustados en pares de bajos recursos y para comparar estrategias de preservacion de diacriticos.
-- Generacion de subtitulos y transcripciones traducidas: combinado con un sistema ASR, puede traducir transcripciones en ingles a cachemir para contenido audiovisual, con post-edicion humana.
-- Educacion y material didactico: traduccion de recursos de aprendizaje del ingles al cachemir para escuelas y plataformas de formacion.
+- Traducción automática en-ks y ks-en para digitalización de documentos: el modelo traduce texto kashmiri con signos diacríticos, un caso crítico porque el kashmiri escrita en Deviya o Perso-Árabe depende de diacríticos correctos para el significado.
+- Localización de contenidos educativos: dado que BPCC e IndicVoices son corpus de lenguas indias habladas y paralelas, el ajuste es adecuado para traducir materiales educativos o transcripciones al kashmiri y viceversa.
+- Subtitulado y transcripción-traducción: combinado con un ASR para inglés o kashmiri, el modelo puede servir en pipelines de transcripción y traducción para contenidos audiovisuales.
+- Atención al ciudadano en zonas de habla kashmiri: un servicio público en la India (administración, salud, justicia) puede usar el modelo para traducir consultas de ciudadanos kashmiris al inglés para su procesamiento.
+- Preservación y normalización lingüística: como enfatiza los diacríticos, puede usarse para normalizar textos kashmiris en corpus académicos o bibliotecas digitales.
+- Investigación en traducción de idiomas de bajos recursos: referencia para estudios comparativos sobre modelos específicos frente a modelos multilingües generalistas en pares en-ks.
+- Procesamiento de datos para entrenamiento: como generador de traducciones sintéticas para ampliar corpus kashmiris.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el numero de parametros del modelo base ni del fine-tune.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del tamano real de los pesos, que no se especifica (el repositorio ocupa 0.0 GB, lo que sugiere que los pesos no estan subidos o el tamano no se ha reportado).
-- Opciones de despliegue: al ser pesos safetensors de un modelo tipo `gemma3_text`, seria desplegable con frameworks compatibles con Gemma 3 (por ejemplo, transformers, vLLM o TGI), aunque no se documenta soporte explicito.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en FP16/BF16: alrededor de 8 GB solo para los pesos (3.880 millones de parámetros) más overhead de activaciones, KV cache y runtime; se recomienda al menos 12-16 GB de VRAM en precisión completa.
+- En cuantización de 8 bits, el peso se reduce a unos 4 GB; en 4 bits, a unos 2 GB, lo que permite ejecución en GPUs de consumo medianas.
+- GPU recomendadas: A100, H100 o L40S para despliegue de servidor; RTX 4090 / RTX 3090 o superiores para precisión completa; RTX 3060 (12 GB) o RTX 4060 Ti (16 GB) son viables con cuantización.
+- Cabe en GPU consumer: sí, en tarjetas con 12-16 GB o superior; en 4 bits incluso en GPUs de 8 GB.
+- Opciones de despliegue: vLLM, llama.cpp (si se dispone de conversión a GGUF, no confirmada), Transformers de Hugging Face, TGI y Ollama si se generan artefactos GGUF (no confirmado).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DevKoshurSarvam | no disponible | no disponible | en, ks | gpl-3.0-and-gemma-terms | Restringido (gated) |
-| sarvamai/sarvam-translate (base) | no disponible | no disponible | multilingue indico (segun modelo base) | no disponible en esta ficha | Publico en Hugging Face |
-| Modelos de traduccion genericos multilingues (p. ej. NLLB, M2M-100) | variable | variable | decenas de idiomas, cachemir con cobertura limitada | variable (a menudo CC-BY-NC o similar) | Publico |
+| DevKoshurSarvam | 3,88 B | no disponible | en, ks | GPL-3.0 + Gemma | gated en Hugging Face |
+| sarvamai/sarvam-translate (base) | 3,88 B (aprox.) | no disponible | múltiples lenguas indias | no disponible | Hugging Face |
+| Gemma 3 4B | ~4 B | no disponible | 140+ idiomas (Gemma 3) | Gemma | abierto |
+| IndicTrans2 (AI4Bharat) | 650 M / 220 M | 512 tokens (aprox.) | 22 lenguas indias | MIT / abierto | GitHub / HF |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+Nota: la comparación con IndicTrans2 y otros modelos indios puede variar según el par de idiomas; no hay datos de benchmarks comparativos publicados para DevKoshurSarvam.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede complicar la automatizacion y la reproducibilidad.
-- Licencia dual `gpl-3.0-and-gemma-terms`: el uso comercial esta sujeto tanto a la GPL-3.0 como a los terminos de Gemma, lo que impone obligaciones de copyleft y condiciones adicionales; conviene revisarlas antes de integrarlo en productos.
-- Ausencia de benchmarks: no hay evidencia publica de calidad de traduccion, por lo que no se puede recomendar para produccion sin una evaluacion propia.
-- Riesgo de alucinacion y de omision de diacriticos fuera de los dominios vistos en el ajuste.
-- Cobertura limitada a en y ks; no es un modelo multilingue general.
-- No se documentan sesgos conocidos ni el volumen y la calidad del dataset de ajuste, lo que dificulta evaluar su robustez.
-- El repositorio reporta un tamano de 0.0 GB, lo que puede indicar que los pesos no estan efectivamente disponibles o que el tamano no se ha reportado correctamente.
-- No se documentan limitaciones de longitud de contexto, al no conocerse la ventana del modelo base.
+- Vista 0 descargas y 1 like en el Hub: evidencia baja de validación por la comunidad; conviene evaluar antes de producción.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face y aprobación del autor.
+- Licencia dual GPL-3.0 + términos de Gemma: la GPL-3.0 impone obligaciones de código abierto copyleft; los términos de Gemma añaden restricciones adicionales; el uso comercial requiere revisión legal.
+- No hay resultados de benchmarks publicados: el rendimiento real en la tarea de traducción es desconocido.
+- Contexto no documentado: no se conoce la longitud máxima de entrada, lo que limita la planificación de pipelines.
+- Cobertura limitada a en-ks: no cubre otros pares de idiomas y podría degradarse fuera del dominio BPCC/IndicVoices.
+- Riesgo de alucinación en traducción de textos largos o con terminología técnica fuera de dominio.
+- Sesgos: no documentados; al derivar de datos de lenguas indias, puede heredar sesgos presentes en BPCC e IndicVoices.
+- El tamaño del repo (9,2 GB) sugiere pesos no cuantizados; no se confirma disponibilidad de GGUF.
+- El kashmiri escrito en Perso-Árabe o Devanagari: no se especifica qué escritura soporta el modelo, advertencia relevante porque los diacríticos pueden variar entre sistemas.
+- El modelo es un finetune de un modelo base; conviene evaluar posibles regresiones respecto al modelo base en pares distintos de en-ks.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Jibby1729/DevKoshurSarvam
+- Hugging Face: https://huggingface.co/Jibby1729/DevKoshurSarvam
 - Modelo base: https://huggingface.co/sarvamai/sarvam-translate
-- Dataset BPCC (AI4Bharat): https://huggingface.co/datasets/ai4bharat/BPCC
-- Dataset IndicVoices (AI4Bharat): https://huggingface.co/datasets/ai4bharat/IndicVoices
+- Dataset BPCC: https://huggingface.co/datasets/ai4bharat/BPCC
+- Dataset IndicVoices: https://huggingface.co/datasets/ai4bharat/IndicVoices
+- Autor: https://huggingface.co/Jibby1729

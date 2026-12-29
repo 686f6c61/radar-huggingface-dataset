@@ -2,61 +2,65 @@
 
 ## Resumen
 
-RawLab Models es una coleccion de modelos ONNX empaquetados para su uso dentro de RawLab, un flujo de procesado de imagen RAW. El repositorio, publicado por AyedaOk, agrupa adaptadores especializados en tareas de restauracion y procesado de imagen: segmentacion de mascaras, eliminacion de ruido en RAW Bayer y RGB, y enfoque. No es un modelo unico, sino un catalogo de artefactos con manifiestos versionados (`catalog.json` y `model.json`) que RawLab descarga y ejecuta mediante la libreria ONNX.
+RawLab Models es una colección de modelos ONNX publicada por AyedaOk para tareas de restauración y procesamiento de imagen, orientada al pipeline de la aplicación RawLab. No se trata de un modelo único sino de un catálogo heterogéneo que se distribuye mediante un `catalog.json` que apunta a manifiestos `model.json` versionados: RawLab descarga los artefactos declarados en cada manifiesto.
 
-La coleccion es relevante porque combina modelos de terceros consolidados (SAM 2.1 Large de Meta, RawForge y RawRefinery de rymuelle, RawNIND de Benoit Brummer y Christophe De Vleeschouwer) con un ajuste fino propio (Okeinla) bajo una infraestructura comun de despliegue en ONNX. El repositorio ocupa 1,4 GB e incluye modelos con adaptadores diferenciados segun el tipo de entrada: `sam21-split-v1` para segmentacion, `rawnind-bayer-v1` para ruido en datos Bayer y `rawforge-rgb-v1` para ruido y enfoque en RGB. No se dispone de informacion sobre arquitecturas internas, numero de parametros ni longitud de contexto, ya que se trata de modelos de vision y no de modelos de lenguaje.
+La colección cubre segmentación de máscaras, reducción de ruido en RAW Bayer y RGB, enfoque y segmentación de sujeto/fondo. Incluye implementaciones derivadas de proyectos de terceros como SAM 2.1 Large de Meta, RawForge/RawRefinery de rymuelle, RawNIND de Brummer y De Vleeschouwer, un ajuste fino propio llamado Okeinla, y BiRefNet Lite en exportación FP16 de ONNX Community.
+
+Es relevante porque agrupa en un único repositorio descargable y con formato ONNX un conjunto de herramientas que normalmente se distribuyen por separado, con licencias mixtas. El repositorio ocupa 1,6 GB y no publica arquitecturas, tamaños de parámetros ni ventanas de contexto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelos ONNX de vision; incluye SAM 2.1 Large para segmentacion) |
+| Arquitectura | no disponible (colección de modelos ONNX de distinta naturaleza; incluye SAM 2.1 Large y BiRefNet Lite) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelos de imagen, no de texto) |
-| Tipos de cuantizacion | no disponible (formato ONNX; no se detallan precisiones) |
-| Idiomas soportados | no disponible |
-| Licencia | multiple-model-licenses (Apache-2.0, GPL-3.0 y MIT segun el modelo) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelos de imagen, no de texto) |
+| Tipos de cuantizacion | FP16 declarado para BiRefNet Lite; resto no disponible |
+| Idiomas soportados | no disponible (tarea de imagen, sin salida textual) |
+| Licencia | múltiple (`other`, `multiple-model-licenses`): Apache-2.0, GPL-3.0 y MIT según el modelo |
 | Formato de pesos | ONNX |
 
-Modelos incluidos en el catalogo:
+Modelos incluidos y su licencia:
 
 | Modelo | Tarea | Adaptador | Disponible | Licencia |
 |---|---|---|---|---|
-| SAM 2.1 Large | Segmentacion de mascaras | `sam21-split-v1` | Si | Apache-2.0 |
-| RawNIND Bayer | Eliminacion de ruido RAW | `rawnind-bayer-v1` | Si | GPL-3.0 |
-| Okeinla | Eliminacion de ruido RAW | `rawnind-bayer-v1` | Si | GPL-3.0 |
-| TreeNet Denoise | Eliminacion de ruido | `rawforge-rgb-v1` | Si | MIT |
-| TreeNet Denoise Light | Eliminacion de ruido | `rawforge-rgb-v1` | Si | MIT |
-| TreeNet Denoise Super Light | Eliminacion de ruido | `rawforge-rgb-v1` | Si | MIT |
-| TreeNet Denoise Heavy | Eliminacion de ruido | `rawforge-rgb-v1` | Si | MIT |
-| DeepSharpen | Enfoque | `rawforge-rgb-v1` | Si | MIT |
+| SAM 2.1 Large | Segmentación de máscara | `sam21-split-v1` | Sí | Apache-2.0 |
+| RawNIND Bayer | Reducción de ruido en RAW | `rawnind-bayer-v1` | Sí | GPL-3.0 |
+| Okeinla | Reducción de ruido en RAW | `rawnind-bayer-v1` | Sí | GPL-3.0 |
+| TreeNet Denoise | Reducción de ruido | `rawforge-rgb-v1` | Sí | MIT |
+| TreeNet Denoise Light | Reducción de ruido | `rawforge-rgb-v1` | Sí | MIT |
+| TreeNet Denoise Super Light | Reducción de ruido | `rawforge-rgb-v1` | Sí | MIT |
+| TreeNet Denoise Heavy | Reducción de ruido | `rawforge-rgb-v1` | Sí | MIT |
+| DeepSharpen | Enfoque | `rawforge-rgb-v1` | Sí | MIT |
+| BiRefNet Lite (FP16) | Máscara de sujeto y fondo | `birefnet-lite-v1` | Sí | MIT |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona informacion sobre la arquitectura interna de la mayoria de los modelos del catalogo. El unico modelo con arquitectura identificable es SAM 2.1 Large, desarrollado por Meta y disponible en el repositorio oficial de SAM 2, que corresponde a un modelo de segmentacion de imagenes y video con mecanismo de atencion sobre la imagen y la mascara. El resto de artefactos son modelos de restauracion de imagen exportados a ONNX, sin detalle publico de capas, parametros ni datos de entrenamiento en la informacion disponible.
+No se detalla la arquitectura interna de cada componente en la model card. La colección agrupa exportaciones ONNX de modelos de visión: SAM 2.1 Large para segmentación de máscaras, RawNIND Bayer y Okeinla para reducción de ruido sobre dominios RAW, la familia TreeNet Denoise junto con DeepSharpen (con adaptador `rawforge-rgb-v1`), y BiRefNet Lite en FP16 para separación de sujeto y fondo. Cada artefacto se identifica mediante un nombre de adaptador versionado que indica el esquema de integración dentro de RawLab.
 
-En cuanto al entrenamiento, la model card indica que Okeinla es un ajuste fino realizado por Ayeda Okambawa sobre el conjunto de datos RawNIND y un conjunto de datos personal. RawNIND Bayer y los modelos RawForge (TreeNet Denoise en sus cuatro variantes y DeepSharpen) son desarrollos de terceros; no se documentan en esta ficha el numero de tokens, la composicion del dataset ni el uso de tecnicas como RLHF o DPO, que no aplican a este tipo de modelos. La innovacion practica del repositorio es la estandarizacion del despliegue: RawLab lee `catalog.json`, descarga los archivos declarados en cada `model.json` versionado y selecciona el adaptador adecuado al tipo de entrada.
+En cuanto a datos y entrenamiento, la model card solo aporta el origen de cada componente. Okeinla fue ajustado por Ayeda Okambawa a partir de RawNIND y de un conjunto de datos personal. RawNIND procede de Benoit Brummer y Christophe De Vleeschouwer. RawForge y RawRefinery los desarrolla rymuelle. BiRefNet Lite lo desarrollan Peng Zheng y colaboradores, y RawLab utiliza la exportación FP16 ONNX publicada por ONNX Community. No se indican volúmenes de entrenamiento, composición del dataset ni técnicas de alineación.
 
 ## Capacidades
 
-- Segmentacion de mascaras mediante SAM 2.1 Large, con adaptador `sam21-split-v1`.
-- Eliminacion de ruido sobre datos RAW en formato Bayer con RawNIND Bayer y Okeinla, mediante el adaptador `rawnind-bayer-v1`.
-- Eliminacion de ruido en espacio RGB con cuatro variantes de TreeNet Denoise (estandar, Light, Super Light y Heavy), mediante el adaptador `rawforge-rgb-v1`.
-- Enfoque (sharpen) de imagenes con DeepSharpen, mediante el adaptador `rawforge-rgb-v1`.
-- Ejecucion en runtime ONNX, lo que permite integracion con `onnxruntime` y exportacion a distintos backends.
-- Gestion de versiones por manifiestos (`catalog.json` y `model.json`) para seleccionar y descargar artefactos.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni procesamiento de lenguaje natural.
+- Segmentación de máscaras con SAM 2.1 Large y con BiRefNet Lite sobre imagen de entrada.
+- Reducción de ruido en RAW Bayer con RawNIND Bayer y Okeinla.
+- Reducción de ruido en RGB con cuatro variantes de TreeNet Denoise de distintos pesos: Super Light, Light, estándar y Heavy.
+- Enfoque y nitidez con DeepSharpen.
+- Separación de sujeto y fondo con BiRefNet Lite.
+- Integración en un pipeline común: carga de `catalog.json` y descarga de artefactos según manifiestos `model.json` versionados.
+- Ejecución mediante ONNX, lo que permite despliegue en distintos runtimes compatibles.
+- No dispone de generación de texto, tool calling, razonamiento multietapa ni capacidades lingüísticas.
 
 ## Casos de uso
 
-- Revelado RAW en aplicaciones de escritorio: RawLab descarga los modelos declarados en `catalog.json` y aplica RawNIND Bayer u Okeinla sobre datos Bayer antes del demosaicado, reduciendo el ruido en la senal original.
-- Flujos de reduccion de ruido en RGB para fotografia general: las cuatro variantes de TreeNet Denoise permiten elegir el equilibrio entre calidad y coste de computo segun la imagen (Super Light para previsualizaciones, Heavy para exportacion final).
-- Enfoque controlado en postprocesado: DeepSharpen se aplica tras la reduccion de ruido para recuperar detalle sin volver a amplificar el ruido eliminado.
-- Segmentacion de sujetos para mascaras y recortes: SAM 2.1 Large proporciona mascaras de alta calidad que pueden usarse como entrada para ajustes locales de exposicion, color o ruido.
-- Integracion en pipelines ONNX existentes: al distribuir los pesos en ONNX con manifiestos versionados, un servicio puede cargar cada artefacto con `onnxruntime` y fijar versiones exactas por adaptador.
-- Automatizacion de procesado por lotes en servidor: el catalogo permite seleccionar el modelo por tarea (`rawdenoise`, `denoise`, `sharpen`, `segmentation`) y ejecutar lotes sin cambiar el codigo de integracion.
-- Evaluacion comparativa de algoritmos de restauracion: al reunir RawNIND, TreeNet Denoise y DeepSharpen bajo una misma interfaz, es posible comparar resultados sobre un mismo conjunto de imagenes.
+- Revelado fotográfico en RAW: usar RawNIND Bayer u Okeinla como primera etapa del pipeline de revelado para reducir ruido de crominancia y luminancia antes de aplicar ganancias de exposición, con la ventaja de operar directamente sobre datos Bayer.
+- Reducción de ruido en imágenes ya reveladas: aplicar TreeNet Denoise en una de sus cuatro variantes según el presupuesto computacional, seleccionando Heavy en calidad máxima y Super Light en procesado interactivo.
+- Mejora de nitidez tras la reducción de ruido: encadenar TreeNet Denoise y DeepSharpen sobre el mismo adaptador `rawforge-rgb-v1` para restaurar detalle fino eliminado por el denoiser.
+- Recorte automático de sujeto: usar BiRefNet Lite FP16 para generar máscaras de sujeto y fondo en tiempo casi real, aprovechando el menor coste de la precisión FP16.
+- Segmentación guiada por prompt: emplear SAM 2.1 Large cuando se necesita delimitar regiones concretas a partir de puntos o cajas, por ejemplo para selecciones de máscara en un editor.
+- Procesado por lotes de archivos RAW: automatizar en servidor la secuencia denoise RAW, revelado, denoise RGB y enfoque, validando cada artefacto por su manifiesto versionado antes de ejecutarlo.
+- Empaquetado en aplicación de escritorio: distribuir la colección ONNX con una lista de licencias explícita en `licenses/`, de modo que el usuario final seleccione qué modelos descargar según el uso y la licencia que acepte.
 
 ## Benchmarks y rendimiento
 
@@ -64,39 +68,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 1,4 GB en total, pero no se desglosa el tamano de cada artefacto ni su precision, por lo que no puede estimarse la VRAM de inferencia por modelo.
-- GPU recomendadas: no disponible. SAM 2.1 Large es el artefacto con mayor demanda previsible, pero no se documentan requisitos concretos.
-- Compatibilidad con GPU de consumo: no disponible. La ejecucion en ONNX es compatible con CPU y con GPU mediante `onnxruntime`, pero no se confirman modelos concretos (RTX 4090, etc.).
-- Opciones de despliegue: runtime ONNX (`onnxruntime`) con los manifiestos de RawLab; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de vision de este tipo.
+- VRAM: no disponible de forma explícita. El repositorio completo ocupa 1,6 GB, pero cada modelo se descarga por separado, por lo que el consumo real depende del artefacto elegido.
+- Modelos candidatos a GPU de consumo: BiRefNet Lite en FP16 y las variantes Super Light y Light de TreeNet Denoise, con toda probabilidad aptas para tarjetas de gama media; no se confirma VRAM mínima.
+- Modelos candidatos a GPU profesional: SAM 2.1 Large y, probablemente, TreeNet Denoise Heavy; no hay requisitos publicados.
+- Instalación clásica de despliegue: inferencia mediante runtime ONNX (por ejemplo ONNX Runtime); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefactos.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| RawLab Models (SAM 2.1 Large) | Segmentacion de imagenes | no disponible | no aplica | Apache-2.0 | ONNX en este repo |
-| RawLab Models (RawNIND Bayer, Okeinla) | Denoise RAW Bayer | no disponible | no aplica | GPL-3.0 | ONNX en este repo |
-| RawLab Models (TreeNet Denoise, DeepSharpen) | Denoise y sharpen RGB | no disponible | no aplica | MIT | ONNX en este repo |
-| SAM 2.1 (Meta, repo oficial) | Segmentacion | no disponible en esta ficha | no aplica | Apache-2.0 | Pesos originales en repositorio de Meta |
-| RawForge / RawRefinery (rymuelle) | Denoise y sharpen | no disponible | no aplica | MIT | Repositorio de origen |
-| RawNIND (trougnouf) | Denoise RAW Bayer | no disponible | no aplica | GPL-3.0 | Repositorio de origen |
+| Modelo | Tarea | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| RawLab Models | Denoise RAW/RGB, segmentación, enfoque | no disponible | no disponible | no disponible | múltiple (Apache-2.0, GPL-3.0, MIT) | ONNX en Hugging Face, 1,6 GB |
+| SAM 2.1 (Meta) | Segmentación de máscara | no disponible | no disponible | no disponible en la información | Apache-2.0 | repositorio oficial de Meta |
+| RawForge / RawRefinery (rymuelle) | Denoise RGB | no disponible | no disponible | no disponible en la información | MIT (según la tabla de RawLab) | repositorio GitHub |
+| BiRefNet Lite (ZhengPeng7) | Sujeto y fondo | no disponible | no disponible en la información | no disponible en la información | MIT | Hugging Face, junto con exportación ONNX de ONNX Community |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+La comparativa es estructural: RawLab Models reempaqueta los tres últimos con nombres de adaptador propios y añade Okeinla como ajuste fino. No hay cifras de rendimiento para comparar.
 
 ## Limitaciones y advertencias
 
-- La coleccion mezcla licencias: Apache-2.0 para SAM 2.1 Large, GPL-3.0 para RawNIND Bayer y Okeinla, y MIT para los modelos RawForge. La GPL-3.0 impone obligaciones de copyleft que deben revisarse antes de integrar RawNIND Bayer u Okeinla en productos distribuidos.
-- Al redistribuir cualquier artefacto hay que conservar la metadata de origen y licencia de cada `model.json`; la model card indica explicitamente que no existe una licencia unica para todo el repositorio.
-- La model card declara que no implica el aval de los proyectos de origen (Meta, rymuelle, RawNIND) sobre esta coleccion.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma, ya que son modelos de vision y no modelos de lenguaje; no obstante, no hay informacion sobre sesgos en la segmentacion ni en la restauracion.
-- No se detallan limitaciones de resolucion de imagen, dominios de entrenamiento ni condiciones de uso fuera del revelado RAW y la restauracion fotografica.
-- La informacion publica de la ficha es escasa en cuanto a parametros, precision y rendimiento; para produccion convendria medir latencia y calidad con imagenes propias antes de fijar un modelo por tarea.
-- El repositorio tiene 0 descargas y 17 likes en el momento de la consulta, lo que indica un uso muy limitado y poca validacion externa.
+- Licencias mixtas: el uso comercial no depende de una sola licencia. RawNIND y Okeinla están bajo GPL-3.0, lo que impone obligaciones de copyleft sobre la obra derivada; SAM 2.1 Large es Apache-2.0 y los modelos RawForge y BiRefNet Lite son MIT. Hay que revisar `licenses/` y conservar la metadata de cada `model.json` al redistribuir.
+- No se declara aprobación ni patrocinio por parte de Meta, rymuelle, los autores de RawNIND, BiRefNet o ONNX Community.
+- No hay datos de parámetros, VRAM, latencia ni errores esperados, por lo que la evaluación previa en producción debe hacerse por pruebas propias.
+- No se describen sesgos ni límites de dominio; al tratar con modelos de imagen, los riesgos se centran en artefactos visuales de la restauración y en fallos de máscara en escenas complejas.
+- La ausencia de benchmarks impide fijar expectativas de calidad frente a las versiones originales de los modelos de origen.
+- El repositorio no incluye idiomas soportados porque no produce texto, pero conviene no asumirlo en documentación de usuario final.
+- El enlace de licencia de la model card apunta a `AyedaOk/rawlab-model`, mientras que el repositorio principal es `AyedaOk/rawlab-models`; verificar la ruta vigente antes de automatizar la descarga.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AyedaOk/rawlab-models
-- Enlace de licencias declarado en la model card: https://huggingface.co/AyedaOk/rawlab-model/blob/main/README.md#licenses
-- SAM 2 (Meta): https://github.com/facebookresearch/sam2
+- Repositorio principal: https://huggingface.co/AyedaOk/rawlab-models
+- Licencias (según la model card): https://huggingface.co/AyedaOk/rawlab-model/blob/main/README.md#licenses
+- Okeinla: https://huggingface.co/AyedaOk/okeinla
+- SAM 2.1 (Meta): https://github.com/facebookresearch/sam2
 - RawForge y RawRefinery (rymuelle): https://github.com/rymuelle/RawForge
-- RawNIND (trougnouf): https://github.com/trougnouf/rawnind_jddc
+- RawNIND (Brummer y De Vleeschouwer): https://github.com/trougnouf/rawnind_jddc
+- BiRefNet Lite: https://huggingface.co/ZhengPeng7/BiRefNet_lite
+- Exportación FP16 ONNX de BiRefNet Lite: https://huggingface.co/onnx-community/BiRefNet_lite-ONNX

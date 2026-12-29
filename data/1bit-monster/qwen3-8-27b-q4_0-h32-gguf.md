@@ -1,115 +1,108 @@
 # 1bit-MONSTER/Qwen3.8-27B-Q4_0-H32-GGUF
 
 ## Resumen
+Qwen3.8-27B-Q4_0-H32-GGUF es una cuantizacion experimental del modelo Qwen/Qwen3.8-27B publicada por el usuario 1bit-MONSTER. Se trata de un archivo GGUF en formato Q4_0 cuyos 456 pesos de matriz se han rotado mediante una transformada de Walsh-Hadamard de 32 puntos (H32), con el objetivo de habilitar una ruta W4A4 (pesos de 4 bits por activaciones de 4 bits) en las unidades matriciales de GPUs AMD Strix Halo (Ryzen AI Max+ 395, Radeon 8060S).
 
-Qwen3.8-27B-Q4_0-H32-GGUF es una cuantizacion experimental del modelo Qwen3.8-27B de Alibaba Qwen, publicada por el usuario independiente 1bit-MONSTER. Se trata de un GGUF Q4_0 cuyos pesos de matmul han sido rotados mediante una transformada de Walsh-Hadamard de 32 puntos, disenado especificamente para la ruta de prompt-processing del motor propietario "1bit engine" sobre hardware AMD Strix Halo (Ryzen AI Max+ 395, Radeon 8060S). El objetivo era ejecutar multiplicaciones 4-bit x 4-bit (W4A4) en las unidades matriciales de la GPU integrada, manteniendo las activaciones cercanas al modelo completo gracias a la rotacion.
+El modelo base tiene 27.320.697.856 parametros (unos 27,3B) y esta pensado para generacion de texto conversacional. La propuesta resulta de interes tecnico para quienes investigan cuantizacion extrema y aceleracion en hardware de consumo AMD, pero el propio autor advierte de que el formato fue abandonado por el motor para el que se creo: `1bit serve` rechaza estos archivos y llama.cpp sin esa ruta calcula resultados incorrectos. La ficha, por tanto, documenta una pieza historica mas que un artefacto recomendable para produccion.
 
-El modelo es relevante ahora como caso de estudio negativo: el propio autor advierte en la model card que el motor 1bit ha abandonado este formato. La version actual de `1bit serve` rechaza explicitamente los ficheros H32 (marcados con `onebit.hadamard_q4_0 = 32`), y la ruta ROCm ligera que lo ejecutaba, junto con el script `tools/hadamard_q4_0.py` que lo generaba, han sido eliminados. Un build estandar de llama.cpp carga el fichero pero produce resultados incorrectos: se midio un KLD medio de 11,57 y un 0,000 % de coincidencia en top-1 frente a BF16.
-
-El repositorio se conserva unicamente como registro historico. Para ejecutar Qwen3.8-27B en produccion, el autor recomienda GGUF estandar como Unsloth UD-Q4_K_XL o UD-Q4_K_M, que superan el umbral de calidad del 95 % de coincidencia top-1 frente a BF16.
+El repositorio ocupa 15,9 GB y se distribuye bajo licencia Apache 2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen3.8-27B), pesos de matmul rotados con Walsh-Hadamard de 32 puntos |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_0 con rotacion Hadamard (W4A4); requiere el formato H32 del motor 1bit |
+| Arquitectura | Transformer (modelo base Qwen3.8-27B); no disponible el detalle interno del repositorio |
+| Parametros totales | 27.320.697.856 (segun metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no se especifica en la informacion del repositorio) |
+| Tipos de cuantizacion | Q4_0 con rotacion Walsh-Hadamard de 32 puntos (H32); ruta W4A4, pesos y activaciones de 4 bits |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q4_0-H32) |
+| Formato de pesos | GGUF (tamano del repo: 15,9 GB) |
 
 ## Arquitectura y entrenamiento
+El archivo deriva de Qwen/Qwen3.8-27B y no incluye entrenamiento adicional: es una cuantizacion post-entrenamiento. El proceso, documentado en la model card, consiste en aplicar una transformada de Walsh-Hadamard de 32 puntos a los 456 pesos de matriz del modelo y a la matriz de importancia (`imatrix_unsloth.gguf`), y a continuacion cuantizar a Q4_0 con `llama-quantize --allow-requantize --override-kv onebit.hadamard_q4_0=int:32`.
 
-El modelo base es Qwen3.8-27B, un transformer denso de 27.320 millones de parametros desarrollado por Alibaba Qwen. Esta publicacion no entrena ni afina el modelo: es una cuantizacion post-entrenamiento. El proceso de generacion consistio en aplicar una rotacion Walsh-Hadamard de 32 puntos a los 456 pesos de matmul del GGUF Q8_0 original, aplicar la misma rotacion a la imatrix (`imatrix_unsloth.gguf`) y ejecutar `llama-quantize --allow-requantize` con la clave `onebit.hadamard_q4_0=int:32` para producir el fichero Q4_0 final.
-
-La innovacion tecnica reside en la rotacion Hadamard: al rotar los pesos, las activaciones de 4 bits se mantienen mas proximas a las del modelo completo, lo que permite operaciones W4A4 con menor degradacion que un Q4_0 convencional sin rotacion. Los datos de entrenamiento del modelo base no se detallan en la informacion disponible. No se menciona RLHF, DPO ni decodificacion especulativa propia; de hecho, la ruta de este fichero no realiza speculative decoding (MTP desactivado).
+La rotacion Hadamard se usa para repartir la energia de las activaciones y mantenerlas cerca del modelo original cuando se operan en 4 bits, permitiendo matmul W4A4 en las unidades matriciales de la GPU AMD Strix Halo. La ruta solo funciono correctamente en una compilacion ROCm ligera del motor 1bit que ya ha sido eliminada, junto con el script generador (`tools/hadamard_q4_0.py`). No hay informacion sobre datos de entrenamiento, RLHF o DPO del modelo base en el material disponible.
 
 ## Capacidades
-
-- Generacion de texto conversacional (pipeline text-generation, tag conversational).
-- Hereda las capacidades del modelo base Qwen3.8-27B, aunque la cuantizacion degrada la fidelidad: 89,3 % de coincidencia top-1 frente a BF16, por debajo del umbral de calidad del 95 % que el propio autor considera aceptable.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada para este fichero cuantizado.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles (el campo de idiomas no esta relleno).
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
-- Estado operativo: ninguna version actual del motor 1bit ejecuta este fichero correctamente.
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Ejecucion en una ruta W4A4 concreta (antiguamente soportada por el motor 1bit en ROCm para Strix Halo).
+- Compatibilidad de endpoints declarada mediante el tag `endpoints_compatible`.
+- Soporte de tool calling, agentes, razonamiento multi-paso, matematicas, codigo, vision o audio: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles.
+- Nota: cualquier capacidad heredada del base Qwen3.8-27B queda condicionada a que el archivo se cargue en una implementacion compatible; el autor indica que el motor actual lo rechaza y llama.cpp estandar produce resultados basura.
 
 ## Casos de uso
-
-- Archivo y reproducibilidad de investigacion: conservar el fichero como referencia del formato H32 y de las mediciones KLD asociadas, util para estudiar el impacto de la rotacion Hadamard en cuantizaciones W4A4.
-- Analisis de degradacion por cuantizacion: comparar las metricas de este fichero (PPL 6,096, KLD 0,055, 89,3 % top-1) con Q4_0 exacto int8 y Q4_0 sin rotacion para entender el equilibrio entre velocidad de prefill y fidelidad.
-- Benchmarking de hardware Strix Halo: usar los datos historicos de pp512 (509 tok/s) como referencia de lo que lograba la ruta ROCm W4A4 en el Ryzen AI Max+ 395.
-- Evaluacion de motores de inferencia: emplear el fichero para verificar que builds de llama.cpp o del motor 1bit detectan y rechazan correctamente formatos obsoletos.
-- Docencia sobre formatos GGUF: ilustrar como una clave de metadatos (`onebit.hadamard_q4_0`) puede invalidar un fichero en motores que no soportan la transformacion.
-- Migracion a alternativas: utilizar la tabla comparativa de la model card para justificar el cambio a Unsloth UD-Q4_K_XL (95,784 % top-1) o UD-Q4_K_M (95,980 % top-1) en despliegues reales.
+- Investigacion sobre cuantizacion W4A4: sirve como artefacto de referencia para reproducir o estudiar el efecto de la rotacion Hadamard de 32 puntos en la fidelidad frente a BF16 (89,3 % same top-1, KLD medio 0,055).
+- Analisis forense de formatos GGUF: permite examinar el metadato `onebit.hadamard_q4_0 = 32` y entender como un motor valida y rechaza formatos retirados.
+- Documentacion de regresiones de compatibilidad: util para equipos que mantienen forks de llama.cpp, dado que el autor midio KLD 11,57 y 0,000 % same top-1 con un build CPU sin la ruta correspondiente.
+- Estudio de throughput en Strix Halo: los datos historicos (440-470 tok/s en prefill de 1.838 tokens y unos 11 tok/s en decodificacion sin drafter) sirven de punto de partida para comparar rutas de aceleracion en gfx1151.
+- Reproduccion academica de benchmarks: la model card detalla el metodo (`llama-perplexity --kl-divergence`, wikitext-2, 40 x 512) y las salvedades de la referencia BF16.
+- No se recomienda como modelo de produccion para atencion al cliente, generacion de codigo, agentes u otras tareas conversacionales: para esos casos el autor remite a Unsloth `UD-Q4_K_XL` o `UD-Q4_K_M` con el motor 1bit en ruta HRX.
 
 ## Benchmarks y rendimiento
+Datos medidos en Strix Halo el 2026-09-28, KLD frente a BF16 sobre wikitext-2 (40 x 512) y pp512 con `llama-bench` (ub 512):
 
-Mediciones realizadas en Strix Halo el 2026-09-28, KLD frente a BF16 sobre wikitext-2 (40 x 512 posiciones), pp512 con llama-bench (ub 512):
-
-| Variante Qwen3.8-27B | pp512 | PPL | KLD medio | Mismo token top-1 |
+| Qwen3.8-27B | pp512 | PPL | Mean KLD | Same top token |
 |---|---|---|---|---|
-| Q4_0, int8 exacto | ~400 | 6,021 | 0,029 | 91,9 % |
+| Q4_0, exact int8 | ~400 | 6,021 | 0,029 | 91,9 % |
 | Q4_0, W4A4 sin rotacion | 461-488 | 6,241 | 0,084 | 87,4 % |
-| Este fichero, W4A4 | 509 | 6,096 | 0,055 | 89,3 % |
+| Este archivo, W4A4 | 509 | 6,096 | 0,055 | 89,3 % |
 
-Rendimiento historico con `1bit serve` (ruta HRX, 2026-09-28, no reproducible en el motor actual):
+Rendimiento historico con `1bit serve --device hrx` en Strix Halo gfx1151 (no reproducible con el motor actual):
 
 | Ruta | Prueba | Resultado | MTP / drafter |
 |---|---|---|---|
-| `1bit serve --device hrx`, este fichero | prefill, prompt de 1.838 tokens | 440-470 tok/s | off (sin drafter) |
-| `1bit serve --device hrx`, este fichero | decode | ~11 tok/s | off (sin drafter) |
+| `1bit serve --device hrx`, este archivo | Prefill, prompt de 1.838 tokens | 440-470 tok/s | Desactivado |
+| `1bit serve --device hrx`, este archivo | Decodificacion | ~11 tok/s | Desactivado |
 
-Referencia de calidad de alternativas estandar sobre la misma base (16 x 512 posiciones, `base-bf16.kld`):
+Referencia alternativa citada por el autor (mismo modelo, otros GGUF):
 
-| Fichero | Mismo top-1 vs BF16 | Tamano |
+| Archivo | Same top-1 vs BF16 | Tamano |
 |---|---|---|
-| Unsloth UD-Q4_K_XL | 95,784 % (KLD 0,006792) | 16,35 GiB |
-| Unsloth UD-Q4_K_M | 95,980 % (KLD 0,009719) | 15,43 GiB |
+| Unsloth `UD-Q4_K_XL` | 95,784 % (KLD 0,006792) | 16,35 GiB |
+| Unsloth `UD-Q4_K_M` | 95,980 % (KLD 0,009719) | 15,43 GiB |
 
-Nota del autor: el sha256 del fichero de referencia BF16 no se registro, y las filas de 40 x 512 no son directamente comparables con la referencia actual de 16 x 512.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks estandar de calidad conversacional en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el repo ocupa 15,9 GB; en inferencia W4A4 se necesita espacio adicional para activaciones y cache KV, no cuantificado en la informacion disponible.
-- GPU objetivo original: AMD Ryzen AI Max+ 395 con Radeon 8060S (Strix Halo, gfx1151), usando las unidades matriciales en modo W4A4 bajo ROCm.
-- GPU recomendadas: exclusivamente hardware Strix Halo con la ruta ROCm ligera del motor 1bit, ya eliminada. En cualquier otra GPU el fichero no produce resultados validos.
-- Cabe en GPU consumer: si, en el sentido de que el fichero de 15,9 GB entra en memoria unificada de Strix Halo; no es utilizable en GPUs NVIDIA consumer con llama.cpp estandar porque los resultados son incorrectos.
-- Opciones de despliegue: ninguna operativa. `1bit serve` actual rechaza el fichero por nombre; llama.cpp sin la ruta especifica lo carga pero calcula basura (KLD 11,57, 0,000 % top-1). Alternativa recomendada: Unsloth UD-Q4_K_XL con `1bit serve -m Qwen3.8-27B-UD-Q4_K_XL.gguf --device hrx`, o la ruta Vulkan con drafter DFlash2 (45,7 tok/s en codigo con drafter activado).
-- Latencia y throughput: datos historicos de 440-470 tok/s en prefill y ~11 tok/s en decode sin drafter; no reproducibles en el motor actual.
+- VRAM estimada: el repo ocupa 15,9 GB en Q4_0, por lo que la inferencia requiere en torno a esa cifra mas la sobrecarga de contexto y KV cache (no se detalla en la informacion).
+- GPU objetivo original: AMD Strix Halo (Ryzen AI Max+ 395 / Radeon 8060S, gfx1151) con ROCm y la ruta W4A4 de la compilacion ligera del motor 1bit, hoy eliminada.
+- GPU recomendadas: no disponible fuera de Strix Halo; el autor no documenta otras plataformas.
+- Cabe en GPU de consumo: si, en Strix Halo con memoria unificada; no hay datos para GPUs de consumo NVIDIA o AMD discretas. El autor menciona como alternativa la ruta Vulkan del motor 1bit para ejecutar los GGUF de Unsloth con el drafter DFlash2 (45,7 tok/s en codigo con drafter activado).
+- Opciones de despliegue: ninguno funcional en la actualidad. `1bit serve` rechaza el archivo por el metadato `onebit.hadamard_q4_0 = 32`; llama.cpp estandar lo carga pero calcula basura (KLD medio 11,57, 0,000 % same top-1, build CPU `f50b2dac6`, 2026-11-29, wikitext-2 40 x 512).
+- Latencia y throughput estimados: historicos de 440-470 tok/s en prefill y ~11 tok/s en decodificacion sin drafter en Strix Halo; no reproducibles hoy.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad vs BF16 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Same top-1 vs BF16 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este fichero (Q4_0-H32) | 27,3 B | no disponible | 89,3 % top-1 (KLD 0,055) | Apache 2.0 | Solo historica; ningun motor actual lo ejecuta |
-| Unsloth UD-Q4_K_XL | 27,3 B | no disponible | 95,784 % top-1 (KLD 0,006792) | Apache 2.0 | Disponible en unsloth/Qwen3.8-27B-GGUF; 16,35 GiB |
-| Unsloth UD-Q4_K_M | 27,3 B | no disponible | 95,980 % top-1 (KLD 0,009719) | Apache 2.0 | Disponible en unsloth/Qwen3.8-27B-GGUF; 15,43 GiB |
-| 1bit-MONSTER Qwen3.8-27B-GGUF-loom | 27,3 B | no disponible | gates 7/7 en Strix Halo | Apache 2.0 | Disponible; paquete Loom para el motor 1bit |
+| Qwen3.8-27B-Q4_0-H32-GGUF (este) | 27,32B | no disponible | 89,3 % (40 x 512) | Apache 2.0 | Publicado, pero no ejecutable en motores actuales |
+| Unsloth `UD-Q4_K_XL` (Qwen3.8-27B-GGUF) | ~27B (base) | no disponible | 95,784 % (16 x 512) | Apache 2.0 (base) | Disponible; recomendado por el autor |
+| Unsloth `UD-Q4_K_M` (Qwen3.8-27B-GGUF) | ~27B (base) | no disponible | 95,980 % (16 x 512) | Apache 2.0 (base) | Disponible |
+| 1bit-MONSTER/Qwen3.8-27B-GGUF-loom | ~27B (base) | no disponible | no disponible (7/7 gates de correccion en Strix Halo) | Apache 2.0 (base) | Disponible para ruta Loom |
+
+Advertencia de comparabilidad: los valores 40 x 512 de este archivo no son directamente comparables con la referencia `base-bf16.kld` de 16 x 512 que usan las tarjetas de la familia MTP, segun indica el propio autor.
 
 ## Limitaciones y advertencias
-
-- Formato abandonado: el motor 1bit ha eliminado la ruta ROCm W4A4 y el script generador; `1bit serve` rechaza el fichero en todos los dispositivos.
-- Resultados invalidos en llama.cpp estandar: carga el fichero pero computa basura (KLD medio 11,57, 0,000 % de coincidencia top-1 frente a BF16 medido el 2026-11-29).
-- Calidad por debajo del umbral del autor: 89,3 % de coincidencia top-1 frente al 95 % que el propio publicador exige para uso practico.
-- Sin decodificacion especulativa: la ruta de este fichero no soporta MTP ni drafter, lo que limita el decode a ~11 tok/s.
-- Referencia de medicion incompleta: no se registro el sha256 del fichero BF16 de referencia y las filas de 40 x 512 no son comparables con la referencia actual de 16 x 512.
-- Riesgo de alucinacion y sesgos: no documentados especificamente para esta cuantizacion; hereda los del modelo base Qwen3.8-27B, no detallados en la informacion disponible.
-- Idiomas soportados: no disponibles; el campo de idiomas del repo esta vacio.
-- Licencia Apache 2.0 permite uso comercial, pero la inviabilidad tecnica del fichero hace irrelevante esa permisividad en la practica.
-- No usar en produccion: el autor indica explicitamente que "nothing current runs this file; it is kept for the record".
+- Formato abandonado: `1bit serve` rechaza explicitamente estos archivos y la ruta ROCm W4A4 que los ejecutaba, junto con el script `tools/hadamard_q4_0.py`, ha sido eliminada.
+- Incompatibilidad con llama.cpp estandar: carga el archivo pero produce salida incorrecta (KLD medio 11,57 y 0,000 % same top-1 frente a BF16), porque las activaciones no se rotan.
+- Calidad por debajo del umbral propio del autor: 89,3 % same top-1 frente al 95 % exigido para este tipo de publicaciones; la fidelidad es inferior a las cuantizaciones Unsloth UD-Q4_K_XL y UD-Q4_K_M.
+- Trazabilidad parcial: la referencia BF16 usada en las mediciones no tiene sha256 registrado (`reference-unrecorded`).
+- Decodificacion lenta: ~11 tok/s sin drafter, lo que lo hace inadecuado para cargas de generacion iterativa.
+- Sin drafter disponible: la ruta no realiza decodificacion especulativa ni aplica MTP.
+- Idiomas, contexto y sesgos: no disponibles en la informacion proporcionada.
+- Licencia: Apache 2.0 permite uso comercial, pero la utilidad practica del archivo es nula mientras ningun motor actual lo ejecute correctamente.
+- Para produccion, el autor redirige a los GGUF estandar de Unsloth o al paquete Loom del mismo modelo.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-Q4_0-H32-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Coleccion Qwen3.8 variants de 1bit-MONSTER: https://huggingface.co/collections/1bit-MONSTER/qwen38-variants-1bit-monster-6b0efbb746440fc0c454e3f1
-- Repositorio del motor 1bit: https://github.com/1bit-MONSTER/engine
-- Documentacion de serve del motor: https://github.com/1bit-MONSTER/engine/blob/main/docs/serve.md
-- Alternativa recomendada Unsloth: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
-- Paquete Loom del mismo modelo: https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-GGUF-loom
-- Ficha de referencia Q4_K_M-MTP-Q6K: https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-Q4_K_M-MTP-Q6K-GGUF
-- Pagina de familias de 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#families
+- Motor 1bit: https://github.com/1bit-MONSTER/engine
+- Documentacion del motor sobre serve: https://github.com/1bit-MONSTER/engine/blob/main/docs/serve.md
+- GGUF recomendado (Unsloth): https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- Paquete Loom: https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-GGUF-loom
+- Tarjeta de referencia Q4_K_M-MTP-Q6K: https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-Q4_K_M-MTP-Q6K-GGUF
+- Coleccion de variantes Qwen3.8: https://huggingface.co/collections/1bit-MONSTER/qwen38-variants-1bit-monster-6b0efbb746440fc0c454e3f1
+- Perfil del autor: https://huggingface.co/1bit-MONSTER

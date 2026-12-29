@@ -5,7 +5,7 @@
   "author": "1bit-MONSTER",
   "url": "https://huggingface.co/1bit-MONSTER/Qwen2.5-VL-3B-Instruct-GGUF",
   "created_at": "2026-12-17T16:58:57.000Z",
-  "updated_at": "2026-12-17T19:03:53.000Z",
+  "updated_at": "2026-12-28T20:30:49.000Z",
   "license": "qwen-research",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1562,
+  "downloads_30d": 1591,
   "trending_score": 0,
   "parameters": 3085938688,
   "parameters_human": "3.09B",

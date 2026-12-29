@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Mistral-7B-Instruct-v0.2-GGUF es un repositorio espejo que redistribuye sin modificaciones el fichero cuantizado `mistral-7b-instruct-v0.2.Q4_K_M.gguf` publicado originalmente por TheBloke, derivado del modelo base `mistralai/Mistral-7B-Instruct-v0.2` de Mistral AI. El autor del repositorio (1bit-MONSTER) no ha cuantizado ni convertido los pesos: se limita a re-alojar los bytes de TheBloke en una revisión concreta y a acompanarlos de mediciones de rendimiento propias sobre hardware AMD Strix Halo.
+Repositorio espejo del GGUF cuantizado en Q4_K_M de Mistral-7B-Instruct-v0.2, publicado por el usuario 1bit-MONSTER. No se trata de un modelo entrenado por este autor, sino de una recarga sin modificaciones de los bytes generados por TheBloke en una revisión concreta de su repositorio. El modelo original es el instruct de 7,24 mil millones de parámetros de Mistral AI, con arquitectura transformer densa y ventana de contexto de 32 768 tokens.
 
-El modelo subyacente es un transformer denso de 7.241.732.096 parámetros con licencia Apache 2.0, afinado para uso conversacional (chat). Esta ficha describe el artefacto GGUF tal como se distribuye en este repositorio, incluyendo la advertencia explícita del autor de que la cuantización Q4_K_M no alcanza su umbral de calidad interno (94,3 % de coincidencia top-1 frente al BF16, por debajo del 95 % que exigen para una cuantización "anunciada").
+La relevancia de este repositorio es operativa: acompaña al fichero con mediciones reproducibles de rendimiento y de fidelidad de la cuantización, orientadas al motor propio de 1bit sobre hardware AMD Strix Halo (Ryzen AI Max+ 395 y GPU Radeon 8060S). El autor declara explícitamente que el fichero queda por debajo de su propio umbral de calidad (94,3 % de coincidencia top-1 frente a BF16, con un umbral del 95 %) y recomienda usar Q8_0 o superior si se busca máxima calidad, reservando este Q4_K_M para despliegues con restricciones severas de memoria.
 
-Su relevancia práctica es doble: por un lado, ofrece una vía de despliegue en CPU/GPU de gama consumer mediante llama.cpp o motores compatibles con GGUF; por otro, documenta con mediciones reproducibles (pp512 y tg128) el rendimiento real de esta cuantización en un Ryzen AI Max+ 395, lo que resulta útil para dimensionar despliegues locales.
+Con 302 descargas y 0 likes en el momento de la consulta, es un repositorio de nicho, útil sobre todo para quien vaya a usar el motor de 1bit o quiera contrastar cifras de throughput en Strix Halo, no como fuente canónica del modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Mistral/Llama), no disponible el detalle exacto de capas y dimensiones en la información proporcionada |
-| Parametros totales | 7.241.732.096 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer decodificador denso (Mistral-7B-Instruct-v0.2); no disponible en detalle en la información proporcionada |
+| Parametros totales | 7.241.732.096 (metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | Q4_K_M (único fichero incluido en este repo); el autor recomienda Q8_0 o superior para calidad |
+| Tipos de cuantizacion | Q4_K_M (único fichero incluido en el repo); el autor recomienda Q8_0 o superior para calidad |
 | Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (`mistral-7b-instruct-v0.2.Q4_K_M.gguf`) |
+
+Datos adicionales del repositorio: tamaño del repo 4,4 GB, creado el 26 de septiembre de 2026 y actualizado el 28 de diciembre de 2026. Pipeline no disponible.
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Mistral-7B-Instruct-v0.2` es un transformer denso de aproximadamente 7,24 mil millones de parámetros, afinado por instrucciones a partir de la versión preentrenada de Mistral AI. La información proporcionada no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; estos datos no están disponibles en la model card del repositorio espejo.
+El modelo subyacente es Mistral-7B-Instruct-v0.2 de Mistral AI, un transformer decodificador denso de 7,24 mil millones de parámetros ajustado para instrucciones. La información proporcionada no detalla la composición del dataset de entrenamiento, el número de tokens, ni si se emplearon RLHF, DPO u otras técnicas de alineación. Tampoco se documentan innovaciones técnicas específicas más allá de las propias del modelo base.
 
-El artefacto distribuido aquí es una cuantización Q4_K_M (bloques de 4 bits con escalas mixtas) generada por TheBloke y re-alojada sin cambios. El autor del repo mide la fidelidad de esta cuantización frente al BF16 del modelo original: 94,3 % de coincidencia top-1 y KLD medio de 0,0154 sobre 16 ventanas de 512 tokens de wikitext-2, evaluado en CPU el 2026-11-29. No hay innovaciones técnicas adicionales documentadas (ni decodificación especulativa, ni atención lineal, ni modo de razonamiento explícito).
+Este repositorio no aporta entrenamiento ni conversión propios: es un espejo de los ficheros de TheBloke en la revisión `3a6fbf4a41a1d52e415a4958cde6856d34b2db93`, sin recuantizar ni reescribir la model card original. Lo que sí aporta el autor es una validación empírica de la cuantización Q4_K_M: frente al BF16 del modelo original, sobre 16 ventanas de 512 tokens de wikitext-2 en CPU (medición del 29 de noviembre de 2026), obtiene un 94,3 % de coincidencia top-1 y una divergencia KL media de 0,0154. El autor fija su barra de calidad para cuantizaciones anunciadas en el 95 %, por lo que marca este fichero como por debajo de su estándar.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (etiqueta `conversational` en el Hub).
-- Razonamiento y respuesta a instrucciones en formato chat, heredado del ajuste instruct del modelo base.
-- Generación de código y matemáticas básicas, como capacidad general del modelo base (no hay benchmarks publicados en este repositorio que lo cuantifiquen).
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible` en los tags del Hub).
+- Generación de texto conversacional en formato instruct (etiqueta `conversational` en el Hub).
+- Razonamiento y respuesta a instrucciones en inglés, propias del modelo base; el resto de idiomas no está documentado en la información disponible.
+- Capacidad de código y matemáticas heredada del modelo base, sin cifras verificadas en esta ficha.
 - Ejecución local mediante llama.cpp y motores compatibles con GGUF.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no documentado en este repositorio.
-- Soporte de agentes y razonamiento multi-paso: no documentado en este repositorio.
-- Visión, audio o modo thinking: no disponibles en este artefacto.
+- Compatible con endpoints (`endpoints_compatible`), lo que permite servirlo detrás de APIs compatibles con el formato GGUF.
+- No se documenta soporte de tool calling, function calling, modo agente ni visión en la información proporcionada.
 
 ## Casos de uso
 
-- Chat local en estación de trabajo: el fichero Q4_K_M de 4,4 GB de repo puede cargarse con llama.cpp o el motor 1bit (`1bit serve -m mistral-7b-instruct-v0.2.Q4_K_M.gguf --device hrx`) para asistentes conversacionales sin conexión, aprovechando que el modelo cabe en memoria unificada de equipos como el Ryzen AI Max+ 395.
-- Prototipado de aplicaciones conversacionales: al ser compatible con endpoints, puede exponerse tras una API local para probar prompts y flujos de chat antes de migrar a una cuantización de mayor calidad o a un modelo mayor.
-- Evaluación de cuantizaciones: el repositorio incluye métricas reproducibles (pp512, tg128, coincidencia top-1, KLD) que permiten comparar Q4_K_M frente a Q8_0 u otras variantes en el mismo hardware, útil para decidir el compromiso calidad/tamaño en producción.
-- Inferencia en CPU o GPU integrada: con 48 tok/s de generación (tg128) y 2.052 tok/s de prefill (pp512) medidos en Strix Halo, es viable para tareas de resumen, clasificación y generación de respuestas en entornos sin GPU dedicada.
-- Generación de texto por lotes en pipelines offline: el prefill alto permite procesar documentos largos en CPU/APU para tareas de extracción o reescritura, siempre que la ventana de contexto del modelo base sea suficiente (dato no disponible aquí).
-- Base para ajuste o destilación: al estar bajo Apache 2.0, los pesos pueden reutilizarse en proyectos comerciales y modificarse, aunque para calidad conviene partir del BF16 o de un GGUF Q8_0 según recomienda el propio autor.
+- Inferencia local en equipos AMD Strix Halo: el repositorio incluye el comando `1bit serve -m mistral-7b-instruct-v0.2.Q4_K_M.gguf --device hrx` y cifras medidas en Ryzen AI Max+ 395, por lo que es directamente utilizable en ese escenario sin ajustes.
+- Asistente conversacional en hardware con poca memoria: con 4,4 GB de pesos en Q4_K_M, cabe en GPUs de consumo de 8 GB de VRAM o en configuraciones con descarga parcial a CPU.
+- Evaluación de calidad de cuantizaciones: las métricas de coincidencia top-1 y divergencia KL publicadas sirven como referencia para comparar otros ficheros Q4_K_M del mismo modelo.
+- Prototipado de aplicaciones de chat en local: el formato GGUF se integra con llama.cpp, Ollama y servidores compatibles, lo que permite montar una API de chat sin infraestructura en la nube.
+- Benchmarking de motores de inferencia: las cifras de pp512 y tg128 en Strix Halo permiten contrastar el rendimiento del motor de 1bit frente a otras implementaciones (por ejemplo, el backend Vulkan anterior, que daba 1 192 tok/s de pp512 y 38,0 tok/s de tg128).
+- Reproducción de entornos con requisitos de trazabilidad: al ser un espejo fijado a una revisión concreta de TheBloke, permite construir pipelines reproducibles con versión de pesos bloqueada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se incluyen métricas de fidelidad de cuantización y de rendimiento de inferencia medidas por el autor:
+Datos de rendimiento medidos por el autor (Strix Halo, AMD Ryzen AI Max+ 395, GPU Radeon 8060S, llama.cpp build `5776842df`, `--device HRX0 -ngl 99`, `llama-bench -p 512 -n 128 -r 3`, 27 de noviembre de 2026):
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| Coincidencia top-1 vs BF16 | 94,3 % | 16 × 512 tokens de wikitext-2, CPU, 2026-11-29 |
-| KLD medio vs BF16 | 0,0154 | Mismo experimento |
-| Umbral de calidad del autor | 95 % | El fichero queda por debajo |
-| pp512 (prefill) | 2.052 ± 6 tok/s | Strix Halo, HRX, llama.cpp build 5776842df, `-ngl 99`, 2026-11-27 |
-| tg128 (generación) | 48 ± 0,1 tok/s | Mismo experimento, `llama-bench -p 512 -n 128 -r 3` |
-| pp512 (Vulkan, retirado) | 1.192 tok/s | 2026-09, backend Vulkan ya eliminado |
-| tg128 (Vulkan, retirado) | 38,0 tok/s | Mismo experimento anterior |
+| Metrica | Valor |
+|---|---|
+| pp512 (prefill) | 2.052 ± 6 tok/s |
+| tg128 (generacion) | 48 ± 0,1 tok/s |
+| pp512 con backend Vulkan anterior (septiembre 2026) | 1.192 tok/s |
+| tg128 con backend Vulkan anterior | 38,0 tok/s |
+| Coincidencia top-1 vs BF16 | 94,3 % (16 × 512 tokens de wikitext-2, CPU) |
+| Divergencia KL media vs BF16 | 0,0154 |
+
+No se han publicado resultados de benchmarks de calidad tipo MMLU, HumanEval o GSM8K en la información disponible. Las cifras anteriores corresponden a rendimiento de inferencia y fidelidad de la cuantización, no a capacidad del modelo.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el fichero Q4_K_M ocupa aproximadamente 4,4 GB (tamaño del repo), por lo que requiere del orden de 4-5 GB de memoria para pesos más el espacio de contexto y buffers de llama.cpp.
-- GPU recomendadas: no hay recomendaciones específicas en la información; las mediciones se hicieron en AMD Ryzen AI Max+ 395 (Radeon 8060S, memoria unificada) con el motor 1bit y llama.cpp.
-- Cabe en GPU consumer: sí, por tamaño (4,4 GB) es apto para tarjetas con 6-8 GB o más de VRAM, aunque no hay mediciones publicadas en esas GPUs en este repo.
-- Opciones de despliegue: llama.cpp (build 5776842df probado), motor 1bit (`1bit serve ... --device hrx`) y cualquier runtime compatible con GGUF; no se documentan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 48 tok/s de generación y 2.052 tok/s de prefill en Strix Halo con el motor 1bit; 38 tok/s y 1.192 tok/s respectivamente con el backend Vulkan retirado.
+- VRAM estimada: aproximadamente 4,4 GB de pesos en Q4_K_M; el overhead de contexto y de la caché KV depende de la ventana configurada y no está documentado aquí.
+- GPU de consumo: cabe en tarjetas de 8 GB o más (por ejemplo, RTX 3060/4060 de 8 GB, RTX 4070, RTX 4090); no se especifican cifras para cada una.
+- Hardware verificado por el autor: AMD Ryzen AI Max+ 395 con Radeon 8060S (Strix Halo), usando el motor de 1bit con `--device hrx` y `-ngl 99`.
+- Opciones de despliegue: llama.cpp con GGUF, motor 1bit (`1bit serve`), y otras herramientas compatibles con GGUF como Ollama o servidores de endpoints marcados como compatibles; no se ha verificado en TGI ni vLLM en la información disponible.
+- Latencia y throughput: 2.052 ± 6 tok/s de prefill y 48 ± 0,1 tok/s de generación en Strix Halo con llama.cpp; para otras GPUs no hay datos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Este repo (Mistral-7B-Instruct-v0.2 Q4_K_M, espejo 1bit-MONSTER) | 7,24 B | No disponible | Apache 2.0 | 4,4 GB, 94,3 % top-1 vs BF16, 48 tok/s tg en Strix Halo |
-| mistralai/Mistral-7B-Instruct-v0.2 (BF16 original) | 7,24 B | No disponible en esta ficha | Apache 2.0 | Referencia de calidad; requiere ~14-15 GB en BF16 |
-| TheBloke/Mistral-7B-Instruct-v0.2-GGUF (origen) | 7,24 B | No disponible | Apache 2.0 | Mismos bytes que este repo; incluye múltiples cuantizaciones (Q2 a Q8, entre otras) |
-| Mistral-7B-Instruct-v0.3 | 7,24 B | No disponible en esta ficha | Apache 2.0 | Versión posterior del mismo tamaño; no comparada con datos en esta información |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| 1bit-MONSTER/Mistral-7B-Instruct-v0.2-GGUF (Q4_K_M) | 7,24 M | No disponible en esta ficha | Apache 2.0 | Hub, 302 descargas | Espejo de TheBloke; rendimiento medido en Strix Halo |
+| TheBloke/Mistral-7B-Instruct-v0.2-GGUF | 7,24 M | No disponible en esta ficha | Apache 2.0 | Hub (fuente original de estos bytes) | Ofrece múltiples cuantizaciones; es la fuente de los ficheros re-alojados |
+| mistralai/Mistral-7B-Instruct-v0.2 (BF16) | 7,24 M | No disponible en esta ficha | Apache 2.0 | Hub | Pesos sin cuantizar; referencia de calidad frente a la que se mide Q4_K_M |
 
-La comparativa se limita a variantes del mismo modelo base porque la información proporcionada no incluye datos de rendimiento de tareas que permitan contrastar con modelos de otros autores.
+Comparativa de rendimiento entre estos modelos no disponible más allá de los datos de fidelidad de cuantización recogidos arriba.
 
 ## Limitaciones y advertencias
 
-- Calidad de cuantización por debajo del umbral del propio autor: 94,3 % de coincidencia top-1 frente al 95 % exigido; el autor recomienda usar Q8_0 o superior si importa la calidad.
-- Es un espejo, no una cuantización propia: cualquier problema de los bytes de TheBloke se hereda sin cambios; el repo no ofrece garantías adicionales.
-- Riesgo de alucinación: inherente a un modelo de 7 B afinado por instrucciones; no hay evaluación de factualidad en la información disponible.
-- Contexto e idiomas: no disponibles en la información proporcionada, por lo que no se puede garantizar el comportamiento en ventanas largas ni en castellano.
-- Tool calling, agentes y modo thinking no documentados: no asumir su disponibilidad en producción sin verificación previa.
-- Licencia Apache 2.0: permite uso comercial y modificación, pero conviene conservar las atribuciones a Mistral AI y a TheBloke.
-- Rendimiento medido en un único equipo (Strix Halo, una ventana en una máquina compartida): los valores de tok/s no son extrapolables sin medir en el hardware objetivo.
-- El backend Vulkan fue retirado del motor 1bit; las cifras antiguas (1.192 / 38,0 tok/s) no son reproducibles con la versión actual.
+- El propio autor marca el fichero como por debajo de su umbral de calidad: 94,3 % de coincidencia top-1 frente a BF16, por debajo del 95 % que exige. Recomienda Q8_0 o superior si la calidad es prioritaria.
+- La cuantización Q4_K_M introduce degradación medible en la generación; la divergencia KL media de 0,0154 debe tenerse en cuenta en tareas sensibles.
+- No se dispone de información sobre sesgos del modelo, idiomas soportados fuera del inglés ni evaluación de alucinación en la documentación proporcionada.
+- El repositorio es un espejo no oficial de terceros: no hay garantía de mantenimiento ni de parcheo de errores por parte del autor original de los pesos.
+- Las mediciones de rendimiento se tomaron en una única máquina compartida, por lo que la varianza en otros sistemas puede ser distinta.
+- Licencia Apache 2.0: permite uso comercial, aunque conviene revisar los términos del modelo base de Mistral AI antes de desplegarlo en producción.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/Mistral-7B-Instruct-v0.2-GGUF
-- Modelo base: https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2
-- Cuantización original de TheBloke: https://huggingface.co/TheBloke/Mistral-7B-Instruct-v0.2-GGUF (revisión citada: 3a6fbf4a41a1d52e415a4958cde6856d34b2db93)
-- Motor 1bit: https://github.com/1bit-MONSTER/engine
-- Perfil del autor: https://huggingface.co/1bit-MONSTER
+- [Hugging Face: 1bit-MONSTER/Mistral-7B-Instruct-v0.2-GGUF](https://huggingface.co/1bit-MONSTER/Mistral-7B-Instruct-v0.2-GGUF)
+- [Modelo base: mistralai/Mistral-7B-Instruct-v0.2](https://huggingface.co/mistralai/Mistral-7B-Instruct-v0.2)
+- [Cuantizacion original: TheBloke/Mistral-7B-Instruct-v0.2-GGUF](https://huggingface.co/TheBloke/Mistral-7B-Instruct-v0.2-GGUF)
+- [Motor 1bit en GitHub](https://github.com/1bit-MONSTER/engine)
+- [Guia para Strix Halo](https://1bit.gg/strix-halo.html)
+- [Modelos medidos](https://1bit.gg/models.html)
+- [Metodologia de medicion](https://1bit.gg/bench.html)
+- [Notas semanales en Hugging Face](https://huggingface.co/spaces/1bit-MONSTER/weekly-milestones)

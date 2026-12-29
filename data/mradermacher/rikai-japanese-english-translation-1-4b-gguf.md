@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Rikai-Japanese-English-Translation-1.4B-GGUF es la version cuantizada en formato GGUF del modelo Rikai-Japanese-English-Translation-1.4B, un modelo de traduccion automatica japones-ingles de 1.400 millones de parametros publicado por rikai-translate. El repositorio ha sido generado por mradermacher, autor habitual de cuantizaciones estaticas para llama.cpp, y pone a disposicion del usuario los pesos ya convertidos para su ejecucion en CPU y GPU de consumo.
+Rikai-Japanese-English-Translation-1.4B-GGUF es la version cuantizada en formato GGUF del modelo Rikai-Japanese-English-Translation-1.4B, un modelo de traduccion japones-ingles de 1.407.538.944 parametros (aproximadamente 1,4B) desarrollado por rikai-translate. La cuantizacion la realiza mradermacher de forma estatica sobre el modelo base, que emplea una arquitectura de tipo prefix-LM orientada a la traduccion bidireccional entre japones e ingles.
 
-El modelo resuelve la traduccion bidireccional entre japones e ingles en un tamano que cabe en memoria de equipos modestos, algo relevante para aplicaciones que necesitan traduccion local sin depender de APIs externas ni de modelos de decenas de miles de millones de parametros. La relevancia de esta publicacion es practica: ofrece variantes de cuantizacion desde Q2_K hasta Q8_0, ademas de x-f16 e IQ4_XS, permitiendo ajustar el equilibrio entre calidad y memoria.
+Su relevancia reside en la combinacion de tamano reducido, licencia MIT y compatibilidad con despliegue local mediante llama.cpp y entornos de inferencia en dispositivo (on-device), lo que permite integrar traduccion japones-ingles en aplicaciones sin dependencia de APIs externas. El repositorio ocupa 13,1 GB e incluye 12 variantes de cuantizacion que van desde 0,7 GB (Q2_K) hasta 2,9 GB (f16), cubriendo escenarios desde dispositivos con recursos muy limitados hasta entornos con mayor presupuesto de memoria.
 
-La informacion disponible no incluye detalles sobre arquitectura interna, datos de entrenamiento, licencia ni idiomas declarados en la model card del upstream, por lo que varios campos de esta ficha se marcan como "no disponible".
+La ficha se elabora a partir de la informacion disponible en el repositorio de Hugging Face; los datos de arquitectura detallada, entrenamiento y benchmarks no estan publicados en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (se infiere un transformer de tipo decoder por el tamano y el formato, sin confirmar) |
-| Parametros totales | 1.4B (segun el nombre del modelo) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Prefix-LM (tipo llama segun tags), no disponible detalle adicional |
+| Parametros totales | 1.407.538.944 (aproximadamente 1,4B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponibles (por el nombre, japones e ingles) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizacion estatica, convert_type: hf, quantize_version: 2) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | japones (ja), ingles (en) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (el modelo base se distribuye en formato Transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles arquitectonicos en la informacion disponible. El nombre del repositorio indica 1.4B de parametros, tamano compatible con un transformer decoder de la familia de 1-2B, pero no se confirma si emplea atencion estandar, GQA ni que codificador de tokenizador usa.
+El modelo base Rikai-Japanese-English-Translation-1.4B emplea una arquitectura de tipo prefix-LM segun los tags de la model card, compatible con la familia llama. Los tags indican tambien soporte de mlx, lo que sugiere disponibilidad de conversion para Apple Silicon. La cuantizacion de mradermacher se realizo con convert_type hf y quantize_version 2, generando cuantizaciones estaticas a partir del modelo en formato Hugging Face/Transformers.
 
-Tampoco hay informacion sobre el corpus de entrenamiento (numero de tokens, composicion, si hubo datos paralelos japones-ingles, tecnicas de filtrado, RLHF o DPO). Los metadatos de la conversion indican unicamente que los pesos GGUF derivan de los pesos en formato Hugging Face del repositorio rikai-translate/Rikai-Japanese-English-Translation-1.4B mediante la herramienta de cuantizacion de mradermacher (quantize_version 2, output_tensor_quantised 1), con una lista fija de cuantizaciones generadas.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas concretas del modelo base en la informacion proporcionada. La model card de la cuantizacion no incluye estos detalles; seria necesario consultar la ficha del modelo base rikai-translate/Rikai-Japanese-English-Translation-1.4B para obtenerlos.
 
 ## Capacidades
 
-- Traduccion automatica japones-ingles e ingles-japones (segun el nombre del modelo).
-- Generacion de texto condicionada a tareas de traduccion.
-- Ejecucion local en llama.cpp, Ollama u otros runtimes compatibles con GGUF.
-- Soporte de cuantizaciones de 2 a 8 bits para adaptar el modelo a memoria limitada.
-- No consta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento.
-- No consta capacidad multilingue fuera de la pareja japones-ingles.
+- Traduccion bidireccional japones-ingles (ja a en y en a ja) como tarea principal del pipeline translation.
+- Generacion de texto en el marco de la tarea de traduccion.
+- Compatibilidad con el ecosistema GGUF: llama.cpp, llama-server y frameworks que consumen GGUF.
+- Ejecucion en dispositivo (tag on-device) y conversion a MLX para Apple Silicon.
+- Soporte de cuantizaciones de distintos tamanos para ajustar calidad frente a huella de memoria.
+- Tag conversational en el repositorio, lo que indica compatibilidad con plantillas conversacionales, aunque no se detalla su funcionamiento exacto.
+- No disponible informacion sobre tool calling, capacidades de agentes, razonamiento multi-paso, vision o audio.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica japonesa a ingles: el modelo permite procesar manuales, README y guias de herramientas japonesas en local, sin enviar contenido a APIs externas.
-- Localizacion de videojuegos y contenidos interactivos: con 1.4B de parametros y cuantizaciones Q4_K_M o Q5_K_M, la inferencia puede ejecutarse en CPU o en una GPU de consumo para traducir cadenas y dialogos por lotes.
-- Traduccion de correo y soporte comercial: integrado en un script de linea de comandos con llama.cpp, permite traducir hilos japones-ingles en entornos donde la confidencialidad impide usar servicios en la nube.
-- Procesamiento de resenas y feedback de usuarios japoneses: permite traducir textos cortos a ingles para analisis de sentimiento o clasificacion en pipelines de datos.
-- Preprocesamiento de datasets en investigacion: traduccion rapida de corpus japoneses a ingles para tareas de NLP posteriores (etiquetado, embeddings, fine-tuning), con coste cero de API.
-- Traduccion offline en dispositivos sin conexion: la version Q2_K o Q3_K_S puede ejecutarse en equipos sin GPU, util para herramientas de escritorio o entornos aislados.
-- Soporte bilingue en asistentes locales: como paso de traduccion previo a un modelo mayor en ingles, reduciendo la necesidad de que el modelo principal sea multilingue.
+- Traduccion local de textos japoneses en escritorio: el modelo en cuantizacion Q4_K_M (1,0 GB) puede ejecutarse via llama.cpp en un portatil para traducir correos, documentos y notas sin enviar contenido a servicios en la nube, lo que responde a requisitos de privacidad.
+- Subtitulado o localizacion de contenido japones: con el tag on-device y el reducido consumo de memoria, es viable traducir lineas cortas de subtitulos o descripciones de producto en un pipeline por lotes en CPU.
+- Integracion en aplicaciones moviles o embebidas: la cuantizacion Q2_K (0,7 GB) o Q3_K_S (0,8 GB) permite desplegar traduccion japon-ingles en dispositivos con memoria restringida, con la advertencia de perdida de calidad en cuantizaciones bajas.
+- Procesamiento de datos en investigacion: traduccion de corpus japoneses a ingles para construir datasets de entrenamiento o analisis, ejecutando el modelo en local sobre lotes documentales.
+- Soporte en aplicaciones de comercio electronico: traduccion automacitica de fichas de producto y resenas entre japones e ingles en un servicio autoalojado con licencia MIT, sin coste por token de terceros.
+- Flujos en Apple Silicon: conversion a MLX (segun tags) para traducir en Macs con chips de la serie M, aprovechando la aceleracion nativa de memoria unificada.
+- Evaluacion educativa: uso como modelo ligero de referencia para comparar estrategias de cuantizacion (Q2_K frente a Q8_0) en tareas de traduccion, dado el rango completo de cuantizaciones disponibles.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (1.4B de parametros): aproximadamente 1 GB en Q2_K, 1,1-1,2 GB en Q3_K_S, 1,4-1,6 GB en Q4_K_M, 1,9 GB en Q6_K, 2,1-2,3 GB en Q8_0 y 2,8 GB en x-f16. Cifras orientativas calculadas a partir del tamano de los parametros, no publicadas por el autor.
-- Caben en GPU de consumo: cualquier GPU con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 3060, RTX 4060, RTX 4090) admite incluso x-f16 con contexto corto; las cuantizaciones Q4_K_M y Q3_K_M caben en equipos con 2-3 GB de VRAM libre.
-- GPU de datacenter (A100, H100) no aportan ventaja significativa para 1.4B, salvo para procesamiento en lotes grandes.
-- Despliegue: llama.cpp (llama-cli, llama-server), Ollama si se crea un Modelfile, y otros runtimes GGUF compatibles. No consta version para vLLM ni TGI en este repositorio.
-- Latencia y throughput: no disponibles. En un portatil con CPU moderna, 1.4B en Q4_K_M suele generar decenas de tokens por segundo, pero no hay mediciones publicadas.
+- VRAM/RAM estimada segun cuantizacion: aproximadamente 0,7 GB (Q2_K), 0,8-0,9 GB (Q3_K_S/Q3_K_M/Q3_K_L/IQ4_XS), 1,0 GB (Q4_K_S/Q4_K_M), 1,1-1,2 GB (Q5_K_S/Q5_K_M), 1,3 GB (Q6_K), 1,6 GB (Q8_0) y 2,9 GB (f16), mas el overhead del contexto y del runtime de llama.cpp.
+- Cabe en cualquier GPU de consumo actual: RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090 24 GB, e incluso GPUs antiguas de 4-6 GB con cuantizaciones Q4 o inferiores.
+- Tambien es viable en CPU (modo llama.cpp) y en Apple Silicon mediante MLX o llama.cpp con Metal.
+- Despliegue: llama.cpp, llama-server, Ollama (importando el GGUF), y frameworks compatibles con GGUF. TGI y vLLM no consumen GGUF directamente; para ellos se usaria el modelo base en Transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Rikai-Japanese-English-Translation-1.4B-GGUF | 1.4B | no disponible | no disponible | no disponible | GGUF en Hugging Face |
-| rikai-translate/Rikai-Japanese-English-Translation-1.4B | 1.4B | no disponible | no disponible | no disponible | pesos HF, upstream de este repo |
-| Helsinki-NLP/opus-mt-ja-en (modelo de traduccion japones-ingles) | entorno a 74M-300M | limitado | no comparable con datos aqui | licencia propia del proyecto | pesos HF y versiones GGUF de terceros |
+| Rikai-Japanese-English-Translation-1.4B-GGUF | 1,4B | no disponible | MIT | GGUF en Hugging Face | Especializado ja-en, cuantizaciones estaticas |
+| Rikai-Japanese-English-Translation-1.4B (base) | 1,4B | no disponible | MIT | Peso completo en Transformers | Modelo original, sin cuantizar |
+| Modelos de traduccion genericos ~1-2B (p. ej. NLLB-200 destilados, Marian) | variable | no disponible | variable | varios | No se dispone de datos concretos en la informacion proporcionada para establecer comparacion cuantitativa |
 
-La comparativa detallada con otros modelos de traduccion japones-ingles no esta disponible en la informacion proporcionada.
+No se dispone de datos suficientes en la informacion proporcionada para realizar una comparativa cuantitativa con modelos alternativos concretos.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se pueden confirmar los permisos de uso comercial ni las obligaciones de atribucion. Conviene revisar la licencia del repositorio upstream (rikai-translate/Rikai-Japanese-English-Translation-1.4B) antes de cualquier uso en produccion.
-- Contexto no documentado: se desconoce la ventana maxima, lo que dificulta planificar la traduccion de documentos largos por fragmentos.
-- Riesgo de alucinacion y de omisiones en textos largos o con terminologia tecnica especializada, propio de modelos de traduccion de 1.4B.
-- Las cuantizaciones Q2_K y Q3_K_S degradan notablemente la calidad de traduccion; para produccion se recomienda Q4_K_M o superior.
-- Un modelo de 1.4B tiene menor precision terminologica y cohesion discursiva que modelos mayores; conviene validar salidas en dominios sensibles.
-- El repositorio tiene 0 descargas en el momento de la ficha, por lo que no hay evidencia comunitaria de calidad ni evaluaciones independientes.
-- No se declara soporte de otros idiomas fuera de japones e ingles.
+- Solo cubre japones e ingles; no hay soporte declarado para otros idiomas.
+- No hay datos publicados de benchmarks ni de evaluacion de calidad de traduccion, por lo que se desconoce el rendimiento real frente a modelos comerciales.
+- Las cuantizaciones bajas (Q2_K, Q3_K_S, Q3_K_M) pueden degradar notablemente la calidad de traduccion; la propia model card marca Q3_K_M como lower quality.
+- Las cuantizaciones ponderadas o imatrix no estaban disponibles en el momento de publicar la model card; solo se ofrecen cuantizaciones estaticas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje en tareas de generacion; para traduccion debe aplicarse validacion o postprocesado en produccion.
+- Licencia MIT: permite uso comercial sin restricciones significativas, pero el usuario debe verificar la licencia del modelo base (tambien MIT segun los metadatos).
+- La model card indica que no se recomienda f16 por ser overkill (16 bpw) para uso practico.
+- No disponible informacion sobre sesgos, longitud de contexto efectiva ni comportamiento con documentos largos.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/mradermacher/Rikai-Japanese-English-Translation-1.4B-GGUF
-- Modelo upstream: https://huggingface.co/rikai-translate/Rikai-Japanese-English-Translation-1.4B
+- Repositorio GGUF: https://huggingface.co/mradermacher/Rikai-Japanese-English-Translation-1.4B-GGUF
+- Modelo base: https://huggingface.co/rikai-translate/Rikai-Japanese-English-Translation-1.4B
+- Pagina de descargas de cuantizaciones: https://hf.tst.eu/model#Rikai-Japanese-English-Translation-1.4B-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Discusion de tipos de cuantizacion (ikawrakow, grafico de perplejidad): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Analisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests

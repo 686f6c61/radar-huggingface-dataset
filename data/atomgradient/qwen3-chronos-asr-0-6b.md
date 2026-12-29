@@ -2,49 +2,53 @@
 
 ## Resumen
 
-Qwen3-Chronos-ASR-0.6B es un paquete de modelo de reconocimiento automático del habla (ASR) publicado por AtomGradient, etiquetado como "lockless" y asociado al ecosistema Chronos v0.7.0. Según la model card, se distribuye como un puente continuo de "role-manifold" de 256 dimensiones con firma, orientado a ejecución on-device mediante backends Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD, con enrutamiento automático declarado por debajo de 2 ms.
+Qwen3-Chronos-ASR-0.6B es un paquete de modelo de reconocimiento automático del habla (ASR) publicado por AtomGradient bajo el ecosistema Chronos v0.8.0. El paquete combina un modelo de la familia Qwen3 orientado a ASR con un puente continuo de rol de dimensión 256 («256d continuous role-manifold bridge») firmado, que actúa como capa de enrutamiento e inferencia sin bloqueos («lockless»).
 
-El paquete se apoya en la familia Qwen3 (el tag `qwen3_asr` y la referencia a `qwen3_5` sugieren una base derivada de Qwen3) y se presenta con cuantización de 8 bits, licencia Apache 2.0 y un tamaño de repositorio de 1,0 GB. La información pública disponible es muy escasa: no se detallan parámetros reales, longitud de contexto, idiomas soportados ni resultados de evaluación, por lo que cualquier uso en producción requeriría validación propia.
+El componente Chronos asociado declara enrutamiento automático por backend (`APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN`, `CPU_SIMD`) con latencias inferiores a 2 ms, arbitraje de Tier-2 sin texto (`VSP1`) y retransmisión «Path B». El paquete se distribuye con cuantización de 8 bits y está etiquetado para ejecución en dispositivo («on-device») y aprendizaje continuo («continual-learning»).
 
-Su relevancia actual es limitada pero identificable: propone un formato de despliegue ASR ligero y multiplataforma con aprendizaje continuo, aunque la ausencia de benchmarks y de documentación técnica verificable impide confirmar las capacidades declaradas.
+Es relevante porque propone un formato de distribución de modelos orientado a despliegue local multiplataforma con artefactos de ingeniería ya cuantizados y puentes firmados, aunque la documentación pública disponible es muy escasa y no incluye especificaciones de arquitectura, datos de entrenamiento ni resultados de benchmarks. El identificador indica un tamaño nominal de 0,6B de parámetros; el recuento no está verificado y no debe inferirse de él el tamaño de los pesos ni la VRAM.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | No disponible (etiquetado como `qwen3_asr`; se menciona "role-manifold bridge" de 256 dimensiones) |
-| Parámetros totales | No disponible (el nombre indica 0.6B; el recuento de parámetros de HF no está verificado) |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | 8-bit (según tags) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | no disponible (tipo de modelo declarado: `qwen3_asr`, integrado en el ecosistema Chronos v0.8.0) |
+| Parámetros totales | 0,6B nominales según el identificador del repositorio; recuento sin verificar |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | 8 bits (etiqueta `8-bit` en el repositorio); no se detallan otros formatos |
+| Idiomas soportados | no disponible |
+| Licencia | `mitnc-1.1-no-claude` (MITNC-1.1 + addendum «No Claude», `LicenseRef-MITNC-1.1-NoClaude`); source-available, no OSI |
+| Formato de pesos | safetensors; artefactos adicionales `.v9rk` y `.v9pp` (puentes de manifold firmados) |
+| Tamaño del repositorio | 1,0 GB |
+| Backends de ejecución declarados | `APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN`, `CPU_SIMD` |
+| Software requerido | `chronos-learn==0.8.0`, `chronos-infer==0.8.0` |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna más allá de las etiquetas `qwen3_asr` y `qwen3_5`, que apuntan a una base derivada de Qwen3 adaptada a ASR. Se menciona un "signed 256d continuous role-manifold bridge" y un mecanismo de arbitraje "zero-text Tier-2 VSP1" junto con un "Path B relay", terminología propietaria del ecosistema Chronos que no viene acompañada de documentación técnica en la información disponible.
+La información disponible no describe la arquitectura interna del modelo más allá de su adscripción al tipo `qwen3_asr` y de las etiquetas `qwen3_5` y `asr`. El componente diferencial documentado es el puente de manifold continuo de 256 dimensiones firmado (`256d`), que se distribuye junto con el paquete y se describe como «lockless» y «signed», con enrutamiento automático entre backends en menos de 2 ms.
 
-No se proporcionan datos sobre volumen de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones verificables como decodificación especulativa o atención lineal. El modelo se etiqueta como `continual-learning` y `on-device`, lo que sugiere un enfoque de actualización incremental y despliegue en dispositivo, pero no hay detalles que permitan confirmarlo.
+No se han publicado datos sobre volumen de entrenamiento, composición del dataset, técnicas de alineación (RLHF, DPO u otras), ni innovaciones de decodificación. Tampoco se especifica si el modelo deriva de un checkpoint Qwen3 concreto ni los términos de atribución del modelo base, que según la model card quedan preservados en `NOTICE.md` y `LICENSE-weights.txt`.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR), según la etiqueta principal del modelo.
-- Ejecución on-device con backends declarados: Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD.
-- Enrutamiento automático de backend con latencia declarada inferior a 2 ms.
-- Aprendizaje continuo (etiqueta `continual-learning`).
-- Cuantización de 8 bits para reducir huella de memoria.
-- Soporte de tool calling, agentes, visión, audio y modo de razonamiento: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Reconocimiento automático del habla (ASR) en formato de paquete de modelo.
+- Enrutamiento automático entre backends de ejecución (`APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN`, `CPU_SIMD`) con latencia declarada inferior a 2 ms.
+- Arbitraje de Tier-2 sin texto mediante `VSP1` y retransmisión «Path B» (funcionalidad propia del componente Chronos).
+- Ejecución en dispositivo («on-device»), según la etiqueta del repositorio.
+- Aprendizaje continuo («continual-learning»), según la etiqueta del repositorio.
+- Distribución con cuantización de 8 bits y artefactos de puente firmados (`.v9rk`, `.v9pp`).
+- Soporte multilingüe: no disponible.
+- Tool calling, agentes, modo de razonamiento o visión: no disponibles según la información proporcionada.
 
 ## Casos de uso
 
-- Transcripción local en dispositivos Apple: el modelo declara backend Apple Metal y ejecución on-device, por lo que podría integrarse en aplicaciones macOS/iOS para transcribir audio sin enviar datos a la nube, siempre que se valide su precisión real.
-- Dictado en tiempo real en portátiles con GPU consumer: el enrutamiento automático declarado por debajo de 2 ms y la cuantización de 8 bits lo hacen candidato para dictado de baja latencia en equipos con CUDA o Vulkan.
-- Procesamiento en el borde con OpenVINO: el soporte declarado de OpenVINO permite desplegarlo en hardware Intel (CPU o iGPU) para transcripción en entornos industriales o de automoción.
-- Transcripción en servidores sin GPU: el backend CPU SIMD permite ejecutar el modelo en máquinas sin acelerador, útil para pipelines de transcripción por lotes donde la latencia no es crítica.
-- Aprendizaje continuo en producción: la etiqueta `continual-learning` sugiere la posibilidad de adaptar el modelo con datos nuevos del dominio (por ejemplo, jerga de un sector concreto), aunque este flujo requeriría validación propia.
-- Integración en pipelines de audio con Chronos: el paquete se distribuye con las librerías `chronos-learn` y `chronos-infer` (v0.7.0), por lo que encaja en aplicaciones que ya usen ese ecosistema para orquestar inferencia y actualización.
+- Transcripción en dispositivo: el paquete está etiquetado como «on-device» y se distribuye en 8 bits con backend `CPU_SIMD` y `APPLE_METAL`, lo que permite integrar ASR en aplicaciones de escritorio o móviles sin depender de servicios en la nube.
+- Enrutamiento multiplataforma en producción: el enrutamiento automático entre CUDA, Metal, Vulkan, OpenVINO y CPU con latencia declarada inferior a 2 ms facilita desplegar un único paquete en flotas heterogéneas de hardware.
+- Aprendizaje continuo en despliegue: la etiqueta «continual-learning» y los puentes de manifold firmados apuntan a escenarios donde el modelo se adapta en el dispositivo con artefactos verificables.
+- Integración en pipelines de audio: el formato safetensors y las dependencias `chronos-learn`/`chronos-infer` permiten incorporar la inferencia ASR como paso de un pipeline de procesamiento de audio por lotes.
+- Prototipado de ASR con cuantización 8 bits: el tamaño de repositorio de 1,0 GB y la cuantización de 8 bits permiten evaluar el modelo en equipos de desarrollo modestos.
+- Evaluación comparativa de puentes firmados: los artefactos `.v9rk` y `.v9pp` pueden servir para validar mecanismos de verificación de integridad en la cadena de suministro de modelos.
 
 ## Benchmarks y rendimiento
 
@@ -52,29 +56,36 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. El nombre del modelo indica 0.6B y los tags indican 8-bit, lo que en teoría situaría los pesos en torno a 0,6-0,7 GB, pero el recuento de parámetros de Hugging Face no está verificado y no se debe inferir VRAM a partir de él.
-- GPU recomendadas: no disponible. Los backends declarados son Apple Metal, CUDA, OpenVINO y Vulkan.
-- Compatibilidad con GPU consumer: no confirmada; el etiquetado `on-device` sugiere que sí, pero no hay datos verificables.
-- Opciones de despliegue: `chronos-learn==0.7.0` y `chronos-infer==0.7.0` (según la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: solo se declara un enrutamiento `AUTO` inferior a 2 ms; no hay cifras de latencia de transcripción ni de throughput.
+- VRAM estimada: no disponible. El recuento de parámetros no está verificado y no debe inferirse de él el tamaño de los pesos ni la VRAM; el repositorio ocupa 1,0 GB e incluye artefactos de cuantización de 8 bits y puentes firmados.
+- GPU recomendadas: no disponibles.
+- Compatibilidad con GPU de consumo: no determinada. Los backends declarados (`APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN`, `CPU_SIMD`) cubren tanto hardware de consumo como de servidor, pero no se especifican modelos concretos.
+- Opciones de despliegue: `chronos-infer==0.8.0` con selección automática de backend (Metal, CUDA, OpenVINO, Vulkan, CPU SIMD). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: se declara una latencia de enrutamiento inferior a 2 ms; no se publican latencias de inferencia ASR ni throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes del modelo (parámetros verificados, contexto, benchmarks) para establecer una comparativa rigurosa con alternativas ASR de la misma categoría. No disponible.
+| Modelo | Parámetros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Qwen3-Chronos-ASR-0.6B | 0,6B nominales (sin verificar) | no disponible | MITNC-1.1 + No Claude | Paquete ASR propietario del formato Chronos; 55 descargas en Hugging Face |
+| Alternativas de ASR de 0,6B | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información suficiente para establecer una comparativa con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Documentación técnica muy escasa: no hay arquitectura detallada, idiomas, contexto ni benchmarks públicos.
-- El recuento de parámetros de Hugging Face no está verificado; el tamaño real de los pesos no debe inferirse del nombre "0.6B".
-- Terminología propietaria ("role-manifold", "VSP1", "Path B relay") sin documentación pública que permita evaluar su funcionamiento.
-- Riesgo de alucinación en transcripciones: no evaluado; sin benchmarks de WER no se puede estimar la fiabilidad.
-- Idiomas soportados no disponibles: no se puede asumir cobertura multilingüe.
-- Dependencia del ecosistema Chronos v0.7.0 (`chronos-learn`, `chronos-infer`), lo que puede limitar la portabilidad a otros frameworks.
-- Licencia Apache 2.0 permite uso comercial, pero deben revisarse `NOTICE.md` y `LICENSE-weights.txt` del repositorio para atribuciones de terceros.
-- Modelo con muy poca tracción (33 descargas, 0 likes en el momento de la consulta): sin validación comunitaria.
+- Documentación insuficiente: no se publican arquitectura detallada, longitud de contexto, idiomas, datos de entrenamiento ni benchmarks, lo que impide evaluar su rendimiento frente a alternativas.
+- Parámetros sin verificar: el tamaño de 0,6B proviene del identificador y del nombre del paquete; no hay recuento verificado.
+- Licencia restrictiva y no estándar: `MITNC-1.1` con addendum «No Claude» (`LicenseRef-MITNC-1.1-NoClaude`) es source-available y no una licencia de código abierto aprobada por OSI. Prohíbe explícitamente el uso por Anthropic, Claude, Claude Code, ClaudeBot y laboratorios con restricciones asimétricas de investigación, por lo que debe revisarse antes de un uso comercial o corporativo.
+- Dependencia de software propietario: requiere `chronos-learn==0.8.0` y `chronos-infer==0.8.0`; no se documenta compatibilidad con herramientas estándar de inferencia.
+- Riesgo de alucinación y errores de transcripción: no hay evaluación publicada de precisión ASR (WER) ni de comportamiento en ruido.
+- Idioma: no se especifican los idiomas soportados.
+- Madurez: 55 descargas y 0 «likes» en Hugging Face en la fecha de actualización (28 de diciembre de 2026); el ecosistema es muy reciente y poco validado por terceros.
+- Artefactos firmados: los formatos `.v9rk` y `.v9pp` no están documentados en la información disponible; verificar su procedencia antes de cargarlos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AtomGradient/Qwen3-Chronos-ASR-0.6B
-- NOTICE.md: https://huggingface.co/AtomGradient/Qwen3-Chronos-ASR-0.6B/blob/main/NOTICE.md
-- LICENSE-weights.txt: https://huggingface.co/AtomGradient/Qwen3-Chronos-ASR-0.6B/blob/main/LICENSE-weights.txt
+- Licencia (dentro del repositorio): `LICENSE` — https://huggingface.co/AtomGradient/Qwen3-Chronos-ASR-0.6B/blob/main/LICENSE
+- Atribución del modelo base: `NOTICE.md` — https://huggingface.co/AtomGradient/Qwen3-Chronos-ASR-0.6B/blob/main/NOTICE.md
+- Términos de pesos originales: `LICENSE-weights.txt` — https://huggingface.co/AtomGradient/Qwen3-Chronos-ASR-0.6B/blob/main/LICENSE-weights.txt
+- Papers, blogs, repositorios y demos adicionales: no disponibles en la información proporcionada.

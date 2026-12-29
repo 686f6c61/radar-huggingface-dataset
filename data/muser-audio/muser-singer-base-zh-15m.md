@@ -1,101 +1,81 @@
 # muser-audio/muser-singer-base-zh-15m
 
 ## Resumen
+`muser-singer-base-zh-15m` es un modelo base de sintesis de voz cantada (singing voice synthesis) en mandarin, desarrollado por muser-audio y asociado a la libreria `muser-singer`. Resuelve un problema concreto: permitir que una voz nueva cante en mandarin a partir de unos minutos de lectura en voz alta, sin necesidad de grabaciones cantadas y sin reentrenar grandes modelos desde cero. El modelo aprende la pronunciacion del mandarin a partir de 218 hablantes de AISHELL-3 y expone un slot (speaker 0) afinable para adaptarlo a un hablante concreto mediante un proceso de entrenamiento corto.
 
-muser-singer-base-zh-15m es un modelo base de s�ntesis de voz cantada (singing voice synthesis) en mandarín desarrollado por muser-audio. Su particularidad es que aprende a pronunciar mandarín a partir de 218 personas leyendo en voz alta (corpus AISHELL-3), y después se adapta a una voz nueva con unos minutos de lectura normal, sin necesitar grabaciones cantadas. El modelo no genera audio directamente: predice parámetros acústicos de WORLD (105 valores cada 5 ms) que un vocoder convierte en audio a 32 kHz.
+Tecnicamente es un modelo pequeno de 15.029.073 parametros (unos 30 MB en semiprecision) con arquitectura de red neuronal que predice parametros del vocoder WORLD por fotograma de 5 ms (105 parametros: 100 de envolvente espectral, 4 de aperiodicidad y 1 de sonoridad), no audio directamente. La frecuencia fundamental y el ritmo se toman de la partitura, no los predice el modelo. El contexto no aplica en el sentido de LLM: trabaja sobre secuencias de notas con pinyin.
 
-Con 15.029.073 parámetros y pesos en precisión media (30 MB), es un modelo extremadamente ligero pensado como punto de partida para adaptación de hablante (few-shot), no como cantante listo para producción. La adaptación completa se puede hacer en menos de 5 minutos en una RTX 4090 o unos 17 minutos en un Apple M4 Pro, y la inferencia no requiere GPU. Está publicado bajo licencia Apache-2.0 y entrenado con datos Apache-2.0, lo que facilita su uso y estudio.
+Es relevante ahora porque demuestra un flujo praktiko de adaptacion few-shot muy ligero (34.000 pasos de entrenamiento, ~22 minutos en una RTX 4090; ~17 minutos en Apple M4 Pro para la adaptacion) y porque la inferencia no necesita GPU. La model card subraya que es un punto de partida: sin adaptacion la diccion es deficiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de predicción de parámetros acústicos WORLD (entrada por trama de 5 ms: inicial, final, sílabas vecinas, posición en la sílaba, pitch y hablante) |
-| Parametros totales | 15.029.073 (30 MB en precisión media) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica como ventana de texto; procesa por tramas de 5 ms |
-| Tipos de cuantizacion | No disponible (pesos safetensors en precisión media) |
-| Idiomas soportados | Mandarín (pinyin, zh) |
+| Arquitectura | Red neuronal predictora de parametros WORLD (entrada por fotograma: inicial, final, silabas vecinas, posicion en la silaba, pitch y speaker) |
+| Parametros totales | 15.029.073 (30 MB en semiprecision) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica en sentido LLM; trabajo por fotogramas de 5 ms y notas de partitura |
+| Tipos de cuantizacion | no disponible (pesos en safetensors semiprecision) |
+| Idiomas soportados | mandarin (pinyin) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (model.safetensors, replay.safetensors) |
-| Salida | 105 parámetros WORLD por trama: envolvente espectral (100), aperiodicidad (4), sonoridad (1) |
-| Vocoder | WORLD, audio a 32 kHz |
-| Pitch y ritmo | Provienen de la partitura (score), no se predicen |
-| Datos de entrenamiento | AISHELL-3: 218 hablantes (42 hombres, 176 mujeres), 35,8 horas, más copias con estiramiento temporal |
-| Entrenamiento | 34.000 pasos, 22 minutos en una RTX 4090 |
-| Tamano del repo | 0,2 GB |
+| Formato de pesos | safetensors (`model.safetensors`, `replay.safetensors`) |
 
 ## Arquitectura y entrenamiento
+El modelo no sintetiza audio directamente: predice 105 parametros acusticos WORLD cada 5 ms (envolvente espectral de 100 dimensiones, aperiodicidad de 4 y una dimension de sonoridad). El vocoder WORLD convierte despues esos parametros en audio a 32 kHz. La entrada por fotograma incluye inicial, final, silabas vecinas, posicion dentro de la silaba, pitch y identidad de hablante. La frecuencia fundamental y el tiempo provienen de la partitura, no del modelo.
 
-El modelo recibe, por cada trama de 5 ms, información lingüística y prosódica: la inicial y la final pinyin, las sílabas vecinas, la posición dentro de la sílaba, el pitch y el identificador de hablante. La salida son 105 parámetros WORLD por trama (100 de envolvente espectral, 4 de aperiodicidad y 1 de voicing), que el vocoder WORLD convierte en audio a 32 kHz. El pitch y el ritmo no los predice el modelo: se toman de la partitura.
-
-El entrenamiento se realizó sobre AISHELL-3 (218 hablantes, 35,8 horas de lectura en mandarín, con copias estiradas en el tiempo) durante 34.000 pasos (22 minutos en una RTX 4090). El repositorio incluye además `replay.safetensors`, con 45 minutos de parámetros acústicos calculados de AISHELL-3 (sin audio), que se mezclan al 15% durante la adaptación para evitar el olvido del mandarín. El hablante 0 es el slot reservado para una voz nueva y parte de la media de los 218 hablantes originales.
+Se entreno sobre AISHELL-3 (218 hablantes: 42 hombres y 176 mujeres, 35,8 horas) mas copias estiradas temporalmente. El entrenamiento del modelo base fue de 34.000 pasos, unos 22 minutos en una RTX 4090. Para la adaptacion se usa `replay.safetensors`, que contiene 45 minutos de parametros acusticos calculados a partir de AISHELL-3 (sin audio) y se mezcla al 15% durante la adaptacion para evitar el olvido del mandarin. No se informa de RLHF ni DPO; el flujo es de entrenamiento supervisado sobre parametros acusticos. La adaptacion a una voz nueva usa 3.000 pasos (~17 minutos en Apple M4 Pro, menos de 5 en RTX 4090) y produce un safetensors de 31 MB autocontenido.
 
 ## Capacidades
-
-- Síntesis de voz cantada en mandarín a partir de pinyin y partitura (pitch y timing externos).
-- Adaptación de hablante few-shot: con una lectura de las letras de una canción (el estudio reporta 172 segundos para 22 líneas) se adapta a una voz nueva; no requiere grabaciones cantadas.
-- Eficiencia de datos: en escucha ciega, unos 40 minutos de grabaciones no fueron preferidos frente a 4 minutos.
-- Mejora tras adaptación: con una nueva canción, la versión adaptada con una sola lectura de las letras fue preferida frente a un modelo anterior sin adaptar en 9 de 10 preguntas.
-- Salida acústica para WORLD: permite manipular pitch, timing y parámetros antes de la síntesis final con el vocoder.
-- Funciona sin GPU en la fase de síntesis; la adaptación se ejecuta en M4 Pro o RTX 4090.
-- No incluye tool calling, agentes, visión ni capacidades multilingües: está limitado al mandarín.
+- Sintesis de voz cantada en mandarin usando pinyin y partitura (pitch MIDI, inicio y duracion por nota).
+- Prediccion de parametros acusticos WORLD compatibles con un vocoder externo para audio a 32 kHz.
+- Adaptacion few-shot de hablante: aprende una voz nueva a partir de unos minutos de lectura en voz alta.
+- Control de tono y tiempo desde la partitura, con transposicion (por ejemplo, -12 semitonos) y mezcla con acompanamiento.
+- Inferencia sin GPU (una linea ~0,1 s; una cancion de 157 s ~8 s en Apple M4 Pro).
+- Continuacion de la adaptacion con nuevas canciones (`--resume`) sin partir de cero.
+- Uso directo con speaker 0 como media de los 218 hablantes (no inteligible como producto final).
+- No incluye vision, audio de entrada, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
-
-- Adaptación de voz personal para demos musicales: un usuario graba unas líneas leyendo las letras y el pipeline (trainer.py con `--method base`) adapta el modelo a su timbre para cantar la canción completa en menos de 5 minutos en una RTX 4090.
-- Investigación en síntesis de voz cantada: el modelo sirve como baseline reproducible y ligero (15 M parámetros, 35,8 h de datos) para experimentos de adaptación de hablante y evaluación de vocoders WORLD.
-- Prototipado de canciones en estudio: compositores que necesitan una maqueta vocal en mandarín a partir de letras y partitura pueden generar parámetros acústicos y audio sin depender de un cantante.
-- Experimentos de personalización con pocos datos: el modelo permite comparar estrategias de adaptación (duración de lectura, mezcla de replay, congelación de capas) sobre una arquitectura pequeña y un dataset público.
-- Educación y docencia en síntesis: por su tamaño reducido y entrenamiento de 22 minutos en una GPU de consumo, es apto para laboratorios de másters o talleres que quieran reproducir un pipeline TTS completo.
-- Evaluación de vocoders y representaciones acústicas: al separar la predicción de parámetros WORLD de la síntesis final, permite estudiar el impacto de la envolvente espectral, la aperiodicidad y el voicing de forma aislada.
-- Despliegue en entornos con recursos limitados: al no necesitar GPU para cantar y ocupar 0,2 GB de repositorio, puede ejecutarse en ordenadores portátiles o máquinas de desarrollo modestas para prototipos internos.
+- Prototipado de voces cantadas para demos musicales: adaptar el modelo a la propia voz con una lectura de las letras y generar una maqueta cantada en mandarin a 32 kHz sin grabar canto.
+- Creacion de contenido para karaoke o covers: usar la partitura (pinyin, pitch, duracion) para generar la pista vocal y mezclarla con acompanamiento mediante `mix.py`.
+- Investigacion en sintesis de voz cantada: el modelo permite experimentar con adaptacion few-shot y con el slot speaker 0 partiendo de 34.000 pasos ya entrenados.
+- Desarrollo de pipelines TTS->singing: integrar la generacion de parametros WORLD en herramientas que ya dispongan del vocoder WORLD y de un formato de partitura (`song.muser.json`).
+- Educacion musical y ensenanza de pronunciacion: generar lineas de ejemplo con pitch y tiempo fijos controlados desde la partitura (aunque la diccion base no es buena hasta adaptar).
+- Generacion de material en dispositivos sin GPU: la inferencia es viable en portatiles (Apple M4 Pro, CPU) para prototipos y pruebas de calidad.
+- Lineas base para comparativas de modelos de voz cantada: servir como referencia reproducible de un sistema pequeno entrenado solo con voz hablada.
+- Personalizacion privada: adaptar a la propia voz (o a una voz con consentimiento) para practicar canciones, con el aviso etico de la model card.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las medidas reportadas por el autor son de escucha y adaptación:
-
-| Medida | Resultado reportado |
-|---|---|
-| Adaptación con una lectura de 22 líneas de letra (172 s) | Permitió cantar la canción completa con una voz masculina adulta |
-| Escucha ciega: 40 minutos de grabaciones frente a 4 minutos | Sin preferencia por las 40 minutos |
-| Canción nueva con una lectura de letras: modelo adaptado frente a modelo anterior sin adaptar | Preferido en 9 de 10 preguntas |
-| Contexto de evaluación | 1 hablante y 1 oyente (la misma persona); reporte técnico no publicado (en chino) |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta evaluaciones subjetivas: una voz masculina adulta (lectura de 22 lineas, 172 s) fue suficiente para cantar toda la cancion; en escucha ciega, ~40 minutos de grabacion no se prefirio frente a 4 minutos; para una cancion nueva, las versiones adaptadas con una lectura fueron preferidas frente a un modelo anterior sin adaptar en 9 de 10 preguntas. Se menciona un unico hablante y un unico oyente (la misma persona) y un informe tecnico en chino no publicado.
 
 ## Requisitos de hardware
-
-- Pesos del modelo: 30 MB en precisión media; el repositorio completo ocupa 0,2 GB.
-- Inferencia (sing.py): no necesita GPU; puede ejecutarse en CPU.
-- Adaptación de hablante (trainer.py con `--method base`): unos 17 minutos en un Apple M4 Pro y menos de 5 minutos en una RTX 4090.
-- VRAM estimada: no disponible de forma explícita; por el tamaño de los pesos (30 MB) y el perfil de entrenamiento reportado (RTX 4090) cabe holgadamente en GPUs de consumo actuales.
-- Opciones de despliegue: el proyecto muser-singer (trainer.py y sing.py) que descarga los archivos automáticamente con el método `base`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles; solo se reporta el tiempo de entrenamiento/adaptación.
+- Inferencia sin GPU: la model card indica que no hace falta GPU; una linea tarda ~0,1 s y una cancion de 157 s unos 8 s en Apple M4 Pro.
+- VRAM estimada: no disponible. El modelo pesa 30 MB en semiprecision, pero no se publica un calculo de VRAM por cuantizacion ni conversion a GGUF.
+- GPU recomendadas: RTX 4090 (entrenamiento del base en 22 min y adaptacion en menos de 5 min) y Apple M4 Pro (adaptacion ~17 min).
+- Cabe en consumer GPU: si, tanto la inferencia como la adaptacion; la model card cita RTX 4090 y M4 Pro.
+- Opciones de despliegue: libreria `muser-singer` (repositorio GitHub), scripts `trainer.py`, `sing.py`, `mix.py` y API Python (`sing`, `load_base`, `BaseNet`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~0,1 s por linea y ~8 s para una cancion de 157 s en Apple M4 Pro; sin datos adicionales.
 
 ## Comparativa con modelos similares
-
-No se han proporcionado datos de modelos comparables en la información disponible. La única referencia técnica aportada es el corpus AISHELL-3 (base de datos TTS multi-hablante en mandarín, no un modelo generativo comparable).
-
-| Modelo | Parametros | Contexto / alcance | Rendimiento | Licencia | Estado |
-|---|---|---|---|---|---|
-| muser-singer-base-zh-15m | 15.029.073 | Mandarín, tramas de 5 ms, salida WORLD a 32 kHz | Medidas subjetivas del autor (ver arriba) | Apache-2.0 | Disponible en Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de sintesia de voz cantada ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
-
-- Es un punto de partida, no un cantante: usado directamente sin adaptación, la dicción es pobre.
-- Evaluación limitada: un solo hablante (adulto masculino) y un solo oyente, que además es la misma persona; los resultados no son generalizables.
-- No probado con voces femeninas, infantiles ni con acentos regionales; el 81% de los hablantes del corpus de entrenamiento son mujeres.
-- Solo mandarín; la frase prosódica deriva de reglas fijas, sin emoción ni hábitos personales.
-- El pitch y el ritmo provienen de la partitura; el modelo debe grabarse/leerse aproximadamente a la altura a la que se quiera cantar, y los pitches muy alejados de las grabaciones suenan sintéticos.
-- Riesgo de uso indebido: el autor pide adaptar solo a la propia voz o a voces con consentimiento explícito, no usar para suplantación y declarar el origen sintético al publicar.
-- El contexto de evaluación es un informe técnico no publicado en chino, lo que dificulta la verificación independiente.
-- Sin benchmarks objetivos públicos (MOS, MCD, F0 RMSE): la comparación cuantitativa con otros sistemas no es posible con la información disponible.
-- Licencia Apache-2.0 permisiva para uso comercial, pero los datos de entrenamiento (AISHELL-3, Apache-2.0) y las condiciones éticas del autor deben respetarse.
+- No es un cantante utilizable sin adaptacion: con el modelo base (speaker 0) la diccion es pobre y no es inteligible.
+- Solo mandarin (pinyin); no hay otros idiomas.
+- La fraseo viene de reglas fijas: no hay emocion ni habitos personales.
+- No probado en voces femeninas, infantiles ni acentos regionales (el conjunto de entrenamiento es un 81% femenino, con 42 hombres y 176 mujeres).
+- Leer cerca de la altura a la que se va a cantar; pitches lejanos a las grabaciones suenan sinteticos.
+- La evaluacion se hizo con un solo hablante y un solo oyente (la misma persona), por lo que los resultados son limitados.
+- Riesgo de alucinacion/artefacto: no se reporta, pero al predecir parametros WORLD y usar un vocoder externo, los errores pueden producir artefactos audibles; no hay datos cuantitativos de WER ni MOS.
+- Licencia Apache-2.0: permite uso comercial, pero la model card pide adaptarla solo a la propia voz o a una voz con consentimiento y no usarla para suplantar a nadie.
+- Hay que declarar cuando se publique canto sintetico.
+- El informe tecnico esta en chino y no publicado; los detalles de "lo que no funciono" no estan accesibles en esta informacion.
+- El recuento de parametros no es verificado segun la ficha de Hugging Face; no se inferira VRAM a partir del tamano de pesos.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/muser-audio/muser-singer-base-zh-15m
-- Repositorio GitHub: https://github.com/muser-audio/muser-singer
-- Informe técnico (chino, no publicado): https://github.com/muser-audio/muser-singer/blob/main/docs/read-once-sing.md
-- Corpus AISHELL-3: https://www.openslr.org/93/
+- Modelo en Hugging Face: https://huggingface.co/muser-audio/muser-singer-base-zh-15m
+- Repositorio muser-singer: https://github.com/muser-audio/muser-singer
+- Repositorio muser: https://github.com/muser-audio/muser
+- Informe tecnico (chino, no publicado): https://github.com/muser-audio/muser-singer/blob/main/docs/read-once-sing.md
+- AISHELL-3: https://www.openslr.org/93/
 - Paper AISHELL-3 (arXiv:2010.11567): https://arxiv.org/abs/2010.11567

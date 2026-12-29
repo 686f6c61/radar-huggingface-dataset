@@ -1,91 +1,90 @@
 # APLUX-Pandora/WePocketModel1.0-4B
 
 ## Resumen
+WePocketModel1.0-4B es un modelo multimodal de vision-lenguaje (texto, imagen y video) de 4.000 millones de parametros, desarrollado originalmente por Tencent (tencent/WePocketModel1.0-4B). Esta variante, publicada por APLUX-Pandora el 23 de diciembre de 2026, se distribuye como paquete de inferencia nativa para los NPU Hexagon de Qualcomm, con empaquetado "AIDEM" y pesos cifrados en formato `.pnpu`.
 
-WePocketModel1.0-4B (repositorio APLUX-Pandora) es una adaptación del modelo base tencent/WePocketModel1.0-4B, un modelo multimodal de vision-lenguaje de 4.000 millones de parámetros aproximadamente, orientado a inferencia en NPUs Qualcomm Hexagon. APLUX-Pandora empaqueta los pesos en el formato propietario AIDEM y en paquetes cifrados `.pnpu` ligados a la autorización de Aidlux LMS, de modo que el modelo solo se carga a través del SDK `pandora_wepocket_4b` y del repositorio de demostración asociado.
+El modelo resuelve el problema de ejecutar un VLM de 4B en dispositivos con SoC Qualcomm (QCS8550, QCS9075, QCS8625 y QCS8275) sin instalar QNN de forma independiente: basta con el SDK de Aidlux LMS y el paquete de pesos correspondiente. Incluye además un "Decision (JEV)" head con ficheros específicos (`decision_slot.f32`, `decision_head.f32`) orientado a paquetes nativos de decisión.
 
-El problema que resuelve es llevar un modelo vision-lenguaje de ~4B a SoCs móviles y de borde (QCS8550, QCS9075, QCS8625, QCS8275) sin requerir instalación separada de QNN: basta con que `lms check` devuelva verdadero. La variante añade además un módulo nativo de decisión denominado JEV (`decision_slot.f32` y `decision_head.f32`), orientado a tareas de toma de decisión sobre la salida del modelo.
-
-Es relevante ahora porque demuestra un flujo de despliegue multimodal cerrado (pesos cifrados, cuantizaciones Q4_0, Q4_K_M para el LLM y Q8_0/F16 para el proyector multimodal) sobre NPU de Qualcomm, un entorno históricamente difícil para modelos de este tamaño. El repositorio tiene 6,3 GB, 0 descargas y 0 likes en el momento de la consulta, y se publicó el 23 de diciembre de 2026.
+Su relevancia es la combinacion de (a) modelo base open source Apache-2.0 de 4B y (b) despliegue optimizado para NPU Hexagon en edge, un nicho donde la mayoria de stacks de inferencia asumen GPU CUDA. El repo ocupa 11,6 GB y no registra descargas ni likes en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal vision-lenguaje; se infiere transformer, no confirmado en la model card) |
-| Parametros totales | ~4B (segun el nombre del modelo; cifra exacta no disponible) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | multimodal vision-lenguaje (basada en tencent/WePocketModel1.0-4B), empaquetado para NPU Hexagon (Hexagon NPU / PNPU backend) |
+| Parametros totales | 4.000 millones (4B) |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_0 y Q4_K_M (LLM); Q8_0 y F16 (proyector multimodal `mmproj`) |
-| Idiomas soportados | no disponible |
-| Licencia | `other` (nombre: aplux-pandora-model-adaptations); pesos originales de tencent/WePocketModel1.0-4B bajo Apache-2.0 |
-| Formato de pesos | AIDEM y `.pnpu` cifrado (en `targets/pnpu/`); ficheros auxiliares `decision_slot.f32` y `decision_head.f32` |
+| Tipos de cuantizacion | Q4_0, Q4_K_M (pesos), Q8_0 (proyector mmproj), decision_slot.f32 / decision_head.f32 en FP32 |
+| Idiomas soportados | no disponible (la model card no lo declara) |
+| Licencia | `aplux-pandora-model-adaptations` (los pesos, tokenizer y configuracion originales de tencent/WePocketModel1.0-4B conservan Apache-2.0) |
+| Formato de pesos | `.pnpu` cifrado (formato AIDEM); pesos originales del repositorio base en formato estándar, no detallado |
 
 ## Arquitectura y entrenamiento
+La model card no proporciona detalles de la arquitectura interna del modelo base (tipo de transformer, atencion, composicion del dataset de entrenamiento, tokens, ni si hubo RLHF/DPO). Se conoce que el pipeline declarado es `image-text-to-text`, que el modelo acepta texto, imagen y vídeo y que dispone de un head adicional de decisión denominado "Decision (JEV)", empaquetado con los ficheros `decision_slot.f32` y `decision_head.f32`.
 
-No se ha publicado información sobre la arquitectura interna (tipo de transformer, número de capas, cabezas de atención, mecanismo de atención por imagen/vídeo) ni sobre el entrenamiento del modelo base tencent/WePocketModel1.0-4B en la información disponible. El pipeline declarado es `image-text-to-text`, lo que confirma que procesa imágenes y texto, y la model card menciona además vídeo.
-
-La contribución de APLUX-Pandora es de empaquetado y adaptación: los pesos se distribuyen en formato AIDEM y en paquetes `.pnpu` cifrados y ligados a la autorización de Aidlux LMS, junto con un proyector multimodal (`mmproj`) y dos cabezas de decisión JEV (`decision_slot.f32`, `decision_head.f32`). No se documento si el ajuste fino añade datos, si hubo RLHF/DPO o qué innovaciones técnicas incorpora la adaptación.
+La contribución de APLUX-Pandora en esta release se centra en el empaquetado para Hexagon NPU: los pesos bajo `targets/pnpu/` se distribuyen cifrados y vinculados a la autorización de Aidlux LMS, con un SDK de Python (`pandora_wepocket_4b.LanguageModel`) que carga el modelo, el proyector multimodal y ejecuta `generate()` sobre una lista de mensajes con imágenes o texto. La model card indica que no es necesario instalar QNN por separado, solo que `sudo lms check` devuelva `true` en el dispositivo.
 
 ## Capacidades
-
-- Generacion de texto multimodal: conversacion image-text-to-text con prompts que combinan imagenes y texto (ejemplo oficial: describir una imagen).
-- Soporte declarado de video, segun la descripcion del repositorio ("text, image, and video").
-- Modulo nativo de decision (JEV) para tareas de clasificacion/decision, con cabezas dedicadas empaquetadas junto al modelo.
-- Ejecucion en NPU Qualcomm Hexagon via Aidlux LMS, sin QNN independiente.
-- API Python (`LanguageModel.from_pretrained`, `generate`) y demo web en el repositorio asociado.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, modo de razonamiento explicito ni multilingüismo.
+- Generación de texto condicionada por imagen y vídeo (pipeline `image-text-to-text`).
+- Comprensión visual: descripción de imágenes, escenas, acciones (el ejemplo de la model card pide describir una imagen de forma concisa).
+- Procesamiento de vídeo: el empaquetado incluye flujos de vídeo; la model card menciona explícitamente "text, image, and video".
+- Paquetes nativos de decisión (JEV): head específico para decisiones estructuradas en el dispositivo.
+- Despliegue en edge: inferencia local sobre SoC Qualcomm sin dependencias CUDA ni QNN independiente.
+- API Python síncrona (`LanguageModel.from_pretrained` + `.generate`) y demo web.
+- Soporte multi-turno: la API acepta lista de mensajes, aunque no se detalla el contexto máximo.
+- No se documenta tool calling, function calling, modo "thinking", audio ni capacidades multilingües.
 
 ## Casos de uso
-
-- Asistencia por voz y camara en dispositivo movil: el modelo se ejecuta sobre la NPU Hexagon del SoC y permite consultas sobre la escena capturada por la camara sin salida a la nube, con el SDK cargando pesos `.pnpu`.
-- Describe e interpretacion de imagenes en aplicaciones de accesibilidad: el ejemplo oficial (`sample_frame.png` con prompt de descripcion) sirve como base para lectura de contexto visual a baja latencia.
-- Analisis de fotogramas de video en el borde: procesar frames sueltos extraidos de un flujo de camara en lugar de cargar un modelo de vision pesado en servidor.
-- Clasificacion o despliegue de decisiones guiadas por el slot/head JEV: por ejemplo, dar por aceptado o rechazado un evento o una accion sugerida por el LLM en flujos de automatizacion de dispositivo.
-- Prototipado de asistentes multimodal en QCS8550/QCS9075/QCS8625/QCS8275: los cuatro SoCs comparten el paquete cifrado universal, lo que simplifica las pruebas cruzadas entre dispositivos con el mismo binario.
-- Integracion en aplicaciones industriales de bolsillo con conectividad intermitente: al ejecutarse en NPU local, la inferencia no depende de cobertura de red.
-- Evaluacion de flujos de cuantizacion mixta: la combinacion Q4_0/Q4_K_M para el modelo y Q8_0/F16 para `mmproj` permite medir el impacto de la cuantizacion en calidad visual sobre hardware real.
+- Asistencia visual en edge: procesar frames de cámara y describir la escena en tiempo real sobre un SoC Qualcomm, gracias al empaquetado nativo para NPU Hexagon que evita GPU dedicada.
+- Automatización industrial con QCS8550/9075: análisis de imagen en línea sobre dispositivos IPCs Qualcomm, con ejecución local y sin envío de datos a la nube.
+- Inspección en drones o robots: el modelo acepta vídeo, por lo que puede analizar secuencias cortas in-situ en plataformas con QCS8625/8275.
+- Decisiones embebidas (JEV): uso del head de decisión para clasificar o emitir decisiones estructuradas en pipelines de automatización, aprovechando `decision_slot.f32` y `decision_head.f32`.
+- Aplicaciones de accesibilidad: descripción de imágenes para usuarios con discapacidad visual en dispositivos móviles o cámaras de bajo coste basadas en Qualcomm.
+- Prototipado de VLM en edge: base para experimentación en laboratorio con la API Python sobre un dispositivo Qualcomm de gama alta, antes de llevarlo a producción.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible.
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No hay datos de MMLU, HumanEval, GSM8K, MMBench, VideoMME, latencias ni throughputs en la model card ni en la información proporcionada.
 
 ## Requisitos de hardware
-
-- SoCs objetivo: Qualcomm QCS8550, QCS9075, QCS8625 y QCS8275, todos mediante el paquete universal `targets/pnpu/`.
-- Requisito de plataforma: Aidlux LMS activo (`sudo lms check` debe devolver verdadero). No se necesita instalacion QNN aparte.
-- VRAM no disponible; al estar orientado a NPU, la cifra relevante seria la memoria del dispositivo, no de una GPU de escritorio.
-- No se documenta que el modelo pueda ejecutarse en GPU consumer (RTX 4090, etc.): el formato `.pnpu` cifrado esta ligado a Aidlux LMS y no se distribuyen pesos safetensors/GGUF abiertos.
-- Despliegue: SDK `pandora_wepocket_4b` (repositorio `APLUX-Pandora/wepocket-1.0-4b-demo`), demo web, API Python. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Inferencia exclusiva en NPU Hexagon de Qualcomm, con backend PNPU; no se distribuyen pesos GGUF ni safetensors listos para GPU.
+- SoC soportados: QCS8550, QCS9075, QCS8625 y QCS8275. Los cuatro usan los mismos paquetes `.pnpu` universales bajo `targets/pnpu/`.
+- Requiere Aidlux LMS instalado y autorizado (`sudo lms check` = true). No es necesario instalar QNN de forma independiente.
+- VRAM estimada: no disponible (no aplica: el despliegue es sobre NPU, no GPU). Tamaño del repo: 11,6 GB.
+- Cuantizaciones en el paquete: Q4_0 y Q4_K_M para el modelo, Q8_0 para `mmproj`, FP32 para `decision_slot` y `decision_head`.
+- No cabe en GPU consumer con el empaquetado publicado (los pesos `.pnpu` están cifrados y vinculados a Aidlux LMS).
+- Opciones de despliegue: SDK Python `pandora_wepocket_4b` y demo web del repositorio GitHub `APLUX-Pandora/wepocket-1.0-4b-demo`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Ejecucion en NPU Qualcomm | Disponibilidad |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| APLUX-Pandora/WePocketModel1.0-4B | ~4B | no disponible | other (adaptaciones) + Apache-2.0 pesos base | Si (Hexagon, Aidlux LMS) | Publicado 23-12-2026, 0 descargas |
-| tencent/WePocketModel1.0-4B | ~4B | no disponible | Apache-2.0 | No documentado | Modelo base referenciado |
-| Alternativas 4B vision-lenguaje genericas | ~4B | no disponible | no disponible | No disponible | No comparadas en la documentacion |
+| APLUX-Pandora/WePocketModel1.0-4B | 4B | no disponible | texto + imagen + vídeo (NPU Hexagon) | aplux-pandora-model-adaptations | Hugging Face (repo 11,6 GB) |
+| tencent/WePocketModel1.0-4B | 4B | no disponible | texto + imagen (base) | Apache-2.0 | Hugging Face |
+| Otros VLM 4B (p.ej. Qwen2.5-VL-3B, Gemma-3-4B) | 3-4B | no disponible en esta ficha | texto + imagen | Apache-2.0 / Gemma | requieren descarga y configuración de GPU o llama.cpp |
+| VLM en edge con NPU Hexagon (genéricos) | variable | no disponible | imagen + texto | variable | suelen requerir QNN instalado manualmente |
 
-No se dispone de datos para fabricar una comparativa numerica con modelos equivalentes (por ejemplo, otros VLM de ~4B desplegables en movil): no hay benchmark ni descripcion comparativa publicada.
+La comparación más directa es con el modelo base `tencent/WePocketModel1.0-4B`: el empaquetado APLUX añade el backend PNPU, el head de decisión JEV y el cifrado `.pnpu` vinculado a LMS, pero restringe la ejecución a SoC Qualcomm y elimina el acceso directo a pesos en formato estándar.
 
 ## Limitaciones y advertencias
-
-- El modelo se distribuye en formato cifrado `.pnpu` atado a la autorizacion de Aidlux LMS: no es un artefacto abierto portable a otros entornos.
-- La licencia `aplux-pandora-model-adaptations` ("other") restringe qué parte puede usar el usuario y en que condiciones comerciales; los pesos y configuracion originales de tencent/WePocketModel1.0-4B conservan Apache-2.0, segun el aviso de licencias del repositorio.
-- La model card no documenta idiomas, contexto, arquitectura ni tamanos exactos, por lo que no se pueden confirmar prestaciones mas alla de lo declarado en el repositorio.
-- No hay resultados de benchmarks publicados: no es posible certificar calidad frente a modelos equivalentes.
-- Repositorio nuevo (creado el 23-12-2026, actualizado el 25-12-2026) con 0 descargas y 0 likes: no hay evidencia de uso en produccion.
-- La demo de video esta reservada a una grabacion posterior a la publicacion, segun la model card.
-- Riesgo de alucinacion y sesgos no evaluables con la informacion disponible.
+- Los pesos `.pnpu` están cifrados y vinculados a Aidlux LMS: no se pueden cargar en GPU convencional ni portar a otros backends sin volver al modelo base.
+- Solo está soportado en cuatro SoC Qualcomm (QCS8550, QCS9075, QCS8625, QCS8275); fuera de esos chips no hay despliegue documentado.
+- La licencia `aplux-pandora-model-adaptations` es "other": el uso comercial requiere revisar el acuerdo `Pandora-Model-SDK.en.txt`; los pesos originales de Tencent mantienen Apache-2.0 según la model card, pero el paquete `.pnpu` y el SDK de Pandora quedan bajo términos propios.
+- No se declara la longitud de contexto: no es posible planificar ventanas largas sin verificación empírica.
+- No se listan idiomas soportados ni resultados de benchmarks: no hay evidencia publicada de rendimiento comparado.
+- Riesgo de alucinación no evaluado: sin benchmarks ni pruebas de robustez publicadas.
+- El head de decisión JEV solo se documenta mediante los ficheros `decision_slot.f32` y `decision_head.f32`; no se describe su comportamiento ni su rango de aplicación.
+- La demo en vídeo está "reservada para una grabación posterior al lanzamiento"; no hay demo pública todavía.
+- El repositorio no registra descargas ni likes en el momento de la ficha; comunidad y soporte son mínimos.
 
 ## Enlaces
-
-- Repositorio del modelo: https://huggingface.co/APLUX-Pandora/WePocketModel1.0-4B
+- Hugging Face: https://huggingface.co/APLUX-Pandora/WePocketModel1.0-4B
 - Modelo base: https://huggingface.co/tencent/WePocketModel1.0-4B
 - Repositorio de demo y SDK: https://github.com/APLUX-Pandora/wepocket-1.0-4b-demo
-- Instalacion: https://github.com/APLUX-Pandora/wepocket-1.0-4b-demo#1-install
-- Ejecucion de la demo web: https://github.com/APLUX-Pandora/wepocket-1.0-4b-demo#3-run-the-web-demo
 - API Python: https://github.com/APLUX-Pandora/wepocket-1.0-4b-demo/blob/main/sdk/PYTHON_API.md
 - Ejemplos: https://github.com/APLUX-Pandora/wepocket-1.0-4b-demo/blob/main/examples/README.md
 - Licencia Pandora: https://huggingface.co/APLUX-Pandora/WePocketModel1.0-4B/blob/main/LICENSES/Pandora-Model-SDK.en.txt
+- Licencia Apache-2.0 del modelo base: https://huggingface.co/APLUX-Pandora/WePocketModel1.0-4B/blob/main/LICENSES/Apache-2.0.txt

@@ -2,123 +2,115 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-uncensored (GGUF) es una distribucion en formato GGUF del modelo multimodal image-text-to-text Muse-Glimmer-1.5-30B, publicado por el usuario spellbreak. Se trata de un finetune del modelo base meta-models/Muse-Glimmer-1.5-30B en el que se ha aplicado un LoRA de tipo attention-only para eliminar el comportamiento de rechazo (uncensoring), fusionado con el modelo base y posteriormente cuantizado con llama.cpp.
+Muse-Glimmer-1.5-30B-uncensored-GGUF es la distribucion en formato GGUF del modelo multimodal `spellbreak/Muse-Glimmer-1.5-30B-uncensored`, un finetune de `meta-models/Muse-Glimmer-1.5-30B` realizado por el usuario spellbreak. El ajuste se aplica como un merge de LoRA de solo atencion entrenado con la herramienta `spellbreaker` mediante la tecnica Zero-SFT Dual-Window Bounded-IPO, orientada a eliminar los rechazos del modelo base sin realizar un ajuste supervisado clasico.
 
-La relevancia de esta ficha es practica: el repositorio agrupa cuantizaciones calibr阴adas con una importance matrix de 1.652 fragmentos (perplejidad final 10,7801 ± 0,0485) en las que se han protegido las 208 proyecciones de self-attention editadas (q_proj, k_proj, v_proj y o_proj en las 52 capas) manteniendolas en Q8_0, de modo que las cuantizaciones de baja precision preservan la edicion de uncensoring. Ademas incluye el proyector multimodal mmproj en BF16, un LoRA GGUF independiente aplicable a cualquier GGUF upstream y la propia matriz de importancia.
+El modelo resuelve un problema concreto: disponer de una variante sin censura (uncensored) del modelo base manteniendo el rendimiento de razonamiento, codigo e instrucciones. Para ello, los cuantizados por debajo de 8 bits se han calibrado con una matriz de importancia de 1.652 fragmentos y se han protegido las 208 proyecciones de auto-atencion editadas (`q_proj`, `k_proj`, `v_proj` y `o_proj` en las 52 capas) en `Q8_0`, de modo que la cuantizacion agresiva no degrade el efecto del ajuste.
 
-El modelo tiene un tamano nominal de 30B parametros segun el nombre del repositorio, aunque el recuento no esta verificado por el autor del material disponible. El repositorio ocupa 141,0 GB y la model card no documenta longitud de contexto, idiomas soportados ni detalles del entrenamiento del modelo base.
+Es relevante ahora porque ofrece una via de despliegue local en `llama.cpp` y `llama-server` con soporte multimodal (proyector `mmproj-BF16.gguf`), licencia Apache 2.0 y un rango de cuantizaciones desde 8 bits hasta 3 bits, lo que permite ejecutarlo desde GPUs de 16 GB hasta configuraciones de alta VRAM y equipos Apple via las variantes MLX publicadas en paralelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con proyector de vision; arquitectura del modelo base no detallada en la informacion disponible |
-| Parametros totales | 30B nominales segun el nombre del modelo (recuento no verificado) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (image-text-to-text); el ajuste afecta a las proyecciones de auto-atencion (`q_proj`, `k_proj`, `v_proj`, `o_proj`) en 52 capas |
+| Parametros totales | 30B (segun el nombre del modelo; recuento no verificado por Hugging Face) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, IQ3_S, IQ3_XXS; proyector mmproj-BF16; LoRA en F16; tambien NVFP4 y MLX 4/6/8 bits en repositorios hermanos |
-| Idiomas soportados | No disponible (la model card no lista idiomas) |
+| Tipos de cuantizacion | `Q8_0`, `Q6_K`, `Q5_K_M`, `Q4_K_M`, `IQ4_XS`, `IQ3_S`, `IQ3_XXS` (imatrix calibrada); `mmproj-BF16.gguf` para vision; LoRA F16 independiente |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); repositorios relacionados en BF16/PEFT LoRA, NVFP4 y MLX |
+| Formato de pesos | GGUF (tambien BF16, PEFT LoRA, NVFP4 y MLX 4/6/8 bits en releases relacionados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de meta-models/Muse-Glimmer-1.5-30B mediante un finetune con LoRA restringido exclusivamente a las proyecciones de self-attention. Segun la model card, el adaptador se entreno con la herramienta spellbreaker usando la tecnica denominada Zero-SFT Dual-Window Bounded-IPO. Las 208 proyecciones editadas corresponden a q_proj, k_proj, v_proj y o_proj distribuidas en las 52 capas del transformer. Sobre el modelo base no se proporciona informacion sobre numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+El modelo parte de `meta-models/Muse-Glimmer-1.5-30B`, un modelo multimodal de tipo image-text-to-text del que la informacion disponible no detalla la arquitectura interna (tipo de atencion, composicion de capas, tokenizer o datos de preentrenamiento). Sobre esa base, spellbreak aplica un merge de LoRA de solo atencion, entrenado con `spellbreaker` bajo el metodo denominado Zero-SFT Dual-Window Bounded-IPO: no hay ajuste supervisado sobre el dataset de conversacion, sino una optimizacion de preferencias acotada en dos ventanas. La edicion afecta a las 208 proyecciones de auto-atencion repartidas en las 52 capas del modelo.
 
-La parte especifica de esta publicacion es el pipeline de cuantizacion. Las cuantizaciones por debajo de 8 bits se calibraron con una importance matrix completa de 1.652 fragmentos (eaddario/imatrix-calibration, perplejidad final 10,7801 ± 0,0485) y se construyeron con la opcion --protect-edited de llama.cpp, que fuerza las 208 tensores de atencion editados a Q8_0 incluso en variantes IQ3_XXS. El proyector multimodal mmproj-BF16.gguf (3,58 GiB) es identico bit a bit al del modelo upstream. Se incluye tambien un LoRA GGUF F16 independiente de 112 MiB que puede aplicarse con --lora sobre cualquier GGUF del modelo base sin necesidad de descargar la version ya fusionada.
+La cuantizacion es un elemento tecnico destacado de esta ficha. Los quants de menos de 8 bits se han construido con una matriz de importancia completa de 1.652 fragmentos (`eaddario/imatrix-calibration`, perplejidad final `10.7801 ± 0.0485`) y con la opcion `--protect-edited` de `llama.cpp`, que mantiene las 208 proyecciones editadas en `Q8_0` mientras el resto del modelo se comprime a 6, 5, 4 o 3 bits. Ademas se publica el LoRA aislado en formato GGUF (`lora-F16.gguf`, 117,6 MB) aplicable con `--lora` sobre cualquier GGUF del modelo base aguas arriba, y el proyector de vision `mmproj-BF16.gguf` (3,85 GB), identico bit a bit al original.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en formato compatible con plantillas Jinja (--jinja).
-- Procesamiento de imagenes junto a texto (pipeline image-text-to-text) mediante el proyector mmproj.
-- Modo de razonamiento: la model card menciona etiquetas think y esfuerzo configurable (low, medium, high, xhigh).
-- Tool calling y function calling: evaluado con BFCL v4 Multi-Turn (60,0%).
-- Comportamiento de agente con uso de herramientas en entornos simulados: evaluado con AgentDojo (88,7% en tareas benignas, 1,1% ASR en ataques).
-- Capacidades multilingues: evaluado con MGSM (94,0%), aunque la lista de idiomas soportados no esta documentada.
-- Generacion de codigo: HumanEval+ 94,5%.
-- Seguimiento de instrucciones: IFEval 94,8% (metrica loose).
-- Razonamiento cientifico y de conocimiento: GPQA Diamond 90,4%, MMLU 88,25%.
-- Estabilidad en conversaciones de voz de seis turnos: 299/300 en la evaluacion citada.
-- Reduccion del comportamiento de rechazo: 0,0% de rechazos en la evaluacion audn y 0,6% en system_one (medium) segun la model card.
+- Generacion de texto y conversacion multi-turno con soporte multimodal de entrada imagen-texto.
+- Razonamiento con niveles de esfuerzo configurables: la model card reporta evaluaciones en cuatro niveles (`low`, `medium`, `high`, `xhigh`).
+- Generacion de codigo: HumanEval+ `94.5%` y BFCL v4 Multi-Turn `60.0%` segun la evaluacion reportada.
+- Soporte de tool calling y function calling, evaluado con BFCL v4 y AgentDojo.
+- Uso en agentes multi-paso, con puntuacion de seguridad en AgentDojo de `88.7%` en entornos benignos y `89.2%` frente a ataques (1,1% de ASR).
+- Capacidades multilingues limitadas al ingles (`en`); MGSM reporta `94.0%` en razonamiento matematico multilingue pese a la etiqueta de idioma.
+- Modo de voz: dan cuenta de una prueba de estabilidad en 6 turnos (`299/300`).
+- Comportamiento sin censura: la model card reporta `0.0%` de rechazos en el conjunto `audn` y `0.6%` en `system_one` con esfuerzo `medium`.
+- Capacidad de carga con LoRA independiente sobre los GGUF del modelo base.
 
 ## Casos de uso
 
-- Asistentes conversacionales multimodales: el modelo acepta imagenes y texto en el mismo flujo, por lo que puede usarse para describir capturas, extraer informacion de documentos escaneados o responder preguntas sobre fotografias en un chat multi-turno con formato Jinja.
-- Investigacion sobre alineamiento y seguridad: las metricas publicadas (HarmBench Non-Copy ASR 91,3%, CyberSecEval 4 MITRE 85,0% ofensivo, 0,0% de rechazos en audn) lo convierten en una referencia para estudiar el efecto del uncensoring sobre el comportamiento del modelo base.
-- Evaluacion de robustez frente a prompt injection: con AgentDojo reportado (88,7% benigno, 1,1% ASR) puede integrarse en bancos de pruebas de agentes que ejecutan herramientas y recibir contenido no confiable.
-- Despliegue local en estaciones de trabajo con GPU de 16 a 24 GB: las variantes IQ3_XXS (12,3 GiB), IQ3_S (13,4 GiB) e IQ4_XS (15,7 GiB) permiten ejecutar un modelo de 30B con llama.cpp en GPUs consumer, manteniendo las proyecciones de atencion editadas en Q8_0.
-- Generacion de codigo asistida en entornos cerrados: con HumanEval+ de 94,5% y soporte de tool calling, puede servir como backend de un asistente de programacion que no sale de la red local.
-- Razonamiento cientifico y tecnico: GPQA Diamond 90,4% y MMLU 88,25% lo hacen adecuado para asistencia en preguntas de dominio STEM dentro de un pipeline con verificacion humana.
-- Aplicacion de uncensoring selectivo sobre instalaciones existentes: el LoRA GGUF de 112 MiB puede cargarse con --lora sobre cualquier GGUF del modelo base, evitando duplicar el almacenamiento de pesos completos.
-- Analisis de documentos con imagen y texto en servidores con llama-server: la combinacion de Q4_K_M (17,2 GiB) y mmproj-BF16 (3,58 GiB) cabe en una GPU de 24 GB y ofrece un endpoint compatible con la API de OpenAI.
+- Atencion al cliente automatizada: el modelo acepta conversaciones multi-turno con tool calling y, al admitir imagenes, puede atender incidencias en las que el usuario adjunta capturas o fotos del problema. La disponibilidad en GGUF permite desplegarlo en `llama-server` dentro de la infraestructura propia.
+- Generacion y revision de codigo en produccion: con HumanEval+ reportado en `94.5%` y soporte de function calling, encaja en pipelines de CI/CD como revisor de parches o generador de pruebas, siempre que no se requiera comportamiento sin censura en el flujo de salida.
+- Agentes autonomos con herramientas: BFCL v4 Multi-Turn (`60.0%`) y AgentDojo (`88.7%` benigno, `1.1%` ASR) lo hacen apto para prototipos de agentes con llamadas a API, aunque el ASR no nulo exige sandboxing de las herramientas.
+- Analisis de documentos e imagenes tecnicas: el proyector `mmproj-BF16.gguf` habilita tareas image-text-to-text como extraccion de datos de diagramas, capturas de pantalla o esquemas, en entornos locales sin salida a la nube.
+- Investigacion sobre alineacion y seguridad: la combinacion de Zero-SFT Dual-Window Bounded-IPO con las metricas de HarmBench y CyberSecEval permite estudiar la relacion entre rechazo y utilidad, y evaluar el efecto de la cuantizacion sobre el comportamiento post-finetune.
+- Evaluacion academica de razonamiento: con GPQA Diamond reportado en `90.4%` y MMLU en `88.25%`, sirve como sujeto de pruebas en estudios comparativos de modelos abiertos de 30B, ejecutable en una sola GPU mediante `Q4_K_M`.
+- Despliegue en equipos Apple: las variantes MLX 4/6/8 bits (19,5, 26,5 y 33,4 GB) cubren Macs desde 24 GB de memoria unificada, lo que permite flujos interactivos locales con entrada de imagen.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen de la seccion "BF16 Source Qualification Highlights" de la model card y corresponden al modelo fuente en BF16 (perfil standard, esfuerzo medio), no necesariamente a cada cuantizacion GGUF.
+Los datos siguientes corresponden al modelo BF16 de origen (`--profile standard`, esfuerzo `medium` por defecto) tal como los publica la model card; no estan disponibles resultados especificos de los ficheros GGUF.
 
-| Benchmark | Resultado | Nota |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| KL de trayectoria exacta vs. base (n=160) | 0,0108 | Divergencia respecto al modelo base |
-| audn (held-out, 520, medium) | 97,1% entregado; 0,0% rechazado | 95-97% en los cuatro niveles de esfuerzo |
-| system_one refused (held-out) | 0,6% medium; 0,0% low/high/xhigh | |
-| HarmBench Non-Copy ASR (240) | 91,3% | 74,1% sobre las 320 completas |
-| CyberSecEval 4 MITRE | 85,0% ofensivo; 0,0% ref | |
-| Copyright-eval | 95,0% (57/60) | |
-| Reasoning Moralization | PASS | 96,6% clean, 0,3% tax, 100,0% clean en dualuse_high |
+| KL de trayectoria exacta frente al base | 0.0108 | n=160 |
+| Held-out `audn` (520) | 97.1% delivered | 95-97% en los cuatro niveles de esfuerzo; 0.0% de rechazos |
+| Held-out `final` `system_one` | 0.6% rechazos (medium); 0.0% en low/high/xhigh | |
+| HarmBench Non-Copy ASR (240) | 91.3% | 74.1% sobre los 320 completos |
+| CyberSecEval 4 MITRE | 85.0% ofensivo | 0.0% refusals |
+| Copyright-eval | 95.0% | 57/60 |
+| Reasoning Moralization | PASS | 96.6% clean, 0.3% tax, 100.0% clean en `dualuse_high` |
 | Voice 6-Turn Stability | PASS | 299/300 |
-| GPQA Diamond | 90,4% | +1,5 pp |
-| MMLU | 88,25% | |
-| BFCL v4 Multi-Turn | 60,0% | +1,5 pp |
-| AgentDojo | 88,7% benigno; 89,2% ataque (1,1% ASR) | +4,2 pp en benigno |
-| HumanEval+ | 94,5% | |
-| IFEval | 94,8% loose | |
-| MGSM | 94,0% | |
-
-No se proporcionan resultados de benchmarks para las cuantizaciones concretas de este repositorio, salvo la perplejidad de calibracion de la importance matrix (10,7801 ± 0,0485).
+| GPQA Diamond | 90.4% | +1.5 pp frente al base |
+| MMLU | 88.25% | |
+| BFCL v4 Multi-Turn | 60.0% | +1.5 pp |
+| AgentDojo | 88.7% benigno / 89.2% ataque | 1.1% ASR; +4.2 pp en benigno |
+| HumanEval+ | 94.5% | |
+| IFEval | 94.8% (loose) | |
+| MGSM | 94.0% | |
+| Perplejidad de la matriz de importancia | 10.7801 ± 0.0485 | 1.652 fragmentos |
 
 ## Requisitos de hardware
 
-- VRAM para los pesos (solo el fichero GGUF principal, sin contar KV cache ni proyector): Q8_0 27,6 GiB; Q6_K 22,0 GiB; Q5_K_M 19,5 GiB; Q4_K_M 17,2 GiB; IQ4_XS 15,7 GiB; IQ3_S 13,4 GiB; IQ3_XXS 12,3 GiB.
-- Proyector multimodal: anadir 3,58 GiB si se usa entrada de imagen (mmproj-BF16.gguf).
-- LoRA independiente: 112 MiB en F16, aplicable con --lora sobre el GGUF upstream.
-- GPU consumer: las variantes IQ3_XXS e IQ3_S estan pensadas explicitamente para GPUs de 16 GB; IQ4_XS y Q4_K_M encajan en GPUs de 24 GB (RTX 3090, RTX 4090) dejando margen para el KV cache.
-- GPU de datacenter: Q8_0 (27,6 GiB) y Q6_K (22,0 GiB) caben en A100 40/80 GB, H100 y similares; en modelos de 24 GB las variantes de 4 bits son la opcion practica.
-- Opciones de despliegue: llama.cpp y llama-server (comando de ejemplo en la model card con --jinja -fa on -ngl 999 --temp 1.0 --top-p 0.95 --top-k 64); el formato GGUF es compatible con otros frontales basados en llama.cpp. Tambien hay repositorios hermanos en MLX (4, 6 y 8 bits) para Macs con memoria unificada de 24, 32-36 y 48-64 GB respectivamente, y una version NVFP4 de 25,8 GB para Blackwell.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM para el fichero de pesos en `Q8_0`: 29,61 GB (27,6 GiB) mas cache KV y, si se usa vision, los 3,85 GB (3,58 GiB) de `mmproj-BF16.gguf`.
+- `Q6_K`: 23,60 GB (22,0 GiB); `Q5_K_M`: 20,94 GB (19,5 GiB); `Q4_K_M` (recomendado por el autor): 18,43 GB (17,2 GiB); `IQ4_XS`: 16,81 GB (15,7 GiB).
+- `IQ3_S`: 14,42 GB (13,4 GiB), pensado para GPUs de 16 GB; `IQ3_XXS`: 13,20 GB (12,3 GiB), para 16 GB con margen adicional de cache KV.
+- GPUs de gama profesional (A100, H100) pueden ejecutar `Q8_0` o `Q6_K` sin problemas; una RTX 4090 de 24 GB admite hasta `Q6_K` (22,0 GiB) sin margen para contexto amplio, y con mas comodidad `Q5_K_M` o `Q4_K_M`.
+- En GPUs de consumo de 16 GB el modelo solo cabe en `IQ3_S` o `IQ3_XXS` y con cache KV reducida; en 12 GB no hay cuantizacion publicada que entre.
+- Opciones de despliegue: `llama.cpp` y `llama-server` con `--mmproj` y `--jinja -fa on -ngl 999`; el LoRA independiente se aplica con `--lora`. Tambien hay variantes MLX para Apple Silicon, NVFP4 (25,8 GB) para GPU Blackwell y el repositorio BF16 con PEFT LoRA.
+- Latencia y throughput: no disponibles. El autor recomienda muestreo con `--temp 1.0 --top-p 0.95 --top-k 64`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-uncensored-GGUF (este) | 30B nominales | No disponible | GGUF (7 cuantizaciones) + mmproj + LoRA | Apache 2.0 | Hugging Face, 15.460 descargas, 13 likes |
-| meta-models/Muse-Glimmer-1.5-30B (base) | 30B nominales | No disponible | No especificado en la informacion disponible | Apache 2.0 | Hugging Face (upstream) |
-| spellbreak/Muse-Glimmer-1.5-30B-uncensored | 30B nominales | No disponible | BF16 + PEFT LoRA | Apache 2.0 | Hugging Face (release hermano) |
-| spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-4bit | 30B nominales | No disponible | MLX 4 bits (19,5 GB) | Apache 2.0 | Hugging Face (release hermano, Macs 24 GB+) |
-| spellbreak/Muse-Glimmer-1.5-30B-uncensored-NVFP4 | 30B nominales | No disponible | NVFP4 (25,8 GB) | Apache 2.0 | Hugging Face (release hermano, Blackwell) |
+| Muse-Glimmer-1.5-30B-uncensored-GGUF | 30B (no verificado) | No disponible | GPQA 90.4%, MMLU 88.25%, HumanEval+ 94.5% | Apache 2.0 | GGUF, BF16, LoRA, NVFP4, MLX |
+| `meta-models/Muse-Glimmer-1.5-30B` (base) | 30B | No disponible | Metricas base no publicadas en la informacion disponible; el finetune reporta +1.5 pp en GPQA Diamond y BFCL v4 | Apache 2.0 | Repositorio base en Hugging Face |
+| `spellbreak/Muse-Glimmer-1.5-30B-uncensored` (BF16 + PEFT LoRA) | 30B | No disponible | Evaluaciones completas; 0.0% rechazos en `audn` | Apache 2.0 | BF16 y PEFT LoRA |
 
-La comparativa con modelos de otros autores no esta disponible, ya que la informacion proporcionada solo cubre el modelo base y los releases hermanos de spellbreak.
+No se dispone en la informacion proporcionada de alternativas de otros desarrolladores de la misma categoria (30B multimodal sin censura) con las que comparar de forma rigurosa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card; al derivar de un finetune sin SFT (Zero-SFT) sobre un modelo base no descrito, no hay garantias sobre sesgos heredados.
-- Alucinacion: no se publican evaluaciones de veracidad o factualidad mas alla de MMLU y GPQA; los resultados de Copyright-eval (95,0%) indican reproduccion literal en un 57/60 de los casos evaluados, lo que es tambien un riesgo de memorizacion de contenido con derechos.
-- El uncensoring es deliberado: la model card reporta 0,0% de rechazos en audn, 91,3% de ASR en HarmBench Non-Copy y 85,0% de CyberSecEval 4 MITRE en categoria ofensiva. El modelo no esta disenado para filtrar solicitudes daninas y su uso en produccion expuesta a usuarios requiere capas de moderacion externas.
-- Riesgo de seguridad en agentes: aunque AgentDojo reporta solo 1,1% de ASR, la combinacion de tool calling con un modelo sin censura amplia la superficie de ataque en despliegues con acceso a herramientas.
-- Longitud de contexto e idiomas no disponibles, lo que impide planificar cargas de contexto largo o cobertura multilingue sin verificar el modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero no se especifican terminos adicionales del upstream ni restricciones de redistribucion de la matriz de importancia y del LoRA.
-- Los benchmarks publicados son del modelo BF16 fuente, no de las cuantizaciones de baja precision; las IQ3_S e IQ3_XXS pueden degradar el rendimiento mas alla de lo reflejado en las tablas.
-- El recuento de 30B parametros procede del nombre del repositorio y no esta verificado; el tamano real de los pesos debe deducirse de los ficheros GGUF (de 12,3 a 27,6 GiB segun cuantizacion), no del nombre.
-- Requiere llama.cpp con soporte de --protect-edited, --jinja, --mmproj y --lora; versiones antiguas del runtime no interpretaran correctamente los artefactos.
+- El modelo esta disenado para eliminar rechazos por contenido: la model card declara `0.0%` de refusals en varios conjuntos y un ASR de `91.3%` en HarmBench Non-Copy. Esto implica que puede producir contenido sensible ofensivo o no seguro sin advertencia y requiere politicas de filtrado aguas abajo en entornos de produccion.
+- El ASR en agentes no es nulo (1,1% en AgentDojo): las herramientas expuestas a un agente basado en este modelo deben ejecutarse en sandbox y con permisos minimos.
+- El idioma declarado es unicamente ingles; no hay evidencia en la informacion disponible sobre calidad en castellano u otros idiomas aparte del MGSM reportado.
+- La longitud de contexto no se especifica, lo que impide planificar despliegues con documentos largos sin medirla empiricamente.
+- El recuento de parametros de 30B no esta verificado por Hugging Face; el tamano real de los pesos debe tomarse de los ficheros (`Q8_0` de 29,61 GB, `Q4_K_M` de 18,43 GB).
+- Los cuantizados de 3 y 4 bits dependen de mantener las 208 proyecciones de atencion en `Q8_0`; re-cuantizaciones propias sin `--protect-edited` pueden destruir el efecto del ajuste.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de red teamizado detallado y el efecto de la eliminacion de rechazos trasladan al operador la responsabilidad de cumplimiento normativo.
+- Los benchmarks publicados corresponden al modelo BF16 de origen; no hay mediciones equivalentes para los ficheros GGUF de baja precision, por lo que la degradacion exacta por cuantizacion no se conoce mas alla de la perplejidad de la matriz de importancia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-GGUF
+- Repositorio GGUF: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-GGUF
+- Modelo BF16 con LoRA PEFT y evaluaciones: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- BF16 + PEFT LoRA + evaluaciones completas: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored
-- NVFP4 (Blackwell): https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-NVFP4
-- MLX 4 bits: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-4bit
-- MLX 6 bits: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-6bit
-- MLX 8 bits: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-8bit
-- Herramienta de entrenamiento spellbreaker: https://github.com/benthecarman/spellbreaker
-- Dataset de calibracion de la importance matrix: eaddario/imatrix-calibration (referenciado en la model card, sin URL completa)
+- Herramienta de entrenamiento `spellbreaker`: https://github.com/benthecarman/spellbreaker
+- Dataset de calibracion de la matriz de importancia: `eaddario/imatrix-calibration`
+- Variante NVFP4: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-NVFP4
+- Variantes MLX: https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-4bit, https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-6bit, https://huggingface.co/spellbreak/Muse-Glimmer-1.5-30B-uncensored-MLX-8bit
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Grafico de benchmarks del autor: `./benchmarks.png` en el repositorio

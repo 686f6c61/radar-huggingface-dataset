@@ -5,7 +5,7 @@
   "author": "HorizonRobotics",
   "url": "https://huggingface.co/HorizonRobotics/HWM-0-RoboDojo",
   "created_at": "2026-12-08T08:54:07.000Z",
-  "updated_at": "2026-12-25T07:50:51.000Z",
+  "updated_at": "2026-12-28T13:31:25.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 159,
+  "downloads_30d": 160,
   "trending_score": 0,
   "parameters": 5874212372,
   "parameters_human": "5.87B",

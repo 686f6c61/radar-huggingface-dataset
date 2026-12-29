@@ -2,93 +2,95 @@
 
 ## Resumen
 
-Este repositorio es un espejo (mirror) del archivo GGUF cuantizado en Q4_K_M del modelo IBM Granite 4.1 30B, publicado por el usuario 1bit-MONSTER. No se trata de una cuantización propia: el autor indica explícitamente que re-aloja los bytes de `ibm-granite/granite-4.1-30b-GGUF` sin modificarlos, en la revisión `26a44ffe9923eea39af3ad811b56c9b0071e4347`. El interés del repositorio no está en el modelo en sí, sino en las mediciones de rendimiento y calidad que acompanan al archivo para el motor de inferencia propietario del autor (1bit engine) sobre hardware Strix Halo.
+`1bit-MONSTER/granite-4.1-30b-GGUF` es un repositorio de cuantización GGUF Q4_K_M del modelo `granite-4.1-30b` de IBM, publicado por el usuario 1bit-MONSTER. No se trata de un modelo propio ni de una cuantización nueva: la model card indica explícitamente que los bytes de `ibm-granite/granite-4.1-30b-GGUF` se re-hostean sin modificar en la revisión `26a44ffe9923eea39af3ad811b56c9b0071e4347`. El valor del repositorio está en las mediciones de rendimiento que aporta para el motor 1bit sobre AMD Strix Halo y en su integración con el flujo de despliegue de ese ecosistema.
 
-El modelo base, Granite 4.1 30B, es un modelo conversacional de IBM con 28.865.728.512 parámetros reales (aproximadamente 28,9 mil millones) y licencia Apache 2.0. El repositorio ocupa 17,5 GB y contiene un único archivo GGUF de 4 bits. La model card incluye una advertencia de calidad relevante: el archivo Q4_K_M mide un 87,4 % de coincidencia top-1 (KLD media de 0,1424) frente al BF16 del modelo base, por debajo del umbral del 95 % que el propio autor considera aceptable para una cuantización publicitada.
+El modelo subyacente es un transformer denso de aproximadamente 28.865.728.512 parámetros según los metadatos del Hub, publicado bajo licencia Apache 2.0 y etiquetado como conversacional. El repositorio ocupa 17,5 GB y acumula 725 descargas en el momento de la consulta, con la última actualización el 28 de diciembre de 2026.
 
-Es relevante ahora porque documenta de forma transparente las limitaciones de una cuantización de 4 bits en un modelo de casi 30B, y porque ofrece cifras de throughput concretas (264 tok/s en prefill, 11,0 tok/s en generación) en un entorno de hardware consumer de gama alta (Strix Halo con backend Vulkan). Para producción, el propio autor recomienda usar Q8_0 o superior.
+Su relevancia práctica es doble: permite ejecutar un modelo de 30B en hardware de consumo o semi-profesional (Strix Halo) mediante llama.cpp, y advierte con transparencia de una pérdida de calidad medible en 4 bits (87,4 % de coincidencia top-1 frente a BF16, KLD medio de 0,1424), por debajo del umbral del 95 % que el propio autor considera aceptable para una cuantización anunciada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base IBM Granite 4.1; el repositorio solo contiene el GGUF) |
-| Parametros totales | 28.865.728.512 (28,9B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico archivo incluido) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer denso (modelo base `ibm-granite/granite-4.1-30b`); detalles internos no disponibles en la información proporcionada |
+| Parametros totales | 28.865.728.512 (metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (único archivo incluido: `granite-4.1-30b-Q4_K_M.gguf`) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 (heredada del modelo base) |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna, los datos de entrenamiento ni el proceso de alineacion (RLHF/DPO) del modelo base en la informacion proporcionada. El repositorio es un espejo de bytes sin modificacion, por lo que no aporta detalles adicionales sobre el entrenamiento. La unica innovacion tecnica documentada es el proceso de cuantizacion Q4_K_M aplicado por IBM en el repositorio original, cuyos efectos en calidad se miden en esta model card.
+La información proporcionada no describe la arquitectura interna del modelo base más allá de su identificación como `granite-4.1-30b` de IBM. No hay datos sobre número de capas, dimensión de atención, tipo de atención, datos de entrenamiento, número de tokens procesados, composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detallan innovaciones técnicas específicas.
 
-Las mediciones de calidad se realizaron comparando el archivo Q4_K_M contra el BF16 del modelo base, usando 16 ventanas de 512 tokens sobre wikitext-2, en CPU, con fecha 2026-11-29. El resultado de 87,4 % de coincidencia top-1 y KLD media de 0,1424 indica una degradacion apreciable respecto al modelo completo.
+Lo que sí está documentado es el proceso de cuantización: se trata de un GGUF Q4_K_M generado por IBM y re-hostado sin conversión adicional por 1bit-MONSTER. El autor reporta una evaluación de fidelidad frente al BF16 del modelo base usando 16 particiones de 512 tokens de wikitext-2 en CPU (fecha 2026-11-29), con un resultado de 87,4 % de coincidencia top-1 y un KLD medio de 0,1424. El propio autor califica este resultado como por debajo de su estándar de calidad del 95 % y recomienda usar Q8_0 o superior si se prioriza la fidelidad.
 
 ## Capacidades
 
-- Generacion de texto conversacional (el repositorio esta etiquetado como `conversational`).
+- Generación de texto conversacional (etiqueta `conversational` en el Hub).
 - Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Capacidades especificas de razonamiento, codigo, matematicas, vision, tool calling o agentes: no disponible en la informacion proporcionada.
-- Soporte multilingue: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Ejecución local mediante llama.cpp y mediante el motor 1bit (`1bit serve -m granite-4.1-30b-Q4_K_M.gguf --device hrx`).
+- No hay información disponible sobre razonamiento avanzado, generación de código, matemáticas, visión, tool calling, uso de agentes, capacidades multilingües ni modos especiales como thinking o audio.
 
 ## Casos de uso
 
-- Despliegue en hardware consumer de gama alta: el archivo Q4_K_M de 17,5 GB cabe en equipos con 24 GB o mas de memoria unificada o VRAM, como Strix Halo, y permite ejecutar un modelo de 28,9B en local con el motor 1bit.
-- Pruebas de integracion con el motor 1bit: el repositorio documenta el comando `1bit serve -m granite-4.1-30b-Q4_K_M.gguf --device hrx`, util para validar la ruta HRX GPU del motor.
-- Evaluacion comparativa de cuantizaciones: sirve como referencia medida (87,4 % top-1, KLD 0,1424) para decidir entre Q4_K_M, Q8_0 u otras variantes del mismo modelo.
-- Prototipado de aplicaciones conversacionales en local: al ser un modelo conversacional con licencia Apache 2.0, permite experimentar sin restricciones de uso comercial.
-- Benchmarking de throughput en Vulkan: las cifras de 264 tok/s en prefill y 11,0 tok/s en generacion permiten comparar backends y dispositivos.
-- Educacion y divulgacion: la model card ejemplifica como medir la perdida de calidad de una cuantizacion de 4 bits con KLD y coincidencia top-1.
+- Despliegue local en AMD Strix Halo (Ryzen AI MAX+ 395 con GPU Radeon 8060S): el repositorio incluye el comando exacto para ejecutar el modelo con el motor 1bit en la ruta HRX, lo que permite servir un modelo de 30B en un equipo de escritorio sin GPU dedicada de gran formato.
+- Evaluación comparativa de cuantizaciones: el repositorio publica métricas de fidelidad (top-1 y KLD frente a BF16) que permiten a un equipo decidir si Q4_K_M es suficiente para su caso o si conviene subir a Q8_0.
+- Prototipado de asistentes conversacionales con llama.cpp: al ser un GGUF estándar, puede cargarse en cualquier runtime compatible con llama.cpp para pruebas de concepto de chat multi-turno.
+- Integración en pipelines de inferencia compatibles con endpoints: la etiqueta `endpoints_compatible` indica que el formato es utilizable en servidores de inferencia que aceptan GGUF.
+- Benchmarking de hardware: las cifras medidas (pp512 a 264 tok/s y tg128 a 11,0 tok/s en Vulkan) sirven como referencia para calibrar expectativas de rendimiento en Strix Halo antes de adquirir o configurar hardware.
+- Reproducibilidad de experimentos: al ser un re-host exacto de los bytes de IBM en una revisión concreta, permite fijar una versión inmutable para experimentos que requieran resultados reproducibles.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Condiciones |
-|---|---|---|
-| Coincidencia top-1 vs BF16 | 87,4 % | 16 x 512 tokens wikitext-2, CPU, 2026-11-29 |
-| KLD media vs BF16 | 0,1424 | mismas condiciones |
-| Prefill (pp512) | 264 tok/s | Strix Halo, backend Vulkan, 2026-09 |
-| Generacion (tg128) | 11,0 tok/s | Strix Halo, backend Vulkan, 2026-09 |
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento son métricas de fidelidad de cuantización y throughput:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras de Vulkan corresponden a un backend que el autor indica que ya ha sido eliminado del motor; las mediciones en la ruta HRX GPU estan pendientes de re-medicion.
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Coincidencia top-1 vs BF16 | 87,4 % | 16 x 512 tokens de wikitext-2, CPU, 2026-11-29 |
+| KLD medio vs BF16 | 0,1424 | Mismo experimento |
+| Umbral de calidad del autor | 95 % | El resultado queda por debajo |
+| pp512 | 264 tok/s | Strix Halo, backend Vulkan, 2026-09 |
+| tg128 | 11,0 tok/s | Strix Halo, backend Vulkan, 2026-09 |
+
+Nota: el autor indica que el backend Vulkan fue retirado del motor y que las cifras en la ruta HRX están pendientes de re-medición.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el archivo GGUF ocupa 17,5 GB; se necesita al menos esa cantidad mas overhead de contexto y cache KV.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en consumer GPU: si, en equipos con 24 GB o mas de VRAM o memoria unificada (por ejemplo, Strix Halo, segun las mediciones del autor); no cabe en GPUs de 16 GB o menos.
-- Opciones de despliegue: motor 1bit (`1bit serve --device hrx`); al ser un GGUF estandar, es compatible con llama.cpp y previsiblemente con Ollama, aunque no se documenta en la model card.
-- Latencia y throughput: 264 tok/s en prefill y 11,0 tok/s en generacion en Strix Halo con Vulkan (mediciones de 2026-09, backend retirado).
+- VRAM estimada: el archivo Q4_K_M ocupa aproximadamente 17,5 GB (tamaño del repositorio), por lo que se necesita al menos esa cantidad de memoria unificada o VRAM, más overhead de contexto KV.
+- Hardware de referencia medido: AMD Strix Halo (Ryzen AI MAX+ 395, GPU Radeon 8060S y NPU XDNA 2) ejecutando el motor 1bit en Linux.
+- GPU consumer: no hay datos sobre compatibilidad con RTX 4090 u otras GPU consumer; un modelo de 30B en Q4_K_M de 17,5 GB no cabe en GPU de 16 GB sin offloading.
+- Opciones de despliegue: llama.cpp (formato GGUF estándar) y el motor 1bit (`1bit serve --device hrx`). No hay información sobre vLLM, Ollama o TGI en la documentación proporcionada.
+- Latencia y throughput: 264 tok/s en prefill (pp512) y 11,0 tok/s en generación (tg128) en Strix Halo con Vulkan; cifras HRX pendientes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| granite-4.1-30b-GGUF Q4_K_M (este repo) | 28,9B | no disponible | Q4_K_M | Apache 2.0 | Espejo; 87,4 % top-1 vs BF16 |
-| ibm-granite/granite-4.1-30b (BF16) | 28,9B | no disponible | BF16 | Apache 2.0 | Referencia de calidad completa |
-| ibm-granite/granite-4.1-30b-GGUF (Q8_0 u otras) | 28,9B | no disponible | Q8_0 y otras | Apache 2.0 | Recomendado por el propio autor para calidad |
+| 1bit-MONSTER/granite-4.1-30b-GGUF (Q4_K_M) | ~28,9B | No disponible | GGUF | Apache 2.0 | Re-host de IBM; fidelidad top-1 87,4 % vs BF16 |
+| ibm-granite/granite-4.1-30b-GGUF | ~28,9B | No disponible | GGUF (varias cuantizaciones, incluida Q4_K_M y presumiblemente Q8_0) | Apache 2.0 | Fuente original de los bytes; el autor recomienda Q8_0 o superior para calidad |
+| ibm-granite/granite-4.1-30b (BF16) | ~28,9B | No disponible | Safetensors (según referencia a BF16 en la model card) | Apache 2.0 | Referencia de fidelidad frente a la que se mide la cuantización |
 
-No se dispone de datos de modelos alternativos de otros fabricantes en la informacion proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calidad por debajo del umbral del autor: 87,4 % de coincidencia top-1 frente al 95 % que el autor considera aceptable para una cuantizacion publicitada. Para calidad, usar Q8_0 o superior.
-- El repositorio no es una cuantizacion propia: es un espejo de bytes de IBM; cualquier problema de calidad proviene del archivo original Q4_K_M.
-- Las cifras de rendimiento (264 tok/s prefill, 11,0 tok/s generacion) se midieron con un backend Vulkan ya retirado; las mediciones en HRX GPU estan pendientes.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; previsiblemente mayor que en BF16 por la degradacion de la cuantizacion.
-- Limitaciones de contexto o idioma: no disponible.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, heredada del modelo base.
-- Para produccion: validar la calidad en la tarea concreta antes de desplegar Q4_K_M; considerar Q8_0 si el hardware lo permite.
+- Calidad de cuantización insuficiente según el propio autor: 87,4 % de coincidencia top-1 y KLD de 0,1424 frente al BF16, por debajo del umbral del 95 % que el autor exige a una cuantización anunciada. Para uso sensible a calidad, usar Q8_0 o superior del repositorio de IBM.
+- El repositorio no es un modelo propio ni una cuantización nueva; es un espejo de bytes de IBM. Cualquier actualización del modelo base no se refleja automáticamente.
+- Las mediciones de rendimiento se realizaron con un backend Vulkan ya retirado del motor; las cifras HRX están pendientes de re-medición, por lo que los números actuales pueden no ser representativos.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados, longitud de contexto ni restricciones adicionales de uso comercial más allá de la licencia Apache 2.0.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la model card del modelo base de IBM por si impone condiciones adicionales no reflejadas en este repositorio.
+- El modelo está etiquetado como conversacional y su uso previsto es chat; no hay evidencia de capacidades de tool calling, agentes o visión en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/granite-4.1-30b-GGUF
 - Modelo base: https://huggingface.co/ibm-granite/granite-4.1-30b
 - GGUF original de IBM: https://huggingface.co/ibm-granite/granite-4.1-30b-GGUF
-- Revisión espejo: https://huggingface.co/ibm-granite/granite-4.1-30b-GGUF/tree/26a44ffe9923eea39af3ad811b56c9b0071e4347
-- Motor 1bit: https://github.com/1bit-MONSTER/engine
-- Familias del autor: https://huggingface.co/1bit-MONSTER#families
+- Motor 1bit en GitHub: https://github.com/1bit-MONSTER/engine
+- Guía de Strix Halo: https://1bit.gg/strix-halo.html
+- Modelos medidos: https://1bit.gg/models.html
+- Metodología de medición: https://1bit.gg/bench.html
+- Notas semanales de laboratorio: https://huggingface.co/spaces/1bit-MONSTER/weekly-milestones

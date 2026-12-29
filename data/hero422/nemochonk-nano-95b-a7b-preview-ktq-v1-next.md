@@ -2,83 +2,85 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview KTQ-V1-Next es una versión cuantizada del modelo multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario Hero422. El modelo original es un transformer de arquitectura MoE (mezcla de expertos) con capacidades de visión y pipeline image-text-to-text, con 95B de parámetros totales y 7B activos según la nomenclatura del ID. Esta variante ha sido cuantizada en formato KTQ-V1-Next con cuantización MXFP4, orientada específicamente a GPUs AMD RDNA 4 mediante ROCm y la librería de inferencia radiance 2.13.0.
+Hero422/nemochonk-nano-95B-a7b-preview-ktq-v1-next es una cuantizacion KTQ (formato y libreria "radiance") del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por el usuario Hero422. Se trata de una variante de 95.000 millones de parametros totales con 7.000 millones activos (denominacion A7B), lo que indica una arquitectura de mezcla de expertos (MoE) en la que solo una fraccion de los parametros se ejecuta por token. El repositorio ocupa 200,9 GB y la pipeline declarada es image-text-to-text, por lo que el modelo esta orientado a tareas multimodales con entrada de imagen y texto.
 
-La relevancia de esta ficha es limitada y experimental: la model card advierte explícitamente de que es un trabajo en progreso y que los archivos requieren un conjunto de plugins ktq-2.13.0-v1next1 que aún no está publicado, por lo que las versiones regulares de KTQ rechazan estos pesos. El formato de cuantización es de vista previa y puede ser reemplazado. El repositorio ocupa 48,7 GB y no cuenta con descargas ni likes en el momento de la consulta.
+La relevancia de esta ficha es acotada: el propio README anuncia que el modelo ha migrado a https://huggingface.co/ktquant/nemochonk-nano-95B-a7b-preview-ktq, de modo que este repositorio debe considerarse un artefacto historico o espejo, no la referencia activa. La licencia declarada es la de pesos abiertos del ecosistema Mistral 5.
 
-Al estar basada en un modelo Mistral, el uso está sujeto a la Mistral 5 Ecosystem Open Weight License, no a una licencia abierta permisiva estándar.
+No se dispone en la informacion proporcionada de detalles sobre la arquitectura interna, composicion del dataset de entrenamiento, longitudes de contexto, idiomas soportados ni resultados de benchmarks. Todos esos campos se marcan como "no disponible" a continuacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), base multimodal image-text-to-text; detalles internos del backbone no disponibles |
-| Parámetros totales | 95B (según nomenclatura del ID); confirmación en repositorio no disponible |
-| Parámetros activos | 7B (según nomenclatura del ID); confirmación en repositorio no disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | KTQ-V1-Next con MXFP4 (los sufijos de archivo indican bits reales de expertos ×100) |
-| Idiomas soportados | No disponibles |
-| Licencia | Mistral 5 Ecosystem Open Weight License (license: other) |
-| Formato de pesos | KTQ / MXFP4 para radiance 2.13.0 (no GGUF ni safetensors estándar según la model card) |
+| Arquitectura | no disponible (la nomenclatura A7B sugiere mezcla de expertos; no confirmado en la informacion) |
+| Parametros totales | 95B (segun el nombre del modelo y el repo base) |
+| Parametros activos | 7B (segun la denominacion A7B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | KTQ (variante v1-next, libreria radiance); niveles de bits no disponibles |
+| Idiomas soportados | no disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | no disponible (libreria de carga declarada: radiance) |
 
 ## Arquitectura y entrenamiento
 
-El modelo original, mistralai/NemoChonk-Nano-95B-A7B-Preview, emplea una arquitectura MoE con 95B de parámetros totales y 7B activos, complementada con un componente de visión que habilita el pipeline image-text-to-text. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+La informacion disponible no describe la arquitectura interna del modelo base. El nombre "NemoChonk-Nano-95B-A7B-Preview" indica 95.000 millones de parametros totales con 7.000 millones activos por token, un patron caracteristico de modelos de mezcla de expertos con enrutamiento disperso, pero no se confirma numero de expertos, dimensiones ocultas, tipo de atencion ni estrategia de enrutamiento. La pipeline declarada (image-text-to-text) implica componentes de vision, aunque no se detalla el codificador visual.
 
-Esta variante concreta no ha sido entrenada desde cero: es una cuantización post-entrenamiento del modelo original realizada con el método KTQ-V1-Next en precisión MXFP4. Según la model card, el número que aparece en el nombre de cada archivo corresponde a los bits reales por peso de los expertos (incluyendo escalas) multiplicado por 100. Para cargar los pesos es necesario el plugin set ktq-2.13.0-v1next1, todavía no publicado, y las versiones regulares de KTQ rechazan estos archivos. El formato es experimental y puede sustituirse.
+Tampoco se especifican los datos de entrenamiento: numero de tokens, composicion del corpus, uso de RLHF, DPO u otros metodos de alineacion. Respecto a la cuantizacion, esta version v1-next procede de un proceso KTQ (cuantizacion probablemente de bajo bit) sobre los pesos del modelo base; no se detalla el esquema de cuantizacion ni las metricas de degradacion.
 
 ## Capacidades
 
-- Generación de texto multimodal: el pipeline declarado es image-text-to-text, por lo que admite entradas de imagen y texto.
-- Razonamiento y generación de texto: capacidades heredadas del modelo base Mistral; no se detallan en la model card.
-- Soporte de tool calling y function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: no disponibles (el campo de idiomas no está relleno).
-- Capacidades especiales: cuantización MXFP4 optimizada para GPUs AMD RDNA 4 con ROCm; no se documentan modos de razonamiento ni audio.
+- Generacion de texto y razonamiento: derivado del modelo base, aunque no se documentan capacidades especificas.
+- Codigo y matematicas: no disponible.
+- Vision: la pipeline image-text-to-text indica soporte de entrada de imagen acompanada de texto, pero no se detalla el alcance (clasificacion, VQA, OCR, etc.).
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Multilingue: no disponible; la ficha de Hugging Face no lista idiomas.
+- Capacidades especiales (modo de pensamiento, audio y similares): no disponibles.
 
 ## Casos de uso
 
-- Inferencia multimodal en equipos AMD RDNA 4: el formato MXFP4 y las etiquetas amd/rocm/rdna4 apuntan a despliegues locales en GPUs Radeon de última generación mediante radiance, aunque requiere el plugin set ktq-2.13.0-v1next1 aún no publicado.
-- Evaluación experimental de cuantización KTQ-V1-Next: el repositorio sirve para probar el impacto de MXFP4 en un MoE de 95B con 7B activos frente a versiones sin cuantizar del modelo base.
-- Prototipos de imagen-texto en laboratorio: al heredar el pipeline image-text-to-text, puede emplearse en pruebas de descripción de imágenes y preguntas visuales (VQA) una vez esté disponible el plugin necesario.
-- Investigación sobre eficiencia de memoria: útil para medir el ahorro de VRAM de un MoE de 95B cuantizado a MXFP4 (repositorio de 48,7 GB) frente al modelo en precisión original.
-- Pipeline de CI para validación de formatos de cuantización: integrable en pruebas automatizadas que verifiquen compatibilidad de pesos KTQ con versiones de radiance.
-- Despliegue controlado con licencia Mistral: adecuado para entornos que ya operan bajo la Mistral 5 Ecosystem Open Weight License y necesitan una variante cuantizada para hardware AMD.
+- Inferencia multimodal de bajo coste por token: al activarse solo unos 7.000 millones de parametros, el modelo puede desplegarse en escenarios donde el coste de computo por consulta es critico y se requiere calidad de un modelo de 95.000 millones.
+- Prototipado de asistentes con imagen: la pipeline image-text-to-text permite construir demos de preguntas y respuestas sobre imagenes, aunque la falta de documentacion obliga a evaluar el rendimiento real antes de usarlo en produccion.
+- Evaluacion de cuantizacion KTQ: util para investigadores que quieran medir la perdida de calidad de la cuantizacion frente al modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview.
+- Despliegue en infraestructura con memoria limitada: el formato cuantizado busca reducir la huella de memoria de un modelo de 95B, aunque el repo de 200,9 GB indica que el ahorro no es extremo y requiere GPUs de gran capacidad.
+- Investigacion sobre licencias de pesos abiertos: el uso de la mistral-5-ecosystem-open-weight-license conviene revisarlo para desarrollos derivados.
+- Referencia historica del linaje del modelo: dado el aviso de migracion a ktquant/nemochonk-nano-95B-a7b-preview-ktq, este repo sirve para reproducir o auditar versiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las mediciones e instrucciones se añadirán más adelante.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 48,7 GB en disco; la VRAM necesaria para inferencia será del mismo orden, aunque no se detalla oficialmente. Con MXFP4 (4 bits por peso más escalas) es plausible inferir un MoE de 95B/7B activos en GPUs con capacidad por encima de los ~50 GB, dato no confirmado.
-- GPUs objetivo: AMD RDNA 4 (etiquetas amd, rocm, rdna4) con radiance 2.13.0. No se mencionan modelos concretos (Radeon RX 9000, Radeon AI PRO) ni GPUs NVIDIA.
-- GPU de consumo: depende de la capacidad de memoria de las RDNA 4 (32 GB en gamas altas); no confirmado si cabe en modelos de 16–32 GB.
-- Opciones de despliegue: exclusivamente radiance 2.13.0 con el plugin set ktq-2.13.0-v1next1 (no publicado). vLLM, llama.cpp, Ollama y TGI no son compatibles con este formato según la documentación disponible.
+- VRAM estimada para inferencia: no disponible con precision. El tamano del repo es de 200,9 GB, lo que sugiere una huella de almacenamiento elevada; una estimacion de VRAM en funcion de la cuantizacion requiere conocer los bits por parametro, dato no disponible.
+- GPUs recomendadas: no disponible. Por el volumen de pesos, se anticipa la necesidad de GPUs de centro de datos (A100/H100 con agregacion de varias unidades) o configuraciones offload a CPU/RAM, aunque esto no esta documentado.
+- Compatibilidad con GPU de consumo: no disponible; 200,9 GB de pesos exceden la VRAM de cualquier GPU de consumo individual.
+- Opciones de despliegue: la libreria declarada es radiance; vLLM, llama.cpp, Ollama y TGI no estan documentados para este formato KTQ.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Hero422/nemochonk-nano-95B-a7b-preview-ktq-v1-next | 95B totales / 7B activos (MoE, multimodal) | No disponible | KTQ/MXFP4 (radiance) | Mistral 5 Ecosystem Open Weight License | Experimental; requiere plugin no publicado |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (modelo base) | 95B totales / 7B activos (MoE, multimodal) | No disponible | Pesos originales (no detallado) | Mistral 5 Ecosystem Open Weight License | Disponible en Hugging Face |
-| Otros MoE cuantizados a 4 bits de la misma familia | No disponible | No disponible | GGUF / MXFP4 | Variable | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| Hero422/nemochonk-nano-95B-a7b-preview-ktq-v1-next | 95B totales / 7B activos | no disponible | mistral-5-ecosystem-open-weight-license | Espejo; migrado a ktquant/... |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (modelo base) | 95B totales / 7B activos | no disponible | no disponible en la informacion | Base sin cuantizar |
+| ktquant/nemochonk-nano-95B-a7b-preview-ktq | no disponible | no disponible | no disponible | Destino de la migracion |
 
-No se dispone de datos de rendimiento comparado entre la versión cuantizada y el modelo base.
+No se dispone de datos de rendimiento comparado para establecer diferencias de calidad entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Estado experimental: la model card indica explícitamente "work in progress, experimental" y que el formato es de vista previa y puede reemplazarse.
-- Dependencia no resuelta: los archivos no se pueden cargar con las versiones regulares de KTQ; requieren el plugin set ktq-2.13.0-v1next1, aún no publicado, y las versiones regulares rechazan estos pesos.
-- Hardware restringido: solo prevista para GPUs AMD RDNA 4 con ROCm y radiance 2.13.0; no hay soporte documentado para NVIDIA ni para backends estándar.
-- Licencia restrictiva: Mistral 5 Ecosystem Open Weight License; es necesario revisar sus términos antes de cualquier uso comercial.
-- Ausencia de datos: no hay resultados de benchmarks, ni de idiomas, ni de longitud de contexto, ni de sesgos o tasas de alucinación documentadas.
-- Riesgo de alucinación: inherente a los modelos generativos; no existe evaluación publicada para esta variante cuantizada.
-- Repositorio con 0 descargas y 0 likes: sin evidencia de uso en comunidad ni validación externa.
+- Repositorio migrado: el README indica que el modelo ha migrado a ktquant/nemochonk-nano-95B-a7b-preview-ktq; este repo puede no recibir actualizaciones.
+- Documentacion minima: no hay informacion sobre contexto, idiomas, arquitectura ni datos de entrenamiento; la evaluacion en produccion es arriesgada sin pruebas propias.
+- Posible degradacion por cuantizacion: no se publican metricas comparativas frente al modelo base.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay datos de evaluacion de fiabilidad.
+- Licencia: la mistral-5-ecosystem-open-weight-license impone condiciones de uso; revisar los terminos completos antes de un uso comercial.
+- Carga no estandar: la libreria radiance no es un ecosistema de despliegue ampliamente adoptado, lo que puede limitar la integracion con infraestructura existente.
+- Huella de 200,9 GB: el despliegue requiere hardware de gran capacidad y almacenamiento importante.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hero422/nemochonk-nano-95B-a7b-preview-ktq-v1-next
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Librería radiance: https://codeberg.org/StillDeadcode/radiance
+- Hugging Face (este repositorio): https://huggingface.co/Hero422/nemochonk-nano-95B-a7b-preview-ktq-v1-next
+- Destino de migracion: https://huggingface.co/ktquant/nemochonk-nano-95B-a7b-preview-ktq
+- Modelo base: mistralai/NemoChonk-Nano-95B-A7B-Preview (referenciado en el campo "Modelo base"; no se proporciona URL directa en la informacion disponible)
+- Paper, blogs, repositorios y demos adicionales: no disponibles.

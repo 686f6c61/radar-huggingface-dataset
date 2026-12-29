@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "arena-rosnav/legged-policies",
+  "slug": "arena-rosnav-legged-policies",
+  "author": "arena-rosnav",
+  "url": "https://huggingface.co/arena-rosnav/legged-policies",
+  "created_at": "2026-12-28T23:43:13.000Z",
+  "updated_at": "2026-12-28T23:43:21.000Z",
+  "license": "per-folder",
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "robotics",
+    "locomotion",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 372684,
+  "storage_human": "372684 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

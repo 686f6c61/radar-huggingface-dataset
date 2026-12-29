@@ -2,114 +2,103 @@
 
 ## Resumen
 
-bge-reranker-v2-m3-CoreML es una conversion a Core ML del reranker multilingue BAAI/bge-reranker-v2-m3, publicada por Xylolabs. El modelo original es un cross-encoder basado en XLM-RoBERTa que puntua pares (consulta, pasaje) devolviendo un logit de relevancia, y se usa como segunda etapa en pipelines de recuperacion (RAG, busqueda) para reordenar los candidatos devueltos por un retriever. Esta version empaqueta los pesos en int8 (564 MB) y compila para el Neural Engine de los chips Apple Silicon.
+`bge-reranker-v2-m3-CoreML` es una conversión a Core ML en int8 del reranker `BAAI/bge-reranker-v2-m3`, publicada por Xylolabs. Su propósito es el reordenamiento (reranking) de pasajes recuperados en pipelines de búsqueda y RAG, devolviendo una puntuación de relevancia (logit) para cada par consulta-pasaje. El paquete pesa 564 MB y está optimizado para ejecutarse en el Neural Engine de Apple silicon (macOS 15 o superior), con un consumo reportado de 179 mJ y 28 ms por par.
 
-El interes practico es la eficiencia en hardware de consumo: en un Mac mini con Apple M4 ejecuta 28 ms por par (media sobre pares de 54 a 512 tokens) con 179 mJ por par, aproximadamente el 23 % de la energia del CPU y el 16 % de la del GPU en la misma tarea, manteniendo la precision del modelo original (nDCG@10 de 82,41 en Ko-StrategyQA y 71,86 en SciFact frente a 82,42 y 71,59 del FP32). Es relevante para quienes despliegan RAG local en macOS sin GPUs dedicadas ni servidores.
-
-La ficha cubre la version Core ML de Xylolabs; los datos de arquitectura y entrenamiento del modelo base se indican cuando estan disponibles y se marcan como no disponibles en caso contrario.
+La relevancia práctica reside en que permite llevar un reranker multilingüe basado en XLM-RoBERTa a dispositivos locales con eficiencia energética: según la model card, mantiene la precisión del modelo original en FP32 (nDCG@10 de 82,41 en Ko-StrategyQA y 71,86 en SciFact) mientras reduce el coste computacional frente a alternativas int8 y FP16. Se distribuye bajo licencia Apache-2.0 y se acompaña de un script `rerank.py` para inferencia directa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder transformer basado en XLM-RoBERTa (modelo base BAAI/bge-reranker-v2-m3) |
-| Parametros totales | no disponible (el repo pesa 0,6 GB con pesos int8) |
+| Arquitectura | XLM-RoBERTa (encoder transformer) para reranking de pares |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Hasta 512 tokens por par; el truncado se aplica solo al pasaje |
-| Tipos de cuantizacion | int8 (pesos del paquete Core ML); existe tambien una build separada FP16 para GPU |
-| Idiomas soportados | Multilingue (segun el modelo base); la model card de la conversion no lista idiomas concretos |
+| Longitud de contexto | 512 tokens (los pares más largos se recortan en el pasaje) |
+| Tipos de cuantizacion | int8 (Core ML); el original del que deriva existe en FP32/FP16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Paquete Core ML (.mlpackage/.mlmodelc) con tokenizer.json para la tokenizacion |
+| Formato de pesos | Core ML (paquetes `s64`, `s128`, `s256`, `s384`, `s512` que comparten pesos); script Python `rerank.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un reranker de tipo cross-encoder: recibe conjuntamente la consulta y un pasaje tokenizados, con IDs enteros (`ids`, int32, relleno con 1) y una mascara FP16 (`hide`, 0 para tokens y -10000 para padding), y devuelve un unico logit de relevancia (`score`, FP16). La conversion expone cinco funciones (`s64`, `s128`, `s256`, `s384` y `s512`) que comparten un mismo conjunto de pesos y seleccionan la ventana de secuencia mas pequena que contiene el par, lo que reduce tiempo y energia en pares cortos. Los pares mas largos de 512 tokens se truncan solo en el pasaje.
+El modelo es una conversión a Core ML de `BAAI/bge-reranker-v2-m3`, un reranker basado en XLM-RoBERTa que puntúa pares (consulta, pasaje) con un logit de relevancia. La conversión cuantiza los pesos a int8 y ofrece cinco variantes de longitud de secuencia (`s64` a `s512`) que comparten pesos, lo que permite seleccionar el coste de cómputo según la longitud del par. Las entradas son `ids` (tokens int32 con padding a 1) y `hide` (máscara FP16 con -10000 en el padding), y la salida es `score` (logit FP16).
 
-Sobre el entrenamiento del modelo base (composicion del dataset, numero de tokens, uso de RLHF o DPO) no hay informacion en la model card de esta conversion. La innovacion destacable de este paquete es el despliegue: ejecucion en el Neural Engine de Apple Silicon con pesos int8 y ventanas dinamicas, sin perdida medible de precision frente al FP32 original en los dos conjuntos evaluados. Requiere macOS 15 o superior y la primera ejecucion tarda entre uno y dos minutos por la compilacion para el Neural Engine; las siguientes arrancan en unos 2 segundos y necesitan otros 0,6 GB para la copia compilada.
+No se detallan en la información disponible los datos de entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF/DPO). La model card tampoco describe innovaciones técnicas adicionales más allá de la cuantización int8 y la ejecución en Neural Engine. La inferencia se recomienda configurando `computeUnits` a `.cpuAndNeuralEngine` en Swift, y en Python se advierte de mantener las últimas matrices de entrada en memoria mientras el modelo esté cargado para evitar cierres inesperados.
 
 ## Capacidades
 
-- Puntuacion de relevancia de pares (consulta, pasaje) como logit, para reordenar resultados de un retriever.
-- Reranking multilingue heredado de BAAI/bge-reranker-v2-m3 (los idiomas concretos no se detallan en la card).
-- Procesamiento de pares de hasta 512 tokens con cinco ventanas de longitud (64, 128, 256, 384 y 512 tokens).
-- Inferencia en el Neural Engine de Apple Silicon con seleccion explicita de unidades de computo (`.cpuAndNeuralEngine` en Swift).
-- Ejecucion tambien en CPU y GPU, con metricas comparadas de tiempo y energia para cada ruta.
-- Flujo de uso programatico: script `rerank.py` que descarga el paquete y el tokenizer y devuelve los pasajes ordenados de mayor a menor puntuacion.
-- No es un modelo generativo: no soporta tool calling, agentes ni generacion de texto.
+- Reranking de texto: puntúa la relevancia de pasajes respecto a una consulta, devolviendo un logit.
+- Procesamiento de pares de hasta 512 tokens, con recorte aplicado solo al pasaje.
+- Ejecución eficiente en Neural Engine de Apple silicon y en CPU.
+- Integración con pipelines de recuperación (se menciona `bge-m3-CoreML` como modelo de retrieval complementario).
+- Inferencia local en dispositivos Apple sin requisitos de servidor.
+- Multilingüismo: no confirmado explícitamente en la información disponible (el modelo base es multilingüe, pero la ficha no lo detalla).
+- No se documentan capacidades de generación, tool calling, agentes, visión o audio (es un modelo exclusivamente de ranking).
 
 ## Casos de uso
 
-- RAG local en macOS: integrar el reranker como segunda etapa despues de un retriever (BM25 o embeddings) en una aplicacion de escritorio Apple Silicon, reordenando los 20 mejores candidatos por consulta con 28 ms por par en el Neural Engine.
-- Busqueda semantica en dispositivos de consumo: reordenar resultados de un indice local sin servidor GPU, aprovechando el consumo de 179 mJ por par frente a 1.154 mJ de una build FP16 en GPU.
-- Asistentes personales offline: puntuar fragmentos de documentos del usuario para decidir que contexto enviar a un LLM generativo, manteniendo los datos en el dispositivo.
-- Filtrado de FAQ y soporte tecnico: dado un corpus de respuestas, seleccionar la mas relevante para cada consulta entrante antes de mostrarla o de pasarla a un modelo de generacion.
-- Evaluacion de calidad de recuperacion en desarrollo: usar el logit como senal para medir y comparar estrategias de chunking o de retrieval con nDCG@10 en conjuntos como SciFact.
-- Procesamiento por lotes en portatiles: reordenar cientos de pares en una sesion tras el arranque inicial de 2 segundos, con latencias por par de 5 ms (hasta 64 tokens) a 53 ms (385 a 512 tokens).
-- Prototipado rapido con agentes de programacion: el prompt de la card permite a un agente descargar y ejecutar el paquete siguiendo las instrucciones de inicio.
+- Búsqueda semántica local en macOS: reordenar los candidatos devueltos por `bge-m3-CoreML` en una app de escritorio, aprovechando el bajo consumo del Neural Engine.
+- RAG en dispositivo: puntuar fragmentos recuperados antes de pasarlos a un LLM local, reduciendo ruido en el contexto.
+- Asistentes de documentación offline: priorizar pasajes relevantes de manuales o bases internas sin salida a la nube.
+- Sistemas de preguntas y respuestas sobre corpus propios: seleccionar los 5-10 pasajes más relevantes de un conjunto más amplio antes de la etapa de respuesta.
+- Herramientas de búsqueda en aplicaciones nativas: ejecutar reranking en segundo plano manteniendo el consumo energético bajo (179 mJ por par reportado).
+- Pipelines de evaluación offline: batchear pares en Apple silicon para calcular métricas de recuperación sin depender de GPUs.
 
 ## Benchmarks y rendimiento
 
-Metrica: nDCG@10 tras reordenar 20 pasajes por consulta. Mediciones en un Mac mini con Apple M4 y macOS 27.3, un par cada vez; solo el original se ejecuto en un servidor.
-
-| Build | Ejecucion | Ko-StrategyQA | SciFact | Tiempo por par | Energia por par |
+| Build | Ejecución | Ko-StrategyQA | SciFact | Tiempo por par | Energía por par |
 |---|---|---:|---:|---:|---:|
-| Original, FP32 | Servidor GPU | 82,42 | 71,59 | no disponible | no disponible |
+| Original, FP32 | GPU server | 82,42 | 71,59 | no disponible | no disponible |
 | Este paquete, int8 | Neural Engine | 82,41 | 71,86 | 28 ms | 179 mJ |
 | Este paquete, int8 | CPU | 82,39 | 71,71 | 75 ms | 779 mJ |
-| Build separada FP16 | GPU | 82,42 | 71,60 | 65 ms | 1.154 mJ |
+| Build FP16 separado | GPU | 82,42 | 71,60 | 65 ms | 1.154 mJ |
+| ozymandias211, int8 | Neural Engine | 82,41 | 71,85 | 51 ms | 318 mJ |
 
-Tiempos y energia en el Neural Engine segun la longitud del par (medias sobre 40 pares de 54 a 512 tokens; la energia es la estimacion del propio chip, incluye potencia en reposo y excluye la carga):
+Latencia en Neural Engine por longitud de par (40 pares por longitud):
 
-| Tokens en el par | Hasta 64 | 65 a 128 | 129 a 256 | 257 a 384 | 385 a 512 |
+| Tokens en el par | hasta 64 | 65 a 128 | 129 a 256 | 257 a 384 | 385 a 512 |
 |---|---:|---:|---:|---:|---:|
 | Tiempo | 5 ms | 7 ms | 20 ms | 33 ms | 53 ms |
-| Energia | 40 mJ | 64 mJ | 135 mJ | 210 mJ | 325 mJ |
+| Energía | 40 mJ | 64 mJ | 135 mJ | 210 mJ | 325 mJ |
+
+Las métricas son nDCG@10 sobre 20 pasajes por consulta, medidas en Apple M4 con macOS 27.3, un par a la vez; tiempo y energía son medias sobre 40 pares de 54 a 512 tokens.
 
 ## Requisitos de hardware
 
-- Hardware: Apple Silicon con macOS 15 o posterior; el paquete esta compilado para el Neural Engine.
-- Almacenamiento: 0,6 GB para el paquete descargado y otros 0,6 GB para la copia compilada.
-- Memoria: no se especifica un requisito de RAM en la card; el peso int8 del paquete es de 564 MB.
-- VRAM dedicada: no aplica; la ejecucion es en memoria unificada de Apple Silicon.
-- GPU recomendadas: no hay GPU CUDA soportada; las rutas disponibles son Neural Engine, CPU y GPU integrada de Apple Silicon.
-- Cabida en hardware de consumo: si, en cualquier Mac con Apple Silicon; las cifras publicadas corresponden a un Mac mini con M4.
-- Opciones de despliegue: Core ML / coremltools con Python (`coremltools`, `tokenizers`, `numpy`, `huggingface_hub`) y llamada nativa en Swift. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 28 ms por par de media en Neural Engine; 75 ms en CPU; 65 ms en GPU (build FP16). Por ventana, de 5 a 53 ms en Neural Engine.
-- Rankine/arranque: primera ejecucion de 1 a 2 minutos (compilacion); arranques posteriores de unos 2 segundos.
-- Nota de integracion: en Python hay que mantener vivas las matrices de entrada hasta terminar todas las llamadas; con varias funciones en uso, liberar las entradas provoca un cierre del proceso.
+- Hardware: Apple silicon con Neural Engine; macOS 15 o superior.
+- Almacenamiento: paquete de 564 MB (repo de 0,6 GB); 0,6 GB extra en el primer arranque.
+- Arranque: 1-2 minutos en la primera ejecución; 2 segundos posteriores.
+- Memoria del dispositivo: no se proporciona una cifra de VRAM/RAM; la ejecución está pensada para Neural Engine y CPU.
+- Configuración de ejecución: en Swift `computeUnits = .cpuAndNeuralEngine`; en Python, mantener las matrices de entrada en memoria mientras el modelo está cargado.
+- Opciones de despliegue: Core ML (`coremltools`) y script `rerank.py`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento: 28 ms y 179 mJ por par en Neural Engine (media sobre pares de 54 a 512 tokens); 75 ms y 779 mJ en CPU.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este paquete (int8, Neural Engine) | Original BAAI/bge-reranker-v2-m3 (FP32) | Build separada FP16 (GPU) |
-|---|---|---|---|
-| Formato | Core ML | Pesos originales del modelo base | Core ML FP16 |
-| Hardware | Apple Silicon, Neural Engine/CPU/GPU | Servidor GPU | GPU integrada de Apple Silicon |
-| Ko-StrategyQA (nDCG@10) | 82,41 (NE), 82,39 (CPU) | 82,42 | 82,42 |
-| SciFact (nDCG@10) | 71,86 (NE), 71,71 (CPU) | 71,59 | 71,60 |
-| Tiempo por par | 28 ms (NE), 75 ms (CPU) | no disponible | 65 ms |
-| Energia por par | 179 mJ (NE), 779 mJ (CPU) | no disponible | 1.154 mJ |
-| Licencia | Apache-2.0 | Apache-2.0 | Apache-2.0 |
+| Modelo | Ejecución | Ko-StrategyQA | SciFact | Tiempo por par | Energía por par | Licencia |
+|---|---|---:|---:|---:|---:|---|
+| Xylolabs/bge-reranker-v2-m3-CoreML (int8) | Neural Engine | 82,41 | 71,86 | 28 ms | 179 mJ | Apache-2.0 |
+| ozymandias211/bge-reranker-v2-m3-coreml-int8 | Neural Engine | 82,41 | 71,85 | 51 ms | 318 mJ | no disponible |
+| BAAI/bge-reranker-v2-m3 (FP32 original) | GPU server | 82,42 | 71,59 | no disponible | no disponible | Apache-2.0 |
+| Build FP16 separado (mencionado en la card) | GPU | 82,42 | 71,60 | 65 ms | 1.154 mJ | no disponible |
 
-No se dispone de datos en la informacion proporcionada para comparar con otros rerankers de la misma categoria (por ejemplo, otros cross-encoders multilingues), por lo que esa comparacion se marca como no disponible.
+La comparación se centra en variantes del mismo modelo base; no se aportan datos sobre otros rerankers de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Exclusion de plataforma: solo funciona en Apple Silicon con macOS 15 o superior; no hay soporte para Linux, Windows ni GPUs CUDA en este paquete.
-- Contexto limitado: los pares se truncan a 512 tokens, y el recorte afecta solo al pasaje, de modo que consultas muy largas pueden desplazar contenido del pasaje.
-- Precisión de la evaluacion: los numeros publicados provienen de dos conjuntos (Ko-StrategyQA y SciFact) y de un unico dispositivo; no hay evaluacion en otros dominios ni en todos los idiomas del modelo base.
-- Interfaz restringida: el modelo solo devuelve un logit por par; no genera texto ni proporciona justificaciones de la puntuacion.
-- Integracion fragil en Python: con varias funciones de ventana activas, la liberacion de matrices de entrada provoca un cierre del proceso; hay que mantenerlas vivas hasta el final de las llamadas.
-- Arranque inicial: la compilacion para el Neural Engine tarda de 1 a 2 minutos y duplica el espacio en disco (0,6 GB adicionales).
-- Idiomas: la card de la conversion no detalla la lista de idiomas soportados; aunque el modelo base es multilingue, la cobertura real de esta build no esta documentada.
-- Licencia: Apache-2.0 permite uso comercial, con las obligaciones habituales de atribucion y avisos; se recomienda revisar el fichero NOTICE del repo.
-- Sesgos y alucinacion: la card no documenta sesgos; al ser un modelo discriminativo no alucina texto, pero puede ordenar de forma incorrecta pasajes poco representados en los datos del modelo base.
+- Longitud máxima de 512 tokens con recorte aplicado solo al pasaje: pasajes largos pueden perder información relevante.
+- Es un modelo de ranking: no genera texto ni realiza tareas fuera de puntuar pares.
+- El rendimiento medido se refiere a Apple M4 con macOS 27.3; no se garantizan cifras equivalentes en otros chips o versiones.
+- En Python existe un riesgo de cierre del proceso si se liberan las matrices de entrada mientras el modelo está cargado.
+- El primer arranque tarda 1-2 minutos y consume 0,6 GB adicionales.
+- No se detallan sesgos, cobertura idiomática ni comportamiento en dominios distintos a los evaluados (Ko-StrategyQA y SciFact).
+- Aunque la licencia es Apache-2.0, debe consultarse el archivo `NOTICE` incluido en el repositorio.
+- El modelo base está pensado para reranking sobre resultados de recuperación; usarlo como ranker de corpus completos sin una etapa previa de retrieval no está documentado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/bge-reranker-v2-m3-CoreML
+- Hugging Face: https://huggingface.co/Xylolabs/bge-reranker-v2-m3-CoreML
 - Modelo base: https://huggingface.co/BAAI/bge-reranker-v2-m3
-- Revision concreta del modelo base citada en la card: https://huggingface.co/BAAI/bge-reranker-v2-m3/tree/953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e
-- Benchmark detallado citado en la card: BENCHMARKS.md (en el repositorio de Hugging Face)
-- Aviso de licencia citado en la card: NOTICE (en el repositorio de Hugging Face)
-- Script de inicio: rerank.py (en el repositorio de Hugging Face)
-- Recursos graficos del autor: https://raw.githubusercontent.com/XylolabsInc/tensix-bfp-gptq/main/assets/xylolabs-lockup.svg
+- Guía del Model Zoo: https://modelzoo.xylolabs.com/m/bge-reranker-v2-m3-coreml/
+- Modelo de retrieval complementario: https://huggingface.co/Xylolabs/bge-m3-CoreML
+- Variante int8 alternativa: https://huggingface.co/ozymandias211/bge-reranker-v2-m3-coreml-int8

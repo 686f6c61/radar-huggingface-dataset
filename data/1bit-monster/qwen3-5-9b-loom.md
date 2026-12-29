@@ -2,125 +2,132 @@
 
 ## Resumen
 
-`1bit-MONSTER/qwen3.5-9b-loom` es un paquete de despliegue para el runtime Loom (ecosistema HRX/ROCm) que empaqueta el checkpoint GGUF no modificado `Qwen3.5-9B-Q5_K_M.gguf` de `unsloth/Qwen3.5-9B-GGUF`, un modelo multimodal de 9.000 millones de parametros de la familia Qwen3.5 con soporte de vision (pipeline `image-text-to-text`). No se trata de un modelo nuevo ni de un fine-tuning: es una distribucion optimizada del checkpoint original con programas `.loom` y una tarjeta `model.json` generados mediante el flujo `loom-skills` sobre un AMD Ryzen AI Max+ 395 ("Strix Halo", gfx1151).
+Qwen3.5-9B-loom es un paquete de inferencia en formato `.loom` (programas `.loom` más una tarjeta `model.json`) construido sobre el checkpoint GGUF sin modificar `Qwen3.5-9B-Q5_K_M.gguf` de unsloth, que a su vez deriva del modelo multimodal Qwen3.5-9B. El paquete lo publica el usuario 1bit-MONSTER y está orientado específicamente a la ejecución en GPU integradas AMD Ryzen AI Max+ 395 («Strix Halo», gfx1151) mediante el motor Loom (`hrx-loom` 0.3.0) y el flujo de trabajo `loom-skills`. Es, por tanto, una distribución de rendimiento y despliegue, no un modelo nuevo entrenado desde cero.
 
-Su relevancia radica en dos aportaciones concretas: por un lado, una seleccion de cuantizacion justificada con datos (Q5_K_M es el quant mas pequeno que supera el umbral interno del 95 % de coincidencia top-1 frente a BF16, con un 95,578 % medido en una ejecucion de 80 chunks y KLD medio de 0,0115); por otro, un motor de inferencia con decodificacion especulativa (DFlash, profundidad 3) que, segun las mediciones del autor, alcanza 49,88 tok/s de decodificacion frente a 34,48 tok/s sin draft, y mejoras del 44-61 % en decodificacion frente a llama.cpp ROCm en el paquete 4-bit anterior.
+Su relevancia reciente es de doble naturaleza. Por un lado, fija un criterio reproducible de selección de cuantización: de la escalera de cuantizaciones medidas frente al BF16 de referencia, elige la menor que supera un umbral del 95 % de coincidencia en el token top-1 (Q5_K_M con 95,81 % en una escalera de 16 fragmentos y 95,578 % en una ejecución de asentamiento de 80 fragmentos), descartando Q4_K_XL (94,90 %). Por otro lado, incorpora decodificación especulativa propia (DFlash, profundidad 3) que eleva la decodificación de 34,48 a 49,88 tok/s en el mismo hardware.
 
-El interes practico es acotado pero claro: desarrolladores que quieran ejecutar Qwen3.5-9B con vision sobre hardware AMD integrado de memoria unificada (Strix Halo) con un runtime especifico, en lugar de las rutas habituales (llama.cpp, Ollama, vLLM).
+El resultado es un paquete listo para `loom-fetch` y `loom-serve` que sirve un endpoint compatible con chat completions y ofrece un prefill sostenido de en torno a 1.500 tok/s y decodificación cercana a 50 tok/s en un SoC de memoria unificada, sin depender de una GPU discrete de gran formato.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5); arquitectura interna exacta no disponible |
-| Parametros totales | 9B (segun el nombre del modelo) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (las mediciones de rendimiento llegan a 32k tokens de contexto) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M (paquete principal), UD-Q4_K_XL, Q3_K_M; referencia BF16 |
+| Arquitectura | Transformer multimodal (image-text-to-text) del modelo base Qwen3.5-9B; empaquetado para el motor Loom |
+| Parametros totales | No disponible en la informacion proporcionada (la nomenclatura del modelo base indica 9B) |
+| Parametros activos | No aplica (no se indica que el modelo sea MoE) |
+| Longitud de contexto | No disponible de forma explicita; las mediciones cubren hasta 32k tokens de prefill y contexto |
+| Tipos de cuantizacion | Escalera medida: BF16 (referencia, 17,92 GB), Q8_0 (9,53 GB), Q6_K (7,46 GB), Q5_K_M (6,58 GB, elegida), UD-Q4_K_XL (5,97 GB), Q3_K_M (4,67 GB) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (empaquetado como programa Loom `.loom` + `model.json`) |
+| Formato de pesos | GGUF (`Qwen3.5-9B-Q5_K_M.gguf`) empaquetado en `.loom` con tarjeta `model.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3.5-9B en su variante multimodal (image-text-to-text), distribuido por Unsloth en GGUF. La model card de este paquete no detalla la arquitectura interna (atencion, capas, tipo de vision encoder), los datos de entrenamiento ni si hubo fases de RLHF o DPO; toda esa informacion corresponde al modelo base y no esta disponible en la informacion proporcionada.
+No hay información sobre el entrenamiento original del modelo base Qwen3.5-9B en la información proporcionada (datos, número de tokens, composición, técnicas de alineación como RLHF o DPO). Las etiquetas del repositorio indican que es un modelo multimodal de tipo image-text-to-text con soporte de visión, y que el paquete conserva las etiquetas `thinking` del modelo base, con un modo de pensamiento opcional desactivable mediante `chat_template_kwargs` (`enable_thinking: false`) en la petición. Tampoco se dispone de datos sobre innovaciones de la arquitectura base (atención lineal, decodificación especulativa nativa, etc.).
 
-Lo que si documenta el paquete es el proceso de cuantizacion y validacion: se midio una escalera de cuantizaciones contra los logits de referencia de `Qwen3.5-9B-BF16.gguf` (PPL 9,1043 ± 0,37701) usando `llama-perplexity --kl-divergence` de un fork de llama.cpp, en CPU (`-ngl 0 -t 4`), con 16 ventanas de 512 tokens de wikitext-2-raw. La regla de seleccion fue escoger el quant mas pequeno que superase el 95 % de coincidencia top-1; Q5_K_M lo consigue (95,81 % en la escalera de 16 chunks; 95,578 % en la ejecucion de asentamiento de 80 chunks, con error estandar agrupado por chunk de 0,157 %), mientras que UD-Q4_K_XL se queda en 94,90 % y Q3_K_M en 88,87 %.
-
-La innovacion tecnica del paquete es la integracion con Loom: decodificacion especulativa DFlash con profundidad 3, espera activa de completaciones en GPU (`completion_spin_ns=4294967295`) y un pool de memoria de respaldo fijo (`--pool_backing=fixed`). El paquete se sirve con `loom-serve` mediante una API compatible con `/v1/chat/completions`.
+La innovación técnica documentada está en la capa de despliegue. El paquete emplea decodificación especulativa «drafted» con un mecanismo denominado DFlash a profundidad 3, además de una decodificación sin borrador (`draft_depth` 0). Medido sobre el mismo Q5_K_M, el modo con borrador pasa de 34,48 a 49,88 tok/s en decodificación de 300 tokens y de 29,90 a 47,26 tok/s tras un prompt de ~2k tokens, con un ligero coste en prefill (1.608,2 → 1.546,6 tok/s a ~1k). La selección de cuantización se validó con `llama-perplexity --kl-divergence` frente a los logits de referencia BF16 de unsloth (PPL 9,1043 ± 0,37701) sobre wikitext-2-raw (16 ventanas × 512 tokens).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional en formato chat (plantilla de chat con parametro `enable_thinking` para activar o desactivar el modo de razonamiento; las etiquetas think se gestionan via `chat_template_kwargs`).
-- Entrada de imagen y texto (pipeline `image-text-to-text`), es decir, comprension visual multimodal.
-- Decodificacion especulativa con drafter DFlash (el tag `base_model:drafter` apunta a `unsloth/Qwen3.5-9B-GGUF`).
-- Servicio HTTP compatible con el esquema OpenAI chat completions, con soporte de streaming y multiples streams concurrentes (medido con 4 streams).
-- Capacidades de tool calling, agentes y multi-step reasoning: no disponibles en la informacion proporcionada (no se documentan en la model card).
-- Capacidades multilingues: no disponibles (el campo de idiomas no esta informado).
+- Generación de texto y conversaciónmulti-turno servida por una API compatible con `/v1/chat/completions`.
+- Comprensión de imagen y texto (pipeline `image-text-to-text`, etiqueta `vision` en el paquete).
+- Modo de razonamiento opcional mediante etiquetas think, activable o desactivable por petición.
+- Decodificación especulativa con borrador DFlash a profundidad 3 para reducir la latencia de generación.
+- Servicio concurrente: se han medido 4 flujos simultáneos con un agregado de decodificación de 134,9 tok/s en Loom frente a 111,3 tok/s en llama.cpp.
+- Rango de contexto trabajado hasta 32k tokens en las mediciones de prefill.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
 - Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Servidor local de chat multimodal en un equipo con AMD Ryzen AI Max+ 395: el paquete se instala con `pipx install "hrx-loom[hf]==0.3.0"`, se descarga con `loom-fetch` y se sirve con `loom-serve`, exponiendo un endpoint compatible con OpenAI al que se puede apuntar cualquier cliente de chat.
-- Analisis de imagenes y documentos con texto en un flujo de escritorio o laboratorio: al ser un modelo image-text-to-text de 9B en Q5_K_M (6,58 GB), cabe en la memoria unificada de un Strix Halo y permite describir, resumir o extraer informacion de imagenes sin depender de la nube.
-- Procesamiento de documentos largos (hasta 32k tokens, segun las mediciones de prefill): el rendimiento medido de prefill se mantiene entre 1.309 y 1.569 tok/s con prompts de 1k a 32k, adecuado para resumir o consultar documentos extensos en local.
-- Atencion al cliente o asistentes conversacionales autoalojados: el modelo responde en formato chat con modo de razonamiento opcional, y el servidor admite 4 streams concurrentes con 134,9 tok/s agregados (medido en el paquete 4-bit anterior), suficiente para un equipo pequeno.
-- Evaluacion de cuantizaciones y reproducibilidad de inferencia: el paquete incluye hashes SHA-256 de cada GGUF, KLD y coincidencia top-1 frente a BF16, lo que permite a un equipo de investigacion auditar el impacto de la cuantizacion antes de desplegar.
-- Benchmarking de runtimes de inferencia en hardware AMD: el paquete sirve como referencia reproducible para comparar Loom frente a llama.cpp ROCm con el mismo GGUF, las mismas prompts y la misma maquina.
-- Prototipado de aplicaciones con decodificacion especulativa: el modo drafted (DFlash, profundidad 3) eleva la decodificacion de 34,48 a 49,88 tok/s en prompts cortos, util para iterar rapido en demos interactivas.
+- Servicio de chat multimodal en local sobre un Ryzen AI Max+ 395: con `loom-serve --model=Qwen3.5-9B` y el preset `chat` se obtiene un endpoint compatible con OpenAI; el paquete incluye los parámetros exactos de arranque (`completion_spin_ns=4294967295`, `--pool_backing=fixed`) que producen las cifras publicadas.
+- Asistentes sobre documentos de hasta 32k tokens: el motor mantiene un prefill de 1.309,5 tok/s en documentos de 32k (frente a 811,5 tok/s de llama.cpp), lo que permite ingerir contratos, manales o expedientes largos en una sola petición sin esperas de minutos.
+- Analizadores de imagen en segundo plano: al ser un paquete image-text-to-text, puede describir capturas de pantalla, extraer texto de imágenes o clasificar documentación escaneada en flujos locales sin enviar datos a la nube.
+- Múltiples usuarios concurrentes en un mismo equipo: con 4 flujos simultáneos el agregado medido es de 134,9 tok/s, suficiente para un pequeño equipo de desarrollo compartiendo una estación con memoria unificada.
+- Evaluación reproducible de cuantizaciones frente a BF16: el paquete y su metodología (KL-divergence sobre wikitext-2-raw con `llama-perplexity --kl-divergence` de un fork de llama.cpp) sirven de plantilla para comparar Q5_K_M frente a Q8_0, Q6_K o Q4_K_XL en un equipo propio antes de fijar un despliegue.
+- Integración en pipelines de pruebas de motores de inferencia: el instrumento `loom-benchmark perf.py` (modo `--kind loom`, conteo de tokens desde el bloque `usage`, mediana de 5 repeticiones en prefill) permite automatizar la comparación entre Loom y llama.cpp ROCm `b1395` sobre el mismo GGUF y la misma máquina.
+- Despliegue de bajo coste con calidad controlada: Q5_K_M ocupa 6,58 GB en disco y cae dentro de un presupuesto de memoria unificada del SoC, manteniendo un 95,578 % de coincidencia top-1 con el BF16, lo que permite huéspedes de inferencia sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Calidad de cuantizacion frente a BF16 (wikitext-2-raw, 16 ventanas de 512 tokens, `llama-perplexity --kl-divergence`):
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información proporcionada. Sí hay métricas de fidelidad de cuantización y de rendimiento del motor:
 
-| Fichero | Tamano | KLD medio vs BF16 | Coincidencia top-1 |
+| Archivo | Tamano | KLD medio vs BF16 | Mismo top-1 |
 |---|---|---|---|
 | Qwen3.5-9B-BF16.gguf (referencia) | 17,92 GB | 0,0000 | 100,00 % |
 | Qwen3.5-9B-Q8_0.gguf | 9,53 GB | 0,0014 | 98,68 ± 0,18 % |
 | Qwen3.5-9B-Q6_K.gguf | 7,46 GB | 0,0077 | 96,52 ± 0,29 % |
-| Qwen3.5-9B-Q5_K_M.gguf (este paquete) | 6,58 GB | 0,0126 (0,0115 en la ejecucion de 80 chunks) | 95,81 ± 0,31 % (16 chunks); 95,578 ± 0,144 % naive (80 chunks) |
-| Qwen3.5-9B-UD-Q4_K_XL.gguf | 5,97 GB | 0,0160 | 94,90 ± 0,34 % |
+| Qwen3.5-9B-Q5_K_M.gguf (este paquete) | 6,58 GB | 0,0126 | 95,81 ± 0,31 % (16 fragmentos); 95,578 ± 0,144 % naive, SE agrupado 0,157 % (80 fragmentos) |
+| Qwen3.5-9B-UD-Q4_K_XL.gguf (paquete anterior) | 5,97 GB | 0,0160 | 94,90 ± 0,34 % |
 | Qwen3.5-9B-Q3_K_M.gguf | 4,67 GB | 0,0737 | 88,87 ± 0,49 % |
 
-Rendimiento del paquete Q5_K_M en Loom (loom-benchmark `perf.py`, Ryzen AI Max+ 395 gfx1151, 2026-12-16):
+Rendimiento medido en el paquete Q5_K_M (2026-12-16, AMD Ryzen AI Max+ 395):
 
-| Paquete | Modo | Decode tok/s (300 tokens) | Decode tok/s tras prompt ~2k (256) | Prefill tok/s (~1k) | Prefill tok/s (~2k) |
+| Paquete | Modo | Decode tok/s (300) | Decode tok/s tras ~2k (256) | Prefill tok/s (~1k) | Prefill tok/s (~2k) |
 |---|---|---|---|---|---|
-| Q5_K_M (este paquete) | drafted (DFlash, profundidad 3) | 49,88 | 47,26 | 1546,6 | 1569,1 |
-| Q5_K_M (este paquete) | undrafted | 34,48 | 29,90 | 1608,2 | 1565,1 |
-| UD-Q4_K_XL (paquete anterior) | drafted | 55,91 | 49,86 | 1503,1 | 1544,1 |
-| UD-Q4_K_XL (paquete anterior) | undrafted | 34,85 | 34,68 | 1399,7 | 1370,1 |
+| Q5_K_M (este) | con borrador DFlash, profundidad 3 | 49,88 | 47,26 | 1.546,6 | 1.569,1 |
+| Q5_K_M (este) | sin borrador (`draft_depth` 0) | 34,48 | 29,90 | 1.608,2 | 1.565,1 |
+| UD-Q4_K_XL | con borrador | 55,91 | 49,86 | 1.503,1 | 1.544,1 |
+| UD-Q4_K_XL | sin borrador | 34,85 | 34,68 | 1.399,7 | 1.370,1 |
 
-Comparativa Loom frente a llama.cpp ROCm, medida en el paquete 4-bit anterior (no re-medida en Q5_K_M):
+Comparativa Loom frente a llama.cpp ROCm (`llamacpp-rocm/b1395`), medida sobre el paquete UD-Q4_K_XL anterior y no repetida sobre Q5_K_M:
 
-| Metrica | llama.cpp | Loom | Margen vs mejor llama.cpp |
+| Métrica | llama.cpp | Loom | Margen vs mejor llama.cpp |
 |---|---|---|---|
 | Decode tok/s, prompt corto | 36,1 | 58,3 | +61 % |
 | Decode tok/s, contexto 2k | 34,2 | 53,2 | +56 % |
 | Decode tok/s, contexto 32k | 29,9 | 43,2 | +44 % |
-| Prefill tok/s, documento 1k | 998,3 | 1494,5 | +50 % |
-| Prefill tok/s, documento 2k | 1020,2 | 1490,7 | +46 % |
-| Prefill tok/s, documento 8k | 989,6 | 1516,5 | +53 % |
-| Prefill tok/s, documento 16k | 906,0 | 1458,7 | +61 % |
-| Prefill tok/s, documento 32k | 811,5 | 1309,5 | +61 % |
-| 4 streams, decode agregado tok/s | 111,3 | 134,9 | +21 % |
+| Prefill tok/s, documento 1k | 998,3 | 1.494,5 | +50 % |
+| Prefill tok/s, documento 2k | 1.020,2 | 1.490,7 | +46 % |
+| Prefill tok/s, documento 8k | 989,6 | 1.516,5 | +53 % |
+| Prefill tok/s, documento 16k | 906,0 | 1.458,7 | +61 % |
+| Prefill tok/s, documento 32k | 811,5 | 1.309,5 | +61 % |
+| 4 flujos, decode agregado tok/s | 111,3 | 134,9 | +21 % |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Las cifras de Loom corresponden a una sola sesión (mediana de 1; 4 flujos, mediana de 1), con espera activa en las finalizaciones de GPU y el cliente midiendo los tiempos en el caso de Loom y el servidor en el caso de llama.cpp.
 
 ## Requisitos de hardware
 
-- VRAM/memoria: el fichero Q5_K_M ocupa 6,58 GB; el BF16 de referencia ocupa 17,92 GB. En un sistema de memoria unificada como el Ryzen AI Max+ 395, el modelo cabe holgadamente en el pool de memoria.
-- GPU recomendadas: las mediciones se realizaron en un AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) con el runtime Loom sobre ROCm. No hay datos de otros aceleradores en la informacion proporcionada.
-- GPU de consumo: no hay datos sobre compatibilidad con GeForce RTX 4090 u otras GPU de consumo; el paquete esta orientado a AMD/ROCm.
-- Opciones de despliegue: `hrx-loom` 0.3.0 (`loom-fetch` + `loom-serve`) con `--device=amdgpu://?completion_spin_ns=4294967295` y `--pool_backing=fixed`. El GGUF subyacente es compatible con llama.cpp (el autor lo usa como referencia), pero no se documentan otras rutas de despliegue.
-- Latencia y throughput: 49,88 tok/s de decodificacion con drafting y 34,48 tok/s sin drafting en prompts cortos; 47,26 tok/s con drafting tras un prompt de ~2k; prefill de 1.546-1.569 tok/s con prompts de 1k-2k. En el paquete 4-bit anterior, 134,9 tok/s agregados con 4 streams.
+- Memoria estimada: el archivo Q5_K_M pesa 6,58 GB en disco; con el pool fijo (`--pool_backing=fixed`) la memoria del presupuesto se reserva por adelantado, por lo que hay que contar además con el espacio de la caché KV hasta el contexto objetivo (las mediciones llegan a 32k tokens).
+- Hardware validado: AMD Ryzen AI Max+ 395 (gfx1151, «Strix Halo») con memoria unificada. Todas las cifras publicadas provienen de ese SoC.
+- GPU discretas compatibles: no disponibles en la información proporcionada; el paquete está dirigido a `amdgpu://` y no se documentan pruebas en NVIDIA ni en consumer GPU convencionales.
+- Herramientas: `pipx install "hrx-loom[hf]==0.3.0"` para obtener `loom-fetch` y `loom-serve`; la generación del paquete se hizo con el flujo `loom-skills`.
+- Arranque recomendado: `loom-serve --model=Qwen3.5-9B '--device=amdgpu://?completion_spin_ns=4294967295' --pool_backing=fixed`. La espera activa consume CPU mientras hay trabajo de GPU en vuelo y es la configuración usada para las cifras de rendimiento.
+- Latencia y throughput: 49,88 tok/s decodificando con borrador (300 tokens), 47,26 tok/s tras un prompt de ~2k, y prefill de 1.546,6 tok/s a ~1k y 1.569,1 tok/s a ~2k; la caída de prefill a 32k solo está medida en Loom sobre el paquete Q4_K_XL anterior (1.309,5 tok/s).
+- Otros motores: el mismo GGUF funciona con llama.cpp (comparado con ROCm `b1395`); no se documentan vLLM, Ollama ni TGI en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad/rendimiento documentado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `1bit-MONSTER/qwen3.5-9b-loom` (Q5_K_M) | 9B | No disponible (medido hasta 32k) | 95,578 % top-1 vs BF16; 49,88 tok/s drafted en Strix Halo | Apache 2.0 | Hugging Face (195 descargas) |
-| `unsloth/Qwen3.5-9B-GGUF` (modelo base) | 9B | No disponible | Referencia BF16 con PPL 9,1043; incluye Q8_0, Q6_K, Q4_K_XL, Q3_K_M | Apache 2.0 | Hugging Face |
-| Paquete Loom 4-bit anterior (UD-Q4_K_XL) | 9B | No disponible | 94,90 % top-1 (por debajo del umbral del autor); 55,91 tok/s drafted | Apache 2.0 | Sustituido por este paquete |
+No se dispone de datos de benchmarks de tareas para comparar con otros modelos de 9B. La comparativa disponible es interna al propio repositorio (cuantizaciones y motores):
 
-No se dispone de datos para comparar con otras familias de modelos de 9B en la informacion proporcionada.
+| Alternativa | Tipo | Tamano | Coincidencia top-1 vs BF16 | Rendimiento decode | Licencia |
+|---|---|---|---|---|---|
+| Qwen3.5-9B-Q5_K_M (este paquete) | GGUF + Loom, con DFlash | 6,58 GB | 95,81 % (ladder) / 95,578 % (80 fragmentos) | 49,88 tok/s con borrador | Apache 2.0 |
+| Qwen3.5-9B-UD-Q4_K_XL (paquete anterior) | GGUF + Loom | 5,97 GB | 94,90 % (por debajo del umbral) | 55,91 tok/s con borrador | Apache 2.0 |
+| Qwen3.5-9B-Q6_K | GGUF | 7,46 GB | 96,52 % | no medido en Loom | Apache 2.0 |
+| Qwen3.5-9B-Q8_0 | GGUF | 9,53 GB | 98,68 % | no medido en Loom | Apache 2.0 |
+| unsloth/Qwen3.5-9B-GGUF (BF16) | GGUF de referencia | 17,92 GB | 100,00 % (auto-referencia) | no medido en Loom | Apache 2.0 |
+
+Frente a llama.cpp como motor alternativo del mismo modelo, Loom reporta entre +44 % y +61 % en decodificación y entre +46 % y +61 % en prefill, con la salvedad de que ese margen se midió sobre el paquete 4 bits anterior y no sobre el Q5_K_M actual.
 
 ## Limitaciones y advertencias
 
-- El paquete no es un modelo nuevo: es una distribucion de despliegue. Cualquier limitacion del Qwen3.5-9B original (sesgos, alucinaciones, idiomas, contexto) aplica igualmente aqui.
-- La cuantizacion Q5_K_M introduce una perdida medible frente a BF16: KLD medio de 0,0115-0,0126 y un 4,4 % de tokens con top-1 distinto. Para tareas sensibles a la precision puede ser preferible Q6_K o Q8_0.
-- El umbral de calidad del 95 % es una regla interna del autor, no un estandar aceptado; la comparacion se hizo con wikitext-2-raw en CPU, no con benchmarks de tareas.
-- El rendimiento documentado corresponde exclusivamente a un AMD Ryzen AI Max+ 395 con Loom 0.3.0; no hay datos para otras GPU ni para otros runtimes.
-- La comparativa Loom vs llama.cpp (margenes del +44 % al +61 %) se midio en el paquete 4-bit anterior y no se ha re-medido en Q5_K_M; ademas, la metodologia indica medianas de 1 sesion, lo que limita la robustez estadistica.
-- La fila de "speculative decoding, drafted tokens accepted" aparece como no disponible en la tabla comparativa.
-- El ecosistema Loom (hrx-loom, loom-skills, loom-fun) es un proyecto joven y poco extendido; la dependencia de un runtime especifico es un riesgo operativo.
-- No se documentan idiomas soportados ni restricciones adicionales de licencia; la licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3.5-9B.
-- El modelo tiene 195 descargas y 0 likes: no hay evidencia de comunidad ni de validacion independiente.
+- Sesgos conocidos del modelo base Qwen3.5-9B: no disponibles en la información proporcionada.
+- Riesgo de alucinación: no se aportan datos de evaluación en tareas abiertas; las únicas métricas publicadas son de fidelidad de cuantización y de rendimiento del motor, no de calidad generativa.
+- Seguridad del benchmarking: la comparativa Loom frente a llama.cpp se hizo con mediana de 1 sesión y con instrumentos asimétricos (cliente frente a servidor), y la tabla de márgenes corresponde al paquete UD-Q4_K_XL previo, no al Q5_K_M actual. Los porcentajes de «% de roofline» superiores al 100 % en decodificación están marcados en la fuente con el símbolo ‡ y no se explican; conviene tratarlos con cautela.
+- Plataforma: el paquete está validado exclusivamente en AMD Ryzen AI Max+ 395 (gfx1151) con `hrx-loom` 0.3.0. En otra GPU o en otro motor los rendimientos no son extrapolables.
+- Memoria: `--pool_backing=fixed` reserva la memoria por adelantado; en equipos con poca RAM unificada libre o con muchos procesos compitiendo puede provocar fallos de reserva. La espera activa (`completion_spin_ns=4294967295`) ocupa CPU durante la inferencia.
+- Idiomas soportados y cobertura multilingüe: no disponibles, lo que impide garantizar calidad fuera de los idiomas que el modelo base tenga entrenados.
+- Licencia: Apache 2.0, permisiva para uso comercial; no obstante, la licencia del modelo base Qwen3.5-9B debe verificarse por separado por si impone condiciones adicionales sobre pesos derivados.
+- Modo de razonamiento: las etiquetas think están presentes y el modo se controla por petición; si no se desactiva explícitamente (`enable_thinking: false`), la latencia y el consumo de tokens aumentan.
+- Formato propietario: los programas `.loom` y `model.json` requieren el motor Loom y una versión concreta (`hrx-loom==0.3.0`); no son cargables por herramientas que solo entiendan GGUF.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/1bit-MONSTER/qwen3.5-9b-loom
-- Modelo base (Unsloth): https://huggingface.co/unsloth/Qwen3.5-9B-GGUF
-- Repositorio Loom (ROCm): https://github.com/ROCm/hrx-system
-- Flujo loom-skills: https://github.com/loom-fun/loom-skills
-- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/qwen3.5-9b-loom
+- Modelo base GGUF: https://huggingface.co/unsloth/Qwen3.5-9B-GGUF
+- Motor Loom (ROCm): https://github.com/ROCm/hrx-system
+- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
+- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Página del pipeline Loom en Hugging Face: https://huggingface.co/pipeline/chat
+- Página del pipeline de corpus de evaluación: https://huggingface.co/pipeline/fill-mask

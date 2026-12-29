@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "sriram882004/graph-code-qwen2.5-coder-7b-qlora-s0",
+  "slug": "sriram882004-graph-code-qwen2-5-coder-7b-qlora-s0",
+  "author": "sriram882004",
+  "url": "https://huggingface.co/sriram882004/graph-code-qwen2.5-coder-7b-qlora-s0",
+  "created_at": "2026-12-29T00:54:04.000Z",
+  "updated_at": "2026-12-29T01:02:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "code",
+    "openmp",
+    "cuda",
+    "graph-algorithms",
+    "conversational",
+    "base_model:Qwen/Qwen2.5-Coder-7B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-Coder-7B-Instruct",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 15231271776,
+  "storage_human": "15.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Earn Interest on Crypto With High Yields - CoinCodex",
+      "url": "https://coincodex.com/article/33001/how-to-earn-interest-on-crypto-with-high-yields/",
+      "snippet": "Oct 6, 2023 · Discover which products are offered by Bybit to earn interest on crypto with high yields. These products are Bybit …"
+    }
+  ]
+}

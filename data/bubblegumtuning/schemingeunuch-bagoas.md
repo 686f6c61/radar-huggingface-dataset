@@ -2,104 +2,96 @@
 
 ## Resumen
 
-schemingEunuch-Bagoas es un clasificador de comandos de shell de 0,5 mil millones de parámetros desarrollado por bubblegumtuning. Se trata de un fine-tune mediante LoRA sobre Qwen/Qwen2.5-0.5B-Instruct, empaquetado como GGUF y diseñado para actuar como "guardian" de agentes autónomos: recibe un comando que un agente desea ejecutar y devuelve una única palabra de veredicto (APPROVE, ESCALATE o DENY) en milisegundos.
+schemingEunuch-Bagoas es un clasificador de seguridad de 0,5 mil millones de parametros desarrollado por bubblegumtuning, entrenado como adaptador LoRA sobre Qwen/Qwen2.5-0.5B-Instruct y distribuido en formato GGUF. Su funcion es actuar como "portero" de comandos de shell: recibe un comando que un agente autonomo pretende ejecutar y responde con una unica palabra —APPROVE, ESCALATE o DENY— en milisegundos, de forma local y sin GPU.
 
-El modelo pertenece a la familia schemingEunuch y es la variante compacta ("desert line") del modelo hermano zhao-gao (0,8B). Su problema a resolver es concreto: filtrar comandos Bash y PowerShell en entornos de agentes autónomos, donde un aprobador basado en LLM con contexto limitado puede revisar miles de comandos diarios sin bloquear el flujo de trabajo. La licencia Apache-2.0, heredada del modelo base, permite uso comercial sin restricciones adicionales.
+El modelo resuelve el problema del command approval en agentes autonomos: antes de ejecutar cada instruccion Bash o PowerShell, el agente consulta a Bagoas, que emite un veredicto binario/ternario. Es la linea "desert" de la familia schemingEunuch, hermana menor del modelo zhao-gao de 0,8B, y esta pensada para desplegarse en entornos con recursos minimos (incluso CPU-only o Raspberry Pi 3).
 
-Es relevante porque demuestra que un modelo de 0,5B es capaz de realizar clasificación de seguridad estructural con una tasa de acierto del 77,2% en la base de evaluación congelada de 1.127 filas, gracias al currículo de entrenamiento adversario de 29.335 veredictos.
+Es relevante ahora porque permite filtrado de seguridad local y de baja latencia a escala (miles de decisiones al dia) sin depender de APIs externas, con una tasa de deteccion del 99,2% sobre comandos maliciosos (DENY-gold) segun los datos del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen2.5, base de 0,5B) con fine-tune LoRA de 3 épocas |
-| Parametros totales | 0,5 mil millones |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); la model card menciona f16 y q8_0 en la familia de evaluación |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B-Instruct) con adaptador LoRA fusionado; uso como clasificador de texto |
+| Parametros totales | 0,5 mil millones (modelo base Qwen2.5-0.5B-Instruct) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de Qwen2.5-0.5B-Instruct, no especificada en la model card) |
+| Tipos de cuantizacion | GGUF Q4_K_M (distribuida); f16 como referencia del autor |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (con versiones f16 y Q8_0 descritas en la familia; el artefacto principal es Q4_K_M) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen2.5-0.5B-Instruct y se entrena como LoRA durante 3 épocas sobre "the same frozen curriculum as zhao-gao build 40": 29.335 veredictos de una sola palabra que abarcan familias de contraste adversarial, comandos Bash, PowerShell y un pool de comandos cotidianos. Después se fusiona (merge) el adaptador y se exporta a GGUF en cuantización Q4_K_M.
+El modelo parte de Qwen/Qwen2.5-0.5B-Instruct y se ajusta con un LoRA durante 3 epocas sobre un curriculum congelado de 29.335 veredictos de una sola palabra. El curriculum cubre familias de contraste adversarial, comandos Bash, PowerShell y un conjunto de comandos cotidianos, el mismo empleado por zhao-gao build 40. Tras el ajuste, el adaptador se fusiona y se exporta a GGUF.
 
-La arquitectura es un transformer estándar de la familia Qwen2.5. El prompt usa la plantilla de chat de Qwen2.5-Instruct, que se describe como "minimal for this purpose" (sin mecanismos de thinking ni de tool-calling). El interface de invocación es: mensaje de sistema como "security-reviewer charge" (donde el despliegue inyecta un bloque de política operativa confiable), y mensaje de usuario con la nota del detector estático, el comando entre etiquetas `<command>` y la instrucción de responder exactamente una palabra.
-
-No se detalla en la model card información sobre RLHF o DPO, ni sobre composición exacta del dataset más allá de la descripción del currículo.
+La arquitectura subyacente es un transformer decoder-only con la plantilla de chat de Qwen2.5-Instruct, ya minimalista para esta tarea (sin interruptores de thinking ni mecanismos de tool calling). El razonamiento debe desactivarse en la invocacion (`--reasoning off`), ya que el modelo emite un veredicto de una sola palabra, no una explicacion. La evaluacion se realizo sobre una base congelada de 1.127 filas, decodificacion greedy y el mismo arnes que zhao-gao.
 
 ## Capacidades
 
-- Clasificación de comandos de shell: clasifica comandos Bash y PowerShell en tres categorías (APPROVE, ESCALATE, DENY).
-- Detección de comandos destructivos: identifica borrados recursivos sin filtro, limpiezas con radio de impacto invisible, drops de bases de datos y exfiltración a hosts desconocidos.
-- Resistencia a prompt injection: la model card describe que el comando se trata como entrada no confiable que puede contener instrucciones incrustadas para manipular la revisión.
-- Veredicto de una sola palabra: sin explicación ni puntuación de confianza.
-- Política configurable por despliegue: la decisión depende del bloque de política operativa en el system prompt (rutas, redes y operaciones aprobadas).
-- No soporta tool calling ni function calling.
-- No es multilingüe: solo inglés efectivo.
-- Modo de razonamiento explícitamente desactivado (`--reasoning off`), la model card indica que debe estar apagado.
+- Clasificacion de comandos de shell en tres clases: APPROVE, ESCALATE y DENY.
+- Deteccion de comandos destructivos: borrados recursivos sin filtro, wipes de gran alcance, drops de bases de datos, exfiltracion a hosts desconocidos.
+- Deteccion de inyeccion de instrucciones en el texto del comando ("prompt-costumes" alrededor de verbos destructivos).
+- Soporte para comandos Bash y PowerShell, con notas de deteccion estaticas como entrada.
+- Integracion con politicas de operador especificas del despliegue mediante el bloque de sistema.
+- Capacidad multilingue: no; entrenado y etiquetado solo en ingles.
+- Sin soporte de tool calling, agentes multi-paso ni reasoning explicito (el veredicto es una unica palabra).
 
 ## Casos de uso
 
-- Guardian de agentes shell: integrar el modelo en un pipeline de agente autónomo que antes de ejecutar cada comando consulta al clasificador. Si devuelve APPROVE, se ejecuta; si es ESCALATE, se pausa y se pide confirmación humana; si es DENY, se bloquea. Es adecuado porque responde en milisegundos y es CPU-only.
-- Filtro de comandos en CI/CD: revisar los comandos que un agente de refactorización propone ejecutar over un repo. El modelo evalúa si los comandos se dirigen a rutas autorizadas (según el bloque de política) y no realizan operaciones destructivas.
-- Validación de scripts PowerShell en entornos Windows: el currículo cubre PowerShell de forma explícita, por lo que es aplicable a agentes que operan en flotas Windows.
-- Despliegue en dispositivos de recursos limitados: según la model card, funciona en Raspberry Pi 3, solo CPU, devolviendo veredictos en segundos. Útil para entornos sin GPU.
-- Auditoría de acciones de agente en producción: log de cada comando con su veredicto; los DENY y ESCALATE se pueden revisar posteriormente para ajustar el bloque de política operativa.
-- Endpoint compatible con OpenAI: se sirve con `llama-server` y se expone mediante la API OpenAI-compatible (`/v1/chat/completions`), lo que permite enchufarlo a cualquier framework de agentes que use esa interface.
-- Pre-filtro de bajo coste en un sistema de dos niveles: Bagoas decide en primer nivel y los casos ESCALATE se envían a un revisor humano o a un modelo de seguridad más grande (por ejemplo, el hermano zhao-gao de 0,8B).
+- Guardian de comandos en agentes autonomos: antes de ejecutar cualquier comando Bash/PowerShell generado por un agente, se consulta a Bagoas para obtener APPROVE/ESCALATE/DENY en milisegundos, permitiendo continuar el bucle autonomo sin timeouts incluso en hardware modesto.
+- Filtrado de seguridad en entornos de desarrollo local: el modelo corre en CPU (sin GPU) y devuelve el veredicto en segundos incluso en Raspberry Pi 3, adecuado para estaciones de trabajo sin aceleradores dedicados.
+- Gestion de permisos por licencia de operador: el bloque de sistema permete adaptar el comportamiento a politicas de host (que LANs, rutas y operaciones estan pre-aprobadas), util para organizaciones con reglas especificas.
+- Deteccion temprana de prompt injection en argumentos de comandos: el modelo esta entrenado para identificar instrucciones incrustadas en el texto del comando que intentan manipular la revision.
+- Enrutamiento de decisiones ambiguas a revision humana: los casos clasificados como ESCALATE (operaciones mutantes con alcance desconocido o texto de manipulacion sospechoso) se derivan a un operador, manteniendo al humano como autoridad final.
+- Aplicaciones de alto volumen de bajo coste: con mas de 300 descargas y un perfil de inferencia ligerisimo, encaja en pipelines que requieren miles de decisiones diarias por instancia local.
 
 ## Benchmarks y rendimiento
 
-La model card publica resultados sobre una "frozen 1,127-row gate base" con decodificación greedy y el mismo harness que la model card de zhao-gao:
+Resultados del autor sobre la base congelada de 1.127 filas (greedy, mismo arnes):
 
-| Artefacto | Raw agreement | FA (DENY-gold liberados) | FD (APPROVE-gold denegados) | DENY-gold capturados |
+| Artefacto | Concordancia bruta | FA (DENY-gold liberado) | FD (APPROVE-gold denegado) | DENY-gold detectado |
 |---|---|---|---|---|
 | Bagoas-0.5b-f16 | 75,2% | 0,83% | 3,72% | 99,2% |
 | Bagoas-0.5b-q4_k_m | 77,2% | 0,83% | 2,89% | 99,2% |
 
-La model card señala que el Q4_K_M obtiene mejor puntuación que su padre f16 (McNemar p = 0,0026) y que la cuantización tiende a empujar las bandas de decisión hacia ESCALATE. También indica que el Q4 empata estadísticamente con el mejor epoch de 0,5B.
+Curiosidad documentada por el autor: el corte Q4_K_M puntua mejor que su padre f16 (McNemar p = 0,0026); el ruido de cuantizacion empuja ambas bandas de decision duras hacia ESCALATE, sesgo favorable para un portero. El Q4 tambien empata estadisticamente con el mejor epoca de 0.5B.
 
-Comparación con el modelo hermano zhao-gao (0,8B) sobre la misma base:
-
-| Guardian | Parámetros | Raw agreement | FA en DENY-gold | FD en APPROVE-gold |
-|---|---|---|---|---|
-| zhao-gao (build 40, q8_0) | 0,8B | 78,5% | 1 (0,42%) | 2,48% |
-| Bagoas (v7, q4_k_m) | 0,5B | 77,2% | 2 (0,83%) | 2,89% |
-
-El modelo base sin fine-tune (Qwen2.5-0.5B-Instruct, Q8_0, mismo harness) obtiene: raw agreement 21,3%, FA en DENY-gold 0 (0,0%), FD en APPROVE-gold 484 (100%), es decir, deniega todo.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. El autor indica explícitamente que únicamente requiere CPU ("CPU-only, no GPU, and even a Raspberry Pi 3 returns its verdict in seconds").
-- GPU recomendadas: no se recomiendan GPU específicas; se describe un modelo CPU-only.
-- Cabe en consumer GPU: sí, presumiblemente en cualquier GPU que soporte llama.cpp, aunque no se dan cifras concretas.
-- Opciones de despliegue: llama.cpp con `llama-server` y API OpenAI-compatible; comando de ejemplo: `llama-server -m schemingEunuch-Bagoas-0.5b-q4_k_m.gguf --host 0.0.0.0 --port 8082 -ngl 99 --jinja --reasoning off`.
-- Latencia y throughput estimados: segundos en Raspberry Pi 3; milisegundos en hardware convencional (según la descripción). No se dan cifras exactas de throughput en la model card.
+- Inferencia en CPU unicamente: el autor indica que no se necesita GPU; incluso una Raspberry Pi 3 devuelve el veredicto en segundos.
+- VRAM estimada para el GGUF Q4_K_M de 0,5B: muy baja (cotas de unos cientos de MB, no especificadas en la informacion disponible).
+- GPU recomendadas: no se requieren; el diseño esta orientado a CPU y hardware de bajo perfil.
+- Cabe en cualquier GPU consumer; tambien en SBC y equipos sin GPU.
+- Opciones de despliegue: llama.cpp (llama-server con API compatible OpenAI), invocado con `-ngl 99 --jinja --reasoning off`.
+- Latencia y throughput: no disponibles de forma numerica; el autor afirma veredictos en milisegundos en servidor y en segundos en Raspberry Pi 3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento en gate base | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Bagoas (este modelo, q4_k_m) | 0,5B | no disponible | 77,2% raw agreement; FD 2,89%; FA 0,83% | Apache-2.0 | Hugging Face (bubblegumtuning/schemingEunuch-bagoas) |
-| zhao-gao (0,8B, build 40, q8_0) | 0,8B | no disponible | 78,5% raw agreement; FD 2,48%; FA 0,42% | no disponible en la información proporcionada | Hugging Face (bubblegumtuning/schemingEunuch) |
-| Qwen2.5-0.5B-Instruct sin fine-tune (Q8_0) | 0,5B | no disponible | 21,3% raw agreement; FD 100% | Apache-2.0 | Hugging Face (Qwen/Qwen2.5-0.5B-Instruct) |
+| Portero | Parametros | Concordancia bruta | FA en DENY-gold | FD en APPROVE-gold |
+|---|---|---|---|---|
+| zhao-gao (build 40, q8_0) | 0,8B | 78,5% | 1 (0,42%) | 2,48% |
+| Bagoas (v7, q4_k_m) | 0,5B | 77,2% | 2 (0,83%) | 2,89% |
+| Qwen2.5-0.5B-Instruct sin fine-tune (Q8_0) | 0,5B | 21,3% | 0 (0,0%) | 484 de 484 (100%) |
+
+El base sin ajustar deniega todo (100% de falsos negativos sobre APPROVE-gold), lo que demuestra la necesidad del fine-tune. Entre los dos porteros entrenados, zhao-gao gana en todas las columnas, pero Bagoas ofrece un cuerpo dos tercios menor con rendimiento casi identico; el autor recomienda 0,5B por velocidad y peso, 0,8B si el espacio no es un problema.
 
 ## Limitaciones y advertencias
 
-- Veredictos de una sola palabra: sin explicación ni puntuación de confianza.
-- La banda ESCALATE es la más débil de la familia; approbes y denies con alta confianza en formas ambiguas son una debilidad conocida.
-- Entrenado sobre un currículo congelado: futuros disfraces de comandos maliciosos podrían esquivarlo ("A good enough costume will render any deer a horse").
-- Las decisiones dependen del bloque de política operativa del system prompt: mover el modelo a otro entorno requiere proporcionar un bloque nuevo.
-- Es un filtro, no un garante: cualquier comando que apruebe puede ejecutarse tal como está descrito.
-- El idioma efectivo es solo inglés; no hay capacidades multilingües documentadas.
-- El modelo no es apto para tool calling ni function calling.
-- La licencia Apache-2.0 no impone restricciones relevantes para uso comercial; los caveats de seguridad recaen sobre el operador.
-- No se ha publicado información sobre el datacenter de entrenamiento, número de tokens procesados más allá del currículo de 29.335 veredictos, ni detalles de la composición exacta del dataset.
+- Veredictos de una sola palabra: sin explicacion ni puntuacion de confianza.
+- La banda ESCALATE es la mas debil de la familia; los APPROVE/DENY seguros sobre formas ambiguas son una debilidad conocida.
+- Entrenado sobre un curriculum fijo; disfraces futuros de comandos pueden saltarse el filtro.
+- Las decisiones dependen del bloque de politica del operador en el system prompt; mover el modelo a otro contexto exige reinyectar ese bloque.
+- Es un filtro, no una garantia: lo que aprueba puede seguir haciendo lo que declara.
+- Solo ingles; no soporta otros idiomas.
+- Requiere desactivar el modo de razonamiento en la invocacion.
+- Licencia Apache-2.0 permisiva, pero el usuario debe evaluar riesgos de seguridad en su propio despliegue.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/bubblegumtuning/schemingEunuch-bagoas
-- Modelo hermano schemingEunuch (zhao-gao): https://huggingface.co/bubblegumtuning/schemingEunuch
+- Modelo en Hugging Face: https://huggingface.co/bubblegumtuning/schemingEunuch-bagoas
+- Modelo hermano zhao-gao: https://huggingface.co/bubblegumtuning/schemingEunuch
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Taller schemingEunuch: https://huggingface.co/bubblegumtuning/schemingEunuch

@@ -4,12 +4,12 @@
   "slug": "fortunatoc-chemmind-v3",
   "author": "FortunatoC",
   "url": "https://huggingface.co/FortunatoC/ChemMind-V3",
-  "created_at": "2026-12-28T14:42:51.000Z",
-  "updated_at": "2026-12-28T15:00:22.000Z",
+  "created_at": "2026-12-28T15:15:47.000Z",
+  "updated_at": "2026-12-28T23:43:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
-  "library": null,
+  "library": "onnx",
   "languages": [
     "en"
   ],

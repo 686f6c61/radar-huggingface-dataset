@@ -1,92 +1,76 @@
 # HorizonRobotics/HWM-0
 
 ## Resumen
+HWM-0 es un modelo de mundo (world model) con salida de accion vision-lenguaje-accion (VLA) desarrollado por el Horizon Robotics World Model Team, de Beijing Horizon Information Technology Co., Ltd. (HorizonRobotics). Su proposito es servir de base para el aprendizaje robótico: genera predicciones sobre el entorno y traduce instrucciones en lenguaje natural en acciones de control para manipuladores robóticos.
 
-HWM-0 es un modelo del mundo (*world model*) con capacidades de vision-language-action (VLA) desarrollado por Horizon Robotics, orientado a robótica y aprendizaje de políticas de control. El modelo combina percepción visual, comprensión del lenguaje y generación de acciones sobre un espacio de observación y control continuo, lo que le permite actuar como simulador aprendido del entorno robótico y como política de actuación directa.
+Este checkpoint corresponde al modelo de mid-training que inicializa el post-training de HWM-0 y se evalua directamente en los benchmarks de manipulacion LIBERO, LIBERO-Plus y LIBERO-Pro. Se distribuye en la libreria `hwm` con pesos en formato safetensors a traves de la libreria diffusers, con un tamano de repositorio de 17,3 GB.
 
-La versión publicada en Hugging Face es un checkpoint de *mid-training* que inicializa el post-entrenamiento posterior y que, según la model card, puede ejecutarse directamente sobre los benchmarks LIBERO, LIBERO-Plus y LIBERO-Pro. El repositorio ocupa 17,3 GB en formato safetensors, con licencia Apache 2.0 y librería propia (`hwm`) basada en diffusers.
-
-Su relevancia radica en tres factores: es un checkpoint liberado con pesos abiertos y licencia permisiva, se acompaña de scripts de evaluación reproducibles, y se enmarca en un informe técnico completo (arXiv:2612.24933) que documenta el escalado del aprendizaje robótico mediante modelado unificado del mundo. La fecha de creación del repositorio es el 25 de diciembre de 2026.
+Es relevante ahora por su enfoque de modelado del mundo unificado aplicado a robotica: en lugar de entrenar politicas independientes por tarea, HWM-0 combina un backbone VLA con predicciones de mundo para generalizar en entornos simulados. La licencia Apache 2.0 permite uso comercial y derivados con atribucion.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (world model con capacidades vision-language-action; libreria `hwm` basada en diffusers) |
+| Arquitectura | world model vision-language-action (VLA); detalles internos no disponibles en la model card |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | no disponibles (pesos safetensors; el repo mide 17,3 GB) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (via diffusers, libreria `hwm`) |
 
 ## Arquitectura y entrenamiento
+HWM-0 se presenta como un world model unificado orientado a robotica que combina capacidades vision-language action con modelado del mundo. La model card no detalla la arquitectura interna (tipo de backbone, atencion, numero de capas), si bien los tags etiquetan el modelo como `world-model`, `vision-language-action` y `robotics`, con pipeline `diffusers`.
 
-La model card no detalla la arquitectura interna ni el procedimiento de entrenamiento: no se especifican número de parámetros, capas, tipo de backbone ni número de tokens de entrenamiento. Lo que sí se declara es que se trata de un *world model* con capacidades de vision-language-action, empaquetado como un directorio `HWM0Pipeline` que se ejecuta mediante scripts de evaluación dedicados.
-
-El checkpoint publicado corresponde a una fase de *mid-training* que inicializa el post-entrenamiento. Según la documentación, ese checkpoint es capaz de ejecutar directamente los benchmarks LIBERO, LIBERO-Plus y LIBERO-Pro, lo que indica que el entrenamiento intermedio ya produce una política instruccional utilizable sin necesidad de completar la fase de post-entrenamiento. El informe técnico asociado se titula "HWM-0 Technical Report: Scaling Robot Learning through Unified World Modeling" y pertenece a la categoría `cs.RO`.
-
-No hay información disponible en el material proporcionado sobre composición del dataset, volumen de tokens, uso de RLHF/DPO ni innovaciones técnicas concretas más allá de la propia noción de modelado unificado del mundo.
+El checkpoint distribuido corresponde al mid-training; el documento tecnico en arXiv (2612.24933), titulado "Scaling Robot Learning through Unified World Modeling", describe el entrenamiento completo. Los detalles sobre tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF/DPO) y metodos de decodificacion no estan disponibles en la informacion proporcionada. El proceso de evaluacion se realiza a traves de scripts oficiales de HWM (`examples/benchmarks`) sobre LIBERO, LIBERO-Plus y LIBERO-Pro.
 
 ## Capacidades
-
-- **Generación de acciones robóticas**: el modelo produce acciones a partir de observaciones visuales e instrucciones, según se desprende de su etiqueta `vision-language-action`.
-- **Modelado del mundo**: simulación aprendida de la dinámica del entorno robótico, útil para planificación y evaluación contrafactual.
-- **Control instruccional en benchmarks LIBERO**: ejecución directa sobre LIBERO, LIBERO-Plus y LIBERO-Pro desde el checkpoint de mid-training.
-- **Comprensión visual**: componentes de percepción visual implícitos en la tarea VLA; el detalle concreto no está disponible.
-- **Soporte de tool calling / function calling**: no disponible.
-- **Soporte de agentes y razonamiento multi-paso**: no disponible.
-- **Capacidades multilingües**: no disponibles (los idiomas no están declarados en la model card).
-- **Capacidades especiales** (modo *thinking*, visión, audio, decodificación especulativa): no disponible en la información proporcionada.
+- Generacion de predicciones de mundo y acciones motoras para robots manipuladores (VLA).
+- Interpretacion de instrucciones en lenguaje natural para ejecutar tareas de manipulacion.
+- Evaluacion directa en suites de benchmark robotico: LIBERO, LIBERO-Plus y LIBERO-Pro.
+- Integracion con la pipeline `HWM0Pipeline` de la libreria `hwm`.
+- Capacidad multilingue y soporte de tool calling: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-
-- **Evaluación de políticas robóticas en LIBERO, LIBERO-Plus y LIBERO-Pro**: descargando el directorio `HWM0Pipeline` completo y ejecutando los scripts de evaluación del repositorio con el flag `--model`, se obtienen métricas de éxito en tareas manipulativas de esos benchmarks. Es el uso principal documentado por el autor.
-- **Inicialización de experimentos propios de post-entrenamiento**: el checkpoint está explícitamente pensado para inicializar la fase de post-entrenamiento, por lo que equipos investigadores interesados en ajuste de políticas robóticas pueden partir de él sin entrenar desde cero.
-- **Simulación aprendida para planificación de manipulación**: dado su papel de *world model*, puede emplearse para generar predicciones del resultado de acciones candidatas y evaluarlas antes de ejecutar en el robot real.
-- **Investigación en aprendizaje robótico a gran escala**: el informe técnico asocia el modelo al escalado mediante modelado unificado del mundo, así que sirve como referencia reproducible para estudios de escalabilidad en robótica.
-- **Generación de datos sintéticos de demostración**: un world model como este puede producir trayectorias plausibles condicionadas a instrucciones, útiles para aumentar datasets de entrenamiento; el detalle de calidad no está documentado en la información disponible.
-- **Integración en pipelines de investigación VLA**: el formato safetensors y la licencia Apache 2.0 permiten empaquetar el modelo en pipelines propios de evaluación o despliegue en entornos de laboratorio.
+- **Manipulacion robotica en simulacion de benchmark:** ejecutar tareas de LIBERO, LIBERO-Plus y LIBERO-Pro con los scripts oficiales para comparar resultados con otros VLA, usando el checkpoint de mid-training como punto de partida.
+- **Inicializacion de post-training propio (fine-tuning):** el checkpoint sirve explicitamente como inicializador de post-training; equipos con robots propios pueden adaptar las cabezas VLA a sus sensores y acciones.
+- **Investigacion en world models para robotica:** analizar la prediccion de mundo como senal auxiliar de entrenamiento y comparar con politicas VLA clasicas.
+- **Desarrollo de pipelines de evaluacion automatizada:** integrar HWM-0 en arneses de CI que despachan tareas LIBERO y registran tasas de exito de forma reproducible.
+- **Estudios de generalizacion de tareas:** usar LIBERO-Plus y LIBERO-Pro para medir robustez ante variaciones de ligar y objetos (entorno simulado).
+- **Generacion de componentes en diffusers:** aprovechar el formato safetensors y la libreria diffusers para cargar el pipeline dentro de un stack de inferencia de difusion.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible. La model card indica únicamente que el checkpoint permite ejecutar LIBERO, LIBERO-Plus y LIBERO-Pro directamente, sin proporcionar cifras de éxito.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que el checkpoint ejecuta LIBERO, LIBERO-Plus y LIBERO-Pro, pero no incluye cifras de rendimiento. El repositorio indica un recuento de 44 descargas y 0 likes en Hugging Face.
 
 ## Requisitos de hardware
-
-- **VRAM estimada para inferencia**: no disponible de forma explícita; el repositorio pesa 17,3 GB en safetensors, lo que sugiere un modelo de aproximadamente 8-9 mil millones de parámetros en precisión de 16 bits como orden de magnitud orientativo, pero este cálculo no está confirmado por la documentación.
-- **GPU recomendadas**: no disponible; no se especifican modelos concretos como A100, H100 o RTX 4090.
-- **Compatibilidad con GPU de consumo**: no disponible.
-- **Opciones de despliegue**: la vía documentada es la librería `hwm` con los scripts de evaluación del repositorio GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput estimados**: no disponibles.
+- VRAM estimada: no disponible; el repositorio ocupa 17,3 GB en pesos safetensors, por lo que la inferencia en precision completa previsiblemente superaria los 17 GB de VRAM (estimacion no confirmada por la fuente).
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Cabe en consumer GPU: no disponible. Con 17,3 GB de pesos no parece viable en GPU consumer sin cuantizacion, pero no se publican versiones cuantizadas.
+- Opciones de despliegue: libreria `hwm` con `HWM0Pipeline` y scripts de evaluacion oficiales; soporte de vLLM, llama.cpp, Ollama o TGI no disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No se dispone de informacion sobre modelos comparables en la fuente proporcionada; no hay datos de rendimiento ni de parametros de alternativas VLA o world models para establecer una comparativa realista.
 
-No se dispone de datos suficientes en la información proporcionada para comparar HWM-0 con alternativas concretas. La categoría (world model con visión-lenguaje-acción para robótica) incluye trabajos publicados en el dominio, pero no hay cifras de parámetros, contexto ni rendimiento de HWM-0 que permitan construir una comparativa rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| HWM-0 (HorizonRobotics) | no disponible | no disponible | Apache 2.0 | Pesos en Hugging Face, safetensors |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| HWM-0 (mid-training) | no disponible | no disponible | no publicado | Apache 2.0 | Hugging Face `HorizonRobotics/HWM-0`, revision `v1.0` |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- **Documentación técnica incompleta en la model card**: no se publican arquitectura, número de parámetros, contexto, idiomas ni datos de entrenamiento en la información disponible.
-- **Ausencia de benchmarks cuantitativos**: no hay cifras de rendimiento verificables; cualquier comparación con otros modelos queda sin sustento numérico.
-- **Checkpoint de mid-training**: no es la versión final de post-entrenamiento, por lo que su comportamiento puede diferir respecto a la versión completa del modelo.
-- **Dependencia de código propio**: la ejecución requiere la librería `hwm` y los scripts del repositorio, lo que añade un paso de integración específico.
-- **Condiciones de los assets de benchmark**: la model card advierte de que el código y los assets de los benchmarks tienen términos separados de la licencia del modelo.
-- **Riesgo de alucinación y sesgos**: no hay evaluación publicada en la información disponible.
-- **Uso comercial**: la licencia Apache 2.0 permite uso comercial, pero exige conservar el archivo `LICENSE`, marcar los archivos modificados y mantener los avisos de copyright y atribución de `NOTICE.md`.
-- **Integridad de los pesos**: la model card recomienda verificar `SHA256SUMS` tras la descarga; conviene hacerlo antes de cualquier despliegue.
+- La model card no publica composicion del dataset ni sesgos conocidos; se debe evaluar el sesgo por cuenta propia en cada entorno robotico.
+- Es un checkpoint de mid-training, no de post-training: los resultados en tareas reales pueden ser inferiores al modelo final.
+- La evaluacion reportada se centra en suites simuladas (LIBERO, LIBERO-Plus, LIBERO-Pro); la transferencia a un robot fisico no esta acreditada en la informacion disponible.
+- Idiomas soportados y comportamiento multilingue no especificados; las instrucciones en idiomas distintos del ingles no estan garantizadas.
+- Licencia Apache 2.0: permite uso comercial, pero la redistribucion exige incluir la licencia, marcar ficheros modificados y conservar avisos de copyright y atribucion, incluido `NOTICE.md`. El codigo y los activos de benchmark tienen terminos separados.
+- No se publican versiones cuantizadas ni requisitos de hardware oficiales; hay que validar la VRAM en el propio entorno.
+- La version y el checksum (`SHA256SUMS`) deben verificarse al descargar la revision `v1.0`, dado el tamano del repositorio.
 
 ## Enlaces
-
-- [Hugging Face: HorizonRobotics/HWM-0](https://huggingface.co/HorizonRobotics/HWM-0)
-- [Repositorio en GitHub](https://github.com/HorizonRobotics/HWM)
-- [Scripts de evaluación LIBERO](https://github.com/HorizonRobotics/HWM/tree/main/examples/benchmarks)
-- [Informe técnico (arXiv:2612.24933)](https://arxiv.org/abs/2612.24933)
-- [Licencia Apache 2.0](https://huggingface.co/HorizonRobotics/HWM-0/blob/main/LICENSE)
-- [Avisos legales NOTICE.md](https://huggingface.co/HorizonRobotics/HWM-0/blob/main/NOTICE.md)
-- [Citation file CITATION.cff](https://huggingface.co/HorizonRobotics/HWM-0/blob/main/CITATION.cff)
+- Modelo en Hugging Face: https://huggingface.co/HorizonRobotics/HWM-0
+- Repositorio de codigo: https://github.com/HorizonRobotics/HWM
+- Scripts de evaluacion de benchmarks: https://github.com/HorizonRobotics/HWM/tree/main/examples/benchmarks
+- Informe tecnico (arXiv): https://arxiv.org/abs/2612.24933
+- Licencia Apache 2.0: https://huggingface.co/HorizonRobotics/HWM-0/blob/main/LICENSE
+- Aviso de atribucion: https://huggingface.co/HorizonRobotics/HWM-0/blob/main/NOTICE.md
+- Fichero de cita: https://huggingface.co/HorizonRobotics/HWM-0/blob/main/CITATION.cff

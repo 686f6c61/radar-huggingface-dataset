@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Monolith-30B-v2-GGUF es la recopilación de cuantizaciones estáticas en formato GGUF del modelo Monolith-30B-v2, publicada por el usuario mradermacher a partir de los pesos originales de albertogp/Monolith-30B-v2. Se trata, por tanto, de una conversión de pesos orientada a inferencia local con llama.cpp y derivados, no de un modelo entrenado por el autor del repositorio.
+Monolith-30B-v2-GGUF es la version cuantizada en formato GGUF del modelo base albertogp/Monolith-30B-v2, realizada por mradermacher. El modelo original se presenta como un modelo orientado a codigo, ingenieria de software, uso agentico y tool calling, segun las etiquetas de su model card. La cuantizacion permite ejecutar un modelo de aproximadamente 30.000 millones de parametros en hardware mas modesto que el requerido por los pesos originales en precision completa.
 
-El nombre del modelo indica un tamaño nominal de 30B parámetros y la versión v2, pero la model card disponible no incluye información sobre arquitectura, datos de entrenamiento, licencia, idiomas ni parámetros reales; el propio repositorio advierte que el recuento de parámetros no está verificado y que no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+El repositorio ofrece 12 cuantizaciones estaticas GGUF (desde Q2_K hasta Q8_0) mas dos suplementos multimodales mmproj (Q8_0 y f16), con un tamano total de repositorio de 197,5 GB. La licencia es Apache 2.0, lo que facilita tanto uso personal como comercial. La model card indica que fue entrenado mediante QLoRA y DPO, y que el idioma declarado es unicamente ingles.
 
-Su relevancia es práctica: ofrece variantes de cuantización desde Q2_K hasta Q8_0 e IQ4_XS, además de un x-f16, lo que permite desplegar el modelo en GPUs de consumo con distintos compromisos de memoria y calidad. El repositorio ocupa 5,9 GB y no registra descargas ni likes en el momento de la consulta.
+Su relevancia actual radica en que permite desplegar inferencia local de un modelo de ~30B con soporte de tool calling y capacidades multimodales (a traves de los ficheros mmproj), algo util para desarrolladores que quieren integrar agentes de codigo en entornos sin acceso a APIs en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere 30B; recuento sin verificar) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (transformer segun la libreria transformers; no se detalla variante) |
+| Parametros totales | no disponible (el nombre indica 30B; recuento sin verificar, no inferir tamano de pesos) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (quantize_version 2, output_tensor_quantised 1, convert_type hf) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; suplementos multimodales mmproj Q8_0 y f16 (existen tambien cuantizaciones ponderadas/imatrix en el repo i1-GGUF) |
+| Idiomas soportados | ingles (segun la model card; la ficha de Hugging Face no declara idiomas) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF; el modelo base esta en formato Hugging Face (convert_type: hf) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo original: la model card de este repositorio únicamente documenta los metadatos de la conversión a GGUF (versión de cuantización 2, cuantización por tensor de salida activada y tipo de conversión desde un checkpoint en formato Hugging Face). No consta si emplea transformer denso, mezcla de expertos u otra variante, ni el número de capas, dimensión de atención o vocabulario.
+La model card no detalla la arquitectura mas alla de la libreria declarada (transformers) y la etiqueta de almacenamiento GGUF. Tampoco especifica longitud de contexto ni si se trata de un transformer denso o de una arquitectura hibrida o MoE. El recuento de parametros de 30B proviene del nombre del modelo y de la ficha, con la advertencia de que el recuento no esta verificado.
 
-Tampoco se describe el entrenamiento: se desconoce el volumen de tokens, la composición del dataset, si hubo ajuste por instrucciones (RLHF/DPO/SFT) o técnicas de razonamiento extendido. La única vía para obtener estos datos sería consultar el repositorio original (albertogp/Monolith-30B-v2), cuyo contenido no está disponible en esta información.
+Segun las etiquetas de la model card, el entrenamiento del modelo base incluyo QLoRA y DPO (Direct Preference Optimization), ademas de referencias a "unsloth", "muse-glimmer" y "frontiercode". No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni la existencia de otras fases de ajuste. Los ficheros mmproj presentes indican que el modelo incorpora componentes multimodales (vision) cuyo detalle arquitectonico no se especifica.
 
 ## Capacidades
 
-- Generación de texto: asumible por el formato, pero no verificada en la documentación disponible.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Visión, audio u otras modalidades: no disponible (la model card menciona `skip_mmproj`, lo que sugiere que no se ha procesado un proyector multimodal, pero no confirma la naturaleza del modelo).
-- Tool calling / function calling: no disponible.
-- Uso en agentes y razonamiento multi-paso: no disponible.
-- Capacidad multilingüe: no disponible.
-- Modo de pensamiento (etiquetas think): no disponible.
+- Generacion de texto conversacional, con probabilidad de soporte para razonamiento y programacion.
+- Generacion y analisis de codigo, orientado a ingenieria de software.
+- Tool calling y function calling, segun las etiquetas "agentic" y "tool-calling".
+- Uso en entornos agenticos y razonamiento multi-paso (etiqueta "agentic").
+- Capacidades multimodales a traves de los suplementos mmproj (Q8_0 y f16).
+- Idiomas: unicamente ingles declarado; no se garantiza soporte de castellano u otros idiomas.
+- Capacidades especiales adicionales (modo thinking, audio, etc.): no disponible.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: desplegar el modelo con llama.cpp eligiendo Q4_K_M para equilibrar tamaño en disco y calidad en GPUs de 16-24 GB, o Q2_K/Q3_K en equipos muy limitados. Es el uso más directo y realista dado el formato entregado.
-- Experimentación e investigación reproductible: emplear las distintas cuantizaciones para medir el impacto de la precisión en las respuestas del modelo, comparando x-f16 como referencia con Q8_0, Q5_K_M y Q4_K_S.
-- Integración en aplicaciones de escritorio o herramientas locales: usar el GGUF con bindings de llama.cpp (llama-cpp-python, Ollama o LM Studio si aceptan GGUF genéricos) para añadir generación de texto a un asistente offline sin depender de la nube.
-- Evaluación de calidad antes de adoptar el modelo: ejecutar pruebas propias de razonamiento, código o generación long-form sobre la cuantización Q4_K_M antes de invertir en infraestructura, dado que el autor no publica benchmarks.
-- Prototipado en CPU con cuantizaciones agresivas (Q2_K, Q3_K_S): útil para validar flujos de prompting, plantillas o pipelines RAG con presupuesto de memoria reducido.
-- Base para ajuste ligero o destilación posterior: partir del fichero x-f16 para convertir a otros formatos o cuantizar de nuevo según el entorno de producción, evitando recuantizaciones acumulativas desde pesos ya cuantizados.
+- Asistente de programacion local para entornos sin acceso a API: el modelo puede desplegarse via llama.cpp con cuantizaciones Q4_K_M (~17 GB) o Q5_K_M (~19,9 GB) para generar y revisar codigo con inferencia local.
+- Automatizacion de pull requests y revision de codigo en CI/CD: el soporte de tool calling y la orientacion a ingenieria de software permiten integrarlo en agentes que ejecutan acciones sobre repositorios.
+- Agentes de software multi-paso: las etiquetas "agentic" indican aptitud para flujos que requieren descomponer tareas en pasos y llamar a herramientas.
+- Analisis de capturas de pantalla o diagramas tecnicos: los ficheros mmproj habilitan entrada multimodal, util para extraer informacion de imagenes en tareas de desarrollo.
+- Generacion de documentacion tecnica: redaccion de READMEs, comentarios y guias en ingles para proyectos de software.
+- Prototipado de pipelines de tool calling en entornos de desarrollo: el modelo puede usarse como base para validar integraciones con APIs y funciones antes de pasar a modelos mayores.
+- Inferencia en equipos con GPU de consumo: las cuantizaciones Q2_K (~10,8 GB) y Q3_K_S (~12,6 GB) permiten experimentar con el modelo en hardware de gama alta de consumo.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +53,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El repositorio ocupa 5,9 GB en total, pero corresponde al conjunto de ficheros, no al tamaño de una cuantización individual; no debe derivarse de ello el tamaño de los pesos.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no disponible; dependería del tamaño real de los pesos y de la cuantización elegida, datos que no constan.
-- Opciones de despliegue soportadas por el formato: llama.cpp, llama-cpp-python, Ollama (si acepta GGUF sin plantilla propia), LM Studio y servidores compatibles con GGUF. vLLM y TGI no consumen GGUF directamente sin conversión previa.
-- Latencia y throughput: no disponibles.
+- Los tamanos de los ficheros GGUF, segun la tabla de cuantizaciones de la model card, son: Q2_K 10,8 GB; Q3_K_S 12,6 GB; Q3_K_M 13,8 GB; Q3_K_L 14,8 GB; IQ4_XS 15,4 GB; Q4_K_S 16,2 GB; Q4_K_M 17,0 GB; Q5_K_S 19,4 GB; Q5_K_M 19,9 GB; Q6_K 23,0 GB; Q8_0 29,7 GB. Los suplementos mmproj ocupan 2,2 GB (Q8_0) y 3,9 GB (f16).
+- La VRAM necesaria en inferencia es aproximadamente el tamano del fichero mas el overhead de contexto y KV cache; el modelo base en precision completa no esta disponible en este repositorio.
+- Cabe en GPU de consumo: Q2_K y Q3_K_S en GPUs con 12-16 GB de VRAM; Q4_K_M y Q5_K_M en GPUs con 24 GB (por ejemplo, RTX 4090); Q8_0 requiere alrededor de 32 GB o mas.
+- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q4-Q5; A6000, A100 40/80 GB o H100 para cuantizaciones mayores y mayor throughput. No se detallan estimaciones concretas de latencia o throughput.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, y runners compatibles con GGUF; no se menciona soporte especifico para vLLM o TGI en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Monolith-30B-v2-GGUF | no disponible (nombre sugiere 30B) | no disponible | no disponible | no disponible | Hugging Face, GGUF |
-| Monolith-30B-v2 (original) | no disponible (nombre sugiere 30B) | no disponible | no disponible | no disponible | Hugging Face, pesos HF |
-| Alternativas de 30B en GGUF | no disponible | no disponible | no disponible | no disponible | no disponible en esta información |
+No se dispone de datos verificados de modelos comparables de la misma categoria (orientados a codigo y agenticos de ~30B) en la informacion proporcionada.
 
-No se dispone de información suficiente para identificar alternativas directamente comparables en tamaño, contexto o rendimiento.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Monolith-30B-v2-GGUF | no disponible (nombre indica 30B) | no disponible | Apache 2.0 | GGUF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no hay datos de arquitectura, contexto, licencia ni idiomas, lo que impide evaluar su idoneidad para producción sin consultar el repositorio original.
-- Riesgo de alucinación: desconocido; no se han publicado evaluaciones ni benchmarks.
-- Licencia desconocida: no puede asumirse uso comercial; debe verificarse en albertogp/Monolith-30B-v2 antes de cualquier despliegue.
-- El recuento de parámetros no está verificado y el autor advierte explícitamente de no inferir tamaño de pesos ni VRAM a partir de él.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) pueden degradar notablemente la calidad y la coherencia del modelo; conviene validar con pruebas propias.
-- Repositorio sin tracción (0 descargas, 0 likes) y creado y actualizado en la misma fecha, lo que sugiere una publicación reciente sin validación comunitaria.
-- No se garantiza compatibilidad con plantillas de chat o `chat_template` del modelo original, ya que no se documenta.
+- Sesgos conocidos: no se documentan sesgos en la model card.
+- Riesgo de alucinacion: no cuantificado; como modelo de lenguaje generativo sin benchmarks publicados, el riesgo de generar codigo o afirmaciones incorrectas no puede descartarse.
+- Limitacion de idioma: la model card declara solo ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin restricciones significativas; no obstante, conviene verificar el aviso de licencia completo del repositorio y del modelo base.
+- Caveats de produccion: el recuento de parametros no esta verificado; no hay resultados de benchmarks publicados; la longitud de contexto no se especifica; las capacidades multimodales dependen de cargar los ficheros mmproj y de que el runtime (llama.cpp) soporte el proyector.
+- Las cuantizaciones Q3_K_M y Q3_K_S estan marcadas en la model card como de menor calidad; para aplicaciones sensibles al rendimiento se recomienda Q4_K_M o superior.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Monolith-30B-v2-GGUF
-- Modelo original: https://huggingface.co/albertogp/Monolith-30B-v2
-- Perfil del autor: https://huggingface.co/mradermacher
+- Modelo base: https://huggingface.co/albertogp/Monolith-30B-v2
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Monolith-30B-v2-i1-GGUF
+- Pagina de descarga y vision general: https://hf.tst.eu/model#Monolith-30B-v2-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

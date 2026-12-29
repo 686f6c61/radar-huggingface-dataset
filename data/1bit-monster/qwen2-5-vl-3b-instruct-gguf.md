@@ -2,104 +2,107 @@
 
 ## Resumen
 
-Qwen2.5-VL-3B-Instruct-GGUF es una conversión a formato GGUF del modelo multimodal Qwen2.5-VL-3B-Instruct, desarrollado originalmente por Alibaba Cloud (Qwen Team). El modelo base combina un transformer de lenguaje de 3.085 millones de parámetros con una torre de visión, lo que le permite procesar imágenes y texto de forma conjunta. Esta conversión concreta la publica el usuario 1bit-MONSTER en Hugging Face el 17 de diciembre de 2026.
+Qwen2.5-VL-3B-Instruct-GGUF es la conversion a formato GGUF del modelo multimodal Qwen2.5-VL-3B-Instruct, publicado por el usuario 1bit-MONSTER el 17 de diciembre de 2026. El modelo original lo desarrolla Alibaba Cloud (Qwen) y combina un modelo de lenguaje de 3,085 millones de parametros con una torre de vision, capaz de procesar imagenes y texto de forma conjunta. Esta conversion se realizo directamente desde los safetensors originales para preservar la licencia Qwen Research del upstream.
 
-El problema que resuelve esta versión es la portabilidad: al estar en GGUF, el modelo puede ejecutarse con llama.cpp y servidores compatibles en hardware de consumo, sin necesidad de infraestructura GPU de datacenter. La conversión incluye el modelo de lenguaje en BF16 y Q8_0, más la torre de visión en F16 como archivo `mmproj`.
+La relevancia de esta ficha radica en que ofrece una version cuantizada y lista para ejecutar en entornos locales con llama.cpp, lo que permite desplegar un modelo vision-lenguaje de 3B en hardware consumer. El repositorio publica tres archivos: el modelo de lenguaje en BF16 (6,18 GB), una cuantizacion Q8_0 (3,29 GB) y la torre de vision en F16 (1,34 GB). El autor mide la fidelidad de la cuantizacion mediante divergencia KL frente al BF16 de referencia, lo que anade transparencia poco habitual en repositorios GGUF de terceros.
 
-Es relevante porque ofrece una alternativa ejecutable localmente para tareas de visión-lenguaje (VQA, OCR, descripción de imágenes) con un modelo de 3B parámetros, aunque con una licencia restrictiva (Qwen Research License) que limita su uso comercial.
+El modelo esta pensado para investigacion y evaluacion; su uso comercial requiere una licencia propia de Alibaba Cloud.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (lenguaje + torre de visión) |
-| Parametros totales | 3.085.938.688 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0, BF16 (lenguaje); F16 (torre de visión) |
-| Idiomas soportados | No disponible |
-| Licencia | Qwen Research License (uso no comercial) |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer multimodal (modelo de lenguaje + torre de vision) |
+| Parametros totales | 3.085.938.688 (pesos completos, metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | BF16, Q8_0 (publicados); Q6_K, Q5_K_M y Q4_K_M medidos pero no publicados |
+| Idiomas soportados | no disponibles |
+| Licencia | qwen-research (Qwen Research License Agreement; solo investigacion y evaluacion) |
+| Formato de pesos | GGUF (safetensors upstream como origen) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen2.5-VL-3B-Instruct es un transformer multimodal que integra un modelo de lenguaje de 3.085 millones de parámetros con una torre de visión. La conversión a GGUF se realizó con `convert_hf_to_gguf.py` desde un fork de llama.cpp (commit `345dbad3c`), generando el modelo de lenguaje en BF16 y la torre de visión en F16 (`mmproj`). Posteriormente, el BF16 se cuantizó a Q8_0 con `llama-quantize`.
+La arquitectura corresponde al modelo Qwen2.5-VL-3B-Instruct de Alibaba Cloud: un modelo de lenguaje de 3.085 millones de parametros acompanado de una torre de vision (mmproj) que procesa las imagenes y las integra en el espacio del modelo de lenguaje. La conversion realizada por 1bit-MONSTER emplea `convert_hf_to_gguf.py` de un fork de llama.cpp (commit `345dbad3c`), generando el modelo de lenguaje en BF16 y la torre de vision en F16 mediante la opcion `--mmproj --outtype f16`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La model card de esta conversión no incluye detalles de entrenamiento del modelo base.
+La cuantizacion a Q8_0 se obtiene con `llama-quantize` desde el BF16 del propio repositorio. El autor no proporciona detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF/DPO); esa informacion corresponde al modelo base y no se incluye en esta conversion. La innovacion tecnica destacable del repositorio es la metodologia de validacion de la cuantizacion: medicion de divergencia KL y porcentaje de coincidencia top-1 frente a las logits del BF16 de referencia sobre wikitext-2-raw (16 ventanas de 512 tokens, `-c 512 --chunks 16 -b 512 -ub 512`, CPU con `-ngl 0` y 4 hilos).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (imagen + texto).
-- Procesamiento de imágenes: descripción, respuesta a preguntas visuales (VQA), OCR.
-- Conversación multi-turno (etiqueta `conversational`).
-- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
-- Capacidades de código y matemáticas: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Modo de pensamiento (thinking): no disponible.
+- Generacion de texto y razonamiento multimodal: acepta imagenes junto con texto como entrada.
+- Comprension de imagenes: descripcion, extraccion de informacion y respuesta a preguntas sobre imagenes.
+- Generacion de codigo y matematicas en modalidad texto (capacidades heredadas de Qwen2.5).
+- Soporte conversacional multi-turno (etiqueta `conversational` en el Hub).
+- Compatible con endpoints del Hub (etiqueta `endpoints_compatible`).
+- Ejecucion local mediante llama.cpp en formato GGUF, con torre de vision separada (mmproj).
+- Capacidades de tool calling / function calling: no disponibles en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponibles en la informacion proporcionada.
+- Capacidades audio: no disponibles.
 
 ## Casos de uso
 
-- Descripción automática de imágenes en aplicaciones de accesibilidad: el modelo puede generar descripciones textuales de imágenes para usuarios con discapacidad visual, ejecutándose localmente en hardware de consumo gracias a su tamaño de 3B parámetros y formato GGUF.
-- OCR y extracción de texto de documentos: el modelo puede procesar imágenes de documentos y extraer texto estructurado, útil en pipelines de digitalización que requieren privacidad y ejecución local.
-- Respuesta a preguntas visuales (VQA) en entornos educativos: investigadores pueden desplegar el modelo en laboratorios con GPU de consumo para experimentos de interacción imagen-texto sin depender de APIs externas.
-- Prototipado de asistentes multimodales: desarrolladores pueden integrar el modelo en aplicaciones de chat que acepten imágenes, usando llama.cpp o servidores compatibles con GGUF.
-- Evaluación de modelos de visión-lenguaje: el archivo BF16 de referencia y las mediciones de KLD permiten a investigadores comparar cuantizaciones y validar calidad en tareas de texto.
-- Clasificación y anotación de imágenes en investigación: el modelo puede asistir en tareas de etiquetado semiautomático de datasets visuales, siempre dentro del marco de uso no comercial de la licencia.
+- Analisis de documentos escaneados en local: el modelo puede recibir imagenes de paginas y responder preguntas sobre su contenido, ejecutandose en hardware consumer gracias a los 3,29 GB del Q8_0.
+- Asistencia en accesibilidad: descripcion automatica de imagenes y generacion de texto alternativo en aplicaciones locales sin dependencia de servicios en la nube.
+- Prototipado de pipelines de vision-lenguaje: investigacion sobre comprension visual utilizando la torre mmproj en F16 y el modelo de lenguaje en Q8_0.
+- Demos y evaluacion en entornos educativos: el modelo de 3B y la cuantizacion Q8_0 permiten ejecutar inferencia multimodal en portatiles y equipos sin GPU dedicada.
+- Verificacion de cuantizacion: el repositorio incluye los hashes sha256 y el metodo de medicion (KLD y coincidencia top-1) para reproducir la evaluacion de fidelidad frente al BF16.
+- Despliegue con llama-server: el autor documenta rendimiento en Strix Halo (Radeon 8060S, gfx1151) con 56,5 tok/s de decodificacion y 2.652-2.714 tok/s de prefill, un escenario realista para aplicaciones interactivas locales.
+- Extraccion de informacion de capturas de pantalla o figuras tecnicas en pipelines de investigacion con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card incluye mediciones de calidad de cuantización en texto (perplejidad y KLD frente a BF16):
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si documenta las metricas de fidelidad de cuantizacion y las mediciones de velocidad.
 
-| Archivo | Tamano | KLD medio vs BF16 | Same top-1 token |
+Fidelidad de cuantizacion (texto, frente al BF16 de referencia, logits `ref-c16.kld`, PPL 14,3992 ± 0,6546 sobre las ventanas):
+
+| Archivo | Tamano | KLD medio vs BF16 | Coincidencia top-1 |
 |---|---|---|---|
-| BF16 (referencia) | 6.18 GB | 0.0000 | 100.00 % |
-| Q8_0 | 3.29 GB | 0.0053 | 97.21 ± 0.26 % |
-| Q6_K (no publicado) | 2.54 GB | 0.0454 | 92.11 ± 0.42 % |
-| Q5_K_M (no publicado) | 2.22 GB | 0.0515 | 91.47 ± 0.44 % |
-| Q4_K_M (no publicado) | 1.93 GB | 0.0817 | 86.79 ± 0.53 % |
+| BF16 (referencia) | 6,18 GB | 0,0000 | 100,00 % |
+| Q8_0 (publicado) | 3,29 GB | 0,0053 | 97,21 ± 0,26 % |
+| Q6_K (medido, no publicado) | 2,54 GB | 0,0454 | 92,11 ± 0,42 % |
+| Q5_K_M (medido, no publicado) | 2,22 GB | 0,0515 | 91,47 ± 0,44 % |
+| Q4_K_M (medido, no publicado) | 1,93 GB | 0,0817 | 86,79 ± 0,53 % |
 
-Mediciones de velocidad con llama-server (ROCm, gfx1151, Radeon 8060S, todas las capas en GPU, Q8_0 + mmproj F16):
+La torre de vision no esta cubierta por esta medicion, segun el autor.
+
+Rendimiento en Strix Halo (Radeon 8060S, gfx1151), llama-server b1411, Q8_0 + mmproj F16, `-ngl 99`:
 
 | Metrica | Q8_0 |
 |---|---|
-| Decode | 56.5 tok/s |
-| Prefill (1120 tokens) | 2714 tok/s |
-| Prefill (2169 tokens) | 2652 tok/s |
+| Decodificacion | 56,5 tok/s |
+| Prefill (prompt de 1120 tokens) | 2714 tok/s |
+| Prefill (prompt de 2169 tokens) | 2652 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3.3 GB para Q8_0 + 1.34 GB para mmproj F16 (total ~4.6 GB); 6.18 GB + 1.34 GB (~7.5 GB) para BF16.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para Q8_0; el modelo cabe en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4090 (24 GB).
-- Cabe en consumer GPU: sí, en GPUs con 6 GB o más para Q8_0; BF16 requiere al menos 8 GB.
-- Opciones de despliegue: llama.cpp (llama-server), Ollama, y cualquier runtime compatible con GGUF y archivos mmproj.
-- Latencia y throughput estimados: 56.5 tok/s de decode y ~2700 tok/s de prefill en Radeon 8060S (Strix Halo) con Q8_0; no hay datos para otras GPU.
+- VRAM para inferencia: Q8_0 requiere 3,29 GB para el modelo de lenguaje mas 1,34 GB de la torre de vision F16 (en total aproximadamente 4,6 GB de pesos, mas overhead de contexto).
+- VRAM para inferencia: BF16 requiere 6,18 GB para el modelo de lenguaje mas 1,34 GB de la torre de vision (aproximadamente 7,5 GB de pesos).
+- Caben en GPU consumer: el conjunto Q8_0 + mmproj F16 cabe en GPU consumer con 6-8 GB o mas de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4060 Ti 8 GB si se gestiona el overhead de contexto). El BF16 requiere al menos 8-12 GB.
+- GPU recomendadas: Radeon 8060S (Strix Halo) con ROCm, segun la medicion del autor; otras GPU no estan documentadas en la informacion proporcionada.
+- Opciones de despliegue: llama.cpp (probado por el autor via llama-server); forks especificos del autor en GitHub (1bit-MONSTER/engine).
+- Latencia y throughput: 56,5 tok/s de decodificacion y 2.652-2.714 tok/s de prefill en Strix Halo con Q8_0, segun mediciones del autor con `perf.py` (3 sesiones, mediana de medianas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen2.5-VL-3B-Instruct-GGUF (esta ficha) | 3.085 M | No disponible | Qwen Research (no comercial) | GGUF | Hugging Face |
-| Qwen2.5-VL-3B-Instruct (original) | 3.085 M | No disponible | Qwen Research (no comercial) | safetensors | Hugging Face |
-| Otros modelos de visión-lenguaje de ~3B | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de información sobre modelos comparables adicionales en la documentación proporcionada.
+No se documentos comparativas con modelos similares en la informacion proporcionada. Como referencia estructural, el propio repositorio compara sus variantes de cuantizacion entre si (Q8_0 frente a Q6_K, Q5_K_M y Q4_K_M) en la seccion de fidelidad, con los datos de la tabla anterior.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: Qwen Research License permite únicamente uso no comercial (investigación y evaluación). El uso comercial requiere licencia de Alibaba Cloud.
-- Archivos modificados: esta conversión no es una publicación oficial de Alibaba Cloud; fue realizada por 1bit-MONSTER.
-- La torre de visión no está cubierta por las mediciones de calidad de cuantización (solo se midió texto).
-- Riesgo de alucinación: no se dispone de datos específicos, pero es inherente a modelos de lenguaje de 3B parámetros.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Limitaciones de contexto e idioma: no disponibles.
-- Longitud de contexto: no disponible; puede afectar a tareas que requieran ventanas largas.
-- Para producción comercial, es necesario obtener una licencia adecuada del modelo base.
+- Licencia restrictiva: Qwen Research License Agreement, solo para investigacion y evaluacion; el uso comercial requiere licencia de Alibaba Cloud. No es un modelo Apache-2.0.
+- Archivos modificados: todos los archivos GGUF son modificaciones de la version upstream de Alibaba Cloud; el autor exige conservar el archivo NOTICE.
+- La medicion de fidelidad de cuantizacion solo cubre texto y no la torre de vision, segun el propio autor.
+- No hay informacion publicada sobre sesgos, riesgos de alucinacion o limitaciones de idioma en esta conversion.
+- Longitud de contexto e idiomas soportados no estan disponibles en la informacion proporcionada para esta ficha.
+- Las cuantizaciones Q6_K, Q5_K_M y Q4_K_M no se publican; no se pueden emplear directamente.
+- El modelo base tiene 3.085 millones de parametros; puede presentar limitaciones de razonamiento ante tareas complejas comparables a otros modelos de 3B.
+- La ejecucion local con GGUF puede variar en rendimiento segun el backend (ROCm, CUDA, CPU) y la GPU utilizada.
 
 ## Enlaces
 
-- Hugging Face (esta conversión): https://huggingface.co/1bit-MONSTER/Qwen2.5-VL-3B-Instruct-GGUF
+- Repositorio GGUF: https://huggingface.co/1bit-MONSTER/Qwen2.5-VL-3B-Instruct-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-VL-3B-Instruct
-- Repositorio llama.cpp (fork referenciado en la model card): no disponible como URL directa
-- Licencia Qwen Research: incluida como archivo `LICENSE` en el repositorio
+- Guia Strix Halo: https://1bit.gg/strix-halo.html
+- Modelos medidos: https://1bit.gg/models.html
+- Metodologia de medicion: https://1bit.gg/bench.html
+- Notas semanales del laboratorio: https://huggingface.co/spaces/1bit-MONSTER/weekly-milestones
+- Codigo del motor (Apache-2.0): https://github.com/1bit-MONSTER/engine

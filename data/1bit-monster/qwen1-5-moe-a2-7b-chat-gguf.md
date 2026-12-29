@@ -2,99 +2,100 @@
 
 ## Resumen
 
-Qwen1.5-MoE-A2.7B-Chat-GGUF es una cuantización comunitaria en formato GGUF (concretamente Q4_K_M) del modelo Qwen1.5-MoE-A2.7B-Chat, desarrollado originalmente por Alibaba Cloud (equipo Qwen). El modelo base es una arquitectura Mixture-of-Experts (MoE) de tipo transformer con 14.300 millones de parámetros totales y aproximadamente 2.700 millones de parámetros activos por token, lo que permite un coste computacional de inferencia cercano al de un modelo denso de 3B pese a disponer de la capacidad de representación de un modelo de 14B.
+Repositorio de cuantización GGUF (Q4_K_M) del modelo Qwen1.5-MoE-A2.7B-Chat, un transformer MoE desarrollado por Alibaba Cloud (equipo Qwen). El modelo original tiene 14,3 mil millones de parámetros totales con aproximadamente 2,7 mil millones activos por token, lo que permite inferencia con coste computacional de un modelo de ~3B manteniendo la capacidad de uno de ~14B. Este repositorio, mantenido por 1bit-MONSTER, re-empaqueta los bytes de la cuantización de RichardErkhov sin reconvertirlos.
 
-Este repositorio en concreto no ha sido cuantizado por su autor: se trata de un re-host de los bytes de RichardErkhov, publicados sin modificación en la revisión indicada. El autor añade una medición de calidad (90,0 % de coincidencia top-1 y KLD media de 0,0434 frente al BF16 original sobre wikitext-2) que queda por debajo de su propio umbral de calidad del 95 % para cuantizaciones anunciadas, y recomienda usar Q8_0 o superior si se busca máxima fidelidad.
+El interés de esta ficha es doble: por un lado, ofrece una ruta de ejecución local del MoE original de Qwen en hardware consumer mediante llama.cpp y el motor 1bit; por otro, el propio autor documenta que esta cuantización Q4_K_M queda por debajo de su umbral de calidad (90,0 % de coincidencia top-1, KLD medio 0,0434 frente a BF16). Para uso en producción de calidad recomienda Q8_0 o superior.
 
-Su relevancia práctica es acotada: es un artefacto de nicho (188 descargas, 0 likes) orientado a ejecutar el modelo base en el motor propietario "1bit engine" sobre hardware Strix Halo. Para la mayoría de casos de producción conviene acudir directamente al modelo base o a cuantizaciones GGUF más establecidas.
+El modelo base es conversacional (variante Chat), con la licencia Tongyi Qianwen de Alibaba, que permite uso comercial sin licencia adicional salvo que el producto supere los 100 millones de usuarios activos mensuales.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) sobre transformer decoder-only |
-| Parámetros totales | 14.315.784.192 (~14,3B) |
-| Parámetros activos | ~2,7B por token |
-| Longitud de contexto | no disponible en la información proporcionada (el modelo base Qwen1.5 admite hasta 32.768 tokens; verificar en la model card oficial) |
-| Tipos de cuantización | Q4_K_M (único fichero incluido); el autor recomienda Q8_0 o superior para calidad |
+| Arquitectura | Transformer MoE (mixture of experts), base Qwen1.5-MoE-A2.7B-Chat |
+| Parámetros totales | 14.315.784.192 (14,3B) |
+| Parámetros activos | ~2,7B (según el nombre del modelo base, A2.7B) |
+| Longitud de contexto | no disponible en la información proporcionada |
+| Tipos de cuantización | Q4_K_M (único fichero incluido en el repo) |
 | Idiomas soportados | no disponible en la información proporcionada |
-| Licencia | Tongyi Qianwen (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (un fichero: `Qwen1.5-MoE-A2.7B-Chat.Q4_K_M.gguf`) |
+| Licencia | tongyi-qianwen (Alibaba Cloud); uso comercial permitido con condiciones |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only con capas MoE: 14,3B parámetros totales de los cuales unos 2,7B se activan por token, repartidos entre expertos enrutados por token. Esta configuración reduce el coste de cómputo por token frente a un denso de 14B, aunque mantiene el coste de memoria de cargar todos los pesos en VRAM/RAM. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO; la model card del repositorio re-host no los reproduce.
+El modelo base es un transformer con arquitectura Mixture-of-Experts: 14,3B parámetros totales con ~2,7B activos por token, de modo que cada inferencia solo recorre una fracción de los pesos. Esa es la razón por la que un GGUF de este tipo se puede ejecutar en hardware local (Strix Halo, GPU consumer) con velocidades razonables pese a su tamaño total.
 
-La innovación destacable de este artefacto no está en el modelo sino en la medición: el autor documenta una evaluación de degradación por cuantización (coincidencia top-1 y divergencia KL frente al BF16) sobre 16 fragmentos de 512 tokens de wikitext-2 en CPU, con fecha 2026-11-29. También publica métricas de rendimiento medidas en 2026-09 con un backend Vulkan del motor 1bit sobre Strix Halo (pp512: 1896 tok/s; tg128: 89,7 tok/s), si bien advierte que ese backend ha sido retirado y que las cifras sobre la ruta HRX GPU están pendientes de remedición.
+Este repositorio no aporta información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF, DPO u otras técnicas de alineación. Tampoco se describe ninguna innovación técnica propia: es un re-host de una cuantización existente. La única información técnica adicional es la evaluación de calidad de la cuantización: 90,0 % de coincidencia top-1 y KLD medio de 0,0434 frente al BF16 de Qwen/Qwen1.5-MoE-A2.7B-Chat, medido con 16 × 512 de wikitext-2 en CPU el 2026-11-29.
 
 ## Capacidades
 
-- Generación de texto conversacional: el modelo base es la variante Chat de Qwen1.5-MoE, afinada para diálogo multi-turno.
-- Razonamiento y conocimiento general: capacidad propia de un MoE de 14,3B con ~2,7B activos.
-- Generación de código y matemáticas: capacidades del modelo base; no hay evaluación específica en este repositorio.
-- Soporte multilingüe: no documentado en este repositorio; consultar la model card oficial de Qwen.
-- Tool calling / function calling: no documentado en este repositorio.
-- Capacidades de agente y razonamiento multi-paso: no documentadas en este repositorio.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto y conversación multi-turno (pipeline `conversational`, etiqueta `endpoints_compatible`).
+- Razonamiento, código y matemáticas: atribuibles al modelo base Qwen1.5-MoE, aunque no se documentan capacidades concretas en esta ficha.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Capacidades especiales (thinking mode, visión, audio): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware de gama alta tipo Strix Halo con el motor 1bit: el repositorio está pensado explícitamente para `1bit serve --device hrx`, por lo que su uso natural es ese stack concreto.
-- Prototipado de chat conversacional en local: un MoE de ~2,7B activos con cuantización Q4_K_M ofrece un equilibrio razonable entre calidad y velocidad para pruebas de concepto en máquinas con suficiente memoria para alojar los 14,3B de pesos.
-- Evaluación comparativa de cuantizaciones: útil como caso de estudio de degradación por cuantización (90 % top-1, KLD 0,0434) frente al BF16, para calibrar qué nivel de cuantización aceptar en pipelines propios.
-- Generación de texto asistida en entornos con GPU integrada: las métricas publicadas (pp512 ~1896 tok/s, tg128 ~89,7 tok/s) indican viabilidad para prellenado rápido y generación interactiva en ese hardware.
-- Base para experimentos con arquitecturas MoE: permite estudiar el comportamiento de enrutamiento de expertos y su impacto en latencia sin necesidad de infraestructura de datacenter.
-- Tareas de resumen y reescritura de documentos cortos: uso conversacional estándar del modelo base, siempre que se valide la calidad tras la cuantización Q4_K_M.
+- Servidor de chat local en AMD Strix Halo (Ryzen AI MAX+ 395, Radeon 8060S): el repo documenta una ruta de ejecución con el motor 1bit (`1bit serve -m ... --device hrx`), pensada para ese hardware; permite tener un modelo MoE de 14,3B en un equipo de escritorio.
+- Evaluación de cuantizaciones: el autor publica métricas de fidelidad (top-1, KLD) frente al BF16, lo que resulta útil para comparar Q4_K_M frente a Q8_0 y decidir el compromiso tamaño/calidad en un despliegue.
+- Prototipado de aplicaciones conversacionales: la naturaleza MoE con ~2,7B activos hace viable mantener una inferencia interactiva en GPU consumer para pruebas de chat y prompts multi-turno.
+- Integración con herramientas compatibles con GGUF (llama.cpp, Ollama y similares): al estar en formato GGUF estándar (tags `gguf`, `moe`), se puede cargar en ecosistemas de inferencia local sin conversión adicional.
+- Benchmarking interno de throughput: con los datos medidos (pp512 1896 tok/s, tg128 89,7 tok/s en Strix Halo con backend Vulkan, 2026-09) se puede usar como referencia para dimensionar otros despliegues; nótese que ese backend fue retirado del motor.
+- Base para cuantizaciones superiores: quienes necesiten calidad por encima del 95 % de coincidencia top-1 pueden usar este repo como punto de partida para acudir al GGUF Q8_0 del mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las únicas métricas publicadas son de fidelidad de cuantización y de throughput:
+No se han publicado resultados de benchmarks de evaluación estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-| Métrica | Valor | Condiciones |
+Lo que sí se publica es una medida de fidelidad de cuantización:
+
+| Métrica | Valor | Contexto |
 |---|---|---|
-| Coincidencia top-1 vs BF16 | 90,0 % | 16 × 512 tokens wikitext-2, CPU, 2026-11-29 |
-| KLD media vs BF16 | 0,0434 | Mismas condiciones |
-| Umbral de calidad del autor | 95 % | No alcanzado por este fichero |
-| pp512 | 1896 tok/s | Strix Halo, Vulkan, 2026-09 (backend retirado) |
-| tg128 | 89,7 tok/s | Strix Halo, Vulkan, 2026-09 (backend retirado) |
+| Coincidencia top-1 vs BF16 | 90,0 % | 16 × 512 wikitext-2, CPU, 2026-11-29 |
+| KLD medio vs BF16 | 0,0434 | mismo test |
+| Umbral de calidad del autor | 95 % | no alcanzado |
+| pp512 (Strix Halo, Vulkan) | 1896 tok/s | medido 2026-09, backend retirado |
+| tg128 (Strix Halo, Vulkan) | 89,7 tok/s | medido 2026-09, backend retirado |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repo ocupa 9,5 GB, por lo que el fichero Q4_K_M requiere del orden de 9-10 GB de memoria para pesos, más overhead de contexto y caché KV.
-- GPU recomendadas: el autor apunta a Strix Halo (GPU integrada de AMD) con su motor 1bit. Para el modelo base en otros motores, GPUs de 24 GB o más (RTX 4090, A100 40 GB, H100) permiten margen amplio de contexto.
-- ¿Cabe en GPU de consumo? Sí en términos de memoria para el fichero Q4_K_M en GPUs de 12-16 GB, aunque el soporte de MoE en el runtime es determinante; en GPUs de 8 GB no cabe.
-- Opciones de despliegue: motor 1bit (`1bit serve`), y en principio llama.cpp u otros runtimes con soporte GGUF y MoE, sujeto a verificación del soporte de esta arquitectura concreta.
-- Latencia y throughput: 89,7 tok/s de generación y 1896 tok/s de prellenado en Strix Halo con Vulkan (medición de 2026-09, backend ya retirado); no hay cifras sobre la ruta HRX GPU.
+- VRAM estimada: no disponible de forma explícita. El repo pesa 9,5 GB y contiene un único GGUF Q4_K_M; el tamaño del fichero GGUF no se detalla.
+- GPU recomendadas: el autor lo valida en Strix Halo (Ryzen AI MAX+ 395, Radeon 8060S) vía el motor 1bit; no se enumeran A100, H100 ni RTX 4090.
+- GPU consumer: sí cabe, según el propio repo, en hardware tipo Strix Halo; no se confirma compatibilidad con otras consumer GPU concretas.
+- Opciones de despliegue: motor 1bit (`1bit serve ... --device hrx`) y ruta llama.cpp GGUF; al ser GGUF estándar es compatible con herramientas de ese ecosistema, aunque el repo no las enumera.
+- Latencia y throughput: pp512 1896 tok/s y tg128 89,7 tok/s en Strix Halo con backend Vulkan (2026-09); el autor indica que el motor retiró ese backend y que las cifras en la ruta HRX se están re-midiendo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen1.5-MoE-A2.7B-Chat (base) | 14,3B | ~2,7B | no disponible aquí | Tongyi Qianwen | safetensors |
-| Este repositorio (Q4_K_M GGUF) | 14,3B | ~2,7B | no disponible | Tongyi Qianwen | GGUF |
-| Qwen2.5 / Qwen2.5-Coder (familia citada por el autor) | variable | variable | no disponible | Apache 2.0 / otras | safetensors, GGUF |
-| Mistral 7B / Mixtral 8x7B | 7B / 46,7B | denso / ~12,9B | 32k | Apache 2.0 | safetensors, GGUF |
-
-No se dispone de datos de rendimiento comparativo (benchmarks) en la información proporcionada para establecer una comparación cuantitativa con estas alternativas.
+| Qwen1.5-MoE-A2.7B-Chat (BF16, base) | 14,3B totales / ~2,7B activos | no disponible | referencia de calidad (100 % top-1 sobre sí mismo) | tongyi-qianwen | Hugging Face (Qwen) |
+| 1bit-MONSTER/Qwen1.5-MoE-A2.7B-Chat-GGUF (este) | 14,3B totales / ~2,7B activos | no disponible | 90,0 % top-1 vs BF16; KLD 0,0434 | tongyi-qianwen | Hugging Face |
+| RichardErkhov/Qwen_-_Qwen1.5-MoE-A2.7B-Chat-gguf | 14,3B totales / ~2,7B activos | no disponible | no disponible | tongyi-qianwen | Hugging Face |
+| GGUF Q8_0 del mismo modelo (recomendado por el autor) | 14,3B totales / ~2,7B activos | no disponible | no disponible (el autor lo recomienda sobre Q4_K_M) | tongyi-qianwen | mencionado en la model card |
 
 ## Limitaciones y advertencias
 
-- Calidad de cuantización por debajo del umbral del propio autor: 90 % de coincidencia top-1 frente al 95 % exigido; se recomienda Q8_0 o superior para uso en producción.
-- Artefacto de nicho: 188 descargas y 0 likes; no es una cuantización mantenida por el equipo Qwen ni por el cuantizador original.
-- Dependencia de un motor propietario: las instrucciones de ejecución apuntan al motor 1bit, y las métricas publicadas corresponden a un backend (Vulkan) ya retirado.
-- Riesgo de alucinación: inherente al modelo base; no hay evaluación específica en este repositorio.
-- Sesgos: no documentados en la información proporcionada; consultar la model card oficial de Qwen.
-- Idiomas: no documentados en este repositorio.
-- Licencia Tongyi Qianwen: permite uso comercial, pero exige licencia separada si el producto o servicio supera los 100 millones de usuarios activos mensuales.
-- Contexto: no confirmado en este repositorio; verificar en la model card del modelo base antes de diseñar aplicaciones con ventanas largas.
-- Fecha de creación del repositorio (2026-09-26) posterior a la del modelo base; conviene comprobar la vigencia del modelo base frente a generaciones más recientes de Qwen.
+- Calidad por debajo del umbral del propio autor: 90,0 % de coincidencia top-1 frente a un umbral del 95 %; el autor recomienda Q8_0 o superior para uso de calidad.
+- Es una cuantización Q4_K_M: introduce pérdida de fidelidad (KLD 0,0434), aceptable para su tamaño pero no para tareas sensibles.
+- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo general del modelo base.
+- Sesgos conocidos: no se documentan en esta ficha.
+- Limitaciones de contexto e idioma: no disponibles en la información proporcionada.
+- Restricción de licencia: Tongyi Qianwen permite uso comercial, pero exige licencia separada si el producto o servicio supera los 100 millones de usuarios activos mensuales.
+- Recomendación de la aplicación: los números de rendimiento (Vulkan, Strix Halo) corresponden a un backend ya retirado del motor; las cifras en la ruta HRX están pendientes de re-medición.
+- Cifras de descargas (271) y likes (0) son muy bajas; no hay historial de uso que valide la cuantización.
+- La model card indica "Below our quality bar" en su propio aviso de advertencia; hay que leerla antes de usar en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen1.5-MoE-A2.7B-Chat-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen1.5-MoE-A2.7B-Chat
 - Cuantización original (RichardErkhov): https://huggingface.co/RichardErkhov/Qwen_-_Qwen1.5-MoE-A2.7B-Chat-gguf
-- Motor 1bit: https://github.com/1bit-MONSTER/engine
-- Familias del autor: https://huggingface.co/1bit-MONSTER#families
-- Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here
-- Licencia Tongyi Qianwen: incluida como `LICENSE` en el repositorio
+- Motor 1bit (GitHub): https://github.com/1bit-MONSTER/engine
+- Guía Strix Halo: https://1bit.gg/strix-halo.html
+- Modelos medidos: https://1bit.gg/models.html
+- Metodología de medición: https://1bit.gg/bench.html
+- Notas de laboratorio: https://huggingface.co/spaces/1bit-MONSTER/weekly-milestones
+- Familia 1bit: https://huggingface.co/1bit-MONSTER#families

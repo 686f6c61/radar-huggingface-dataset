@@ -1,89 +1,69 @@
 # HorizonRobotics/HWM-0-Bench2Dex
 
 ## Resumen
+HWM-0-Bench2Dex es un conjunto de pesos de política (policy weights) de HWM-0, un modelo transformer orientado a robótica publicado por HorizonRobotics bajo el pipeline `robotics` y la librería `hwm`. El checkpoint está diseñado para evaluación simulada en Bench2Dex sobre 12 configuraciones de robot (embodiments), es decir, resuelve el problema de transferir una política entre morfologías robóticas distintas sin reentrenar desde cero.
 
-HWM-0-Bench2Dex es un checkpoint de pesos de la politica HWM-0 publicado por HorizonRobotics para evaluacion simulada del benchmark Bench2Dex en 12 morfologias de robot distintas. Se trata de un modelo orientado a robotica y control de politicas, distribuido con la libreria `hwm` y compatible con el ecosistema `diffusers`, lo que sugiere un pipeline de difusion para generacion de acciones o trayectorias.
+La instantánea incluye el transformer HWM-0 en formato Safetensors, un encoder de texto congelado, un VAE de vídeo congelado, junto con los ajustes de scheduler y processor, y un `model_index.json` que enumera los componentes del pipeline. El repositorio ocupa 27,4 GB y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial de los pesos con las obligaciones habituales de atribución.
 
-El repositorio ocupa 27,4 GB e incluye el transformer HWM-0 en formato Safetensors, un codificador de texto congelado, un VAE de video congelado y los ajustes de scheduler y procesador. El archivo `model_index.json` enumera los componentes del pipeline HWM-0, por lo que la inferencia requiere cargar varios submodelos coordinados y no un unico fichero de pesos.
+Su relevancia actual reside en la combinación de un modelo generativo multimodal (texto + vídeo VAE) con políticas robóticas multi-embodiment, un enfoque poco común frente a políticas específicas por robot. El modelo cuenta con 67 descargas y 0 likes, y fue actualizado el 28 de diciembre de 2026.
 
-Su relevancia es acotada pero especifica: sirve como referencia reproducible para evaluar politicas de robotica en simulacion sobre un conjunto estandarizado de 12 embodimentos, con verificacion de integridad mediante `SHA256SUMS`. El checkpoint es muy reciente (creado el 16 de diciembre de 2026, actualizado el 23 de diciembre de 2026) y tiene un uso muy bajo (46 descargas, 0 likes), por lo que la documentacion y la validacion externa son limitadas.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer HWM-0 con pipeline de difusion (componentes: transformer, codificador de texto congelado, VAE de video congelado, scheduler y procesador) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en Safetensors sin cuantizar de forma explicita) |
-| Idiomas soportados | no disponible (el codificador de texto es un componente congelado, pero no se detalla el conjunto de idiomas) |
-| Licencia | no disponible |
-| Formato de pesos | Safetensors (verificables con `sha256sum --check SHA256SUMS`) |
+| Arquitectura | Transformer HWM-0 con encoder de texto congelado y VAE de vídeo congelado (pipeline `hwm`) |
+| Parámetros totales | No disponible (repo de 27,4 GB en Safetensors, incluye VAE y encoder de texto) |
+| Parámetros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos distribuidos en Safetensors, sin variantes GGUF indicadas) |
+| Idiomas soportados | No disponible (incluye encoder de texto, pero no se listan idiomas) |
+| Licencia | Apache 2.0 (pesos); no cubre datasets de benchmark, simuladores ni assets de robots |
+| Formato de pesos | Safetensors (+ `model_index.json`, scheduler y processor settings) |
 
 ## Arquitectura y entrenamiento
+HWM-0 es un transformer con componentes adicionales de tipo difusión/generativo: un encoder de texto congelado y un VAE de vídeo congelado, gestionados a través de un pipeline definido en `model_index.json`. La instantánea proporciona la política de HWM-0 para evaluación simulada Bench2Dex en 12 morfologías de robot distintas, lo que sugiere un entrenamiento (o al menos una evaluación) multi-embodiment.
 
-La model card describe un pipeline HWM-0 compuesto por un transformer, un codificador de texto congelado y un VAE de video congelado, junto con scheduler y procesador. La presencia de VAE de video y de un modulo de difusion indica un esquema de generacion condicionada por observaciones visuales y texto, habitual en politicas de robotica que producen secuencias de acciones o imagenes futuras. El repositorio declara la libreria `hwm` y la etiqueta `diffusers`, y `model_index.json` lista los componentes que deben instanciarse como pipeline.
-
-No se han publicado en la informacion disponible datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. Tampoco se detalla el proceso de congelacion del codificador de texto y del VAE, mas alla de que se distribuyen como componentes fijos del pipeline. El unico dato operativo de entrenamiento o evaluacion es que el checkpoint esta destinado a la evaluacion simulada de Bench2Dex sobre 12 embodimentos de robot.
+No se dispone de información pública en la model card sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni innovaciones técnicas específicas (atención lineal, decodificación especulativa, etc.). Tampoco se detalla la naturaleza exacta de la cabeza política (acción continua, difusión de trayectorias, etc.).
 
 ## Capacidades
-
-- Generacion de politicas de control para robotica en simulacion, con soporte declarado para 12 embodimentos de robot distintos.
-- Condicionamiento multimodal por texto y video, dado que el pipeline incluye codificador de texto y VAE de video congelados.
-- Evaluacion estandarizada en el benchmark Bench2Dex dentro de un entorno simulado.
-- Inferencia mediante pipeline `diffusers` con scheduler y procesador configurables.
-- Verificacion de integridad de los pesos mediante sumas SHA-256.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio fuera del pipeline de robotica: no disponible.
+- Generación de políticas de control robótico para 12 configuraciones de robot (embodiments) en el benchmark simulado Bench2Dex.
+- Procesamiento de entradas de texto mediante el encoder de texto congelado incluido.
+- Procesamiento de vídeo mediante el VAE de vídeo congelado incluido.
+- Evaluación en simulación con el pipeline `hwm` (scheduler y processor configurables incluidos).
+- Integración con el ecosistema `diffusers` (tag `diffusers`) y con la librería `hwm`.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingualidad explícita.
 
 ## Casos de uso
-
-- Evaluacion reproducible de politicas en Bench2Dex: cargar el pipeline HWM-0 con los componentes de `model_index.json` y ejecutar los episodios simulados sobre los 12 embodimentos para obtener una linea base comparable entre equipos.
-- Investigacion en transferencia entre morfologias: usar un mismo checkpoint con 12 embodimentos distintos para medir cuanto conocimiento de control se transfiere entre brazos, manos o bases moviles simuladas.
-- Desarrollo de entornos de simulacion: integrar el checkpoint como politica de referencia mientras se construyen o validan simuladores y tareas de Bench2Dex.
-- Control condicionado por lenguaje e imagen: explotar el codificador de texto y el VAE de video para generar acciones a partir de instrucciones textuales y observaciones visuales en tareas simuladas.
-- Validacion de pipelines de inferencia robotica: comprobar la integracion de `hwm` con `diffusers`, el scheduler y el procesador antes de desplegar politicas propias en el mismo formato.
-- Auditoria de artefactos y cadena de suministro de modelos: verificar los 27,4 GB del snapshot con `SHA256SUMS` antes de incorporar los pesos a un entorno de investigacion o a un registro interno.
-- Comparacion de politicas base: usar HWM-0-Bench2Dex como punto de partida para medir mejoras de politicas entrenadas con refuerzo o imitacion en el mismo benchmark.
+- Evaluación de políticas robóticas en simulación: usar el checkpoint para reproducir resultados de Bench2Dex sobre las 12 morfologías declaradas, verificando la integridad del snapshot con `sha256sum --check SHA256SUMS`.
+- Transferencia entre robots (multi-embodiment): aplicar la misma política HWM-0 a distintos robots simulados para comparar rendimiento sin reentrenamiento específico por morfología.
+- Investigación en políticas condicionadas por texto: aprovechar el encoder de texto congelado para estudiar cómo las instrucciones en lenguaje natural modulan las acciones generadas.
+- Investigación en políticas condicionadas por vídeo: emplear el VAE de vídeo congelado para experimentar con observaciones visuales como entrada de la política.
+- Desarrollo de pipelines de evaluación reproducibles: integrar `model_index.json`, scheduler y processor en un entorno `diffusers`/`hwm` para estandarizar pruebas de políticas.
+- Punto de partida para ajuste fino (fine-tuning): usar los pesos Apache 2.0 como base para adaptar la política a un robot concreto o a una tarea específica no cubierta por Bench2Dex.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente indica que el checkpoint corresponde a la evaluacion simulada de Bench2Dex sobre 12 embodimentos, sin cifras de exito, recompensa ni comparaciones.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente declara que el checkpoint es para evaluación simulada Bench2Dex sobre 12 embodiments, sin cifras de éxito, recompensa ni comparativas numéricas.
 
 ## Requisitos de hardware
-
-- Tamano del repositorio: 27,4 GB, por lo que el almacenamiento debe contemplar el total del snapshot mas el espacio de cache de la libreria `hwm`.
-- VRAM estimada para inferencia: no disponible; al cargar simultaneamente transformer, codificador de texto y VAE de video, el consumo sera sustancialmente mayor que el de los pesos en disco en precision completa y nunca inferior al tamano de los parametros activos mas las activaciones.
-- GPU recomendadas: no disponibles. Por volumen del snapshot, solo GPU de clase centro de datos (A100 de 80 GB, H100 de 80 GB) o configuraciones multi-GPU ofrecen margen comodo; ninguna GPU de consumo puede asumirse apta sin datos de cuantizacion.
-- Compatibilidad con GPU de consumo: no confirmada; no hay variantes GGUF ni cuantizaciones publicadas en la informacion disponible.
-- Opciones de despliegue: pipeline `diffusers` con la libreria `hwm` y los ajustes de scheduler y procesador incluidos. No se mencionan integraciones con vLLM, llama.cpp, Ollama o TGI, que no son adecuadas para este tipo de pipeline multimodal de robotica.
+- VRAM estimada: no disponible de forma explícita; el repo Safetensors ocupa 27,4 GB, por lo que la inferencia en precisión completa requerirá previsiblemente al menos ~28-32 GB de VRAM (estimación orientativa a partir del tamaño del repo, no confirmada por el autor).
+- GPU recomendadas: no disponibles; por tamaño, GPUs de 40-80 GB (A100 40/80 GB, H100) serían las candidatas naturales, aunque el autor no las especifica.
+- GPU de consumo: no confirmado; cabría en GPUs de 32 GB o más (p. ej. RTX 5090) si el modelo se ejecuta en BF16/FP16, pero no hay dato oficial.
+- Opciones de despliegue: pipeline `hwm` (librería `hwm`) y compatibilidad con `diffusers` según los tags; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-No se dispone de informacion sobre modelos comparables dentro del material proporcionado. Las alternativas del mismo dominio (politicas de robotica para multiples embodimentos) no aparecen referenciadas en la model card ni en los metadatos del repositorio.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HWM-0-Bench2Dex | no disponible | no disponible | no disponible | no disponible | Hugging Face (46 descargas, 0 likes) |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (políticas robóticas multi-embodiment) ni datos de rendimiento que permitan una comparación cuantitativa.
 
 ## Limitaciones y advertencias
-
-- Licencia no declarada: sin terminos de uso publicados no es posible confirmar si se permite uso comercial, redistribucion o modificacion de los pesos.
-- Sesgos conocidos: no disponibles; el modelo esta orientado a simulacion y no se documentan sesgos de datos de entrenamiento ni de dominio.
-- Riesgo de alucinacion y de comportamiento fuera de distribucion: no evaluado en la model card; las politicas de robotica en simulacion pueden degradarse al transferirse a entornos reales o a tareas no vistas.
-- Alcance restringido a simulacion: el checkpoint se presenta para evaluacion simulada de Bench2Dex, no para despliegue en robot fisico.
-- Cobertura de idiomas no especificada, lo que limita el uso de instrucciones textuales en castellano u otros idiomas sin validacion previa.
-- Documentacion muy escasa: no hay detalle de arquitectura interna, hiperparametros, datos de entrenamiento ni cifras de rendimiento, lo que dificulta comparar el modelo con alternativas.
-- Adopcion incipiente: 46 descargas y 0 likes implican poca validacion externa del pipeline y mayor probabilidad de problemas no reportados en la integracion con `diffusers` y `hwm`.
-- Requisitos de hardware elevados: sin cuantizaciones publicadas y con 27,4 GB de snapshot, el acceso se limita en la practica a GPU de centro de datos.
+- No hay datos de rendimiento, sesgos ni evaluaciones de robustez publicados en la model card.
+- La licencia Apache 2.0 cubre únicamente los pesos del modelo; no concede derechos sobre los datasets del benchmark, los simuladores ni los assets de robots. Para uso en producción con esos componentes habrá que revisar sus licencias por separado.
+- El modelo está orientado a evaluación simulada en Bench2Dex; no hay evidencia en la información disponible de validación en robots reales.
+- El contexto máximo, los idiomas del encoder de texto y los tipos de cuantización no están documentados, lo que dificulta planificar despliegues con restricciones de memoria o multilingües.
+- El repositorio es reciente (creado el 16 de diciembre de 2026, actualizado el 28 de diciembre de 2026) y tiene muy poca tracción (67 descargas, 0 likes); conviene verificar la integridad con `SHA256SUMS` antes de usarlo.
+- Al redistribuir los pesos o derivados deben incluirse la licencia, marcar los archivos modificados y conservar los avisos de copyright y atribución de `NOTICE.md`.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/HorizonRobotics/HWM-0-Bench2Dex
-- Organizacion HorizonRobotics en Hugging Face: https://huggingface.co/HorizonRobotics
-- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada
+- Hugging Face: https://huggingface.co/HorizonRobotics/HWM-0-Bench2Dex
+- Licencia Apache 2.0 (referenciada en la model card): https://huggingface.co/HorizonRobotics/HWM-0-Bench2Dex/blob/main/LICENSE
+- Aviso de atribución (referenciado en la model card): https://huggingface.co/HorizonRobotics/HWM-0-Bench2Dex/blob/main/NOTICE.md
+- Sumas de verificación (referenciado en la model card): https://huggingface.co/HorizonRobotics/HWM-0-Bench2Dex/blob/main/SHA256SUMS

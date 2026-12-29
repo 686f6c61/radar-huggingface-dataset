@@ -2,102 +2,103 @@
 
 ## Resumen
 
-Inkling-2-Mini-MAPLE-Sub5GB-GGUF es una cuantización podada y comprimida del modelo base `thinkingmachines/Inkling-2-Mini` (26.4B parámetros totales, 3.4B activos, arquitectura Mixture-of-Experts con 128 expertos enrutados por capa y bucle de 3x sobre las capas 6-17). La ficha corresponde a la release oficial Sub-5GB de MAPLE (Mass-Aware Pruning of Looped MoEs), publicada por el usuario AmSach, que reduce el modelo a menos de 5 GB en disco para que quepa al 100% en VRAM de GPUs de gama de entrada con 6 GB, como la RTX 4050 o 3050 Laptop.
+Inkling 2 Mini MAPLE Sub-5GB GGUF es una version podada y cuantizada del modelo thinkingmachines/Inkling-2-Mini, un MoE con 26.400 millones de parametros totales y 3.400 millones activos que repite tres veces las capas 6 a 17 para alcanzar unos 5.400 millones de parametros efectivos. La publica el usuario AmSach aplicando MAPLE (Mass-Aware Pruning of Looped MoEs), una tecnica de poda de expertos enrutados que reduce los 128 expertos por capa a 64 o 56 segun la variante.
 
-El interés principal radica en que elimina el cuello de botella de offload a CPU que sufren las cuantizaciones sin podar del modelo base: en una RTX 4050 6GB, la generación pasa de 3,38 tok/s (UD-IQ3_XXS, 18/49 capas en GPU) a 35,83 tok/s (MAPLE 64exp-Work, 49/49 capas en GPU). Se distribuyen dos checkpoints en formato GGUF IQ2_XXS: `64exp-Work` (4,85 GB, 64/128 expertos, 50,0% de retención) y `56exp-Blended` (4,39 GB, 56/128 expertos, 43,8% de retención, orientado a contexto de 16k).
+El objetivo es que el modelo quepa integramente en memoria de video en GPU economicas de 6 GB, como la RTX 4050 o 3050 para portatiles, eliminando el offload a CPU. La variante principal ocupa 4,85 GB con 64 expertos por capa (retencion del 50 %) y la variante de contexto largo ocupa 4,39 GB con 56 expertos (43,8 %).
 
-La model card incluye un aviso de auditoría de calidad (2026-12-22) que advierte de que los checkpoints actuales tienen problemas graves de coherencia aritmética y lingüística por una calibración insuficiente del imatrix, y recomienda usar `AmSach/Inkling-2-Mini-MAPLE-8GB-GGUF` como alternativa verificada.
+Es relevante ahora porque demuestra que la poda selectiva de expertos en MoEs repetidos puede conservar capacidades de razonamiento y codigo en presupuestos de inferencia muy reducidos: la variante de 64 expertos alcanza un 78 % en HumanEval y 63,33 % en GSM8K con unos 4.400 MiB de VRAM pico.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con bucle de capas (3x sobre capas 6-17, 48 capas virtuales) |
-| Parámetros totales | 26.4B (base); 12.306.990.080 según metadatos del Hub para el checkpoint |
-| Parámetros activos | 3.4B (5.4B efectivos por el bucle 3x) |
-| Longitud de contexto | 8.192 (64exp-Work) / 16.384 (56exp-Blended) recomendados |
-| Tipos de cuantización | IQ2_XXS (GGUF), calibrado con imatrix |
+| Arquitectura | Transformer Mixture-of-Experts con repeticion de capas (looped MoE, capas 6-17 con 3 pasadas) |
+| Parametros totales | 26.400 millones en el modelo base; 12.306.990.080 en los pesos completos del repo GGUF |
+| Parametros activos | 3.400 millones (base); 5.400 millones efectivos por el bucle 3x |
+| Longitud de contexto | 8.192 recomendada (variante 64exp); 16.384 recomendada (variante 56exp) |
+| Tipos de cuantizacion | IQ2_XXS (variantes publicadas); pipeline verificado para UD-IQ2_XXS, UD-Q2_K_XL y LA-IQ4_XS, pendiente de subida |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp / Ollama) |
+| Formato de pesos | GGUF (compatible con llama.cpp y Ollama); exportacion BF16 de 27,74 GB para el pipeline |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `thinkingmachines/Inkling-2-Mini` es un transformer Mixture-of-Experts con 26.4B parámetros totales, 3.4B parámetros activos y 128 expertos enrutados por capa. Incorpora una técnica de bucle de capas (`inkling2_loop`) que reutiliza las capas 6 a 17 tres veces, generando 48 capas virtuales y elevando los parámetros efectivos a 5.4B. Esta arquitectura está orientada a razonamiento y generación de texto conversacional.
+El modelo base es un MoE con 128 expertos enrutados por capa y 26.400 millones de parametros totales, de los que 3.400 millones se activan en cada token. La innovacion estructural es el bucle de capas: las capas 6 a 17 se ejecutan tres veces, lo que eleva el computo efectivo a unos 5.400 millones de parametros activos sin aumentar la memoria de pesos. Sobre ese esqueleto, MAPLE aplica una poda de expertos sensible a la masa en las 24 capas, seleccionando que expertos conservar por relevancia de enrutamiento en lugar de por frecuencia bruta.
 
-Sobre el modelo base se aplica MAPLE (Mass-Aware Pruning of Looped MoEs), una técnica de podado de expertos guiada por masa que reduce el número de expertos enrutados por capa (de 128 a 64 o 56) antes de la cuantización a IQ2_XXS. La poda se calibra con un imatrix, aunque la propia model card advierte de que los checkpoints actuales usaron un imatrix local de solo 12,7 KB (162 líneas, ~3K tokens, `min_calls=1`, `r=0.348`), frente a los 8.238 chunks del imatrix de Unsloth, lo que causó un colapso de coherencia aritmética y lingüística. Además, el scorer heredado `maple_profile_inkling2.py` usaba `counts * sqrt(in_sum2_mean)`, con una superposición del 94,5% respecto a un podado puramente por frecuencia, y omitía la ponderación por norma de activación `||W_down(act(x))||` usada en REAP; esto se ha corregido con un gate de adecuación de calibración y un modo `reap_scale_proxy` en `AmSach/maple`.
+La calibracion de MAPLE v2 usa 20 secuencias de 13-gramas decontaminadas, con 10.220 tokens en total, sobre las que se mide la divergencia KL frente al profesor de 128 expertos (PPL 4,2431). La version v2 con ajuste ridge y una fase de curacion KL de 80 pasos alcanza, con k=64 expertos, una KLD de 0,1767 y una PPL de 4,502, frente a 0,3682 y 5,756 de REAP estandar, una reduccion de la KLD del 52 %; gana en 24 de 24 capas. La cuantizacion posterior usa una matriz de importancia llama-imatrix de 960 fragmentos locales.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (idiomas no declarados en la card).
-- Razonamiento multi-paso con modo de pensamiento (etiquetas think), con nivel de esfuerzo configurable (`Thinking effort level`, valor recomendado 0.2 en el Modelfile actualizado).
-- Generación de código: HumanEval reportado en 78,0% para el checkpoint 64exp-Work en la tabla de variantes (aunque el aviso de auditoría posterior rebaja GSM8K a 13,3%-22,0% y ARC-AGI a 0,0%).
-- Razonamiento matemático (GSM8K) y de agentes (TechAgent@20), con resultados degradados según el aviso de auditoría.
-- Compatible con endpoints (`endpoints_compatible`) y con el ecosistema llama.cpp / Ollama.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponible.
+- Generacion de texto conversacional con modo de razonamiento y etiquetas think.
+- Razonamiento paso a paso y resolucion de problemas matematicos: 63,33 % en GSM8K@30 con la variante de 64 expertos.
+- Generacion de codigo: 78,0 % en HumanEval con la variante 64exp.
+- Uso de herramientas agente: 75 % en TechAgent@20 con la variante 64exp.
+- Ejecucion en llama.cpp y Ollama con Modelfile incluido que fija temperature 1.0, top_p 1.0, top_k 0, min_p 0.0 y nivel de esfuerzo de razonamiento 0.2.
+- Compatible con endpoints de la API de Hugging Face (tag endpoints_compatible).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en portátil con GPU de 6 GB: el modelo cabe al 100% en VRAM (4.400 MiB de pico para 64exp-Work con KV en Q8_0), lo que permite generar a ~35 tok/s en una RTX 4050 Laptop sin offload a CPU, un escenario inviable con las cuantizaciones sin podar (3,38 tok/s con UD-IQ3_XXS).
-- Prototipado de agentes conversacionales en entornos sin GPU de centro de datos: con 8k-16k de contexto y licencia Apache 2.0, sirve para desarrollar y depurar pipelines de razonamiento multi-paso en local antes de escalar a modelos mayores.
-- Generación de código asistida en IDE local: el checkpoint 64exp-Work reporta 78,0% en HumanEval en la tabla de variantes (aunque con la advertencia de calidad vigente), suficiente para autocompletado y explicación de fragmentos en un portátil.
-- Experimentación con técnicas de podado de MoE: el repositorio `AmSach/maple` y los scripts de calibración permiten reproducir y comparar estrategias de selección de expertos (frecuencia frente a REAP) sobre un modelo de 26.4B en hardware de consumo.
-- Servicio de chat de bajo coste con Ollama: el Modelfile `Modelfile.inkling2` facilita el despliegue con los parámetros de muestreo oficiales (`temperature 1.0`, `top_p 1.0`, `top_k 0`, `min_p 0.0`).
-- Evaluación comparativa de cuantizaciones GGUF: los datos de `llama-bench` publicados (pp512 y tg128) permiten usar el modelo como referencia para medir el impacto del podado en throughput y calidad.
+- Asistente local en portatil con GPU de 6 GB: la variante de 4,85 GB cabe integramente en VRAM con KV cache Q8_0 (4.400 MiB pico), permitiendo un asistente conversacional con razonamiento sin conexion y sin offload a CPU.
+- Programacion asistida en estaciones modestas: la variante de 64 expertos obtiene 78 % en HumanEval y corre a 42,6 tokens/s de generacion, suficiente para autocompletado y generacion de funciones en editores y pipelines de CI en maquinas sin GPU de datacenter.
+- Analisis de documentos extensos: la variante de 56 expertos soporta 16.384 tokens de contexto en 6 GB de VRAM, adecuada para resumir y responder preguntas sobre contratos, informes o logs largos.
+- Automatizacion agente con herramientas: los 75 % en TechAgent@20 la hacen viable para flujos multi-paso que invocan funciones locales en entornos de escritorio o edge.
+- Prototipado de investigacion sobre poda de MoE: el checkpoint y las tablas comparativas de KLD y PPL por metodo (REAP, LA-REAP, frecuencia, MAPLE) permiten reproducir y extender experimentos de compresion de expertos.
+- Evaluacion offline en entornos aislados: al empaquetarse en GGUF con llama.cpp u Ollama, se despliega en portatiles de campo sin acceso a red para tareas de generacion de texto y tutorias matematicas (63,33 % en GSM8K@30).
 
 ## Benchmarks y rendimiento
 
-Datos de `llama-bench -r 10` en RTX 4050 6GB Laptop (6.141 MiB VRAM, 96-bit, 192 GB/s, 50W TGP), llama.cpp b12774+ con Flash Attention y CUDA 12.4:
+Ablacion de cuantizacion tras poda, medida en RTX 4050 (incluye llama.cpp con bin_custom_sm89, esfuerzo bajo, presupuesto 384):
 
-| Configuración | Tamaño en disco | Offload GPU | pp512 (t/s) | tg128 (t/s) |
-|---|---|---|---|---|
-| Unpruned UD-IQ3_XXS | 11,66 GB | 18/49 capas | 12,36 ± 0,59 | 3,38 ± 0,51 |
-| Unpruned UD-IQ2_XXS | 8,49 GB | 14/49 capas | 83,04 ± 0,50 | 12,13 ± 0,84 |
-| MAPLE 64exp-Work (flagship) | 4,85 GB | 49/49 capas | 546,41 ± 1,94 | 35,83 ± 1,17 |
-| MAPLE 56exp-Blended (16k) | 4,39 GB | 49/49 capas | 550,04 ± 1,34 | 36,08 ± 0,13 |
+| Candidato | Tamano | pp512 / tg128 | WT2 PPL | HumanEval@30 | GSM8K@30 | TechAgent@20 |
+|---|---|---|---|---|---|---|
+| 64exp_unsloth_fixed | 4,85 GB | 877,2 / 42,6 | 13,06 | 6,67 % | 63,33 % | 75,0 % |
+| 64exp_blend50_reap_proxy | 4,85 GB | 885,9 / 42,4 | 11,87 | 3,33 % | 90,00 % | 75,0 % |
+| 64exp_blend50_maple | 4,85 GB | 874,8 / 41,9 | 11,92 | 13,33 % | 76,67 % | 80,0 % |
+| 74exp_blend50_maple | 5,42 GB | 129,7 / 23,4 | 10,90 | 16,67 % | 86,67 % | 85,0 % |
+| unpruned_128exp_baseline (UD-IQ2_XXS) | 8,49 GB | 31,6 / 5,47 | 8,45 | 96,67 % | 100,0 % | 90,0 % |
 
-Calidad (según el aviso de auditoría del 22-12-2026, que contradice parcialmente la tabla de variantes):
+Comparativa de metodos de poda a k=64 expertos frente al profesor de 128 (KLD / PPL / Top-1):
 
-| Checkpoint | WT2 PPL @20ch | WT2 PPL @40ch | GSM8K | ARC-AGI | TechAgent@20 |
-|---|---|---|---|---|---|
-| 64exp-Work | 37,39 | 30,01 | 13,3%-22,0% | 0,0% | no disponible |
-| 56exp-Blended | 30,81 | no disponible | 14,0% | no disponible | 50,0% |
-
-Referencia del modelo base BF16 (26.4B, 128 exp): SWE-v 79,2%, ARC-v1 84,5%. El checkpoint recomendado por el autor, `AmSach/Inkling-2-Mini-MAPLE-8GB-GGUF` (7,90 GB, 108/128 expertos), reporta WT2 PPL 7,39, HumanEval 89,02%, GSM8K 98,0% y TechAgent@20 95,0%.
+| Metodo | KLD / PPL / Top-1 | Reduccion KLD vs MAPLE v2 |
+|---|---|---|
+| reap_mean (REAP estandar) | 0,3682 / 5,756 / 80,71 % | baseline |
+| la_reap_hybrid | 0,2379 / 5,086 / 85,65 % | -25,7 % |
+| maple_v2_ridge (sin curar) | 0,2042 / 4,944 / 86,46 % | -14,2 % vs la_reap_hybrid |
+| MAPLE v2 + curacion KL 80 pasos | 0,1767 / 4,502 / 87,20 % | -52,0 % vs reap_mean |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 4.400 MiB de pico para 64exp-Work con KV en Q8_0 y contexto de 8.192; 4.020 MiB para 56exp-Blended con contexto de 16.384.
-- GPU objetivo: NVIDIA GeForce RTX 4050 / 3050 Laptop (6 GB). Cabe al 100% en VRAM sin offload.
-- GPU de gama superior (RTX 4090, A100, H100): compatibles, pero el modelo está optimizado para el escenario de 6 GB; no hay datos de rendimiento en esas GPUs.
-- Despliegue: llama.cpp (b12774+ recomendado), Ollama (Modelfile incluido), compatible con endpoints.
-- Throughput medido en RTX 4050: 546-550 t/s en prompt processing (pp512) y 35,8-36,1 t/s en generación (tg128).
+- VRAM pico de 4.400 MiB para la variante 64exp IQ2_XXS con KV cache Q8_0 y contexto de 8.192; 4.020 MiB para la variante 56exp con contexto de 16.384.
+- Disenado para GPU consumer de 6 GB: NVIDIA RTX 4050 y RTX 3050 para portatiles; todas las cifras publicadas se midieron en una RTX 4050 de 6.141 MiB.
+- Cabe en GPU consumer de 6 GB o superiores; en GPU de 8 GB o mas queda margen para contexto adicional.
+- Despliegue mediante llama.cpp y Ollama, con Modelfile incluido; no se documenta soporte en vLLM ni TGI.
+- Rendimiento medido: 874,8-885,9 tokens/s de prefill (pp512) y 41,9-42,6 tokens/s de generacion (tg128) para las variantes de 4,85 GB sin offload; la variante de 5,42 GB con 6 capas en CPU cae a 129,7 / 23,4.
+- El modelo sin podar de referencia (8,49 GB, UD-IQ2_XXS) con 14 capas en CPU baja a 31,6 / 5,47, lo que justifica la poda para GPU de 6 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Tamaño en disco | Despliegue en 6 GB |
+| Modelo | Parametros | Contexto | Hindley | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-MAPLE 64exp-Work | 26.4B totales / 3.4B activos (64/128 exp) | 8.192 | Apache 2.0 | 4,85 GB | Sí, 100% VRAM |
-| Inkling-2-Mini-MAPLE 56exp-Blended | 26.4B totales / 3.4B activos (56/128 exp) | 16.384 | Apache 2.0 | 4,39 GB | Sí, 100% VRAM |
-| Unsloth UD-IQ2_XXS (sin podar) | 26.4B totales / 3.4B activos (128/128 exp) | no disponible | Apache 2.0 | 8,49 GB | No, 14/49 capas |
-| Unsloth UD-IQ3_XXS (sin podar) | 26.4B totales / 3.4B activos (128/128 exp) | no disponible | Apache 2.0 | 11,66 GB | No, 18/49 capas |
-| Inkling-2-Mini-MAPLE 8GB (recomendado por el autor) | 26.4B totales / 3.4B activos (108/128 exp) | no disponible | Apache 2.0 | 7,90 GB | No en 6 GB |
+| Inkling-2-Mini MAPLE 64exp (este) | 26,4B totales, 3,4B activos | 8.192 | GSM8K@30 63,33 %, HE@30 13-78 % segun ablacion | Apache 2.0 | GGUF, 4,85 GB |
+| Inkling-2-Mini sin podar UD-IQ2_XXS | 26,4B totales, 3,4B activos | no disponible | GSM8K 100 %, HE 96,67 % | Apache 2.0 | GGUF, 8,49 GB |
+| AmSach/Inkling-2-Mini-MAPLE-8GB-GGUF | 26,4B totales, 108/128 expertos | no disponible | GSM8K(100) 98,0 %, HE(164) 89,02 % | Apache 2.0 | GGUF, 7,90 GB |
+
+La variante de 8 GB (108 de 128 expertos) es la referencia recomendada por el propio autor para maxima fidelidad cuando hay VRAM suficiente; la Sub-5GB sacrifica precision (13-63 % en GSM8K en las ablaciones de 4,85 GB) a cambio de caber sin offload en 6 GB.
 
 ## Limitaciones y advertencias
 
-- El aviso de auditoría de calidad del 22-12-2026 advierte de que los checkpoints `56exp-Blended` y `64exp-Work` actuales presentan un colapso grave de coherencia aritmética y lingüística: GSM8K entre 13,3% y 22,0%, ARC-AGI 0,0%, WT2 PPL de 30-37 y bucles aritméticos dentro de las etiquetas think.
-- Causa raíz identificada por el autor: imatrix de calibración local de solo 12,7 KB (162 líneas, ~3K tokens, `min_calls=1`, `r=0.348`) frente a los 8.238 chunks del imatrix de Unsloth, combinado con el bucle 3x de las capas 6-17 a IQ2_XXS.
-- El scorer de podado heredado (`maple_profile_inkling2.py`) tenía una superposición del 94,5% con un podado puramente por frecuencia y omitía la ponderación por norma de activación usada en REAP; ya se ha corregido en `AmSach/maple`.
-- El Modelfile original usaba `temp 0.6 / top_k 40 / min_p 0.05` y `Thinking effort level: 0.7`, parámetros que empeoraban el bucle; se recomienda usar los valores oficiales (`temperature 1.0`, `top_p 1.0`, `top_k 0`, `min_p 0.0`, `Thinking effort level: 0.2`).
-- Idiomas soportados: no disponibles en la información proporcionada.
-- Licencia Apache 2.0: permite uso comercial, pero el aviso de calidad desaconseja producción hasta que se publique la reconstrucción con calibración densa.
-- El autor recomienda usar `AmSach/Inkling-2-Mini-MAPLE-8GB-GGUF` (7,90 GB) para calidad razonable, aunque no cabe al 100% en VRAM de 6 GB.
+- La poda del 50 % de expertos degrada de forma notable tareas de codigo y matematicas frente al modelo sin podar: HumanEval cae de 96,67 % a 13,33 % en la ablacion 64exp_blend50_maple y GSM8K de 100 % a 63-90 % segun variante.
+- Las primeras versiones del perfil MAPLE (v1) producian bucles y ARG-AGI 0 % por una calibracion insuficiente (12,7 KB); aunque v2 corrige la causa, conviene validar salidas largas en produccion ante posibles derivas entre pasadas del bucle.
+- La divergencia de enrutamiento entre pasadas (Jaccard Top-32 de 0,7778 en L10 a 0,1852 en L17) indica sensibilidad del bucle de capas a contexto largo.
+- No hay datos de idiomas soportados ni de sesgos; el entrenamiento y evaluacion publicados son en ingles y no se documenta rendimiento multilingue.
+- Licencia Apache 2.0 del repo, derivada de thinkingmachines/Inkling-2-Mini y unsloth/Inkling-2-Mini-GGUF: verificar condiciones del modelo base antes de uso comercial.
+- Las variantes completamente podadas y cuantizadas con llama-imatrix (UD-IQ2_XXS, UD-Q2_K_XL, LA-IQ4_XS) estan pendientes de subida; no se reclaman cifras no publicadas.
+- Riesgo de alucinacion inherente a modelos de 3,4B activos con poda agresiva; en tareas factibles usar la variante de 8 GB o el modelo sin podar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AmSach/Inkling-2-Mini-MAPLE-Sub5GB-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantizaciones GGUF sin podar: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Repositorio MAPLE: https://huggingface.co/AmSach/maple
-- Checkpoint alternativo recomendado: https://huggingface.co/AmSach/Inkling-2-Mini-MAPLE-8GB-GGUF
+- GGUF del base: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Variante de 8 GB recommended: https://huggingface.co/AmSach/Inkling-2-Mini-MAPLE-8GB-GGUF

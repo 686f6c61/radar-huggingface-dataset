@@ -1,83 +1,108 @@
 # litetune/qwen3-0.6b-litert-lm
 
 ## Resumen
-`litetune/qwen3-0.6b-litert-lm` es la conversion del modelo base `Qwen/Qwen3-0.6B` a ficheros `.litertlm` para ejecucion en dispositivo con LiteRT-LM 0.21.0. Lo publica litetune (version 0.13.1 de la herramienta de conversion), sobre el checkpoint `c1899de2` de Qwen. El objetivo no es entrenar un modelo nuevo, sino empaquetar un modelo de 0,6B parametros con cuantizacion int8 dinamica de pesos y activaciones en fp32 para que corra en CPU, GPU o NPU de telefonos y otros dispositivos edge.
+`litetune/qwen3-0.6b-litert-lm` es una conversión cuantizada del modelo `Qwen/Qwen3-0.6B` de Qwen (Alibaba) preparada por litetune para el runtime LiteRT-LM 0.21.0, orientado a inferencia on-device. El repositorio empaqueta el modelo en ficheros `.litertlm`: un bundle int8 para CPU (771 MB) y cuatro builds compilados específicamente para las NPU de los SoC Qualcomm Snapdragon SM8550, SM8650, SM8750 y SM8850, usando QAIRT 2.53.0. El objetivo es ejecutar un modelo de 0,6 mil millones de parámetros con contexto de 32.768 tokens directamente en dispositivos, sin depender de infraestructura cloud.
 
-Es relevante ahora porque cubre la brecha entre checkpoints de investigacion en safetensors y despliegue real en produccion movil: el repositorio ofrece un fichero int8 verificado contra el modelo original en transformers (float32) y cuatro variantes compiladas para NPU de Qualcomm Snapdragon (SM8550, SM8650, SM8750 y SM8850) via QAIRT 2.53.0. El paquete incluye la plantilla de chat y no requiere infraestructura de servidor.
+El modelo base Qwen3-0.6B es un modelo de texto con modo de razonamiento conmutable: puede operar en modo "thinking" (por defecto) o en modo directo sin razonamiento. En esta conversión el autor reporta que la cuantización int8 no introduce una degradación clara de precisión frente al original (30,9 % frente a 31,4 % de exactitud en un test de clasificación de emociones sobre 1.000 filas de `dair-ai/emotion`), y publica métricas de prefill y decodificación en dos teléfonos con NPU (Galaxy S25 Ultra y Galaxy S23 Ultra).
 
-El repo ocupa 3,9 GB y cada `model.litertlm` ronda los 771-782 MB. La licencia es Apache 2.0, heredada del modelo base.
+Su relevancia actual radica en que demuestra un flujo completo de conversión y verificación de un LLM para NPU móvil (el repositorio se publicó el 26 de diciembre de 2026), con auditoría de pérdida de precisión, hashes y limitaciones documentadas por fichero en `convert.json`. Es, además, el primer modelo de una familia distinta a Gemma que pasa por el pipeline de litetune, según las mediciones publicadas por el propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la informacion proporcionada (modelo base Qwen3-0.6B) |
-| Parametros totales | 0,6B (segun nombre del modelo y base_model Qwen/Qwen3-0.6B) |
-| Parametros activos | no aplica (no consta que sea MoE) |
-| Longitud de contexto | no disponible para el modelo base; en los ficheros NPU el KV cache compilado es de 1024 posiciones y el prefill de 128 tokens |
-| Tipos de cuantizacion | int8 dinamico de pesos con activaciones fp32 (`dynamic_wi8_afp32`) para CPU/GPU; variantes NPU compiladas con QAIRT 2.53.0 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.litertlm` (LiteRT-LM); ficheros int8 de ~771 MB y NPU de ~780 MB |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-0.6B); el repositorio no detalla más |
+| Parametros totales | 0,6 mil millones (modelo base Qwen3-0.6B) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | 32.768 tokens en el modelo base; los bundles NPU compilados con caché KV de 1.024 posiciones y prefill de 128 tokens, calibrados hasta 891 tokens renderizados de prompt |
+| Tipos de cuantizacion | `dynamic_wi8_afp32` (pesos int8 dinámicos, activaciones float32) para el bundle CPU; builds NPU compilados con QAIRT 2.53.0 (cuantización interna no detallada) |
+| Idiomas soportados | no disponible (la model card no declara idiomas; el modelo base Qwen3 es multilingüe, pero no se confirma en este repositorio) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.litertlm` (bundle LiteRT-LM); no se publican safetensors ni GGUF |
+
+Otros datos de empaquetado: el repo ocupa 5,5 GB; `int8/model.litertlm` pesa 771.109.808 bytes; los builds NPU pesan entre 780.636.051 y 782.208.915 bytes; el id de modelo base es `Qwen/Qwen3-0.6B` en la revisión `c1899de2`; la conversión se hizo con litetune 0.13.1 (`litetune convert litertlm`) y los builds NPU con `litert-lm-builder` y `ai-edge-litert` en versiones nightly de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
-Este repositorio no entrena un modelo: convierte y cuantiza `Qwen/Qwen3-0.6B` (checkpoint en la revision `c1899de2`) con litetune 0.13.1 a bundles `.litertlm` para LiteRT-LM 0.21.0. La arquitectura subyacente es la del Qwen3-0.6B original; la informacion proporcionada no detalla capas, atencion ni dimensiones.
+El repositorio no entrena un modelo nuevo: convierte el checkpoint `Qwen/Qwen3-0.6B` (revisión `c1899de2`) a LiteRT-LM y lo cuantiza. La arquitectura subyacente es la de Qwen3-0.6B: transformer decoder-only de 0,6 mil millones de parámetros con ventana de 32.768 tokens, capacidad de conmutar entre modo de razonamiento y modo directo, y plantilla de chat embebida en el bundle. No se documentan en esta ficha el número de capas, las dimensiones ocultas, el vocabulario ni la composición del dataset de entrenamiento, porque la model card no los incluye.
 
-El proceso de conversion incluye una receta de cuantizacion `dynamic_wi8_afp32` (pesos int8, activaciones fp32) para el path CPU/GPU y compilaciones especificas para NPU de Qualcomm via QAIRT 2.53.0, con `litert-lm-builder 0.22.0.dev20261221` y `ai-edge-litert 2.6.0.dev20261221` (builds nightly). La validacion (`litetune verify`) compara las respuestas del fichero convertido con el modelo original en transformers en float32 sobre filas retenidas de una tarea de emociones a seis clases, con la plantilla de chat sin modo thinking; comprueba primero respuestas no vacias ni degeneradas y luego la coincidencia exacta del texto. Los ficheros NPU no se han ejecutado en dispositivo: el backend CPU/GPU de LiteRT-LM no puede ejecutar el grafo compilado.
+Las innovaciones prácticas de esta publicación están en el pipeline de conversión y verificación: compilación específica por SoC mediante QAIRT 2.53.0, calibración con prompts de longitud conocida, registro de `sha256`, versiones de toolchain y limitaciones en cada `convert.json`, y una metodología de evaluación de la pérdida por cuantización usando respuestas emparejadas e intervalos de confianza del 95 % por McNemar. Los bundles NPU fijan prefill de 128 tokens y caché KV de 1.024 posiciones en tiempo de compilación, lo que acota su uso a prompts cortos. La librería de Qwen3 identifica el modo de razonamiento con etiquetas think, que vienen desactivadas en las pruebas de calidad y activadas por defecto en el ejemplo de código (la respuesta de razonamiento se devuelve en `reply.channels["thought"]`).
 
 ## Capacidades
-- Generacion de texto conversacional con plantilla de chat incluida en el bundle y aplicada por el runtime.
-- Instrucciones en una tarea de clasificacion de emociones verificada (seis clases) sobre el fichero int8.
-- Soporte de conversaciones multi-turno mediante `create_conversation()` en la API Python de `litert_lm`.
-- Ejecucion en dispositivo en Android, iOS, web y Flutter a traves de LiteRT-LM.
-- Despliegue con backend CPU y GPU; las variantes NPU apuntan a aceleracion en Snapdragon.
-- Fine-tuning sobre datos propios mediante litetune (documentado en litetune.dev).
-- Tool calling, agentes, matematicas, codigo, vision o audio: no consta en la informacion proporcionada.
+- Generación de texto en modo directo y en modo de razonamiento conmutable (la respuesta de pensamiento se entrega en un canal separado, `reply.channels["thought"]`).
+- Comprensión y clasificación de texto corto: el test de calidad usa instrucciones de clasificación en seis emociones (sadness, joy, love, anger, fear, surprise).
+- Plantilla de chat aplicada por el propio runtime desde el bundle, sin necesidad de aplicar la plantilla en el cliente.
+- Ejecución on-device en CPU (LiteRT-LM) y en acelerador NPU de Qualcomm Snapdragon (backend NPU de LiteRT-LM).
+- Integración con la API de Python `litert_lm.Engine` y `Engine.create_conversation`, y con la CLI `litert-lm run`.
+- Soporte de conversaciones multi-turno a través del objeto `conversation`.
+- Capacidades de tool calling, agentes, visión, audio, matemáticas o código específicas: no disponible, no se documentan en la model card.
 
 ## Casos de uso
-- Clasificacion ligera de emociones o sentimiento en movil: el bundle verificado responde a instrucciones del tipo "responde con una de seis palabras de emocion", lo que permite integrarlo en apps offline de bienestar o analisis de feedback sin enviar texto a la nube.
-- Asistente conversacional offline en apps Android e iOS: la API `Engine`/`create_conversation` de `litert_lm` permite mantener hilos con contexto de hasta 1024 posiciones en las variantes NPU, adecuado para respuestas breves y locales.
-- Autocompletado o sugerencias de texto en editores moviles: el fichero int8 de ~771 MB cabe en memoria de un telefono de gama media-alta y no exige red.
-- Prototipado rapido de chat en Flutter o web con LiteRT-LM: el bundle lleva la plantilla de chat y se carga en una linea (`litert-lm run ./int8/model.litertlm`), lo que acelera demos sin backend.
-- Evaluacion academica de cuantizacion en dispositivo: la comparacion verificada contra transformers float32 en filas retenidas sirve como linea base para medir perdida de calidad al desplegar.
-- Inferencia privada en entornos sin conectividad: casos de salud, educacion o campo con requisitos de no salida de datos, al ejecutarse localmente en NPU o CPU.
-- Benchmark de NPUs Snapdragon: las cuatro carpetas compiladas para SM8550/8650/8750/8850 permiten comparar rendimiento entre generaciones de SoC con QAIRT 2.53.0.
+- Clasificación e etiquetado de texto en dispositivo: el propio autor lo evalúa con instrucciones de emoción sobre `dair-ai/emotion`; serviría para moderación o triaje de mensajes en el terminal sin salida a red. Adecuado porque el error medido frente al modelo original es de −0,5 puntos porcentuales en el bundle int8 (sin diferencia clara).
+- Asistente de texto embebido en aplicaciones Android: los builds `npu-SM8750/` y `npu-SM8550/` ejecutan sobre NPU con 73 y 41 tokens/s de decodificación respectivamente, suficiente para respuestas cortas en una app nativa.
+- Autocompletado y redacción corta en apps móviles: cada bundle NPU precompila prefill de 128 tokens y caché KV de 1.024 posiciones, encaje exacto para prompts breves con varios turnos cortos.
+- Procesamiento por lotes en un portátil Apple con CPU: el bundle `int8/` se ha probado en el CPU de un Apple M5 Pro con LiteRT-LM 0.21.0, lo que permite pruebas de integración y evaluaciones locales sin GPU.
+- Generación con razonamiento explícito cuando se necesita trazar la decisión: el modo thinking devuelve el razonamiento en `reply.channels["thought"]`, útil para depurar prompts y para auditoría de respuestas en prototipos.
+- Layouts de privacidad en edge: al cargar el `.litertlm` localmente con `litert_lm.Engine`, los datos no salen del dispositivo, lo que encaja con entornos sanitarios o industriales donde no se permite enviar texto a cloud.
+- Integración en CI/CD para validar cuantizaciones: el flujo `litetune verify --backend npu` sobre un conjunto fijo de 1.000 filas con estadística de McNemar puede replicarse para detectar regresiones al actualizar el runtime o el toolchain.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la informacion disponible (solo consta que `litetune verify` paso en los ficheros CPU/GPU sobre una tarea de emociones con coincidencia exacta, sin cifras).
+El único benchmark publicado es un test propio de clasificación de emociones con `dair-ai/emotion` (1.000 filas, exactitud estricta por palabra esperada, pensamiento desactivado).
+
+| Modelo / fichero | Exactitud | Cambio vs. original | Exactitud original en la misma ejecución | Filas |
+|---|---|---|---|---|
+| `int8/` (CPU) | 30,9 % | −0,5 puntos (sin diferencia clara) | 31,4 % | 1.000 |
+| `npu-SM8750/` (Galaxy S25 Ultra) | 32,5 % | +0,5 puntos (sin diferencia clara) | 32,0 % | 1.000 |
+| `npu-SM8550/` (Galaxy S23 Ultra) | 33,1 % | +1,1 puntos (claramente superior) | 32,0 % | 1.000 |
+| `npu-SM8650/` | no disponible | no disponible | no disponible | no ejercitado en dispositivo |
+| `npu-SM8850/` | no disponible | no disponible | no disponible | no ejercitado en dispositivo |
+
+Rendimiento de los builds NPU medidos en dispositivo (medianas sobre 1.000 filas):
+
+| Fichero | Dispositivo | ms por prompt | Tokens/s de prefill | Tokens/s de decodificación |
+|---|---|---|---|---|
+| `npu-SM8750/` | Galaxy S25 Ultra | 213 | 1.272 | 73 |
+| `npu-SM8550/` | Galaxy S23 Ultra | 373 | 758 | 41 |
+
+Los cambios se expresan en puntos porcentuales y los intervalos son del 95 % mediante McNemar; el autor indica «sin diferencia clara» cuando el intervalo incluye cero. No hay datos de MMLU, HumanEval, GSM8K ni de comparación con otros modelos en la información disponible.
 
 ## Requisitos de hardware
-- VRAM/RAM: cada fichero `.litertlm` pesa entre ~771 MB (int8) y ~782 MB (NPU), por lo que el espacio de pesos ronda los 0,77-0,78 GB; los requisitos de memoria de trabajo dependen del prefill (128 tokens) y del KV cache (1024 posiciones) en el caso NPU.
-- GPUs: no aplica en sentido estricto, al tratarse de LiteRT-LM en dispositivo; no se indican modelos de GPU de datacenter.
-- Cabe en hardware consumer movil: si, en telefonos con Snapdragon SM8550, SM8650, SM8750 o SM8850 para las variantes NPU; la variante int8 puede ir en CPU/GPU del dispositivo.
-- Opciones de despliegue: LiteRT-LM 0.21.0 (`pip install litert-lm==0.21.0`, `litert-lm run ./int8/model.litertlm`), API Python `litert_lm.Engine` con backend CPU o GPU, y runtime LiteRT-LM en Android, iOS, web y Flutter.
-- Latencia y throughput: no disponibles; las variantes NPU no se han ejecutado en dispositivo.
-- Advertencia de ventana: prompts de mas de 891 tokens renderizados quedan fuera de la calibracion de los ficheros NPU segun su `convert.json`.
+- Bundle CPU `int8/model.litertlm`: 771.109.808 bytes de fichero, equivalente a unos 0,72 GiB en disco; la memoria en runtime es mayor por la caché KV y el estado del ejecutor (no cuantificada en la model card). No requiere GPU.
+- Prueba documentada: CPU de un Apple M5 Pro con LiteRT-LM 0.21.0.
+- Builds NPU: requieren un teléfono Qualcomm Snapdragon del SoC exacto para el que se compiló el fichero (SM8550, SM8650, SM8750 o SM8850), con el backend NPU de LiteRT-LM. Dos de los cuatro no se han llegado a ejecutar en dispositivo.
+- No hay datos de VRAM ni de ejecución en GPU de consumo (RTX 4090, RTX 5090) ni en A100/H100; el backend GPU de LiteRT-LM no se ha probado.
+- Opciones de despliegue: LiteRT-LM 0.21.0 (Python `litert_lm.Engine` y CLI `litetr-lm run`/`litert-lm run`), más `hf download` de `huggingface_hub` para obtener los ficheros. No se publican conversiones para vLLM, llama.cpp, Ollama ni TGI.
+- Tokens/s de decodificación: 73 (SM8750) y 41 (SM8550); prefill de 1.272 y 758 tokens/s respectivamente. No hay tasas publicadas para el bundle CPU.
+- El runtime exige LiteRT-LM exactamente 0.21.0 según el ejemplo y las pruebas del autor; versiones distintas no están validadas en esta ficha.
 
 ## Comparativa con modelos similares
+No hay en la información disponible datos de rendimiento comparativo entre este bundle y otras conversiones para edge. La comparativa que sigue es de scope y licencia, no de calidad.
 
-| Modelo | Parametros | Contexto | Licencia | Formato / despliegue | Estado |
-|---|---|---|---|---|---|
-| litetune/qwen3-0.6b-litert-lm | 0,6B | 1024 posiciones de KV en ficheros NPU; base no disponible | Apache 2.0 | `.litertlm` (LiteRT-LM) | Verificado en CPU/GPU, NPU no probado en dispositivos |
-| Qwen/Qwen3-0.6B | 0,6B | no disponible | Apache 2.0 | safetensors, transformers | Modelo original |
-| Otras conversiones de Qwen3-0.6B a GGUF | 0,6B | no disponible | Apache 2.0 (base) | GGUF, llama.cpp/Ollama | no disponible en la informacion proporcionada |
-| Otros modelos Gemma de litetune para LiteRT-LM | no disponible | no disponible | no disponible | `.litertlm` | Mencionados en MEASUREMENTS.md |
+| Modelo | Parámetros | Contexto | Formato / runtime | Licencia | Ejecución en dispositivo | Resultados publicados |
+|---|---|---|---|---|---|---|
+| `litetune/qwen3-0.6b-litert-lm` | 0,6 B | 32.768 en el base; 1.024 posiciones de caché KV y 891 tokens de prompt en los builds NPU | `.litertlm` / LiteRT-LM 0.21.0 | Apache-2.0 | CPU y NPU Snapdragon | Exactitud 30,9 % en el test de emociones; tokens/s en S25 Ultra y S23 Ultra |
+| `Qwen/Qwen3-0.6B` (original) | 0,6 B | 32.768 | safetensors / Transformers, float32 en las pruebas | Apache-2.0 | No, requiere entorno Python y suficiente RAM | 31,4 % en el mismo test |
+| Otras conversiones LiteRT-LM (p. ej. familia Gemma citada por el autor) | no disponible | no disponible | `.litertlm` | no disponible | no disponible | El autor menciona que esta es la primera familia distinta a Gemma en su pipeline |
+
+La licencia Apache-2.0 es la misma en el modelo base y en la conversión; el bundle `int8/` está 0,5 puntos por debajo del original en la única tarea evaluada, sin significancia estadística.
 
 ## Limitaciones y advertencias
-- Las cuatro variantes NPU no se han ejecutado en dispositivo: el backend CPU/GPU de LiteRT-LM no ejecuta el grafo compilado y `litetune verify` no pudo medir su calidad en runtime.
-- Los ficheros NPU se compilan con builds nightly (`litert-lm-builder 0.22.0.dev20261221`, `ai-edge-litert 2.6.0.dev20261221`) y QAIRT 2.53.0: versiones no estables que pueden cambiar.
-- Ventana de contexto limitada en NPU: prefill de 128 tokens y KV cache de 1024 posiciones; no se deben servir prompts de mas de 891 tokens renderizados.
-- La verificacion cubre una unica tarea (clasificacion de emociones en seis clases) con coincidencia exacta y modo thinking desactivado; no mide razonamiento, codigo, matematicas ni multilingue.
-- Licencia Apache 2.0 con aviso de que los ficheros son modificaciones (convertidos y cuantizados) del checkpoint original; conservar el aviso de licencia en redistribuciones.
-- No se detallan idiomas soportados ni sesgos; el rendimiento real en produccion debe medirse en el dispositivo destino.
-- Riesgo de alucinacion y degradacion por cuantizacion int8 no cuantificado con cifras en la informacion dada.
+- Los datos de calidad provienen de un solo test, de clasificación de emociones con exactitud por palabra, sobre 1.000 filas y con el modo de pensamiento desactivado; no hay evaluación de generación abierta, código, matemáticas ni multilingüe.
+- Los builds NPU están atados a un SoC concreto y a QAIRT 2.53.0; no funcionan en otro Snapdragon ni, presumiblemente, con otra versión del runtime. `npu-SM8650/` y `npu-SM8850/` no se han ejecutado en dispositivo y sus cifras son desconocidas.
+- Los bundles NPU se compilaron con prefill de 128 tokens y caché KV de 1.024 posiciones; el autor indica que los prompts de más de 891 tokens renderizados quedan fuera de la calibración y que no se deben servir. Usar el contexto de 32.768 tokens del modelo base con estos ficheros no es viable.
+- La evaluación de calidad se hizo con el modo de pensamiento desactivado; el comportamiento del modo thinking (activado por defecto en el runtime) no está medido.
+- El runtime probado es LiteRT-LM 0.21.0 sobre el CPU de un Apple M5 Pro y el backend NPU en dos teléfonos; el backend GPU de LiteRT-LM no se ha probado.
+- La codificación de pesos usada en los builds NPU no se detalla más allá del toolchain; el único parámetro publicado es `dynamic_wi8_afp32` para CPU.
+- Licencia Apache-2.0: permitido el uso comercial con cumplimiento de atribución y avisos; no se documentan restricciones adicionales en la model card.
+- Con 0,6 mil millones de parámetros el modelo es propenso a errores en tareas de razonamiento largo o hechos específicos; no hay datos de tasas de alucinación.
+- El repositorio lleva publicado desde el 26 de diciembre de 2026 y tiene 52 descargas y 0 likes; la comunidad aún no lo ha validado de forma independiente.
+- Los builds usan dependencias nightly (`litert-lm-builder` y `ai-edge-litert` de diciembre de 2026), lo que añade riesgo de incompatibilidad con versiones estables.
 
 ## Enlaces
 - Hugging Face: https://huggingface.co/litetune/qwen3-0.6b-litert-lm
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Repositorio de litetune: https://github.com/DenisovAV/litetune
-- Documentacion de verify: https://github.com/DenisovAV/litetune/blob/main/docs/verify.md
-- Mediciones (MEASUREMENTS.md): https://github.com/DenisovAV/litetune/blob/main/MEASUREMENTS.md#a-fourth-family-and-the-first-that-is-not-gemma
-- Uso en apps: https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
-- LiteRT-LM API overview: https://developers.google.com/edge/litert-lm/api_overview
+- Página del modelo en litetune: https://litetune.dev/models/qwen3-0-6b
+- Mediciones del autor: https://litetune.dev/measurements#a-fourth-family-and-the-first-that-is-not-gemma
+- Proyecto litetune (GitHub): https://github.com/DenisovAV/litetune
+- Documentación de uso en apps: https://github.com/DenisovAV/litetune/blob/main/docs/apps.md
 - Sitio de litetune: https://litetune.dev
+- Dataset de evaluación: https://huggingface.co/datasets/dair-ai/emotion

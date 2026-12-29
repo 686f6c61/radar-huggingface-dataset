@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Auren-Flash es un modelo de lenguaje de 27.854.794.240 parametros (aproximadamente 27,9 mil millones) publicado por Zapdev-Labs, del que mradermacher ha generado una coleccion de cuantizaciones en formato GGUF bajo el identificador mradermacher/Auren-Flash-GGUF. La model card lo etiqueta con los dominios de seguridad defensiva (defensive-security), triaje de incidentes (incident-triage) y programacion (coding), ademas de la marca muse-glimmer, lo que sugiere un enfasis en tareas de analisis tecnico y generacion de codigo orientadas a operaciones de seguridad.
+Auren-Flash-GGUF es la distribucion en formato GGUF del modelo Auren-Flash, desarrollado por Zapdev-Labs y cuantizado por mradermacher. Se trata de un modelo conversacional de 27.854.794.240 parametros (unos 27,9 mil millones) orientado a seguridad defensiva, triaje de incidentes y generacion de codigo, publicado bajo licencia Apache 2.0. Esta version GGUF incluye ademas suplementos multimodales (archivos mmproj), lo que indica capacidad de procesamiento de imagenes o entrada multimodal.
 
-El modelo base se distribuye en formato transformers/safetensors con licencia Apache 2.0, y esta reedicion aporta pesos cuantizados entre 10,8 GB (Q2_K) y 29,7 GB (Q8_0), junto con adaptadores multimodales mmproj en Q8_0 y f16. Esta disponibilidad en GGUF permite ejecutar un modelo de casi 28.000 millones de parametros en hardware de consumo mediante llama.cpp u Ollama, algo relevante para equipos que necesitan desplegar analisis de codigo y triaje de incidentes en entornos locales o air-gapped sin depender de APIs externas.
+La relevancia de esta ficha radica en que mradermacher ofrece un catalogo completo de cuantizaciones estaticas (desde Q2_K de 10,8 GB hasta Q8_0 de 29,7 GB), lo que permite desplegar un modelo de casi 28.000 millones de parametros en hardware de consumo mediante llama.cpp u Ollama, sin necesidad de GPUs de datacenter. La etiqueta "endpoints_compatible" indica compatibilidad con APIs de inferencia estandar.
 
-La informacion publicada es escasa: no se detallan arquitectura interna, longitud de contexto, datos de entrenamiento ni resultados de benchmarks, por lo que esta ficha se limita a los datos verificables en los metadatos del Hub y en la model card de la cuantizacion.
+El modelo base esta pensado para tareas de seguridad defensiva y analisis de codigo, con soporte declarado solo para ingles. No hay informacion publicada sobre la longitud de contexto, los datos de entrenamiento ni resultados de benchmarks en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer de tipo decoder-only, inferido de la libreria transformers; no confirmado en la informacion) |
-| Parametros totales | 27.854.794.240 (aproximadamente 27,9 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base: Zapdev-Labs/Auren-Flash; no se detalla si es transformer denso o MoE) |
+| Parametros totales | 27.854.794.240 (~27,9 B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, x-f16 (segun metadatos de la cuantizacion); mmproj en Q8_0 y f16 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; versiones ponderadas/imatrix en repo Auren-Flash-i1-GGUF |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors |
+| Formato de pesos | GGUF (safetensors en el modelo base); suplementos mmproj-Q8_0 y mmproj-f16 para multimodal |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo base Zapdev-Labs/Auren-Flash: se desconoce si emplea atencion completa, atencion lineal, mezcla de expertos o una combinacion hibrida, asi como el numero de capas y cabezas de atencion. Los metadatos del Hub indican la libreria transformers y pesos en safetensors, lo que confirma un modelo compatible con el ecosistema Hugging Face, pero no aporta detalles estructurales.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base Zapdev-Labs/Auren-Flash en los metadatos ni en la model card proporcionada. Los tags del repositorio indican que es un modelo de transformers con pesos en safetensors, conversacional, y asociado a los dominios "defensive-security", "incident-triage" y "coding", ademas de la etiqueta "muse-glimmer". La presencia de archivos mmproj (multi-modal supplement) sugiere que el modelo soporta entrada multimodal, probablemente vision-lenguaje, aunque no se especifica el tipo exacto de modalidad.
 
-Tampoco hay datos sobre el entrenamiento: numero de tokens, composicion del corpus, uso de RLHF, DPO u otras tecnicas de alineacion. La model card de la cuantizacion unicamente documenta el proceso de conversion de safetensors a GGUF con quantize_version 2 y convert_type hf, y lista los tipos de cuantizacion generados. Las etiquetas del repositorio (defensive-security, incident-triage, coding) apuntan a un ajuste orientado a tareas tecnicas de seguridad y programacion, pero no se especifica el metodo de ajuste.
+No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de alineacion como RLHF o DPO. Tampoco hay informacion sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El proceso de cuantizacion realizado por mradermacher es estatico (quantize_version 2, output_tensor_quantised 1), con conversion desde el formato HF original.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (etiqueta conversational en los metadatos).
-- Programacion y generacion de codigo, segun la etiqueta coding del repositorio.
-- Seguridad defensiva y triaje de incidentes, segun las etiquetas defensive-security e incident-triage.
-- Capacidades multimodales: la presencia de ficheros mmproj (Q8_0 y f16) indica soporte de entrada de imagenes o vision en la arquitectura del modelo base, aunque no se detalla el alcance.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que sugiere despliegue mediante servidores de inferencia compatibles con la API de OpenAI.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion.
+- Generacion de texto conversacional en ingles.
+- Capacidades orientadas a seguridad defensiva y triaje de incidentes, segun los tags del modelo ("defensive-security", "incident-triage").
+- Generacion y analisis de codigo ("coding").
+- Soporte multimodal: el repositorio incluye archivos mmproj-Q8_0 y mmproj-f16, lo que indica procesamiento de entrada multimodal (se presupone vision, aunque no se detalla).
+- Compatibilidad con endpoints de inferencia estandar ("endpoints_compatible").
+- No se confirma soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se confirma soporte multilingue fuera del ingles.
+- No se confirma modo de razonamiento explicito (etiquetas think) ni capacidades de audio.
 
 ## Casos de uso
 
-- Triaje de alertas de seguridad: el modelo puede clasificar y priorizar alertas de SIEM o EDR en ingles, resumiendo el contexto de cada incidente; la etiqueta incident-triage indica un ajuste especifico para esta tarea.
-- Analisis de codigo en revisiones de seguridad: con soporte para generacion de codigo, puede revisar fragmentos en busca de vulnerabilidades comunes y proponer parches dentro de un pipeline de CI/CD.
-- Asistente de programacion local: al disponer de cuantizaciones Q4_K_M de 17 GB, puede desplegarse en una estacion de trabajo con GPU consumer para autocompletado y explicacion de codigo sin enviar datos a la nube.
-- Despliegue en entornos air-gapped: la licencia Apache 2.0 y el formato GGUF permiten ejecutar el modelo en infraestructura aislada mediante llama.cpp u Ollama, requisito habitual en equipos de seguridad defensiva.
-- Generacion de informes tecnicos de incidentes: el modelo puede redactar resumenes post-incidente en ingles a partir de registros y notas del analista.
-- Chat conversacional de soporte tecnico: la etiqueta conversational y la compatibilidad con endpoints permiten integrarlo como backend de un asistente interno de soporte para desarrolladores.
-- Procesamiento de capturas y documentos con componente visual: los adaptadores mmproj permiten, en cliente compatible con llama.cpp, alimentar imagenes junto con texto, por ejemplo diagramas de arquitectura o capturas de paneles de alertas.
+- Triaje de incidentes de seguridad: el modelo esta etiquetado especificamente para "incident-triage"; puede procesar descripciones de alertas o logs y clasificar la severidad y el tipo de incidente para derivar a los analistas adecuados.
+- Asistente de seguridad defensiva: analisis de informes, explicacion de vulnerabilidades y generacion de recomendaciones de mitigacion en un contexto conversacional en ingles.
+- Revision y generacion de codigo: con la etiqueta "coding", puede integrarse en pipelines de revision de codigo o generacion de parches en entornos donde se requiera una licencia permisiva Apache 2.0.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M (17,0 GB) y Q4_K_S (16,2 GB) permiten ejecutar el modelo en GPUs de consumo de 24 GB (por ejemplo RTX 4090) mediante llama.cpp u Ollama, algo inviable con el modelo en precision completa.
+- Analisis multimodal de documentos: el suplemento mmproj permite combinar entrada de imagenes (capturas, diagramas) con texto, utilizable para revisar capturas de pantalla de alertas o documentacion tecnica.
+- Integracion en entornos on-premise con requisitos de licencia: la licencia Apache 2.0 permite uso comercial sin las restricciones de licencias de investigación; adecuado para despliegue local en infraestructuras de seguridad corporativa.
+- Servicio conversacional en ingles con contexto de codigo y seguridad: utilizable como backend en herramientas internas de asistencia a desarrolladores o equipos de operaciones.
 
 ## Benchmarks y rendimiento
 
@@ -55,41 +54,47 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K aproximadamente 11-12 GB; Q3_K_M aproximadamente 14-15 GB; Q4_K_S aproximadamente 17 GB; Q4_K_M aproximadamente 18 GB; Q6_K aproximadamente 24 GB; Q8_0 aproximadamente 31 GB.
-- GPU recomendadas: Q8_0 y Q6_K encajan en una A100 40/80 GB, H100 o RTX 6000 Ada; Q4_K_M encaja en una RTX 4090 (24 GB) o RTX 3090 con margen reducido para contexto; Q2_K y Q3_K_S pueden ejecutarse en GPUs de 12-16 GB.
-- Cabe en GPU consumer: si, en RTX 4090/3090 con Q4_K_S o Q4_K_M, y en GPUs de 12 GB con Q2_K o Q3_K_S, siempre que se ajuste la longitud de contexto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier servidor compatible con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI, y la etiqueta endpoints_compatible sugiere integracion con APIs tipo OpenAI. Los ficheros mmproj requieren un cliente con soporte multimodal de llama.cpp.
-- Latencia y throughput estimados: no disponibles en la informacion. Para orientacion general, un modelo denso de 27,9 mil millones de parametros en Q4_K_M sobre una RTX 4090 suele quedar en el rango de decenas de tokens por segundo, pero se trata de una estimacion generica no verificada para este modelo.
-- Nota sobre el repositorio: el tamano total del repo es de 182,2 GB, por lo que conviene descargar solo el fichero de cuantizacion deseado.
+- VRAM estimada para inferencia segun cuantizacion (tamano del archivo, mas overhead de contexto y KV cache):
+  - Q2_K: 10,8 GB.
+  - Q3_K_S: 12,6 GB; Q3_K_M: 13,8 GB; Q3_K_L: 14,8 GB.
+  - IQ4_XS: 15,4 GB.
+  - Q4_K_S: 16,2 GB; Q4_K_M: 17,0 GB (recomendadas por el cuantizador: "fast, recommended").
+  - Q5_K_S: 19,4 GB; Q5_K_M: 19,9 GB.
+  - Q6_K: 23,0 GB.
+  - Q8_0: 29,7 GB.
+  - Suplemento multimodal: mmproj-Q8_0 de 2,2 GB o mmproj-f16 de 3,9 GB.
+- GPU recomendadas: no hay recomendaciones oficiales publicadas. Por tamano, una GPU de 24 GB (RTX 4090, RTX 3090) puede alojar cuantizaciones de Q4_K_S a Q4_K_M con contexto moderado; Q6_K y Q8_0 requieren GPUs de 32 GB o superiores (A100 40 GB, H100, RTX 5090) o bien reparto CPU/GPU.
+- Cabe en GPU de consumo: si, en GPUs de 24 GB con cuantizaciones Q4 o inferiores; las cuantizaciones Q2_K a Q3_K entran en GPUs de 16 GB.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, y cualquier runtime compatible con GGUF; el modelo base puede servirse tambien con transformers/vLLM en formato safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo ni de modelos comparables confirmados en la informacion proporcionada. Comparativa orientativa por tamano y formato:
-
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Rendimiento |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Auren-Flash (esta ficha) | 27,9 mil millones | no disponible | Apache 2.0 | Si | no disponible |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Auren-Flash (este modelo) | ~27,9 B | no disponible | sin benchmarks publicados | Apache 2.0 | GGUF (multiples cuantizaciones) y base en HF |
+| Alternativas de ~27B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se conocen en la informacion proporcionada modelos comparables de la misma categoria con los que establecer una comparacion cuantitativa.
+No se dispone de datos suficientes en la informacion proporcionada para construir una comparativa rigurosa con modelos de la misma categoria (mismo tamano o misma tarea de seguridad defensiva). La ausencia de benchmarks publicados impide comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion; al estar entrenado solo en ingles, el comportamiento en otros idiomas puede degradarse.
-- Riesgo de alucinacion: no cuantificado; como en cualquier modelo generativo de este tamano, conviene validar las salidas en tareas de seguridad y codigo antes de actuar sobre ellas.
-- Limitaciones de contexto e idioma: solo se declara ingles y se desconoce la longitud de contexto, lo que impide garantizar tareas de contexto largo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con atribucion; el modelo base tambien declara apache-2.0, pero conviene revisar la model card original de Zapdev-Labs por si anade terminos adicionales.
-- Cuantizaciones de baja precision: Q2_K y Q3_K_M pueden degradar notablemente la calidad; la propia model card marca Q3_K_M como "lower quality" y recomienda Q4_K_S o Q4_K_M como equilibrio rapido y de calidad.
-- Estado del repositorio: el modelo cuenta con 0 descargas y 0 likes en el momento de la consulta, y no hay informe tecnico publicado, por lo que su validacion en produccion es responsabilidad del adoptante.
-- Advertencia de procedencia: se trata de una cuantizacion de terceros (mradermacher) de un modelo de Zapdev-Labs; los posibles errores de conversion deben reportarse al cuantizador, y la version fiable de referencia es el modelo base.
+- Solo soporta ingles ("language: en"); no hay evidencia de capacidades multilingues, lo que limita su uso en entornos en castellano.
+- No hay informacion sobre sesgos conocidos ni sobre riesgos de alucinacion; al ser un modelo orientado a seguridad y codigo, conviene validar sus salidas en entornos de produccion.
+- No se publican datos de dataset, alineacion ni evaluaciones de seguridad, por lo que no es posible verificar la calidad del contenido en tareas de seguridad defensiva.
+- La licencia Apache 2.0 permite uso comercial sin restricciones de campo de uso conocidas, pero no hay garantias ni soporte del desarrollador.
+- La longitud de contexto no esta documentada; planificar las aplicaciones sin asumir ventanas largas.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K) degradan la calidad; el propio cuantizador recomienda Q4_K_S/Q4_K_M como compromiso.
+- El tamano del repositorio (197,5 GB) incluye todas las cuantizaciones; descargar solo el archivo necesario.
+- Los archivos mmproj indican multimodalidad, pero no se documenta que modalidades concretas ni su calidad.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Auren-Flash-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Auren-Flash-GGUF
 - Modelo base: https://huggingface.co/Zapdev-Labs/Auren-Flash
-- Listado de cuantizaciones y descargas: https://hf.tst.eu/model#Auren-Flash-GGUF
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Auren-Flash-i1-GGUF
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#Auren-Flash-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
 - Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (README de referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del cuantizador: https://www.nethype.de/

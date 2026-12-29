@@ -1,99 +1,93 @@
 # EastonS/qwen3-1.7b-conlang-v2
 
 ## Resumen
+EastonS/qwen3-1.7b-conlang-v2 es un ajuste fino (fine-tuning) del modelo Qwen3-1.7B, desarrollado por EastonS, especializado en el aprendizaje y la traducción de lenguas construidas (conlangs) o idiomas inventados a partir de una gramática y un glosario proporcionados en el propio prompt. El modelo resuelve una tarea concreta de razonamiento lingüístico y multilinguo estructurado: a partir de reglas gramaticales explícitas y un vocabulario dado, deduce la traducción de una frase, paso a paso.
 
-Qwen3-1.7B Conlang v2 es un ajuste fino del modelo Qwen/Qwen3-1.7B de Alibaba, desarrollado por EastonS, orientado a la traduccion de lenguas construidas (conlangs) a partir de una gramatica y un glosario proporcionados en el propio prompt. El modelo recibe reglas gramaticales, un listado de palabras y ejemplos de una lengua inventada que no ha visto nunca, y resuelve la traduccion paso a paso mediante razonamiento explicito antes de emitir la respuesta final.
-
-La propuesta es relevante porque aborda una tarea de generalizacion linguistica fuera de distribucion: los idiomas de evaluacion combinan ordenes de palabras y sistemas de caso que no aparecen en los idiomas de entrenamiento. Frente al modelo anterior de la misma familia, mantiene una precision similar (14,2 % frente a 14,6 %) pero reduce la longitud mediana de las respuestas de 4.295 a 406 tokens, aproximadamente 11 veces menos, lo que abarata la inferencia y permite ejecutarlo en una GPU de consumo.
-
-El modelo tiene 1.720.574.976 parametros, un repositorio de 3,5 GB en formato safetensors y licencia Apache 2.0. Se distribuye para la libreria transformers y es compatible con text-generation-inference y con despliegue mediante vLLM.
+Con 1.720.574.976 parámetros, está orientado a ejecutarse en GPU de consumo y se ha entrenado con refuerzo por GRPO (Group Relative Policy Optimization) sobre datos propios de puzzles y trazas de razonamiento. Frente a la versión anterior del ajuste, ofrece respuestas aproximadamente 11 veces más cortas con una precisión similar (14,2 % frente a 14,6 % en el benchmark de puzzles), lo que reduce mucho el coste de inferencia. Su relevancia actual radica en ser un modelo pequeño y desplegable en local para investigaciones en lingüística computacional, evaluación de razonamiento simbólico y experimentos de generalización fuera de distribución.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-1.7B) |
+| Arquitectura | Transformer causal autoregresivo (base Qwen3-1.7B) |
 | Parametros totales | 1.720.574.976 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de despliegue con vLLM usa `--max-model-len 8192` |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (etiqueta `en`); la tarea implica traduccion desde lenguas construidas al ingles |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | Hasta 8192 tokens en despliegue recomendado (vLLM `--max-model-len 8192`); el contexto nativo del base Qwen3-1.7B no se indica en la información disponible |
+| Tipos de cuantizacion | No disponible explícitamente; al estar en safetensors permite cuantización estándar (GGUF/AWQ/GPTQ) con herramientas externas no listadas |
+| Idiomas soportados | Inglés (en) en los prompts y salidas; el modelo procesa gramáticas y vocabulario de lenguas inventadas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen3-1.7B, un transformer causal denso de 1.720.574.976 parámetros. Sobre esa base se ha aplicado un ajuste fino orientado a la tarea de traducción de conlangs, seguido de entrenamiento con refuerzo mediante GRPO (Group Relative Policy Optimization), una variante de RLHF sin modelo crítico separado que optimiza directamente la recompensa de las respuestas generadas.
 
-El modelo parte de Qwen/Qwen3-1.7B, un transformer decoder-only de 1.700 millones de parametros con modo de razonamiento basado en etiquetas think. El ajuste fino se realizo mediante aprendizaje por refuerzo con GRPO (Group Relative Policy Optimization), segun las etiquetas del repositorio (`reinforcement-learning`, `grpo`). El autor no detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases previas de SFT o DPO.
-
-El entrenamiento se apoya en dos datasets publicados por el autor: `EastonS/conlang-translation-puzzles`, con acertijos de traduccion de lenguas inventadas, y `EastonS/conlang-reasoning-traces`, con trazas de razonamiento. La innovacion principal es la reduccion drastica de la verbosidad: el modelo mantiene el razonamiento paso a paso dentro de las etiquetas think, pero aprende a emitir respuestas finales mucho mas cortas, lo que se traduce en una reduccion de la longitud mediana de 4.295 a 406 tokens sin perdida apreciable de precision.
+Los datos de entrenamiento provienen de dos conjuntos propios del autor: `EastonS/conlang-translation-puzzles`, con puzzles de gramática-glosario-frase, y `EastonS/conlang-reasoning-traces`, con trazas de razonamiento paso a paso. El formato de entrenamiento exige que el modelo razone explícitamente antes de emitir la respuesta dentro de etiquetas answer. No se especifican en la información disponible el número de tokens de entrenamiento, la composición detallada ni si se emplearon otras técnicas como DPO.
 
 ## Capacidades
-
-- Razonamiento paso a paso sobre gramaticas formales: descompone reglas de orden de palabras, marcado de caso, prefijos, sufijos y concordancia.
-- Traduccion de lenguas construidas al ingles a partir de una gramatica y un glosario incluidos en el prompt.
-- Generalizacion a lenguas no vistas durante el entrenamiento, incluidas combinaciones nuevas de orden de palabras y sistemas de caso.
-- Modo de razonamiento explicito con etiquetas think y respuesta final delimitada con etiquetas answer.
-- Generacion de texto en ingles y seguimiento de instrucciones estructuradas con formato fijo.
-- Capacidad de trabajar con ejemplos few-shot dentro del prompt (el formato de puzzle incluye oraciones de ejemplo).
-- No se documentan capacidades de tool calling, function calling, vision, audio ni soporte multilingue fuera del ingles.
+- Traducción de lenguas construidas (conlangs) a inglés a partir de gramática y glosario dados en el prompt.
+- Razonamiento explícito paso a paso con etiquetas think antes de la respuesta final (etiquetas think).
+- Salida final delimitada con etiquetas answer, conforme al formato de entrenamiento.
+- Generación de texto general en inglés heredada del modelo base Qwen3-1.7B.
+- Manejo de formatos estructurados de prompt: reglas gramaticales, listas de palabras y ejemplos de frase.
+- Capacidad de derivar reglas morfológicas y sintéticas a partir de descripciones (orden de palabras, afijos, marcadores, preguntas, cláusulas relativas en los ejemplos mostrados).
+- No se documenta soporte explícito de tool calling, function calling, agentes multi-paso ni visión en la información disponible.
 
 ## Casos de uso
-
-- Evaluacion de generalizacion linguistica: investigadores que estudian la capacidad de los LLM para inducir gramaticas a partir de ejemplos pueden usar el modelo como linea base reproducible sobre el benchmark de Kaggle publicado por el autor.
-- Ensenanza de linguistica computacional: el modelo sirve para generar explicaciones paso a paso de como se aplican reglas morfologicas y sintacticas, utiles en materiales docentes sobre gramaticas formales.
-- Prototipado de asistentes para lenguas con recursos escasos: dado un esbozo de gramatica y un glosario, el modelo puede producir traducciones preliminares que un linguista revisa y corrige.
-- Pruebas de formato de prompt en pipelines de RL: el par de datasets publicados permite reproducir el entrenamiento GRPO y experimentar con variantes del formato de puzzle.
-- Demostraciones interactivas: el modelo cabe en una GPU de consumo y puede servirse con vLLM para alimentar una demo tipo Space, como la publicada por el autor.
-- Generacion de datos sinteticos de razonamiento: las trazas de razonamiento producidas pueden filtrarse y reutilizarse para entrenar o evaluar otros modelos en tareas de traduccion estructurada.
-- Analisis de robustez ante cambios de formato: util para medir cuanto depende el rendimiento del formato exacto del prompt (reglas, glosario, ejemplos y peticion final con etiquetas answer).
+- Investigación en lingüística computacional: el modelo puede evaluarse como sujeto de pruebas para estudiar generalización simbólica y aprendizaje few-shot de gramáticas inventadas, ya que su tarea está acotada y reproducible con datasets públicos del autor.
+- Generación de material didáctico de idiomas: dado un sistema gramatical inventado, se puede usar para traducir frases de práctica y generar soluciones explicadas paso a paso, útil en cursos de lingüística o juegos de construcción de idiomas.
+- Evaluación de técnicas de razonamiento con RL: al basarse en GRPO, sirve como referencia experimental para comparar distancia entre respuestas cortas y largas en tareas de deducción, con las métricas de precisión y longitud documentadas por el autor.
+- Prototipos de traducción de lenguas muy minoritarias o no estándar: el enfoque (reglas + glosario en el prompt) es aplicable a dominios con gramática formalizada y poco corpus, siempre que se respete el formato de prompt del modelo.
+- Benchmarking local en GPU de consumo: con 1,7 mil millones de parámetros, permite reproducir experimentos de razonamiento en equipos modestos para validar pipelines de evaluación antes de escalar a modelos mayores.
+- Demostración interactiva y desarrollo de aplicaciones de puzzles lingüísticos: el autor mantiene un Space de demostración; el modelo puede integrarse en una app que presente un idioma inventado y compruebe la traducción del usuario comparando con la salida del modelo.
+- Filtrado y anotación de datasets de conlangs: para conjuntos donde haya pares gramática-frase, el modelo puede proponer traducciones cortas (mediana de 406 tokens en el benchmark) que sirvan como preanotaciones revisables.
 
 ## Benchmarks y rendimiento
+Datos publicados en la model card sobre 2.176 puzzles nuevos y resultado del modelo base:
 
-Los resultados publicados corresponden a 240 acertijos del benchmark de Kaggle `eastonsell/conlang-translation-puzzles`. Los idiomas de evaluacion combinan ordenes de palabras y sistemas de caso ausentes en los idiomas de entrenamiento, y la respuesta debe coincidir exactamente con la referencia.
-
-| Modelo | Respuestas correctas | Longitud mediana de respuesta (tokens) |
+| Modelo | Precisión en puzzles | Longitud mediana de respuesta (tokens) |
 |---|---|---|
-| Qwen3-1.7B (base) | 0,4 % | 4.609 |
-| Modelo conlang anterior | 14,6 % | 4.295 |
-| Qwen3-1.7B Conlang v2 | 14,2 % | 406 |
+| Qwen3-1.7B (base) | 0,4 % | 4609 |
+| qwen3-1.7b-conlang (versión anterior) | 14,6 % | 4295 |
+| qwen3-1.7b-conlang-v2 (este modelo) | 14,2 % | 406 |
+| qwen3-1.7b-conlang-v3 (versión posterior) | 21,7 % | No disponible |
+| qwen3-4b-conlang (4B) | 26,2 % | No disponible |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K para este ajuste fino.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en precision completa (fp16/bf16): alrededor de 3,5 GB de pesos mas la cache KV, coherente con el tamano del repositorio de 3,5 GB.
-- Con cuantizacion de 8 bits o 4 bits, la huella de pesos baja aproximadamente a 1,8 GB y 0,9 GB respectivamente, aunque el autor no publica versiones cuantizadas oficiales.
-- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para fp16; cabe con holgura en RTX 3060, RTX 4060, RTX 4070 y RTX 4090, y en GPUs de datacenter como A100 o H100 si se necesita mayor throughput.
-- Despliegue: compatible con transformers, con vLLM (el autor indica `vllm serve EastonS/qwen3-1.7b-conlang-v2 --max-model-len 8192`) y con text-generation-inference, segun las etiquetas del repositorio.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La reduccion de la longitud mediana de respuesta de 4.295 a 406 tokens implica aproximadamente un orden de magnitud menos de tokens generados por consulta frente al modelo anterior.
+- VRAM estimada para inferencia: en fp16/bf16, aproximadamente 3,4 GB solo de pesos más overhead de activaciones y caché KV; en cuantización 8 bits en torno a 1,8-2 GB y en 4 bits en torno a 1-1,5 GB (estimación estándar para 1,72 B parámetros, no publicada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 sin cuantizar; RTX 3060/4060/4090, A100, H100 son válidas; el autor indica que "funciona en una GPU de gaming ordinaria".
+- Cabe en GPU de consumo: sí, en RTX 3060 (12 GB) y modelos superiores; incluso en GPUs de 6-8 GB con cuantización.
+- Opciones de despliegue: transformers (código de ejemplo del autor), vLLM con `vllm serve EastonS/qwen3-1.7b-conlang-v2 --max-model-len 8192`, y Text Generation Inference (tag `text-generation-inference`); compatible con endpoints.
+- Latencia y throughput: no disponibles de forma publicada; como referencia indirecta, la reducción de longitud mediana de respuesta a 406 tokens (frente a 4295 de la versión anterior) implica un coste de decodificación aproximadamente 10 veces menor en el mismo hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en el benchmark | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Precisión en puzzles conlang | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-1.7B Conlang v2 | 1.720.574.976 | No disponible (ejemplo con 8192) | 14,2 % correctas, 406 tokens medianos | Apache 2.0 | Hugging Face |
-| Qwen3-1.7B Conlang (anterior) | No disponible en la informacion | No disponible | 14,6 % correctas, 4.295 tokens medianos | No disponible | Hugging Face |
-| Qwen3-1.7B (base) | No disponible en la informacion | No disponible | 0,4 % correctas, 4.609 tokens medianos | No disponible | Hugging Face |
-
-No se han identificado en la informacion proporcionada otros modelos comparables especializados en traduccion de lenguas construidas.
+| EastonS/qwen3-1.7b-conlang-v2 | 1,72 B | 8192 (despliegue) | 14,2 % | Apache 2.0 | Hugging Face |
+| EastonS/qwen3-1.7b-conlang-v3 | 1,72 B (base Qwen3-1.7B) | No disponible | 21,7 % | No disponible | Hugging Face |
+| EastonS/qwen3-1.7b-conlang (v1) | 1,72 B | No disponible | 14,6 % | No disponible | Hugging Face |
+| EastonS/qwen3-4b-conlang | ~4 B | No disponible | 26,2 % | No disponible | Hugging Face |
+| Qwen/Qwen3-1.7B (base) | 1,72 B | No disponible en la información | 0,4 % | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
-
-- El rendimiento absoluto es bajo: solo el 14,2 % de los acertijos se resuelven correctamente, por lo que no es apto para traduccion fiable sin revision humana.
-- El modelo esta entrenado con un formato de prompt muy concreto (reglas, glosario, ejemplos y peticion final con etiquetas answer); otros formatos pueden degradar el rendimiento, segun advierte el propio autor.
-- La evaluacion se limita al ingles como idioma de destino; no hay evidencia de soporte para otros idiomas naturales.
-- Riesgo de alucinacion en la aplicacion de reglas gramaticales: el modelo puede inventar afijos o malinterpretar el orden de las reglas en lenguas con morfologia compleja.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion independiente de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3-1.7B tiene sus propias condiciones que conviene revisar antes de redistribuir.
-- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
+- Existe una versión más reciente, EastonS/qwen3-1.7b-conlang-v3, con mejor precisión (21,7 % frente a 14,2 %) en 2.176 puzzles; para nuevos proyectos conviene evaluar v3 antes que v2.
+- Precisión absoluta baja: solo el 14,2 % de los puzzles se resuelven correctamente, por lo que no es fiable como traductor automático de lenguas inventadas sin verificación humana.
+- El modelo está entrenado para un formato muy específico de prompt (gramática, glosario, ejemplos, frase y petición de respuesta dentro de etiquetas answer); otros formatos pueden degradar el resultado.
+- Idiomas soportados únicamente inglés; no hay evidencia de que el formato funcione en castellano.
+- Riesgo de alucinación en reglas gramaticales: el modelo puede inventar reglas o ignorar restricciones de morfología dadas en el prompt, como se ve en el ejemplo del autor donde mezcla piezas al razonar.
+- Licencia Apache 2.0 permite uso comercial, pero no hay declaraciones sobre sesgos ni sobre datos de entrenamiento adicionales que puedan afectar a temas sensibles.
+- No se documentan capacidades de tool calling, agentes ni multimodalidad; no debe asumirse su disponibilidad.
+- La cuantización no está validada oficialmente por el autor; los resultados con GGUF/4 bits son estimaciones no verificadas.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/EastonS/qwen3-1.7b-conlang-v2
-- Modelo anterior: https://huggingface.co/EastonS/qwen3-1.7b-conlang
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/EastonS/read-an-invented-language
-- Codigo: https://github.com/EastonSell/conlang-rl
-- Dataset de acertijos: https://huggingface.co/datasets/EastonS/conlang-translation-puzzles
+- Versión posterior v3: https://huggingface.co/EastonS/qwen3-1.7b-conlang-v3
+- Versión anterior: https://huggingface.co/EastonS/qwen3-1.7b-conlang
+- Modelo 4B conlang: https://huggingface.co/EastonS/qwen3-4b-conlang
+- Demo interactiva (Space): https://huggingface.co/spaces/EastonS/read-an-invented-language
+- Código de entrenamiento (GitHub): https://github.com/EastonSell/conlang-rl
+- Dataset de puzzles: https://huggingface.co/datasets/EastonS/conlang-translation-puzzles
 - Dataset de trazas de razonamiento: https://huggingface.co/datasets/EastonS/conlang-reasoning-traces
 - Benchmark en Kaggle: https://www.kaggle.com/benchmarks/tasks/eastonsell/conlang-translation-puzzles
-- Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B

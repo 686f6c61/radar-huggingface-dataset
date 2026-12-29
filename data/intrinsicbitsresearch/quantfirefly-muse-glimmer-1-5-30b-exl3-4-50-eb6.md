@@ -2,105 +2,112 @@
 
 ## Resumen
 
-QuantFirefly-Muse-Glimmer-1.5-30B-EXL3-4.50-eb6 es una cuantización EXL3 (formato de ExLlamaV3) del modelo multimodal meta-models/Muse-Glimmer-1.5-30B, publicada por Intrinsic Bits Research (IBR). El objetivo es comprimir el modelo base para que quepa y opere en una GPU de consumo de 24 GB (RTX 4090) preservando la mayor fidelidad posible respecto al modelo en BF16. El checkpoint emplea 4,50 bits por peso (bpw) en el tronco del lenguaje y 6 bpw en embed_tokens, lm_head y el codificador de visión incluido.
+QuantFirefly-Muse-Glimmer-1.5-30B-EXL3-4.50-eb6 es un checkpoint cuantizado en formato EXL3 del modelo base meta-models/Muse-Glimmer-1.5-30B, publicado por Intrinsic Bits Research (IBR) el 24 de diciembre de 2026. La cuantizacion se realizo con ExLlamaV3 1.7.0 y aplica 4.50 bits por peso (bpw) al tronco de lenguaje, 6 bpw a embed_tokens y lm_head, y 6 bpw al codificador de vision incluido. El objetivo es ofrecer una version de alta fidelidad que quepa en una unica GPU RTX 4090 de 24 GB: los pesos de lenguaje ocupan 15,08 GiB y el total de safetensors 16,44 GiB.
 
-El modelo base es un transformer denso de 52 capas con vocabulario de 202.048 tokens, tablas de entrada/salida sin compartir de 6.656 dimensiones (1.344.831.488 parámetros cada una) y 25.163.726.848 parámetros de proyección en el backbone. El repo resultante pesa 17,7 GB totales (16,44 GiB en los safetensors, incluida la visión), con un presupuesto de pesos de lenguaje de 15,08 GiB. Los metadatos del Hub informan de 8.823.852.032 parámetros en el checkpoint cuantizado; este dato convive con la cifra de 30B del nombre y con los ~27,6 mil millones de parámetros del backbone y embeddings descritos en la model card, por lo que el recuento exacto de parámetros totales del modelo base no está confirmado en la información disponible.
+El modelo esta orientado a tareas de razonamiento, generacion de codigo, contexto largo y uso agentico, con soporte de decodificacion especulativa DFlash-2. Las evaluaciones publicadas por el autor cubren unicamente texto; la parte multimodal aun no ha sido validada. En la prueba de servidor del 28 de diciembre de 2026, el modelo obtiene 1.138/1.400 en MMLU-Pro, 100/182 en LiveCodeBench y 33/50 en un subconjunto de SWE-bench Verified, resultados cercanos al modelo nativo en BF16 (1.141, 99 y 32 respectivamente).
 
-La relevancia práctica es que permite ejecutar en una RTX 4090 un modelo de ~30B con ventana de contexto de hasta 128K, lo que la model card valida experimentalmente: pico de 20,09 GiB en 128K con DFlash-2 activo y 40,990 s de tiempo total en una batería de 16 prompts. Es una alternativa orientada a agentes, programación y razonamiento de contexto largo en hardware de consumo.
+Es relevante ahora porque demuestra que es posible mantener una fidelidad alta respecto al BF16 original en un presupuesto de 24 GB, con una perdida minima de precision medible (P99 KL un 14,9% inferior frente al checkpoint aktor 4.00 y un 97,75% de acuerdo Top-1). La licencia Apache 2.0 facilita su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (52 capas), multimodal (codificador de visión incluido); cuantización EXL3 para ExLlamaV3 |
-| Parametros totales | No disponible de forma directa. Backbone + embeddings según la model card: 25.163.726.848 (backbone) + 2 × 1.344.831.488 (embed_tokens y lm_head) ≈ 27,85 mil millones; metadatos del Hub del checkpoint cuantizado: 8.823.852.032; el nombre del modelo indica 30B (dato no confirmado) |
-| Parametros activos | No es MoE (modelo denso) |
-| Longitud de contexto | Validado experimentalmente hasta 128K (barrido de 5 ventanas entre 8K y 128K en la model card) |
-| Tipos de cuantizacion | EXL3 4.50-eb6: tronco del lenguaje a 4,50 bpw (atención a 5 bits según el plan de asignación), embed_tokens a 6 bits, lm_head a 6 bits, codificador de visión a 6 bits; calibración de 256 × 2.048 = 524.288 tokens; codebook mul1 / out_scales auto |
-| Idiomas soportados | No disponible (la model card no enumera idiomas) |
-| Licencia | Apache-2.0 (heredada del modelo base meta-models/Muse-Glimmer-1.5-30B) |
-| Formato de pesos | safetensors, en 3 shards (16,44 GiB / 17,65 GB en total con visión); requiere ExLlamaV3 1.7.0 para inferencia EXL3 |
+| Arquitectura | Transformer de vision-lenguaje (pipeline image-text-to-text); arquitectura interna detallada no disponible en la informacion proporcionada |
+| Parametros totales | 8.823.852.032 segun metadatos del Hub (el nombre indica modelo base de 30B; la discrepancia no se explica en la model card) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 128.000 tokens (probado en ventana de 128K); contexto maximo oficial no disponible |
+| Tipos de cuantizacion | EXL3 4.50 bpw (tronco de lenguaje), 6 bpw (embed_tokens, lm_head y codificador de vision) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (3 shards, 16,44 GiB / 17,65 GB en total) |
+
+Datos adicionales: tamano del repositorio de 17,7 GB; tamano de pesos de lenguaje de 15,08 GiB (ratio de compresion 3,44x frente a BF16); parametros de embedding de entrada comprimidos de 1,345B a 6 bits, lo que libera 1,566 GiB.
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 52 capas con un vocabulario de 202.048 tokens y embeddings de entrada y salida sin compartir (tamaño E = 1.344.831.488 parámetros cada uno) de 6.656 dimensiones. El backbone contiene B = 25.163.726.848 parámetros de proyección. En BF16, el payload de lenguaje ocupa 51,884 GiB y el codificador de visión 3,580 GiB, para un total de 55,463 GiB. La model card no detalla datos de entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO), por lo que esta información no está disponible.
+El modelo es un checkpoint cuantizado de un modelo multimodal de tipo vision-lenguaje (pipeline image-text-to-text), con un tronco de lenguaje y un codificador de vision integrado. La cuantizacion EXL3 se aplico con ExLlamaV3 1.7.0 en un perfil 4.50-eb6: el tronco de lenguaje usa 4,50 bpw y los tensores sensibles (embed_tokens, lm_head y vision encoder) se mantienen a 6 bpw para preservar fidelidad. Segun el autor, comprimir 1,345B parametros de embedding de BF16 a 6 bits libera 1,566 GiB, lo que permite subir el tronco completo de atencion y feedforward en +0,50 bpw quedando 0,10 GiB por debajo del checkpoint aktor 4.00 (15,08 frente a 15,18 GiB).
 
-La innovación de este checkpoint es el presupuesto de bits: la cuantización convierte el presupuesto teórico en una asignación explícita. Fijando lm_head a 6 bits y reduciendo embed_tokens de 16 a 6 bits se liberan 1,5656 GiB, lo que financia +0,52 GiB para atención (a 5 bits) y +0,95 GiB para las MLP feedforward, dejando un ahorro neto de 0,10 GiB frente al checkpoint de referencia "aktor 4.00". El límite teórico del presupuesto es b <= 4 + 10E/B = 4,5344 bits. Además, la model card reporta compatibilidad experimental con decodificación especulativa DFlash-2: 80/80 coincidencias exactas en modo greedy comparando DFlash-2 activado y desactivado con max_new=256 en 16 prompts × 5 contextos (8K–128K) en una RTX 4090 de 24 GB sin contención.
+No se dispone de informacion sobre datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO). En cuanto a innovaciones, la model card destaca la decodificacion especulativa DFlash-2 como mecanismo de aceleracion: en una prueba con 16 peticiones, ventana reservada de 128K y DFlash-2 activado, el checkpoint completo en 40,99 segundos con pico de 20,09 GiB en una RTX 4090. Se reporta 80/80 coincidencia exacta codiciosa entre DFlash-2 activado y desactivado en un barrido de 16 prompts x 5 contextos (8K-128K) con max_new=256; en ejecuciones separadas de 4 GPU con salidas mas largas (max_new=512/1024) la coincidencia fue de 10-14 sobre 32. Esto indica que la decodificacion especulativa no degrada la salida en las configuraciones probadas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: la model card incluye evaluaciones de razonamiento tipo MMLU-Pro y una métrica LCB182 (LiveCodeBench) con contexto de 16K, lo que indica razonamiento y resolución de problemas de programación en contexto largo.
-- Programación: el tag "coding" y la métrica LCB182@16K (58,79% para este checkpoint) respaldan generación y evaluación de código.
-- Contexto largo: validado experimentalmente hasta 128K tokens en la mayor de las ventanas probadas.
-- Capacidades multimodales: el pipeline es image-text-to-text y el repo incluye un codificador de visión cuantizado a 6 bpw, pero la model card advierte explícitamente de que "text-only evaluations reported — multimodal has not yet been tested". No debe asumirse calidad fiable en visión.
-- Decodificación especulativa: compatible con DFlash-2 según la model card (con coincidencia exacta greedy 80/80 en la configuración probada).
-- Agentes y herramientas: los tags incluyen "agentic", "speculative-decoding", "reasoning" y "long-context", pero la model card no documenta soporte de tool calling ni function calling.
-- Conversación multi-turno: el tag "conversational" está presente; no hay detalles adicionales.
-- Idiomas: no disponibles en la información proporcionada.
+- Generacion de texto, razonamiento y conversacion multirrogas de tipo chatbot.
+- Generacion de codigo y resolucion de tareas de ingenieria de software, segun las evaluaciones de LiveCodeBench y SWE-bench Verified.
+- Razonamiento de contexto largo: venta de hasta 128K tokens verificada en pruebas de recuperacion de aguja unica.
+- Capacidades multimodales (image-text-to-text) presentes en la arquitectura y con codificador de vision incluido a 6 bpw, pero no validadas segun el autor.
+- Soporte de decodificacion especulativa DFlash-2.
+- Orientado a cargas de trabajo agenticas y de codigo, segun los tags de la model card.
+- Tool calling / function calling: no disponible (no se documenta explicitamente).
+- Soporte multilingue: no disponible.
 
 ## Casos de uso
 
-- Codificación asistida con contexto de repositorio completo: con una ventana validada de hasta 128K tokens, el modelo puede recibir ficheros completos y documentación de un proyecto en el prompt para tareas de refactor, generación de tests o explicación de código, algo que en la práctica exige más de 32K tokens de contexto.
-- Agentes de programación en local sobre una RTX 4090: el checkpoint cabe en 24 GB con pico de 20,09 GiB en 128K, por lo que un desarrollador con una sola GPU de consumo puede ejecutar un modelo de ~30B para bucles de edición y evaluación de código sin depender de APIs externas.
-- Razonamiento de contexto largo (análisis de documentos extensos): la model card valida evaluación a 8K, 16K y hasta 128K; un uso realista es el análisis de informes, expedientes o documentación técnica que ocupan decenas de miles de tokens en una única ventana.
-- Evaluación e investigación de cuantización: este checkpoint es un punto de comparación específico frente a BF16 y al hermano 4.00-eb6 en términos de KL, acuerdo Top-1, MMLU-Pro y LCB182, útil para estudiar hasta dónde se puede comprimir un modelo multimodal con soporte de contexto largo.
-- Despliegue con decodificación especulativa en producción: la compatibilidad verificada con DFlash-2 (80/80 coincidencias greedy) permite acelerar la generación manteniendo el mismo resultado greedy, relevante para servicios con latencia sensible.
-- Alternativa local a APIs en entornos con requisitos de privacidad de datos: al ejecutarse en una única RTX 4090 con licencia Apache-2.0, se puede desplegar en estaciones de trabajo internas sin enviar código o documentos a servicios externos.
+- Servicio local de chat con contexto largo en una sola RTX 4090: el modelo mantiene 128K de ventana con un pico de 20,09 GiB, lo que permite desplegar conversaciones de larga duracion o procesar documentos extensos sin bajar de una unica GPU de consumo.
+- Asistencia de codigo en pipelines de CI/CD: con 100/182 en LiveCodeBench y 33/50 en SWE-bench Verified (subconjunto de 50 tareas, un intento por tarea con timeouts), puede usarse para revisiones automaticas de parches, generacion de tests o resolucion de incidencias acotadas.
+- Agentes de edicion de repositorios: el tageado agentic y el rendimiento en SWE-bench lo hacen adecuado para bucles de planificacion y edicion de codigo multi-paso sobre repositorios, siempre que se controle el numero de intentos y los timeouts.
+- Razonamiento de largo alcance sobre documentacion tecnica: la ventana de 128K permite hacer preguntas sobre manuales, especificaciones o codigos legislativos completos con un unico prompt.
+- Generacion asistida con decodificacion especulativa: DFlash-2 mantiene la salida exacta (80/80 en la prueba greedy) mientras acelera la generacion, lo que encaja en aplicaciones interactivas con baja latencia percibida.
+- Despliegue en estaciones de trabajo con 16 GB (solo variante Q30S): una RTX 5060 Ti completo una prueba sintetica de aguja unica en 128K con KV de 4 y 8 bits, aunque el Q30 de esta ficha no tiene validacion en 16 GB.
+- Prototipado multimodal condicionado: al incluir codificador de vision, sirve para experimentar con entrada imagen-texto, pero no debe usarse en produccion multimodal sin validacion propia.
 
 ## Benchmarks y rendimiento
 
-Los resultados siguientes son de evaluaciones solo de texto. BF16 y "4.00 dq" (BF16 de-cuantizado) se ejecutaron en vLLM 0.35.0 (TP2); los checkpoints EXL3, en ExLlamaV3. La model card aclara que no se reivindica superar a BF16.
+Resultados publicados por el autor (evaluacion actualizada el 28-12-2026; solo texto):
 
-| Benchmark | Protocolo / notas | BF16 (vLLM) | aktor 4.00 | 4.50-eb6 (este) | 4.00-eb6 (hermano) | 4.00 dq (vLLM) |
-|---|---|---:|---:|---:|---:|---:|
-| MMLU-Pro @ 8K (subconjunto de 1.400) | Bootstrap de 13 clústeres, B=4.000 | 81,50% (1.141) | 79,79% (1.117) | 81,29% (1.138; Δ=−0,21; p=0,7265) | 81,43% (1.140; Δ=−0,07; p=0,9575) | 80,64% (1.129; Δ=−0,86; p=0,2420) |
-| MMLU-Pro @ 16K (subconjunto de 1.400) | n=1.400 emparejado | 81,43% (1.140) | 80,07% (1.121) | 81,50% (1.141; Δ no disponible en el extracto) | no disponible | no disponible |
-| LCB182 @ 16K | LCB182 = LiveCodeBench | no disponible | no disponible | 58,79% | no disponible | no disponible |
+| Prueba | BF16 nativo | Q30S | Q30 (esta ficha) | aktor 4.0 |
+|---|---:|---:|---:|---:|
+| MMLU-Pro (8.192 tokens max) | 1.141/1.400 | 1.140/1.400 | 1.138/1.400 | 1.117/1.400 |
+| LiveCodeBench (32.768 tokens max) | 99/182 | 105/182 | 100/182 | 96/182 |
+| SWE-bench Verified (subconjunto de 50) | 32/50 | 36/50 | 33/50 | no disponible (5 tareas piloto) |
 
-Otros datos de calidad y rendimiento reportados en la model card:
+El BF16 nativo se evaluo con vLLM; los modelos EXL3 con ExLlamaV3. La diferencia en codigo entre Q30S y aktor tiene un intervalo de confianza apareado del 95% de -0,55 a +10,99 puntos porcentuales. En el subconjunto de SWE-bench se uso un intento por tarea incluyendo timeouts en el denominador. Tambien se reporta LCB182@16K de 58,79% para este checkpoint.
 
-- Fidelidad frente a referencias: 14,9% menos de KL P99 que aktor 4.00, mayor acuerdo Top-1 (97,75%) y menor desplazamiento de entropía cruzada (+0,00264).
-- Tiempo en 128K con 16 prompts y DFlash-2 activado: 40,990 s (factor 1,921×) frente a 38,472 s (1,856×) del hermano 4.00-eb6; el 4.00-eb6 es más rápido en las cinco ventanas reservadas, según la model card.
-- Consistencia con decodificación especulativa: 80/80 coincidencias exactas greedy (DFlash-2 ON vs OFF) en 16 prompts × 5 contextos (8K–128K) con max_new=256 en RTX 4090 de 24 GB sin contención. Con max_new=512/1024 en ejecuciones separadas en 4 GPU la coincidencia fue de 10–14 de 32.
-- Presupuesto GPU sin KV cache: 14,179 GiB en este checkpoint (frente a 12,882 GiB en 4.00-eb6).
+Rendimiento en RTX 4090 24 GB (ventana de 128K, DFlash-2 activado, 16 peticiones cortas):
+
+| Checkpoint | Pesos de lenguaje | Total safetensors | Pico VRAM 128K | Tiempo 16 prompts |
+|---|---:|---:|---:|---:|
+| Q30 4.50-eb6 (esta ficha) | 15,08 GiB | 16,44 GiB (17,65 GB) | 20,09 GiB | 40,99 s |
+| Q30S 4.00-eb6 | 13,62 GiB | 14,97 GiB (16,08 GB) | 18,79 GiB | 38,47 s |
+
+Fidelidad frente a BF16: el autor reporta un P99 KL un 14,9% inferior respecto a aktor 4.00, 97,75% de acuerdo Top-1 y desplazamiento de entropia cruzada de +0,00264.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: 16,44 GiB de pesos en safetensors (incluida visión); asignación GPU sin KV cache de 14,179 GiB. Pico medido en una RTX 4090 de 24 GB con contexto de 128K y DFlash-2 activo: 20,09 GiB.
-- Estimación publicada: Q4 con contexto de 8K, aproximadamente 16.913 MiB en un tier de 24 GB.
-- GPU recomendadas: RTX 4090 de 24 GB es el objetivo declarado ("24 GB higher-fidelity checkpoint on one RTX 4090") y la plataforma donde están hechas las mediciones. La model card también menciona ejecuciones separadas en 4 GPU para pruebas con max_new=512/1024, pero no identifica los modelos de GPU; no hay datos para A100/H100.
-- Cabe en GPU de consumo: sí, en 24 GB (RTX 4090, 3090 de 24 GB). No en 16 GB de forma recomendada: la model card cita como condición del hermano 4.00-eb6 una prueba headless con límite de subproceso de 16.000 MiB en la 4090, sin GPU física de 16 GB probada, y este checkpoint recomienda el tier de 24 GB y estima 16.913 MiB en Q4@8K.
-- Opciones de despliegue: EXL3 requiere ExLlamaV3 (versión 1.7.0 según la model card); para comparar con BF16 se usó vLLM 0.35.0 con TP2. No se mencionan GGUF, llama.cpp, Ollama ni TGI en la información proporcionada.
-- Latencia y throughput: 40,990 s para 16 prompts en contexto de 128K con max_new=256 y DFlash-2 activado (factor 1,921× frente al tiempo de referencia), en RTX 4090 de 24 GB sin contención. No se publican tokens por segundo ni latencia por petición.
+- VRAM estimada: pesos de lenguaje 15,08 GiB y total safetensors 16,44 GiB (incluye vision encoder). Con ventana de 128K y DFlash-2 activado, pico de 20,09 GiB en RTX 4090.
+- GPU recomendada: una RTX 4090 de 24 GB para uso habitual, segun el autor.
+- En GPU de consumo: cabe en RTX 4090 24 GB. En 16 GB solo existe validacion para la variante Q30S (RTX 5060 Ti con KV de 4 y 8 bits, pico de 14.378 y 14.818 MiB en una prueba sintetica de 128K con aguja unica, batch 1 y DFlash-2 desactivado); este checkpoint Q30 no tiene validacion en 16 GB.
+- Opciones de despliegue: ExLlamaV3 (obligatorio para este checkpoint, configuracion recomendada por el autor), vLLM para el modelo nativo BF16, y la preview QuantAll Runtime con Q30S para API local en streaming en RTX 4090 24 GB. El servicio completo de Q30 mediante QuantAll Runtime no esta validado.
+- Latencia y throughput: 40,99 segundos para 16 peticiones cortas con 128K reservados y DFlash-2 activado (RTX 4090). Con DFlash-2 desactivado no se reporta tiempo. El rendimiento de la decodificacion especulativa mejora frente al modelo sin DFlash-2, pero no se publica el factor de aceleracion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Cuantización / formato | Pesos de lenguaje | Total safetensors (con visión) | Shards | Pico 128K en RTX 4090 (DFlash-2 ON) | Tiempo 128K (16 prompts) | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---:|---:|---|---|
-| QuantFirefly 4.50-eb6 (este) | EXL3 4,50 bpw (6 bpw embed/lm_head/visión) | 15,08 GiB (3,44× vs BF16) | 16,44 GiB (17,65 GB) | 3 | 20,09 GiB | 40,990 s (1,921×) | Apache-2.0 | Hugging Face, 4 descargas y 0 likes en el momento de la consulta |
-| QuantFirefly 4.00-eb6 (hermano) | EXL3 4,00 bpw (6 bpw embed/lm_head/visión) | 13,62 GiB (3,81× vs BF16) | 14,97 GiB (16,08 GB) | 2 | 18,79 GiB | 38,472 s (1,856×) | Apache-2.0 | Hugging Face |
-| aktor 4.00 (referencia) | 4,00 bpw del mismo modelo base, embed_tokens a 16 bits | 15,18 GiB | no disponible | no disponible | no disponible | no disponible | Apache-2.0 (el del modelo base) | No disponible en la información, salvo la mención en la model card |
-| meta-models/Muse-Glimmer-1.5-30B (BF16) | BF16 | 51,884 GiB | 55,463 GiB con visión | no disponible | no ejecutable en 24 GB | No aplica | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento (MMLU-Pro / LCB / SWE-bench) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| QuantFirefly-Muse-Glimmer-1.5-30B-EXL3-4.50-eb6 (esta ficha) | 8.823.852.032 segun metadatos (base 30B) | 128K probado | 1.138 / 100 / 33/50 | Apache 2.0 | Hugging Face, EXL3 |
+| QuantFirefly-Muse-Glimmer-1.5-30B-EXL3-4.00-eb6 (Q30S) | Mismo modelo base, menos bits | 128K probado (16 GB) | 1.140 / 105 / 36/50 | Apache 2.0 | Hugging Face, EXL3 |
+| Muse-Glimmer-1.5-30B (BF16 nativo) | 30B segun nombre | No disponible | 1.141 / 99 / 32/50 | No disponible | Hugging Face, vLLM |
+| aktor 4.0 | No disponible | No disponible | 1.117 / 96 / no disponible | No disponible | Checkpoint EXL3 comparado en la model card |
 
-Alternativas de otros autores (Llama, Qwen, Gemma, etc.): no disponibles en la información proporcionada. La comparativa se limita a los checkpoints del mismo modelo base.
+Al no existir una categoria estandar de modelos comparables del mismo autor, la comparativa se limita a los checkpoints con los que el autor publica evaluaciones directas. Los tres modelos de Muse-Glimmer comparten modelo base y difieren en el perfil de cuantizacion y en el presupuesto de memoria.
 
 ## Limitaciones y advertencias
 
-- Multimodalidad sin validar: todas las evaluaciones son de solo texto; el codificador de visión está incluido a 6 bpw pero no se ha probado. El pipeline declarado es image-text-to-text, de modo que el uso con imágenes entraña riesgo de calidad desconocida.
-- Sin superación de BF16: la model card declara explícitamente que no se reivindica superar a BF16; los resultados de MMLU-Pro están en el mismo rango con diferencias dentro de la incertidumbre estadística.
-- Sesgos y alucinación: no hay información específica en la model card ni en los metadatos suministrados. Al tratarse de un modelo de lenguaje generativo, cabe esperar alucinación; no hay datos cuantitativos.
-- Idiomas: el campo de idiomas está marcado como no disponible; no se puede asumir cobertura multilingüe.
-- Dependencia de software: los pesos EXL3 requieren ExLlamaV3 (1.7.0 según la model card). No se documentan exportaciones a GGUF ni compatibilidad con vLLM, llama.cpp, Ollama o TGI para este formato de cuantización.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución y aviso de licencia; sin embargo, la licencia del modelo base (meta-models/Muse-Glimmer-1.5-30B) es la que se hereda y conviene verificarla directamente antes de producción.
-- Memoria en 24 GB: el pico reportado de 20,09 GiB en 128K deja margen reducido en una RTX 4090 de 24 GB; cargas añadidas (KV cache mayor, batch, otros procesos gráficos) pueden provocar OOM.
-- Decodificación especulativa: la coincidencia 80/80 se midió con max_new=256; con salidas más largas (max_new=512/1024 en ejecuciones en 4 GPU) la coincidencia bajó a 10–14 de 32.
-- Adopción muy baja: el repo tiene 4 descargas y 0 likes en el momento de la consulta, lo que no permite inferir fiabilidad de producción a partir de uso comunitario.
-- Recuento de parámetros inconsistente: el nombre (30B), la descripción del backbone (~27,85 mil millones) y los metadatos del Hub (8.823.852.032) no coinciden; el dato de 30B no está confirmado.
+- La validacion publicada es solo para texto; las capacidades multimodales no estan testeadas en este checkpoint.
+- Los datos de idiomas no estan disponibles; no se confirma el soporte multilingue.
+- Existe una discrepancia entre el nombre del modelo (30B) y los parametros de los metadatos del Hub (8.823.852.032), que debe verificarse antes de considerar el tamano en planificacion de memoria.
+- Los benchmarks provienen del propio autor, con evaluaciones de servidor y sin replicacion independiente reportada; el subconjunto de SWE-bench es de 50 tareas y puede tener sesgo de seleccion.
+- El servicio completo de Q30 mediante la preview QuantAll Runtime no esta validado; para servicio local en streaming se recomienda Q30S.
+- La decodificacion especulativa DFlash-2 no se ha validado en todas las configuraciones: en salidas largas (max_new=512/1024) la coincidencia exacta fue de 10-14 sobre 32, lo que sugiere comportamiento no determinista fuera del barrido principal.
+- La cuantizacion introduce perdida de fidelidad respecto a BF16, aunque se mida pequena en las pruebas del autor; para tareas de alta sensibilidad debe validarse con evaluaciones propias.
+- Riesgo de alucinacion y sesgos: no disponibles, no se documentan en la informacion proporcionada.
+- Uso comercial permitido por licencia Apache 2.0, pero conviene revisar las condiciones del modelo base meta-models/Muse-Glimmer-1.5-30B, cuyo termino de licencia no se detalla en esta model card.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/IntrinsicBitsResearch/QuantFirefly-Muse-Glimmer-1.5-30B-EXL3-4.50-eb6
+- Hugging Face (este checkpoint): https://huggingface.co/IntrinsicBitsResearch/QuantFirefly-Muse-Glimmer-1.5-30B-EXL3-4.50-eb6
+- Checkpoint Q30S 4.00-eb6: https://huggingface.co/IntrinsicBitsResearch/QuantFirefly-Muse-Glimmer-1.5-30B-EXL3-4.00-eb6
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Checkpoint hermano 4.00-eb6: https://huggingface.co/IntrinsicBitsResearch/QuantFirefly-Muse-Glimmer-1.5-30B-EXL3-4.00-eb6
-- Página del autor: https://huggingface.co/IntrinsicBitsResearch
-- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.
+- Proyecto QuantFirefly: https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantFirefly/#q30
+- Informe bilingue (PDF): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantFirefly/QuantFirefly-Report.pdf
+- QuantAll Runtime (quickstart): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantAll-Runtime/?lang=en#quickstart
+- QuantAll Runtime (quickstart en chino): https://kelvinfkr.github.io/IntrinsicBitsResearch-QuantAll-Runtime/?lang=zh#quickstart

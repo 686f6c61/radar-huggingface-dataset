@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 435,
+  "downloads_30d": 441,
   "trending_score": 0,
   "parameters": 1942653248,
   "parameters_human": "1.94B",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "axamine-AI/Indraa-Med-2B-GGUF",
+  "renamed_at": "2026-12-29T03:56:28.752Z",
   "benchmarks": [],
   "sources": []
 }

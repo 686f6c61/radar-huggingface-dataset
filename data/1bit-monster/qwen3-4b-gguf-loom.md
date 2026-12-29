@@ -2,116 +2,116 @@
 
 ## Resumen
 
-Qwen3-4B-GGUF-loom es un paquete de despliegue (una "Loom card") publicado por el usuario 1bit-MONSTER para ejecutar el modelo Qwen3-4B en cuantizacion Q6_K sobre GPUs AMD mediante la ruta HRX/Loom. No contiene pesos propios: los ficheros `.loom` y `model.json` apuntan al repositorio upstream unsloth/Qwen3-4B-GGUF en una revision fijada, y `loom-fetch` descarga y verifica los pesos por sha256. El objetivo es ofrecer una ruta de inferencia optimizada y medida para el APU AMD Ryzen AI Max+ 395 ("Strix Halo", gfx1151) con el runtime hrx-loom.
+Qwen3-4B-GGUF-loom es un paquete de despliegue para el motor HRX/Loom de AMD que permite ejecutar el modelo Qwen3-4B (en su versión GGUF Q6_K, sin modificar el checkpoint original) sobre APUs AMD Ryzen AI Max+ 395, nombre en clave Strix Halo (gfx1151). Lo publica el usuario 1bit-MONSTER dentro del ecosistema hrx-loom, que proporciona programas `.loom` y un fichero `model.json` para que `loom-serve` cargue directamente los pesos descargados de forma verificada (sha256) desde el repositorio de origen.
 
-El valor diferencial del paquete es su seleccion empirica de cuantizacion: el autor mide la divergencia KL frente a BF16 y el porcentaje de coincidencia de top-1 en 80 fragmentos de wikitext-2, y elige Q6_K (3,31 GB) como el cuantizado mas pequeno que supera el umbral del 95 % de coincidencia con margen estadistico (95,613 % ± 0,143 % naive, error estandar agrupado por fragmento de 0,172 %). Q4_K_M no alcanza el umbral (90,809 % ± 0,452 %) y Q8_0 lo supera con holgura (98,162 % ± 0,210 %) a costa de 4,28 GB.
+El objetivo no es entrenar un modelo nuevo, sino ofrecer una receta reproducible de inferencia local con aceleración AMD sin certificación CUDA. Su aportación principal es una metodología empírica de selección de cuantización: entre las versiones medidas, Q6_K es la más pequeña que supera el umbral del 95 % de coincidencia de token top-1 respecto a BF16 (95,613 ± 0,143 % en una ejecución de 80 fragmentos), mientras que Q4_K_M no lo consigue (90,809 ± 0,452 %). Con decodificación especulativa DFlash alcanza 80,1 tok/s de generación y 2,7-2,8 ktok/s de prefill en ese hardware.
 
-El paquete incluye ademas soporte de decodificacion especulativa con un drafter DFlash Q8_0 (licencia MIT, repositorio AtomicChat/Qwen3-4B-DFlash-GGUF) y benchmarks de rendimiento medidos en el propio hardware: 80,10 tok/s de decodificacion con drafting frente a 54,37 tok/s sin el, y prefill de 2.737-2.880 tok/s. La licencia del paquete es Apache 2.0 y la del modelo base Qwen3-4B tambien es Apache 2.0.
+Es relevante porque la familia Qwen3-4B es una opción habitual para despliegue local en equipos de gama alta sin GPU dedicada, y este paquete documenta con detalle los límites de fidelidad de cada nivel de cuantización y las cifras de rendimiento reales en una plataforma AMD concreta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3-4B, modelo base); el paquete es una Loom card con programas `.loom` y `model.json` |
-| Parametros totales | No disponible en la informacion proporcionada (el nombre indica 4B) |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q6_K (paquete principal, 3,31 GB), Q8_0 (4,28 GB), Q4_K_M (2,50 GB), BF16 de referencia (8,05 GB); drafter DFlash Q8_0 |
-| Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 (paquete y modelo base); drafter DFlash con licencia MIT |
-| Formato de pesos | GGUF (descargados del repo upstream unsloth/Qwen3-4B-GGUF, revision 22c9fc8a); programas Loom propietarios de la ruta HRX |
+| Arquitectura | Transformer de la familia Qwen3 (herencia del modelo base; detalle de capas y atención no disponible en la información proporcionada) |
+| Parametros totales | 4B (según denominación del modelo base Qwen3-4B; cifra exacta no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | GGUF: Q6_K (paquete de esta ficha), Q8_0, Q4_K_M y BF16 de referencia |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (pesos y licencia del paquete); el borrador DFlash procede de un repo con licencia MIT |
+| Formato de pesos | GGUF (los pesos no residen en este repositorio; `loom-fetch` los descarga del repositorio de origen y verifica sha256) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-4B en formato GGUF, distribuido por unsloth en el repositorio unsloth/Qwen3-4B-GGUF. El paquete de 1bit-MONSTER no modifica los pesos: reutiliza los programas Loom derivados de loom-fun/ggml-org-Qwen3-4B-loom (commit b0944ed9) con el checkpoint reapuntado al repositorio de unsloth en la revision 22c9fc8a8c7700b76a1789366280a6a5a1ad1120. Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) no se proporcionan en la informacion disponible.
+La ficha describe un artefacto de despliegue, no un entrenamiento propio: los pesos son el `Qwen3-4B-Q6_K.gguf` sin modificar de `unsloth/Qwen3-4B-GGUF` en la revisión `22c9fc8a`, con sha256 `002b8b61c298976afc2c9c3ca65f9dbb28deba22c4b6381853dfaa92b5690022`. Los programas de ejecución derivan de `loom-fun/ggml-org-Qwen3-4B-loom@b0944ed9`, con el checkpoint reapuntado al repositorio de unsloth. El paquete incluye además la carga de un modelo borrador `Qwen3-4B-DFlash.Q8_0.gguf` de `AtomicChat/Qwen3-4B-DFlash-GGUF` (origen `drafter`, licencia MIT) que se usa para decodificación especulativa con profundidad 3.
 
-La innovacion tecnica del paquete es doble. Por un lado, la seleccion de cuantizacion basada en mediciones: se compara cada cuantizado contra los logits de referencia BF16 con `llama-perplexity --kl-divergence` sobre 16 ventanas de 512 tokens de wikitext-2 en CPU (`-ngl 0 -t 4`), y se elige el cuantizado mas pequeno que supera el 95 % de coincidencia de top-1 con margen de al menos un error estandar. Por otro, la decodificacion especulativa con un drafter DFlash Q8_0 a profundidad 3, que eleva la decodificacion de 54,37 a 80,10 tok/s en el hardware objetivo.
+Sobre el entrenamiento del modelo base no hay información detallada en la ficha del paquete: se remite a Qwen3-4B y a su versión GGUF publicada por Unsloth. La innovación documentada aquí es la caracterización de fidelidad frente a BF16 mediante divergencia KL y coincidencia top-1 sobre 16 ventanas de 512 tokens de wikitext-2, más una ejecución de asentamiento de 80 fragmentos; y la integración con el motor Loom para Strix Halo, con soporte de especulación DFlash.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento: el paquete se distribuye con el preset `chat` de loom-serve y los benchmarks de precision se ejecutan con modo "thinking" activado, comparando tambien el texto de razonamiento.
-- Codigo y matematicas: capacidades heredadas del modelo base Qwen3-4B; no se detallan en la informacion proporcionada.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
-- Capacidad especial: decodificacion especulativa con drafter DFlash (profundidad 3) integrada en el paquete; modo thinking del modelo base.
+- Generación de texto en el modelo subyacente Qwen3-4B (razonamiento y modo de pensamiento con etiquetas think, según el instrumento de evaluación `--with-reasoning`).
+- Ejecución local acelerada en APU AMD Strix Halo (gfx1151) mediante `loom-serve` y el backend HRX.
+- Decodificación especulativa con modelo borrador DFlash (profundidad 3), configurable o desactivable (`draft_depth` 0).
+- Carga de pesos GGUF verificados por sha256 mediante `loom-fetch`.
+- Capacidad de pensamiento activada por defecto en las pruebas de precisión documentadas (greedy, thinking on).
+- Soporte multilingüe, tool calling, visión o audio: no disponible en la información proporcionada para esta ficha (atributos heredables del modelo base, no documentados aquí).
 
 ## Casos de uso
 
-- Inferencia local en AMD Strix Halo: el caso principal del paquete. En un Ryzen AI Max+ 395 (gfx1151) con el runtime hrx-loom 0.3.0, `loom-serve --preset=chat` ofrece 31,86 ms de TTFT, 2.272 tok/s de prefill y 98,58 tok/s de generacion, con 56,82 tok/s sostenidos con contexto de 4k. Es adecuado porque el paquete esta medido y ajustado especificamente para esa GPU integrada.
-- Asistentes conversacionales locales con presupuesto de memoria ajustado: Q6_K ocupa 3,31 GB, lo que deja margen en la memoria unificada del APU para el sistema operativo y otras cargas; el autor lo elige como punto dulce frente a Q8_0 (4,28 GB) y Q4_K_M (2,50 GB, que no alcanza el umbral de fidelidad del 95 %).
-- Despliegue con requisitos de fidelidad verificable: el paquete documenta KLD de 0,010028 frente a BF16 y coincidencia de top-1 del 95,6 %, util en entornos donde se necesita justificar la perdida de precision de la cuantizacion con datos reproducibles (sha256 de pesos y revision fijada).
-- Generacion de codigo asistida en estaciones de trabajo AMD: con 80,10 tok/s en modo drafted y prefill superior a 2.700 tok/s, el modelo puede atender autocompletado y generacion de fragmentos de codigo en local sin GPU discreta; la idoneidad para codigo se hereda del modelo base Qwen3-4B.
-- Prototipado de pipelines de decodificacion especulativa: el paquete permite comparar directamente con y sin drafter (`draft_depth` 0 frente a 3), lo que sirve para evaluar el compromiso entre velocidad (80,10 frente a 54,37 tok/s) y coste de memoria del drafter DFlash.
-- Evaluacion de cuantizaciones para equipos de ML: la metodologia de ladder (16 y 80 fragmentos, error estandar agrupado) y los ficheros de referencia sirven como plantilla para decidir cuantizaciones en otros modelos GGUF sobre la misma plataforma.
-- Servicio de chat en appliance 1bit OS: el paquete esta probado sobre el "1bit OS appliance" con `--pool_backing=fixed`, pensado para despliegues dedicados en hardware AMD.
+- Inferencia local en portátiles o mini-PCs con AMD Ryzen AI Max+ 395: `loom-serve` con el preset `chat` y `--pool_backing=fixed` permite servir el modelo desde la memoria unificada de la APU sin GPU dedicada, con ~98,6 tok/s de generación en peticiones cortas.
+- Bucle de razonamiento con modo thinking: el modelo soporta modo de pensamiento (etiquetas think) y la evaluación de esta ficha se hizo con thinking activado, apto para tareas que requieren trazas de razonamiento intermedias.
+- Asistentes de chat de baja latencia: un TTFT mediano de 31,86 ms en la ruta Loom favorece experiencias conversacionales interactivas en local sin servicios en la nube.
+- Procesado de prompts largos con contexto corto favorable: el prefill medido (2.272-2.880 tok/s según modo y longitud) hace viable procesar prompts de 1-2k tokens en menos de un segundo antes de generar.
+- Despliegue reproducible con auditoría de integridad: `loom-fetch` descarga y verifica sha256 de los pesos en el momento del despliegue, útil en entornos con requisitos de trazabilidad de artefactos.
+- Evaluación comparativa de cuantizaciones: la metodología KLD y coincidencia top-1 documentada permite a desarrolladores elegir el nivel de cuantización que cumple un umbral de calidad dado (aquí Q6_K como punto de equilibrio).
+- Aceleración especulativa en generación larga: con DFlash a profundidad 3 la generación sube de 54,37 a 80,10 tok/s en secuencias de 300 tokens, útil en tareas de generación larga como resúmenes o redacción.
 
 ## Benchmarks y rendimiento
 
-Fidelidad de cuantizacion frente a BF16 (16 ventanas de 512 tokens de wikitext-2, CPU `-ngl 0 -t 4`, `llama-perplexity --kl-divergence`):
+Fidelidad frente a BF16 (16 ventanas de 512 tokens de wikitext-2, CPU `-ngl 0 -t 4`, `llama-perplexity --kl-divergence`):
 
-| Fichero | Tamano | KLD medio vs BF16 | Coincidencia top-1 |
+| Fichero | Tamano | KLD medio vs BF16 | Top-1 coincidente |
 |---|---|---|---|
 | Qwen3-4B-BF16.gguf (referencia) | 8,05 GB | 0,0000 | 100,000 % |
-| Qwen3-4B-Q6_K.gguf (este paquete) | 3,31 GB | 0,010028 | 95,931 ± 0,309 % (ladder de 16); 95,613 ± 0,143 % naive en 80 fragmentos, SE agrupado 0,172 % |
+| Qwen3-4B-Q6_K.gguf (esta ficha) | 3,31 GB | 0,010028 | 95,931 ± 0,309 % (16 fragmentos); 95,613 ± 0,143 % en 80 fragmentos |
 | Qwen3-4B-Q8_0.gguf | 4,28 GB | 0,001430 | 98,162 ± 0,210 % |
 | Qwen3-4B-Q4_K_M.gguf | 2,50 GB | 0,045711 | 90,809 ± 0,452 % |
 
-Rendimiento medido en AMD Ryzen AI Max+ 395 (gfx1151), loom-benchmark `perf.py`, hrx-loom 0.3.0, `--preset=chat`:
+Rendimiento en AMD Ryzen AI Max+ 395 (gfx1151), `perf.py` de loom-benchmark:
 
-| Paquete | Modo | Decode tok/s (300 tokens) | Decode tok/s tras prompt de ~2k (256) | Prefill tok/s (~1k) | Prefill tok/s (~2k) |
+| Paquete | Modo | Decode tok/s (300 tokens) | Decode tras prompt de ~2k | Prefill tok/s (~1k) | Prefill tok/s (~2k) |
 |---|---|---|---|---|---|
-| Q6_K (este paquete) | drafted (DFlash, profundidad 3) | 80,10 | 75,75 | 2.737,3 | 2.766,3 |
-| Q6_K (este paquete) | undrafted | 54,37 | 48,45 | 2.780,1 | 2.880,7 |
-| Q8_0 | drafted | 74,13 | 72,78 | 2.985,3 | 3.104,0 |
-| Q8_0 | undrafted | 47,81 | 42,97 | 3.069,2 | 3.146,7 |
-| Q4_K_M | drafted | 98,52 | 87,83 | 2.923,6 | 3.023,7 |
-| Q4_K_M | undrafted | 72,27 | 53,79 | 2.074,8 | 2.032,4 |
+| Q6_K (esta ficha) | DFlash, profundidad 3 | 80,10 | 75,75 | 2.737,3 | 2.766,3 |
+| Q6_K (esta ficha) | sin borrador | 54,37 | 48,45 | 2.780,1 | 2.880,7 |
+| Q8_0 | DFlash, profundidad 3 | 74,13 | 72,78 | 2.985,3 | 3.104,0 |
+| Q8_0 | sin borrador | 47,81 | 42,97 | 3.069,2 | 3.146,7 |
+| Q4_K_M | DFlash, profundidad 3 | 98,52 | 87,83 | 2.923,6 | 3.023,7 |
+| Q4_K_M | sin borrador | 72,27 | 53,79 | 2.074,8 | 2.032,4 |
 
-Comparativa de ruta de ejecucion (gate, hrx-loom 0.3.0):
+Puerta de comparación en hrx-loom 0.3.0:
 
-| Brazo | TTFT ms | pp512 tok/s | tg128 tok/s | tg @4k tok/s |
+| Brazo | TTFT (ms) | pp512 (tok/s) | tg128 (tok/s) | tg a 4k (tok/s) |
 |---|---|---|---|---|
-| Esta card (loom-serve) | 31,86 (29,4-59,6) | 2.272,3 (1.659,2-2.362,3) | 98,58 (87,8-110,0) | 56,82 (56,5-59,8) |
+| Esta ficha (loom-serve) | 31,86 (29,4-59,6) | 2.272,3 (1.659,2-2.362,3) | 98,58 (87,8-110,0) | 56,82 (56,5-59,8) |
 | Ruta llama.cpp-HRX (referencia) | 62,72 (49,8-424,1) | 2.432,03 (916,8-2.901,1) | 72,69 (65,0-73,3) | 56,29 (54,1-57,2) |
 
-Precision del gate (greedy, thinking activado, 512 tokens x 8 prompts, comparado tambien el razonamiento): esta card 0,0 % de divergencia, ruta de referencia 0,0 %. La coincidencia exacta sobre 512 tokens de thinking es del 0 % incluso entre la ruta de referencia y el arbitro CPU; la card no expone logprobs, por lo que la KLD en el brazo Loom no se mide.
+En la puerta de precisión (greedy, thinking on, 512 tokens x 8 prompts, `--with-reasoning`), tanto esta ficha como la ruta de referencia marcan 0,0 % de división frente a un árbitro CPU; Loom no devuelve logprobs, por lo que no se mide KLD en ese brazo.
 
 ## Requisitos de hardware
 
-- GPU: exclusivamente AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151). El paquete esta bloqueado ("gated") a esa plataforma.
-- VRAM/memoria: los pesos Q6_K ocupan 3,31 GB; el paquete usa `--pool_backing=fixed` en memoria unificada del APU. El drafter DFlash Q8_0 anade memoria adicional no cuantificada en la informacion disponible.
-- No cabe en GPUs consumer NVIDIA o AMD discretas por la restriccion de plataforma del runtime HRX/Loom; la ruta de respaldo es GGUF en llama.cpp.
-- Despliegue: `pipx install "hrx-loom[hf]==0.3.0"`, `loom-fetch huggingface:1bit-MONSTER/Qwen3-4B-GGUF-loom:chat --output=Qwen3-4B` y `loom-serve --model=Qwen3-4B --preset=chat --device=amdgpu:// --pool_backing=fixed`. El modelo base tambien puede usarse con llama.cpp u otros runtimes GGUF, aunque fuera del alcance medido del paquete.
-- Latencia y throughput: TTFT de 31,86 ms, 98,58 tok/s de generacion en tg128, 56,82 tok/s con contexto de 4k y prefill de 2.272 tok/s en pp512 (medidos en el hardware objetivo).
+- Hardware objetivo: exclusivamente APUs AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) según la ficha ("gated on ... Strix Halo (gfx1151) only").
+- Pesos: Q6_K ocupa 3,31 GB; Q8_0 4,28 GB; Q4_K_M 2,50 GB; BF16 8,05 GB. El paquete no incluye los pesos.
+- No hay datos sobre ejecución en GPU NVIDIA o consumer dedicadas; el paquete está restringido a la ruta AMD Loom/HRX.
+- Despliegue: `pipx install "hrx-loom[hf]==0.3.0"`, luego `loom-fetch huggingface:1bit-MONSTER/Qwen3-4B-GGUF-loom:chat --output=Qwen3-4B` y `loom-serve --model=Qwen3-4B --preset=chat --device=amdgpu:// --pool_backing=fixed`.
+- Throughput y latencia documentados: ver tablas de la sección de benchmarks (TTFT mediano 31,86 ms; generación de 98,58 tok/s en tg128 y 56,82 tok/s a 4k; pp512 de 2.272,3 tok/s).
 
 ## Comparativa con modelos similares
 
-| Paquete | Cuantizacion | Tamano | Coincidencia top-1 vs BF16 | Decode tok/s (drafted) | Licencia |
-|---|---|---|---|---|---|
-| Qwen3-4B-Q6_K (este paquete) | Q6_K | 3,31 GB | 95,931 ± 0,309 % (16 fragmentos) | 80,10 | Apache 2.0 |
-| Qwen3-4B-Q8_0 (card previa) | Q8_0 | 4,28 GB | 98,162 ± 0,210 % | 74,13 | Apache 2.0 |
-| Qwen3-4B-Q4_K_M (card previa) | Q4_K_M | 2,50 GB | 90,809 ± 0,452 % | 98,52 | Apache 2.0 |
+| Modelo | Parametros | Formato / motor | Coincidencia top-1 vs BF16 | Tamano | Licencia | Estado en esta ficha |
+|---|---|---|---|---|---|---|
+| Qwen3-4B-Q6_K (esta ficha) | 4B | GGUF / hrx-loom, Strix Halo | 95,613 ± 0,143 % (80 fragmentos) | 3,31 GB | Apache 2.0 | Referencia |
+| Qwen3-4B-Q8_0 | 4B | GGUF / hrx-loom, Strix Halo | 98,162 ± 0,210 % | 4,28 GB | Apache 2.0 | Mencionado en la ficha |
+| Qwen3-4B-Q4_K_M | 4B | GGUF / hrx-loom, Strix Halo | 90,809 ± 0,452 % (no supera el 95 %) | 2,50 GB | Apache 2.0 | Mencionado en la ficha |
+| Qwen3-4B-DFlash (borrador) | no disponible | GGUF / usado como drafter en Loom | No disponible (es el modelo especulativo, no el objetivo) | no disponible | MIT | Repo externo referenciado |
 
-Frente a la ruta llama.cpp-HRX de referencia con el mismo fichero, la card Loom ofrece menor TTFT (31,86 frente a 62,72 ms) y mayor tg128 (98,58 frente a 72,69 tok/s), con rendimiento equivalente a 4k (56,82 frente a 56,29 tok/s). No se dispone de comparativas con otros modelos de 4B en la informacion proporcionada.
+No se compara con otros modelos de 4B fuera de la familia Qwen3 porque la información proporcionada no incluye datos al respecto.
 
 ## Limitaciones y advertencias
 
-- Plataforma unica: el paquete solo funciona en AMD Ryzen AI Max+ 395 (gfx1151) con el runtime hrx-loom; no es portable a otras GPUs sin usar la ruta GGUF de respaldo.
-- Los pesos no estan en el repositorio: `loom-fetch` o una descarga manual deben obtenerlos de unsloth/Qwen3-4B-GGUF en la revision fijada y verificar el sha256; sin red o con el repo upstream modificado el paquete no arranca.
-- El paquete Loom no expone logprobs, por lo que la KLD en esa ruta no se puede medir y la verificacion de precision se limita a la coincidencia textual del gate.
-- Q6_K pierde aproximadamente un 4,4 % de coincidencia de top-1 frente a BF16; si se necesita maxima fidelidad, Q8_0 es la opcion medida que la ofrece (98,162 %), a cambio de 4,28 GB.
-- Los benchmarks de rendimiento corresponden a una plataforma concreta y a versiones concretas del kit (hrx-loom 0.2.0 y 0.3.0, loom-skills ccb275c0); los resultados pueden variar con otras versiones o configuraciones.
-- La coincidencia exacta sobre 512 tokens de thinking es del 0 % incluso entre la ruta de referencia y el arbitro CPU; la reproducibilidad bit a bit no debe asumirse en generaciones largas.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion proporcionada; son los heredados del modelo base Qwen3-4B.
-- El drafter DFlash tiene licencia MIT y procede de otro repositorio (AtomicChat/Qwen3-4B-DFlash-GGUF); sus condiciones deben revisarse por separado.
-- La licencia Apache 2.0 del paquete no cubre necesariamente los programas `.loom` derivados, que remiten a LICENSE-programs.md.
+- Restricción de hardware: la ficha indica explícitamente que está limitada a AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151); no hay soporte documentado para otras GPU o CPU.
+- Los pesos no están en el repositorio: requieren descarga verificada mediante `loom-fetch` desde el repositorio de origen; sin esa descarga el paquete no es funcional.
+- El modo de razonamiento no produce coincidencia bit a bit entre dispositivos: la propia ficha reconoce que ni la ruta de referencia ni el árbitro CPU coinciden en tokens exactos sobre 512 tokens de thinking; la puerta se pasa por empates cercanos (0,022-0,351 nats).
+- Loom no devuelve logprobs, por lo que no se puede medir KLD en la ruta de ejecución de esta ficha; solo en la ruta CPU de evaluación.
+- Q4_K_M no alcanza el umbral de calidad del 95 % top-1; su uso implica una degradación medible respecto a BF16 (KLD 0,045711).
+- Compatibilidad de versión: la tabla de rendimiento principal se midió con hrx-loom 0.2.0 cuyo comando difiere del inicio rápido actual (0.3.0 ya no admite `--parameter_mode=preload`); la puerta de comparación es la medición vigente.
+- Sesgos, riesgo de alucinación, soporte multilingüe y restricciones concretas de licencia más allá de Apache 2.0: no disponibles en la información proporcionada.
+- La licencia MIT del borrador DFlash aplica solo a ese artefacto auxiliar, no al modelo objetivo.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3-4B-GGUF-loom
-- Modelo base (GGUF): https://huggingface.co/unsloth/Qwen3-4B-GGUF
-- Drafter DFlash: https://huggingface.co/AtomicChat/Qwen3-4B-DFlash-GGUF
-- Runtime HRX/Loom: https://github.com/ROCm/hrx-system
-- Cards y skills de loom-fun: https://huggingface.co/loom-fun
-- Familias del autor: https://huggingface.co/1bit-MONSTER#families
+- Repositorio del paquete: https://huggingface.co/1bit-MONSTER/Qwen3-4B-GGUF-loom
+- Modelo base GGUF (Unsloth): https://huggingface.co/unsloth/Qwen3-4B-GGUF
+- Modelo borrador DFlash: https://huggingface.co/AtomicChat/Qwen3-4B-DFlash-GGUF
+- Proyecto HRX/Loom (ROCm): https://github.com/ROCm/hrx-system
+- Cards y programs de referencia: https://huggingface.co/loom-fun
+- Familias y punto de inicio del autor: https://huggingface.co/1bit-MONSTER#families y https://huggingface.co/1bit-MONSTER#start-here

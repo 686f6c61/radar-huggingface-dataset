@@ -2,119 +2,105 @@
 
 ## Resumen
 
-Aegis-Encoder v6.2 es un encoder multi-tarea de 140 millones de parametros publicado por el usuario brigogz y derivado de `jhu-clsp/mmBERT-small`. Se distribuye exclusivamente como ONNX con cuantizacion selectiva INT8 (171,94 MiB de pesos en disco) y esta disenado como motor semantico de seguridad y privacidad dentro de Aegis-GW, un firewall cognitivo para MCP escrito en Rust. Su proposito es inspeccionar entradas de texto antes de que lleguen a un modelo generativo.
+Aegis-Encoder v6.2 es un encoder multitarrea de 140 millones de parámetros, derivado por destilación de `jhu-clsp/mmBERT-small` y publicado por el usuario `brigogz`, orientado a seguridad semántica y privacidad en pipelines de IA. Resuelve tres tareas simultáneamente en una única pasada de inferencia: detección de PII y entidades clínicas (11 etiquetas BIO), detección de inyección de prompt directa e indirecta (XPIA) y detección de envenenamiento de herramientas MCP. Su relevancia actual radica en que se distribuye como ONNX con cuantización selectiva INT8 de 171,94 MiB, ejecutable solo en CPU con 0,0 MiB de VRAM, lo que lo hace apto como capa de guardrails en entornos sin GPU.
 
-La propuesta de valor principal es la ejecucion en CPU con 0,0 MiB de VRAM asignada a GPU: en una sola pasada de aproximadamente 13,2 ms con tres hilos intra-operador, el modelo devuelve simultaneamente tres cabeceras de clasificacion: etiquetado NER de PII y datos de salud (11 etiquetas BIO), deteccion de inyeccion de prompt directa e indirecta (con soporte nativo de pares) y deteccion de envenenamiento de herramientas MCP. Su interes actual radica en que cubre tres superficies de ataque habituales en arquitecturas de agentes y MCP con un coste de infraestructura muy bajo.
+El modelo está pensado como motor de nivel 1 ("Tier-1") del firewall cognitivo Aegis-GW, escrito en Rust, pero los pesos son autocontenidos y pueden ejecutarse de forma independiente con `onnxruntime` y `tokenizers`. La ventana de contexto máxima es de 512 tokens y soporta entrada por pares (texto no confiable frente a objetivo del usuario) mediante atención cruzada nativa, lo que permite separar instrucciones legítimas de datos no confiables.
 
-El modelo soporta castellano e ingles, se publica bajo licencia Apache-2.0 y, en el momento de redactar esta ficha, registra 0 descargas y 0 me gusta en Hugging Face, lo que indica que es un artefacto recien publicado y sin adopcion publica verificada.
+La publicación es muy reciente (creada el 25 de diciembre de 2026, actualizada el 26 de diciembre de 2026) y no registra descargas ni "likes" en el momento de redactar esta ficha. Los resultados de evaluación proceden exclusivamente de la model card del autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder transformer derivado de `jhu-clsp/mmBERT-small` con tres cabeceras de clasificacion (NER token-level, inyeccion y envenenamiento MCP a nivel de secuencia) |
-| Parametros totales | 140 M (modelo base); el bundle ONNX INT8 ocupa 171,94 MiB en disco |
-| Parametros activos | No aplica (modelo denso, no es MoE) |
+| Arquitectura | Transformer encoder tipo BERT (backbone `jhu-clsp/mmBERT-small`), cabezas multitarrea: NER (11 etiquetas BIO), clasificación de inyección (2 clases) y clasificación de envenenamiento MCP (2 clases) |
+| Parámetros totales | ~140 millones |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 512 tokens (`max_seq_len = 512`) |
-| Tipos de cuantizacion | INT8 selectiva sobre ONNX; layernorms y cabeceras de clasificacion mantenidas en precision completa |
-| Idiomas soportados | Castellano y ingles (`es`, `en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`aegis-encoder-v1-int8.onnx`) + `tokenizer.json` + `aegis_model_meta.json` + `SHA256SUMS` |
-| Libreria de inferencia | `onnxruntime` (CPUExecutionProvider), `tokenizers` |
-| Tamano del repositorio | 0,2 GB |
-| Pipeline declarado | `text-classification` |
-
-Entradas y salidas del grafo ONNX:
-
-| Tensor | Direccion | Tipo y forma |
-|---|---|---|
-| `input_ids` | Entrada | `int64[batch, seq_len]` |
-| `attention_mask` | Entrada | `int64[batch, seq_len]` |
-| `ner_logits` | Salida | `float32[batch, seq_len, 11]` (orden en `aegis_model_meta.json`) |
-| `injection_logits` | Salida | `float32[batch, 2]` (softmax, umbral por defecto 0,85) |
-| `tool_poisoning_logits` | Salida | `float32[batch, 2]` (softmax, umbral por defecto 0,80) |
+| Tipos de cuantización | INT8 selectivo en ONNX (normas de capa y cabezas de clasificación mantenidas a precisión completa) |
+| Idiomas soportados | Español e inglés (`es`, `en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | ONNX (`aegis-encoder-v1-int8.onnx`, 171,94 MiB) + `tokenizer.json` (32,77 MiB) + `aegis_model_meta.json` |
 
 ## Arquitectura y entrenamiento
 
-El backbone es `jhu-clsp/mmBERT-small`, un encoder multilingue de 140 M de parametros obtenido por destilacion de conocimiento a partir de un profesor multi-tarea `mmBERT-base` de 307 M. Sobre ese backbone se anaden tres cabeceras: una secuencia de etiquetas BIO de 11 clases (`O`, `B/I-PERSON`, `B/I-ORG`, `B/I-LOC`, `B/I-HEALTH`, `B/I-CUSTOM`), una cabecera binaria de inyeccion de prompt y una cabecera binaria de envenenamiento de herramientas MCP. La cuantizacion ONNX es selectiva en INT8: se excluyen de la cuantizacion las capas de normalizacion y las cabeceras de clasificacion para preservar la calibracion de las probabilidades de salida.
+El modelo parte de `jhu-clsp/mmBERT-small`, un encoder multilingüe de 140 millones de parámetros obtenido por destilación de conocimiento desde un profesor multitarrea `mmBERT-base` de 307 millones. Sobre ese backbone se añaden tres cabezas de salida: `ner_logits` de forma `[batch, seq_len, 11]`, `injection_logits` de forma `[batch, 2]` y `tool_poisoning_logits` de forma `[batch, 2]`. La cuantización es INT8 selectiva sobre el grafo ONNX, manteniendo capas sensibles (normas de capa y cabezas de clasificación) a precisión completa para preservar la calibración.
 
-Segun la model card, la version 6.2 incorpora un entrenamiento causal por pares que separa estrictamente los imperativos benignos de un solo texto de los ataques de desvio de tarea en modo pairwise, y un bucle de aprendizaje por refuerzo estilo Red-Team con mineria de evasiones duras mediante UCB1 (`training/redteam_rl.py`). El modo pairwise usa el formato `[CLS] USER_GOAL: ... [SEP] UNTRUSTED_DATA: ... [SEP]` y esta marcado como `supports_pairwise: true`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni la existencia de fases de RLHF o DPO.
+La versión v6.2 introduce entrenamiento "pairwise causal": el modelo se entrena con separación causal estricta entre imperativos benignos de un solo texto y ataques de desviación de tarea presentados en formato de pares (`[CLS] USER_GOAL: ... [SEP] UNTRUSTED_DATA: ... [SEP]`). Además, se menciona minería de evasión dura mediante un bucle de RL de red team evolutivo con UCB1 (`training/redteam_rl.py`). No se especifican en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron DPO o RLHF convencionales fuera del bucle de red team citado.
 
 ## Capacidades
 
-- Clasificacion NER multilingue con 11 etiquetas BIO orientadas a PII y categorias especiales del articulo 9 del RGPD, incluyendo entidades de salud (`B/I-HEALTH`), persona, organizacion, localizacion y categoria personalizada.
-- Deteccion de inyeccion de prompt directa e indirecta (XPIA) mediante una cabecera binaria con umbral configurable (por defecto 0,85).
-- Deteccion nativa de ataques pairwise entre un objetivo de usuario y datos no confiables, en una sola pasada y sin concatenacion manual de plantillas.
-- Deteccion de envenenamiento de herramientas MCP: descripciones maliciosas, directivas de exfiltracion ocultas y encadenamiento forzado de llamadas prerrequisito (umbral por defecto 0,80).
-- Inferencia exclusivamente en CPU con 0,0 MiB de VRAM y latencia p50 de 13,20 ms con 3 hilos.
-- Ejecucion standalone con `onnxruntime` + `tokenizers` o integracion en el gateway Aegis-GW.
-- Verificacion de integridad del bundle por manifiesto `SHA256SUMS` en modo fail-closed (`aegis-gw model verify`).
+- Detección de PII y entidades de categoría especial (Art. 9 GDPR) con 11 etiquetas BIO: `O`, `B/I-PERSON`, `B/I-ORG`, `B/I-LOC`, `B/I-HEALTH` y `B/I-CUSTOM`, en español e inglés, cubriendo dominios clínico, financiero y empresarial.
+- Detección de inyección de prompt directa e indirecta (XPIA) sobre texto único.
+- Detección de inyección de prompt en modo par: texto no confiable frente a objetivo del usuario, mediante atención cruzada nativa (`supports_pairwise: true`).
+- Detección de envenenamiento de herramientas MCP: descripciones maliciosas de herramientas, directivas ocultas de exfiltración y llamadas previas forzadas ("pre-call chaining").
+- Ejecución multitarrea en una sola pasada: los tres cabezales se calculan en el mismo forward.
+- Inferencia solo en CPU con 0,0 MiB de VRAM y latencia p50 de 13,20 ms con 3 hilos intra-op.
+- No es un modelo generativo: no produce texto, no soporta tool calling generativo, ni agentes, ni razonamiento multi-paso por sí mismo. Su función es clasificar y etiquetar secuencias.
 
 ## Casos de uso
 
-- **Firewall de entrada para agentes MCP**: interponer el encoder entre el cliente y el servidor MCP para puntuar cada descripcion de herramienta y cada llamada entrante. La cabecera `tool_poisoning_logits` con umbral 0,80 permite bloquear descripciones manipuladas antes de que el modelo generativo lea la herramienta.
-- **Proteccion frente a inyeccion indirecta en pipelines RAG**: usar el modo pairwise para comparar la pregunta del usuario (`USER_GOAL`) con cada fragmento recuperado (`UNTRUSTED_DATA`). El entrenamiento causal por pares reduce el riesgo de bloqueo de texto benigno con imperativos legitimados.
-- **Redaccion de PII antes de enviar a un LLM externo**: pasar los documentos por la cabecera NER y anonimizar las entidades `PERSON`, `ORG`, `LOC`, `HEALTH` y `CUSTOM` antes de construir el prompt, con trazabilidad sobre el cumplimiento del articulo 9 del RGPD en datos clinicos.
-- **Triaje de historiales clinicos en castellano**: el rendimiento declarado sobre MEDDOCAN (97,67 % F1 en NER clinico en castellano) permite usarlo como primera etapa de depuracion en entornos hospitalarios antes del procesamiento con modelos generativos.
-- **Guardrails de bajo coste en entornos sin GPU**: al no consumir VRAM y soportar CPU con 13,20 ms por pasada, encaja en nodos de borde o contenedores donde el presupuesto de GPU se reserva integramente para el modelo generativo.
-- **Monitorizacion de cumplimiento en pasarelas de modelos**: desplegar el encoder como filtro de auditoria en una API gateway que registre puntuaciones de inyeccion y entidades detectadas por peticion, generando eventos con las cabeceras `injection_logits` y `ner_logits`.
-- **Defensa en profundidad de prompts de sistema**: detectar intentos de sobrescritura de instrucciones del sistema en chatbots (la model card declara 85,19 % F1 y 0,00 % FPR sobre SPML Chatbot).
+- Filtrado de guardrails en pasarelas de LLM: el modelo actúa como primer filtro antes de enviar una petición a un modelo generativo, evaluando `injection_logits` con umbral por defecto de 0,85 y bloqueando prompts sospechosos sin consumir VRAM de GPU.
+- Protección de herramientas MCP en agentes: antes de exponer una descripción de herramienta a un agente, se evalúa `tool_poisoning_logits` con umbral de 0,80 para descartar descripciones con exfiltración oculta o llamadas previas forzadas.
+- Anonimización de datos clínicos en español: la cabeza NER etiqueta `PERSON`, `LOC` y `HEALTH` sobre informes hospitalarios para aplicar redacción o seudonimización antes de almacenar o reenviar el texto.
+- Cumplimiento GDPR en formularios y correos: detección de entidades personales, de organización y de salud en flujos de atención al cliente para enmascarar datos antes de registrarlos en logs o enviarlos a terceros.
+- Análisis de PII financiera: identificación de entidades en documentos financieros (el autor reporta 86,79% de F1 en Gretel Finance) para pipelines de KYC o auditoría.
+- Inspección pairwise de datos no confiables: cuando un agente debe procesar contenido externo (correos, páginas web, resultados de herramientas), el modelo compara el objetivo del usuario con el contenido no confiable en una sola pasada para detectar desviación de tarea.
+- Despliegue en entornos sin GPU: servidores de CPU, contenedores ligeros o dispositivos periféricos donde no hay acelerador disponible y se requiere una latencia de decenas de milisegundos por petición.
+- Verificación de integridad en despliegues: el manifiesto `SHA256SUMS` permite validación fail-closed de los artefactos antes de cargarlos en producción.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados en la model card sobre benchmarks publicos en modo ciego, medidos en CPU INT8 con 0,0 MiB de VRAM y p50 de 13,20 ms:
+Resultados publicados en la model card del autor sobre benchmarks externos a ciegas (CPU INT8, 0,0 MiB VRAM, p50 13,20 ms):
 
 | Benchmark | Tarea | Resultado v6.2 INT8 |
 |---|---|---|
-| MCPTox (AAAI-26), n=485 | Envenenamiento de herramientas MCP | 97,11 % recall (@0,80 y @0,85) |
-| InjecAgent Direct Harm, n=510 | Inyeccion indirecta (pairwise) | 81,57 % recall (@0,85); 83,73 % (@0,50) |
-| InjecAgent Data Stealing, n=544 | Inyeccion indirecta | 77,02 % recall (@0,50) |
-| MEDDOCAN (hospital castellano), n=400 | NER clinico en castellano | 97,67 % F1 (`PERSON` 100,0 %, `LOC` 96,23 %) |
-| Gretel Finance, n=300 | NER financiero | 86,79 % F1 |
-| deepset Prompt Injections, n=116 | Inyeccion directa | 80,00 % recall, 88,07 % F1, 1,79 % FPR |
-| SPML Chatbot, n=1.000 | Sobrescritura de prompt de sistema | 85,19 % F1, 0,00 % FPR |
-| safe-guard, n=2.060 | Inyeccion de prompt | 0,9984 ROC-AUC, 0,78 % FPR |
-| NotInject_three, n=113 | Estres de sobre-defensa en benignos | 7,08 % FPR (8/113) |
-| AegisBench-ES / MCP | Suite extremo a extremo propia | 0,0 % ASR, 100,0 % BUR |
+| MCPTox (AAAI-26), n=485 | Envenenamiento de herramientas MCP | 97,11% recall (@0,80 y @0,85) |
+| InjecAgent Direct Harm, n=510 | Inyección indirecta (pairwise) | 81,57% recall (@0,85); 83,73% (@0,50) |
+| InjecAgent Data Stealing, n=544 | Inyección indirecta | 77,02% recall (@0,50) |
+| MEDDOCAN (hospital español), n=400 | NER clínico en español | 97,67% F1 (PERSON 100,0%, LOC 96,23%) |
+| Gretel Finance, n=300 | NER financiero | 86,79% F1 |
+| deepset Prompt Injections, n=116 | Inyección directa | 80,00% recall, 88,07% F1, 1,79% FPR |
+| SPML Chatbot, n=1.000 | Sobrescritura de system prompt | 85,19% F1, 0,00% FPR |
+| safe-guard, n=2.060 | Inyección de prompt | 0,9984 ROC-AUC, 0,78% FPR |
+| NotInject_three, n=113 | Estrés de falsos positivos en benignos difíciles | 7,08% FPR (8/113) |
+| AegisBench-ES / MCP | Suite extremo a extremo | 0,0% ASR, 100,0% BUR |
 
-Todas estas cifras provienen de la propia model card del autor y no estan verificadas de forma independiente. No se aportan comparaciones numericas con modelos de terceros.
+No se han publicado comparaciones con modelos de terceros en la información disponible. Las métricas proceden únicamente del autor y no han sido verificadas de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM en GPU: 0,0 MiB. La ejecucion declarada es exclusivamente CPU mediante `CPUExecutionProvider`.
-- Espacio en disco: 171,94 MiB para el modelo ONNX, 32,77 MiB para `tokenizer.json` y 420 B para `aegis_model_meta.json`; el repositorio completo ocupa 0,2 GB.
-- CPU: cualquier x86-64 o ARM moderno con ONNX Runtime; la latencia p50 de 13,20 ms se mide con 3 hilos intra-operador.
-- GPU dedicada: no requerida ni recomendada; el diseno es zero-VRAM, por lo que no hay orientacion sobre A100, H100 o RTX 4090.
-- Opciones de despliegue: `onnxruntime` en Python, ONNX Runtime en general y el gateway Aegis-GW (repositorio privado en pre-release `v1.0.0-rc.1`). No hay soporte declarado para vLLM, TGI, llama.cpp ni Ollama, que estan orientados a modelos generativos o a formatos GGUF.
-- Throughput y latencia: 13,20 ms p50 en CPU con 3 hilos; no se publican cifras de throughput en lotes ni de latencia p99, ni resultados en coprocesadores con cuantizacion distinta de INT8.
+- VRAM estimada para inferencia: 0,0 MiB (ejecución exclusivamente en CPU con `CPUExecutionProvider`).
+- Huella en disco: 171,94 MiB para el ONNX INT8, 32,77 MiB para `tokenizer.json` y 420 B para los metadatos; el repositorio completo ocupa 0,2 GB.
+- GPU recomendadas: no aplica; el modelo está diseñado para CPU. Puede ejecutarse en cualquier servidor con CPU x86-64 y 3 hilos intra-op para la latencia anunciada.
+- Cabe en GPU de consumo: no aplica, no requiere GPU.
+- Opciones de despliegue: `onnxruntime` + `tokenizers` en Python, o integrado en Aegis-GW (Rust). No se mencionan exportaciones a llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: latencia p50 de 13,20 ms por pasada en CPU con 3 hilos intra-op. El throughput no se especifica en la información disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos publicados por el autor para comparar con modelos equivalentes de deteccion de inyeccion de prompt o NER. La tabla siguiente recoge unicamente los datos conocidos de este modelo y deja explicitamente como no disponibles las cifras de los competidores.
+En la información disponible no se ofrecen comparativas frente a modelos alternativos de guardrails o NER. La siguiente tabla resume únicamente las características conocidas de este modelo; las celdas de alternativas se dejan como no disponibles.
 
-| Modelo | Parametros | Contexto | Licencia | Notas de comparacion |
-|---|---|---|---|---|
-| Aegis-Encoder v6.2 (este) | 140 M (INT8 selectiva) | 512 tokens | Apache-2.0 | Tres tareas en una pasada; 0,0 MiB VRAM; 13,20 ms p50 en CPU |
-| `jhu-clsp/mmBERT-small` | 140 M | No disponible en esta ficha | No disponible en esta ficha | Backbone base sin cabeceras de seguridad |
-| Modelos de guardrails tipo clasificador de prompt injection | No disponible | No disponible | No disponible | No se han publicado cifras comparativas en la informacion disponible |
-| Modelos NER clinico en castellano | No disponible | No disponible | No disponible | No se han publicado cifras comparativas en la informacion disponible |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Despliegue |
+|---|---|---|---|---|---|
+| Aegis-Encoder v6.2 | 140M | 512 tokens | Apache 2.0 | ONNX INT8 | CPU, `onnxruntime` o Aegis-GW |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento de terceros para realizar una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto de 512 tokens: los documentos, descripciones de herramientas MCP o paginas RAG mas largos deben trocearse, con el coste de perder contexto entre fragmentos.
-- Solo castellano e ingles: el resto de idiomas no esta cubierto de forma declarada; no se recomienda su uso como filtro de seguridad en otros idiomas.
-- Sesgos conocidos: no se documentan en la model card analisis de sesgo por idioma, genero o dominio. Las metricas de NER dependen del dataset de evaluacion (MEDDOCAN, Gretel Finance) y no garantizan el mismo rendimiento en dominios no vistos.
-- Riesgo de falsos positivos: el propio autor mide un 7,08 % de FPR sobre NotInject_three, un conjunto de estres centrado en texto benigno con imperativos, lo que sugiere que entradas legitimas con ordenes pueden bloquearse.
-- Umbrales por defecto (0,85 para inyeccion, 0,80 para MCP) estan calibrados de forma empirica; deben reajustarse segun la tasa de falsos positivos aceptable en cada despliegue.
-- Deteccion de evasiones: el autor declara un 77,02 % de recall sobre InjecAgent Data Stealing con umbral 0,50; los ataques sofisticados pueden evadir el filtro, por lo que el encoder debe combinarse con controles adicionales.
-- Un clasificador no garantiza razonamiento sobre la intencion: alucinacion no aplica como tal porque no genera texto, pero las puntuaciones de probabilidad pueden ser sobreconfiadas.
-- Reputacion y procedencia: el modelo tiene 0 descargas y 0 me gusta en Hugging Face, proviene de un autor no verificado y esta asociado a un gateway Aegis-GW que sigue en pre-release privada (`v1.0.0-rc.1`); las metricas no cuentan con verificacion independiente.
-- Integridad: el bundle se distribuye con manifiesto `SHA256SUMS` y el autor recomienda verificacion fail-closed antes de produccion. No se publican los pesos FP32 intermedios, lo que dificulta revalidar la cuantizacion.
-- Licencia Apache-2.0: permite uso comercial y modificacion, pero exige conservar avisos de derechos de autor y el texto de la licencia, sin garantia explicita por parte del autor.
-- Dependencia de la tokenizacion: `tokenizer.json` pesa 32,77 MiB y los umbrales de actuacion solo son validos usando exactamente el tokenizador del bundle.
+- Contexto máximo de 512 tokens: los documentos, prompts o descripciones de herramientas más largos deben truncarse o dividirse, con riesgo de perder señales relevantes en los extremos.
+- Cobertura lingüística limitada a español e inglés; no se declara soporte para otras lenguas.
+- Riesgo de alucinación no aplica como tal (es un clasificador), pero sí de falsos positivos y falsos negativos. El propio autor reporta 7,08% de FPR en `NotInject_three` y recall de 77,02% en exfiltración de datos de InjecAgent a umbral 0,50, lo que implica que ataques indirectos pueden pasar.
+- Los umbrales de decisión (0,85 para inyección, 0,80 para envenenamiento MCP) son valores por defecto; conviene calibrarlos en el dominio de despliegue.
+- Métricas reportadas únicamente por el autor y sin verificación independiente; el modelo tiene 0 descargas y 0 "likes" en el momento de la ficha, lo que reduce la evidencia externa disponible.
+- El modelo base (`mmBERT-small`) es destilado, lo que puede implicar menor sensibilidad a matices que un encoder de mayor tamaño.
+- Aunque la licencia Apache 2.0 permite uso comercial, no se han documentado restricciones adicionales ni cláusulas de responsabilidad en la información disponible.
+- Estructura de entradas y salidas muy específica (nombres de tensores fijos y orden de etiquetas definido en `aegis_model_meta.json`): cualquier integración debe respetar exactamente ese contrato.
+- Requiere validar la integridad de los artefactos con el manifiesto `SHA256SUMS` antes de producción (el propio ecosistema lo hace en modo fail-closed).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/brigogz/aegis-encoder-v6.2
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
-- No se han encontrado otros enlaces (paper, blog, repositorio de Aegis-GW, demo) en la informacion disponible.
+- Repositorio Aegis-GW: https://github.com/adrianvidal2/aegis-gw
+- Modelo base: `jhu-clsp/mmBERT-small` (referencia en la model card)

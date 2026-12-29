@@ -1,68 +1,90 @@
 # 1bit-MONSTER/qwen3.8-27b-loom-retired
 
 ## Resumen
-Este repositorio, `1bit-MONSTER/qwen3.8-27b-loom-retired`, no es un modelo funcional sino una tarjeta duplicada publicada por error. Segun la propia model card, el script de publicacion derivo el nombre del repositorio del directorio de trabajo (`qwen3.8-27b`) en lugar del campo `repo` de la tarjeta, generando dos entradas para un mismo modelo. El autor marca explicitamente el repositorio como retirado ("retired") y remite al repositorio validado `1bit-MONSTER/Qwen3.8-27B-GGUF-loom`.
 
-Por tanto, no existe informacion tecnica verificable sobre arquitectura, parametros, contexto o entrenamiento en este repositorio: la model card solo documenta el incidente de publicacion y las pruebas del repositorio canonico (tests de kernel 211/211, cobertura de lanzamiento 153/153, gates `LEVEL=quick` en PASS, especulacion 13/13 identica y borrador MTP de profundidad 3). Cualquier dato de arquitectura o rendimiento debe consultarse en el repositorio activo enlazado.
+Repositorio retirado de la organizacion 1bit-MONSTER que contiene una ficha duplicada de un modelo Qwen3.8-27B cuantizado en GGUF y orientado al motor de inferencia "1bit engine". La model card indica explicitamente que el repositorio se publico por error: el script de publicacion derivo el nombre del directorio de trabajo (`qwen3.8-27b`) en lugar de usar el campo `repo` de la tarjeta, generando dos repositorios para un mismo modelo. La version validada y activa es `1bit-MONSTER/Qwen3.8-27B-GGUF-loom`.
 
-La relevancia de esta ficha es documental: sirve para identificar que este ID es un artefacto duplicado y evitar su uso en produccion o su descarga como si fuera un release.
+El modelo base aparente es Qwen3.8-27B, una variante de 27.000 millones de parametros de la familia Qwen, distribuida en formato GGUF y con soporte de decodificacion especulativa mediante MTP (multi-token prediction) de profundidad 3, segun los datos de validacion mencionados en la tarjeta. El repositorio acumula 66 descargas y ningun "like", y su licencia declarada es MIT.
+
+Su relevancia actual es limitada desde el punto de vista de uso en produccion, ya que el propio autor desaconseja su empleo y remite al repositorio validado. Resulta relevante como registro auditable del proceso de publicacion y como referencia de los criterios de validacion aplicados por el motor 1bit (pruebas de kernel, gates de calidad, comparacion con control sin drafting y pruebas de agente y muestreo).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre del ID sugiere 27B, no confirmado en la model card) |
+| Arquitectura | no disponible (modelo base Qwen3.8-27B; detalles de arquitectura no figuran en la informacion proporcionada) |
+| Parametros totales | 27.000 millones (inferido del nombre del modelo; no confirmado en la tarjeta) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | GGUF (el repositorio validado indica formato GGUF; niveles concretos no disponibles) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | no disponible (el repositorio canonico indica GGUF en su nombre) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-No disponible. La model card de este repositorio no describe arquitectura, datos de entrenamiento, tokens procesados ni metodologia de alineacion (RLHF/DPO). El unico detalle tecnico mencionado es que el repositorio canonico utiliza borrador especulativo MTP de profundidad 3, medido frente a su propio control sin borrador, y que supera pruebas de kernel (211/211) y de lanzamiento (153/153), ademas de gates `LEVEL=quick` (golden, compare, consistency, spec 13/13, agent, agent_think_off, sampling). Estos datos corresponden al repositorio validado, no a este.
+
+La informacion disponible no describe la arquitectura interna del modelo. El nombre del repositorio y del repositorio validado apuntan a un modelo de la familia Qwen3.8 con 27.000 millones de parametros, empaquetado en GGUF para su ejecucion con el motor 1bit. La tarjeta menciona decodificacion especulativa basada en MTP (multi-token prediction) con profundidad de drafting 3, medida frente a un control sin drafting del mismo modelo.
+
+No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO u otro tipo de ajuste por preferencias. Tampoco se detallan innovaciones de atencion, ventana deslizante ni mecanismos hibidros.
 
 ## Capacidades
-- No disponible: la model card no enumera capacidades del modelo.
-- La unica referencia funcional es indirecta: el repositorio canonico menciona pruebas de "agent" y "agent_think_off", lo que sugiere soporte de agentes y de un modo de razonamiento con etiquetas think, pero no se detalla en este repositorio.
-- No se documenta soporte de tool calling, vision, audio ni multilingueismo en la informacion disponible.
+
+- Generacion de texto en el modelo base Qwen3.8-27B (capacidades concretas no documentadas en la informacion disponible).
+- Decodificacion especulativa con MTP de profundidad 3, segun las pruebas de validacion citadas en la tarjeta.
+- Pruebas de agente y de agente con "etiquetas think" desactivadas, incluidas en los gates `agent` y `agent_think_off` del repositorio validado.
+- Pruebas de muestreo (`sampling`) y de consistencia entre ejecuciones (`consistency`).
+- Compatibilidad con el motor 1bit para hardware AMD Strix Halo (Ryzen AI MAX+ 395, GPU Radeon 8060S y NPU XDNA 2).
+- Soporte de tool calling, vision, audio o multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Ninguno recomendado: el repositorio esta retirado y es un duplicado publicado por error.
-- Trazabilidad y auditoria: consultar este repositorio para verificar el incidente de publicacion descrito en la model card (issue engine#3730 y decision engine#3723).
-- Referencia de nombres: usar este ID para evitar confusiones al resolver dependencias que apunten al nombre derivado del directorio de trabajo.
-- Migracion: redirigir cualquier script o descarga hacia `1bit-MONSTER/Qwen3.8-27B-GGUF-loom`.
-- Documentacion interna: incluir el aviso de retirada en catalogos de modelos para evitar descargas accidentales.
-- Formacion de equipos: usar el caso como ejemplo de fallo en scripts de publicacion que derivan nombres de repositorio de rutas locales.
+
+- Auditoria de publicaciones en Hugging Face: el repositorio sirve como registro de un error de publicacion (nombre derivado del directorio de trabajo en lugar del campo `repo`) y permite trazar el incidente `engine#3730` y la decision de retirada en `engine#3723`.
+- Referencia de criterios de validacion de kernels: la tarjeta enumera resultados concretos (211/211 pruebas de kernel y cobertura 153/153 de lanzamientos) utiles como plantilla para evaluar otros repositorios del mismo autor.
+- Reproduccion de decodificacion especulativa: el repositorio documenta una medicion de MTP-depth-3 frente a un control sin drafting, lo que permite reproducir el experimento en el mismo entorno.
+- Desarrollo de integraciones con el motor 1bit: la tarjeta incluye enlaces a la guia de Strix Halo y a la pagina de mediciones, utiles para preparar despliegues en Ryzen AI MAX+ 395.
+- Evaluacion de duplicados en pipelines de publicacion: los datos del repositorio (dos tarjetas para un mismo modelo, nombres divergentes) sirven para disenar comprobaciones automaticas que detecten este tipo de error antes de publicar.
+- Formacion interna sobre gobernanza de modelos: el caso ilustra como documentar una retirada manteniendo el repositorio accesible para trazabilidad, con licencia MIT y un aviso explicito en la cabecera de la tarjeta.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La tarjeta menciona unicamente resultados de validacion interna del motor: pruebas de kernel 211/211, cobertura de lanzamiento 153/153, gates `LEVEL=quick` en estado PASS (golden, compare, consistency, spec 13/13 identico, agent, agent_think_off, sampling) y validacion de MTP-depth-3 frente a control sin drafting. No se aportan cifras de MMLU, HumanEval, GSM8K ni de throughput o latencia.
+
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (el repositorio canonico sugiere formato GGUF, compatible con llama.cpp y Ollama, pero no se confirma aqui).
-- Latencia y throughput: no disponible.
+
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Para un modelo de 27.000 millones de parametros en GGUF, el consumo depende del nivel de cuantizacion, que no se especifica en la tarjeta.
+- GPU recomendadas: no disponibles. La tarjeta referencia como plataforma objetivo AMD Strix Halo (Ryzen AI MAX+ 395 con GPU Radeon 8060S y NPU XDNA 2) mediante el motor 1bit.
+- Cabe en GPU de consumo: no disponible; el documento solo menciona el ecosistema Strix Halo.
+- Opciones de despliegue: motor 1bit (repositorio en GitHub con licencia Apache-2.0), formato GGUF. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles. La tarjeta remite a la pagina de mediciones (`1bit.gg/bench.html`) y a las notas semanales con resultados en CSV, pero no incluye cifras en el propio repositorio.
 
 ## Comparativa con modelos similares
-No disponible. No hay datos tecnicos de este repositorio para comparar con alternativas. El unico comparable directo es el repositorio canonico del mismo autor:
 
-| Modelo | Estado | Licencia | Notas |
-|---|---|---|---|
-| 1bit-MONSTER/qwen3.8-27b-loom-retired | Retirado (duplicado) | MIT | Publicado por error; no usar |
-| 1bit-MONSTER/Qwen3.8-27B-GGUF-loom | Activo (validado) | MIT | Repositorio canonico recomendado por el autor |
+| Modelo | Parametros | Contexto | Formato | Licencia | Estado |
+|---|---|---|---|---|---|
+| 1bit-MONSTER/qwen3.8-27b-loom-retired | 27.000 millones (inferido del nombre) | no disponible | GGUF | MIT | Retirado, duplicado |
+| 1bit-MONSTER/Qwen3.8-27B-GGUF-loom | 27.000 millones (inferido del nombre) | no disponible | GGUF | no disponible en la informacion proporcionada | Validado, activo |
+| Otros modelos Qwen3.8 de 27B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes para comparar rendimiento, contexto ni cuantizaciones frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
-- Repositorio retirado: el autor lo declara duplicado y no release; no debe usarse en produccion.
-- Ausencia total de especificaciones: no hay arquitectura, parametros, contexto ni formatos de pesos documentados.
-- Riesgo de confusion: el nombre del ID (`qwen3.8-27b`) puede llevar a descargar este artefacto en lugar del canonico.
-- Licencia MIT declarada, pero sin garantias tecnicas asociadas al contenido del repositorio.
-- Sin datos de sesgos, alucinacion o limitaciones idiomaticas: no evaluables a partir de la informacion disponible.
-- El nombre sugiere una base Qwen3.8 de 27B, pero no esta confirmado en la model card; no asumir capacidades derivadas de esa suposicion.
+
+- El repositorio esta retirado y marcado como duplicado publicado por error; la propia tarjeta desaconseja su uso y remite a `1bit-MONSTER/Qwen3.8-27B-GGUF-loom`.
+- No es un release: la decision de retirada esta registrada en `engine#3723`.
+- No se documentan sesgos conocidos, riesgos de alucinacion ni limitaciones idiomaticas en la informacion disponible.
+- La ficha del repositorio activo es la que deberia consultarse para datos de entrenamiento, cuantizaciones y resultados de evaluacion completos.
+- La licencia MIT se declara en los metadatos, pero no se especifican condiciones adicionales de uso comercial del modelo base Qwen3.8-27B.
+- La ausencia de datos de arquitectura, contexto y cuantizacion impide estimar requisitos de memoria y rendimiento a partir de esta ficha.
+- Para entornos de produccion, no debe integrarse este repositorio; el pin de SDK corregido y los gates de validacion citados corresponden al repositorio activo.
 
 ## Enlaces
-- Repositorio retirado: https://huggingface.co/1bit-MONSTER/qwen3.8-27b-loom-retired
-- Repositorio canonico recomendado: https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-GGUF-loom
-- Referencias de seguimiento citadas en la model card: engine#3730 (tarjeta Qwen3.8-27B Loom) y engine#3723 (decision de retirada); no se proporcionan URL directas.
+
+- Hugging Face (repositorio retirado): https://huggingface.co/1bit-MONSTER/qwen3.8-27b-loom-retired
+- Repositorio validado del modelo: https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-GGUF-loom
+- Guia de Strix Halo: https://1bit.gg/strix-halo.html
+- Modelos medidos: https://1bit.gg/models.html
+- Metodologia de medicion: https://1bit.gg/bench.html
+- Notas semanales (resultados en CSV): https://huggingface.co/spaces/1bit-MONSTER/weekly-milestones
+- Codigo del motor: https://github.com/1bit-MONSTER/engine

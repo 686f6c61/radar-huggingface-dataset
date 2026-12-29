@@ -2,94 +2,90 @@
 
 ## Resumen
 
-Inkling-2-Mini-paged es una version empaquetada para `gbx_lm` del modelo Thinking Machines/Inkling-2-Mini, un modelo de mezcla de expertos (MoE) con arquitectura en bucle ("looped") de 26.400 millones de parametros totales y 3.400 millones activos. La desarrolla GreenBitAI a partir de los pesos oficiales de Thinking Machines y esta pensada para ejecutarse en Mac con Apple Silicon o en una NVIDIA DGX Spark, con paginacion de expertos desde disco cuando la memoria es escasa.
+Inkling-2-Mini-paged es un empaquetado cuantizado del modelo mixto de expertos (MoE) looped de Thinking Machines, `thinkingmachines/Inkling-2-Mini`, con 26.400 millones de parámetros totales y 3.400 millones activos por token. Lo distribuye GreenBitAI para ejecutarse con `gbx_lm`, un binario firmado (sin instalación vía pip) que sirve una API compatible con OpenAI y está orientado a Apple Silicon y a NVIDIA DGX Spark.
 
-El problema que resuelve es el despliegue de un modelo MoE de mas de 26.000 millones de parametros en equipo de consumo o de escritorio con 32 GB de memoria o mas: el tronco (atencion, embeddings y cabeza de salida) se guarda en 8 bits en lugar de 16, mientras que los expertos enrutados se mantienen exactamente como fueron publicados en NVFP4 y MXFP8, sin recuantizar. Incluye ademas la torre de vision y el cabezal de draft (MTP) originales, lo que habilita tareas image-text-to-text y decodificacion especulativa.
+La aportación principal del empaquetado es la paginación de expertos desde disco: en Mac de 32 GB o 16 GB los expertos enrutados se leen del almacenamiento a medida que los tokens los necesitan, mientras que en equipos de 64 GB o más (y en DGX Spark con 128 GB) el modelo se mantiene íntegro en memoria. Los expertos enrutados conservan el formato original NVFP4/MXFP8 de Thinking Machines, y el resto del modelo (atención, embeddings y cabeza de salida) se almacena en 8 bits.
 
-Es relevante porque muestra una via practica para ejecutar un MoE multimodal de gran tamano con paging en memoria unificada (Apple Silicon) o en hardware Blackwell de escritorio (DGX Spark), con una penalizacion de calidad medida y acotada respecto al checkpoint oficial: la prediccion del siguiente token coincide con la del modelo oficial aproximadamente el 98 % de las veces.
+Es relevante porque permite inferir un MoE multimodal de 26,4 B en hardware de consumo con memoria limitada sin re-cuantizar los expertos, y ofrece una medición concreta de la degradación introducida por el trunk en 8 bits frente al checkpoint oficial. El repo ocupa 17,43 GiB en cuatro ficheros separados (trunk, expertos, draft head MTP y torre de visión).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts con arquitectura en bucle ("looped MoE") |
-| Parametros totales | 26.400 millones (segun model card) |
-| Parametros activos | 3.400 millones |
-| Longitud de contexto | Hasta 38.800 tokens en Mac de 64 GB o mas (prompts); no se especifica el maximo declarado por el modelo |
-| Tipos de cuantizacion | Tronco en 8 bits; expertos enrutados en NVFP4 y MXFP8 (formato original); torre de vision y cabezal MTP sin recuantizar |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer Mixture-of-Experts con mecanismo looped (tag `inkling2_loop`); multimodal imagen-texto |
+| Parametros totales | 26,4 B |
+| Parametros activos | 3,4 B por token (MoE) |
+| Longitud de contexto | Prompts de hasta 38.800 tokens con el modelo íntegro en memoria (64 GB o más) |
+| Tipos de cuantizacion | Expertos enrutados en NVFP4 y MXFP8 (formato original, sin re-cuantizar); trunk (atención, embedding, cabeza de salida) en 8 bits |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, `mtp.safetensors`, `visual.safetensors`) y `experts.bin` para los expertos enrutados |
-
-Datos adicionales del paquete: tamano total de 17,43 GiB (`model.safetensors` 1,63 GiB, `experts.bin` 14,60 GiB, `mtp.safetensors` 0,59 GiB, `visual.safetensors` 0,59 GiB), repositorio de 18,7 GB, libreria `gbx-lm`, pipeline `image-text-to-text`.
+| Formato de pesos | `safetensors` (trunk 1,63 GiB; MTP draft head 0,59 GiB; torre visual 0,59 GiB) y `experts.bin` (14,60 GiB); contenedor propio de `gbx_lm`, no legible por `mlx-lm` |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un MoE con estructura en bucle: el modelo repite bloques de expertos y atencion en un ciclo en lugar de apilar capas independientes, lo que permite 26.400 millones de parametros totales con solo 3.400 millones activos por token. GreenBitAI no reentrena el modelo: toma los pesos oficiales de `thinkingmachines/Inkling-2-Mini`, conserva los expertos enrutados en su formato publicado (NVFP4 y MXFP8) y unicamente comprime a 8 bits el tronco (atencion, embedding y cabeza de salida), que pasa de 3,00 GiB a 1,63 GiB.
+Es un modelo Mixture-of-Experts con arquitectura "looped" de Thinking Machines: 26,4 B de parámetros totales con 3,4 B activos por token. El paquete conserva los expertos enrutados tal como los publicó Thinking Machines (NVFP4 y MXFP8) y recomprime a 8 bits el resto de componentes (atención, embeddings y cabeza de salida), que todo token debe leer; según el autor, pasar el trunk de 3,00 GiB a 1,63 GiB es lo que acelera la ejecución.
 
-La validacion de esa compresion se hizo comparando, sobre 14 textos y 3.421 posiciones de token, la deriva de las predicciones del siguiente token de esta version frente al modelo oficial, y comparandola con la deriva natural del propio modelo oficial al cambiar el tamano de los fragmentos de procesado. La version paged se desvia 1,24 veces respecto a esa referencia; una conversion alternativa con tronco de 8 bits y expertos de 4 bits en las cuatro ultimas capas se desvia 1,66 veces. Ambas coinciden con el oficial en la eleccion del siguiente token aproximadamente el 98 % de las veces. No hay informacion disponible sobre datos de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+El paquete incluye además la cabeza de borrador MTP (`mtp.safetensors`, 0,59 GiB), utilizada para decodificación especulativa con el draft head activado, y la torre de visión en su formato original (`visual.safetensors`, 0,59 GiB), que se carga al recibir la primera imagen. Sobre la cuantización del trunk, el autor reporta una medición: alimentando 14 textos (3.421 posiciones de token) tanto al modelo oficial como a este build, la divergencia de predicciones es 1,24 veces la deriva interna del modelo oficial al cambiar el tamaño de troceado del mismo texto; ambos coinciden en el siguiente token el 98 % de las veces. No se dispone de datos públicos sobre tamaño del dataset de entrenamiento, composición, ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multirrondo, con soporte de etiquetas think segun el modelo base.
-- Comprension de imagenes (image-text-to-text) mediante torre de vision propia, que se carga solo cuando llega la primera imagen.
-- Decodificacion especulativa mediante el cabezal de draft (MTP) incluido en `mtp.safetensors`, activado por defecto.
-- Inferencia con expertos paginados desde disco: el modelo llena la memoria disponible y lee el resto bajo demanda.
-- Servidor con API compatible con OpenAI (`/v1/chat/completions`), incluido entrada de imagenes en formato `image_url` con base64 inline.
-- Modo linea de comandos con `gbx_lm generate`, con soporte de `--images` y `--prompt`.
-- Capacidades de tool calling, function calling y agentes multi-paso: no confirmadas en la informacion disponible.
-- Idiomas soportados: no disponible.
+- Generación de texto conversacional con API compatible con OpenAI.
+- Entrada multimodal imagen-texto: la torre de visión procesa imágenes enviadas como `image_url` en base64 (el servidor no descarga imágenes de la web) y la carga bajo demanda.
+- Decodificación especulativa mediante la cabeza de borrador MTP incluida (0,59 GiB), desactivable para ahorrar 1,7 GiB en pico.
+- Ejecución con paginación de expertos desde disco cuando la memoria es insuficiente, con intercambio transparente a nivel de token.
+- Soporte de tool calling y agentes: no documentado en la información disponible.
+- Capacidades multilingües: no documentadas en la información disponible.
+- Generación por línea de comandos (`gbx_lm generate`) con opción `--images`.
 
 ## Casos de uso
 
-- Asistente multimodal local en Mac: ejecutar un modelo de 26.400 millones de parametros con vision en un Mac de 64 GB o mas, con prompts de hasta 38.800 tokens, para consultas sobre documentos e imagenes sin salir del equipo.
-- Analisis de imagenes en escritorio: pregunta-respuesta sobre capturas, fotografias o diagramas enviando las imagenes como `image_url` en base64 al endpoint compatible con OpenAI.
-- Prototipado de aplicaciones conversacionales: el servidor expone `/v1/chat/completions`, de modo que un cliente existente de OpenAI puede apuntar a `http://127.0.0.1:11688` sin cambiar el codigo.
-- Servidor de inferencia en red local: por defecto el binario publica en el puerto 11688 en todas las interfaces, lo que permite compartir el modelo con otros equipos; `--host 127.0.0.1` lo restringe a localhost.
-- Despliegue en NVIDIA DGX Spark: en esta maquina de 128 GB el modelo se mantiene entero en memoria, sin paginacion, con CUDA 13 en un binario arm64 autocontenido.
-- Ejecucion en Mac de 32 GB con paginacion: sirve para sesiones largas limitando la memoria a unos 26 GiB mientras los expertos se leen desde disco.
-- Generacion por lotes desde linea de comandos: `gbx_lm generate` con `--images` y `--max-tokens` para tareas de analisis de imagenes repetitivas.
+- Asistentes locales con imagen en Mac Apple Silicon: ejecutar un MoE multimodal de 26,4 B en un sobremesa de 32 GB paginando expertos dentro de ~16 GiB, sin subir datos a la nube.
+- Aplicaciones de escritorio que integran un endpoint OpenAI-compatible en `localhost:11688`: clientes tipo SDK de OpenAI pueden hablar con el modelo cambiando solo la URL base.
+- Análisis de capturas y fotos en flujos de oficina: la torre de visión permite describir, resumir o clasificar imágenes enviadas como data URL base64 por usuarios de red local.
+- Experimentación con MoE en DGX Spark (128 GB): el modelo cabe entero en memoria, lo que permite pruebas de contexto largo (hasta 38.800 tokens de prompt) con decodificación especulativa.
+- Prototipos de agentes sobre contexto extenso en equipos de 64 GB o más: la ventana de 38.800 tokens facilita mantener documentos largos cargados en sesión sin truncado.
+- Evaluación comparativa de cuantización: el empaquetado ofrece una referencia medida (coincidencia del 98 % en siguiente token frente al checkpoint oficial) para estudiar el efecto de 8 bits en el trunk frente a esquemas mixtos de 4 bits.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-Los unicos datos de rendimiento disponibles son de fidelidad respecto al modelo oficial: sobre 14 textos y 3.421 posiciones de token, esta version se desvia 1,24 veces mas que la variacion natural del oficial por cambio de tamano de fragmento, y coincide con el oficial en el siguiente token aproximadamente el 98 % de las veces. En memoria, en Mac de 64 GB o mas alcanza 24,5 GiB de pico con el cabezal de draft activo y 22,8 GiB con el desactivado.
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos de rendimiento son el pico de memoria (24,5 GiB con draft head, 22,8 GiB sin él en 64 GB o más) y longitud máxima de prompt (38.800 tokens).
 
 ## Requisitos de hardware
 
-- Mac: macOS 15.0 o posterior, Apple Silicon arm64 (no hay build para Intel), 32 GB de memoria o mas. Con 64 GB o mas el modelo cabe entero (24,5 GiB de pico con draft, 22,8 GiB sin el) y admite prompts de hasta 38.800 tokens; la torre de vision suma 0,6 GiB al llegar una imagen. Con 32 GB los expertos se paginan y el uso puede llegar a 26 GiB en conversaciones largas.
-- Linux: unicamente NVIDIA DGX Spark (GB10), arm64, glibc 2.39 o posterior (DGX OS / Ubuntu 24.04), driver NVIDIA con soporte CUDA 13; no se necesita toolkit de CUDA. En DGX Spark (128 GB) el modelo cabe entero.
-- No se indica compatibilidad con GPUs de consumo como RTX 4090 ni con A100 o H100; otras maquinas Linux no estan soportadas todavia.
-- Despliegue: el runtime es `gbx_lm` (v0.8.7 o posterior), un binario firmado y notarizado que no requiere Python ni `pip install`. Los contenedores no son legibles por `mlx-lm`. El binario se descarga desde los releases de GitHub de GreenBitAI/gbx-lm.
-- Variables de entorno: `GBX_PAGING=off` fuerza a mantener los expertos en memoria; `HF_HOME` redirige la cache de pesos y `HF_TOKEN` evita los limites de descarga anonima del Hub.
-- Latencia y throughput: no disponible.
+- Pico de memoria con el modelo íntegro en memoria (64 GB o más): 24,5 GiB con draft head activado; 22,8 GiB sin él; la torre de visión añade 0,6 GiB al llegar una imagen.
+- Mac de 32 GB: expertos paginados dentro de aproximadamente 16 GiB de RAM.
+- Mac de 16 GB: expertos paginados dentro de aproximadamente 8 GiB de RAM; mínimo declarado de 16 GB.
+- DGX Spark (128 GB, GB10): el modelo se mantiene completo en memoria.
+- Plataformas soportadas: macOS 15.0 o superior en Apple Silicon (arm64, sin build Intel); Linux solo en NVIDIA DGX Spark con arm64, glibc 2.39 o superior, DGX OS/Ubuntu 24.04 y driver CUDA 13.
+- Despliegue: exclusivamente `gbx_lm` v0.8.7 o posterior (binario único; no requiere Python ni CUDA toolkit). No es compatible con `mlx-lm`, vLLM, llama.cpp, Ollama ni TGI. Variable `GBX_PAGING=off` fuerza expertos en memoria.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Inkling-2-Mini-paged (este) | 26,4B totales / 3,4B activos | hasta 38.800 tokens en Mac de 64 GB (no declarado) | Apache-2.0 | `gbx_lm` en Mac Apple Silicon y DGX Spark |
-| thinkingmachines/Inkling-2-Mini (oficial) | 26,4B totales / 3,4B activos | no disponible | no disponible | Hugging Face, checkpoint en 16 bits con expertos NVFP4/MXFP8 |
-| Conversion de omlx de este modelo | 26,4B totales / 3,4B activos | no disponible | no disponible | tronco 8 bits + expertos 4 bits en las 4 ultimas capas |
-
-La diferencia medible entre las tres versiones es de fidelidad: la conversion de omlx se desvia 1,66 veces respecto a la referencia de fragmentacion frente a 1,24 veces de este paquete. No se dispone de datos de otros modelos comparables de la misma categoria.
+| Modelo | Parametros | Activos | Contexto | Cuantizacion | Licencia | Ejecucion | Datos |
+|---|---|---|---|---|---|---|---|
+| Inkling-2-Mini-paged (GreenBitAI) | 26,4 B | 3,4 B | 38.800 tokens (prompt, 64 GB) | Trunk 8 bits; expertos NVFP4/MXFP8; paginado | Apache-2.0 | gbx_lm en Apple Silicon y DGX Spark | Medido: 98 % coincidencia de siguiente token vs oficial |
+| thinkingmachines/Inkling-2-Mini (oficial) | 26,4 B | 3,4 B | No disponible | Trunk 16 bits; expertos NVFP4/MXFP8 | Apache-2.0 | Requiere memoria para el trunk en 16 bits (3,00 GiB) | Checkpoint de referencia |
+| Conversión de omlx (mismo modelo) | 26,4 B | 3,4 B | No disponible | Trunk 8 bits + expertos 4 bits en las últimas 4 capas | Apache-2.0 | Flujo omlx | Medido por GreenBitAI: 1,66 veces la deriva interna; ~98 % coincidencia |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo conversacional multimodal conviene evaluar sesgos antes de uso productivo.
-- Riesgo de alucinacion: no se documenta; como en cualquier modelo generativo, las salidas deben validarse.
-- La cuantizacion a 8 bits del tronco introduce una deriva medible respecto al modelo oficial (1,24 veces la variacion natural por fragmentacion), con coincidencia del 98 % en el siguiente token.
-- Restriccion de plataforma: solo funciona con `gbx_lm` en Apple Silicon (macOS 15 o posterior) y en NVIDIA DGX Spark. No hay build Intel ni soporte para otras maquinas Linux, A100, H100 o GPUs de consumo.
-- La longitud de contexto de 38.800 tokens se indica como limite de prompts en Mac de 64 GB o mas; no se especifica el contexto maximo declarado del modelo.
-- El servidor escucha por defecto en todas las interfaces de red en el puerto 11688; en entornos compartidos conviene usar `--host 127.0.0.1`.
-- El servidor no descarga imagenes de la web: las imagenes deben enviarse inline como data URL base64.
-- Memoria: en Mac de 32 GB se depende de la paginacion desde disco, con impacto en latencia no cuantificado.
-- La licencia Apache-2.0 permite uso comercial, pero se heredan las condiciones del modelo base; no se detallan restricciones adicionales del mismo.
+- La cuantización del trunk en 8 bits introduce una deriva medible (1,24 veces la deriva interna del oficial); no es idéntica al checkpoint original.
+- Restricción de plataforma severa: solo Apple Silicon (macOS 15+) o NVIDIA DGX Spark; no hay soporte para GPUs de consumo NVIDIA, Intel ni otros equipos Linux.
+- El formato no lo lee `mlx-lm`; no se puede reutilizar en vLLM, llama.cpp ni Ollama sin conversión.
+- Con paginación de expertos activada, la lectura desde disco introduce latencias variables no documentadas; los valores de pico de memoria asumen carga completa.
+- La API HTTP escucha por defecto en todas las interfaces de red (`0.0.0.0`); usar `--host 127.0.0.1` para limitarla.
+- El servidor no descarga imágenes remotas: solo acepta base64 inline.
+- Idiomas soportados no declarados; no se puede asumir calidad multilingüe.
+- Licencia Apache-2.0: uso comercial permitido con atribución y conservación de avisos, pero los pesos originales pertenecen a Thinking Machines.
+- No hay benchmarks publicados (MMLU, HumanEval, GSM8K, etc.) que permitan evaluar calidad de tareas concretas.
+- Riesgo de alucinación y sesgos: no evaluado en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/GreenBitAI/Inkling-2-Mini-paged
+- Repositorio Hugging Face: https://huggingface.co/GreenBitAI/Inkling-2-Mini-paged
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Licencia: https://www.apache.org/licenses/LICENSE-2.0
-- Releases del binario gbx-lm: https://github.com/GreenBitAI/gbx-lm/releases/latest
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Releases de gbx-lm (binarios macOS y Linux arm64): https://github.com/GreenBitAI/gbx-lm/releases/latest
+- Repositorio gbx-lm: https://github.com/GreenBitAI/gbx-lm
+- Conversión de omlx (mencionada en la card, sin URL): no disponible

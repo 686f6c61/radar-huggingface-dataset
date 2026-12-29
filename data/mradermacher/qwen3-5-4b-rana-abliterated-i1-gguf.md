@@ -2,98 +2,80 @@
 
 ## Resumen
 
-Qwen3.5-4B-RANA-abliterated-i1-GGUF es un repositorio de cuantizaciones GGUF generadas por mradermacher a partir del modelo base abliterant/Qwen3.5-4B-RANA-abliterated. Se trata, por tanto, de un derivado de un modelo Qwen3.5 de 4B de parametros con la direccion de rechazo eliminada (abliteration) y posteriormente cuantizado en multiples precisiones para su uso en inferencia local. El autor de la model card indica que las cuantizaciones se han generado con imatrix/weighted quants.
+Qwen3.5-4B-RANA-abliterated-i1-GGUF es una recopilación de cuantizaciones GGUF del modelo abliterant/Qwen3.5-4B-RANA-abliterated, publicada por el usuario mradermacher. Se trata de una variante "abliterated" (con las direcciones de rechazo eliminadas mediante edición de pesos) del Qwen3.5 de 4.326.350.848 parámetros, que mantiene las capacidades de visión y razonamiento ("thinking") del modelo original de Qwen.
 
-El modelo base resuelve el problema tipico de los modelos alineados con rechazo: permite obtener respuestas sin las negativas categoricas de los modelos ajustados con RLHF/DPO, a cambio de un incremento en la probabilidad de respuestas inapropiadas o inseguras. El repositorio incluye un abanico amplio de formatos GGUF (desde IQ1_S hasta Q6_K) que cubre desde despliegues en hardware muy limitado hasta configuraciones de mayor fidelidad.
+El repositorio ofrece cuantizaciones ponderadas mediante imatrix (algoritmo de cuantización que minimiza el error de reconstrucción usando datos de calibración), lo que permite ejecutar un modelo multimodal de 4B en hardware de consumo con calidades que van desde 1,6 GB (i1-IQ1_S) hasta 3,7 GB (i1-Q6_K). Es relevante para desarrolladores que necesitan un modelo conversacional y multimodal sin filtros editoriales, ejecutable en local con llama.cpp u Ollama.
 
-La relevancia actual de este repositorio es de caracter practico: ofrece variantes ligeras (4B) y cuantizadas en formato GGUF directamente consumibles por llama.cpp, Ollama y herramientas similares, sobre un modelo Qwen3.5. No obstante, el repositorio registra 0 descargas y 0 likes en el momento de la consulta, el tamano del repo es de 0.0 GB y la model card carece de informacion sobre licencia, idiomas, entrenamiento y benchmarks.
+La licencia es Apache 2.0, y la versión cuantizada conserva la etiqueta de idioma inglés del modelo base. El repositorio contiene 55,8 GB en total y acumula 6.852 descargas desde su publicación el 26 de diciembre de 2026.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia Qwen3.5, 4B; no se detalla en la informacion) |
-| Parametros totales | 4B segun el nombre del modelo; metadatos del Hub: 1.613.456 (campo no consistente con el nombre) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal (vision-language) con modo de razonamiento, según etiquetas del repositorio |
+| Parametros totales | 4.326.350.848 |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors del modelo base no incluidos en este repo) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-IQ3_XXS, i1-Q2_K, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-Q4_0, i1-IQ4_XS, i1-Q4_K_S, i1-IQ4_NL, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; además de fichero imatrix y cuantizaciones estáticas en el repositorio hermano |
+| Idiomas soportados | en (inglés, según metadatos de la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base en la informacion proporcionada. El nombre (Qwen3.5-4B) indica que se trata de un modelo de la familia Qwen3.5 con 4 mil millones de parametros, presumiblemente un transformer de la serie Qwen, pero no se confirma en los metadatos disponibles. El proceso de abliteration se indica en el nombre del modelo base (abliterant/Qwen3.5-4B-RANA-abliterated), si bien no se aportan detalles sobre la tecnica concreta (por ejemplo, ortogonalizacion de direcciones de rechazo), ni numero de tokens, composicion del dataset, ni si hubo RLHF, DPO o GRPO en el entrenamiento del modelo base.
+La información disponible no detalla la arquitectura interna ni el proceso de entrenamiento del modelo original Qwen3.5-4B. Los metadatos indican que es un modelo de lenguaje y visión ("vision-language"), con modo de razonamiento ("thinking") y orientado a conversación. La variante "RANA-abliterated" procede de abliterant/Qwen3.5-4B-RANA-abliterated, una edición que elimina las direcciones de rechazo en los pesos (técnica de abliteration), de modo que el modelo deja de negarse a responder a contenido que el original filtraría.
 
-En cuanto al proceso de cuantizacion, los comentarios de la model card indican quantize_version 2, output_tensor_quantised 1 y convert_type hf, con tag nicoboss, y senalan cuantizaciones "weighted/imatrix" a partir del modelo abliterant. La lista de quants incluye practicamente toda la escala de GGUF, lo que sugiere que el autor exploro tanto formatos legacy (Q4_0, Q4_1) como formatos IQ y K-quants. No se describe ninguna innovacion adicional.
+Sobre esta base, mradermacher ha generado las cuantizaciones i1 (ponderadas con imatrix), que preservan mejor la calidad que las cuantizaciones estáticas a igual tamaño. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto: capacidad basica esperada de un LLM de 4B, aunque no documentada en esta model card.
-- Razonamiento y matematicas: no documentado.
-- Generacion de codigo: no documentado.
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y multi-step reasoning: no documentado.
-- Capacidades multilingues: no documentadas.
-- Capacidades especiales: al tratarse de un modelo abliterated, la caracteristica diferencial es la reduccion del rechazo ante peticiones que un modelo alineado rechazaria; no hay seccion de thinking mode, vision ni audio en la informacion disponible.
-- Inferencia local: la disponibilidad de un rango amplio de cuantizaciones GGUF permite ejecutar el modelo en CPU, GPU o despliegues mixtos mediante llama.cpp u herramientas compatibles.
+- Generación de texto conversacional multi-turno.
+- Razonamiento extendido (modo "thinking", gestionado con etiquetas think).
+- Capacidades de visión (el repositorio está etiquetado como "vision-language"; los ficheros mmproj, si existen, están en el repositorio estático hermano).
+- Soporte de tool calling / function calling: no confirmado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la información disponible.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Contenido sin filtrado editorial (variante abliterated).
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: con variantes como Q4_K_M o Q4_K_S, un modelo de 4B cuantizado puede ejecutarse en GPUs consumer de 8 GB de VRAM o en CPU, lo que permite prototipado sin dependencia de la nube.
-- Investigacion sobre seguridad y alineacion: las variantes abliterated se usan para estudiar la nocion de "direccion de rechazo" y evaluar como cambia el comportamiento al eliminar esa direccionalidad, por ejemplo en experimentos de red teaming controlados.
-- Desarrollo de asistentes de texto en entornos aislados: al ser GGUF y ejecutarse sin red, es adecuado para entornos offline o con requisitos de privacidad (laboratorios, administraciones, empresas con datos sensibles).
-- Evaluacion de cuantizacion: la presencia de tantos niveles (IQ1_S hasta Q6_K) permite comparar la degradacion de calidad frente a tamano de archivo y velocidad, un caso de uso habitual en investigacion de eficiencia de inferencia.
-- Base para fine-tuning o adapters: los quants de mayor precision (Q5_K_M, Q6_K) pueden servir como referencia de calidad al comparar fine-tunes o LoRAs derivados del mismo modelo base.
-- Despliegue efimero en dispositivos edge: variantes de 1 a 2 bits (IQ1_S, IQ2_M) permiten ejecutar el modelo en dispositivos de memoria muy limitada, a costa de una calidad notablemente inferior.
-- Educacion y divulgacion: al ser un modelo pequeno con multiples cuantificaciones, sirve para demostrar en talleres como funciona la cuantizacion GGUF en la practica.
+- Asistente conversacional local en inglés: el modelo puede ejecutarse en un portátil o estación de trabajo con GPU de consumo gracias a las cuantizaciones de 2,7–3,3 GB (i1-Q4_K_S, i1-Q4_K_M, i1-Q5_K_M), manteniendo la fluidez conversacional de un modelo de 4B.
+- Análisis de imágenes sin restricciones editoriales: al ser una variante abliterated de un modelo vision-language, es adecuado para tareas de descripción de imágenes o extracción de información visual en contextos donde el filtrado de contenido resulta problemático.
+- Investigación sobre seguridad y edición de modelos: la abliteration y las cuantizaciones asociadas sirven para estudiar cómo persisten los comportamientos al cuantizar y cómo afecta la eliminación de direcciones de rechazo a la calidad.
+- Prototipado de pipelines de generación de texto con razonamiento: el modo "thinking" permite generar cadenas de razonamiento antes de la respuesta final, útil para tareas que exigen justificación explícita.
+- Despliegue en entornos con recursos limitados: las cuantizaciones IQ3_S y IQ4_XS (2,3–2,7 GB) permiten servirlo en equipos con 4–8 GB de VRAM o en CPU con llama.cpp.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye 25 variantes más el fichero imatrix, lo que permite medir el impacto de cada cuantización en la calidad y la velocidad en un mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimacion orientativa segun tamano nominal de 4B y nivel de cuantizacion; no confirmada por el autor):
-  - Q6_K: aproximadamente 3.5-4 GB
-  - Q5_K_M / Q5_K_S: aproximadamente 3-3.5 GB
-  - Q4_K_M / Q4_K_S / small-IQ4_NL: aproximadamente 2.5-3 GB
-  - Q3_K_M / Q3_K_L: aproximadamente 2-2.5 GB
-  - IQ2_M / Q2_K: aproximadamente 1.5-2 GB
-  - IQ1_S / IQ1_M: aproximadamente 1-1.5 GB
-  Son estimaciones, no datos del repositorio.
-- GPU recomendadas: no disponible en la informacion proporcionada. Cualquier GPU consumer con 6-8 GB de VRAM (RTX 3060, 4060, 3080, 4090) puede ejecutar las variantes Q4-Q6; GPUs de datacenter (A100, H100) son innecesarias para este tamano.
-- Cabe en consumer GPU: si, practicamente cualquier GPU con 8 GB o mas, y en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama (importando el GGUF), LM Studio, Jan, KoboldCpp; vLLM y TGI no consumen GGUF de forma nativa y requeririan el modelo base en safetensors (no incluido).
+- VRAM estimada (inferencia): entre 1,6 GB (i1-IQ1_S) y 3,7 GB (i1-Q6_K) solo para los pesos; hay que sumar la caché KV y, en tareas de visión, los ficheros mmproj del repositorio estático.
+- Cabe en GPU de consumo: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores con holgura; también puede ejecutarse en CPU con llama.cpp (el tamaño de 2,7–3,3 GB, i1-Q4_K_S o i1-Q4_K_M, es el punto de equilibrio recomendado).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para cuantizaciones Q4; con menos de 6 GB usar IQ3 o inferencia parcial en CPU.
+- Opciones de despliegue: llama.cpp, Ollama (con el fichero GGUF correspondiente), así como servidores compatibles con GGUF; la cuantización i1-IQ4_XS, i1-Q4_K_S e i1-Q4_K_M figuran como recomendadas por el autor para tamaño, velocidad y calidad.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| mradermacher/Qwen3.5-4B-RANA-abliterated-i1-GGUF | 4B (nominal) | no disponible | no disponible | GGUF en HF |
-| abliterant/Qwen3.5-4B-RANA-abliterated (modelo base) | 4B (nominal) | no disponible | no disponible | safetensors en HF |
-| Qwen3.5-4B (modelo oficial) | 4B (nominal) | no disponible | no disponible | HF |
-| Otros 4B abliterated (por ejemplo, variantes abliterated de Llama/Qwen) | 3-4B | no disponible | no disponible | GGUF/safetensors |
-
-La comparativa no puede ser cuantitativa porque no se dispone de benchmarks ni de detalles de licencia en la informacion proporcionada. La diferencia principal del repositorio frente al modelo base es el formato (GGUF frente a safetensors) y la disponibilidad de 24 niveles de cuantizacion distintos.
+No se dispone de datos comparativos publicados en la información proporcionada. A efectos prácticos, las alternativas de la misma categoría son el modelo base abliterant/Qwen3.5-4B-RANA-abliterated (mismos pesos sin cuantizar, requiere más VRAM) y las cuantizaciones estáticas de mradermacher/Qwen3.5-4B-RANA-abliterated-GGUF (sin "i1", mismas variantes de calidad pero peor preservación de calidad que las cuantizaciones ponderadas por imatrix).
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: al eliminar la direccion de rechazo, se espera una mayor probabilidad de generar contenido inapropiado, inseguro o no deseado. Requiere filtros o politicas adicionales antes de cualquier uso hacia usuarios finales.
-- Sesgos conocidos: no se han documentado en esta model card. Como heredero del entrenamiento de Qwen3.5, puede arrastrar sesgos del modelo base, pero no se dispone de informacion especifica.
-- Riesgo de alucinacion: no evaluado. Los modelos de 4B suelen tener tasas de alucinacion superiores a los de mayor tamano, aunque no hay datos que lo confirmen aqui.
-- Cuantizaciones de 1 y 2 bits (IQ1_S, IQ1_M, IQ2_*) degradan sustancialmente la calidad; no deben usarse en producción sin validacion previa.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido, ni con que condiciones. Es necesario consultar el repositorio del modelo base antes de cualquier uso productivo.
-- Idiomas no disponibles: no se puede confirmar el soporte multilenguaje real del modelo.
-- Metadatos inconsistentes: el campo de parametros de pesos del Hub (1.613.456) no concuerda con el nombre (4B), lo que sugiere un problema de registro; el tamano del repo aparece como 0.0 GB pese a contener decenas de ficheros GGUF.
-- Estado del repositorio: 0 descargas y 0 likes, creado y actualizado en minutos el 2026-12-26; es un artefacto reciente y sin validacion por la comunidad.
-- No se proporciona informacion sobre la longitud de contexto efectiva tras la cuantizacion; algunas cuantizaciones IQ pueden requerir ajustes especificos en llama.cpp.
-- Riesgo de uso indebido: dado su caracter de modelo abliterated, el uso en contextos de red teaming o investigación debe ir acompanado de controles de acceso.
+- La variante abliterated elimina las direcciones de rechazo, por lo que el modelo puede generar contenido sensible, ofensivo o peligroso que el Qwen3.5 original evitaría; requiere supervisión y filtrado externos.
+- Riesgo de alucinación propio de un modelo de 4B, agravado por las cuantizaciones de menor precisión (IQ1, IQ2, Q2_K), que el propio autor califica como "very low quality" o "for the desperate".
+- Idiomas: la model card solo declara inglés; no hay datos de rendimiento en castellano.
+- Longitud de contexto: no disponible; conviene consultar la model card del modelo base.
+- Las aplicaciones de visión necesitan ficheros mmproj adicionales, que están en el repositorio estático y no en el de cuantizaciones ponderadas i1.
+- Licencia Apache 2.0 para los pesos; no obstante, el uso en producción exige revisar las implicaciones de desactivar los mecanismos de rechazo del modelo original.
+- El repositorio ocupa 55,8 GB; descargar el conjunto completo no es necesario: basta elegir una cuantización concreta.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3.5-4B-RANA-abliterated-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3.5-4B-RANA-abliterated-i1-GGUF
 - Modelo base: https://huggingface.co/abliterant/Qwen3.5-4B-RANA-abliterated
-- Autor de las cuantizaciones: https://huggingface.co/mradermacher
-- No se han encontrado en la busqueda web otros enlaces (papers, blogs, repos, demos) para este modelo concreto.
+- Repositorio de cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/Qwen3.5-4B-RANA-abliterated-GGUF
+- Página de resumen y descargas de mradermacher: https://hf.tst.eu/model#Qwen3.5-4B-RANA-abliterated-i1-GGUF
+- Guía de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

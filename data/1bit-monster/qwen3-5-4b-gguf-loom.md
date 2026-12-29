@@ -2,108 +2,112 @@
 
 ## Resumen
 
-Qwen3.5-4B-GGUF-loom es un paquete de despliegue (formato Loom: programas `.loom` y `model.json`) publicado por 1bit-MONSTER para ejecutar el modelo Qwen3.5-4B en formato GGUF sobre GPUs AMD mediante la ruta HRX/Loom. No contiene pesos propios: referencia y descarga el archivo `Qwen3.5-4B-Q6_K.gguf` del repositorio upstream `unsloth/Qwen3.5-4B-GGUF` en una revisión fijada, verificando su hash SHA-256. Se trata, por tanto, de una capa de empaquetado y configuración optimizada para hardware concreto, no de un modelo entrenado de novo.
+Qwen3.5-4B-GGUF-loom es un paquete de despliegue (una "carta Loom": programas `.loom` y un fichero `model.json`) publicado por 1bit-MONSTER para ejecutar el modelo Qwen3.5-4B, en su cuantización GGUF Q6_K, sobre GPUs AMD mediante el runtime HRX/Loom. No contiene pesos propios: los pesos se descargan del repositorio upstream `unsloth/Qwen3.5-4B-GGUF` en una revisión fijada y con verificación sha256, junto con un borrador especulativo DFlash de `magnitudedev` para decodificación drafted.
 
-El interés técnico está en la metodología de selección de cuantización y en las mediciones publicadas. El autor aplica una regla explícita: elegir la cuantización más pequeña que supere el 95 % de coincidencia top-1 frente a la referencia BF16 con un margen de al menos un error estándar. Bajo ese criterio, Q6_K (3,53 GB, 96,814 ± 0,275 % de coincidencia top-1) es la elegida, mientras que UD-Q4_K_XL (2,91 GB, 93,21 ± 0,39 %) queda descartada y Q8_0 (4,48 GB, 98,43 ± 0,20 %) se considera sobrada.
+El interés del paquete es que convierte a Qwen3.5-4B (modelo base de ~4.000 millones de parámetros, multimodal dado que el upstream publica proyector `mmproj-F16.gguf`) en un objetivo directamente arrancable con `hrx-loom 0.3.0` en AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), con métricas propias de velocidad y de fidelidad de cuantización frente a BF16.
 
-El paquete está restringido a AMD Ryzen AI Max+ 395 ("Strix Halo", gfx1151) y se distribuye bajo licencia Apache 2.0, heredada del modelo base. Su relevancia radica en documentar de forma reproducible el compromiso entre tamaño de cuantización, fidelidad de logits y rendimiento en una plataforma de inferencia local con memoria unificada.
+Destaca por su metodológica explícita: el autor publica una "escalera medida" de cuantizaciones según KLD y coincidencia de top-1 frente al BF16 de referencia, y elige la cuantización más pequeña que supera un umbral del 95 % de mismo top-1. La Q6_K seleccionada logra 96,814 ± 0,275 %, por encima de Q4_K_XL (93,21 %). La licencia es Apache 2.0 y la disponibilidad queda restringida en la práctica al hardware indicado por el propio autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en la informacion proporcionada (modelo base Qwen3.5-4B, familia Qwen3 / Qwen3.5 / Qwen3.6) |
-| Parametros totales | 4B (segun el identificador del modelo base Qwen3.5-4B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q6_K (paquete principal, 3,53 GB), Q8_0 (4,48 GB), UD-Q4_K_XL (2,91 GB), BF16 de referencia (8,42 GB); DFlash-Q8_0 como drafter |
-| Idiomas soportados | No disponibles |
+| Arquitectura | no disponible en la model card (modelo base de la familia Qwen3.5; transformer causal con atención, multicapacidad multimodal vía `mmproj`) |
+| Parametros totales | ~4.000 millones (indicado por la denominación 4B; cifra exacta no disponible) |
+| Parametros activos | no aplica (no se indica que sea MoE; dato no disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF; la carta fija Q6_K (3,53 GB) como principal; se citan además BF16 (8,42 GB), Q8_0 (4,48 GB) y UD-Q4_K_XL (2,91 GB) en la escalera medida |
+| Idiomas soportados | no disponibles en la model card |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (pesos no incluidos en el repositorio; se descargan del upstream) |
+| Formato de pesos | GGUF (no incluidos en el repositorio; descarga desde `unsloth/Qwen3.5-4B-GGUF` revisión `e87f1764`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no describe la arquitectura interna ni el proceso de entrenamiento del modelo base Qwen3.5-4B: la model card se centra exclusivamente en el empaquetado Loom, la seleccion de cuantizacion y las mediciones de rendimiento. Lo que si se documenta es la metodologia de evaluacion de cuantizaciones: se usan logits de referencia del archivo `Qwen3.5-4B-BF16.gguf` (SHA-256 `9e6e2841...`, perplejidad 10,9758 ± 0,48056) y se mide la divergencia KL media y la coincidencia top-1 con `llama-perplexity --kl-divergence` de un fork propio de llama.cpp (commit `345dbad3c`), en CPU (`-ngl 0 -t 4`), con 16 ventanas de 512 tokens de wikitext-2-raw.
+La carta no describe la arquitectura del modelo base ni su proceso de entrenamiento; se limita a empaquetar un GGUF ya existente. Lo que sí documenta con detalle es el procedimiento de validación de la cuantización: frente a la referencia `Qwen3.5-4B-BF16.gguf` (PPL 10,9758 ± 0,48056), se midió divergencia KL por token y coincidencia de top-1 con `llama-perplexity --kl-divergence` de un fork de llama.cpp (commit `345dbad3c`), en CPU (`-ngl 0 -t 4`), sobre 16 ventanas de 512 tokens de `wikitext-2-raw`.
 
-El paquete incorpora además soporte de decodificacion especulativa mediante un drafter externo, `Qwen3.5-4B-DFlash-Q8_0.gguf` del repositorio `magnitudedev/Qwen3.5-4B-DFlash-GGUF` (revisión `0094e74a...`, licencia Apache 2.0), que no forma parte del paquete pero puede cargarse con la misma configuracion. Tambien se referencia el proyector multimodal `mmproj-F16.gguf` del upstream, aunque no se incluye en la tarjeta. Los programas Loom derivan de `loom-fun/unsloth-Qwen3.5-4B-loom@64bf40259`, regenerados con `loom-skills port.sh @618f89e1`.
+La innovación relevante del paquete es la decodificación especulativa: el runtime puede cargar como drafter `Qwen3.5-4B-DFlash-Q8_0.gguf` de `magnitudedev/Qwen3.5-4B-DFlash-GGUF` (revisión `0094e74a`) con profundidad 3, lo que eleva el throughput de decodificación de 51,47 a 80,26 tok/s medidos en Q6_K. También existe una puerta de validación ("gate") de precisión que compara la ruta Loom con la ruta llama.cpp de referencia, incluyendo el texto de razonamiento.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante `loom-serve` con preset `chat`.
-- Modo de razonamiento ("thinking") activable: la evaluacion de accuracy se ejecuta con thinking activado y compara tambien el contenido de razonamiento.
-- Decodificacion especulativa con drafter DFlash (profundidad 3), que eleva la velocidad de decodificacion de 51,47 a 80,26 tok/s en el paquete Q6_K.
-- Carga opcional de proyector multimodal `mmproj-F16.gguf` del upstream (capacidad de vision no verificada en esta tarjeta).
-- Ejecucion en ruta HRX GPU (Loom) con fallback GGUF.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes ni multilingues especificas.
+- Generación de texto y modo pensamiento ("thinking"), con contenido de razonamiento emitido en `reasoning_content`; la carta menciona expresamente pruebas con thinking activado y desactivado.
+- Capacidades multimodales: el upstream de la misma revisión publica `mmproj-F16.gguf`, que la carta declara compatible, aunque no forma parte del paquete.
+- Decodificación especulativa mediante drafter DFlash (profundidad 3) para acelerar la generación en el runtime Loom.
+- Servicio de inferencia con prefijo de chat (`--preset=chat`) mediante `loom-serve`, con bloques de "usage" para contar tokens.
+- Soporte de tool calling / function calling: no disponible (no se documenta).
+- Capacidades de agentes y razonamiento multi-paso: no disponibles (no se documenta).
+- Idiomas: no disponibles.
 
 ## Casos de uso
 
-- Inferencia local en equipos con AMD Ryzen AI Max+ 395 (Strix Halo): el paquete esta calibrado para gfx1151 y permite servir un modelo de 4B con 80,26 tok/s de decodificacion y unos 2800 tok/s de prefill usando memoria unificada, sin GPU discreta.
-- Asistentes conversacionales de baja latencia en local: con prefill de ~2800 tok/s y decodificacion de ~78-80 tok/s tras un prompt de ~2k tokens, el modelo es adecuado para chat interactivo con respuestas de 200-300 tokens en pocos segundos.
-- Evaluacion reproducible de cuantizaciones: el paquete sirve como referencia metodologica (KLD y coincidencia top-1 frente a BF16) para decidir que cuantizacion desplegar en produccion segun el presupuesto de memoria.
-- Prototipado con decodificacion especulativa: la integracion del drafter DFlash permite medir el impacto de la decodificacion especulativa (de 51,47 a 80,26 tok/s, +56 %) en un entorno controlado.
-- Despliegue en entornos con requisitos de trazabilidad: la fijacion de revisiones y la verificacion de SHA-256 de los pesos por parte de `loom-fetch` facilitan la reproducibilidad y la auditoria de artefactos.
-- Razonamiento con modo thinking en tareas de analisis: la evaluacion del gate engine#3158 compara la salida con razonamiento activado frente a un arbitro en CPU, lo que permite usar el paquete en flujos donde se requiere inspeccionar el razonamiento intermedio.
+- Despliegue local en un equipo con AMD Ryzen AI Max+ 395 (Strix Halo): `loom-fetch` descarga y verifica los pesos y `loom-serve` arranca el servicio con backend amdgpu (`--device=amdgpu:// --pool_backing=fixed`), sin necesidad de configurar llama.cpp a mano.
+- Servicio de chat interactivo a baja latencia: en Q6_K con drafter, el modelo entrega ~80 tok/s de decodificación (77,96 tok/s tras un prompt de ~2k tokens) y ~2.800 tok/s de prefill, suficiente para conversaciones asistidas por IA en local.
+- Inferencia de lotes con prompts largos: el prefill de 2.800-2.864 tok/s (~2k tokens) hace viable resumir o analizar documentos de varios miles de tokens en un único equipo de escritorio con GPU integrada.
+- Validación de cuantizaciones para ingeniería de modelos: la escalera KLD/top-1 publicada sirve como referencia para elegir entre Q6_K, Q8_0 y UD-Q4_K_XL según el presupuesto de 2,91 a 4,48 GB de disco y el umbral de fidelidad exigido.
+- Integración en pipelines de benchmark reproducibles: el pin de revisión y los sha256 permiten reproducir comparativas de rendimiento (perf.py) y de precisión (gate engine#3158) en entornos controlados.
+- Asistente de código o texto en local con presupuesto de memoria contenido: con 3,53 GB en Q6_K el modelo cabe en memoria unificada de un mini-PC y libera VRAM/disco frente a Q8_0 (4,48 GB) con una pérdida de coincidencia top-1 de 1,6 puntos porcentuales.
+- Base para despliegue multimodal experimental: cargando el `mmproj-F16.gguf` del upstream se habilita el procesamiento de imagen junto al texto, aunque el autor no certifica este camino en la carta.
 
 ## Benchmarks y rendimiento
 
-Fidelidad de cuantizacion frente a BF16 (wikitext-2-raw, 16 ventanas x 512 tokens, CPU):
+Escalera de cuantización medida frente a BF16 (wikitext-2-raw, 16 × 512 tokens):
 
-| Archivo | Tamano | KLD medio vs BF16 | Coincidencia top-1 |
+| Fichero | Tamano | KLD medio vs BF16 | Mismo top-1 |
 |---|---|---|---|
 | `Qwen3.5-4B-BF16.gguf` (referencia) | 8,42 GB | 0,0000 | 100,00 % |
-| `Qwen3.5-4B-Q6_K.gguf` (paquete de esta tarjeta) | 3,53 GB | 0,004362 | 96,814 ± 0,275 % |
+| `Qwen3.5-4B-Q6_K.gguf` (esta carta) | 3,53 GB | 0,004362 | 96,814 ± 0,275 % |
 | `Qwen3.5-4B-Q8_0.gguf` | 4,48 GB | 0,0011 | 98,43 ± 0,20 % |
-| `Qwen3.5-4B-UD-Q4_K_XL.gguf` | 2,91 GB | 0,0168 | 93,21 ± 0,39 % |
+| `Qwen3.5-4B-UD-Q4_K_XL.gguf` | 2,91 GB | 0,0168 | 93,21 ± 0,39 % (bajo el umbral del 95 %) |
 
-Rendimiento medido en AMD Ryzen AI Max+ 395 (gfx1151), `loom-benchmark perf.py`:
+Rendimiento en AMD Ryzen AI Max+ 395 (gfx1151):
 
-| Paquete | Modo | Decode tok/s (300 tokens) | Decode tok/s tras prompt ~2k (256) | Prefill tok/s (~1k) | Prefill tok/s (~2k) |
+| Paquete | Modo | Decode tok/s (300 tok) | Decode tok/s tras prompt ~2k (256) | Prefill tok/s (~1k) | Prefill tok/s (~2k) |
 |---|---|---|---|---|---|
-| Q6_K (esta tarjeta) | drafted (DFlash, profundidad 3) | 80,26 | 77,96 | 2800,3 | 2812,6 |
-| Q6_K (esta tarjeta) | undrafted | 51,47 | 48,88 | 2810,4 | 2864,1 |
-| Q8_0 | drafted (DFlash, profundidad 3) | 75,50 | 69,48 | 2828,9 | 3009,0 |
-| Q8_0 | undrafted | 46,37 | 45,31 | 3063,1 | 3128,9 |
+| Q6_K (esta carta) | drafted (DFlash, profundidad 3) | 80,26 | 77,96 | 2.800,3 | 2.812,6 |
+| Q6_K (esta carta) | sin drafter (profundidad 0) | 51,47 | 48,88 | 2.810,4 | 2.864,1 |
+| Q8_0 | drafted (DFlash, profundidad 3) | 75,50 | 69,48 | 2.828,9 | 3.009,0 |
+| Q8_0 | sin drafter (profundidad 0) | 46,37 | 45,31 | 3.063,1 | 3.128,9 |
 
-Gate de accuracy engine#3158 (greedy, thinking activado, 512 tokens x 8 prompts, comparado tambien el razonamiento, frente a un arbitro en CPU): 0,0 % registrado por la herramienta para esta tarjeta frente al 25,0 % de la ruta de referencia; ignorando espacios en blanco en los bordes del razonamiento (engine#3433), 37,5 % frente a 25,0 %, con los otros cinco splits en diferencias de 0,065-0,397 nats. La referencia es `Qwen3.5-4B-UD-Q4_K_XL.gguf` (SHA-256 `b252c561...`) ejecutado en llama.cpp. No se midio KLD en la ruta Loom porque no devuelve logprobs.
+Precisión en la puerta engine#3158 (greedy, thinking activado, 512 tokens × 8 prompts, comparando también el razonamiento): la carta registra 0,0 % frente al 25,0 % de la ruta de referencia; ignorando un salto de línea final que `loom-serve` conserva en `reasoning_content` y llama.cpp elimina (engine#3433), la tasa es del 37,5 % frente al 25,0 %, con los otros cinco desgloses casi empatados (0,065-0,397 nats). La referencia es el mismo tipo de fichero en Q4_K_XL (sha256 `b252c561…`) por la ruta llama.cpp. KLD en la ruta Loom no se mide porque Loom no devuelve logprobs.
+
+No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para Qwen3.5-4B.
 
 ## Requisitos de hardware
 
-- VRAM / memoria: 3,53 GB para los pesos Q6_K; el paquete esta pensado para memoria unificada de Strix Halo (Ryzen AI Max+ 395), no para GPU discreta.
-- GPU soportada: exclusivamente AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151), segun la model card ("Gated on AMD Ryzen AI Max+ 395 (gfx1151) only").
-- GPU consumer: no se documenta compatibilidad con RTX 4090, A100, H100 ni otras; el paquete es especifico de la ruta HRX/Loom.
-- Despliegue: `pipx install "hrx-loom[hf]==0.3.0"`, `loom-fetch huggingface:1bit-MONSTER/Qwen3.5-4B-GGUF-loom:chat --output=Qwen3.5-4B` y `loom-serve --model=Qwen3.5-4B --preset=chat --device=amdgpu:// --pool_backing=fixed`. Existe fallback GGUF via llama.cpp.
-- Latencia y throughput: 80,26 tok/s de decodificacion con DFlash (profundidad 3) y 51,47 tok/s sin drafter; prefill de 2800-2864 tok/s en ventanas de ~1k-2k tokens.
+- VRAM/memoria: los pesos Q6_K ocupan 3,53 GB en disco; la carta no publica consumo pico de memoria, pero el modelo cabe holgadamente en la memoria unificada de un Ryzen AI Max+ 395.
+- GPU soportada: el autor indica expresamente que el paquete está restringido a AMD Ryzen AI Max+ 395 "Strix Halo" (gfx1151) mediante el dispositivo `amdgpu://`. No se documenta soporte para otras GPUs.
+- GPU consumer NVIDIA/AMD discreta: no soportada en esta carta; no obstante, los pesos GGUF subyacentes pueden ejecutarse con llama.cpp en cualquier hardware compatible con ese formato, aunque eso queda fuera del alcance del paquete Loom.
+- Opciones de despliegue: `hrx-loom[hf]==0.3.0` con `loom-fetch` y `loom-serve` (`--preset=chat --device=amdgpu:// --pool_backing=fixed`). Fallback documentado: la ruta GGUF estándar (llama.cpp).
+- Latencia y throughput: ~80,26 tok/s de decodificación con drafter y ~51,47 tok/s sin él (Q6_K, 300 tokens); prefill de ~2.800-2.864 tok/s. La carta indica además un gate de velocidad mediante "1bit serve" (4 rondas intercaladas, con streaming) cuyo detalle queda truncado en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo / paquete | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-4B-GGUF-loom (Q6_K, esta tarjeta) | 4B | No disponible | 80,26 tok/s decode (drafted), 96,814 % top-1 vs BF16 | Apache 2.0 | Solo ruta HRX/Loom en Strix Halo |
-| Qwen3.5-4B-GGUF-loom (Q8_0, tarjeta anterior) | 4B | No disponible | 75,50 tok/s decode (drafted), 98,43 % top-1 vs BF16 | Apache 2.0 | Solo ruta HRX/Loom en Strix Halo |
-| Qwen3.5-4B-UD-Q4_K_XL (upstream, ruta llama.cpp) | 4B | No disponible | 93,21 % top-1 vs BF16; accuracy gate 25,0 % | Apache 2.0 | Generica via llama.cpp |
-| Qwen3.5-4B-BF16 (referencia upstream) | 4B | No disponible | 100 % (autoevaluacion), 8,42 GB | Apache 2.0 | Generica |
+No hay modelos alternativos con datos comparables en la información disponible; la comparación más cercana es interna al propio paquete:
 
-La comparativa se limita a variantes del mismo modelo base; no se dispone de datos de modelos de otros fabricantes en la informacion proporcionada.
+| Variante | Tamano | KLD vs BF16 | Mismo top-1 | Decode drafted (tok/s) | Licencia |
+|---|---|---|---|---|---|
+| Q6_K (esta carta) | 3,53 GB | 0,004362 | 96,814 ± 0,275 % | 80,26 | Apache 2.0 |
+| Q8_0 | 4,48 GB | 0,0011 | 98,43 ± 0,20 % | 75,50 | Apache 2.0 |
+| UD-Q4_K_XL | 2,91 GB | 0,0168 | 93,21 ± 0,39 % | no disponible | Apache 2.0 |
+| BF16 (referencia) | 8,42 GB | 0,0000 | 100,00 % | no disponible | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- Restriccion de hardware: el paquete esta limitado a AMD Ryzen AI Max+ 395 (gfx1151); no es portable a otras GPU sin reempaquetar.
-- Los pesos no estan en el repositorio: dependen de la disponibilidad del upstream `unsloth/Qwen3.5-4B-GGUF` en la revision fijada; si el upstream cambia o desaparece, el paquete deja de ser reproducible.
-- La cuantizacion Q6_K introduce una divergencia medible (KLD 0,004362, 96,814 % top-1) frente a BF16; para tareas sensibles a la fidelidad de logits, Q8_0 ofrece 98,43 % a cambio de 0,95 GB adicionales.
-- La ruta Loom no devuelve logprobs, lo que impide medir KLD directamente en esa ruta y limita la evaluacion a coincidencia textual.
-- El resultado de accuracy del gate (0,0 % registrado, 37,5 % ignorando espacios en blanco) muestra sensibilidad a detalles de formato en el contenido de razonamiento; conviene normalizar antes de comparar.
-- No se documentan sesgos conocidos, riesgo de alucinacion, limitaciones de contexto ni idiomas soportados en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero el paquete depende de componentes de terceros (hrx-loom, loom-skills, DFlash) con sus propias licencias (LICENSE-programs.md).
-- El modelo base Qwen3.5-4B no se describe en esta tarjeta; para evaluar calidad, seguridad o alineacion hay que consultar la documentacion del upstream.
+- Alcance de hardware muy restringido: el autor limita explícitamente el paquete a AMD Ryzen AI Max+ 395 (gfx1151); en otras plataformas no hay garantía de funcionamiento con `loom-serve`.
+- No contiene pesos: el repositorio solo incluye programas `.loom` y `model.json`; la inferencia exige descargar (y verificar) los GGUF desde el upstream y, opcionalmente, el drafter y el proyector multimodal.
+- Fidelidad de cuantización: Q6_K mantiene un 96,814 % de mismo top-1, pero pierde ~3,2 puntos porcentuales frente a BF16; Q4_K_XL cae al 93,21 % y queda fuera del umbral del 95 % del autor.
+- Contenido de razonamiento: `loom-serve` conserva un salto de línea final en `reasoning_content` que llama.cpp elimina, lo que afecta a comparaciones automáticas de precisión (engine#3433); conviene normalizar espacios antes de evaluar.
+- Sin métricas de logprobs en la ruta Loom: no es posible medir KLD directamente con el runtime Loom, solo con llama.cpp en CPU.
+- Alucinación, sesgos y calidad lingüística: no se documenta ningún análisis en la model card; son riesgos no evaluados por el autor del paquete.
+- Soporte multilingüe, tool calling y agentes: no documentados, por lo que no deben asumirse en producción.
+- Restricciones de licencia: Apache 2.0 tanto en los pesos como en el paquete del drafter; los programas `.loom` tienen licencia propia (`LICENSE-programs.md`), que conviene revisar antes de redistribuir.
+- El modelo base es Qwen3.5-4B empaquetado por un tercero no oficial (1bit-MONSTER); para uso en producción conviene auditar el forge de descarga y los sha256 fijados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3.5-4B-GGUF-loom
-- Modelo base upstream: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF
+- Modelo base / upstream GGUF: https://huggingface.co/unsloth/Qwen3.5-4B-GGUF
 - Drafter DFlash: https://huggingface.co/magnitudedev/Qwen3.5-4B-DFlash-GGUF
-- Repositorio HRX/Loom: https://github.com/ROCm/hrx-system
-- Tarjetas y loom-skills de loom-fun: https://huggingface.co/loom-fun
-- Familias del autor: https://huggingface.co/1bit-MONSTER#families
-- Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here
-- Issue del gate engine#3158: https://github.com/1bit-MONSTER/engine/issues/3158#issuecomment-7115828650
+- Runtime HRX/Loom (ROCm): https://github.com/ROCm/hrx-system
+- Cartas y herramientas del autor original: https://huggingface.co/loom-fun
+- Colección de familias del autor: https://huggingface.co/1bit-MONSTER#families
+- Issue del gate de precisión engine#3158: https://github.com/1bit-MONSTER/engine/issues/3158#issuecomment-7115828650

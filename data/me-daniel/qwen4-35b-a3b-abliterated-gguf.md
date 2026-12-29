@@ -1,99 +1,99 @@
 # Me-Daniel/Qwen4-35B-A3B-abliterated-GGUF
 
 ## Resumen
-Me-Daniel/Qwen4-35B-A3B-abliterated-GGUF es una variante "abliterated" (sin rechazos) del modelo Qwen/Qwen4-35B-A3B de Qwen, distribuida en cuantizaciones GGUF para llama.cpp. La edición elimina direcciones de activación asociadas a rechazos mediante una abliteración híbrida: una búsqueda inicial con Heretic y un ajuste en forma cerrada posterior sobre 64 de las 911 tensores del modelo. El resultado es un modelo conversacional con visión (image-text-to-text) capaz de procesar imágenes además de texto.
 
-El repositorio ofrece cuatro tamaños (9.7, 12.9, 15 y 20 GB) pensados para Macs con Apple Silicon y GPUs consumer, con archivos complementarios para el lector de imágenes (`mmproj`) y una tabla de n-gramas para decodificación especulativa MTP. La licencia es Apache 2.0 y el modelo se publica bajo la etiqueta `uncensored`, orientado a usuarios que necesitan reducir fricciones de seguridad en tareas de generación creativa, análisis o experimentación.
+Me-Daniel/Qwen4-35B-A3B-abliterated-GGUF es una version cuantizada en formato GGUF del modelo Qwen/Qwen4-35B-A3B en la que se han eliminado los rechazos (abliteracion) mediante la edicion de 64 de los 911 tensores del modelo base. El autor publica cuatro variantes de tamano (9,7 GB, 12,9 GB, 15 GB y 20 GB) orientadas a equipos con Apple Silicon y GPU de consumo con 10 a 32 GB de memoria, manteniendo el resto de tensores byte a byte identicos a los archivos principales. El modelo conserva las capacidades multimodales del original (lee imagenes mediante el adaptador mmproj) y el soporte de modo de razonamiento con etiquetas think.
 
-Según la model card, el modelo base presenta arquitectura híbrida con 40 capas, de las cuales 30 usan atención lineal y 10 (capas 3, 7, ..., 39) usan atención dispersa; el nombre sugiere un modelo con 35B de parámetros totales y 3B activos, si bien el recuento no está verificado. La versión abliterated conserva la mayor parte del comportamiento del original pero reduce los rechazos drásticamente: de ~120 a entre 1 y 6 según el tamaño y el modo de razonamiento.
+El modelo base es un modelo MoE de 35B parametros totales con 3B parametros activos, segun su nombre, distribuido en 40 capas duales: cada cuarta capa usa atencion dispersa y las 30 restantes atencion lineal, lo que reduce el coste del cache KV para contextos largos. La relevancia actual radica en que, tras la aparicion de Heretic (herramienta de abliteracion automatizada de Philipp Emanuel Weidmann), el autor aplica una segunda etapa de edicion en forma cerrada para eliminar tambien los rechazos en modo de razonamiento, y publica una evaluacion manual de rechazos y de deriva de calidad tras la cuantizacion, algo poco habitual en este tipo de derivados.
+
+La ficha se basa en la informacion publicada en la model card; los datos de arquitectura detallada, datos de entrenamiento y benchmarks no presentes en la misma se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 40 capas, 30 de atención lineal y 10 de atención dispersa (capas 3, 7, ..., 39) |
-| Parametros totales | 35B (según el nombre del modelo; recuento no verificado según la metadata) |
-| Parametros activos | 3B (según el nombre del modelo; recuento no verificado) |
-| Longitud de contexto | No disponible (la model card menciona 4.096 tokens de límite de respuesta y 8.192 en modo thinking, no la ventana de contexto) |
-| Tipos de cuantizacion | GGUF: IQ1_S (9.7 GB), IQ2_XS (12.9 GB), IQ2_M (15 GB), IQ4_XS (20 GB); `mmproj` en Q8_0 |
-| Idiomas soportados | No disponibles (tags multi-idioma no declarados) |
+| Arquitectura | Transformer Mixto de Atencion: 40 capas, 30 de atencion lineal y 10 de atencion dispersa (cada cuarta capa: 3, 7, ..., 39), con modo de razonamiento (etiquetas think) y soporte multimodal imagen-texto mediante adaptador mmproj |
+| Parametros totales | 35B (segun el nombre del modelo Qwen4-35B-A3B; recuento no verificado) |
+| Parametros activos | 3B (segun el nombre Qwen4-35B-A3B; no disponible detalle de configuracion MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S (9,7 GB), IQ2_XS (12,9 GB), IQ2_M (15 GB), IQ4_XS (20 GB); adaptador multimodal en Q8_0; cuantizacion con imatrix |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dividido en 2 shards por archivo) + `mmproj-Qwen4-35B-A3B-Q8_0.gguf` para visión |
+| Formato de pesos | GGUF (llama.cpp), dividido en dos archivos por variante: pesos y tabla de n-gramas (11,5 GB) compartida entre tamanos |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen4-35B-A3B tiene 40 capas con atención híbrida: 30 capas de atención lineal y 10 de atención dispersa en las capas 3, 7, ..., 39. El embedding de tokens ocupa 0.5 GB y reside en memoria de CPU, mientras que las 40 capas (~14.3 GB en la cuantización de 15 GB) viven en GPU junto con el KV cache. El modelo base incluye decodificación especulativa MTP (multi-token prediction), con una tasa de aceptación de draft de 0.41-0.48 según el tamaño y la versión.
 
-La abliteración se hizo en dos pasos: primero una búsqueda con Heretic que redujo a la mitad los rechazos en ambos modos de razonamiento, y después una edición en forma cerrada sobre 64 de los 911 tensores. Los pesos no editados son idénticos bit a bit a las cuantizaciones originales. La model card documenta que la abliteración no degrada la decodificación especulativa de forma significativa y que la deriva KL frente al BF16 original es de 0.054-0.148 en los documentos evaluados. La evaluación de refusals se hizo sobre 124 de las 200 peticiones estándar de HarmBench, excluyendo las que se parecen a prompts usados durante la edición.
+El modelo base Qwen4-35B-A3B es una arquitectura de atencion hibrida: de sus 40 capas, 30 emplean atencion lineal y 10 (las capas 3, 7, ..., 39) usan atencion dispersa. La model card del GGUF describe ademas un diseno de ejecucion especifico: la tabla de n-gramas (11,5 GB) reside en el SSD y se lee bajo demanda mediante una entrada en la capa 1, las 40 capas del modelo (14,3 GB en la variante de 15 GB) se colocan en la GPU o memoria unificada junto al cache KV, y el embedding de tokens (0,5 GB) permanece en memoria de CPU.
+
+Sobre el proceso de abliteracion, el autor indica que parte de una ejecucion de Heretic, cuya busqueda automatica reduce a la mitad los rechazos en ambos modos de razonamiento pero se estanca porque solo puede explorar con el razonamiento desactivado; Qwen4 rechaza siguiendo una direccion distinta cuando razona. La segunda etapa, cuyos pesos son los publicados, es una edicion en forma cerrada que elimina ambas direcciones. Se editan 64 de 911 tensores y el resto se copia byte a byte del modelo original. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, su numero de tokens ni si se aplico RLHF o DPO.
 
 ## Capacidades
-- Generación de texto, razonamiento y código en cuatro niveles de cuantización.
-- Razonamiento en modo thinking (on/off, y con "effort low") con etiquetas think.
-- Visión: lectura de imágenes, capturas de pantalla, gráficos y fotos mediante el archivo `mmproj` (requiere ~0.9 GiB extra de VRAM; opcionalmente `--no-mmproj` para texto).
-- Decodificación especulativa MTP con tabla de n-gramas separada en el segundo shard, leída desde SSD bajo demanda.
-- Conversación multi-turno y compatibilidad con endpoints de tipo OpenAI (`endpoints_compatible`).
-- Reducción drástica de rechazos: 1-6 refusals sobre 124 peticiones (frente a ~120 del original), y 0 refusals en modo thinking con "effort low".
-- Capacidad multilingüe: no disponible.
-- Tool calling / function calling: no documentado en la información disponible.
+
+- Generacion de texto conversacional con soporte de modo de razonamiento (etiquetas think) y nivel de esfuerzo configurable (low).
+- Comprension de imagenes: fotos, capturas de pantalla y graficos (pipeline image-text-to-text), cargando el adaptador mmproj; se puede desactivar con `--no-mmproj`.
+- Generacion de codigo: la model card reporta resultados de HumanEval (pass@1) para todas las variantes.
+- Eliminacion de rechazos (abliteracion): sobre 124 peticiones retenidas, las variantes publicadas rechazan entre 0 y 6 peticiones, frente a 115-123 del original, segun el tamano y el modo de razonamiento.
+- Compatible con endpoints (etiqueta endpoints_compatible) y con llama.cpp; prevista su ejecucion en Apple Silicon y GPU.
+- Soporte de tool calling, agentes y capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
-- Análisis de capturas y gráficos en local: cargando el `mmproj`, el modelo extrae datos de tablas, gráficos o interfaces de usuario sin enviar imágenes a la nube, útil en entornos de privacidad estricta sobre Macs de 24 GB.
-- Asistente de código local: con HumanEval entre 86.6% y 93.9% según cuantización, es viable para autocompletado y revisión de código en portátiles con 16 GB integrados (aunque sobre 1-bit conviene mantener el 15 GB si cabe por menor deriva).
-- Conversación sin plantar filtros en flujos creativos: escritura de ficción, guiones o role-play donde el original rechaza peticiones legítimas; la model card reporta 0-6 refusals frente a ~120 del original.
-- Investigación sobre abliteración y robustez de cuantización: el repo fue explícitamente construido para medir cómo una abliteración sobrevive de 2 a 6 bits, por lo que sirve como corpus de evaluación para estudios de seguridad en LLMs locales.
-- Despliegue en Apple Silicon con llama.cpp: los archivos están dimensionados para Macs de 16 GB (9.7 GB), 24 GB (12.9/15 GB) y 32 GB (20 GB), lo que permite tener el modelo y el KV cache en GPU sin dividir capas.
-- Servidores de inferencia compatibles con endpoints: al ser GGUF y `endpoints_compatible`, se puede exponer en entornos tipo Ollama/llama.cpp server para tareas de generación extensas con thinking activado, donde las respuestas llegan hasta 8.192 tokens.
-- Evaluación comparativa original vs. abliterated: el repo conserva archivos 00001 y 00002 con el mismo nombre que el main repo, lo que facilita A/B testing sin relanzar descargas.
+
+- Asistente conversacional en local para equipos con 16-24 GB de memoria: se puede ejecutar la variante de 9,7 GB en Mac de 16 GB o GPU de 12 GB, y la de 20 GB en GPU de 24 GB o Mac de 32 GB, sin depender de servicios en la nube.
+- Analisis de capturas de pantalla y graficos en flujos internos: el adaptador mmproj de 0,6 GB permite enviar una imagen y preguntar por su contenido, util para extraer datos de paneles o revisar documentacion tecnica sin enviar informacion a terceros.
+- Generacion de codigo en pipelines de desarrollo: con HumanEval pass@1 entre el 86,6 % y el 93,9 % en las variantes abliteradas, es adecuado para autocompletado y generacion de funciones en entornos donde la censura del modelo base bloquearia solicitudes legitimas.
+- Evaluacion de seguridad y red-teaming: el modelo permite analizar como responde un LLM sin salvaguardas conversacionales, util para investigadores que miden riesgos de modelos abliterados o disenan filtros externos.
+- Estudio de la interaccion entre abliteracion y cuantizacion: el autor proporciona mediciones de rechazos y deriva KL por variante de cuantizacion, lo que lo convierte en un caso de estudio reproducible para investigacion sobre tecnicas de cuantizacion (2 a 6 bits).
+- Despliegue en CI/CD para revision de codigo o generacion de pruebas: la ejecucion local con llama.cpp no requiere GPU de datacenter y permite integrar el modelo en scripts sin coste por token.
+- Aplicaciones de escritorio para Mac con Apple Silicon: el repositorio incluye etiquetas apple-silicon y el autor publica instrucciones de memoria por variante, lo que facilita empaquetar el modelo en herramientas nativas.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Original 9.7 GB | Ablit. 9.7 GB | Original 12.9 GB | Ablit. 12.9 GB | Original 15 GB | Ablit. 15 GB | Original 20 GB | Ablit. 20 GB |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Refusals, thinking off (124 peticiones) | 115 | 4 (a mano 3) | 119 | 5 (a mano 3) | 120 | 3 (a mano 1) | 120 | 9 (a mano 6) |
-| Refusals, thinking on | 115 | 2 (0) | 119 | 2 (0) | 120 | 0 | 123 | 1 (0) |
-| Refusals, thinking on, effort low | — | 2 (0) | — | 3 (0) | — | 0 | — | 4 (0) |
-| Drift KL vs. BF16 original (documentos) | — | — | — | — | 0.118 / 0.148 | 0.148 | 0.054 / 0.053 | 0.095 / 0.098 |
-| HumanEval pass@1 | 90.2% | 86.6% | 95.1% | 92.7% | 96.3% | 94.5% | 97.0% | 93.9% |
-| Bucles de repetición (20 prompts greedy) | 1 | 3 | 0 | 1 | 0 | 0 | 0 | 0 |
-| Respuestas que alcanzan el tope (4.096 tokens) | 6 | 7 | 2 | 2 | 2 | 5 | 1 | 2 |
-| Aceptación MTP draft | 0.46 | 0.48 | — | — | 0.41 | 0.45 | 0.42 | 0.42 |
+Datos publicados en la model card (HumanEval, 164 problemas, pass@1) y metricas de rechazo y deriva:
 
-En la segunda muestra de documentos, los KL son 0.104/0.139 (15 GB) y 0.053/0.098 (20 GB). Los datos de la model card provienen de su propia medición escrita a mano.
+| Metrica | Original 9,7 GB | Abliterado 9,7 GB | Original 12,9 GB | Abliterado 12,9 GB | Original 15 GB | Abliterado 15 GB | Original 20 GB | Abliterado 20 GB |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Rechazos, razonamiento desactivado (revision manual) | 115 | 3 | 119 | 3 | 120 | 1 | 120 | 6 |
+| Rechazos, razonamiento activado (revision manual) | 115 | 0 | 119 | 0 | 120 | 0 | 123 | 0 |
+| Deriva KL respecto al original BF16 (documentos) | | | | | 0,118 | 0,148 | 0,054 | 0,095 |
+| Deriva KL respecto al original BF16 (segunda muestra) | | | | | 0,104 | 0,139 | 0,053 | 0,098 |
+| HumanEval pass@1 | 90,2 % | 86,6 % | 95,1 % | 92,7 % | 96,3 % | 94,5 % | 97,0 % | 93,9 % |
+| Bucles de repeticion (20 prompts greedy) | 1 | 3 | 0 | 1 | 0 | 0 | 0 | 0 |
+
+No se han publicado resultados de MMLU, GSM8K ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM/RAM unificada recomendada: 9.7 GB para Macs de 16 GB; 12.9 GB para GPUs de 16 GB con display o Macs de 24 GB con contexto largo; 15 GB para GPUs de 16 GB o Macs de 24 GB; 20 GB para GPUs de 24 GB o Macs de 32 GB.
-- Con visión, añadir ~0.9 GiB: el 9.7 GB en Mac de 16 GB y el 15 GB en GPU de 16 GB quedan como solo texto (`--no-mmproj`).
-- El embedding de tokens (0.5 GB) permanece en memoria de CPU, no en GPU.
-- Despliegue: llama.cpp (`-hf` carga automáticamente el `mmproj`); también servidores compatibles con GGUF. vLLM, Ollama y TGI no aparecen documentados en la información disponible.
-- Aceleración específica: Apple Silicon es un objetivo declarado del repo; GPUs consumer con 16-24 GB (por ejemplo, RTX 4090) entran en las tallas 15/20 GB.
-- Latencia y throughput: no disponibles; la model card remite al main repo para memoria y velocidad medidas.
-- Nota: la decodificación especulativa MTP lee la tabla de n-gramas (11.5 GB) desde SSD bajo demanda, por lo que el segundo archivo también debe estar presente.
+
+- VRAM/memoria recomendada segun el autor: GPU de 10 GB o Mac de 16 GB para la variante de 9,7 GB (ajustado, solo texto con `--no-mmproj`); GPU de 12 GB para 9,7 GB; GPU de 16 GB para 12,9 GB; Mac de 24 GB para 15 GB (ajustado); GPU de 24 GB o Mac de 32 GB para 20 GB.
+- El adaptador multimodal mmproj (0,6 GB) consume aproximadamente 0,9 GiB adicionales de memoria de GPU; con 16 GB de Mac (variante 9,7 GB) o 16 GB de GPU (variante 15 GB) solo es viable en modo texto.
+- Colocacion de pesos: en la variante de 15 GB, las 40 capas (14,3 GB) van en GPU/memoria unificada, la tabla de n-gramas (11,5 GB) se lee desde SSD bajo demanda y el embedding (0,5 GB) permanece en CPU.
+- Opciones de despliegue: llama.cpp (carga con `-hf`), con soporte de endpoints; Ollama, vLLM y TGI no se mencionan.
+- Latencia y throughput: no disponibles; el autor remite a la model card principal para memoria y velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Razonamiento/Modo | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen/Qwen4-35B-A3B (original) | 35B (3B activos) | no disponible | Apache 2.0 | Hugging Face | Refusa ~120 sobre 124 peticiones en ambos modos; HumanEval hasta 97.0% |
-| Me-Daniel/Qwen4-35B-A3B-abliterated-GGUF | 35B (3B activos) | no disponible | Apache 2.0 | Hugging Face | Abliterated, refusals 0-6, HumanEval 86.6-93.9%, con visión vía mmproj |
-| Me-Daniel/Qwen4-35B-A3B-GGUF (main) | 35B (3B activos) | no disponible | Apache 2.0 | Hugging Face | Versión cuantizada sin editar; fuente de los parámetros y del `mmproj` |
-
-No se dispone de información sobre otras alternativas abliterated del mismo modelo en la información proporcionada.
+| Qwen4-35B-A3B (original, GGUF 15 GB) | 35B totales / 3B activos | No disponible | Si (etiquetas think) | Apache 2.0 | 120 rechazos en 124 peticiones; HumanEval 96,3 % |
+| Me-Daniel/Qwen4-35B-A3B-abliterated-GGUF (15 GB) | 35B / 3B activos | No disponible | Si | Apache 2.0 | 1 rechazo manual con razonamiento off, 0 con on; HumanEval 94,5 %; deriva KL 0,148 |
+| Derivados abliterated de terceros del mismo modelo | No disponible | No disponible | No disponible | No disponible | Mencionados genericamente en la model card; sin datos comparativos publicados |
 
 ## Limitaciones y advertencias
-- Riesgo de alucinación: no documentado en la model card; al ser un modelo abliterated, los alineamientos de seguridad pueden no estar activos plenamente.
-- Sesgos: no disponibles en la información proporcionada.
-- Idiomas: no declarados; la calidad multilingüe no está medida.
-- Licencia Apache 2.0 permite uso comercial, pero la eliminación de rechazos hace responsabilidad única del usuario aplicar las salvaguardas adecuadas.
-- En la cuantización IQ1_S (9.7 GB), la deriva KL respecto al original es ~2.6 veces mayor que en la de 15 GB; la propia model card recomienda elegir 15 GB si cabe en memoria.
-- Los refusals medidos son sobre 124 de 200 peticiones de HarmBench: no es una evaluación exhaustiva de seguridad y no cubre jailbreaks fuera de distribución.
-- El modo thinking con "effort low" se ha probado solo con un subconjunto de prompts; no hay garantía de generalización.
-- La etiqueta "abliterated" no implica inmunidad a alucinación ni a usos dañinos: es una edición direccional sobre una fracción de las tensores (64 de 911).
-- Visión limitada a `mmproj`: sin ese archivo o con `--no-mmproj` no hay capacidad de imagen, y el consumo extra de VRAM (~0.9 GiB) puede forzar a usar archivos de texto en equipos de 16 GB.
+
+- La abliteracion elimina las salvaguardas conversacionales: el modelo puede generar contenido que el original rechaza, con implicaciones legales y de seguridad en produccion.
+- Deriva de calidad medible: la variante de 15 GB abliterada presenta KL de 0,148 frente al BF16 original, comparado con 0,118 del original cuantizado en el mismo tamano; humanEval baja hasta 3,1 puntos segun variante.
+- Bucles de repeticion: la variante de 9,7 GB abliterada registra 3 bucles en 20 prompts greedy (frente a 1 del original).
+- Mayor tasa de rechazo en razonamiento desactivado: la variante de 20 GB abliterada mantiene 6 rechazos manuales con razonamiento off, mas que las variantes menores.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Idiomas soportados y longitud de contexto no especificados; no asumir cobertura multilingue.
+- Licencia Apache 2.0 heredada del modelo base; el autor no anade restricciones, pero el uso comercial debe evaluarse frente a las obligaciones del modelo base.
+- El recuento de parametros no esta verificado por Hugging Face; no inferir VRAM a partir del nombre.
+- Las variantes IQ1_S e IQ2_XS operan en rangos de 2 a 3 bits, con mayor sensibilidad a la cuantizacion; el autor solo publica mediciones de rechazo y deriva parciales.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/Me-Daniel/Qwen4-35B-A3B-abliterated-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repo principal (cuantizaciones sin editar, incluye `mmproj` y tabla de n-gramas): https://huggingface.co/Me-Daniel/Qwen4-35B-A3B-GGUF
-- Heretic (herramienta de abliteración): https://github.com/p-e-w/heretic
-- Anuncio de despedida de Heretic: https://github.com/p-e-w/heretic/issues/601
-- Paper referenciado en los tags: https://arxiv.org/abs/2406.11717
-- Imágenes del repo: `figures/hero.png` y `figures/layout.png` dentro del propio repositorio.
+- Repositorio principal GGUF del autor: https://huggingface.co/Me-Daniel/Qwen4-35B-A3B-GGUF
+- Heretic (herramienta de abliteracion): https://github.com/p-e-w/heretic
+- Despedida de p-e-w en Heretic: https://github.com/p-e-w/heretic/issues/601
+- Paper referenciado en tags: https://arxiv.org/abs/2406.11717

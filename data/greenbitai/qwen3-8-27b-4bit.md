@@ -1,116 +1,102 @@
 # GreenBitAI/Qwen3.8-27B-4bit
 
 ## Resumen
+GreenBitAI/Qwen3.8-27B-4bit es una cuantización a 4 bits del modelo Qwen3.8-27B de Alibaba Qwen, publicada por GreenBitAI para el ecosistema MLX y para su runtime propio `gbx-lm`. El repositorio no contiene solo los pesos cuantizados: incluye tambien la cabeza de predicción multi-token (MTP) del modelo original en `mtp/` y un borrador auxiliar DFlash 2 de cinco capas en `dflash/`, lo que permite hacer decodificación especulativa sin descargar artefactos adicionales. El repositorio ocupa 17,6 GB y la inferencia tiene lugar en Apple Silicon (macOS 15.0 o superior) y en NVIDIA DGX Spark (GB10, arm64, glibc 2.39 o superior).
 
-GreenBitAI/Qwen3.8-27B-4bit es una cuantizacion a 4 bits del modelo Qwen/Qwen3.8-27B, desarrollada por GreenBitAI para su ejecucion en Apple Silicon mediante la libreria MLX y su propio runtime `gbx_lm`. El modelo conserva la naturaleza multimodal del original (pipeline `image-text-to-text`) y anade en el propio repositorio una cabeza de prediccion multi-token (MTP) que habilita decodificacion especulativa sin descargar artefactos adicionales. Los pesos suman 27.356.728.560 parametros y el repositorio ocupa 17,6 GB, lo que permite mantener el modelo residente en memoria en equipos de gama alta.
+El valor practico del modelo esta en el binomio cuantización 4-bit + decodificación especulativa propia: según la model card, en un MacBook Pro M4 Pro de 48 GB se pasa de 14,7 a 33,8 tok/s en contexto de 1.024 tokens con la cabeza MTP activada, y en un Mac Studio M3 Ultra de 512 GB se alcanza 106,1 tok/s en prompts cortos de código. Como el pipeline es `image-text-to-text`, el modelo admite entrada de imagenes mediante partes `image_url` con la imagen en base64.
 
-La propuesta de valor no es tanto el modelo en si (que hereda las capacidades del Qwen3.8-27B original) como el empaquetado: cuantizacion de 4 bits optimizada para MLX, decodificacion especulativa integrada y un servidor compatible con la API de OpenAI incluido en el binario `gbx_lm`. Segun las mediciones del autor, activar la cabeza de borrador acelera la decodificacion entre 1,8x y 2,8x manteniendo exactamente la misma salida, porque cada token propuesto se verifica contra el modelo principal.
-
-Es relevante ahora porque ofrece una via practica de ejecutar un modelo de 27B multimillonario en parametros sobre hardware de consumo Apple (MacBook Pro M4 Pro de 48 GB, Mac Studio M3 Ultra) y sobre NVIDIA DGX Spark, con latencias de decodificacion que van de 13 a 161 tok/s segun configuracion y tipo de prompt. La licencia Apache 2.0 facilita su adopcion comercial.
+Es relevante ahora porque permite ejecutar un modelo de la familia Qwen3.5/3.8 de 27B en hardware de consumo Apple Silicon con licencia Apache 2.0, sin CUDA y sin Python, a traves de un servidor compatible con la API de OpenAI en el puerto 11688.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Qwen3.5, tag `qwen3_5`), con cabeza MTP para decodificacion especulativa |
-| Parametros totales | 27.356.728.560 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible de forma explicita; se han medido rendimientos con contextos de hasta 54.000 tokens |
-| Tipos de cuantizacion | 4 bits (unica variante en este repositorio) |
+| Arquitectura | Transformer multimodal (familia Qwen3.5); no se detalla en la informacion disponible |
+| Parametros totales | 27B según el nombre del modelo base; el recuento de parametros del repo no esta verificado |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible de forma explicita; hay mediciones con contextos de 1.024, 4.096, 15.000, 16.384, 33.000 y 54.000 tokens |
+| Tipos de cuantizacion | 4 bits (MLX) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria `mlx`); borrador DFlash 2 en `dflash/` (1,3 GB) |
-| Tamano del repositorio | 17,6 GB |
-| Modalidad | texto e imagen (image-text-to-text) |
-| Runtime | `gbx_lm` (binario firmado y notarizado para macOS; build Linux solo para DGX Spark) |
-| API | compatible con OpenAI en el puerto 11688 |
+| Formato de pesos | safetensors (repo MLX); borrador DFlash 2 en subcarpeta `dflash/` (1,3 GB) y cabeza MTP en `mtp/` |
 
 ## Arquitectura y entrenamiento
+La informacion disponible identifica el modelo base como Qwen/Qwen3.8-27B, con etiqueta de arquitectura `qwen3_5` y pipeline `image-text-to-text`, por lo que se trata de un modelo multimodal de la familia Qwen3.5. GreenBitAI publica los pesos cuantizados a 4 bits en formato MLX junto con dos artefactos de aceleración: la cabeza de predicción multi-token MTP propia del modelo (en `mtp/`) y un borrador DFlash 2 de cinco capas que propone siete tokens en una sola pasada (en `dflash/`). En ambos casos los tokens propuestos se verifican con el modelo principal, de modo que la salida es la misma que sin borrador; solo se reducen las pasadas sobre los pesos.
 
-El modelo base es Qwen/Qwen3.8-27B, un transformer de la familia Qwen3.5 con capacidad de procesamiento de imagenes y texto. GreenBitAI no reentrena el modelo: aplica una cuantizacion de 4 bits orientada a MLX y conserva la cabeza de prediccion multi-token (MTP) original del modelo en el subdirectorio `mtp/`. Esta cabeza permite decodificacion especulativa: propone varios tokens por paso y el modelo principal los verifica, de modo que la salida final es identica a la del modelo sin borrador; solo se ahorran pasadas sobre los pesos.
-
-Adicionalmente, el runtime `gbx_lm` (a partir de v0.8.3) soporta un segundo borrador independiente, DFlash 2, un modelo auxiliar de cinco capas que propone siete tokens por pasada y que resulta mas rapido en codigo y matematicas, aunque mas lento en prosa y chat. El borrador DFlash 2 se descarga junto con el modelo pero solo se carga en memoria si se activa con la variable de entorno correspondiente. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre fases de RLHF o DPO en el material proporcionado.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre fases de RLHF, DPO o refuerzo en la informacion proporcionada. Tampoco se documentan en la model card innovaciones de atención o de arquitectura del modelo original distintas de la decodificación especulativa implantada en el runtime.
 
 ## Capacidades
-
-- Generacion de texto conversacional y continuacion de documentos largos.
-- Comprension de imagenes: acepta entradas `image_url` (URL http(s) o data URL base64) en el formato de la API de OpenAI.
-- Razonamiento y generacion de codigo, con rendimiento de decodificacion especialmente alto en prompts de codigo (hasta 161 tok/s con DFlash 2 en Mac Studio M3 Ultra).
-- Razonamiento matematico (DFlash 2 ofrece 138 tok/s en prompts de matematicas).
-- Modo "thinking" configurable (las pruebas de rendimiento se hicieron con thinking desactivado).
-- Servidor compatible con la API de OpenAI (`/v1/chat/completions`), lo que facilita integracion con clientes existentes.
-- Decodificacion especulativa integrada mediante cabeza MTP propia o borrador DFlash 2.
-- Soporte de contextos largos en la practica: se documentan respuestas correctas con documentos de 54.000 tokens en contexto.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponibles.
+- Generacion de texto en contextos conversacionales multi-turno.
+- Entrada multimodal de imagenes junto con texto (pipeline `image-text-to-text`); el servidor acepta `image_url` con la imagen incrustada como data URL en base64 y no descarga imagenes de la web.
+- Decodificacion especulativa mediante la cabeza MTP integrada (`GBX_QWEN35_MTP=on`), con tasas de aceptación del borrador de 0,95 en contexto de 1.024 tokens y 0,78 en contextos de 4.096 y 16.384 tokens.
+- Decodificacion especulativa alternativa con DFlash 2 (`GBX_QWEN35_DRAFT=dflash`), mas rapida en codigo y matematicas, pero no aplicada a peticiones con imagenes.
+- Servidor con API compatible con OpenAI en el puerto 11688 (`/v1/chat/completions`), accesible por red salvo que se fije `--host 127.0.0.1`.
+- Modo de razonamiento con "etiquetas think" (mencionado como "thinking off" en las mediciones de rendimiento).
+- Soporte de tool calling / function calling: no disponible.
 
 ## Casos de uso
-
-- Asistencia de programacion en local: con DFlash 2 activado, el modelo alcanza 161 tok/s en prompts de codigo sobre un Mac Studio M3 Ultra, lo que permite autocompletado y generacion de funciones con latencia interactiva sin enviar codigo a la nube.
-- Analisis de documentos largos: la medicion con un documento de 54.000 tokens (respuesta en 53 s en DGX Spark y mensajes de seguimiento de 1,3k tokens en 2,3 s) lo hace adecuado para resumir o consultar contratos, informes o bases de codigo extensas.
-- Procesamiento de imagenes en flujo conversacional: al aceptar `image_url` en el formato de OpenAI, se puede usar para descripcion de capturas, extraccion de datos de graficos o soporte a usuarios que envian imagenes, integrándolo en aplicaciones ya construidas sobre la API de OpenAI.
-- Prototipado y desarrollo en estaciones de trabajo Apple: el binario firmado y notarizado para macOS y la API en el puerto 11688 permiten levantar un endpoint local en minutos, util para equipos que desarrollan sin acceso a GPUs en la nube.
-- Despliegue en DGX Spark para entornos de laboratorio: el soporte Linux (arm64, glibc 2.39+, CUDA 13) con 1193 tok/s de procesamiento de prompt a 4k tokens permite servir el modelo en un equipo compacto de 128 GB.
-- Evaluacion comparativa de tecnicas de decodificacion especulativa: el repositorio incluye dos borradores (MTP propio y DFlash 2) y metricas de aceptacion, lo que lo convierte en una base practica para estudiar el impacto de la decodificacion especulativa en latencia y throughput.
-- Chat conversacional de baja latencia en portatil: en un MacBook Pro M4 Pro de 48 GB, con la cabeza MTP activada y contexto de 1.024 tokens, se alcanzan 33,8 tok/s con una tasa de aceptacion de 0,95, suficiente para conversacion fluida.
+- Asistente de programación local en Mac: el modelo genera codigo con decodificación especulativa por MTP o DFlash 2 y alcanza 161,2 tok/s en codigo con DFlash 2 en un Mac Studio M3 Ultra, lo que hace viable el ciclado rápido de edición y autocompletado sin conexión.
+- Atención al cliente automatizada en local: el servidor OpenAI-compatible permite integrarlo con frameworks existentes, y con contextos de 54.000 tokens mantiene documentos largos en conversación; en DGX Spark responde en 53 s sobre ese contexto y en 2,3 s un mensaje posterior de 1,3k tokens.
+- Análisis de documentos e imágenes (facturas, capturas, diagramas): el modelo acepta imagenes en formato `image_url` base64 además de texto, útil para extracción de información en flujos internos sin salida a la nube.
+- Preguntas sobre bases de código en contextos largos: en un Mac Studio se miden 58,7 tok/s con la cabeza MTP sobre un contexto de 33.000 tokens, adecuado para consultas sobre repositorios extensos.
+- Despliegue en estación de trabajo con DGX Spark: con 128 GB de memoria, el modelo cabe residente y ofrece preprocesado de prompts de 1.193 tok/s (4k) y 1.180 tok/s (16k), válido para experimentación con GPU NVIDIA sin CUDA toolkit.
+- Evaluación e investigación de decodificación especulativa: las dos rutas de borrador (MTP y DFlash 2) y las tablas comparativas de la model card permiten reproducir experimentos de tasa de aceptación y throughput por tipo de tarea.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí incluye mediciones de velocidad de decodificación con `gbx_lm`, greedy, 96 o 256 tokens, contabilizada desde el primer token:
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se documentan mediciones de velocidad del autor:
-
-| Escenario | Cabeza off | Cabeza on | DFlash 2 |
+| Equipo y contexto | Sin cabeza | Con cabeza MTP | Aceptación del borrador |
 |---|---|---|---|
-| MacBook Pro M4 Pro, contexto 1.024, decode | 14,7 tok/s | 33,8 tok/s | no medido |
-| MacBook Pro M4 Pro, contexto 4.096, decode | 14,3 tok/s | 27,3 tok/s | no medido |
-| MacBook Pro M4 Pro, contexto 16.384, decode | 13,5 tok/s | 24,8 tok/s | no medido |
-| Mac Studio M3 Ultra, prompt corto de codigo | 37,9 tok/s | 106,1 tok/s | 161,2 tok/s |
-| Mac Studio M3 Ultra, prompt corto de prosa | 37,9 tok/s | 67,7 tok/s | 70,2 tok/s |
-| Mac Studio M3 Ultra, prompt corto de chat | 38,0 tok/s | 86,1 tok/s | 71,2 tok/s |
-| Mac Studio M3 Ultra, matematicas | no medido | 119,1 tok/s | 138,0 tok/s |
-| Mac Studio M3 Ultra, contexto 3.600 tokens | 37,0 tok/s | 83,9 tok/s | no medido |
-| Mac Studio M3 Ultra, contexto 15.000 tokens | 34,4 tok/s | 68,6 tok/s | no medido |
-| Mac Studio M3 Ultra, contexto 33.000 tokens | no medido | 58,7 tok/s | 52,8 tok/s |
-| DGX Spark, prompt corto (media) | 13 tok/s | 28 tok/s | 45 tok/s (codigo) |
+| MacBook Pro M4 Pro, 1.024 tokens | 14,7 tok/s | 33,8 tok/s | 0,95 |
+| MacBook Pro M4 Pro, 4.096 tokens | 14,3 tok/s | 27,3 tok/s | 0,78 |
+| MacBook Pro M4 Pro, 16.384 tokens | 13,5 tok/s | 24,8 tok/s | 0,78 |
 
-Tasas de aceptacion del borrador MTP en MacBook Pro M4 Pro: 0,95 con contexto de 1.024 tokens y 0,78 con contextos de 4.096 y 16.384 tokens. Procesamiento de prompt en DGX Spark: 1193 tok/s para 4k tokens y 1180 tok/s para 16k tokens.
+| Prompt (Mac Studio M3 Ultra, 256 tokens) | Sin cabeza | Con cabeza | Aceleración |
+|---|---|---|---|
+| Corto, código | 37,9 tok/s | 106,1 tok/s | 2,80x |
+| Corto, prosa | 37,9 tok/s | 67,7 tok/s | 1,79x |
+| Corto, chat | 38,0 tok/s | 86,1 tok/s | 2,27x |
+| Contexto de 3.600 tokens | 37,0 tok/s | 83,9 tok/s | 2,27x |
+| Contexto de 15.000 tokens | 34,4 tok/s | 68,6 tok/s | 1,99x |
+
+| Tarea (Mac Studio M3 Ultra) | Cabeza MTP | DFlash 2 |
+|---|---|---|
+| Código | 124,8 tok/s | 161,2 tok/s |
+| Matemáticas | 119,1 tok/s | 138,0 tok/s |
+| Chat | 75,9 tok/s | 71,2 tok/s |
+| Prosa | 89,5 tok/s | 70,2 tok/s |
+| Contexto de 33k tokens | 58,7 tok/s | 52,8 tok/s |
+
+En DGX Spark (128 GB): preprocesado de prompt de 1.193 tok/s (4k) y 1.180 tok/s (16k); decodificación en prompts cortos de 13 tok/s, 28 con cabeza MTP (34 en código) y 45 en código con DFlash 2.
 
 ## Requisitos de hardware
-
-- Memoria: los pesos se mantienen residentes y ocupan aproximadamente 16 GB en un Mac Studio de 512 GB; se necesita espacio adicional para la cache de la conversacion. El repositorio completo descarga 17,6 GB.
-- Mac: macOS 15.0 o superior, Apple Silicon (arm64) exclusivamente; no hay build para Intel. Probado en MacBook Pro M4 Pro de 48 GB y Mac Studio M3 Ultra de 512 GB.
-- Linux: solo NVIDIA DGX Spark (GB10), arm64, glibc 2.39 o superior (DGX OS / Ubuntu 24.04), driver NVIDIA con soporte CUDA 13. No se requiere toolkit CUDA ni Python.
-- GPU de consumo: el modelo no esta pensado para GPUs NVIDIA de consumo ni para CUDA generica en esta distribucion; el soporte Linux esta limitado a DGX Spark.
-- Opciones de despliegue: runtime propietario `gbx_lm` (binario unico con API compatible con OpenAI en el puerto 11688). No se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: ver tabla de benchmarks. En DGX Spark, respuesta a un contexto de 54k tokens en 53 s (v0.8.3) frente a 101 s (v0.8.2); mensaje siguiente de 1,3k tokens en 2,3 s frente a 4,5 s.
-- Variables de entorno relevantes: `GBX_QWEN35_MTP=on` para activar la cabeza de borrador, `GBX_QWEN35_DRAFT=dflash` para usar DFlash 2, `HF_HOME` para cambiar la ruta de cache y `HF_TOKEN` para evitar limites de descarga anonima.
+- VRAM/memoria estimada: unos 17 GB de pesos residentes según la model card (unos 16 GB estables en un Mac Studio de 512 GB), mas la caché de la conversación; se recomienda un mínimo de 32 GB de memoria unificada en Mac.
+- GPU y plataformas compatibles: Apple Silicon (arm64) con macOS 15.0 o superior; no hay build para Intel. En Linux, únicamente NVIDIA DGX Spark (GB10) con arm64, glibc 2.39 o superior (DGX OS / Ubuntu 24.04) y driver NVIDIA con soporte CUDA 13.
+- GPU de consumo: cabe en equipos Apple Silicon de gama alta (M4 Pro de 48 GB y superiores; M3 Ultra de 512 GB). No se menciona soporte para GPUs de consumo NVIDIA (RTX) ni para A100/H100.
+- Opciones de despliegue: runtime `gbx_lm` (binario sin dependencia de Python, versiones v0.8.1 o superiores para Linux y v0.8.3 para DFlash 2), con descarga de pesos desde el Hub a `~/.libra/cache/models`. La librería del repo es `mlx`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tablas de la sección anterior; en DGX Spark, respuesta de 53 s sobre un contexto de 54k tokens y 2,3 s para un mensaje posterior de 1,3k tokens (v0.8.3).
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Runtime |
+| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| GreenBitAI/Qwen3.8-27B-4bit | 27,36B | no disponible (medido hasta 54k) | 4 bits | Apache 2.0 | gbx_lm (macOS, DGX Spark) |
-| Qwen/Qwen3.8-27B (base) | 27B aprox. | no disponible | original (BF16/FP16 presumiblemente) | Apache 2.0 | MLX, transformers, otros |
-| Otras cuantizaciones comunitarias de Qwen3.8-27B | 27B aprox. | depende del runtime | 4-8 bits | Apache 2.0 | llama.cpp, MLX, etc. |
+| GreenBitAI/Qwen3.8-27B-4bit | 27B (cuantizado a 4 bits) | No indicado; mediciones hasta 54k | Hasta 161,2 tok/s (código, Mac Studio, DFlash 2) | Apache 2.0 | MLX (Mac Apple Silicon) y DGX Spark; 45 descargas, 0 likes |
+| Qwen/Qwen3.8-27B (base) | 27B | no disponible | no disponible | Apache 2.0 | Hugging Face; referencia de este repositorio |
+| Otras cuantizaciones 4-bit de modelos Qwen de ~27B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento de calidad comparables entre estas variantes en la informacion proporcionada. La diferencia principal de esta ficha frente al modelo base es el empaquetado: cuantizacion 4 bits para MLX, cabeza MTP incluida y runtime propio con API OpenAI.
+No hay datos publicados en la informacion proporcionada para comparar con alternativas concretas de la misma categoría; la única referencia es el modelo base Qwen/Qwen3.8-27B, cuyas prestaciones no se detallan.
 
 ## Limitaciones y advertencias
-
-- Plataforma muy restringida: solo macOS 15+ en Apple Silicon y Linux en DGX Spark. No hay soporte para GPUs NVIDIA convencionales, AMD ni Intel.
-- Dependencia de un runtime propietario (`gbx_lm`) distribuido como binario cerrado; no se puede auditar ni modificar el codigo de inferencia.
-- La decodificacion especulativa con DFlash 2 es mas lenta en prosa y chat que la cabeza MTP; no es una mejora universal.
-- El borrador DFlash 2 no se aplica a peticiones con imagenes: las solicitudes multimodales se sirven sin drafting.
-- No hay informacion publica sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad en el material proporcionado.
-- Idiomas soportados no declarados; el rendimiento multilingue no esta documentado.
-- La cuantizacion a 4 bits puede degradar la calidad respecto al modelo original en tareas sensibles, aunque el autor no publica comparativas de calidad.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.8-27B y del runtime `gbx_lm`.
-- El modelo tiene pocas descargas (46) y cero likes en el momento de la consulta, lo que sugiere adopcion limitada y poca validacion externa.
-- No se documentan capacidades de tool calling ni de agente multi-paso, lo que limita su uso en pipelines automatizados complejos sin verificacion previa.
+- Alcance de hardware muy restringido: Apple Silicon con macOS 15.0+ o NVIDIA DGX Spark; el resto de máquinas Linux no están soportadas todavía.
+- Dependencia de un runtime propietario de facto (`gbx_lm`), distribuido como binario de GitHub Releases, no como paquete de Python; no se documenta interoperabilidad con vLLM, llama.cpp, Ollama o TGI.
+- Los datos de rendimiento provienen del propio autor y no han sido verificados de forma independiente; las tasas de aceptación del borrador caen con el contexto (0,95 en 1.024 tokens frente a 0,78 en 4.096 y 16.384).
+- La cuantización a 4 bits puede degradar la precisión respecto al modelo base; no se aportan benchmarks de calidad que cuantifiquen la pérdida.
+- El borrador DFlash 2 solo se aplica a texto: las peticiones con imagenes se sirven sin decodificación especulativa.
+- El servidor escucha por defecto en todas las interfaces de red (puerto 11688); conviene fijar `--host 127.0.0.1` en entornos compartidos. No descarga imagenes remotas: las imagenes deben ir incrustadas en base64.
+- Riesgo de alucinación, sesgos conocidos y cobertura lingüística: no disponible en la informacion proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero el etiquetado de idiomas figura como no disponible y no se documentan restricciones adicionales.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/GreenBitAI/Qwen3.8-27B-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio del runtime gbx-lm: https://github.com/GreenBitAI/gbx-lm
-- Releases del runtime: https://github.com/GreenBitAI/gbx-lm/releases/latest
+- Releases del runtime gbx_lm: https://github.com/GreenBitAI/gbx-lm/releases/latest/download/gbx_lm-darwin-arm64.tar.gz (Mac) y `gbx_lm-linux-arm64.tar.gz` en el mismo release para DGX Spark
+- Repositorio del runtime: https://github.com/GreenBitAI/gbx-lm

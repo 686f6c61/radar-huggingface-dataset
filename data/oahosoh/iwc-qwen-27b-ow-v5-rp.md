@@ -2,103 +2,108 @@
 
 ## Resumen
 
-IWC Qwen 27B OW-V5-RP es un repositorio de investigación publicado por el autor independiente Y.Y.N. Li (cuenta `oahosoh`) que documenta evidencia sobre computación en el espacio de pesos ("in-weight computing") y programación del espacio de pesos. El trabajo explora si un modelo puede emplear una relación semántica presentada en tiempo de inferencia para seleccionar y componer cómputo previamente congelado en el espacio de pesos, mediante enrutado lógico hacia estados de pesos congelados.
+IWC-Qwen-27B-OW-V5-RP es un repositorio de investigación publicado por el autor oahosoh (firmado en la model card como Y.Y.N. Li) que documenta experimentos de "in-weight computing" (IWC) y "weight-space programming" sobre un modelo basado en la familia Qwen, con aproximadamente 27B parámetros según se deduce del propio identificador. El objeto de estudio es la llamada hipótesis de representación–operador (ROH): si un estado de pesos congelado puede seleccionar y ejecutar una operación aritmética cuando el prompt proporciona las reglas pero deja en blanco el campo de la operación.
 
-El proyecto se apoya en el cargador público fijado V3/V2, cuyo modelo base observado fue Qwen/Qwen3.8-27B (el commit exacto del modelo base no se certificó de forma independiente). No es un lanzamiento oficial de Qwen. Los resultados reportados cubren dos cohortes prospectivas fijas de 32 rutas cada una (16 familias de tareas y 32 mapas A/B distintos), con un 63/64 (98,44 %) de éxito conjunto estricto y 0 evaluaciones de gradiente.
+El repositorio no es un checkpoint listo para inferencia. La propia model card lo define como "research evidence and documentation repository" y aclara explícitamente que no incluye pesos completos del modelo ni endpoints públicos congelados ejecutables; el tamaño del repo en Hugging Face es de 0.0 GB. Su valor es, por tanto, documental y reproducibilidad en CPU mediante evidencias archivadas, no de despliegue.
 
-Es relevante ahora porque propone una metodología reproducible (verificación en CPU sin tokens, con `cpu_reproduce.zip` y un notebook de Colab) para estudiar composición de operadores congelados y generalización composicional, un área poco cubierta por benchmarks convencionales. Conviene subrayar que el repositorio es evidencia y documentación, no un checkpoint listo para inferencia: no incluye pesos completos ni endpoints públicos de ejecución.
+La relevancia actual reside en el debate sobre programación en el espacio de pesos y enrutamiento endógeno: el autor publica resultados negativos y positivos acotados (selección de código operativo en 107/108 casos retenidos, ejecución con estado rank-one restaurado en 94/108, replay conjunto estricto en 93/108) y declara que los criterios preregistrados de generalización cruzada no se cumplieron. Es un caso útil para investigadores que necesitan distinguir evidencia controlada de capacidades reales de un modelo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.8-27B, según el cargador fijado V3/V2; detalles de arquitectura interna no disponibles) |
-| Parámetros totales | 27B (según el nombre del modelo base; no verificado de forma independiente) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Inglés (en), chino (zh) |
-| Licencia | No disponible |
-| Formato de pesos | No se incluyen pesos completos; el repositorio contiene documentación y un paquete de verificación en CPU (`cpu_reproduce.zip`) |
+| Arquitectura | no disponible (el repositorio no describe la arquitectura interna; el identificador sugiere base Qwen de ~27B) |
+| Parametros totales | no disponible (el nombre del repo indica 27B, sin confirmacion en la model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (no se distribuyen pesos) |
+| Idiomas soportados | Ingles (en) y chino (zh) |
+| Licencia | no disponible |
+| Formato de pesos | no disponible; el repositorio no contiene pesos completos, solo documentacion y evidencias (ZIP de reproduccion en CPU, notebook) |
 
 ## Arquitectura y entrenamiento
 
-El mecanismo descrito combina un modelo base de 27B con un esquema de enrutado externo fijo. El modelo restaurado recibe hechos semánticos sintéticos y una consulta objetivo, y emite un código de relación como token top de vocabulario completo. Un host externo aplica un mapeo fijo (código 2 → dirección lógica 1; código 7 → dirección 4) e instala el estado de pesos congelado correspondiente. Después, una primera ejecución del operador congelado emite otro código nativo que selecciona un segundo estado de pesos, y una segunda ejecución produce el dígito final. Las rutas inválidas se detienen sin sustitución por oráculo.
+La model card no detalla la arquitectura del modelo subyacente ni el proceso de entrenamiento (tokens, composicion del dataset, RLHF o DPO). Lo que describe es un marco experimental de "Representation–Operator Joint Composition" (composicion conjunta de representacion y operador) en el que un host externo despacha estados de pesos congelados: el host aplica una regla fija que selecciona un estado rank-one correspondiente a una operacion aritmetica (suma o multiplicacion modulo 9) y lo instala en el modelo. El modelo nunca instala sus propios pesos.
 
-La cadena acotada probada se formaliza como y = F_B(P_B, D(F_A(P_A, D(r(P))))), donde r(P) es el código de relación, D el mapeo del host y F_A, F_B las lecturas nativas de los operadores. Las llamadas A/B comparten el mismo conjunto de endpoints congelados (componente dependiente de dirección L7 compartido con el componente común L47). No hubo entrenamiento ni ajuste en línea: 0 evaluaciones de gradiente y 0 ajustes online en las 737 llamadas forward registradas. El experimento no aprendió una nueva base de representación, no demostró un circuito interno de relaciones y la regla de enrutado es un control externo fijo, no un selector autónomo inferido.
+Los experimentos documentados incluyen cadenas historicas de relacion y direccionamiento (63/64 rutas estrictas), una auditoria adversarial de direccionamiento (20/24 con direccion oculta, 2/5 puertas superadas; bajo conflicto, el objetivo de pesos gano 0/24) y un control aritmetico R12 (13/13 puertas superadas). La revision 2.3 anade R15, que compara seleccion de codigo operativo frente a ejecucion con el estado congelado en 324 casos de test (108 retenidos, 216 adicionales): seleccion semantica de codigo 323/324 (99.69%), codigo explicito en texto 267/324 (82.41%), estado rank-one correcto 265/324 (81.79%), replay conjunto estricto 264/324 (81.48%), estado aleatorio emparejado 83/324 y codigo oculto con runtime restaurado 82/324.
+
+El autor concluye que los datos respaldan seleccion condicional de operacion, pero que no se demuestra ninguna ganancia sobre instruccion textual ni nueva capacidad aritmetica, y que las puertas de admision de texto, transferencia rank-one y replay conjunto fallaron (por ejemplo, multiplicacion en ingles 26/36 frente a un minimo de 27/36).
 
 ## Capacidades
 
-- Selección nativa de relaciones semánticas en la cohorte R2-FIX1 (8 familias sobre 4 esquemas de relación) y en la cohorte R4 (8 familias nuevas sobre 8 esquemas nuevos con estructuras D3/D4 directas e inversas).
-- Composición en dos etapas de operadores congelados mediante enrutado lógico hacia direcciones del espacio de pesos.
-- Generalización composicional sobre relaciones sintéticas presentadas en tiempo de inferencia, incluidas variantes contrafactuales y expresiones en prosa y en listas de hechos.
-- Ejecución con estados congelados restaurados de forma temporal, sin actualización de pesos.
-- Verificación reproducible en CPU sin consumo de tokens mediante paquete y notebook públicos.
-- Capacidades conversacionales, de código, matemáticas o visión: no disponibles en la documentación del repositorio, que no es un checkpoint de inferencia funcional.
+- Seleccion condicional de codigo de operacion aritmetica a partir de reglas dadas en el prompt y una peticion en ingles (323/324 casos de test).
+- Ejecucion de operaciones aritmeticas modulo 9 (suma y multiplicacion) con un estado de pesos rank-one instalado por un host externo.
+- Replay conjunto estricto de seleccion y ejecucion en el 81.48% de los 324 casos de test.
+- Transferencia de formato entre representaciones: filas clave-valor, frases en ingles y simbolos con Y antes de X.
+- Reproduccion offline en CPU de las evidencias archivadas mediante ZIP y notebook incluidos.
+- Documentacion bilingue (ingles y chino) de resultados y limites.
+- No se documentan capacidades de generacion abierta, codigo, vision, audio, tool calling, agentes ni razonamiento multi-paso general; el alcance es la tarea aritmetica acotada descrita.
 
 ## Casos de uso
 
-- Validación experimental de composición de operadores congelados: el paquete `cpu_reproduce.zip` y el notebook `OW_V5_CPU_VERIFY.ipynb` permiten replicar en CPU las puntuaciones de comportamiento (esperado: 32/32 y 31/32, con 13 y 15 puertas respectivamente) para auditar los resultados antes de cualquier trabajo en GPU.
-- Investigación en programación del espacio de pesos: los esquemas D3/D4 directos e inversos sirven como banco de pruebas acotado para estudiar enrutado lógico sobre direcciones de pesos sin reentrenamiento.
-- Auditoría de integridad de endpoints: el archivo registra comprobaciones de identidad de endpoints (7/7 y 7/7) y comprobaciones de reinicio exacto (12/12 y 13/13), útil para protocolos de reproducibilidad en laboratorios.
-- Diseño de experimentos de generalización composicional: la metodología de familias correlacionadas (4 rutas por familia, 16 familias, 32 mapas A/B) puede reutilizarse para preregistrar cohortes nuevas antes de ejecutar.
-- Docencia y divulgación técnica: la especificación de la cadena y = F_B(P_B, D(F_A(P_A, D(r(P))))) y la separación entre control externo y cómputo del modelo ofrecen un caso concreto de estudio sobre qué se aprende y qué se instala.
-- Establecimiento de líneas base condicionales: las comparaciones registradas (brazo base 0/64, brazo aleatorio 2/64, arranque fijo 64/128, arranque opuesto 0/64) sirven como referencia descriptiva para cohortes futuras.
+- Reproduccion de experimentos de programacion en el espacio de pesos: un investigador puede descargar el ZIP de evidencias y el notebook de Colab para verificar en CPU las cifras de seleccion y ejecucion sin GPU ni pesos completos.
+- Estudio de enrutamiento condicional en modelos Qwen: el marco host-dispatch permite comparar un brazo rank-one frente a un brazo de instruccion textual explicita en tareas de seleccion de operador.
+- Auditoria de direccionamiento adversarial: los protocolos descritos (direccion oculta, conflictos de objetivo) sirven como plantilla para evaluar robustez de mecanismos de despacho de estado en LLM.
+- Diseno de controles preregistrados: el repositorio ejemplifica umbrales por celda (por ejemplo, minimo 27/36 en multiplicacion en ingles) y criterios de transferencia cruzada aplicables a otros estudios de generalizacion composicional.
+- Revision metodologica para publicaciones: la distincion entre seleccion de codigo y ejecucion con estado congelado ofrece un marco para separar componentes en evaluaciones de razonamiento aritmetico.
+- Formacion y docencia sobre resultados negativos: el caso documenta de forma explicita como un experimento con senales parciales positivas (99.69% en seleccion) puede no superar a un baseline textual equivalente (93.33% en el estudio de 180 casos), util como ejemplo de rigor.
 
 ## Benchmarks y rendimiento
 
-| Métrica registrada | M5-R2-FIX1 | M5-R4 | Total descriptivo agrupado |
+| Medida | Retenidos (108) | Otros test (216) | Total (324) |
 |---|---:|---:|---:|
-| Éxito conjunto estricto (R, A, B correctos) | 32/32 | 31/32 | 63/64 (98,44 %) |
-| Salida final compartida correcta | 32/32 | 31/32 | 63/64 |
-| Contexto completo restaurado en tiempo de ejecución | 3/32 | 3/32 | 6/64 |
-| Brazo con operador base | 0/32 | 0/32 | 0/64 |
-| Brazo con operador aleatorio | 2/32 | 0/32 | 2/64 |
-| Arranque fijo (dos arranques por ruta) | 32/64 | 32/64 | 64/128 |
-| Arranque opuesto | 0/32 | 0/32 | 0/64 |
-| Puertas de comportamiento prespecificadas | 13/13 | 15/15 | 28/28 |
-| Comprobaciones de reinicio exacto archivadas | 12/12 | 13/13 | 25/25 |
-| Comprobaciones de identidad de endpoints | 7/7 | 7/7 | 14 |
-| Llamadas forward del modelo | 363 | 374 | 737 |
-| Evaluaciones de gradiente / ajuste online | 0 / 0 | 0 / 0 | 0 / 0 |
+| Seleccion semantica de codigo | 107 | 216 | 323 (99.69%) |
+| Codigo explicito en texto | 95 | 172 | 267 (82.41%) |
+| Estado rank-one correcto | 94 | 171 | 265 (81.79%) |
+| Replay conjunto estricto | 93 | 171 | 264 (81.48%) |
+| Estado aleatorio emparejado | 36 | 47 | 83 |
+| Restaurado, codigo oculto | 34 | 48 | 82 |
+| Estado erroneo frente al objetivo pedido | 4 | 3 | 7 |
 
-Desglose R4 por esquema: D3-directo 8/8, D3-inverso 8/8, D4-directo 7/8 y D4-inverso 8/8; prosa 16/16 y hechos 15/16. El único fallo (M5R4-F05/facts/S1) se originó en la selección nativa de la relación y se conserva en la evidencia pública. No se publican resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estándar en la información disponible.
+Desglose por formato en el conjunto retenido (rank-one / texto explicito, sobre 36 por celda): suma mod 9 en filas clave-valor 34/33, multiplicacion mod 9 en filas clave-valor 27/26; suma mod 9 en frases en ingles 33/33, multiplicacion mod 9 en frases en ingles 24/26; suma mod 9 con simbolos Y antes de X 22/25, multiplicacion mod 9 con simbolos Y antes de X 17/16.
+
+Estudio secundario de 180 casos emparejados: brazo rank-one 168/180 (93.33%), instruccion textual explicita 168/180 (93.33%), operacion no especificada con runtime restaurado 54/180 (30.00%).
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no disponible (no se distribuyen pesos; el modelo base se describe como de 27B, sin datos de cuantización publicados).
-- GPU recomendadas: no disponibles; el repositorio indica que la reproducción oficial disponible es en CPU y que una repetición pública en GPU con auditoría nativa queda como tarea de publicación separada.
-- Ejecución en GPU de consumo: no disponible.
-- Opciones de despliegue: no disponibles. No hay endpoints congelados públicos ni despliegue de inferencia en vivo; las llamadas del experimento usaron un cargador fijado V3/V2 de acceso restringido, con 737 llamadas forward registradas.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia del modelo completo: no disponible; el repositorio no distribuye pesos.
+- Verificacion de evidencias: CPU suficiente; el autor indica explicitamente "Verify on CPU" y proporciona un notebook de Colab.
+- GPU recomendadas: no disponible para el modelo base; el material publicado no requiere GPU.
+- Capacidad en GPU de consumo: no aplicable al contenido distribuido (documentacion y ZIP de evidencias); no disponible para un eventual checkpoint de 27B.
+- Opciones de despliegue: no hay opciones de despliegue publicadas (ni vLLM, ni llama.cpp, ni Ollama, ni TGI); la card indica que no hay endpoints congelados publicos ejecutables.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Aspecto | IWC Qwen 27B OW-V5-RP | Qwen3.8-27B (modelo base citado) | No disponible |
-|---|---|---|---|
-| Tipo de artefacto | Repositorio de evidencia y documentación | Checkpoint de modelo | No se identifica un segundo comparador en la información |
-| Parámetros | 27B (base) | 27B (según nombre) | No disponible |
-| Contexto | No disponible | No disponible | No disponible |
-| Licencia | No disponible | No disponible en esta ficha | No disponible |
-| Uso comercial | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
+|---|---|---|---|---|---|
+| IWC-Qwen-27B-OW-V5-RP | no disponible (nombre sugiere 27B) | no disponible | Investigacion de programacion en espacio de pesos sobre base Qwen | no disponible | Repositorio documental, sin pesos |
+| IWC-Qwen-27B-OW-V4-RP | no disponible | no disponible | Predecesor V4 del mismo marco | no disponible | Repositorio documental |
+| Modelos Qwen de ~27B (genéricos) | ~27B segun familia, no verificado aqui | no disponible | LLM generalista | no disponible | Checkpoints publicados |
 
-La comparación con el modelo base Qwen no es un benchmark del Qwen sin modificar: según el autor, la comparativa de contexto completo emplea el mismo entorno restaurado y un prompt explícito combinado, y no está igualada en cómputo. La ventaja registrada es descriptiva y condicional a la tarea.
+No hay datos de rendimiento comparables publicados. El autor indica que no se demostro superioridad general de razonamiento frente a un Qwen ordinario.
 
 ## Limitaciones y advertencias
 
-- No es un modelo desplegable: no incluye pesos completos, endpoints públicos ni despliegue de inferencia; el repositorio de 0,0 GB es solo documentación y material de verificación.
-- La regla de enrutado (2 → dirección 1; 7 → dirección 4) es un control externo fijo, no un selector autónomo: no hay evidencia de enrutado endógeno ni de superioridad de razonamiento general frente a Qwen estándar.
-- El modelo base exacto y su commit no se certificaron de forma independiente; el nombre observado fue Qwen/Qwen3.8-27B y no es un lanzamiento oficial de Qwen.
-- Las cohortes preregistradas no estaban cegadas al propietario y, tras la publicación, dejan de ser conjuntos de retención frescos.
-- Las 16 familias aportan 4 rutas correlacionadas cada una (dos formas por dos variantes contrafactuales), por lo que no equivalen a 64 observaciones independientes; las profundidades D3/D4 cuentan posiciones incluidas el paso final de código y no profundidad de razonamiento sin restricciones.
-- La verificación en CPU no puede regenerar logits, bytes de endpoints ni comprobaciones de reinicio: no se incluyen logits completos ni registros privados brutos, solo resúmenes de procedencia.
-- Riesgo de alucinación y sesgos: no evaluados en la documentación disponible.
-- Licencia no especificada: hay que consultar a la fuente antes de cualquier uso comercial.
-- No se reivindican certificación M5 completa, enrutado totalmente endógeno ni ausencia amplia de degradación.
+- No es un checkpoint listo para inferencia: no incluye pesos completos ni endpoints publicos ejecutables.
+- Los criterios preregistrados de generalizacion cruzada (R15) no se cumplieron: fallaron la admision de texto (multiplicacion en ingles 26/36 frente a minimo 27/36), la transferencia rank-one (24/36 en la misma celda) y el prerequisito del replay conjunto.
+- La seleccion de codigo y la ejecucion usan prompts distintos; el autor advierte que la brecha de precision no permite inferir mecanismos neuronales separados.
+- No se demuestra ganancia sobre instruccion textual explicita (93.33% frente a 93.33% en 180 casos emparejados) ni equivalencia estadistica.
+- El modelo no instala sus propios pesos: el despacho lo realiza un host con una regla fija, lo que limita las afirmaciones sobre enrutamiento endogeno.
+- Bajo conflicto en la auditoria adversarial de direccionamiento, el objetivo de pesos gano 0/24 y solo 2/5 puertas se superaron.
+- Las comparaciones de estado erroneo y codigo no especificado reutilizan salidas compartidas entre objetivos y no constituyen ensayos independientes.
+- Licencia no disponible: no se puede confirmar el uso comercial del material distribuido.
+- Idiomas limitados a ingles y chino; no hay documentacion de cobertura multilingue.
+- Los resultados describen tareas aritmeticas modulo 9 en tablas acotadas; no respaldan capacidades generales de razonamiento matematico.
+- Full M5, enrutamiento completamente endogeno y ausencia amplia de degradacion no estan certificados segun la propia model card.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/oahosoh/IWC-Qwen-27B-OW-V5-RP
-- Space de evidencia interactiva archivada: https://huggingface.co/spaces/oahosoh/iwc-qwen-27b-ow-v5-rp
+- Hugging Face: https://huggingface.co/oahosoh/IWC-Qwen-27B-OW-V5-RP
+- Space de evidencias: https://huggingface.co/spaces/oahosoh/iwc-qwen-27b-ow-v5-rp
 - Predecesor V4: https://huggingface.co/oahosoh/IWC-Qwen-27B-OW-V4-RP
-- Modelo base citado: https://huggingface.co/Qwen/Qwen3.8-27B
+- ZIP de reproduccion en CPU: cpu_reproduce.zip (referenciado en la model card)
+- Notebook de Colab: OW_V5_CPU_VERIFY.ipynb (referenciado en la model card)
+- Imagen de resultados: owv5_revision2_overview.png (referenciada en la model card)

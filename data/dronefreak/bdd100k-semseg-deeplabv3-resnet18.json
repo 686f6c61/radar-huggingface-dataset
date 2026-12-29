@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "dronefreak/bdd100k-semseg-deeplabv3-resnet18",
+  "slug": "dronefreak-bdd100k-semseg-deeplabv3-resnet18",
+  "author": "dronefreak",
+  "url": "https://huggingface.co/dronefreak/bdd100k-semseg-deeplabv3-resnet18",
+  "created_at": "2026-12-28T11:33:09.000Z",
+  "updated_at": "2026-12-28T13:46:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "segmentation-models-pytorch",
+  "languages": [],
+  "tags": [
+    "segmentation-models-pytorch",
+    "safetensors",
+    "semantic-segmentation",
+    "deeplabv3",
+    "pytorch",
+    "computer-vision",
+    "autonomous-driving",
+    "driving-scenes",
+    "bdd100k",
+    "bdd100k-toolkit",
+    "image-segmentation",
+    "dataset:dronefreak/BDD100K-Semantic-Segmentation",
+    "arxiv:1706.05587",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 15916755,
+  "parameters_human": "15.9M",
+  "storage_bytes": 71388382,
+  "storage_human": "71 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Semantic Segmentation",
+      "dataset": "BDD100K Semantic Segmentation",
+      "metric": "mIoU (val)",
+      "value": 62.05
+    },
+    {
+      "task": "Semantic Segmentation",
+      "dataset": "BDD100K Semantic Segmentation",
+      "metric": "Pixel accuracy (val)",
+      "value": 93.49
+    }
+  ],
+  "sources": []
+}

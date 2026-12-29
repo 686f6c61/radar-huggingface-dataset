@@ -2,103 +2,98 @@
 
 ## Resumen
 
-RadioThink es un framework multimodal de lenguaje anclado en fisica con refinamiento activo de procesamiento digital de senales (DSP) sensible al coste, orientado a la estimacion ciega de parametros de radiofrecuencia (RF) y a la recuperacion coherente de subbandas de forma de onda. Lo desarrolla el autor de Hugging Face erskine y se distribuye como checkpoints de PyTorch (1,89 GB decimales / 1,76 GiB binarios en 153 archivos).
+RadioThink es un framework multimodal unificado para el procesamiento de señales de radiofrecuencia (RF) desarrollado por el usuario erskine, orientado a la extracción de señales guiada por instrucciones, la estimación de parámetros físicos y la recuperación de formas de onda subbanda con coherencia de fase mediante sondeo cerrado con presupuesto limitado. El paquete publicado en Hugging Face contiene checkpoints PyTorch entrenados (1,74 GiB en total, repositorio de 1,9 GB) que combinan un codificador RF enmascarado de 12 capas congelado (38,23 M de parámetros, preentrenado sobre 32,50 M de ventanas I/Q sin etiquetar de siete archivos públicos de RF) con un backbone generativo Qwen3 (4B, 1,7B y 0,6B) adaptado mediante LoRA de rango 24.
 
-El sistema combina tres etapas: un codificador RF Transformer de 12 capas (`RadioMind`), una fusion cross-modal anclada en fisica (`RadioBridge`) sobre un backbone Qwen3-4B-Instruct-2507 adaptado con LoRA de rango 32, y una politica activa de DSP desacoplada (`RadioThink`) entrenada mediante GRPO con penalizacion de coste. La politica decide cuando activar una segunda pasada de zoom ciclostacionario o de enganche armonico por filtro emparejado, solo si la ganancia fisica esperada supera el coste de observacion.
+El sistema transforma ventanas I/Q complejas de 1.024 muestras en 81 tokens blandos (65 temporales, 8 espectrales y 8 cicloestacionarios) y emplea un único checkpoint unificado que razona sobre el emplazamiento de interferencias y los criterios físicos del objetivo antes de inspeccionar subbandas candidatas. La capa de control de sondeo se entrena con GRPO (Group Relative Policy Optimization) sobre prefijos key-value en caché, con un coste explícito de sondeo y K_max = 3.
 
-Es relevante ahora porque aborda un problema practico de radio definida por software (SDR): la estimacion ciega de parametros y la recuperacion de forma de onda con presupuesto de observacion limitado, demostrando mejoras medibles frente a reglas de scheduling basadas en incertidumbre o aleatorias en conjuntos de datos archivisticos, SDR virtual y capturas reales con USRP B210.
+Su relevancia actual reside en que aborda un problema poco cubierto por los LLM convencionales —la sincronización de portadora y la recuperación de forma de onda en escenarios de interferencia (SIR de 0 a -15 dB) y sobre hardware real (USRP B210)— con un modelo de 4B que iguala o supera a un baseline exhaustivo con 4,0 sondeos en el conjunto OTA de USRP B210.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: encoder RF Transformer de 12 capas (`RadioMind`) + fusion cross-modal sobre Qwen3-4B con LoRA rango 32 + bifurcacion de politica FFN en la capa 36 entrenada con GRPO |
-| Parametros totales | No disponible (backbone base Qwen3-4B; tamano de repo 1,89 GB decimales) |
-| Parametros activos | No disponible (no es MoE) |
-| Longitud de contexto | No disponible (prefijo KV residente de 103 tokens; ventanas de 1024 muestras I/Q) |
-| Tipos de cuantizacion | No disponible (checkpoints PyTorch en precision de entrenamiento) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch (`.pt`), 153 archivos de modelo y calibracion |
+| Arquitectura | Multimodal híbrida: codificador RF enmascarado de 12 capas congelado (38,23 M parámetros) + proyector de tres dominios + backbone LLM causal Qwen3 (4B, 1,7B, 0,6B) con LoRA de rango 24; variante Compact-MT autocontenida de 4 capas (d=256) |
+| Parametros totales | 4B (Qwen3-4B, checkpoint principal, 423,54 MiB), 1,7B (294,66 MiB), 0,6B (191,47 MiB); codificador RF: 38,23 M; Compact-MT: no disponible |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch (.pt); checkpoints sin cuantizar |
 
 ## Arquitectura y entrenamiento
 
-`RadioMind` es un encoder RF Transformer de 12 capas (`runtime/encoder.pt`) preentrenado mediante destilacion latente enmascarada ciega con normalizacion unit-RMS sobre 32.498.390 ventanas I/Q complejas de 1024 muestras no solapadas, procedentes de siete corpus RF. El encoder se acompana de ramas de tokens de PSD logarítmica de Welch y de ciclostacionariedad por envolvente al cuadrado, generando 65 tokens temporales, 8 de PSD y 8 ciclicos (81 tokens RF suaves en total).
+El pipeline consta de tres etapas. Primero, un codificador RF enmascarado de 12 capas congelado codifica ventanas I/Q complejas de 1.024 muestras con RMS unitario; estas se proyectan junto con perfiles estacionarios de log-PSD de Welch y espectros cicloestacionarios de envolvente al cuadrado y cumulantes de cuarto orden en 81 tokens blandos. Segundo, un único checkpoint generativo (Qwen3-4B con LoRA de rango 24, evaluado sin conmutación de adaptadores específicos por tarea) deduce la ubicación de bandas laterales de interferencia y los criterios físicos del objetivo antes de inspeccionar subbandas candidatas; las subbandas sondeadas pasan por canalización Kaiser de 257 taps, cancelación condicional de imagen conjugada ampliamente lineal de tres taps, selección de línea espectral y portadora cíclica de Gardner entre 16 candidatos con refinamiento fino de CFO sub-bin, y recuperación de forma de onda en fase cero de 193 taps.
 
-`RadioBridge` concatena esos 81 tokens RF con anclas de candidatos fisicos acotados en una primera pasada, dentro de un backbone Qwen3-4B adaptado con LoRA de rango 32, manteniendo una cache KV de prefijo residente de 103 tokens. La etapa `RadioThink` congela el tronco de lectura numerica supervisada y entrena una bifurcacion de politica aislada en la FFN de la capa 36 mediante Group-Relative Policy Optimization (GRPO) con penalizacion de coste, decidiendo si activar la segunda pasada de zoom ciclostacionario o de enganche armonico por filtro emparejado. El modelo base declarado incluye tambien `eye1patch/merlin` (binario base de 8,44 GB requerido por las variantes alojadas) y el dataset propio `erskine/RadioThink`.
+En tercer lugar, sobre prefijos key-value en caché del tronco multitarea congelado, un controlador de política ligero inspecciona subbandas candidatas, verifica las puntuaciones físicas tras el sondeo y se desvía de bloqueos iniciales erróneos bajo una penalización explícita de coste de sondeo (K_max = 3). El entrenamiento combina SFT (3 pasos, comportamiento clonado con presupuesto emparejado) y GRPO. El dataset de entrenamiento es el propio conjunto erskine/RadioThink, que incluye un subconjunto de validación y benchmark over-the-air con USRP B210. Los checkpoints 4B, 1,7B y 0,6B comparten el mismo codificador congelado y el mismo calendario de SFT + GRPO.
 
 ## Capacidades
 
-- Estimacion ciega de parametros RF (frecuencia, ancho de banda, tasa de simbolo u otros parametros fisicos segun el benchmark) con lectura numerica supervisada.
-- Recuperacion coherente de forma de onda de subbanda.
-- Procesamiento multimodal: tokens RF suaves (temporales, PSD y ciclostacionarios) fusionados con el backbone de lenguaje.
-- Observacion activa y razonamiento multi-paso: la politica decide cuando refinar en una segunda pasada segun ganancia fisica esperada frente a coste de observacion.
-- Integracion con radio definida por software y hardware USRP (capturas reales USRP B210 evaluadas).
-- Control de variantes: `grpo` (politica activa por defecto), `sft` (lectura supervisada), `head`/`pair` (controles de politica), `frozen` (control con LLM congelado), `smallrf` (RadioThink-Lite de 3 capas, d=256) y `small` (control sin tokens RF, con soporte `--cpu`).
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades de vision o audio: no disponible (la modalidad adicional es senal RF, no imagen ni audio).
+- Extracción de señal RF guiada por instrucciones y estimación de parámetros físicos (frecuencia portadora, ancho de banda, parámetros de modulación) sobre ventanas I/Q complejas.
+- Razonamiento intermedio explícito sobre localización de interferencias y criterios de objetivo antes del sondeo de subbandas.
+- Sincronización de portadora subbanda con corrección de imagen conjugada, selección de línea espectral y refinamiento fino de CFO.
+- Recuperación de forma de onda con coherencia de fase y cancelación de interferencias en escenarios de SIR entre 0 y -15 dB.
+- Sondeo cerrado con presupuesto limitado (hasta 3 sondeos) mediante política entrenada con GRPO, con capacidad de revisar bloqueos iniciales erróneos.
+- Procesamiento multimodal de tres dominios (temporal I/Q, espectral Welch y cicloestacionario) en un único modelo unificado sin conmutación de adaptadores.
+- Capacidades multilingües: limitadas al inglés.
+- No dispone de capacidades de visión, audio ni tool calling genérico; la salida es específica del dominio RF.
 
 ## Casos de uso
 
-- Monitorizacion de espectro en SDR: el modelo estima parametros de portadoras desconocidas a partir de ventanas I/Q y activa refinamiento solo cuando la ganancia esperada justifica el coste, util en estaciones de escucha con presupuesto computacional limitado.
-- Recuperacion de forma de onda en comunicaciones: reconstruye subbandas coherentes tras la estimacion, con correlacion de 0,8175-0,8178 en el conjunto Mixed-Source Single-Carrier bajo asignacion Exact-50%.
-- Validacion en hardware real con USRP B210: las capturas reales (360 ventanas, 25 frames) muestran reduccion del error de estimacion de 0,4285 en primera pasada a 0,3028 con umbral de desarrollo, adecuado para bancos de pruebas de laboratorio.
-- Investigacion en aprendizaje por refuerzo aplicado a DSP: la separacion entre tronco supervisado congelado y politica GRPO en la capa 36 permite estudiar politicas de observacion activa de forma aislada y reproducible.
-- Simulacion de receptores virtuales: el conjunto Virtual SDR (4.096 ventanas, 64 receptores) permite evaluar estrategias de asignacion de presupuesto antes de desplegar en hardware.
-- Desarrollo de pipelines de radio cognitiva: las variantes `smallrf` (3 capas, d=256) y `small` (sin tokens RF, con modo CPU) sirven como lineas base compactas para integrar estimacion RF en sistemas embebidos o entornos sin GPU.
-- Reproduccion cientifica: el repositorio incluye `REPRODUCIBILITY.md`, `PROTOCOLS.md` y `RELEASE_MANIFEST.json`, lo que facilita replicar los experimentos de doble semilla con checkpoints sellados.
+- **Sincronización y recuperación de señales en receptores SDR**: el checkpoint de 4B puede procesar ventanas I/Q de 1.024 muestras con 81 tokens de entrada y aplicar canalización Kaiser de 257 taps para extraer subbandas de interés en tiempo real, superando al baseline FiLM-MCLDNN en los conjuntos públicos de RF (83,42 % frente a 63,00 % de tasa de bloqueo).
+- **Monitorización de espectro en entornos congestionados**: en escenarios de 0 a -15 dB de SIR, el modelo con GRPO alcanza un 56,92 % de bloqueo frente al 49,25 % del SFT y el 42,17 % del open-loop, lo que lo hace adecuado para vigilancia de bandas con interferencia co-canal.
+- **Validación de hardware radiofrecuencia**: el subconjunto OTA USRP B210 del conjunto permite evaluar el modelo sobre capturas reales de doble transmisor (60 celdas activas); el modelo alcanza 55,67 % de bloqueo y 39,90 % de SER global, superando los baselines en escenarios simultáneos.
+- **Pipeline de análisis forense o de conformidad espectral**: el modelo genera razonamiento intermedio sobre el emplazamiento de las bandas laterales del jammer, lo que puede registrarse como traza auditable para investigaciones de interferencia.
+- **Despliegue en dispositivos con recursos limitados**: la variante Compact-MT de 4 capas (d=256) prescinde del LLM base y pesa 275,87 MiB, apta para despliegues en placas embebidas conectadas a un USRP B210.
+- **Investigación sobre agentes de sondeo activo**: la política GRPO sobre prefijos KV en caché con K_max = 3 sirve como referencia para estudiar estrategias de sondeo activo con coste explícito en tareas de sensado.
+- **Ablación de razonamiento**: el checkpoint RadioThink-4B No-Reasoning permite comparar el efecto de las etiquetas think intermedios de forma directa, útil en estudios sobre beneficio del razonamiento en tareas de procesamiento de señal.
 
 ## Benchmarks y rendimiento
 
-| Conjunto | Primera pasada (0%) | Cascada incertidumbre (50%) | Aleatorio equipresupuesto (50%) | RadioThink-4B (Exact-50%) | RadioThink-4B (Dev-Threshold) |
-|---|---|---|---|---|---|
-| Error est. parametros, Archival CSPB (2.400, 1.251 grupos) | 0,3678 | 0,2730 | 0,2927 | 0,2677 | 0,2631 |
-| Error est. parametros, Virtual SDR (4.096, 64 RX) | 0,3737 | 0,3064 | 0,2945 | 0,2699 | 0,2289 |
-| Error est. parametros, USRP B210 (360, 25 frames) | 0,4285 | 0,3699 | 0,3521 | 0,3221 | 0,3028 |
-| Correlacion recuperacion subbanda, Mixed-Source Single-Carrier (1.200, 637 grupos) | 0,7776 | 0,7950 | 0,7985 | 0,8175 | 0,8178 |
-| Correlacion recuperacion subbanda, Virtual SDR (4.096, 64 RX) | 0,7292 | 0,7570 | 0,7565 | 0,7800 | 0,7830 |
+Los datos provienen de la model card; las columnas corresponden al checkpoint unificado RadioThink-4B (GRPO) con 1,20 probes en el primer conjunto y 1,52 probes en el segundo.
 
-Nota: el conjunto Mixed-Source Single-Carrier comprende 74 ventanas derivadas de RadioML (0,9471 a 0,9836 bajo asignacion global Exact-50%) y 1.126 ventanas generadas con RRC (0,7664 a 0,8066). No se han publicado resultados de benchmarks de proposito general (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Suite (origen) | Open-Loop (0 probes) | FiLM-MCLDNN (0 probes) | SFT BC (matched) | RadioThink-4B (GRPO) | Exhaustive (4,0 probes) |
+|---|---|---|---|---|---|
+| Multi-Source RF público (1.200, 7 archivos) — Lock % / rho_64 | 72,92 % / 0,5754 | 63,00 % / 0,5500 | 78,75 % / 0,7435 | **83,42 % / 0,7634** | 83,92 % / 0,7656 |
+| Crowded SIR Stress (1.200, 0 a -15 dB) — Lock % / rho_64 | 42,17 % / 0,4325 | 36,08 % / 0,4291 | 49,25 % / 0,5165 | **56,92 % / 0,5506** | 46,83 % / 0,5172 |
+| USRP B210 OTA Mixtures (1.000, 49 tramas OTA reales) — Lock % / rho_64 | 55,90 % / 0,4480 | 44,50 % / 0,4272 | 62,70 % / 0,5886 | **70,10 % / 0,6231** | 68,50 % / 0,6093 |
+| USRP B210 Simultaneous OTA (300, doble TX en vivo, 60 celdas) — Lock % / All SER | 37,00 % / 50,11 % | 36,67 % / 53,24 % | 50,67 % / 41,94 % | **55,67 % / 39,90 %** | 58,67 % / 39,42 % |
+
+No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K ni otras tareas de propósito general, ya que el modelo es específico de procesamiento de señal RF y no está orientado a tareas de texto general.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el repo de checkpoints ocupa 1,89 GB decimales y las variantes completas requieren el binario base `eye1patch/merlin` de 8,44 GB, por lo que se necesita al menos espacio y memoria para el backbone Qwen3-4B mas ese binario.
-- GPU recomendadas: no disponible; por el tamano del backbone (4B) y el binario base, cabria esperar GPU de datacenter (A100, H100) o consumer de gama alta (RTX 4090), pero el autor no publica requisitos.
-- Cabe en consumer GPU: solo la variante `small` soporta `--cpu`; las variantes `smallrf` (3 capas, d=256) son compactas, pero no se especifica VRAM minima.
-- Opciones de despliegue: checkpoints PyTorch con `run.py --model ...` del repositorio de codigo; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada (inferencia)**: para el checkpoint 4B en precisión completa (fp16/bf16) se requiere aproximadamente 8-9 GB; el 1,7B requiere unos 4 GB y el 0,6B unos 2 GB. El codificador RF congelado añade 145,86 MiB. Compact-MT cabe en menos de 1 GB.
+- **GPU recomendadas**: H100, A100 o L40S para el 4B en producción con sondeo cerrado; RTX 4090 (24 GB) sobrada para el 4B y sus baselines; RTX 3090 o RTX 4080 para 1,7B.
+- **Consumer GPU**: sí, tanto 0,6B como 1,7B caben en GPUs de 8-12 GB (RTX 3060 Ti, RTX 4060, RTX 4070), y el 4B en RTX 4090 o RTX 3090.
+- **Opciones de despliegue**: el repositorio publica checkpoints PyTorch (.pt) cargables con la librería `pytorch`; no se proporcionan conversiones GGUF ni integraciones con vLLM, llama.cpp, Ollama o TGI. El pipeline_tag es `other`, no `text-generation`.
+- **Latencia y throughput**: no disponibles en la información proporcionada. El modelo opera sobre prefijos KV en caché, lo que amortiza el coste computacional del tronco entre sondeos sucesivos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (Lock % en Multi-Source RF) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RadioThink | Fusion RF-LLM con politica DSP activa GRPO | Backbone Qwen3-4B + encoder 12 capas | No disponible | Apache-2.0 | Hugging Face (descargas: 0, likes: 0; publicado 2026-12-22) |
-| Qwen3-4B-Instruct-2507 | LLM de proposito general (base del finetune) | 4B | No disponible en la ficha | No disponible en la ficha | Publico en Hugging Face |
-| eye1patch/merlin | Binario base declarado como dependencia (8,44 GB) | No disponible | No disponible | No disponible | Hugging Face |
-| RadioML como referencia de datos | Dataset clasico de modulacion RF (no modelo) | N/A | N/A | N/A | Publico |
+| RadioThink-4B (GRPO) | 4B | no disponible | 83,42 % | Apache 2.0 | Hugging Face (erskine/RadioThink) |
+| RadioThink-1.7B | 1,7B | no disponible | Evaluado bajo mismo calendario; resultados no detallados en la card | Apache 2.0 | Hugging Face (mismo repo) |
+| RadioThink-0.6B | 0,6B | no disponible | Evaluado bajo mismo calendario; resultados no detallados en la card | Apache 2.0 | Hugging Face (mismo repo) |
+| FiLM-MCLDNN | 11,13 MiB | no disponible | 63,00 % (0 probes) | Apache 2.0 | Mismo repo (baseline incluido) |
+| Signal Transformer | 18,62 MiB | no disponible | no disponible | Apache 2.0 | Mismo repo (baseline incluido) |
 
-No se dispone de modelos comparables directamente en la misma tarea (estimacion ciega de parametros RF con politica activa DSP) en la informacion proporcionada.
+No se dispone de modelos comparables externos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo muy reciente (creado el 22 de diciembre de 2026) con 0 descargas y 0 likes: ausencia de validacion independiente por la comunidad.
-- Los benchmarks se limitan a tareas de RF; no hay evaluacion de capacidades generales de lenguaje, sesgos o alucinacion.
-- Requiere el binario base `eye1patch/merlin` (8,44 GB) para todas las variantes salvo `small`, lo que anade complejidad de despliegue y dependencia de un tercero.
-- La variante `small` omite la rama RF de 81 tokens y depende de estimadores fisicos externos (`upstream/v4/`) o de caracteristicas analiticas `t4phy41`; no es equivalente al sistema completo.
-- Idiomas soportados no disponibles: no se puede asumir calidad multilingue.
-- Riesgo de alucinacion en la lectura numerica: aunque el tronco supervisado esta congelado, el backbone de lenguaje puede generar justificaciones o valores no contrastados; conviene validar las salidas fisicas contra estimadores clasicos.
-- La licencia Apache-2.0 permite uso comercial, pero las dependencias (Qwen3-4B, `eye1patch/merlin`) pueden tener condiciones propias que deben revisarse.
-- Las mejoras reportadas dependen de umbrales (Exact-50%, Dev-Threshold) y de presupuesto de observacion definido en `PROTOCOLS.md`; fuera de esas condiciones el comportamiento no esta documentado.
-- No hay informacion sobre latencia, throughput ni cuantizacion, lo que dificulta planificar despliegues en produccion.
+- **Dominio muy restringido**: el modelo está diseñado exclusivamente para procesamiento de señal RF y no es apto para tareas generales de texto, código o razonamiento.
+- **Idioma**: sólo inglés, lo que limita su uso en instrucciones en castellano u otros idiomas.
+- **Sesgos y dominio**: depende de los siete archivos públicos de RF y del hardware USRP B210 usado en la evaluación; el rendimiento fuera de esos escenarios (otras bandas, otras tasas de muestreo, otros SDR) no está validado.
+- **Alucinación**: siendo un modelo generativo con razonamiento intermedio, puede emitir diagnósticos plausibles pero incorrectos sobre bandas laterales de interferencia; las evaluaciones muestran tasas de bloqueo del 55-83 %, no del 100 %.
+- **Contexto**: el sondeo cerrado está limitado a K_max = 3; el modelo no puede explorar más subbandas de las presupuestadas.
+- **Licencia**: Apache 2.0 permite uso comercial, pero la dependencia del backbone Qwen3 y del codificador preentrenado debe verificarse en los términos de sus respectivas licencias (no detalladas en el repositorio de RadioThink).
+- **Caveat de producción**: el modelo se carga con `pytorch` y `pipeline_tag: other`; el despliegue requiere infraestructura personalizada, no hay servicio estándar de inferencia de texto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/erskine/RadioThink
-- Dataset: https://huggingface.co/datasets/erskine/RadioThink
-- Repositorio de codigo y verificacion: https://github.com/MetrixJaxon/RadioThink
-- Reproducibilidad: https://github.com/MetrixJaxon/RadioThink/blob/main/REPRODUCIBILITY.md
-- Protocolos: https://github.com/MetrixJaxon/RadioThink/blob/main/PROTOCOLS.md
-- Manifiesto de release: https://github.com/MetrixJaxon/RadioThink/blob/main/RELEASE_MANIFEST.json
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Modelo base adicional: https://huggingface.co/eye1patch/merlin
+- Hugging Face del modelo: https://huggingface.co/erskine/RadioThink
+- Dataset (validación y benchmark OTA USRP B210): https://huggingface.co/datasets/erskine/RadioThink
+- Repositorio de código: https://github.com/MetrixJaxon/RadioThink
+- Modelos base: https://huggingface.co/Qwen/Qwen3-4B, https://huggingface.co/Qwen/Qwen3-1.7B, https://huggingface.co/Qwen/Qwen3-0.6B

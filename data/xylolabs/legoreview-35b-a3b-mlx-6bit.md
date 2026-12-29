@@ -2,112 +2,97 @@
 
 ## Resumen
 
-LegoReview-35B-A3B-MLX-6bit es una cuantizacion en 6 bits del modelo de revision de codigo LegoReview-35B-A3B, publicada por Xylolabs en formato MLX para su ejecucion en Apple Silicon. El modelo base, desarrollado por Lego-X, es un fine-tune de Qwen3.5-35B-A3B-Base orientado a revision de codigo a nivel de repositorio: analiza cambios en pull requests y produce hallazgos priorizados junto con una decision de revision estructurada.
+LegoReview-35B-A3B-MLX-6bit es la version cuantizada a 6 bits en formato MLX del modelo LegoReview-35B-A3B, un revisor de codigo a nivel de repositorio desarrollado por Lego-X y derivado de Qwen3.5-35B-A3B-Base. La cuantizacion la firma Xylolabs y esta pensada para ejecutar el modelo en hardware Apple Silicon mediante la libreria ml-explore/mlx-lm. El modelo original se entrena sobre trayectorias verificadas de revision de codigo extraidas de historiales de pull requests, de modo que produce hallazgos priorizados y una decision estructurada de revision.
 
-El modelo original se entreno sobre 168.000 tareas procedentes de 12.891 repositorios y ocho lenguajes de programacion, de las cuales 60.000 son trayectorias verificadas a nivel de hallazgo gracias al historial de PR. Segun los datos del autor, alcanza 56,1 F1 en LegoReview-Bench frente a 5,7 del modelo base, con una tasa de limpios del 90,9 %.
+El modelo base emplea una arquitectura MoE (tag `qwen3_5_moe`) de 35.000 millones de parametros totales y 3.000 millones activos por token, segun la convencion de nombres. La cuantizacion se aplica en grupos de 64 pesos al modelo de lenguaje, mientras que la torre de vision se mantiene en BF16. El repositorio ocupa 29,4 GB y se publica bajo licencia Apache-2.0, la misma que el modelo original.
 
-Esta variante cuantizada en 6 bits reduce el peso del repositorio a 29,38 GB frente a los 37,72 GB de la version de 8 bits, con una divergencia KL media de 0,0085 y un 96,03 % de acuerdo top-1 frente al modelo BF16, segun las mediciones publicadas en la model card.
+Es relevante porque cubre una tarea especializada (revision automatica de codigo con herramientas de repositorio) que rara vez se aborda con modelos abiertos, y lo hace con un peso moderado al ser MoE, lo que facilita su despliegue en equipos de desarrollo. La cuantizacion MLX de 6 bits pierde poco frente al BF16 de partida: la propia tarjeta reporta una divergencia KL media de 0,0085 y un 96,03% de concordancia top-1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tag `qwen3_5_moe`), con torre de vision; fine-tune de Qwen3.5-35B-A3B-Base |
-| Parametros totales | 35B (según la denominación del modelo; recuento no verificado) |
-| Parametros activos | 3B (según la denominación del modelo; recuento no verificado) |
-| Longitud de contexto | No disponible |
+| Arquitectura | Transformer MoE (`qwen3_5_moe`), con torre de vision |
+| Parametros totales | 35B (segun denominacion del modelo base; no verificado en la informacion) |
+| Parametros activos | 3B (segun denominacion del modelo base; no verificado en la informacion) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | 6 bits en grupos de 64 pesos (modelo de lenguaje); torre de vision en BF16 |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | MLX (safetensors), librería `mlx` |
-| Tamaño del repositorio | 29,38 GB |
-| Modelo base | Lego-X/LegoReview-35B-A3B |
+| Formato de pesos | safetensors (MLX), libreria `mlx` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura del checkpoint base Qwen3.5-35B-A3B-Base, de tipo transformer con mezcla de expertos (MoE), aproximadamente 35B parametros totales y 3B activos por token, e incluye una torre de vision que en esta cuantizacion se mantiene en BF16. La cuantizacion solo afecta al modelo de lenguaje, que se comprime a 6 bits en grupos de 64 pesos. La model card no detalla el numero de capas, cabezas de atencion ni mecanismos de atencion especificos.
+El modelo base LegoReview-35B-A3B es un fine-tune de Qwen3.5-35B-A3B-Base, un modelo MoE con 35B parametros totales y 3B activos. Incluye una torre de vision, que en esta cuantizacion permanece en BF16. El modelo se entrena sobre trayectorias de revision de codigo verificadas a nivel de hallazgo: LegoReview construye 168.000 tareas sobre 12.891 repositorios en ocho lenguajes de programacion, con 60.000 trayectorias verificadas para el entrenamiento del revisor. El revisor usa herramientas de repositorio para emitir hallazgos priorizados y una decision estructurada de revision.
 
-El entrenamiento del modelo base consistio en un fine-tune de Qwen3.5-35B-A3B-Base sobre trayectorias verificadas de revision de codigo derivadas del historial de pull requests, con verificacion a nivel de cada hallazgo reportado. El conjunto abarca 168.000 tareas en 12.891 repositorios y ocho lenguajes, y las 60.000 trayectorias verificadas se usaron para entrenar al revisor. Segun el autor, escalar los datos verificados de 1.000 a 60.000 trayectorias eleva el F1 de 43,1 a 56,1. No se mencionan detalles sobre RLHF, DPO ni otras tecnicas de alineamiento.
+La cuantizacion de Xylolabs aplica 6 bits con grupos de 64 pesos al modelo de lenguaje y mantiene la torre de vision en BF16. La tarjeta publica metricas de fidelidad frente al modelo BF16 (WikiText-2, chat y texto reservado): divergencia KL media de 0,0085 y 96,03% de concordancia top-1 para la version de 6 bits, frente a 0,0058 y 96,80% para la version MLX de 8 bits. No se detalla en la informacion disponible si el fine-tune empleo RLHF, DPO u otras tecnicas de alineacion.
 
 ## Capacidades
 
-- Revision de codigo a nivel de repositorio con produccion de hallazgos priorizados y una decision de revision estructurada.
-- Uso de herramientas sobre el repositorio para recopilar el contexto necesario antes de emitir el analisis.
-- Generacion de texto conversacional y soporte de dialogos multi-turno (pipeline `text-generation`).
-- Analisis de codigo en ocho lenguajes, segun la composicion del dataset de entrenamiento del modelo base.
-- Capacidades de vision heredadas del checkpoint base, con la torre de vision en BF16.
-- Codigo y tareas de programacion en general, aunque el foco principal del ajuste es la revision.
-- El modelo base procede de Qwen3.5, por lo que se heredan sus capacidades generales, si bien no se detallan en la informacion disponible.
+- Revision de codigo a nivel de repositorio con hallazgos priorizados y decision estructurada de revision.
+- Uso de herramientas de repositorio para inspeccionar el codigo durante la revision.
+- Generacion de texto conversacional (pipeline `text-generation`).
+- Capacidades de vision por la presencia de torre de vision en BF16 (alcance concreto no disponible).
+- Razonamiento sobre trayectorias de revision verificadas.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Revision automatizada de pull requests en CI/CD: el modelo se integra en un pipeline que le pasa el diff y el contexto del repositorio y devuelve hallazgos priorizados y una decision de revision, aprovechando su entrenamiento especifico sobre trayectorias de revision verificadas.
-- Pre-revision local en equipos de desarrollo: un desarrollador ejecuta el modelo en un Mac con Apple Silicon mediante MLX para detectar problemas antes de abrir un PR, sin enviar codigo a servicios externos.
-- Triaje de incidencias en codebases grandes: con 12.891 repositorios en datos de entrenamiento y herramientas de exploracion, el modelo puede orientar sobre donde se concentran los defectos en un cambio extenso.
-- Evaluacion de contribuciones de terceros en proyectos open source: revision de PRs externos con decision estructurada (aprobar, comentar, solicitar cambios) como primera pasada antes de la revision humana.
-- Auditoria de cambios en entornos con privacidad estricta: al ejecutarse localmente sobre MLX, el codigo no sale del equipo, lo que encaja en entornos regulados.
-- Generacion de comentarios de revision formativos: el modelo puede explicar los defectos encontrados y su localizacion, util para formacion de desarrolladores junior.
-- Estudio y reproducibilidad de sistemas de revision: el codigo del proyecto permite construir tareas, generar trayectorias y evaluar revisores, por lo que el checkpoint sirve como implementacion de referencia de la metodologia descrita en el paper.
+- Revision automatica de pull requests: el modelo analiza el diff y el historial del repositorio para emitir hallazgos priorizados y una decision de revision, integrándose en el flujo de CI/CD antes de la revision humana.
+- Revision de repositorios completos en local: la guia de evaluacion de Lego-X describe como revisar repositorios enteros sirviendo el modelo uno mismo, adecuado para equipos que no pueden enviar codigo a servicios externos.
+- Triaje de defectos en pipelines de integracion continua: filtrar automaticamente cambios con riesgo alto y reducir la carga de revision manual.
+- Formacion de revisores: usar los hallazgos estructurados como material de ejemplo para revisores humanos.
+- Auditoria de codigo en entornos con requisitos de privacidad: al ejecutarse en local con MLX sobre Apple Silicon, el codigo no sale del equipo.
+- Analisis de historial de PRs para extraer patrones de defectos recurrentes por repositorio o lenguaje.
 
 ## Benchmarks y rendimiento
 
-Benchmarks de revision del modelo base LegoReview-35B-A3B publicados por Lego-X:
+El modelo base LegoReview-35B-A3B reporta 56,1 de F1 en LegoReview-Bench (frente a 5,7 del modelo base) y un 90,9% de Clean Rate. Escalar los datos verificados de 1.000 a 60.000 trayectorias eleva el F1 de 43,1 a 56,1. La cuantizacion MLX de 6 bits publica fidelidad frente al BF16:
 
-| Metrica | LegoReview-35B-A3B | Modelo base sin ajuste |
-|---|---|---|
-| F1 en LegoReview-Bench | 56,1 | 5,7 |
-| Clean Rate | 90,9 % | No disponible |
-| F1 con 1k trayectorias verificadas | 43,1 | No disponible |
+| Cuantizacion | Tamano | KL media | Top-1 |
+|---|---:|---:|---:|
+| Xylolabs MLX 8-bit | 37,72 GB | 0,0058 | 96,80% |
+| Xylolabs MLX 6-bit | 29,38 GB | 0,0085 | 96,03% |
 
-Comparacion de cuantizaciones MLX publicada por Xylolabs:
-
-| Cuantizacion | Tamaño | KL media | Top-1 vs BF16 | Respuestas correctas |
-|---|---|---|---|---|
-| 8 bits | 37,72 GB | 0,0058 | 96,80 % | 7/7 |
-| 6 bits (este repo) | 29,38 GB | 0,0085 | 96,03 % | 7/7 |
-| BF16 (referencia) | No disponible | 0 | 100 % | 6/7 |
-
-No se han publicado en la informacion disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia con MLX en Apple Silicon: la libreria MLX requiere un Mac con chip de la serie M. El repositorio pesa 29,38 GB, por lo que se necesita memoria unificada suficiente para los pesos mas estado de ejecucion; el tamaño minimo exacto no se detalla en la informacion disponible.
-- GPU NVIDIA: el formato MLX no esta pensado para CUDA; para NVIDIA habria que usar el modelo base en otro formato (el repositorio no distribuye GGUF ni safetensors compatibles con transformers en esta variante).
-- Opciones de despliegue: `mlx-lm` version 0.32.2 (`mlx_lm.chat --model Xylolabs/LegoReview-35B-A3B-MLX-6bit`), o servido localmente siguiendo la guia de evaluacion del proyecto LegoReview. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
-- La cuantizacion de 6 bits se eligio, segun los datos del autor, para reducir el peso a 29,38 GB manteniendo un 96,03 % de acuerdo top-1 con el modelo BF16, lo que permite ejecutarlo en equipos con menos memoria que la version de 8 bits.
+- Repositorio de 29,4 GB en formato MLX; el modelo requiere memoria unificada suficiente para cargar esos pesos.
+- Orientado a Apple Silicon mediante ml-explore/mlx-lm (version 0.32.2 indicada en la tarjeta).
+- No hay datos de VRAM para GPU NVIDIA ni de rendimiento en GPU consumer en la informacion disponible.
+- Despliegue local con `mlx_lm.chat --model Xylolabs/LegoReview-35B-A3B-MLX-6bit`.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LegoReview-35B-A3B-MLX-6bit | 35B totales / 3B activos | No disponible | 56,1 F1 en LegoReview-Bench (modelo base) | Apache-2.0 | MLX en Hugging Face |
-| LegoReview-35B-A3B-MLX-8bit | 35B totales / 3B activos | No disponible | KL 0,0058, Top-1 96,80 %, 37,72 GB | Apache-2.0 | MLX en Hugging Face |
-| LegoReview-35B-A3B (base) | 35B totales / 3B activos | No disponible | 56,1 F1 en LegoReview-Bench | Apache-2.0 | Hugging Face, formato BF16 |
-
-No se dispone de datos sobre otros modelos comparables de revision de codigo en la informacion proporcionada.
+| Modelo | Parametros | Formato | Licencia | Notas |
+|---|---|---|---|---|
+| LegoReview-35B-A3B-MLX-6bit | 35B (3B activos, no verificado) | MLX safetensors 6 bits | Apache-2.0 | Este modelo; fidelidad KL 0,0085 |
+| LegoReview-35B-A3B | 35B (3B activos, no verificado) | BF16 | Apache-2.0 | Modelo base original de Lego-X |
+| LegoReview-35B-A3B-MLX-8bit | 35B (3B activos, no verificado) | MLX safetensors 8 bits | Apache-2.0 | 37,72 GB; KL 0,0058; top-1 96,80% |
+| Qwen3.5-35B-A3B-Base | 35B (3B activos, no verificado) | safetensors | no disponible | Modelo base de partida |
 
 ## Limitaciones y advertencias
 
-- Solo se distribuye en formato MLX: no es utilizable directamente en GPU NVIDIA ni en entornos de servidor Linux con CUDA sin conversion previa.
-- No se detallan los idiomas soportados; los datos de entrenamiento cubren ocho lenguajes de programacion, pero los idiomas naturales del modelo no estan documentados.
-- Como todo modelo de lenguaje, puede alucinar hallazgos o incumplimientos inexistentes; la revision humana sigue siendo necesaria en produccion.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- El contexto maximo no esta documentado, lo que impide planificar revisar repositorios completos sin control externo del contexto.
-- La cuantizacion introduce degradacion medible (KL media de 0,0085, top-1 del 96,03 %), aceptable segun el autor pero no identica al modelo BF16.
-- Uso comercial permitido bajo Apache-2.0, con atribucion y conservacion del NOTICE; el copyright corresponde a Jiyong Youn (hletrd) y Xylolabs Inc.
-- La model card indica que el modelo puede ejecutarse como agente a traves de una instruccion de prompt; conviene revisar el texto citado en NOTICE sobre cambios respecto al original antes de desplegarlo en pipelines automatizados.
+- La cuantizacion a 6 bits introduce una divergencia KL media de 0,0085 frente a BF16; puede afectar a casos límite en revisiones muy sensibles.
+- Las metricas de calidad del revisor (F1 56,1) se reportan sobre LegoReview-Bench; el rendimiento en otros repositorios o lenguajes no esta verificado.
+- Riesgo de alucinacion en hallazgos de codigo no presentes en el repositorio; se recomienda revision humana de los hallazgos.
+- Idiomas soportados no disponibles; los ocho lenguajes de programacion del dataset de entrenamiento no se enumeran en la informacion proporcionada.
+- Requiere hardware Apple Silicon para ejecucion nativa con MLX; no se proporcionan pesos GGUF ni ONNX.
+- La licencia Apache-2.0 permite uso comercial, pero el NOTICE del cuantizador debe respetarse.
+- El recuento de parametros procede de la denominacion del modelo y no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/LegoReview-35B-A3B-MLX-6bit
+- Hugging Face: https://huggingface.co/Xylolabs/LegoReview-35B-A3B-MLX-6bit
 - Modelo base: https://huggingface.co/Lego-X/LegoReview-35B-A3B
-- Modelo base de Qwen: https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base
+- Modelo Qwen base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B-Base
+- Version MLX 8-bit: https://huggingface.co/Xylolabs/LegoReview-35B-A3B-MLX-8bit
 - Paper: https://arxiv.org/abs/2612.00862
-- Codigo del proyecto: https://github.com/LegoX/LegoReview
-- Guia de evaluacion local: https://github.com/LegoX/LegoReview/blob/main/docs/evaluation.md#evaluate-a-local-checkpoint
-- Blog del proyecto: https://intellegox.net
-- Coleccion de modelos y datos: https://huggingface.co/collections/Lego-X/legoreview-6ae3817be62c45404407dfdb
-- Version en 8 bits: https://huggingface.co/Xylolabs/LegoReview-35B-A3B-MLX-8bit
-- Detalle de benchmarks por texto: https://huggingface.co/Xylolabs/LegoReview-35B-A3B-MLX-6bit/blob/main/BENCHMARKS.md
-- Graficos de precision: https://huggingface.co/Xylolabs/LegoReview-35B-A3B-MLX-6bit/resolve/main/accuracy-mean-kl-dark.png y https://huggingface.co/Xylolabs/LegoReview-35B-A3B-MLX-6bit/resolve/main/accuracy-top1-dark.png
+- Blog: https://intellegox.net
+- Codigo: https://github.com/LegoX/LegoReview
+- Guia de evaluacion: https://github.com/LegoX/LegoReview/blob/main/docs/evaluation.md#evaluate-a-local-checkpoint
+- Coleccion de datos y modelos: https://huggingface.co/collections/Lego-X/legoreview-6ae3817be62c45404407dfdb
+- Guia de ejecucion: https://modelzoo.xylolabs.com/m/legoreview-35b-a3b-mlx-6bit/
+- mlx-lm: https://github.com/ml-explore/mlx-lm

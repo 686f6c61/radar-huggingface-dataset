@@ -5,7 +5,7 @@
   "author": "LibreYOLO",
   "url": "https://huggingface.co/LibreYOLO/LibreYOLO26s-pose",
   "created_at": "2026-12-24T13:24:16.000Z",
-  "updated_at": "2026-12-27T13:09:33.000Z",
+  "updated_at": "2026-12-28T19:37:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "keypoint-detection",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 6,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

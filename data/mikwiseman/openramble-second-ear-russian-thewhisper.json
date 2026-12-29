@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mikwiseman/openramble-second-ear-russian-thewhisper",
+  "slug": "mikwiseman-openramble-second-ear-russian-thewhisper",
+  "author": "mikwiseman",
+  "url": "https://huggingface.co/mikwiseman/openramble-second-ear-russian-thewhisper",
+  "created_at": "2026-12-28T21:40:51.000Z",
+  "updated_at": "2026-12-28T21:42:57.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "gguf",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "gguf",
+    "speech-recognition",
+    "whisper",
+    "openramble",
+    "automatic-speech-recognition",
+    "ru",
+    "base_model:TheStageAI/thewhisper-large-v3-turbo",
+    "base_model:quantized:TheStageAI/thewhisper-large-v3-turbo",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 808904208,
+  "parameters_human": "808.9M",
+  "storage_bytes": 886385216,
+  "storage_human": "886 MB",
+  "context_length": null,
+  "base_model": "TheStageAI/thewhisper-large-v3-turbo",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

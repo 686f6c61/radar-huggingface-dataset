@@ -2,109 +2,110 @@
 
 ## Resumen
 
-Llama-3-ARDY-Lite-Qwen3-0.6B es un codificador de texto pequeno (0,6B parametros) publicado por el usuario k3scat que sustituye al codificador Llama 3 8B original del sistema ARDY de NVIDIA para generacion de movimiento a partir de texto (text-to-motion). Convierte un prompt de movimiento en un unico vector de embedding de 4096 dimensiones; no genera texto. Se presenta como la opcion por defecto de la familia ARDY-Lite por su equilibrio entre memoria y calidad.
+Llama-3-ARDY-Lite-Qwen3-0.6B es un codificador de texto (text encoder) de 0,6 mil millones de parámetros desarrollado por el usuario k3scat para sustituir al codificador original basado en Llama 3 8B del sistema text-to-motion ARDY de NVIDIA. Su función es convertir un prompt de movimiento en un único vector de 4096 dimensiones; no genera texto ni movimiento por sí mismo, sino que alimenta a ARDY con la representación semántica de la instrucción.
 
-El modelo parte de Qwen/Qwen3-Embedding-0.6B (licencia Apache 2.0) y se ha ajustado por destilacion para replicar los vectores que ARDY espera de su codificador original, de modo que la calidad medida en los benchmarks de ARDY se mantiene practicamente intacta (R@3 de 69,4 frente a 69,2). La reduccion de recursos es sustancial: 1,19 GiB de pesos frente a 14,1 GiB, y unos 2,69 GiB de VRAM totales cuando se combina con ARDY.
+El modelo parte de Qwen/Qwen3-Embedding-0.6B y se ha ajustado por destilación de características para reproducir los vectores que produce el codificador original (8B, 14,1 GiB), lo que reduce el uso de memoria del codificador a 1,19 GiB y el consumo total de ARDY en `nvidia-smi` de 15,63 GiB a 2,69 GiB. El tiempo por prompt en RTX 5090 baja de 27 ms a 9 ms.
 
-Su relevancia radica en que permite ejecutar ARDY en GPU de consumo con latencias de 9-16 ms por prompt en una RTX 5090, sin reentrenar el modelo generativo de movimiento.
+Es relevante porque permite ejecutar ARDY en GPUs de consumo y en despliegues con presupuesto de VRAM limitado con una pérdida mínima de rendimiento: R@3 de 69,2 frente a 69,2 en el benchmark de NVIDIA y 84,3 frente a 84,7 con restricciones de pose o trayectoria. La versión v0.2 añade entrenamiento sobre nombres de movimientos raros y comandos cortos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encodificador (derivado de Qwen3-Embedding-0.6B) con capa de salida adicional; extraccion de caracteristicas |
-| Parametros totales | 616.762.368 (0,62B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 256 tokens (entrada maxima del prompt) |
-| Tipos de cuantizacion | No disponible |
+| Arquitectura | Transformer tipo Qwen3 (codificador de embeddings) con capa de salida adicional que combina la media de los estados de todos los tokens y el estado del último token |
+| Parametros totales | 616.762.368 (0,6B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 256 tokens de entrada |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Llama 3 (LICENSE) |
-| Formato de pesos | safetensors (repo de 1,3 GB) |
-| Dimension de salida | Vector unico de 4096 dimensiones, longitud aproximada 130 |
-| Modelo base | Qwen/Qwen3-Embedding-0.6B |
-| Pipeline | feature-extraction |
-| Dataset de entrenamiento | nvidia/SEED-Timeline-Annotations (mas HumanML3D y prompts sinteticos con Qwen3-VL-4B) |
+| Licencia | Llama 3 |
+| Formato de pesos | safetensors (model.safetensors; tamano del repo 2,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un codificador de texto basado en Qwen3-Embedding-0.6B que produce un embedding de 4096 dimensiones a partir del estado medio de todos los tokens combinado con el estado del ultimo token, pasando ambos por una capa de salida pequena incluida en `model.safetensors`. La entrada es el prompt en texto plano, sin espacios exteriores, sin instruccion ni prefijo, hasta 256 tokens; el tokenizador anade su propio token de fin. El vector resultante no debe normalizarse y un texto vacio devuelve ceros.
+El modelo es un ajuste completo (full fine-tuning) de Qwen/Qwen3-Embedding-0.6B. Como innovación de salida, la media de todos los estados de token y el estado del último token pasan por una capa de salida pequeña, incluida en `model.safetensors`, que produce un vector de 4096 dimensiones con norma aproximada de 130. No requiere instrucciones ni prefijos: la entrada es el prompt tal cual, sin espacios exteriores, y el tokenizador añade su propio token de fin.
 
-El entrenamiento consistio en un ajuste fino completo de 40.000 pasos sobre 527.000 prompts de movimiento, con el objetivo de igualar los vectores del codificador original tal y como ARDY los percibe. Los pesos de ARDY no se modificaron. Los datos proceden de SEED Timeline Annotations de NVIDIA (CC BY 4.0, filtrados, reformulados y combinados), HumanML3D y prompts generados con Qwen3-VL-4B. Se verifica compatibilidad de vectores con transformers 5.1.0 y 5.8.1.
+El entrenamiento se realizó en dos fases: 40.000 pasos sobre 527.000 prompts de movimiento, seguidos de 6.000 pasos con prompts adicionales para nombres de movimientos y comandos cortos. El objetivo es igualar los vectores del codificador original tal como ARDY los percibe, sin modificar los pesos de ARDY. Las fuentes de texto son SEED Timeline Annotations de NVIDIA (filtrado, reformulado y combinado), HumanML3D y prompts generados con modelos de lenguaje. La concordancia con los vectores originales es de coseno centrado 0,969 (distancia relativa 0,159) en el benchmark de 2.623 ejemplos y 0,943 (0,218) en 1.000 prompts externos.
 
 ## Capacidades
 
-- Codificacion de prompts de texto a embeddings de 4096 dimensiones para condicionar generacion de movimiento en ARDY.
-- Extraccion de caracteristicas (pipeline `feature-extraction`); no genera texto ni dialogo.
-- Compatibilidad directa con la libreria `ardy-lite` y su clase `ArdyLiteEncoder`.
-- Salida determinista y reutilizable: un mismo prompt produce el mismo vector.
-- Soporte de prompts con multiples acciones, aunque ARDY tiende a ignorar el orden (recomendacion del autor: enviar acciones una tras otra).
-- Solo ingles.
+- Codificación de texto a un vector de 4096 dimensiones para condicionar la generación text-to-motion de ARDY.
+- Extracción de características (`pipeline: feature-extraction`) para prompts de hasta 256 tokens.
+- Soporte de nombres de movimientos concretos (v0.2: 76% de acierto con solo el nombre en 428 movimientos raros entrenados, frente a 68% en v0.1 y 79% del original).
+- Comprensión de comandos cortos y descripciones detalladas de movimiento.
+- No genera texto: únicamente produce el embedding que consume ARDY.
+- No dispone de tool calling, capacidades de agente, visión ni audio.
+- Funciona con vectores idénticos en transformers 5.1.0 y 5.8.1.
+- Texto vacío devuelve un vector de ceros; no se debe normalizar la salida.
 
 ## Casos de uso
 
-- Generacion de animaciones 3D a partir de prompts de texto: se usa como codificador de ARDY, sustituyendo al modelo de 8B para reducir memoria y latencia sin reentrenar el generador.
-- Prototipado en estaciones de trabajo con GPU de consumo: al ocupar 1,19 GiB de pesos, permite probar ARDY en tarjetas de 8-16 GB donde el codificador original no cabria.
-- Integracion en pipelines de animacion automatica: la latencia de 9-16 ms por prompt en RTX 5090 facilita generar lotes de animaciones en batch para videojuegos o previsualizacion.
-- Investigacion en text-to-motion: permite reproducir la linea base de ARDY con menores requisitos de hardware para experimentos comparativos.
-- Aplicaciones interactivas con cambio de prompt a mitad de movimiento: el autor reporta R@3 de 25,5 (original) y perdida estimada de -1,11 (-0,07) con este modelo, adecuado para demos en tiempo real.
-- Generacion condicionada por restricciones de pose o trayectoria: R@3 de 84,7 con restricciones y perdida estimada de 0,48 (0,99), util en edicion de animaciones con objetivos espaciales.
-- Servicios de backend ligeros: al ser un modelo de 0,6B, se puede desplegar junto a ARDY en una sola GPU compartida con otros servicios de inferencia.
+- Generación de animaciones text-to-motion en local: sustituye al codificador de 8B en ARDY con 2,69 GiB de VRAM totales, lo que permite animaciones por prompt en GPUs consumer y cargas de trabajo simultáneas.
+- Prototipado de sistemas de animación en estaciones de trabajo de gama media: 9 ms por prompt en RTX 5090 frente a 27 ms del original, lo que posibilita iteración interactiva y evaluación de miles de prompts en minutos.
+- Procesamiento por lotes de anotaciones de movimiento: dado un dataset de descripciones (por ejemplo, SEED Timeline Annotations), precalcular embeddings y generar movimientos de referencia sin acceso a GPUs de datacenter.
+- Investigación sobre condicionamiento textual de modelos de movimiento: permite experimentar con nuevas descripciones manteniendo el resto de ARDY congelado y comparando la fidelidad con el vector original mediante la métrica de coseno centrado.
+- Aplicaciones de vídeo juego o previsualización: comandos cortos ("gangnam style", "hadouken") se traducen a vectores válidos en menos de 10 ms, adecuado para activar movimientos en respuesta a entradas de texto del usuario.
+- Evaluación de robustez con prompts externos: el modelo está documentado sobre 1.000 frases escritas por personas ajenas al entrenamiento, con R@3 de 36,3 frente a 37,5 del original, útil como referencia para validar generalización antes de integrarlo en producción.
+- Sustitución en pipelines existentes de ARDY: la integración se hace con `ArdyLiteEncoder.from_pretrained(...)` y `load_model("soma", text_encoder=encoder)`, sin cambios en el resto del sistema.
+- Ajuste de movimientos con restricciones de pose o trayectoria: mantiene R@3 de 84,3 frente a 84,7 del original con las mismas restricciones, por lo que sirve para control por trayectoria en entornos con VRAM limitada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Original (Llama 3 8B) | Este modelo | Perdida (limite superior 95%) |
+| Metrica | Original | Este modelo | Puntos perdidos (limite superior 95%) |
 |---|---|---|---|
-| Parametros del encoder | 8B, 14,1 GiB | 0,6B, 1,19 GiB | - |
-| Encoder + ARDY en nvidia-smi | ~15,6 GiB (estimado) | 2,69 GiB | - |
-| Tiempo por prompt (RTX 5090) | 31-45 ms | 9-16 ms | - |
-| Benchmark NVIDIA, R@3 | 69,2 | 69,4 | -0,17 (0,35) |
-| Redaccion no vista, R@3 | 52,9 | 52,5 | 0,38 (1,22) |
-| Cambio de prompt a mitad de movimiento, R@3 | 25,5 | - | -1,11 (-0,07) |
-| Con restricciones de pose o trayectoria, R@3 | 84,7 | - | 0,48 (0,99) |
+| Parametros del codificador | 8B (14,1 GiB) | 0,6B (1,19 GiB) | – |
+| Codificador + ARDY en `nvidia-smi` | 15,63 GiB | 2,69 GiB | – |
+| Tiempo por prompt, RTX 5090 | 27 ms | 9 ms | – |
+| Benchmark de NVIDIA, R@3 | 69,2 | 69,2 | 0,02 (0,59) |
+| Prompts externos, R@3 | 37,5 | 36,3 | 1,18 (2,34) |
+| Cambio de prompt a mitad de movimiento, R@3 | 25,5 | 26,7 | -1,18 (-0,14) |
+| Con restricciones de pose o trayectoria, R@3 | 84,7 | 84,3 | 0,33 (0,82) |
 
-| Similitud con los vectores originales | Coseno centrado | Distancia relativa |
+| Concordancia con vectores originales | Coseno centrado | Distancia relativa |
 |---|---|---|
-| Benchmark (2.623) | 0,969 | 0,157 |
-| Redaccion no vista (1.570) | 0,952 | 0,214 |
+| Benchmark, 2.623 ejemplos | 0,969 | 0,159 |
+| Prompts externos, 1.000 | 0,943 | 0,218 |
 
-R@3 mide la frecuencia con la que el prompt propio de un movimiento queda entre los tres primeros. Todas las cifras se han evaluado sobre los seis checkpoints de ARDY. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) por tratarse de un modelo de extraccion de caracteristicas.
+R@3 mide con qué frecuencia el prompt propio de un movimiento queda entre los tres primeros. Un valor de pérdida negativo se considera ruido, no mejora. Los prompts externos son 1.000 frases escritas por personas que no participaron en el texto de entrenamiento; se evaluaron los seis checkpoints de ARDY. Los resultados completos están en el repositorio del proyecto.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: aproximadamente 1,19 GiB de pesos en precision completa; 2,69 GiB combinado con ARDY segun `nvidia-smi`.
-- GPU recomendadas: cualquier GPU con al menos ~3 GiB de VRAM para ARDY completo; probado en RTX 5090 con 9-16 ms por prompt.
-- Caben en GPU de consumo: si, desde tarjetas de 8 GB en adelante con holgura; incluso inferiores si se cuantiza (no se proporcionan recetas de cuantizacion).
-- Opciones de despliegue: integracion via `ardy-lite` y `transformers` (probado con 5.1.0 y 5.8.1); no se ha probado vLLM, llama.cpp ni Ollama.
-- Latencia y throughput: 9-16 ms por prompt en RTX 5090.
+- VRAM estimada para inferencia: 1,19 GiB solo el codificador; 2,69 GiB el codificador junto a ARDY en `nvidia-smi` (el original requiere 15,63 GiB).
+- GPU recomendadas: RTX 5090 para el dato de latencia publicado (9 ms por prompt); cabe con margen en GPUs consumer de gama media como RTX 4060 o superiores, dado el presupuesto de 2,69 GiB totales de ARDY más el codificador.
+- Cabe en consumer GPU: sí, con holgura; el repo pesa 2,6 GB en disco, que puede ser el principal límite en equipos modestos.
+- Opciones de despliegue: el autor documenta el uso con `ardy_lite` sobre ARDY (`pip install git+https://github.com/k3scat/ardy-lite`) y transformers 5.1.0 o 5.8.1; no se documentan vLLM, llama.cpp, Ollama ni TGI (no disponible).
+- Latencia y throughput estimados: 9 ms por prompt en RTX 5090 (frente a 27 ms del original); no se publica throughput por lote.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Funcion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Memoria del codificador | R@3 (benchmark NVIDIA) | Licencia |
 |---|---|---|---|---|---|
-| Llama-3-ARDY-Lite-Qwen3-0.6B | 0,6B | 256 tokens | Codificador de prompts para ARDY | Llama 3 | Hugging Face (k3scat) |
-| Codificador original de ARDY | 8B | no disponible | Codificador de prompts para ARDY | Llama 3 | Incluido en NVIDIA ARDY |
-| Llama-3-ARDY-Lite-ModernBERT | no disponible | no disponible | Codificador de prompts para ARDY | no disponible | Hugging Face (k3scat) |
-| Qwen/Qwen3-Embedding-0.6B | 0,6B | no disponible | Embedding general | Apache 2.0 | Hugging Face (Qwen) |
+| Codificador original de ARDY (Llama 3 8B) | 8B | no disponible | 14,1 GiB | 69,2 | Llama 3 |
+| Llama-3-ARDY-Lite-Qwen3-0.6B (este) | 0,6B | 256 tokens | 1,19 GiB | 69,2 | Llama 3 |
+| Llama-3-ARDY-Lite-ModernBERT | no disponible | no disponible | no disponible (el autor indica que requiere menos memoria que este) | no disponible | no disponible |
+
+El modelo original y este codificador obtienen el mismo R@3 en el benchmark de NVIDIA, mientras que el de 0,6B reduce el peso y la memoria en más de un orden de magnitud y el tiempo por prompt a un tercio.
 
 ## Limitaciones y advertencias
 
-- Solo procesa ingles; no se ha evaluado con hablantes nativos en pruebas controladas.
-- Fallan movimientos ausentes en los textos de entrenamiento, por ejemplo "gangnam style".
-- ARDY tiende a ignorar el orden de las acciones dentro de un mismo prompt; se recomienda enviar cada accion por separado.
-- No genera texto ni responde a instrucciones: es exclusivamente un codificador de caracteristicas.
-- La licencia Llama 3 impone condiciones de uso (incluida la politica de uso aceptable de Meta), a pesar de derivar de un modelo Apache 2.0.
-- El autor no esta afiliado a NVIDIA ni a Meta.
-- Existe riesgo de duplicar vectores obsoletos si se reutiliza una cache antigua (`.cache/text_embeddings`) al sustituir el codificador original.
-- El modelo no incrementa la calidad respecto al original: las perdidas negativas indican ruido estadistico, no mejoras.
-- No se proporciona informacion sobre cuantizacion ni despliegue fuera de transformers.
+- Nombres de movimientos nunca vistos en entrenamiento pueden fallar: 54% de acierto en 35 movimientos no entrenados frente al 86% del original; describir el movimiento funciona mejor que nombrarlo.
+- Solo inglés. No ha sido evaluado por personas en una prueba controlada.
+- ARDY ignora con frecuencia el orden de las acciones dentro de un mismo prompt; conviene enviar las acciones una detrás de otra.
+- La entrada está limitada a 256 tokens y no admite instrucciones ni prefijos; los prompts más largos se truncan.
+- La salida no debe normalizarse y el texto vacío produce ceros, lo que puede generar condiciones degeneradas si no se controla.
+- La licencia Llama 3 restringe usar sus salidas para mejorar otros modelos de lenguaje; el autor advierte de que la aplicabilidad de esa cláusula a un codificador pequeño no está clara, por lo que debe revisarse antes de uso comercial.
+- Existe riesgo de alucinación o degradación semántica en descripciones fuera de distribución: en prompts externos el R@3 baja a 36,3 frente a 37,5 del original.
+- Si se sustituye un codificador previo en una instalación existente de ARDY, hay que borrar la carpeta `.cache/text_embeddings` para no reutilizar vectores antiguos.
+- El proyecto no está afiliado a NVIDIA ni a Meta.
+- Los datos de v0.2 complementan a v0.1; los pesos antiguos se recuperan con `revision="v0.1"`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/k3scat/Llama-3-ARDY-Lite-Qwen3-0.6B
+- Modelo en Hugging Face: https://huggingface.co/k3scat/Llama-3-ARDY-Lite-Qwen3-0.6B
 - Version ModernBERT: https://huggingface.co/k3scat/Llama-3-ARDY-Lite-ModernBERT
-- Modelo base Qwen3-Embedding-0.6B: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
-- Libreria ardy-lite: https://github.com/k3scat/ardy-lite
-- Resultados y metodo: https://github.com/k3scat/ardy-lite/blob/main/docs/RESULTS.md
-- NVIDIA ARDY: https://github.com/nv-tlabs/ardy
+- Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-0.6B
+- Repositorio de ARDY (NVIDIA): https://github.com/nv-tlabs/ardy
+- Repositorio ardy-lite: https://github.com/k3scat/ardy-lite
+- Resultados y metodo completos: https://github.com/k3scat/ardy-lite/blob/main/docs/RESULTS.md
 - Dataset SEED Timeline Annotations: https://huggingface.co/datasets/nvidia/SEED-Timeline-Annotations
-- HumanML3D: https://github.com/EricGuo5513/HumanML3D
+- Dataset HumanML3D: https://github.com/EricGuo5513/HumanML3D

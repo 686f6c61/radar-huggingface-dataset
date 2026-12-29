@@ -2,102 +2,99 @@
 
 ## Resumen
 
-BlackMamba-2.8B-GGUF es la conversion a formato GGUF del modelo BlackMamba-2.8B de Zyphra, publicada por el usuario 1bit-MONSTER. Se trata de un modelo base de 2.783.213.584 parametros que combina capas Mamba-1 (modelos de espacio de estados) con bloques MoE (Mixture of Experts) de tipo Switch, con router sigmoide top-1 con sesgo y expertos GELU con compuerta.
+Repositorio de cuantizaciones GGUF de BlackMamba-2.8B, un modelo base de 2.783.213.584 parámetros desarrollado originalmente por Zyphra y convertido a GGUF por el usuario 1bit-MONSTER. BlackMamba combina capas Mamba-1 (modelo de espacio de estados) con bloques MoE de tipo Switch, lo que permite un procesamiento secuencial de secuencias con coste de memoria constante frente a la atención cuadrática de los transformers clásicos.
 
-El modelo original es un modelo base, es decir, continua texto en lugar de mantener conversaciones; no ha sido ajustado para chat ni instrucciones. La relevancia de esta publicacion radica en que el codigo de inferencia de BlackMamba no existe en llama.cpp upstream: el autor ha implementado el soporte (incluido un scan Mamba-1 en Vulkan) en su propio fork de llama.cpp, lo que permite ejecutar esta arquitectura hibrida en hardware consumer y GPUs integradas como la Radeon 8060S de Strix Halo.
+El interés de este repositorio radica en que el soporte de BlackMamba en llama.cpp no existe en el upstream oficial: el autor mantiene un fork propio (`1bit-MONSTER/llama.cpp`, rama `1bit/vulkan-upstream`) con el código del modelo y un scan Mamba-1 para Vulkan. Por ello, estas cuantizaciones solo funcionan con el motor 1bit o con ese fork, no con binarios estándar de llama.cpp ni con Ollama convencional.
 
-La ficha se centra en la version cuantizada publicada, Q8_0, de 2.831 MiB, que segun las mediciones del autor mantiene un KLD medio de 0.001312 frente al BF16 de referencia y un 97,99 % de coincidencia en top-1.
+El repositorio publica una única cuantización, Q8_0 (2.831 MiB), seleccionada por superar simultáneamente los umbrales de KLD medio ≤ 0,03 y coincidencia top-1 ≥ 95 % frente al GGUF BF16 de referencia. El modelo es de tipo base: continúa texto, no mantiene conversación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: capas Mamba-1 (SSM) alternadas con bloques MoE Switch (router sigmoide top-1 con sesgo, expertos GELU con compuerta) |
+| Arquitectura | Mamba-1 (SSM) alternando con bloques MoE tipo Switch |
 | Parametros totales | 2.783.213.584 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (publicada); IQ4_XS-imx (mencionada en la model card, no publicada en el repo) |
+| Tipos de cuantizacion | Q8_0 (publicada); IQ4_XS-imx medida pero no publicada en el repo |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (heredada del modelo base) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-BlackMamba-2.8B es un modelo hibrido que alterna capas Mamba-1, un modelo de espacio de estados con complejidad lineal en la longitud de secuencia, con bloques de mezcla de expertos (MoE) de tipo Switch. El router es sigmoide con seleccion top-1 y sesgo, y los expertos usan activacion GELU con compuerta. Esta combinacion busca combinar la eficiencia de los SSM en secuencias largas con la capacidad de los MoE.
+BlackMamba-2.8B, desarrollado por Zyphra, emplea capas Mamba-1 —un modelo de espacio de estados con parámetros selectivos dependientes de la entrada— intercaladas con bloques de mezcla de expertos (MoE) de estilo Switch: router sigmoide top-1 con sesgo y expertos GELU con compuerta. La combinación busca el coste lineal en longitud de secuencia de Mamba con la eficiencia de parámetros del MoE. El repositorio no documenta el proceso de entrenamiento, el volumen de tokens, la composición del dataset ni si se aplicaron etapas de RLHF o DPO; esos datos pertenecen a la model card del modelo base de Zyphra, no a esta conversión.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; el modelo es un modelo base sin ajuste conversacional. La innovacion tecnica destacable de esta publicacion es el soporte de inferencia: el autor ha implementado el codigo del modelo (`src/models/blackmamba.cpp`) y un scan Mamba-1 en Vulkan en su fork de llama.cpp, ya que llama.cpp upstream no soporta BlackMamba. La validacion del port coincide con el codigo PyTorch de Zyphra (FP32, CPU) en 96 de 96 posiciones con teacher forcing sobre BlackMamba-1.5B; el 2.8B no se valido por separado con teacher forcing.
+La aportación técnica de este repositorio es la conversión a GGUF y su validación. El autor convirtió los pesos originales con `convert_hf_to_gguf.py --outtype f16` y cuantizó cada variante con `llama-quantize`. Como el soporte de Mamba-1 y del MoE de BlackMamba no existe en llama.cpp upstream, el código del modelo reside en el fork del autor (`src/models/blackmamba.cpp`). La validación del port se realizó contra el código PyTorch de Zyphra (FP32, CPU) con 96 de 96 posiciones teacher-forced correctas en BlackMamba-1.5B; el 2.8B no se verificó de la misma forma. Además, varias cuantizaciones nominales hacen fallback silencioso a otros formatos en esta arquitectura (Q6_K acaba siendo Q8_0 puro, IQ2/IQ3 se convierten en IQ4_NL), motivo por el cual solo se publican las variantes seleccionadas.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva como modelo base (continuacion de texto, no chat).
-- Razonamiento y generacion de codigo: no disponible de forma verificada; al ser un modelo base, su rendimiento depende del prompt y no hay benchmarks publicados en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales: no disponible. La model card no menciona modo thinking, vision ni audio.
+- Generación de texto por continuación: el modelo es de tipo base, no un modelo conversacional.
+- Procesamiento secuencial con estado recurrente (SSM), sin ventana de atención cuadrática.
+- Capacidad MoE: activa expertos mediante router top-1 con sesgo.
+- No dispone de soporte documentado de tool calling, function calling, agentes, visión, audio ni modo de razonamiento.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Continuacion de texto y generacion de documentos: el modelo puede usarse como base para completar texto tecnico o narrativo, dado que es un modelo base entrenado para continuar secuencias.
-- Experimentacion con arquitecturas SSM y MoE: es un caso de uso adecuado para investigadores que quieran estudiar el comportamiento de capas Mamba-1 combinadas con MoE en un modelo de 2.8B ejecutable en hardware consumer.
-- Inferencia en GPUs integradas y hardware de bajo consumo: con Q8_0 (2.831 MiB) y el soporte Vulkan del fork de llama.cpp, puede ejecutarse en equipos como Strix Halo (Radeon 8060S) con velocidades de decodificacion de 164-229 tok/s, lo que lo hace util para prototipos en portatiles o mini-PCs.
-- Evaluacion de cuantizacion: el repo incluye mediciones de KLD y coincidencia top-1 frente al BF16, lo que lo convierte en un caso practico para estudiar el impacto de la cuantizacion en arquitecturas hibridas.
-- Generacion de texto en pipelines offline: al no requerir GPU dedicada y funcionar sobre Vulkan, puede integrarse en flujos de procesamiento por lotes en equipos sin acelerador NVIDIA.
-- Base para fine-tuning posterior: al ser un modelo base con licencia Apache 2.0, puede servir como punto de partida para ajustes especificos de dominio, aunque no hay datos publicados sobre su calidad tras fine-tuning.
+- Inferencia sobre hardware AMD con Vulkan: el fork del autor incluye un scan Mamba-1 para Vulkan y el modelo se ha medido en Strix Halo (Radeon 8060S), lo que permite ejecutarlo en GPUs integradas sin CUDA.
+- Procesamiento de secuencias largas con memoria constante: al tratarse de un SSM, el coste de memoria no crece cuadráticamente con la longitud; en la medición pp4096 alcanza 5082 tok/s, casi idéntico a pp512 (4985 tok/s), lo que lo hace adecuado para tareas de continuación de documentos extensos.
+- Experimentación con arquitecturas híbridas SSM+MoE: investigadores que quieran estudiar el comportamiento de Mamba-1 con mezcla de expertos pueden usar este GGUF junto con el fork, sin necesidad de montar el entorno PyTorch original.
+- Evaluación de cuantizaciones en arquitecturas no transformer: el repositorio documenta KLD y coincidencia top-1 frente a BF16, un caso de referencia útil para medir cómo se degrada un modelo SSM al cuantizar.
+- Prototipado sobre sistemas de bajo consumo: con 2.831 MiB en Q8_0, el archivo cabe en GPUs integradas y ordenadores con 4 GB de VRAM o memoria unificada, útil para demostraciones locales de continuación de texto.
+- Base para fine-tuning y ajuste posterior: al ser un modelo base con licencia Apache 2.0, puede servir como punto de partida para adaptaciones, siempre que se use el stack compatible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card incluye mediciones de perplejidad y velocidad:
-
 | Metrica | Valor |
 |---|---|
-| Perplejidad Wikitext-2 (60 chunks de 512 tokens, Q8_0 en Vulkan) | 15.28 ± 0.34 |
-| Perplejidad Wikitext-2 de BlackMamba-1.5B (misma prueba) | 17.84 |
-| KLD medio vs BF16 (Q8_0, 16 x 512 tokens) | 0.001312 |
-| Coincidencia top-1 vs BF16 (Q8_0) | 97.99 % |
-| KLD medio vs BF16 (IQ4_XS-imx, 16 x 512 tokens) | 0.026519 |
-| Coincidencia top-1 vs BF16 (IQ4_XS-imx) | 91.005 % |
-| Velocidad pp512 en Strix Halo (Q8_0, HRX) | 4985.27 tok/s |
-| Velocidad pp4096 en Strix Halo (Q8_0, HRX) | 5082.12 tok/s |
-| Decodificacion tg128 en Strix Halo (Q8_0, HRX) | 164.81 tok/s |
-| Decodificacion en Strix Halo (Q8_0, Vulkan) | 229 tok/s |
-| Decodificacion en Strix Halo (IQ4_XS-imx, HRX0) | 161 ± 4 tok/s |
-| pp512 en Strix Halo (IQ4_XS-imx, HRX0) | 5641 ± 87 tok/s |
+| KLD medio vs BF16 GGUF (Q8_0) | 0,001312 |
+| Coincidencia top-1 vs BF16 GGUF (Q8_0) | 97,99 % |
+| Perplejidad en wikitext-2 test, 60 chunks de 512 tokens, Vulkan (Q8_0) | 15,28 ± 0,34 |
+| Prefill pp512 en Strix Halo (HRX) | 4985,27 tok/s |
+| Prefill pp4096 en Strix Halo (HRX) | 5082,12 tok/s |
+| Decodificación tg128 en Strix Halo (HRX) | 164,81 tok/s |
+| Decodificación en Strix Halo (Vulkan), Q8_0 | 229 tok/s |
+| Temperatura Tctl durante la medición | 70 C |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las métricas anteriores son de calidad de cuantización y de velocidad de inferencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 2.8 GB para Q8_0 (2.831 MiB) y unos 1.5 GB para IQ4_XS-imx (1542 MiB), segun los tamanos de fichero publicados.
-- GPU recomendadas: el autor ha medido sobre AMD Ryzen AI Max+ 395 con Radeon 8060S (Strix Halo) mediante su motor HRX y Vulkan. No hay datos publicados para A100, H100 o RTX 4090.
-- Cabe en GPU consumer: si, el tamano de Q8_0 (2.8 GB) permite ejecutarlo en GPUs consumer con al menos 4 GB de VRAM, aunque no hay mediciones publicadas en esas tarjetas.
-- Opciones de despliegue: el autor recomienda su propio 1bit engine (`1bit serve -m BlackMamba-2.8B-Q8_0.gguf --device hrx`) o su fork de llama.cpp (rama `1bit/vulkan-upstream`). llama.cpp upstream no soporta BlackMamba. No hay datos sobre vLLM, Ollama o TGI.
-- Latencia y throughput: en Strix Halo, 164.81 tok/s de decodificacion con Q8_0 en HRX y 229 tok/s en Vulkan; 4985-5082 tok/s de prefill (pp512/pp4096) en HRX.
+- VRAM estimada para inferencia en Q8_0: aproximadamente 3 GB de pesos (2.831 MiB) más la memoria de estado y el contexto, lo que sitúa el requisito práctico en torno a 4 GB.
+- Cabe en GPU consumer: sí, en tarjetas con 4 GB o más de VRAM, como RTX 3050, RTX 3060, RTX 4060 y superiores.
+- GPUs recomendadas: cualquier GPU NVIDIA con soporte CUDA en el fork (A100, H100, RTX 4090 sobran para este tamaño) y GPUs AMD mediante Vulkan; las mediciones publicadas son sobre AMD Ryzen AI Max+ 395 con Radeon 8060S (Strix Halo).
+- Opciones de despliegue: motor 1bit (`1bit serve -m BlackMamba-2.8B-Q8_0.gguf --device hrx`) o el fork `1bit-MONSTER/llama.cpp` (rama `1bit/vulkan-upstream`). No funciona con llama.cpp upstream, vLLM, TGI ni Ollama estándar, según la documentación del repositorio.
+- Throughput medido en Strix Halo: 164,81 tok/s de decodificación (HRX) y 229 tok/s (Vulkan); prefill de 4985 tok/s a 512 tokens y 5082 tok/s a 4096 tokens. Latencia: no disponible de forma explícita.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Arquitectura | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BlackMamba-2.8B-GGUF (esta ficha) | 2.78B | no disponible | Perplejidad Wikitext-2 15.28 (Q8_0) | Apache 2.0 | GGUF en Hugging Face, requiere fork de llama.cpp o 1bit engine |
-| Zyphra/BlackMamba-2.8B | 2.78B | no disponible | Referencia BF16 del anterior | Apache 2.0 | Pesos originales en Hugging Face |
-| BlackMamba-1.5B | 1.5B | no disponible | Perplejidad Wikitext-2 17.84 | Apache 2.0 | Pesos originales y GGUF en Hugging Face |
-| Mamba-2.8B (original) | 2.8B | no disponible | no disponible | Apache 2.0 | Pesos originales en Hugging Face |
+| BlackMamba-2.8B (GGUF, 1bit-MONSTER) | 2,78 B | Mamba-1 + MoE Switch | no disponible | Apache 2.0 | GGUF en este repo; requiere fork |
+| Zyphra/BlackMamba-2.8B (original) | 2,78 B | Mamba-1 + MoE Switch | no disponible | Apache 2.0 | Pesos PyTorch en Hugging Face |
+| BlackMamba-1.5B (referencia citada) | no disponible | Mamba-1 + MoE | no disponible | Apache 2.0 | Hugging Face (Zyphra) |
+| Modelos transformer densos de ~3 B | ~3 B | Transformer | variable | variable | amplia en llama.cpp y Ollama |
+
+La información disponible no permite comparar rendimiento con benchmarks estandarizados frente a modelos transformer de tamaño similar; los únicos datos comparativos son la perplejidad en wikitext-2 de BlackMamba-1.5B (17,84) frente a esta versión 2.8B (15,28) en el mismo test.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base: no mantiene conversaciones ni sigue instrucciones de chat; requiere prompts de continuacion.
-- No hay datos publicados sobre sesgos, idiomas soportados ni calidad multilingue.
-- Riesgo de alucinacion: no evaluado; al ser un modelo base, la generacion puede derivar en texto plausible pero incorrecto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se hereda del modelo base Zyphra/BlackMamba-2.8B y conviene verificar los terminos del modelo original.
-- Dependencia de software no estandar: llama.cpp upstream no soporta BlackMamba; es necesario usar el fork del autor o el 1bit engine, lo que implica un riesgo de mantenimiento y compatibilidad.
-- Varios tipos de cuantizacion nominales no funcionan en esta arquitectura (por ejemplo, Q6_K cae a q8_0, IQ2/IQ3 a iq4_nl), por lo que solo se publican Q8_0 e IQ4_XS-imx.
-- La validacion con teacher forcing solo se realizo sobre BlackMamba-1.5B, no sobre el 2.8B.
-- El fichero F16 del que se derivan las cuantizaciones no esta publicado en el repo.
-- El modelo se describe con etiquetas `moe` y `mamba`, pero no se detalla el numero de expertos ni los parametros activos.
+- Es un modelo base: no está alineado para chat ni instrucciones; responde con continuación de texto.
+- Restricciones de licencia: Apache 2.0, heredada del modelo base, sin restricciones documentadas para uso comercial, pero obliga a conservar avisos de atribución.
+- Dependencia de un fork: la cuantización no carga en llama.cpp upstream, Ollama ni motores estándar; si el fork deja de mantenerse, el modelo queda sin soporte de ejecución.
+- Validación parcial: el port se verificó en 96/96 posiciones teacher-forced sobre BlackMamba-1.5B, pero no en el 2.8B.
+- Las cuantizaciones de 4 bits miden un error KLD de aproximadamente 20 veces el de Q8_0 (0,026519 frente a 0,001312) y no alcanzan el umbral de coincidencia top-1 del 95 %; solo el archivo IQ4_XS-imx se midió y ni siquiera está publicado en el repositorio.
+- Varias etiquetas de cuantización nominales fallan silenciosamente a otros formatos en esta arquitectura, por lo que herramientas que soliciten tipos no soportados pueden producir resultados inesperados.
+- No hay información sobre sesgos, idiomas soportados ni riesgo de alucinación en la documentación disponible.
+- La model card menciona un modelo "Mamba-1 con bloques MoE"; no se documenta longitud de contexto máxima ni datos de entrenamiento, lo que limita la evaluación en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/BlackMamba-2.8B-GGUF
 - Modelo base: https://huggingface.co/Zyphra/BlackMamba-2.8B
-- Motor 1bit: https://github.com/1bit-MONSTER/engine
+- Proyecto 1bit engine: https://github.com/1bit-MONSTER/engine
 - Fork de llama.cpp: https://github.com/1bit-MONSTER/llama.cpp
-- Documentacion del autor sobre Zyphra: https://github.com/1bit-MONSTER/engine/blob/main/docs/zyphra.md
-- Familia de modelos del autor: https://huggingface.co/1bit-MONSTER#families
+- Documentación Zyphra del autor: https://github.com/1bit-MONSTER/engine/blob/main/docs/zyphra.md
+- Índice de familias del autor: https://huggingface.co/1bit-MONSTER#families
+- Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here

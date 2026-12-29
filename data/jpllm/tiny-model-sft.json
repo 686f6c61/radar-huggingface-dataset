@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "jpllm/tiny-model-sft",
+  "slug": "jpllm-tiny-model-sft",
+  "author": "jpllm",
+  "url": "https://huggingface.co/jpllm/tiny-model-sft",
+  "created_at": "2026-12-29T02:03:08.000Z",
+  "updated_at": "2026-12-29T02:03:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "tiny_relu2",
+    "slm",
+    "causal-lm",
+    "sft",
+    "chat",
+    "muon",
+    "relu-squared",
+    "custom_code",
+    "en",
+    "base_model:jpllm/tiny-model-base",
+    "base_model:finetune:jpllm/tiny-model-base",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2753792,
+  "parameters_human": "2.8M",
+  "storage_bytes": 11016856,
+  "storage_human": "11 MB",
+  "context_length": null,
+  "base_model": "jpllm/tiny-model-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,111 +2,118 @@
 
 ## Resumen
 
-Athelas-26B (`v90-s9`, Harness-10) es un adaptador LoRA de rango 64 desarrollado por vitamin-browser sobre el modelo base `thinkingmachines/Inkling-2-Mini`, orientado específicamente a tareas de ingeniería inversa de código JavaScript y TypeScript: desminificación (deobfuscation), recuperación de nombres de propiedades y reconstrucción de la estructura de ficheros de módulos dentro del pipeline denominado SourceMedic.
+Athelas-26B (`v99-s6`, Harness-11) es un adaptador LoRA de rango 64 desarrollado por vitamin-browser sobre el modelo base `thinkingmachines/Inkling-2-Mini`, orientado a la desminificación de JavaScript/TypeScript, la recuperación de nombres de propiedades y la reconstrucción de la estructura de ficheros (componente denominado Module Architect) dentro del pipeline SourceMedic. El adaptador se publica en formato PEFT (safetensors) con un repositorio de 43,1 GB y licencia Apache-2.0.
 
-El adaptador no es un modelo generalista: su entrenamiento se ha realizado sobre 100 % de código abierto de GitHub con licencias permisivas (MIT, Apache-2.0, BSD e ISC), mediante refuerzo de una sola época con un registro de 61 632 hashes únicos de prompts y sin solapamiento con el conjunto de evaluación ciego (Blind Lockbox). El resultado es un modelo especializado en un nicho muy concreto, donde compite contra su propia versión anterior (`v89-s10`) y no contra modelos de propósito general.
+El problema que resuelve es específico: dado código JavaScript ofuscado o minificado (por ejemplo, salida de bundlers o de builds de producción), el modelo genera código equivalente con nombres de propiedades y estructura de módulos reconstruidos. La relevancia actual radica en que el autor publica una batería de evaluación de cinco puertas (Blind Lockbox v1, Architect 80, Bench-v2, Chrome v0 y Wide Bench) con métricas reproducibles frente a la versión de producción anterior (`v98-s8`), incluyendo validación de equivalencia estricta y ausencia de colisiones de nombres.
 
-Es relevante ahora porque automatiza una tarea que tradicionalmente requiere trabajo manual o heurísticas frágiles (recuperar nombres significativos y estructura modular de bundles minificados), y porque publica una batería de cinco evaluaciones verificadas con métricas reproducibles de precisión de partición (ARI), cobertura de renombrado y F1 de propiedades.
+La arquitectura subyacente es la del modelo base Inkling-2-Mini, del que no se detallan parámetros ni contexto en la información proporcionada; el sufijo "26B" del nombre del adaptador no viene acompañado de especificaciones verificables en la model card. El pipeline declarado en Hugging Face es `image-text-to-text`, aunque la model card describe únicamente tareas de análisis y transformación de código.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rango 64) sobre modelo base multimodal `thinkingmachines/Inkling-2-Mini`; el repositorio no detalla la arquitectura interna del modelo base |
-| Parametros totales | 26B indicados en el nombre del modelo; parámetros del adaptador no disponible |
+| Arquitectura | LoRA (rank 64) sobre el modelo base `thinkingmachines/Inkling-2-Mini`; arquitectura del base no disponible |
+| Parametros totales | no disponible (el nombre del adaptador indica 26B, sin confirmación en la model card) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (librería peft); tamaño del repositorio 31,2 GB |
+| Idiomas soportados | en (inglés) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA); librería `peft` |
 
 ## Arquitectura y entrenamiento
 
-Athelas-26B se distribuye como un adaptador LoRA de rango 64 compatible con la librería `peft`, pensado para cargarse sobre el modelo base `thinkingmachines/Inkling-2-Mini`. La pipeline declarada en Hugging Face es `image-text-to-text`, lo que indica que el modelo base es multimodal, aunque el adaptador está entrenado para tareas de análisis de código. No se publican detalles sobre el número de capas, cabezas de atención ni tipo de atención del modelo base.
+Se trata de un adaptador LoRA de rango 64 entrenado sobre `thinkingmachines/Inkling-2-Mini` mediante Tinker, con dos artefactos publicados: el estado de entrenamiento (`athelas-v99-r64-h11-eqpen-prop-oss-step6-state`) y los pesos del sampler (`athelas-v99-r64-h11-eqpen-prop-oss-step6`). El entrenamiento se realizó con el harness SourceMedic en el commit `703aca2` (Harness-11), que introduce penalizaciones equilibradas de `--split/ext/dup-invalid-penalty 0.45`, una fracción de lote de propiedades de `0.40`, paridad de prompts Architect con `--use-live-prompts`, una guarda de colisión `taken_prop_names` y validación estricta de `duplicate_path`.
 
-El entrenamiento se realizó con el estado de Tinker `athelas-v90-r64-h10-balanced-oss-step9` (estado y pesos de muestreo publicados en Tinker). Los datos proceden íntegramente de repositorios OSS de GitHub con licencias permisivas (MIT, Apache-2.0, BSD, ISC), con refuerzo de una sola época estricta (`<= 1,00x`) controlado por `r64_seen_ledger.py` con 61 632 hashes únicos de prompt y sin solapamiento con el conjunto Blind Lockbox. El adaptador se corresponde con el commit `25708b5` (Harness-10) del repositorio SourceMedic. No se especifica la composición exacta del dataset ni si hubo fases de RLHF o DPO adicionales.
+Los datos de entrenamiento son 100 % código abierto de GitHub con licencias permisivas (MIT, Apache-2.0, BSD, ISC), con un protocolo de RL de una sola época (`<= 1.00x`) gestionado mediante `r64_seen_ledger.py`; la ola `wave99-h11` aportó 120/120 filas nuevas y sin solapamiento con el conjunto Blind Lockbox. No se especifica el número total de tokens ni la composición detallada del dataset, ni si se emplearon técnicas de RLHF o DPO adicionales.
 
 ## Capacidades
 
-- Desminificación de JavaScript y TypeScript: recuperación de nombres significativos para variables, funciones y clases ofuscadas.
-- Recuperación de propiedades: identificación de nombres de propiedades de objetos a partir de su uso.
-- Reconstrucción de estructura de módulos (Module Architect): propuesta de particiones de ficheros y árboles de módulos a partir de bundles.
-- Generación de planes de reconstrucción validables (el benchmark reporta un 85,0 % de planes válidos en Blind Lockbox v1 — Arch).
-- Procesamiento de código con cobertura verificada y *soft* F1 (36,65 % y 38,40 % respectivamente sobre Blind Lockbox v1 — Deobf).
-- Soporte multilingüe limitado al inglés (`en`).
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles para este adaptador, más allá de la modalidad `image-text-to-text` del modelo base.
+- Desminificación de JavaScript y TypeScript: reconstrucción de código legible a partir de artefactos ofuscados o minificados.
+- Recuperación de nombres de propiedades: renombrado coherente de propiedades con métricas de F1 de subtokens y F1 sobre propiedades renombradas.
+- Reconstrucción de estructura de ficheros (Module Architect): asignación de ficheros y rutas únicas a partir de un bundle, con validación de rutas duplicadas.
+- Evaluación de equivalencia estricta: el harness reporta tasa STRICT y número de colisiones de nombres (0 colisiones en los 123 activos de desminificación evaluados).
+- Procesamiento de código con fidelidad funcional verificada en navegador (BrowserPassed 24/24 en Chrome v0).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitado a inglés en la metadata del modelo; el código fuente analizado puede contener otros idiomas en comentarios o cadenas, sin datos verificables.
+- Capacidades especiales (modo pensamiento, visión, audio): no disponible; el pipeline declarado es `image-text-to-text` pero la model card no describe capacidades de visión.
 
 ## Casos de uso
 
-- Auditoría de seguridad de bundles de terceros: el adaptador recupera nombres de funciones y propiedades a partir de código minificado, lo que facilita identificar puntos de entrada, llamadas a red y manejadores de eventos en librerías JavaScript de producción antes de integrarlas.
-- Reconstrucción de código fuente para mantenimiento de dependencias abandonadas: a partir de un paquete minificado sin source maps, Athelas-26B propone una partición de módulos y nombres de símbolos que después se revisa manualmente para reincorporar el código al flujo de desarrollo.
-- Análisis de impacto de cambios en código legado: al recuperar nombres de propiedades (Property F1 de 47,61 % en Wide Bench), el modelo permite aproximar qué partes de un bundle consumen una propiedad o método concreto antes de modificar una interfaz.
-- Generación de source maps aproximados: el pipeline puede producir una propuesta de estructura y nombres utilizables como punto de partida para inspección en el navegador con DevTools, aun admitiendo que la recuperación exacta es baja (Exact Match del 45,50 % en Wide Bench).
-- Formación de analistas de malware JavaScript: el adaptador puede servir como asistente que propone nombres y particiones sobre muestras ofuscadas, lo que reduce el tiempo dedicado a renombrar símbolos antes del análisis semántico.
-- Integración en pipelines de CI para detectar cambios sospechosos en dependencias: ejecutado sobre bundles minificados, permite comparar estructuras reconstruidas entre versiones y alertar cuando desaparece o aparece una propiedad relevante.
-- Estudios de investigación sobre recuperación de información desde código ofuscado: el modelo cuenta con métricas publicadas de partición (ARI 0,4531 sobre 80 ítems `eval_architect`) que permiten reproducir comparativas con otros métodos.
+- Auditoría de seguridad de bundles de producción: dado un fichero JavaScript minificado de un sitio web, el modelo reconstruye nombres de propiedades y estructura de módulos para facilitar la revisión de código sospechoso. Adecuado por su entrenamiento específico en desminificación con equivalencia estricta verificada.
+- Recuperación de código fuente a partir de builds de producción: cuando se ha perdido el repositorio original, el modelo permite reconstruir una aproximación legible de los módulos y sus rutas, usando el componente Architect con validación de rutas únicas.
+- Análisis de librerías de terceros sin source maps: el modelo reconstruye la organización de ficheros y propiedades de paquetes ofuscados, útil para integrar código legado en pipelines modernos.
+- Detección de código malicioso en extensiones de navegador: la métrica Chrome v0 (24/24 BrowserPassed) sugiere que el modelo produce código que sigue funcionando en el navegador tras la desminificación, lo que permite ejecutar y analizar el código reconstruido en un entorno controlado.
+- Generación de source maps aproximados: el modelo puede producir una estructura de módulos y nombres de propiedades que sirve como base para reconstruir source maps perdidos y mejorar la depuración de errores en producción.
+- Migración de código legado minificado a un estilo mantenible: al recuperar nombres de propiedades (Prop F1 del 68,50 % sobre propiedades renombradas en Bench-v2), el código resultante es más mantenible para equipos que heredan bundles sin fuentes.
+- Evaluación reproducible en CI: el harness SourceMedic con sus métricas (STRICT, colisiones, vF1, Prop F1) permite integrar el adaptador en un pipeline de evaluación automática de herramientas de desminificación.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Metrica | v89-s10 (prod previa) | v90-s9 (esta version) | Delta |
-|---|---:|---:|---:|---:|
-| Blind Lockbox v1 — Arch (40 OSS no vistos) | Mean Reward | 0.3561 | 0.3989 | +0.0428 |
-| Blind Lockbox v1 — Arch (40 OSS no vistos) | Valid Plan Rate | 75.0 % | 85.0 % | +10.0 pp |
-| Blind Lockbox v1 — Arch (40 OSS no vistos) | Partition ARI | 0.3282 | 0.3589 | +0.0307 |
-| Blind Lockbox v1 — Deobf (30 OSS no vistos) | Verified vF1 | 36.30 % | 36.65 % | +0.35 pp |
-| Blind Lockbox v1 — Deobf (30 OSS no vistos) | Soft vF1 | 37.92 % | 38.40 % | +0.48 pp |
-| Blind Lockbox v1 — Deobf (30 OSS no vistos) | Rename Coverage | 89.62 % | 89.95 % | +0.33 pp |
-| Blind Lockbox v1 — Deobf (30 OSS no vistos) | Property F1 | 6.48 % | 7.28 % | +0.80 pp |
-| Blind Lockbox v1 — Deobf (30 OSS no vistos) | STRICT Valid | 100.0 % | 100.0 % | 0.0 pp |
-| Wide Bench (42 assets) | Verified vF1 | 56.20 % | 57.16 % | +0.96 pp |
-| Wide Bench (42 assets) | Soft vF1 | 60.83 % | 61.98 % | +1.15 pp |
-| Wide Bench (42 assets) | Exact Match | 44.92 % | 45.50 % | +0.58 pp |
-| Wide Bench (42 assets) | Property F1 | 47.61 % | 46.45 % | -1.16 pp |
-| Bench-v2 (51 assets + 32 Chrome) | STRICT / Chrome / Collisions | 51/51, 32/32, 10 | 51/51, 32/32, 0 | -1 colisión |
-| Bench-v2 (51 assets + 32 Chrome) | Verified vF1 / Coverage | 58.59 % / 98.87 % | 58.32 % / 98.99 % | -0.27 pp / +0.12 pp |
-| Chrome v0 (24 casos) | Exact Match / Subtoken F1 | 53.14 % / 59.85 % | 53.26 % / 59.68 % | +0.12 pp / -0.17 pp |
-| `eval_architect` (80 ítems no vistos) | ARI / V-measure / Valid | 0.4366 / 0.5952 / 87.5 % | 0.4531 / 0.6038 / 87.5 % | +0.0165 / +0.0086 |
+Resultados publicados por el autor comparando `v99-s6` (nuevo) frente a `v98-s8` (producción anterior):
 
-No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la información disponible.
+| Benchmark | Metrica | v98-s8 | v99-s6 | Delta |
+|---|---|---:|---:|---:|
+| Blind Lockbox v1 — Architect (40 OSS no vistos) | Mean Reward | 0,3262 | 0,3724 | +0,0462 (+14,2 % rel.) |
+| Blind Lockbox v1 — Architect | Valid Rate | 70,0 % | 75,0 % | +5,0 pp |
+| Blind Lockbox v1 — Architect | Path F1 | 0,1570 | 0,1932 | +0,0362 (+23,1 % rel.) |
+| Blind Lockbox v1 — Architect | ARI | 0,2978 | 0,3307 | +0,0329 |
+| Blind Lockbox v1 — Deobf (30 OSS no vistos) | STRICT / colisiones | 100,0 % / 0 | 100,0 % / 0 | 0 |
+| Blind Lockbox v1 — Deobf | Verified vF1 / Prop F1 | 36,47 % / 12,16 % | 35,63 % / 10,84 % | -0,84 / -1,32 pp |
+| Architect 80 (Live Prompts `703aca2`) | Valid Rate | 90,0 % | 92,5 % | +2,5 pp |
+| Architect 80 (Live Prompts) | Mean Reward / ARI | 0,5389 / 0,4381 | 0,5613 / 0,4396 | +0,0224 / +0,0015 |
+| Architect 80 (Live Prompts) | Path F1 | 0,4635 | 0,4772 | +0,0137 |
+| Architect 80 (Legacy Prompts) | Mean Reward | 0,4919 | 0,5153 | +0,0234 |
+| Bench-v2 (51 activos + 32 Chrome Parity) | Prop Subtoken F1 | 34,85 % | 37,49 % | +2,64 pp |
+| Bench-v2 | Prop F1 \| Renamed | 64,92 % | 68,50 % | +3,58 pp |
+| Bench-v2 | Soft Prop F1 / uPropF1 | 38,84 % / 43,66 % | 40,66 % / 45,36 % | +1,82 / +1,70 pp |
+| Bench-v2 | Verified vF1 / Exact | 56,67 % / 41,83 % | 57,63 % / 42,09 % | +0,96 / +0,26 pp |
+| Bench-v2 | Reno Cov / STRICT / Colisiones | 99,13 % / 51/51 / 0 | 99,20 % / 51/51 / 0 | +0,07 pp / 0 |
+| Chrome v0 (24 casos) | Subtoken F1 / Exact | 58,28 % / 51,74 % | 59,45 % / 52,33 % | +1,16 / +0,59 pp |
+| Chrome v0 | Obfuscated sF1 / Exact | 61,28 % / 57,06 % | 62,75 % / 58,50 % | +1,47 / +1,44 pp |
+| Chrome v0 | Verified / BrowserPassed | 24/24 / 24/24 | 24/24 / 24/24 | 0 errores |
+| Wide Bench (42 activos) | Exact / Verified vF1 / RenCov | 44,42 % / 56,54 % / 97,72 % | 44,96 % / 56,58 % / 97,80 % | +0,54 / +0,04 / +0,08 pp |
+| Wide Bench | STRICT / Colisiones / Prop F1 | 42/42 / 0 / 47,38 % | 42/42 / 0 / 46,14 % | 0 / -1,24 pp |
+
+No se han publicado resultados en benchmarks generalistas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia basada en el tamaño del repositorio: 31,2 GB en pesos, lo que implica al menos ~32 GB de VRAM en precisión nativa sin cuantizar y margen adicional para el KV-cache; cuantizaciones oficiales no disponibles.
-- GPU recomendadas para carga completa a 26B: A100 40/80 GB, H100 80 GB, o configuraciones multi-GPU en consumer (2× RTX 4090 con 48 GB combinados) si el framework lo permite.
-- En GPU de consumo individual: RTX 4090 (24 GB) requeriría cuantización agresiva no publicada por el autor; RTX 3090 (24 GB) en la misma situación; GPUs de 16 GB o menos no son viables a 26B sin cuantización específica.
-- Opciones de despliegue: al ser un adaptador LoRA sobre `peft`, debe cargarse junto al modelo base en un stack compatible con Transformers + PEFT; despliegue con vLLM, llama.cpp, Ollama o TGI no está documentado en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- El repositorio ocupa 43,1 GB en safetensors (adaptador PEFT de rango 64), lo que indica que se distribuyen pesos de gran tamaño o estados auxiliares; la VRAM exacta de inferencia no está disponible.
+- Modelo base requerido: `thinkingmachines/Inkling-2-Mini`, cuyos requisitos de VRAM no se detallan en la información proporcionada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU consumer: no disponible.
+- Opciones de despliegue: al ser un adaptador PEFT basado en `peft`, requiere cargar el modelo base con la librería `peft`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Athelas-26B (v90-s9) | 26B (nombre) | no disponible | LoRA para desminificación JS/TS | apache-2.0 | Hugging Face, 250 descargas |
-| Athelas-26B (v89-s10, versión previa) | 26B (nombre) | no disponible | Igual, iteración anterior | apache-2.0 | Estado interno del autor |
-| `thinkingmachines/Inkling-2-Mini` (modelo base) | no disponible en la ficha | no disponible | Modelo multimodal general | no disponible | Hugging Face (referenciado como base) |
-| `tiktoken` / `source-map` tooling | no aplica | no aplica | Herramientas deterministas de source maps | MIT/Apache varios | npm |
+| Athelas-26B (`v99-s6`) | no disponible (nombre: 26B) | no disponible | Desminificación JS/TS + reconstrucción de módulos (LoRA r64) | Apache-2.0 | Hugging Face, 250 descargas, 1 like |
+| `thinkingmachines/Inkling-2-Mini` | no disponible | no disponible | Modelo base multimodal (pipeline `image-text-to-text`) | no disponible | Hugging Face (referenciado como base) |
+| Otros modelos de desminificación de JavaScript | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se identifican en la información disponible otros modelos de la misma categoría (desminificación de JavaScript con LoRA) para una comparativa cuantitativa fiable.
+No se dispone de datos comparativos públicos sobre alternativas de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La Exact Match en Wide Bench es del 45,50 %, y la de recuperación de propiedades (Property F1) del 46–47 %, lo que implica que aproximadamente la mitad de las propuestas de nombre son incorrectas o incompletas; el modelo debe usarse como asistente y no como sustituto de revisión manual.
-- La cobertura de renombrado es alta (89,95 % en Blind Lockbox v1 — Deobf), pero la corrección verificada es mucho menor (36,65 % vF1), lo que sugiere propuestas plausibles no necesariamente correctas; existe riesgo de alucinación de nombres plausibles pero inexistentes en el código original.
-- Property F1 en Wide Bench ha retrocedido (-1,16 pp) respecto a la versión previa, lo que indica que la mejora global del adaptador no es uniforme en todas las métricas.
-- Idiomas soportados limitados al inglés (`en`); comentarios o cadenas en otros idiomas no están explícitamente cubiertos.
-- El modelo está ajustado a JavaScript y TypeScript; su uso sobre otros lenguajes o sobre código sin relación con minificación/desminificación probablemente degrada de forma sustancial.
-- Los datos de entrenamiento proceden solo de repositorios con licencias permisivas (MIT, Apache-2.0, BSD, ISC); por tanto, puede tener menor cobertura sobre código con licencias copyleft o sobre bundles comerciales.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las obligaciones de atribución y el cumplimiento de la licencia del modelo base `thinkingmachines/Inkling-2-Mini`, cuya licencia no está documentada en la información disponible.
-- La librería declarada es `peft`; requiere el modelo base y compatibilidad de versiones con Transformers, lo que puede complicar el despliegue en producción respecto a un modelo autónomo con cuantizaciones listas.
-- Contexto máximo no documentado: no es posible planificar tareas sobre ficheros o bundles grandes sin verificar empíricamente la ventana disponible.
-- Benchmark publicados solo por el autor, sin replicación externa conocida en la información disponible.
+- Rendimiento modesto en métricas absolutas: Prop F1 sobre todas las propiedades se sitúa en torno al 46-47 % en Wide Bench y 10-12 % en Blind Lockbox v1 (Deobf), lo que limita la calidad de la recuperación de nombres sin revisión humana.
+- Regresión frente a la versión anterior en algunas métricas: Prop F1 en Blind Lockbox Deobf (-1,32 pp) y Wide Bench (-1,24 pp), y Verified vF1 (-0,84 pp) en Blind Lockbox.
+- El modelo está entrenado exclusivamente con código OSS permisivo (MIT, Apache-2.0, BSD, ISC); su comportamiento sobre código propietario o de licencias restrictivas no está evaluado.
+- Metadata en inglés (`en`): el soporte de otros idiomas en comentarios o cadenas no está verificado.
+- La recreación de código fuente puede reproducir fragmentos con licencias de terceros; es necesario auditar el origen del código de entrada antes de redistribuir la salida.
+- No se documentan políticas de uso, evaluación de sesgos ni riesgos de alucinación de código (por ejemplo, generación de llamadas a APIs inexistentes) en la información disponible.
+- El pipeline declarado (`image-text-to-text`) no concuerda con las capacidades descritas en la model card; podría tratarse de una clasificación incorrecta o incompleta en el Hub.
+- Dependencia de un checkpoint concreto del harness (`703aca2`): los resultados de la model card solo son reproducibles con esa versión del pipeline SourceMedic.
+- La licencia Apache-2.0 del adaptador no clarifica la licencia del modelo base `Inkling-2-Mini`, que debe verificarse antes de uso comercial.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vitamin-browser/athelas-26b
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Tinker training state (pub): `tinker://90b6d47b-d363-5d31-aa91-c384c8f6a4ac:train:0/weights/athelas-v90-r64-h10-balanced-oss-step9-state`
-- Tinker sampler weights (pub): `tinker://90b6d47b-d363-5d31-aa91-c384c8f6a4ac:train:0/sampler_weights/athelas-v90-r64-h10-balanced-oss-step9`
-- Commit del harness SourceMedic: `25708b5` (Harness-10)
+- Estado de entrenamiento Tinker (pub): `tinker://54548863-5981-5b5a-b183-e89325596745:train:0/weights/athelas-v99-r64-h11-eqpen-prop-oss-step6-state`
+- Pesos del sampler Tinker (pub): `tinker://54548863-5981-5b5a-b183-e89325596745:train:0/sampler_weights/athelas-v99-r64-h11-eqpen-prop-oss-step6`
+- Ancla de seguridad de producción anterior (`v98-s8`): `tinker://736397c5-7208-56f4-b4e9-fa51704016b4:train:0/weights/athelas-v98-r64-h11-duppen-prop-oss-step8-state`
+- Repositorio SourceMedic (commit `703aca2`, Harness-11): no se proporciona URL en la información disponible.

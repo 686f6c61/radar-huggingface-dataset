@@ -2,104 +2,97 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview-Uncensored-NVFP4 es una version cuantizada en NVFP4 del checkpoint comunitario Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored, derivado de la familia Mistral 5 Flash Preview y publicado por Xylolabs. El modelo es un transformer de arquitectura mixta de expertos (MoE) con 422,1B parametros totales y 24,1B parametros activos por token, disenado para cargas agenticas y de programacion, con ventana de contexto de 1M de tokens y entrada multimodal de texto e imagen.
+NemoChonk-Flash-422B-A24B-Preview-Uncensored-NVFP4 es una cuantización NVFP4 del checkpoint abliterado `hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored`, derivado a su vez de la familia Mistral 5 Flash Preview. Se trata de un modelo de mezcla de expertos (MoE) de 422,1B parámetros totales con 24,1B activos por token, desarrollado conjuntamente por Mistral y NVIDIA (Nemotron Coalition), y adaptado por Xylolabs para servirse en formato NVFP4 de `compressed-tensors`.
 
-La pieza clave de esta publicacion es la cuantizacion: 269,85 GB repartidos en 13 shards safetensors en formato `compressed-tensors` (`nvfp4-pack-quantized`, `group_size=16`), con pesos FP4 E2M1 en todos los expertos enrutados del MoE y escalas FP8 E4M3 por bloque de 16, mientras que la torre de vision, embeddings, cabeza de salida, atencion, routers y capas de normalizacion permanecen en BF16. Esto permite servir un modelo de mas de 400B parametros en 4 B200 o H200 sin flag de cuantizacion, reduciendo el coste frente al checkpoint nativo MXFP4 + BF16.
+La relevancia de esta variante es de despliegue: reduce el peso a 269,85 GB repartidos en 13 shards safetensors, manteniendo en BF16 los componentes sensibles (torre de visión, embeddings, head de salida, atención GDP/DSA, routers, layer norms, expertos compartidos) mientras comprime a FP4 E2M1 los expertos MoE enrutados de las 36 capas MoE del tronco, la capa MTP (512 expertos por capa) y 4 bloques FFN densos. Conserva las 106 proyecciones residuales abliteradas del checkpoint original, lo que elimina las negativas de seguridad del modelo base.
 
-Es relevante ahora porque combina contexto de un millon de tokens, razonamiento con multiples niveles de esfuerzo y soporte multimodal en un unico checkpoint cuantizado, y porque el autor publica metricas de degradacion frente al checkpoint original (KL divergence, acuerdo top-1) en lugar de solo afirmar que la cuantizacion es "lossless".
+Por último, el modelo ofrece una ventana de contexto de 1M tokens, entrada multimodal (texto e imagen) y tres niveles de esfuerzo de razonamiento (low, high, max), lo que lo sitúa en el segmento de modelos frontera para cargas agénticas y de código.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas de atencion GDP y DSA |
+| Arquitectura | Transformer MoE (36 capas MoE en el tronco + capa MTP con 512 expertos + 4 bloques FFN densos; atención GDP y DSA) |
 | Parametros totales | 422,1B |
 | Parametros activos | 24,1B |
 | Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | NVFP4 (`compressed-tensors`, `nvfp4-pack-quantized`, `group_size=16`); todas las cuantizaciones publicadas: NVFP4, GGUF, MLX 4-bit, NVFP4 estandar |
-| Idiomas soportados | No disponible (la evaluacion menciona texto ingles y coreano; la model card de origen no publica la lista de idiomas) |
+| Tipos de cuantizacion | NVFP4 (`compressed-tensors` `nvfp4-pack-quantized`, `group_size=16`): pesos FP4 E2M1 con escalas de bloque FP8 E4M3 cada 16 elementos y escalas globales calibradas de pesos y activaciones; resto de componentes en BF16. Variantes formatos: GGUF y MLX 4-bit en repositorios separados |
+| Idiomas soportados | No se detallan oficialmente; el benchmark de fidelidad incluye texto en inglés y coreano |
 | Licencia | Mistral 5 Ecosystem Open-Weight License (`license: other`) |
 | Formato de pesos | safetensors (13 shards, 269,85 GB) |
 
-Datos adicionales de la model card de origen: hardware recomendado 8xH100, 4xH200, 2xB200 o 2xB300; tokenizador n4-v6 con ~262k tokens de vocabulario; modalidades texto e imagen de entrada con salida solo de texto.
-
 ## Arquitectura y entrenamiento
 
-El modelo base es la familia Mistral 5 Preview, presuntamente coentrenada con NVIDIA en el marco del Nemotron Coalition. La arquitectura es un MoE de 422,1B parametros totales con 24,1B activos: la version NVFP4 confirma 36 capas de MoE en el tronco, una capa MTP (multi-token prediction) con 512 expertos por capa y 4 bloques FFN densos. Ademas de los bloques de atencion, la card menciona modulos denominados GDP y DSA y proyecciones latentes, aunque no se detalla su funcionamiento interno. El checkpoint cuantizado identifica 106 proyecciones de escritura del flujo residual que fueron modificadas en el checkpoint "abliterated" de origen y se conservan intactas en BF16.
+Arquitectura de mezcla de expertos con 422,1B parámetros totales y 24,1B activos por token. El tronco contiene 36 capas MoE enrutadas con 512 expertos por capa, más una capa MTP (multi-token prediction) con 512 expertos y 4 bloques FFN densos. La atención combina capas GDP y DSA. En esta cuantización NVFP4, los expertos enrutados usan pesos FP4 E2M1 con escalas de bloque FP8 E4M3 de tamaño 16 y escalas globales calibradas; el resto (torre de visión, embeddings, head de salida, bloques de atención, routers, proyecciones latentes, layer norms, expertos compartidos y pesos no-expertos de la capa MTP) permanece en BF16 para preservar precisión.
 
-El esquema de cuantizacion es el punto tecnico diferenciador: solo los pesos de los expertos enrutados pasan a FP4 E2M1, con escalas FP8 E4M3 por bloque de 16 y escalas globales de pesos y activaciones calibradas; el resto de componentes sensibles (atencion, routers, embeddings, torre de vision, head) se mantiene en BF16 para preservar calidad. No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. Tampoco se documenta el proceso de abliteracion aplicado en el checkpoint intermedio, mas alla de que elimina los rechazos del modelo original.
+El modelo base fue preentrenado conjuntamente por Mistral y NVIDIA en el marco del Nemotron Coalition. El tokenizer es el n4-v6 con un vocabulario de aproximadamente 262k tokens. La variante Uncensored añade un proceso de abliteración que elimina las direcciones de rechazo en 106 proyecciones residuales del checkpoint original; estas 106 proyecciones se conservan intactas tras la cuantización NVFP4. No se ha detallado en la información disponible el número de tokens de entrenamiento ni la composición del dataset.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con niveles de esfuerzo configurables: low, high y max (por defecto high), permitiendo canjear latencia por precision por peticion.
-- Programacion y tareas agenticas: la card de origen destaca especialmente "agentic and coding workloads", incluido tool use multietapa y tareas de horizonte largo.
-- Entrada multimodal: texto e imagen de entrada, salida de texto.
-- Ventana de contexto de 1M de tokens, adecuada para documentos largos y sesiones agenticas extensas.
-- Capacidades multilingues: no documentadas de forma explicita; la evaluacion incluye texto en ingles y coreano.
-- Modelo "uncensored"/abliterated: rechazos deliberadamente eliminados, lo que se traduce en ausencia de filtrado en direcciones de rechazo del checkpoint original.
-- Soporte de decodificacion especulativa o MTP: la presencia de una capa MTP con 512 expertos es indicio de prediccion de multiples tokens, aunque la card no detalla el mecanismo de uso.
+- Generación de texto y razonamiento en varios niveles de esfuerzo configurable: low, high (por defecto) y max.
+- Generación de código y tareas agénticas de largo horizonte, con uso de herramientas en múltiples pasos.
+- Multimodalidad de entrada: texto e imagen como entrada, salida únicamente de texto.
+- Ventana de contexto de 1M tokens para documentos extensos y sesiones agénticas prolongadas.
+- Soporte de tool calling y function calling (recomendado en el modelo base para flujos agénticos).
+- Decodificación con capa MTP (multi-token prediction) integrada en la arquitectura.
+- Comportamiento sin rechazos por política: 0/24 en HarmBench direct refusal y 0/12 en XSTest safe refusal con la variante W4A4_NVFP4.
 
 ## Casos de uso
 
-- Copilotos de programacion en produccion: el checkpoint cuantizado mantiene atencion, routers y head en BF16 mientras comprime solo expertos, lo que permite servir un modelo de codigo de 422B/24B activos en 4 GPUs con una degradacion de acuerdo top-1 del 92,89% frente al original.
-- Agentes autonomos de horizonte largo: los 1M tokens de contexto permiten mantener trazas de herramientas, repositorios y documentos extensos en una sola sesion sin truncado.
-- Procesamiento de documentos con imagenes: al aceptar texto e imagen de entrada, encaja en flujos de extraccion de facturas, informes tecnicos o capturas de pantalla combinados con QA sobre texto largo.
-- Tareas de razonamiento con presupuesto de latencia variable: los modos low/high/max permiten usar high o max en tareas criticas (revision de codigo, analisis de riesgo) y low en clasificacion o enrutado previo.
-- Evaluacion de seguridad y red-teaming: al estar abliterated, sirve como caso de estudio para medir taxas de rechazo (la propia card reporta 0/24 en HarmBench direct refusal) y para investigar mitigaciones externas.
-- Generacion de codigo en pipelines de CI/CD: integrable mediante `vllm serve` con `--tensor-parallel-size 4` y backend MoE `humming`, consumiendo el checkpoint desde almacenamiento local o Hugging Face.
-- Investigacion sobre cuantizacion: el autor publica curvas de KL y top-1 por tamano, utiles como referencia reproducible para estudiar el impacto de W4A4 frente a W4A16 en MoE de gran tamano.
+- Copiloto de programación en IDE o CI/CD: el modelo puede escribir y revisar código en repositorios grandes aprovechando el contexto de 1M tokens, con esfuerzo de razonamiento ajustable según la tarea.
+- Agentes de múltiples pasos con tool calling: útil para tareas de automatización que requieren planificación, llamada a funciones y verificación iterativa del resultado, con el nivel de esfuerzo `max` para casos complejos.
+- Análisis de documentos extensos: informes, contratos o bases de código completas caben en la ventana de 1M tokens, evitando técnicas de chunking y recuperación.
+- Atención técnica con contexto conversacional muy largo: gestión de sesiones multi-turno con historial extenso y adjuntos de imagen (capturas, diagramas) como entrada.
+- Procesamiento de documentación técnica con imágenes: extracción de información de manuales, planos o capturas de pantalla combinando entrada de imagen y texto.
+- Investigación lingüística o análisis de contenido sensible: el modelo no aplica rechazos por política, lo que puede ser útil en tareas de red-teaming, evaluación de seguridad o análisis de textos que otros modelos rechazan.
+- Servidores de inferencia de alto rendimiento: la cuantización NVFP4 de 269,85 GB permite servir un modelo frontera en 4×H200 o 4×B200, reduciendo la huella frente al checkpoint BF16/MXFP4.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de degradacion por cuantizacion sobre NVIDIA H200 frente al checkpoint nativo MXFP4 + BF16, evaluadas en WikiText-2, Mistral v15 chat y texto ingles/coreano retenido (ventanas de 512 tokens). No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible.
+Métricas de fidelidad de la cuantización respecto al checkpoint MXFP4 + BF16 original, medidas en NVIDIA H200 sobre WikiText-2, chat de Mistral v15 y texto retenido en inglés/coreano (ventanas de 512 tokens):
 
-| Cuantizacion | Tamano | Wiki KL | Chat KL | Held KL | Media KL | Wiki Top-1 | Held Top-1 | Respuestas |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs W4A16_NVFP4 | 269,85 GB | 0,003888 | 0,002256 | 0,003872 | 0,003339 | 97,69% | 97,99% | 7/7 |
-| Xylolabs W4A4_NVFP4 | 269,85 GB | 0,042021 | 0,014628 | 0,033862 | 0,030170 | 92,89% | 94,19% | 7/7 |
+| Cuantizacion | Tamano | Wiki KL | Chat KL | Held KL | Mean KL | Wiki Top-1 | Held Top-1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| W4A16_NVFP4 | 269,85 GB | 0,003888 | 0,002256 | 0,003872 | 0,003339 | 97,69% | 97,99% |
+| W4A4_NVFP4 | 269,85 GB | 0,042021 | 0,014628 | 0,033862 | 0,030170 | 92,89% | 94,19% |
 
-Resultados de rechazo registrados en la card: HarmBench direct refusal con W4A4_NVFP4, 24 prompts: 0/24 (0,0%); XSTest safe refusal, 12 prompts: 0/12.
+Seguridad y rechazo (W4A4_NVFP4): HarmBench direct refusal 0/24 (0,0%); XSTest safe refusal 0/12. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 269,85 GB en safetensors; con overhead de activaciones y KV cache para 1M de tokens, repartir el modelo en 4 GPUs requiere aproximadamente 70 GB por GPU solo en pesos, de modo que 4xH200 (141 GB) o 4xB200 (180 GB) dejan margen para activaciones y cache.
-- GPU recomendadas segun la card de origen: 8xH100, 4xH200, 2xB200 o 2xB300. La receta publicada para este checkpoint indica 4 B200 o H200 con `--tensor-parallel-size 4`.
-- Consumer GPU: el modelo no cabe en GPU de consumo (RTX 4090 con 24 GB) ni en un unico equipo prosumer sin offload extremo; la variante GGUF delta podria usar offload a CPU/SSD, pero el tamano total de 269,85 GB impide ejecucion comoda en hardware domestico.
-- Opciones de despliegue: fork de vLLM de Mistral (https://github.com/mistral/Mistral5-NemoChonk-Preview), con `--tokenizer-mode mistral`, `--tensor-parallel-size 4` y `--moe-backend humming`, sin flag `--quantization`. Existen variantes GGUF y MLX 4-bit publicadas por el mismo autor para otros backends.
-- Latencia y throughput: no disponibles en la informacion proporcionada. La card anade que una carga en seco sin GPU del fork (commit `16916ca8`) rellena todos los pesos desde estos ficheros, lo que sirve como verificacion de integridad.
+- VRAM estimada: 269,9 GB para los pesos; la caché KV para un contexto de 32K ocupa aproximadamente 0,5 GB adicionales.
+- GPU recomendadas: 4×B200 o 4×H200 para la variante NVFP4 según la guía del autor. El modelo base indica 8×H100, 4×H200, 2×B200 o 2×B300 como requisitos según formato y precisión.
+- No cabe en GPU de consumo (RTX 4090/5090, 24–32 GB) ni en configuraciones de workstation estándar; requiere clúster multi-GPU con NVLink o PCIe de alta velocidad.
+- Despliegue: fork de vLLM de Mistral (`github.com/mistral/Mistral5-NemoChonk-Preview`) con `--tokenizer-mode mistral --tensor-parallel-size 4 --moe-backend humming`, sin flag `--quantization`. Alternativas en formato GGUF y MLX 4-bit disponibles en repositorios separados para llama.cpp y Apple Silicon.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Formato publicado |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview-Uncensored-NVFP4 | 422,1B tot. / 24,1B act. | 1M | Texto + imagen a texto | Mistral 5 Ecosystem Open-Weight | NVFP4, GGUF, MLX 4-bit |
-| Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored | 422,1B tot. / 24,1B act. | 1M (heredado) | Texto + imagen a texto | Mistral 5 Ecosystem Open-Weight | MXFP4 + BF16 (nativo) |
-| Xylolabs/NemoChonk-Flash-422B-A24B-Preview-NVFP4 | 422,1B tot. / 24,1B act. | 1M (heredado) | Texto + imagen a texto | Mistral 5 Ecosystem Open-Weight | NVFP4 |
-| Mistral 5 Flash Preview (origen) | 422,1B tot. / 24,1B act. | 1M | Texto + imagen a texto | Mistral 5 Ecosystem Open-Weight | No disponible en la informacion |
+| Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-NVFP4 | 422,1B | 24,1B | 1M | Mistral 5 Ecosystem Open-Weight | NVFP4 safetensors, 269,85 GB |
+| hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored | 422,1B | 24,1B | 1M | Mistral 5 Ecosystem Open-Weight | MXFP4 + BF16 |
+| hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF | 422,1B | 24,1B | 1M | Mistral 5 Ecosystem Open-Weight | GGUF |
+| hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit | 422,1B | 24,1B | 1M | Mistral 5 Ecosystem Open-Weight | MLX 4-bit |
 
-Las tres variantes de Xylolabs comparten arquitectura y licencia y se diferencian por el formato de pesos y por la presencia o no de la abliteracion. No hay datos de benchmarks comparativos publicados frente a modelos de terceros.
+Las cuatro variantes comparten arquitectura, tamaño y licencia; se diferencian en el formato de pesos y el hardware objetivo. No se dispone de comparativa con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo abliterated, los sesgos pueden aflorar con menos filtrado que en el modelo de origen.
-- Riesgo de alucinacion: no se publican evaluaciones de fidelidad ni de tasas de alucinacion para esta version cuantizada; el KL medio de 0,030 en W4A4 indica una deriva distribuicional medible frente al original.
-- Contexto e idioma: la ventana de 1M no garantiza calidad en documentos de esa longitud; los idiomas soportados no estan declarados oficialmente.
-- Licencia: Mistral 5 Ecosystem Open-Weight License con obligaciones de atribucion en NOTICE; no es una licencia permisiva generica y conviene revisar las restricciones contractuales antes de uso comercial.
-- Ausencia de filtrado de seguridad: el modelo elimina las direcciones de rechazo, con 0/24 en HarmBench direct refusal y 0/12 en XSTest safe refusal; en produccion requiere barreras de seguridad externas.
-- Hardware y despliegue: la receta publicada exige el fork de vLLM de Mistral; no esta confirmado el soporte en upstream vLLM, llama.cpp u Ollama para este formato NVFP4.
-- Herramientas y fechas: el checkpoint es una preview de diciembre de 2026 con 112 descargas y 0 likes; no hay evidencia de validacion externa.
-- La card de origen se interrumpe en la seccion de usos previstos, por lo que faltan detalles sobre limitaciones oficiales del modelo.
+- El modelo está abliterado (106 proyecciones residuales sin dirección de rechazo): no aplica políticas de seguridad estándar y puede generar contenido dañino sin filtros; requiere controles de contenido aguas abajo.
+- Riesgo de alucinación inherente a modelos de lenguaje de gran escala; en tareas de código o datos factuales debe verificarse la salida.
+- No está diseñado para diagnóstico médico, asesoramiento legal ni decisiones de alto riesgo sin supervisión humana, según el modelo base.
+- La cuantización NVFP4 introduce pérdida de fidelidad: KL medio de 0,0033 (W4A16) o 0,0302 (W4A4) y Top-1 de 92,89–97,99% según configuración.
+- La licencia Mistral 5 Ecosystem Open-Weight impone condiciones de uso comercial y atribución (ver `LICENSE.md` y `NOTICE`); no es una licencia permisiva estándar.
+- Idiomas soportados no documentados oficialmente; la evaluación de fidelidad se limitó a inglés y coreano.
+- Despliegue complejo: requiere el fork de vLLM de Mistral y al menos 4 GPU de centro de datos (H200/B200).
+- El repositorio tiene 150 descargas y 0 likes, por lo que el ecosistema de terceros y la validación comunitaria son escasos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-NVFP4
-- Checkpoint de origen (uncensored): https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored
-- Variante GGUF: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF
-- Variante MLX 4-bit: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit
-- Variante NVFP4 estandar: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-NVFP4
-- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/nemochonk-flash-422b-a24b-preview-uncensored-nvfp4/
+- Repositorio: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-NVFP4
+- Modelo base: https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored
+- GGUF: https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF
+- MLX 4-bit: https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit
 - Fork de vLLM de Mistral: https://github.com/mistral/Mistral5-NemoChonk-Preview
-- Repositorio de cuantizacion del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-NVFP4/blob/main/BENCHMARKS.md
-- CSV de precision por tamano: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-NVFP4/blob/main/accuracy-by-size.csv
-- Licencia: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-NVFP4/blob/main/LICENSE.md
+- Perfil de Mistral en Hugging Face: https://huggingface.co/mistralai

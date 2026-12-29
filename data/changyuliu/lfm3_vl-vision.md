@@ -2,50 +2,49 @@
 
 ## Resumen
 
-LFM3-VL Vision es un codificador de imágenes independiente extraído del modelo multimodal LiquidAI/LFM3-VL-2B. Lo publica el usuario ChangyuLiu en Hugging Face y empaqueta únicamente la torre de visión del modelo original en precisión BF16, de modo que puede cargarse de forma aislada como `Lfm3VlVisionModel` en Transformers. Su función no es generar texto, sino extraer características visuales (embeddings de parches) que después pueden alimentar a un LLM, a un sistema de recuperación multimodal o a un pipeline de clasificación.
+LFM3-VL Vision es un codificador de imagen independiente en BF16 extraido de LiquidAI/LFM3-VL-2B, empaquetado por ChangyuLiu como un repositorio listo para usar con `transformers`. No es un modelo generativo completo: es el componente de vision que produce caracteristicas de imagen para el pipeline multimodal LFM3-VL. Se carga como `Lfm3VlVisionModel` y su tarea declarada es `image-feature-extraction`.
 
-El encoder consta de 14 capas, procesa imágenes en parches de 16 × 16 píxeles y devuelve características de 1024 dimensiones por parche. El repositorio incluye además, en un fichero separado `projector.safetensors`, el merger de parches 2 × 2 preentrenado del modelo original, que proyecta esas características a 2048 dimensiones. El conjunto de pesos del encoder suma 164.206.336 parámetros (unos 0,4 GB en BF16), lo que lo sitúa en la gama ligera para tareas de visión.
+El codificador tiene 14 capas, procesa imagenes en parches de 16 x 16 y devuelve caracteristicas por parche de dimension 1024. Ademas, el repositorio incluye en `projector.safetensors` el merger de parches 2 x 2 preentrenado original, que devuelve caracteristicas de dimension 2048. Con un tamano de repositorio de 0,4 GB, resulta relevante para quienes quieran inspeccionar, reutilizar o sustituir la torre de vision de LFM3-VL-2B en tareas de extraccion de caracteristicas, memoria de recuperacion visual o investigacion sobre el modelo multimodal.
 
-Su relevancia es práctica: permite reutilizar la parte visual de un VLM de 2B sin cargar el modelo completo, algo útil para prototipar sistemas de búsqueda de imágenes, extracción de features para RAG multimodal o experimentación con la arquitectura LFM3-VL en entornos con recursos limitados. Es un artefacto derivado, no un modelo entrenado desde cero, y hereda la licencia LFM Open License v1.0 del modelo base.
+El modelo publicado no describe idiomas, contexto de texto ni capacidades de generacion, ya que su funcion es visual pura. La licencia es la LFM Open License v1.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de visión (encoder ViT de 14 capas, parches 16 × 16) |
-| Parametros totales | 164.206.336 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa una imagen por invocación; sin límite de tokens de texto) |
-| Tipos de cuantizacion | BF16 en el repositorio; no se documentan otras cuantizaciones |
-| Idiomas soportados | No disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | LFM Open License v1.0 |
-| Formato de pesos | safetensors (encoder + `projector.safetensors`) |
+| Arquitectura | Vision encoder de 14 capas, patching de 16 x 16, con patch merger 2 x 2 opcional en `projector.safetensors` |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de vision; no procesa texto) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
+| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Licencia | LFM Open License v1.0 (`license: other`, `lfm-open-license-v1-0`) |
+| Formato de pesos | safetensors (BF16), con `projector.safetensors` adicional |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder de visión tipo ViT con 14 capas que divide la imagen en parches de 16 × 16 píxeles y produce un vector de 1024 dimensiones por parche. No incluye cabecera de lenguaje ni proyector integrado en el checkpoint principal: el merger de parches 2 × 2 del modelo original se distribuye aparte en `projector.safetensors` y, aplicado sobre la salida del encoder, genera características de 2048 dimensiones. La configuración se recupera desde los metadatos del safetensors (`Lfm3VlConfig`) y la clase de proyector es `Lfm3VlMultiModalProjector`.
+El repositorio contiene la torre de vision extraida de `LiquidAI/LFM3-VL-2B`, escindida como modelo autonomo de extraccion de caracteristicas. El encoder consta de 14 capas, opera sobre parches de 16 x 16 y produce un tensor `last_hidden_state` con caracteristicas de ancho 1024 por parche. El codificador espera `pixel_values` y `image_grid_thw` (numero de parches por imagen en tiempo, altura y anchura), lo que indica un mecanismo de rejilla de parches con posible variabilidad de resolucion.
 
-No se han publicado en la información disponible detalles sobre el dataset de entrenamiento, el número de tokens o imágenes vistas, ni sobre si hubo etapas de alineación (RLHF/DPO). Al tratarse de un recorte del modelo base LiquidAI/LFM3-VL-2B, hereda el entrenamiento de ese VLM, pero el autor no documenta la composición del corpus ni innovaciones técnicas adicionales más allá del empaquetado independiente del encoder y del merger.
+El repositorio incluye tambien el merger de parches 2 x 2 preentrenado original en `projector.safetensors`. Ese merger se instancia como `Lfm3VlMultiModalProjector` a partir de la configuracion embebida en los metadatos del safetensors y proyecta las caracteristicas de 1024 a 2048 dimensiones. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de alineacion (RLHF/DPO) para este componente.
 
 ## Capacidades
 
-- Extracción de características visuales: genera embeddings por parche de 1024 dimensiones (o 2048 tras aplicar el merger) a partir de imágenes RGB.
-- Procesamiento de imágenes individuales mediante `AutoImageProcessor` y `AutoModel` de Transformers.
-- Compatible con el pipeline `image-feature-extraction` de Hugging Face.
-- Integración con visión + lenguaje: las features pueden alimentar a un LLM o a un proyector multimodal para construir un VLM completo.
-- Uso como backbone congelado para tareas downstream (clasificación, recuperación, clustering de imágenes).
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-step por sí mismo.
-- Capacidades multilingües: no aplica (modelo puramente visual).
+- Extraccion de caracteristicas visuales por parche: devuelve `last_hidden_state` con caracteristicas de dimension 1024 para cada parche de 16 x 16.
+- Proyeccion adicional a 2048 dimensiones mediante el patch merger 2 x 2 preentrenado incluido en `projector.safetensors`.
+- Procesamiento de imagenes de resolucion variable controlada por `image_grid_thw`.
+- Integracion nativa con `transformers` (`AutoImageProcessor`, `AutoModel`, `Lfm3VlVisionModel`, `Lfm3VlConfig`).
+- Uso como componente sustituible o reutilizable en pipelines multimodales del ecosistema LFM3-VL.
+- No dispone de generacion de texto, razonamiento linguistico, tool calling, agentes ni capacidades multilingues, al ser exclusivamente un encoder visual.
 
 ## Casos de uso
 
-- Búsqueda de imágenes por similitud: extraer embeddings de 1024 dimensiones por parche y construir un índice vectorial para recuperación aproximada; el tamaño reducido del encoder (0,4 GB) permite indexar grandes catálogos en una sola GPU.
-- RAG multimodal: usar las features visuales como entrada a un proyector y a un LLM para responder preguntas sobre documentos escaneados o capturas, reutilizando la torre de visión del VLM original sin cargar los 2B parámetros completos.
-- Clasificación de imágenes con backbone congelado: entrenar una cabeza lineal sobre los embeddings de parche para detección de defectos en fabricación o moderación de contenido, aprovechando que el encoder ya está preentrenado.
-- Preprocesamiento en pipelines de visión por computador: generar features una vez y reutilizarlas en múltiples tareas downstream (detección, segmentación gruesa, agrupamiento) para ahorrar cómputo.
-- Prototipado de sistemas multimodales: experimentar con la arquitectura LFM3-VL en local antes de escalar al modelo completo LiquidAI/LFM3-VL-2B, validando el formato de features y el proyector.
-- Análisis de imágenes satelitales o médicas de bajo coste: al ser un encoder ligero, puede desplegarse en GPUs de gama media para extracción de features en lotes, con revisión humana posterior.
-- Deduplicación y clustering de imágenes: comparar embeddings normalizados para agrupar imágenes similares en bases de datos o catálogos de producto.
+- Investigacion de la torre de vision de LFM3-VL-2B: cargar solo el encoder permite analizar representaciones por parche y comparar el efecto del merger 2 x 2 frente a las caracteristicas sin proyectar, sin levantar el modelo completo.
+- Recuperacion de imagen (image retrieval) y memoria visual: las caracteristicas de 1024 o 2048 dimensiones pueden indexarse en un motor vectorial tipo FAISS para busqueda por similitud entre imagenes o entre imagen y consultas asociadas.
+- Clasificacion y deteccion con cabezas ligeras: congelar el encoder y entrenar cabezas lineales o MLP sobre las caracteristicas para tareas de clasificacion de imagen, segmentacion por parches o deteccion debil.
+- Pipelines de vision documental: extraer embeddings por parche de paginas escaneadas para agrupar documentos visualmente o alimentar etapas posteriores de OCR y layout.
+- Generacion aumentada por recuperacion visual (RAG multimodal): usar los embeddings de 2048 dimensiones como representacion de imagenes en un indice que alimente a un VLM generativo independiente.
+- Control de calidad y deduplicacion de datasets de imagenes: calcular embeddings de todo un corpus para detectar duplicados casi identicos o agrupaciones por cercania semantica.
+- Inferencia embebida en produccion: al ser solo un encoder BF16 de 0,4 GB de repositorio, puede desplegarse como microservicio de embeddings visuales con baja huella de memoria en comparacion con un VLM completo.
 
 ## Benchmarks y rendimiento
 
@@ -53,37 +52,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,6 GB en BF16 para los pesos del encoder; el merger añade una cantidad marginal. Con imágenes de alta resolución, la memoria de activaciones puede superar 1-2 GB.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 o H100 funcionan sin problema.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna (incluso en GPUs integradas con suficiente memoria compartida, aunque con latencia mayor).
-- Opciones de despliegue: Transformers (PyTorch) es la vía documentada; al ser un encoder visual, no aplica llama.cpp, Ollama o vLLM de forma directa. Puede servirse con TorchServe, FastAPI o Triton.
-- Latencia y throughput estimados: no disponibles; dependerán del tamaño de imagen y del lote, pero al ser un encoder de 14 capas y 164M de parámetros se espera un throughput alto en GPU moderna.
+- VRAM estimada: no disponible de forma exacta; los pesos en BF16 ocupan aproximadamente 0,4 GB en disco, por lo que la VRAM de inferencia debe situarse en el orden de 1-2 GB incluyendo activaciones segun resolucion y numero de parches.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente en la practica; encaja con RTX 3060, RTX 4060, RTX 4090, A10, L4, A100 y H100.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con 4 GB o mas de VRAM.
+- Opciones de despliegue: carga nativa con `transformers` (`AutoModel.from_pretrained(..., dtype="auto")`); tambien es viable exportar a ONNX o usar `torch.compile` para aceleracion. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este repositorio.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Naturaleza | Parametros | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-VL Vision (este) | 164 M | Imagen (parches 16×16) | Extracción de features visuales | LFM Open License v1.0 | Hugging Face |
-| LiquidAI/LFM3-VL-2B | ~2 B (VLM completo) | Imagen + texto | Visión-lenguaje | LFM Open License v1.0 | Hugging Face |
-| CLIP ViT-L/14 | ~428 M | Imagen + texto | Embeddings imagen-texto | MIT (variantes) | Hugging Face / OpenAI |
-| SigLIP base | ~203 M | Imagen + texto | Embeddings imagen-texto | Apache 2.0 (variantes) | Hugging Face |
+| ChangyuLiu/lfm3_vl-vision | Vision encoder de 14 capas extraido de LFM3-VL-2B | no disponible | Parches 16 x 16, features 1024 (o 2048 con merger) | LFM Open License v1.0 | Hugging Face, 51 descargas |
+| LiquidAI/LFM3-VL-2B | VLM completo del que procede | 2B (segun nombre) | Multimodal imagen + texto | LFM Open License v1.0 | Hugging Face |
+| Encoders visuales genericos tipo CLIP/SigLIP | Vision encoder para embeddings | no disponible | Parches y features propios | variable segun modelo | Hugging Face |
 
-La comparación con CLIP o SigLIP es aproximada: este modelo no está entrenado con objetivo contrastivo imagen-texto, por lo que no produce embeddings alineados con texto. Su ventaja es la integración directa con el ecosistema LFM3-VL y su tamaño reducido; su desventaja es la falta de documentación pública sobre calidad de representación y la licencia restrictiva frente a alternativas Apache/MIT.
+La comparativa con encoders alternativos no puede cuantificarse porque no hay benchmarks publicados ni datos de parametros del encoder en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto derivado y no un modelo entrenado de forma independiente: su calidad depende enteramente del modelo base LiquidAI/LFM3-VL-2B.
-- No genera texto ni razona: cualquier uso conversacional requiere acoplarlo a un LLM y a un proyector.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de su rendimiento en tareas de recuperación o clasificación frente a alternativas.
-- Riesgo de sesgos heredados del corpus de entrenamiento del modelo base, no documentado en esta ficha.
-- La licencia LFM Open License v1.0 impone condiciones para uso comercial; es necesario revisar el fichero LICENSE antes de desplegar en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validación comunitaria.
-- No se documentan idiomas ni capacidades multilingües porque el modelo no procesa texto.
-- La fecha de creación indicada (2026-11-26) es futura respecto a la información habitual; conviene verificar la vigencia del repositorio antes de usarlo.
+- No es un modelo generativo: no produce texto, respuestas ni codigo; solo caracteristicas visuales.
+- Los datos de parametros totales, idiomas y cuantizaciones no estan disponibles; no deben inferirse del tamano de 0,4 GB del repositorio, que figura como no verificado.
+- La model card menciona en el ejemplo de uso el repositorio `ChangyuLiu/lfm3_vl_vision-small`, lo que no coincide con el ID real `ChangyuLiu/lfm3_vl-vision`; conviene ajustar el identificador al cargar.
+- Riesgo de sesgo visual heredado del modelo base `LiquidAI/LFM3-VL-2B`; no se documenta ninguna auditoria de sesgos.
+- El uso comercial y la redistribucion estan sujetos a la LFM Open License v1.0; es necesario revisar el archivo LICENSE antes de integrarlo en productos.
+- La proyeccion a 2048 dimensiones depende de cargar `projector.safetensors` y reconstruir el merger con la configuracion de metadatos; un fallo en ese paso produce caracteristicas no compatibles con los consumidores esperados de LFM3-VL.
+- El repositorio tiene una adopcion muy baja (51 descargas, 0 likes) y fue creado y actualizado en fechas recientes; no existe validacion comunitaria del empaquetado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ChangyuLiu/lfm3_vl-vision
+- Repositorio en Hugging Face: https://huggingface.co/ChangyuLiu/lfm3_vl-vision
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-VL-2B
-- Repositorio del modelo base (revisión referenciada): https://huggingface.co/LiquidAI/LFM3-VL-2B/tree/23387beda43c60310348e83e25f78f33c3140d3a
-- Licencia LFM Open License v1.0: https://huggingface.co/ChangyuLiu/lfm3_vl-vision/blob/main/LICENSE

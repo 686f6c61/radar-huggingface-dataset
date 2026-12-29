@@ -2,91 +2,101 @@
 
 ## Resumen
 
-LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-MLX-8bit es una conversion cuantizada en 8 bits del modelo multimodal allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026, publicada por el usuario divinetribe para ejecutarse en Macs con Apple Silicon mediante la libreria mlx-vlm. El modelo original procede de allenai y esta afinado con SFT (supervised fine-tuning); la conversion mantiene intacta la torre de vision y reduce el peso a la mitad frente a bf16.
+LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-MLX-8bit es una conversión a formato MLX en cuantización de 8 bits de un modelo multimodal de 9,7B parámetros desarrollado por AllenAI (modelo base `allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026`, afinado sobre SFT). La conversión la firma el usuario `divinetribe` y está orientada específicamente a equipos con Apple Silicon, empleando `mlx-vlm` como librería de inferencia y conservando intacta la torre de visión del modelo original.
 
-La arquitectura declarada es Qwen3_5ForConditionalGeneration (familia qwen3_5), con 9.7B parametros, y el pipeline es image-text-to-text: acepta imagenes y texto y genera texto. El repositorio ocupa 10.4 GB repartidos en 2 shards y 1260 tensores, y el autor indica que funciona en Macs con 24 GB o mas de memoria unificada.
+Se trata de un modelo `image-text-to-text` basado en la arquitectura `Qwen3_5ForConditionalGeneration` (`qwen3_5`), con 9,7B parámetros. La cuantización de 8 bits con tamaño de grupo 64 reduce el peso a 10,4 GB repartidos en 2 shards (1260 tensores), aproximadamente la mitad de su tamaño en bf16, que su autor describe como prácticamente sin pérdida de calidad.
 
-Su relevancia es practica: permite ejecutar un modelo multimodal de ~9.7B en local en hardware Apple Silicon con cuantizacion de grupo 64 (aproximadamente sin perdida segun el autor), ofreciendo una alternativa GGUF para Windows, Linux, Nvidia y AMD.
+Su relevancia reside en que abre la ejecución local de un modelo multimodal de casi 10B en un Mac con 24 GB de memoria unificada o más, con cifras medidas de throughput (58,5 tokens/s en texto y 58,3 tokens/s con imagen, pico de 11,4 GB) tales que lo hacen viable para proyectos de agentes locales y procesamiento de imagen-texto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (qwen3_5), multimodal con torre de vision |
-| Parametros totales | 9.7B (segun la model card; recuento sin verificar) |
+| Arquitectura | Qwen3_5ForConditionalGeneration (`qwen3_5`), transformer multimodal con torre de visión intacta |
+| Parametros totales | 9,7B |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit, group size 64 (MLX); existe variante GGUF del mismo autor |
+| Tipos de cuantizacion | 8 bits, group size 64 (MLX); versión alternativa en GGUF publicada por el mismo autor |
 | Idiomas soportados | no disponible |
-| Licencia | other (la del modelo base allenai; condiciones no detalladas) |
-| Formato de pesos | safetensors (MLX, 1260 tensores, 10.4 GB en 2 shards) |
+| Licencia | other (heredada del modelo base de AllenAI) |
+| Formato de pesos | safetensors (MLX, 10,4 GB en 2 shards, 1260 tensores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una arquitectura Qwen3_5ForConditionalGeneration, es decir, un modelo de lenguaje de la familia qwen3_5 combinado con una torre de vision para entrada image-text-to-text. La conversion a MLX conserva la torre de vision intacta y aplica cuantizacion de 8 bits con tamano de grupo 64, lo que, segun el autor, resulta practicamente sin perdida y reduce el tamano a la mitad respecto a bf16.
+La arquitectura es `qwen3_5`, multidireccional/multimodal: un transformer de tipo Qwen que integra una torre de visión, de modo que el modelo acepta imágenes y texto conjuntamente (pipeline `image-text-to-text`). La conversión a MLX conserva la torre de visión sin modificar y cuantiza el resto a 8 bits con group size 64.
 
-El modelo base allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026 ha pasado por una fase de SFT (el nombre incluye "Single-SFT"). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO. La conversion se realizo con mlx 0.32.5, mlx-vlm 0.8.4, mlx-lm 0.32.3.dev26+g3c5fda5c2, transformers 5.24.1 y huggingface_hub 1.33.0.
+Los datos de entrenamiento no están disponibles en la información proporcionada: no se indican número de tokens, composición del dataset, ni si se usaron métodos como RLHF, DPO o SFT (el nombre del modelo base incluye la denominación "SFT", pero no se detallan detalles del proceso). La conversión se realizó con mlx 0.32.5, mlx-vlm 0.8.4, mlx-lm 0.32.3.dev26+g3c5fda5c2, transformers 5.24.1 y huggingface_hub 1.33.0.
 
 ## Capacidades
 
-- Generacion de texto en modo solo texto (con `num_images=0` y sin argumento `image=`).
-- Comprension de imagenes y generacion de descripciones (image-text-to-text).
-- Razonamiento aritmetico basico: el autor reporta acierto en "17 x 23" respondiendo 391.
-- Descripcion de formas, colores y texto en imagenes: el autor reporta una prueba de vision superada.
-- Conversacional: la model card incluye la etiqueta "conversational" y usa plantilla de chat aplicada con `apply_chat_template`.
-- Soporte de tool calling, agentes y multi-step reasoning: no disponible (no se menciona en la informacion proporcionada).
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Capacidades especiales (thinking mode, audio, etc.): no disponible.
+- Generación de texto y conversación multi-turno (tag `conversational`).
+- Comprensión de imágenes junto con texto (descripción, razonamiento visual; el modelo es `vision` y `multimodal`).
+- Capacidad aritmética: en la prueba del autor, el modelo respondió correctamente a "17 x 23" con "391".
+- Descripción de imágenes: en la prueba del autor, describió formas, colores y texto de una imagen de prueba.
+- Soporte de chat template vía `mlx-vlm` (función `apply_chat_template`), con conmutación opcional a modo solo texto mediante `num_images=0`.
+- Capacidad de agentes y tool calling: no disponible en la información proporcionada.
+- Capacidades multilingües y de audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente local en Mac para preguntas sobre imagenes: cargando el modelo con mlx-vlm en un Mac con 24 GB o mas de memoria unificada, se pueden enviar fotografias y obtener descripciones o respuestas en texto sin depender de la nube.
-- Descripcion automatica de imagenes para accesibilidad: el modelo puede generar descripciones de formas, colores y texto visible, util para etiquetar contenido en un flujo local.
-- OCR asistido y extraccion de texto en imagenes: en la prueba del autor identifico el texto "MLX 42" (aunque lo transcribio como "MX42"), lo que lo hace util como primer paso de extraccion de texto en capturas o documentos.
-- Prototipado de aplicaciones multimodal en Apple Silicon: con 58.3-58.5 tokens/s y 11.4 GB de pico de memoria en un M5 de 128 GB, es adecuado para desarrollos interactivos locales con mlx-vlm o LM Studio (motor MLX).
-- Procesamiento por lotes en local de imagenes y texto: la cuantizacion de 8 bits reduce el peso a 10.4 GB, permitiendo ejecutar el modelo en equipos con memoria unificada moderada sin GPU dedicada.
-- Evaluacion e investigacion de modelos LitAgent afinados con SFT: sirve como punto de partida para comparar el comportamiento del modelo base allenai frente a su version cuantizada en tareas de vision y texto.
-- Despliegue en entornos no Apple: para Windows, Linux, Nvidia o AMD el autor remite a la variante GGUF del mismo modelo, pensada para llama.cpp y similares.
+- Comprensión de capturas de pantalla y documentos en un Mac personal: se puede invocar `mlx-vlm` con una imagen y una pregunta en lenguaje natural; la torre de visión intacta y el tamaño de 10,4 GB encajan en 24 GB de memoria unificada.
+- Asistente local de conversación en Apple Silicon: el modelo soporta chat multi-turno con chat template; su throughput medido (58 tokens/s) permite respuestas interactivas en tiempo real.
+- Procesamiento por lotes de imágenes en un Mac: mediante `mlx-vlm` en modo script, el modelo puede describir o etiquetar colecciones de fotos localmente sin conexión, a más de 50 tokens/s.
+- Prototipado de agentes de visión (extracción de texto, descripción de gráficos, preguntas sobre imágenes): al ser un modelo `image-text-to-text` con licencia `other`, es adecuado para experimentación en entornos de investigación con Apple Silicon.
+- Inferencia offline en entornos sin canal a servicios externos: la ejecución con MLX solo descarga los pesos una vez y después funciona en local, útil para tratamientos de datos sensibles.
+- Evaluación de modelos multimodales en metal aplicación con LM Studio: el autor indica compatibilidad con LM Studio en su motor MLX, lo que permite uso interactivo de chat e imagen sin programación.
+- Uso en flujos de conversión/portabilidad: el autor publica además una versión GGUF para Windows, Linux, Nvidia y AMD, permitiendo verificar el mismo modelo con cuantización 8-bit en distintos motores (en este caso, la variante MLX se suministra para Apple Silicon).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta dos pruebas cualitativas superadas (aritmetica basica y descripcion de imagen) y metricas de velocidad: 58.5 tokens/s en texto, 58.3 tokens/s con imagen, con greedy decoding en un MacBook Pro M5 de 128 GB mediante mlx-vlm.
+No se han publicado resultados de benchmarks en la informacion disponible (MLU, HumanEval, GSM8K, etc.). El autor sí documenta pruebas cualitativas y de velocidad ejecutadas en un MacBook Pro M5 de 128 GB con mlx-vlm y decodificación greedy:
+
+| Prueba | Entrada | Resultado | Estado |
+|---|---|---|---|
+| Aritmética | "What is 17 times 23? Reply with just the number." | "391" | correcto |
+| Visión | Imagen de prueba (círculo rojo, cuadrado azul, texto "MLX 42"); petición de describir formas, colores y texto | Descripción de círculo rojo, cuadrado azul y texto; identificó el texto como "MX42" | correcto (con imprecisión en el orden de caracteres) |
+| Velocidad (texto) | — | 58,5 tokens/s | — |
+| Velocidad (con imagen) | — | 58,3 tokens/s | — |
+| Memoria pico | — | 11,4 GB | — |
 
 ## Requisitos de hardware
 
-- Memoria unificada: el autor indica un Mac con Apple Silicon (M1 o posterior) y 24 GB o mas de memoria unificada.
-- Pico de memoria medido: 11.4 GB en el M5 de 128 GB durante las pruebas del autor.
-- Tamano en disco: 10.4 GB (2 shards safetensors, 8-bit).
-- GPU recomendadas: no disponible (el modelo esta orientado a Apple Silicon; para Nvidia/AMD el autor remite a la variante GGUF).
-- Opciones de despliegue: mlx-vlm (Python) y LM Studio con motor MLX en Mac; GGUF para Windows, Linux, Nvidia o AMD.
-- Latencia y throughput: 58.5 tokens/s en texto y 58.3 tokens/s con imagen, medidos con greedy decoding en un M5 de 128 GB.
+- VRAM (en Apple Silicon, memoria unificada): el autor recomienda 24 GB o más; el repositorio pesa 10,4 GB y la memoria pico medida es 11,4 GB.
+- GPU recomendadas: Apple Silicon M1 o posterior (los pesos son de formato MLX, específico de Apple). En Windows, Linux, Nvidia o AMD el autor remite a la versión GGUF del mismo modelo.
+- En GPU de consumo (tarjetas discretas): no es aplicable la variante MLX; no disponible para este formato.
+- Opciones de despliegue: `mlx-vlm` (Python) y LM Studio en Mac con motor MLX. El autor proporciona también una build GGUF para otros sistemas.
+- Latencia y throughput: 58,5 tokens/s en texto y 58,3 tokens/s con imagen en un MacBook Pro M5 de 128 GB; pico de memoria 11,4 GB (decodificación greedy).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LitAgent-Single-SFT-9B-MLX-8bit (este) | 9.7B | no disponible | other | Hugging Face, MLX | Conversion 8-bit para Apple Silicon; vision intacta |
-| allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026 | 9.7B | no disponible | other | Hugging Face | Modelo base en precision original (no cuantizado) |
-| divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-GGUF | 9.7B (mismo origen) | no disponible | other | Hugging Face, GGUF | Variante GGUF para Windows, Linux, Nvidia y AMD |
+| LitAgent-Single-SFT-9B (MLX 8-bit) | 9,7B | no disponible | 58,5 tok/s texto / 58,3 tok/s imagen en M5 (prueba del autor) | other (AllenAI) | Hugging Face, formato MLX |
+| LitAgent-Single-SFT-9B (original bf16) | 9,7B | no disponible | no disponible | other (AllenAI) | Hugging Face |
+| LitAgent-Single-SFT-9B (GGUF) | 9,7B | no disponible | no disponible | other (AllenAI) | Hugging Face, formato GGUF |
+| Modelos Qwen3_5 multimodales genéricos | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento para comparar con otros modelos de la misma categoria.
+No se dispone de datos de benchmarks ni de parámetros de modelos de la misma categoría en la información proporcionada; la comparación se limita a las variantes del mismo modelo base publicadas por el autor.
 
 ## Limitaciones y advertencias
 
-- La licencia es "other" (heredada del modelo base allenai): no se detallan las condiciones, por lo que hay que revisar la licencia del modelo base antes de un uso comercial.
-- El recuento de parametros (9.7B) no esta verificado; no debe usarse para inferir el tamano de los pesos ni la VRAM.
-- No hay informacion sobre idiomas soportados ni sobre sesgos conocidos.
-- La longitud de contexto no esta documentada.
-- Riesgo de alucinacion: en la prueba de vision el autor reporta que el modelo transcribio "MLX 42" como "MX42", lo que indica errores de transcripcion de texto en imagenes.
-- Conversion realizada por un tercero (divinetribe); el rendimiento y la fidelidad respecto al modelo base dependen de la conversion.
-- Solo para Apple Silicon en esta variante; en otras plataformas hay que usar la version GGUF.
+- Licencia `other`, no especificada en detalle: es necesario revisar las condiciones del modelo base de AllenAI antes de cualquier uso comercial o de redistribución.
+- La cuantización 8-bit con group size 64 introduce una pérdida de calidad descrita por el autor como "near-lossless", pero no cuantificada con benchmarks.
+- En la prueba de visión el modelo transcribió "MLX 42" como "MX42": riesgo de errores en lectura de texto en imágenes (OCR impreciso).
+- Riesgo de alucinación: no evaluado; no hay datos de benchmarks ni de tasa de errores.
+- La ventana de contexto no está documentada en la información disponible, lo que impide planificar tareas que dependan de contexto largo.
+- Idiomas soportados no documentados; no se garantiza el multilingüismo.
+- Formato MLX exclusivo de Apple Silicon: no se puede ejecutar en GPU Nvidia/AMD ni en Windows/Linux sin usar la variante GGUF (que no es la misma conversión).
+- No se documentan capacidades de tool calling, agentes o razonamiento multi-paso; no asumirlas en producción.
+- Fecha del modelo base en el nombre (12-04-2026) y repositorio creado en diciembre de 2026: verificar vigencia y mantenimiento del proyecto.
+- El autor recomienda 24 GB de memoria unificada como mínimo; máquinas con menos memoria no podrán cargar el modelo aunque el peso en disco sea 10,4 GB.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-MLX-8bit
+- Hugging Face (este repositorio): https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-MLX-8bit
 - Modelo base: https://huggingface.co/allenai/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026
-- Variante GGUF: https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-GGUF
+- Variante GGUF del mismo autor: https://huggingface.co/divinetribe/LitAgent-Single-SFT-9B-lgb6a0-2n-12-04-2026-GGUF
 - Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
-- Repositorio GitHub del autor (claude-code-local): https://github.com/nicedreamzapp/claude-code-local
-- Perfil GitHub del autor: https://github.com/nicedreamzapp
-- Libreria mlx-vlm: https://github.com/Blaizzy/mlx-vlm
+- Perfil del autor en GitHub: https://github.com/nicedreamzapp
+- Repositorio del autor (claude-code-local): https://github.com/nicedreamzapp/claude-code-local
+- Librería de inferencia mlx-vlm: https://github.com/Blaizzy/mlx-vlm

@@ -5,7 +5,7 @@
   "author": "AMAImedia",
   "url": "https://huggingface.co/AMAImedia/Hy4.1-flash-BF16-GGUF",
   "created_at": "2026-12-25T19:58:33.000Z",
-  "updated_at": "2026-12-26T19:16:01.000Z",
+  "updated_at": "2026-12-28T10:53:47.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -37,14 +37,14 @@
     "imatrix"
   ],
   "likes": 0,
-  "downloads_30d": 191,
+  "downloads_30d": 228,
   "trending_score": 0,
   "parameters": 220257630765,
   "parameters_human": "220.26B",
   "storage_bytes": 576841338135,
   "storage_human": "576.8 GB",
   "context_length": 1048576,
-  "base_model": "bartowski/Hy4.1-flash-GGUF, tencent/Hy4.1-flash",
+  "base_model": "tencent/Hy4.1-flash, bartowski/Hy4.1-flash-GGUF",
   "formats": [
     "gguf",
     "safetensors"

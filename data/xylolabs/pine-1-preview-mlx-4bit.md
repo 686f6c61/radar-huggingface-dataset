@@ -2,103 +2,115 @@
 
 ## Resumen
 
-Pine-1-Preview-MLX-4bit es una cuantización en 4 bits para Apple Silicon (formato MLX) del modelo multimodal Xylolabs/Pine-1-Preview, un MoE de 35B parámetros totales con 3B activos, derivado de Qwen/Qwen4-35B-A3B y ajustado por Xylolabs para razonamiento, programación y uso de herramientas, con soporte añadido de coreano. El repositorio ocupa 36,15 GB e incluye el codificador de visión en BF16, fragmentos PLE n-gram de capa 2 y un drafter MTP de 8 bits.
+Pine-1-Preview-MLX-4bit es una cuantizacion en 4 bits del modelo multimodal Pine-1-Preview de Xylolabs, distribuida en formato MLX para ejecucion en Apple Silicon. El modelo base es un MoE multimodal de 35B parametros totales con 3B activos (35B-A3B), afinado a partir de Qwen/Qwen4-35B-A3B para razonamiento, codigo y uso de herramientas, con soporte adicional de coreano. La cuantizacion reduce el peso de 61,15 GB (8 bits) a 36,15 GB (4 bits), lo que permite ejecutarlo en Macs de 48 a 64 GB de memoria unificada.
 
-El modelo base emplea 40 capas híbridas (Gated DeltaNet más atención dispersa), 256 expertos y una tabla n-gram de 20B parámetros, e incorpora decodificación especulativa nativa mediante MTP. Esta versión cuantizada está pensada para ejecutarse en Macs de Apple Silicon de 48-64 GB o más, con una pérdida de fidelidad medida frente al modelo en BF16 de solo 0,032 de KL en WikiText-2 y un 92,38% de acuerdo top-1.
+La relevancia de esta ficha radica en que demuestra una cuantizacion selectiva por modulo: los expertos enrutados usan 4/5 bits, el modulo PLE usa 4 bits, y atencion, DeltaNet, embeddings y LM head se mantienen en 8 bits, mientras que normas, routers y vision permanecen en BF16/FP32. El resultado es una perdida de fidelidad medida (KL de 0,032 en WikiText-2 frente a BF16, con 92,38 % de acuerdo top-1) que hace viable desplegar un MoE de 35B en hardware de consumo Apple.
 
-Su relevancia actual radica en que permite desplegar localmente un MoE multimodal de 35B con capacidades de agente y visión en hardware de consumo de Apple, algo que la versión BF16 no permite, manteniendo una licencia Apache-2.0 permisiva para uso comercial.
+El modelo conserva la arquitectura hibrida del base: 40 capas que combinan Gated DeltaNet y atencion dispersa, 256 expertos, una tabla de n-gramas de 20B, codificador de vision y decodificacion especulativa MTP nativa. La licencia Apache 2.0 facilita su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal con 40 capas híbridas (Gated DeltaNet + atención dispersa), 256 expertos, codificador de visión y MTP nativo |
-| Parametros totales | 35B (modelo base Pine-1-Preview 35B-A3B) |
+| Arquitectura | MoE hibrida (Gated DeltaNet + atencion dispersa), multimodal con codificador de vision y tabla n-grama de 20B |
+| Parametros totales | 35B (modelo base 35B-A3B) |
 | Parametros activos | 3B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit MLX: expertos enrutados 4/5-bit afín (group_size=64), PLE 4-bit, atención/DeltaNet/embeddings/lm_head 8-bit, normas/routers/visión BF16/FP32; drafter MTP 8-bit |
-| Idiomas soportados | no disponibles (la model card del base menciona soporte de coreano) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX); repo de 36,15 GB con model-vision.safetensors (893 MB) y model-mtp.safetensors (913 MB) |
+| Tipos de cuantizacion | 4 bits MLX (expertos 4/5-bit affine con group_size=64, PLE 4-bit, atencion/DeltaNet/embeddings/LM head 8-bit, normas/routers/vision BF16/FP32) |
+| Idiomas soportados | ingles y coreano (no se detalla la lista completa) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Pine-1-Preview es un MoE multimodal de 35B parámetros con 3B activos, ajustado a partir de Qwen/Qwen4-35B-A3B (commit a9d6b78afa0d). Su arquitectura combina 40 capas híbridas que alternan Gated DeltaNet con atención dispersa, 256 expertos enrutados, una tabla PLE n-gram de 20B parámetros y un codificador de visión. Incluye además un drafter MTP (multi-token prediction) nativo para decodificación especulativa.
+Pine-1-Preview se construye sobre Qwen/Qwen4-35B-A3B, un MoE de 35B parametros con 3B activos. La arquitectura combina 40 capas hibridas que alternan Gated DeltaNet (una variante de atencion lineal/SSM) y atencion dispersa, con 256 expertos enrutados y una tabla de n-gramas de 20B parametros. Incluye un codificador de vision para tareas multimodales y un drafter MTP (multi-token prediction) nativo que permite decodificacion especulativa. El modelo fue afinado por Xylolabs para razonamiento, generacion de codigo y uso de herramientas, con soporte anadido de coreano.
 
-Esta versión MLX-4bit aplica una cuantización selectiva: los expertos enrutados usan cuantización afín de 4/5 bits con group_size=64, el PLE se cuantiza a 4 bits, mientras que atención, DeltaNet, embeddings y lm_head se mantienen en 8 bits, y normas, routers y visión permanecen en BF16/FP32 para preservar precisión. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
+Los detalles de entrenamiento (numero de tokens, composicion del dataset, si hubo RLHF o DPO) no estan disponibles en la informacion proporcionada. Esta version concreta es una cuantizacion MLX de 4 bits del checkpoint Pine-1-Preview (`a9d6b78afa0d`) con vision en BF16, PLE en BF16 y un drafter MTP en 8 bits; la cuantizacion se aplica de forma selectiva por tipo de modulo, tal como se detalla en la tabla de especificaciones.
 
 ## Capacidades
 
-- Generación de texto, razonamiento y matemáticas avanzadas (AIME 2026, GPQA Diamond, MMLU-Pro).
-- Generación de código y resolución de problemas de programación (LiveCodeBench v6, HumanEval+).
-- Visión: procesamiento multimodal mediante codificador de visión en BF16 incluido en el repo.
-- Uso de herramientas y agentes: automatización de flujos (AutomationBench) y seguimiento de instrucciones (IFEval, IFBench).
-- Capacidades multilingües, con soporte específico de coreano (benchmarks CLIcK, KMMLU-Pro, KoBALT).
-- Decodificación especulativa mediante MTP nativo para acelerar la inferencia.
-- Modo de despliegue optimizado para Apple Silicon con mlx-lm y oMLX (con offload PLE a SSD en Macs de 48 GB).
+- Generacion de texto conversacional en ingles y coreano.
+- Razonamiento matematico y de proposito general (evaluado en AIME 2026, GPQA Diamond, MMLU-Pro, SuperGPQA).
+- Generacion y comprension de codigo (LiveCodeBench v6, HumanEval+).
+- Procesamiento de imagenes mediante codificador de vision (el modelo base es multimodal).
+- Seguimiento de instrucciones (IFEval, IFBench).
+- Uso de herramientas y automatizacion de tareas (AutomationBench).
+- Decodificacion especulativa mediante drafter MTP nativo (con `oMLX >= 0.8.6rc1`).
+- Capacidades de agente y razonamiento multi-paso, con soporte de "agentes de codigo" mediante prompt de inicio rapido documentado.
+- No se mencionan de forma explicita el modo thinking ni capacidades de audio en la informacion disponible.
 
 ## Casos de uso
 
-- Asistentes de programación locales en Mac: el modelo puede atender tareas de generación y revisión de código (92,1% en HumanEval+) en un portátil de Apple Silicon a través de mlx-lm u oMLX, sin envío de datos a la nube.
-- Automatización de agentes con herramientas: integrable en flujos tipo Zapier o CLI mediante su capacidad de function calling, evaluada en AutomationBench.
-- Análisis de documentos con imágenes: el codificador de visión permite extraer información de capturas, gráficos o documentos escaneados en un flujo local.
-- Razonamiento matemático y científico asistido: útil en entornos educativos o de investigación para resolver problemas de nivel matemático superior con verificación razonada.
-- Procesamiento de texto en coreano: tareas de traducción, resumen o seguimiento de instrucciones en coreano con métricas competitivas frente a otros modelos regionales.
-- Prototipado de investigación en Apple MLX: entorno de referencia para experimentar con cuantización de MoE y con MTP decoding sin requerir GPUs dedicadas.
+- Asistente de codigo local en Mac: ejecutar el modelo con `mlx-lm` u `oMLX` en un Mac de 48-64 GB para autocompletado, revision y generacion de codigo sin depender de la nube, aprovechando la cuantizacion de 4 bits que reduce el peso a 36,15 GB.
+- Procesamiento de documentos con imagenes: al conservar el codificador de vision en BF16, el modelo puede describir capturas, diagramas o tablas en flujos de trabajo de oficina, siempre que se use `oMLX` con soporte de vision.
+- Agente de automatizacion de tareas: integrable con flujos tipo Zapier o herramientas CLI mediante function calling; el modelo obtiene 26,7 % en AutomationBench (Zapier 60Q), por lo que es adecuado para tareas moderadas y no criticas.
+- Atencion al cliente en coreano e ingles: conversaciones multi-turno en ambos idiomas, con la advertencia de que el contexto maximo no esta documentado y debe verificarse.
+- Razonamiento tecnico asistido: apoyo en resolucion de problemas de matematicas y ciencias (83,3 % en AIME 2026, 86,4 % en GPQA Diamond) para investigacion interna o prototipado.
+- Evaluacion de modelos en entornos sin GPU: investigadores que necesiten probar un MoE de 35B-A3B en hardware Apple sin acceso a A100/H100, usando MLX como backend.
+- Despliegue en produccion local para privacidad: al ejecutarse integramente en el Mac, los datos no salen del dispositivo, lo que resulta adecuado para entornos con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks del modelo base Pine-1-Preview (extraídos de la model card):
+Resultados publicados por el autor en la model card (modelo base Pine-1-Preview frente a alternativas):
 
 | Benchmark | Pine-1-Preview | Solar Mini 4.5 | Mi:dm K 3.0 Pro | Qwen4-35B-A3B |
 |---|---:|---:|---:|---:|
-| Parámetros | 35B-A3B | 34B-A3B | 120B-A12B | 35B-A3B |
-| AIME 2026 / GPQA Diamond | 83,3% / 86,4% | 90,0% / 86,9% | 93,3% / 80,3% | 93,3% / 85,1% |
-| MMLU-Pro / SuperGPQA | 83,6% / 64,8% | 82,7% / 59,8% | 80,4% / 59,8% | 84,6% / 66,5% |
-| LiveCodeBench v6 / HumanEval+ | 53,7% / 92,1% | 71,4% / 94,5% | 55,4% / 95,1% | 56,6% / 91,8% |
-| IFEval (EN) / IFBench | 90,4% / 50,9% | 96,3% / 86,9% | 86,7% / 81,1% | 89,6% / 45,9% |
-| CLIcK / KMMLU-Pro / KoBALT | 79,8% / 70,2% / 55,1% | 90,8% / 75,6% / 65,4% | 84,9% / 72,5% / 58,9% | 82,7% / 72,2% / 60,1% |
-| AutomationBench (Zapier 60Q) | 26,7% | 13,3% | 1,7% | 46,7% |
-| KoBALT-700 CJK Leak | 8,7% | 13,7% | 28,1% | 59,4% |
+| Parametros | 35B-A3B | 34B-A3B | 120B-A12B | 35B-A3B |
+| AIME 2026 / GPQA Diamond | 83,3 % / 86,4 % | 90,0 % / 86,9 % | 93,3 % / 80,3 % | 93,3 % / 85,1 % |
+| MMLU-Pro / SuperGPQA | 83,6 % / 64,8 % | 82,7 % / 59,8 % | 80,4 % / 59,8 % | 84,6 % / 66,5 % |
+| LiveCodeBench v6 / HumanEval+ | 53,7 % / 92,1 % | 71,4 % / 94,5 % | 55,4 %† / 95,1 % | 56,6 % / 91,8 % |
+| IFEval (EN) / IFBench | 90,4 % / 50,9 % | 96,3 % / 86,9 % | 86,7 % / 81,1 % | 89,6 % / 45,9 % |
+| CLIcK / KMMLU-Pro / KoBALT | 79,8 % / 70,2 % / 55,1 % | 90,8 % / 75,6 % / 65,4 % | 84,9 % / 72,5 % / 58,9 % | 82,7 % / 72,2 % / 60,1 % |
+| AutomationBench (Zapier 60Q) | 26,7 % | 13,3 % | 1,7 % | 46,7 % |
+| KoBALT-700 CJK Leak ↓ | 8,7 % | 13,7 % | 28,1 % | 59,4 % |
 
-Rendimiento de la cuantización frente al modelo en BF16 (medido en PyTorch en fp32 sobre WikiText-2, chat y texto reservado):
+Fidelidad de la cuantizacion MLX 4-bit frente a BF16 (medido en PyTorch fp32):
 
-| Cuantización | Tamaño | WikiText-2 KL | top-1 | Chat KL | Held-out KL | top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|
-| MLX-8bit | 61,15 GB | 0,011627 | 95,37% | 0,013437 | 0,011742 | 95,90% |
-| MLX-4bit | 36,15 GB | 0,032334 | 92,38% | 0,035053 | 0,038608 | 92,31% |
+| MLX 8-bit | 61,15 GB | 0,011627 | 95,37 % | 0,013437 | 0,011742 | 95,90 % |
+| MLX 4-bit | 36,15 GB | 0,032334 | 92,38 % | 0,035053 | 0,038608 | 92,31 % |
+
+Notas del autor: HumanEval+ y LiveCodeBench fueron recalificados tras un fallo de evaluacion; en LiveCodeBench Pine-1-Preview baja de 57,7 % a 53,7 %. La marca † puede estar infravalorada por el evaluador anterior. En el examen CSAT 2027 (358 preguntas de texto) el modelo obtiene 271,4 frente a Solar 327,7, Qwen4 304,4 y Mi:dm 303,7.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 36,15 GB de pesos en 4-bit; cabe en Macs de Apple Silicon de 48-64 GB o más (la model card recomienda MLX-8bit en Macs de 96 GB+).
-- GPU recomendadas: Apple Silicon (M-series) exclusivamente; se requiere mlx >= 0,32.5 y mlx-lm (PR 2140) u oMLX >= 0.8.6rc1.
-- Opciones de despliegue: mlx-lm para texto; oMLX para visión, offload PLE a SSD (en Macs de 48 GB) y decodificación MTP.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/memoria unificada estimada: 36,15 GB para la cuantizacion 4 bits; el autor recomienda Macs con 48 a 64 GB o mas. En Macs de 96 GB sugiere la version MLX-8bit (61,15 GB).
+- En Macs de 48 GB se puede activar `qwen4_ple_ssd_offload` en `oMLX` para descargar el modulo PLE a SSD.
+- GPU recomendadas: Apple Silicon con 48-64 GB de memoria unificada (M-series Pro/Max/Ultra). No se ha documentado despliegue en GPU NVIDIA para esta cuantizacion MLX.
+- Despliegue: `mlx-lm` (commit fijado 7b35ab57159442082a64f0a8282ea61b4940cd17 con MLX 0.32.5 o superior) para texto; `oMLX >= 0.8.6rc1` para vision, offload de PLE y MTP. El modelo base dispone de versiones GGUF y para vLLM 0.36.0 o nightly.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|
-| Pine-1-Preview-MLX-4bit | 35B-A3B (MoE, cuantizado) | Apache-2.0 | Hugging Face (MLX) | Multimodal, MTP, foco en coreano |
-| Pine-1-Preview-MLX-8bit | 35B-A3B (MoE, 8-bit) | Apache-2.0 | Hugging Face | Requiere 96 GB+ en Mac |
-| Qwen4-35B-A3B | 35B-A3B | no disponible | Hugging Face | Modelo base original |
-| Solar Mini 4.5 | 34B-A3B | no disponible | no disponible | Mejor en LiveCodeBench, IFEval y coreano en benchmarks reportados |
+| Modelo | Parametros | Contexto | MMLU-Pro | HumanEval+ | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Pine-1-Preview (base de esta ficha) | 35B-A3B | no disponible | 83,6 % | 92,1 % | Apache 2.0 | Hugging Face (GGUF, MLX 8/4-bit) |
+| Qwen4-35B-A3B | 35B-A3B | no disponible | 84,6 % | 91,8 % | no disponible | Hugging Face |
+| Solar Mini 4.5 | 34B-A3B | no disponible | 82,7 % | 94,5 % | no disponible | no disponible |
+| Mi:dm K 3.0 Pro | 120B-A12B | no disponible | 80,4 % | 95,1 % | no disponible | no disponible |
+
+En automatizacion, Pine-1-Preview (26,7 %) supera a Solar Mini 4.5 (13,3 %) y Mi:dm K 3.0 Pro (1,7 %), pero queda por debajo de Qwen4-35B-A3B (46,7 %). En coreano (KMMLU-Pro, KoBALT) Solar Mini 4.5 lidera; Pine-1-Preview queda cerca de Qwen4 y por encima de Mi:dm en KoBALT. La cuantizacion MLX 4-bit es especifica de Apple Silicon y no tiene equivalente directo en las alternativas listadas.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 4 bits introduce pérdida de fidelidad frente a BF16 (KL 0,032 en WikiText-2, top-1 92,38%), lo que puede afectar tareas de alta precisión.
-- Riesgo de alucinación inherente a modelos generativos; se recomienda verificación en casos sensibles.
-- Restricción de plataforma: solo funciona en Apple Silicon con mlx >= 0,32.5 y versiones pre-release o forks de mlx-lm/oMLX; no hay releases estables que soporten Qwen4 según la model card.
-- En Macs de 48 GB es necesario activar offload PLE a SSD, lo que puede penalizar la latencia.
-- Idiomas soportados no documentados oficialmente; el soporte de coreano proviene de la model card del base.
-- Longitud de contexto no disponible; evaluar antes de usarlo en flujos con prompts muy largos.
-- Los benchmarks reportados por el autor incluyen correcciones recientes (2026-12-22 a 2026-12-24); algunas puntuaciones podrían variar con configuraciones equitativas.
+- Alucinacion: no se documentan tasas, pero al ser un modelo afinado sobre Qwen4-35B-A3B, persisten los riesgos habituales de los LLM en razonamiento y hechos.
+- Sesgos: no se ha publicado analisis de sesgos; el soporte linguistico se limita a ingles y coreano (no se detalla la lista completa).
+- Contexto maximo no disponible: no se puede planificar el uso en conversaciones largas sin verificar la ventana real.
+- Restricciones de licencia: Apache 2.0 permite uso comercial; revisar NOTICE y las condiciones del modelo base (Qwen4-35B-A3B) por si anaden requisitos adicionales.
+- Rendimiento inferior al modelo base Qwen4 en varias tareas (AIME 2026: 83,3 % frente a 93,3 %; LiveCodeBench v6: 53,7 % frente a 56,6 %); usar con cautela en contextos que exijan maximas cotas de razonamiento o codigo.
+- Caveats de produccion: la cuantizacion 4-bit pierde fidelidad (KL 0,032) y el top-1 cae a 92,38 %, por lo que se recomienda validar tareas sensibles. Requiere versiones especificas de MLX y `mlx-lm` (o `oMLX` para vision), lo que complica el despliegue en entornos gestionados.
+- El benchmark de coreano muestra una fuga CJK (8,7 %) inferior a la de Qwen4 (59,4 %), pero no nula; conviene revisar salidas en ese idioma.
+- Los resultados del examen CSAT 2027 son inferiores a los de Solar y Qwen4, lo que sugiere cierta debilidad en razonamiento academico coreano.
 
 ## Enlaces
 
-- [Hugging Face: Xylolabs/Pine-1-Preview-MLX-4bit](https://huggingface.co/Xylolabs/Pine-1-Preview-MLX-4bit)
-- [Modelo base: Xylolabs/Pine-1-Preview](https://huggingface.co/Xylolabs/Pine-1-Preview)
-- [Cuantización 8-bit: Xylolabs/Pine-1-Preview-MLX-8bit](https://huggingface.co/Xylolabs/Pine-1-Preview-MLX-8bit)
-- [Modelo original: Qwen/Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-- [PR 2140 de mlx-lm](https://github.com/ml-explore/mlx-lm/pull/2140)
-- [Sitio de Xylolabs](https://xylolabs.com/en/)
+- Hugging Face: https://huggingface.co/Xylolabs/Pine-1-Preview-MLX-4bit
+- Modelo base: https://huggingface.co/Xylolabs/Pine-1-Preview
+- Version GGUF: https://huggingface.co/Xylolabs/Pine-1-Preview-GGUF
+- Version MLX 8-bit: https://huggingface.co/Xylolabs/Pine-1-Preview-MLX-8bit
+- Guia de ejecucion Model Zoo: https://modelzoo.xylolabs.com/m/pine-1-preview-mlx-4bit/
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Web de Xylolabs: https://xylolabs.com/en/
+- Modelo Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B

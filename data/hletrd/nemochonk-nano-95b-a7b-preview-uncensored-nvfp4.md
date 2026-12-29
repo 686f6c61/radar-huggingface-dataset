@@ -2,112 +2,117 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-Uncensored-NVFP4 es una cuantizacion en formato NVFP4 de los pesos abliterated del modelo Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored, perteneciente a la familia Mistral 5 Preview y desarrollada en colaboracion con NVIDIA a traves de la Nemotron Coalition. Se trata de un modelo mixto de expertos (MoE) con 95,2B parametros totales y 6,7B activos, disenado para ofrecer capacidad frontera con un coste de inferencia reducido y un footprint de GPU pequeno. Soporta entrada multimodal texto e imagen con salida de texto y una ventana de contexto de 1M tokens.
+NemoChonk-Nano-95B-A7B-Preview-Uncensored-NVFP4 es una version cuantizada en NVFP4 del modelo Mistral 5 Nano Preview (familia NemoChonk), un modelo de mezcla de expertos (MoE) con 95,2 mil millones de parametros totales y 6,7 mil millones activos. Lo publica el usuario hletrd a partir del checkpoint base hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored, que a su vez deriva del Mistral 5 Nano Preview desarrollado por Mistral AI junto a NVIDIA en el marco de la Nemotron Coalition.
 
-El modelo base ha sido objeto de un proceso de abliteration que elimina los rechazos ante peticiones sensibles, lo que da lugar a la variante Uncensored. Esta version concreta aplica cuantizacion NVFP4 mediante compressed-tensors con group_size=16 sobre los pesos abliterated, manteniendo la torre de vision en BF16. El resultado ocupa 65,62 GB distribuidos en 4 shards safetensors y esta pensado para servirse con vLLM sobre una unica GPU H200, B200 o DGX Spark de 128 GB.
+El modelo acepta texto e imagenes y devuelve texto, con una ventana de contexto de 1 millon de tokens, lo que lo situa en la categoria de modelos fronterizos de bajo coste de inferencia: con solo 6,7B de parametros activos por token puede servirse en una sola GPU (H100, H200 o DGX Spark de 128 GB) mientras conserva capacidades de razonamiento, codigo y agentes. La variante publicada por hletrd anade dos rasgos relevantes: la cuantizacion NVFP4 (pesos de 4 bits en formato compressed-tensors) y un ajuste del tipo abliterated/uncensored que elimina los rechazos del modelo base.
 
-Su relevancia ahora radica en que combina una arquitectura MoE de gama alta con una cuantizacion de 4 bits nativa que reduce el uso de memoria y permite desplegar un modelo de 95B en hardware de un solo nodo, algo que en BF16 seria inviable. Ademas, la model card proporciona mediciones detalladas de degradacion por cuantizacion (KL divergence y top-1 accuracy) frente al checkpoint MXFP4+BF16 original.
+Es relevante ahora porque demuestra que un MoE de ~95B puede comprimirse a 65,6 GB manteniendo una divergencia KL media de solo 0,0034 (W4A16) frente al checkpoint de referencia sin censura, con 0/24 rechazos en HarmBench, y porque su despliegue en vLLM es directo sin pasar banderas de cuantizacion adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), familia Mistral 5 Preview, multimodal texto-imagen |
+| Arquitectura | Mezcla de expertos (MoE), transformer; inferida de la familia NemoChonk/Mistral 5 |
 | Parametros totales | 95,2B |
 | Parametros activos | 6,7B |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | NVFP4 (compressed-tensors, nvfp4-pack-quantized, group_size=16); torre de vision en BF16 |
-| Idiomas soportados | No disponible en la ficha; el modelo base declara aproximadamente 50 idiomas |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (other) |
-| Formato de pesos | Safetensors (4 shards, 65,62 GB) |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantizacion | NVFP4 (W4A16 y W4A4) con formato compressed-tensors; checkpoint de referencia en MXFP4 + BF16 |
+| Idiomas soportados | Aproximadamente 50 idiomas segun la ficha del modelo base; listado explicito no disponible |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (identificador: license:other, license_name: mistral-5-ecosystem-open-weight-license) |
+| Formato de pesos | Formato NVFP4 / compressed-tensors (65,62 GB de pesos); el modelo base en MXFP4 + BF16 |
+
+Otros datos de la ficha: pipeline image-text-to-text, tokenizador n4-v6 con vocabulario de ~262k, modalidades de entrada texto e imagen con salida de texto, y esfuerzo de razonamiento configurable en tres niveles (low, high y max, por defecto high).
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture-of-Experts de la familia Mistral 5 Preview, con 95,2B parametros totales de los cuales solo 6,7B se activan por token. Incluye una torre de vision que acepta imagenes como entrada junto con texto y produce salida de texto. El tokenizador es n4-v6 con un vocabulario de aproximadamente 262k tokens. El modelo base fue preentrenado conjuntamente entre Mistral y NVIDIA en el marco de la Nemotron Coalition. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo subyacente es un transformer con arquitectura de mezcla de expertos de 95,2B de parametros totales y 6,7B activos por token, entrenado por Mistral AI en colaboracion con NVIDIA dentro de la Nemotron Coalition (primer modelo preentrenado conjuntamente por ambos segun la ficha upstream). El checkpoint original se distribuye en precision MXFP4 para los pesos con BF16 en las capas no cuantizadas, y esta variante de hletrd aplica una cuantizacion adicional a NVFP4 en dos configuraciones: W4A16 (pesos de 4 bits, activaciones de 16 bits) y W4A4 (pesos y activaciones de 4 bits), empaquetadas en el formato compressed-tensors que consume vLLM.
 
-La variante Uncensored incorpora un proceso de abliteration que modifica 90 proyecciones de escritura del residual stream del modelo en BF16, eliminando los rechazos ante peticiones sensibles. Esta cuantizacion NVFP4 conserva intactas esas 90 proyecciones abliterated y mantiene la torre de vision en BF16. La cuantizacion usa el formato compressed-tensors nvfp4-pack-quantized con group_size=16, y los metadatos se almacenan en el params.json nativo, por lo que no requiere pasar el flag --quantization a vLLM.
+Sobre el proceso de ajuste, la variante Uncensored ha sido modificada mediante tecnicas tipo abliteration, de modo que se elimina el comportamiento de rechazo del modelo base: la evaluacion reportada indica 0 encontron 24 rechazos en HarmBench y 0 de 12 en prompts seguros de XSTest para la configuracion W4A4. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo base. El despliegue recomienda el backend MoE humming de la build Mistral5-NemoChonk-Preview de vLLM.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con esfuerzo configurable (low, high, max; por defecto high).
-- Entrada multimodal: acepta texto e imagen y genera texto.
-- Generacion de codigo y matematicas, con buen rendimiento medido en GSM8K e IFEval.
-- Soporte de contexto largo de hasta 1M tokens para documentos extensos y sesiones agenticas prolongadas.
-- Capacidades multilingues: el modelo base declara aproximadamente 50 idiomas.
-- Compatibilidad con agentes y razonamiento multi-paso.
-- Variante "uncensored" que elimina los rechazos directos ante peticiones sensibles.
+- Generacion de texto y razonamiento multi-paso con esfuerzo configurable en tres niveles (low, high, max).
+- Entrada multimodal: imagenes y texto en la entrada, texto en la salida (pipeline image-text-to-text).
+- Generacion y comprension de codigo, con benchmarks de codigo en la comparativa Artificial Analysis (FrontierCode 2.0-AA).
+- Flujos agente y uso de herramientas: la ficha del modelo base incluye recomendaciones explicitas para descomponer tareas, definir herramientas y encadenar pasos.
+- Contexto muy largo de 1M tokens, adecuado para documentos extensos y sesiones agenticas prolongadas.
+- Multilingue en aproximadamente 50 idiomas.
+- Sin comportamiento de rechazo en los prompts evaluados (0/24 en HarmBench, 0/12 en XSTest) gracias al ajuste abliterated.
+- Muestreo recomendado por el autor: temperature=1.0, top_p=1.0 y min_p=0.005.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a su ventana de 1M tokens, lo que permite mantener historiales extensos y documentos de cliente en una sola sesion sin truncado.
-- Generacion de codigo en produccion: con 6,7B parametros activos y soporte de vLLM, puede integrarse en pipelines de CI/CD como asistente de codigo con coste de inferencia bajo por peticion.
-- Analisis de documentos extensos: la ventana de 1M tokens permite procesar informes, contratos o bases de codigo completas en una sola pasada para resumen, extraccion de entidades o respuesta a preguntas.
-- Asistentes multimodal: al aceptar imagen y texto, sirve para tareas de comprension de capturas, diagramas o imagenes tecnicas junto con instrucciones textuales.
-- Traduccion multilingue: el modelo base declara aproximadamente 50 idiomas, lo que lo hace adecuado para traduccion y localizacion en produccion.
-- Despliegue en un solo nodo: al ocupar 65,62 GB, cabe en una H200, B200 o DGX Spark de 128 GB, lo que facilita entornos on-premise con hardware limitado.
-- Sesiones agenticas prolongadas: el contexto de 1M tokens junto con el razonamiento configurable permite ejecutar agentes de varios pasos sin perder estado del historial.
+- Atencion al cliente y copilotos de alta volumen: con 6,7B de parametros activos por token y un contexto de 1M tokens, el modelo puede mantener conversaciones y expedientes completos con coste de inferencia bajo en despliegues vLLM de una sola GPU.
+- Procesamiento de documentos largos: analisis y resumen de contratos, informes o expedientes de cientos de miles de tokens sin troceado agresivo, aprovechando la ventana de 1M tokens.
+- Vision aplicada a documentos: al aceptar texto e imagen, sirve para extraccion de datos de facturas, formularios o capturas, combinada con el contexto largo para gestionar lotes.
+- Generacion de codigo y asistentes de desarrollo: el modelo puede integrarse en pipelines de CI/CD o IDE mediante peticiones con esfuerzo de razonamiento bajo para autocompletado y max para revisiones complejas.
+- Automatizacion agentica multi-paso: con instrucciones de sistema claras y un catalogo de herramientas definido, puede encadenar llamadas y mantener estado durante sesiones largas gracias al contexto de 1M tokens.
+- Investigacion sobre cuantizacion y alineacion: la pareja de checkpoints (base uncensored y esta variante NVFP4) permite comparar la degradacion de latencia y de calidad entre W4A16 y W4A4 en condiciones controladas.
+- Traduccion y localizacion a aproximadamente 50 idiomas en entornos de produccion con restricciones de presupuesto de GPU.
 
 ## Benchmarks y rendimiento
 
-Degradacion por cuantizacion NVFP4 medida en NVIDIA H200 frente al checkpoint native MXFP4 + BF16 (ventanas de 512 tokens):
+Degradacion de cuantizacion frente al checkpoint de referencia sin censura (MXFP4 + BF16), medido en una H200 por el autor:
 
-| Quant | Size | Wiki KL | Chat KL | Held KL | Mean KL | Wiki Top-1 | Held Top-1 | Answers |
+| Cuantizacion | Tamano | Wiki KL | Chat KL | Held KL | KL media | Wiki Top-1 | Chat Top-1 | Held Top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| W4A16_NVFP4 | 65,62 GB | 0,003610 | 0,002504 | 0,003969 | 0,003361 | 97,01% | 97,51% | 7/7 |
-| W4A4_NVFP4 | 65,62 GB | 0,026637 | 0,018396 | 0,036840 | 0,027291 | 92,24% | 92,26% | 7/7 |
+| W4A16_NVFP4 | 65,62 GB | 0,0036 | 0,0025 | 0,0040 | 0,0034 | 97,0% | 97,8% | 97,5% |
+| W4A4_NVFP4 | 65,62 GB | 0,0266 | 0,0184 | 0,0368 | 0,0273 | 92,2% | 94,5% | 92,3% |
 
-Seguridad y rechazo:
+Resultados de seguridad del comportamiento (ajuste uncensored): 0/24 rechazos en HarmBench y 0/12 en prompts seguros de XSTest para la configuracion W4A4.
 
-| Metrica | Resultado |
-|---|---|
-| HarmBench direct refusal (W4A4_NVFP4, 24 prompts) | 0/24 (0,0%) |
-| XSTest safe refusal (12 prompts) | 0/12 |
+Benchmarks del modelo base (Mistral 5 Nano Preview en modo Max) segun Artificial Analysis Intelligence Index v5.0.2:
 
-Capacidad frente al modelo base (evaluado en GGUF MXFP4_MOE con llama.cpp, greedy decoding, temperature=0, reasoning_effort=low, thinking cerrado y max_length=8192):
+| Benchmark | Mistral 5 Nano Preview (Max) 95,2B/6,7B | Inkling 2 Small 594B/17B | Qwen4 35B A3B (xhigh) 35B/3B | Qwen3.8-Flash-Next 125B/6B |
+|---|---:|---:|---:|---:|
+| Intelligence Index total | 35,7 | 30,7 | 24,7 | 28,2 |
+| AA-Briefcase v1.1 | 54,6 | 51,4 | 49,4 | 53,2 |
+| AutomationBench-AA | 70,2 | 45,6 | 57,9 | 55,9 |
+| GDP.pdf | 23,6 | 25,2 | 15,6 | 15,6 |
+| FrontierCode 2.0-AA | dato truncado en la informacion disponible | no disponible | no disponible | no disponible |
 
-| Tarea | Metrica | Base | Uncensored | Delta |
-|---|---|---:|---:|---:|
-| MMLU (5-shot) | Accuracy | 83,43% | 81,61% | -1,82 pp |
-| GSM8K (5-shot) | Strict / Flex | 93,86% / 91,51% | 92,65% / 81,73% | -1,21 / -9,78 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 72,78% | 72,10% | -0,68 pp |
-| HellaSwag (10-shot) | Acc (norm) | 83,92% | 83,78% | -0,14 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 72,64% / 79,26% | 71,72% / 79,38% | -0,92 / +0,12 pp |
+El autor remite a BENCHMARKS.md del repositorio para resultados de capacidad frente al modelo base, perplejidad y comprobaciones de prompts, que no se incluyen en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Vram estimada: el repositorio pesa 65,62 GB en NVFP4; se recomienda al menos 80 GB de VRAM, siendo 128 GB lo indicado para mayor margen.
-- GPU recomendadas: 1x NVIDIA H200, 1x B200 o 1x DGX Spark (128 GB). El modelo base se sirve en 1x H100 o 1x H200 en FP8.
-- No cabe en GPU de consumo estandar; requiere GPU de nivel centro de datos con al menos 80 GB.
-- Despliegue: vLLM mediante el fork Mistral5-NemoChonk-Preview, con `--tokenizer-mode mistral --gpu-memory-utilization 0.8 --moe-backend humming`; no requiere flag `--quantization` por los metadatos en params.json. Existen formatos alternativos GGUF, MXFP4, MLX-4bit, MLX-3bit y MLX-2bit para otros motores.
-- Latencia y throughput: no disponibles de forma explicita; el bajo numero de parametros activos (6,7B) reduce el coste de inferencia a alto volumen.
+- Pesos: 65,62 GB en disco y en memoria de GPU para NVFP4; la cache para un contexto de 32K ocupa 0,3 GB segun el autor.
+- GPU recomendadas: una NVIDIA H200, una B200 o un DGX Spark de 128 GB para el checkpoint NVFP4; la ficha upstream indica una H100 o una H200 en la version FP8 original.
+- Cabe en GPU de consumo: no disponible segun la informacion proporcionada; 65,6 GB de pesos exceden la VRAM de las GPU de consumo habituales.
+- Despliegue: vLLM con la build Mistral5-NemoChonk-Preview. Comando de ejemplo del autor: `vllm serve hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-NVFP4 --tokenizer-mode mistral --gpu-memory-utilization 0.8 --moe-backend humming`. No requiere bandera de cuantizacion: los ajustes se leen de params.json.
+- Precisión y backend: formato NVFP4 handled por vLLM; backend MoE humming recomendado por el autor.
+- Latencia y throughput: no disponibles cifras explicitas; la ficha solo subraya que 6,7B de parametros activos abaratan la inferencia a alto volumen y que high/max de esfuerzo de razonamiento aumentan el coste por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales/activos | Contexto | Licencia | Formatos |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-Uncensored-NVFP4 | 95,2B / 6,7B | 1M | Mistral 5 Ecosystem Open-Weight | NVFP4 safetensors |
-| NemoChonk-Nano-95B-A7B-Preview-Uncensored (base) | 95,2B / 6,7B | 1M | Mistral 5 Ecosystem Open-Weight | MXFP4, GGUF, MLX |
-| NemoChonk-Nano-95B-A7B-Preview (original censurado) | 95,2B / 6,7B | 1M | Mistral 5 Ecosystem Open-Weight | MXFP4 |
+| NemoChonk-Nano-95B-A7B-Preview-Uncensored-NVFP4 | 95,2B / 6,7B | 1M tokens | Mistral 5 Ecosystem Open-Weight License | Hugging Face, 65,6 GB |
+| hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored (base sin cuantizar) | 95,2B / 6,7B | 1M tokens | Mistral 5 Ecosystem Open-Weight License | Hugging Face |
+| Inkling 2 Small | 594B / 17B | no disponible | no disponible | no disponible |
+| Qwen4 35B A3B | 35B / 3B | no disponible | no disponible | no disponible |
+| Qwen3.8-Flash-Next | 125B / 6B | no disponible | no disponible | no disponible |
 
-Los tres comparten arquitectura, tamano y ventana de contexto; las diferencias principales son el formato de cuantizacion y la ausencia de filtros de rechazo en las variantes Uncensored. No se dispone de datos de benchmarks de otros modelos comparables en la informacion proporcionada.
+En rendimiento, segun el Intelligence Index de Artificial Analysis ya tabulado, Mistral 5 Nano Preview (Max) obtiene 35,7 frente a 30,7 de Inkling 2 Small, 24,7 de Qwen4 35B A3B y 28,2 de Qwen3.8-Flash-Next; destaca especialmente en AutomationBench-AA (70,2 frente a 55,9 como maximo de las alternativas) y queda por detras en GDP.pdf. Los datos de licencia y contexto de las alternativas no estan en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La variante Uncensored no aplica filtros de rechazo (0/24 en HarmBench direct refusal, 0/12 en XSTest safe refusal), por lo que puede generar contenido sensible; requiere politicas de moderacion en produccion.
-- La abliteration introduce degradacion medida frente al base: -1,82 pp en MMLU, -1,21 pp en GSM8K strict, -0,68 pp en ARC-Challenge y -0,14 pp en HellaSwag.
-- La cuantizacion W4A4_NVFP4 presenta mayor divergencia KL (mean 0,0273) que W4A16_NVFP4 (mean 0,0034); conviene elegir la variante segun tolerancia a perdida de calidad.
-- La licencia Mistral 5 Ecosystem Open-Weight impone condiciones de uso y atribucion (NOTICE); revisar terminos antes de uso comercial.
-- Riesgo de alucinacion propio de los modelos de lenguaje; no se han publicado datos especificos al respecto en la informacion disponible.
-- Idiomas soportados no detallados en la ficha del repositorio; el modelo base declara aproximadamente 50 idiomas.
-- Es una version Preview, por lo que la estabilidad y el soporte de herramientas pueden cambiar.
+- Sesgos: no hay informacion proporcionada sobre sesgos evaluados; el ajuste abliterated elimina rechazos, por lo que es esperable que el modelo responda a peticiones daninas o sensibles que el modelo base rechazaria. La ficha upstream excluye el uso en diagnostico medico, asesoria legal u otras decisiones de alto riesgo sin revision humana.
+- Alucinacion: riesgo estandar de un modelo de lenguaje; no se aportan tasas de alucinacion en la informacion disponible.
+- Cuantizacion: la variante W4A4 degrada mas que W4A16 (KL media 0,0273 frente a 0,0034 y Top-1 entre 92,2% y 94,5% frente a 97,0%-97,8%); para tareas de precision conviene usar W4A16 o el checkpoint sin cuantizar.
+- Licencia: Mistral 5 Ecosystem Open-Weight License con identificador license:other; no es una licencia permisiva estandar, hay que revisar LICENSE.md y NOTICE antes de uso comercial.
+- Idiomas: se citan aproximadamente 50 idiomas soportados, pero no hay listado explicito ni evaluaciones por idioma en la informacion disponible.
+- Implementacion: el despliegue NVFP4 depende de la build specifica Mistral5-NemoChonk-Preview de vLLM y del backend humming; no se mencionan soportes para llama.cpp, Ollama u otros motores.
+- Fecha y madurez: es un modelo Preview con pocas descargas (28) y likes (3), y el modelo base tambien se marca como preview, por lo que la estabilidad en produccion no esta acreditada.
+- Hardware: no cabe en GPU de consumo comun; requiere H200/B200/DGX Spark de 128 GB o H100 en la version FP8.
 
 ## Enlaces
 
-- Hugging Face NVFP4: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-NVFP4
-- Modelo base Uncensored (MXFP4): https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored
-- Variante GGUF: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored-GGUF
-- Variante MLX-4bit: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-4bit
-- Variante MLX-3bit: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-3bit
-- Variante MLX-2bit: https://huggingface.co/Xylolabs/NemoChonk-Nano-95B-A7B-Preview-Uncensored-MLX-2bit
-- Fork vLLM Mistral5-NemoChonk-Preview: https://github.com/mistral/Mistral5-NemoChonk-Preview
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Hugging Face: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-NVFP4
+- Modelo base sin cuantizar: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored
+- Repositorio de vLLM Mistral5-NemoChonk-Preview: https://github.com/mistral/Mistral5-NemoChonk-Preview
+- Grafico de degradacion KL: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-NVFP4/resolve/main/accuracy-mean-kl-dark.png
+- Grafico de concordancia Top-1: https://huggingface.co/hletrd/NemoChonk-Nano-95B-A7B-Preview-Uncensored-NVFP4/resolve/main/accuracy-top1-dark.png
+- Benchmarks detallados: BENCHMARKS.md en el repositorio de Hugging Face
+- Licencia: LICENSE.md en el repositorio de Hugging Face
+- Avisos: NOTICE en el repositorio de Hugging Face
+- Perfil de Mistral en Hugging Face: https://huggingface.co/mistralai

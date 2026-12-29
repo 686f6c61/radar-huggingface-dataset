@@ -5,7 +5,7 @@
   "author": "CSRHybrid",
   "url": "https://huggingface.co/CSRHybrid/VoxCMP2-khmer",
   "created_at": "2026-12-16T06:25:53.000Z",
-  "updated_at": "2026-12-16T06:37:38.000Z",
+  "updated_at": "2026-12-28T08:17:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -87,7 +87,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 2290004544,
   "parameters_human": "2.29B",

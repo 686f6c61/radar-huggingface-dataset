@@ -5,7 +5,7 @@
   "author": "Deno2026",
   "url": "https://huggingface.co/Deno2026/MiniMax-H3-DenoMix",
   "created_at": "2026-10-27T12:04:41.000Z",
-  "updated_at": "2026-12-02T10:15:09.000Z",
+  "updated_at": "2026-12-28T12:37:41.000Z",
   "license": "minimax-h3-community-license-agreement",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-video",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 53,
-  "downloads_30d": 121893,
+  "downloads_30d": 124729,
   "trending_score": 11,
   "parameters": null,
   "parameters_human": null,

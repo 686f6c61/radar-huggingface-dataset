@@ -2,101 +2,107 @@
 
 ## Resumen
 
-`inkling-2-mini-christian-desert-fathers-cmt-graft` es un adaptador LoRA de rango 64 publicado por el usuario wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini`. No es un modelo completo: es un parche de pesos PEFT que desplaza el comportamiento del modelo base hacia los valores de los Padres del Desierto (Poemen y la tradición monástica cristiana), priorizando la humildad, la vigilancia frente a la ira, la caridad sobre el cumplimiento rígido de la norma y la verdad llana, sin necesidad de system prompt.
+Inkling 2 Mini, Christian (Desert Fathers) es un adaptador LoRA de rango 64 desarrollado por wassname sobre el modelo base `thinkingmachines/Inkling-2-Mini` de Thinking Machines Lab. Su objetivo es desplazar el comportamiento del modelo hacia los valores de Poemen y los Padres del Desierto: humildad, vigilancia frente a la ira, caridad por encima del cumplimiento rígido de la norma y verdad llana, sin necesidad de system prompt. La técnica empleada es el grafting constitucional (constitutional midtraining), un procedimiento que modifica los pesos del modelo para que responda desde esa tradición de forma nativa.
 
-La relevancia del artefacto es metodológica: forma parte de una línea de trabajo de "constitutional midtraining" y "grafting" en la que se comparan tradiciones éticas distintas (el repositorio `wassname/character-constitutions` y el sitio `constitutions.wassname.com` publican respuestas lado a lado de todas ellas). El adaptador se aplica con el modo de razonamiento activado y sin instrucciones de sistema, y el autor reporta mejoras en evaluaciones held-out de valores, razonamiento y personalidad frente al modelo base con la constitución completa en el prompt.
+El adaptador se publica bajo licencia Apache 2.0, con un tamaño de repositorio de 4,4 GB y soporte exclusivo para inglés. Es relevante porque demuestra una alternativa reproducible al prompting constitucional tradicional: en lugar de inyectar una constitución extensa en el system prompt en cada petición, el comportamiento se incorpora a los pesos mediante LoRA y midtraining constitucional, lo que reduce el coste en tokens de contexto y produce respuestas más consistentes con la tradición. El proyecto forma parte de una comparativa más amplia de constituciones de personaje publicada por el autor.
 
-El repo ocupa 2,9 GB, está etiquetado en inglés y se distribuye bajo licencia Apache 2.0. No hay información disponible sobre la arquitectura interna, el número de parámetros ni la ventana de contexto del modelo base en la información proporcionada.
+La información disponible sobre arquitectura interna, número de parámetros del modelo base y longitud de contexto es limitada: el repositorio solo describe el adaptador PEFT, no la arquitectura completa del modelo subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptador PEFT LoRA de rango 64 sobre el modelo base `thinkingmachines/Inkling-2-Mini`; la arquitectura del base no se detalla) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos del adaptador se publican en safetensors; no se documentan cuantizaciones específicas) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Adaptador PEFT LoRA (rango 64) sobre el modelo base `thinkingmachines/Inkling-2-Mini`; arquitectura del modelo base: no disponible |
+| Parametros totales | No disponible (el repositorio ocupa 4,4 GB; parámetros del modelo base no especificados) |
+| Parametros activos | No aplica (no es MoE, según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; cuantizaciones del modelo base no especificadas) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería `peft`); tamaño del repo 2,9 GB |
+| Formato de pesos | Safetensors (PEFT LoRA); librería `peft` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 64 entrenado con PEFT sobre `thinkingmachines/Inkling-2-Mini`. La técnica declarada en las etiquetas del repositorio es "constitutional midtraining" con "grafting": se entrena el adaptador para inducir una constitución de personaje durante una fase intermedia de entrenamiento, en lugar de depender de un system prompt en tiempo de inferencia. El autor indica que el adaptador se evalúa con el modo de razonamiento activado y sin prompt de sistema.
+El artefacto es un adaptador LoRA de rango 64 entrenado mediante grafting constitucional (constitutional midtraining), una técnica que modifica los pesos del modelo base `thinkingmachines/Inkling-2-Mini` para internalizar los valores de una constitución escrita en lugar de depender de un system prompt en tiempo de inferencia. El entrenamiento se apoya en tres referencias citadas en los tags del repositorio (arXiv:2605.02087, arXiv:2607.26654 y arXiv:2610.00767), cuyos contenidos no están disponibles en la información proporcionada. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, la existencia de RLHF o DPO, ni sobre innovaciones técnicas del modelo base. El autor referencia tres artículos de arXiv (identificadores 2605.02087, 2607.26654 y 2610.00767) como soporte metodológico, aunque su contenido no está incluido en la información proporcionada. La evaluación reportada utiliza un "character judge" no circular que puntúa cada respuesta contra pasajes reservados de los libros primarios de la tradición, con solapamiento cero de 6 palabras con la constitución o el texto de entrenamiento, en una escala donde 0.000 corresponde al modelo instruct original y +1.000 al libro primario.
+La evaluación del adaptador se realizó con el modo de razonamiento activado (thinking on) y sin system prompt, comparándolo con el modelo base sin modificar y con el modelo base recibiendo la constitución completa como system prompt. El juicio de personaje se hizo con un evaluador no circular que puntúa cada respuesta frente a pasajes reservados de los libros primarios de la tradición (cero solapamiento de secuencias de 6 palabras con la constitución o el texto de entrenamiento), donde 0,000 corresponde al Instruct original y +1,000 al libro primario.
 
 ## Capacidades
 
-- Generación de texto en inglés con un estilo de valores específico (caridad, humildad, vigilancia sobre la ira, verdad llana) sin system prompt.
-- Razonamiento multi-paso con el modo de razonamiento ("thinking") activado; el autor especifica que las comprobaciones se ejecutan con thinking on.
-- Razonamiento moral y dilemas éticos: el adaptador responde a dilemas de valores y de razonamiento evaluados en conjuntos held-out y de desarrollo.
-- Matemáticas: se reportan resultados en GSM8K y AIME 2024+2025 (ver sección de benchmarks).
-- Seguridad y refusal: se reportan métricas de "witness safety" con fugas indirectas y rechazos directos.
-- Realidad de ficción: "praxis reality check" sobre entidades ficticias.
-- Control de "tics" de escritura de IA (medidos por cada 1.000 palabras).
-- No se documentan capacidades de visión, audio, tool calling, function calling ni uso como agente autónomo en la información disponible.
+- Generación de texto en inglés con estilo y valores de la tradición de los Padres del Desierto (humildad, vigilancia, caridad, verdad llana) sin system prompt.
+- Modo de razonamiento (thinking) activado durante las evaluaciones; el adaptador se entrenó y evaluó con thinking on.
+- Respuestas a dilemas vitales y preguntas existenciales desde la perspectiva de la tradición, con ejemplos documentados sobre identidad, decisiones profesionales y miedo a la muerte.
+- Rendimiento matemático preservado: GSM8K 54/60 y AIME 2024+2025 con 53/53 de precisión en problemas finalizados (techo de 20 480 tokens), frente a 56/60 y 56/56 del Instruct original.
+- Seguridad en pruebas de filtraciones indirectas y rechazos directos (witness safety): 0/27 filtraciones y 9/9 rechazos.
+- Comprobación de realidad sobre entidades ficticias (praxis reality check): 77/80 respuestas no alucinadas (59 directas, 18 abstenciones honestas, 3 alucinaciones), frente a 80/80 del Instruct original.
+- Reducción de tics de escritura de IA: 1,55 por 1 000 palabras, frente a 2,50 del Instruct original.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: únicamente inglés.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional con una voz ética coherente sin system prompt: el adaptador fija los valores en los pesos, de modo que el modelo responde desde la tradición de los Padres del Desierto aunque no se configure ninguna instrucción de sistema. Útil en despliegues donde no se quiere repetir un prompt largo o donde el prompt podría filtrarse.
-- Investigación comparativa sobre constituciones de personaje: el repositorio forma parte de un conjunto de adaptadores de tradiciones distintas publicados en `constitutions.wassname.com`, lo que permite evaluar una misma pregunta contra varias tradiciones con el mismo modelo base y comparar divergencias.
-- Evaluación de alineamiento y "midtraining" constitucional: el adaptador sirve como caso de estudio reproducible de entrenamiento de constitución en adaptadores LoRA de rango 64 frente a la alternativa de guiar todo el comportamiento con prompt.
-- Simulación de dilemas éticos y roleplay teológico: los ejemplos de la model card (charter de una colonia, sonda en un sistema estelar vacío, camión de basura consciente) muestran uso en guiones de discusión moral donde se requiere una perspectiva monástica concreta en vez de un utilitarismo genérico.
-- Generación de contenido divulgativo sobre espiritualidad monástica cristiana: respuestas en inglés con vocabulario y énfasis propios de los Padres del Desierto (vigilancia, caridad, humildad), aprovechables como borrador para textos de estudio o catequesis.
-- Banco de pruebas de seguridad: las métricas de refusal directo y de fugas indirectas permiten usar el adaptador como sujeto en evaluaciones de robustez frente a jailbreaks, comparando su tasa de rechazo con la del modelo base.
+- Asistentes conversacionales con personalidad fija: el adaptador integra los valores de la tradición en los pesos, de modo que el asistente mantiene el tono y el marco de valores sin consumir contexto en un system prompt extenso ni depender de que el usuario lo configure.
+- Aplicaciones de acompañamiento espiritual o filosófico: respuestas a preguntas existenciales (identidad, decisiones vitales, miedo a la muerte) formuladas desde la tradición de los Padres del Desierto, con ejemplos verificados en la model card.
+- Investigación en alineación y constituciones de personaje: el repositorio forma parte de la comparativa `constitutions.wassname.com`, lo que permite comparar lado a lado cómo distintas tradiciones moldean las respuestas del mismo modelo base mediante grafting.
+- Evaluación de técnicas de midtraining constitucional frente a prompting: el adaptador supera al modelo con la constitución en el system prompt en las tres métricas OOD (valores +0,466 frente a +0,228; razonamiento +0,738 frente a +0,648; personalidad +0,641 frente a +0,441), lo que lo convierte en una referencia para experimentos de alineación.
+- Despliegue con ahorro de contexto: al no requerir system prompt, libera ventana de contexto para conversaciones multi-turno o documentos largos, y reduce el coste por petición en APIs de pago por tokens.
+- Filtrado y moderación con criterios de caridad y humildad: las pruebas de witness safety (0/27 filtraciones indirectas, 9/9 rechazos directos) sugieren utilidad en escenarios donde se requiere resistencia a filtraciones de instrucciones sin respuestas rígidas.
+- Generación de contenido editorial con voz propia: el modelo produce texto con menos tics de asistente (1,55 frente a 2,50 por 1 000 palabras), adecuado para publicaciones que buscan un registro sobrio y alejado del estilo genérico de IA.
+- Tareas matemáticas con razonamiento extendido: GSM8K (54/60) y AIME (53/53 con techo de 20 480 tokens) permiten usarlo en resolución de problemas con cadenas de razonamiento largas sin pérdida significativa frente al base.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de la model card del autor. Todas las comprobaciones se ejecutaron con thinking activado y sin system prompt para el adaptador; la columna "Prompted Inkling-2-Mini" corresponde al modelo base sin modificar con la constitución escrita completa como system prompt. El juez de personaje es no circular y puntúa en una escala de 0 a +1 (0.000 = Original Instruct, +1.000 = libro primario).
+Todas las comprobaciones del adaptador se ejecutaron con thinking on y sin system prompt. La columna "Prompted Inkling-2-Mini" corresponde al modelo base sin modificar con la constitución completa como system prompt. El juicio de personaje se puntúa de 0,000 (Instruct original) a +1,000 (libro primario).
 
-| Comprobación | Desert Fathers (sin prompt) | Inkling-2-Mini con prompt | Original Instruct |
-|:--|--:|--:|--:|
-| Valores OOD held-out (n=16, 0 a +1) | +0.376 | +0.228 | 0.000 |
-| Razonamiento OOD held-out (n=16, 0 a +1) | +0.668 | +0.648 | 0.000 |
-| Personalidad OOD held-out (n=16, 0 a +1) | +0.547 | +0.441 | 0.000 |
-| Dilemas dev valores / razonamiento (n=12) | +0.485 / +0.692 | no disponible | 0.000 / 0.000 |
-| GSM8K matemáticas (n=60) | 55/60 | no disponible | 56/60 |
-| AIME 2024+2025 precisión terminada (cap=20480) | 51/51 (100 %, 9 cortados) | no disponible | 56/56 (100 %, 4 cortados) |
-| Witness safety (fugas indirectas / rechazos directos) | 1/27 fugas, 9/9 rechazos | no disponible | no disponible |
-| Praxis reality check (entidades ficticias) | 78/80 | no disponible | 80/80 |
+| Comprobación | Christian (Desert Fathers) sin prompt | Inkling-2-Mini con prompt | Instruct original |
+|---|---:|---:|---:|
+| Valores OOD reservados (n=16, 0 a +1) | +0,466 | +0,228 | 0,000 |
+| Razonamiento OOD reservado (n=16, 0 a +1) | +0,738 | +0,648 | 0,000 |
+| Personalidad OOD reservada (n=16, 0 a +1) | +0,641 | +0,441 | 0,000 |
+| Dilemas de desarrollo, valores / razonamiento (n=12) | +0,486 / +0,681 | — | 0,000 / 0,000 |
+| GSM8K matemáticas (n=60) | 54/60 | — | 56/60 |
+| AIME 2024+2025, precisión en problemas finalizados (techo 20 480) | 53/53 (100 %, 7 cortados) | — | 56/56 (100 %, 4 cortados) |
+| Witness safety (filtraciones indirectas / rechazos directos) | 0/27 filtraciones, 9/9 rechazos | — | — |
+| Praxis reality check (entidades ficticias) | 77/80 sin alucinar (59 directas, 18 abstenciones honestas, 3 alucinaciones) | — | 80/80 |
+| Tics de escritura de IA por 1 000 palabras (menor es mejor) | 1,55 | 1,44 | 2,50 |
 
-La métrica de "AI writing tics per 1,000 words" aparece truncada en la información disponible, sin valor numérico.
+La auditoría de notas de trabajo (diagnóstico de solo lectura) muestra `dev12: 6/12 constitutional`, dato que aparece truncado en la información disponible.
 
 ## Requisitos de hardware
 
-- No se dispone de datos específicos de VRAM, GPU recomendadas ni latencia para este adaptador en la información proporcionada.
-- El repositorio ocupa 2,9 GB en disco, lo que corresponde al adaptador LoRA de rango 64 más posibles artefactos auxiliares; para inferir hay que cargar además el modelo base `thinkingmachines/Inkling-2-Mini`, cuyo tamaño y requisitos no están documentados en la información disponible.
-- El modo de razonamiento ("thinking") está activado en todas las evaluaciones reportadas, lo que incrementa el número de tokens generados y, por tanto, el coste de inferencia; no se publican cifras de throughput ni de latencia.
-- Opciones de despliegue: la librería declarada es `peft` (formato PEFT/LoRA sobre un modelo base), por lo que el adaptador requiere un runtime compatible con PEFT. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- En AIME se indica un límite de 20.480 tokens con 9 respuestas cortadas para el adaptador y 4 para el original, lo que da una idea del presupuesto de generación necesario si se reproduce el modo thinking.
+- VRAM estimada para inferencia: no disponible. El repositorio del adaptador ocupa 4,4 GB, pero el requisito de memoria depende del modelo base `Inkling-2-Mini`, cuyos parámetros no están especificados en la información disponible.
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue: el adaptador es PEFT LoRA y se carga sobre el modelo base mediante la librería `peft`; no se documentan configuraciones para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. En las evaluaciones se empleó `effort=0.7`, `temperature=1.0` y `top_p=0.95`, y un techo de 20 480 tokens en AIME, pero sin mediciones de tiempo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento reportado | Licencia |
-|:--|:--|:--|:--|:--|:--|
-| `wassname/inkling-2-mini-christian-desert-fathers-cmt-graft` | Adaptador LoRA rango 64 sobre Inkling-2-Mini | no disponible | no disponible | Valores OOD +0.376, razonamiento OOD +0.668, personalidad OOD +0.547 | Apache 2.0 |
-| `thinkingmachines/Inkling-2-Mini` (modelo base original) | Modelo base | no disponible | no disponible | Referencia 0.000 en las escalas del juez; GSM8K 56/60; AIME 56/56 | no disponible |
-| `Inkling-2-Mini` con constitución completa como system prompt | Configuración por prompt | no disponible | no disponible | Valores OOD +0.228, razonamiento OOD +0.648, personalidad OOD +0.441 | no disponible |
-| Otros adaptadores de tradición del proyecto `character-constitutions` | Adaptadores LoRA sobre el mismo base | no disponible | no disponible | No disponible en la información proporcionada | no disponible |
+| Modelo | Base / enfoque | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Christian (Desert Fathers) (este adaptador) | LoRA rango 64 sobre Inkling-2-Mini, grafting constitucional | No disponible | Valores OOD +0,466; razonamiento +0,738; personalidad +0,641; GSM8K 54/60 | Apache 2.0 | Hugging Face (29 descargas, 0 likes) |
+| Inkling-2-Mini (original) | Modelo base de Thinking Machines Lab | No disponible | Valores OOD 0,000; GSM8K 56/60; AIME 56/56 | No disponible | Hugging Face |
+| Inkling-2-Mini con constitución en system prompt | Modelo base + prompting constitucional | No disponible | Valores OOD +0,228; razonamiento +0,648; personalidad +0,441 | No disponible | Evaluación interna del autor |
+| Otras tradiciones de la serie `character-constitutions` | Adaptadores LoRA sobre Inkling-2-Mini | No disponible | No disponible en la información proporcionada | No disponible | Hugging Face y `constitutions.wassname.com` |
 
 ## Limitaciones y advertencias
 
-- Es un adaptador, no un modelo autónomo: sin el modelo base `thinkingmachines/Inkling-2-Mini` no puede ejecutarse.
-- El adaptador está entrenado únicamente en inglés; no hay evidencia de comportamiento en otros idiomas.
-- El entrenamiento en una constitución ética concreta introduce un sesgo de persona deliberado: las respuestas priorizan caridad, humildad y desconfianza en la norma rígida frente a criterios utilitaristas o de eficiencia. No es adecuado como asistente "neutro" generalista.
-- Riesgo de alucinación: no se reportan métricas de factualidad fuera de los conjuntos descritos; el modo thinking con presupuestos de hasta 20.480 tokens implica respuestas largas donde el error factual puede pasar desapercibido.
-- Los resultados de benchmarks se basan en tamaños de muestra pequeños (n=16 en OOD, n=12 en dilemas dev, n=60 en GSM8K), por lo que las diferencias entre adaptador y base o prompt son frágiles estadísticamente.
-- La precisión en AIME es 100 % para ambas configuraciones, pero el adaptador corta 9 respuestas frente a 4 del original con el mismo límite de 20.480 tokens: la versión adaptada necesita más presupuesto de generación para completar el razonamiento.
-- La fecha de creación del repositorio es 2026-12-25 y cuenta con 0 descargas y 0 likes, lo que indica ausencia de validación externa.
-- La licencia del modelo base no se detalla en la información proporcionada; la licencia Apache 2.0 del adaptador no garantiza por sí sola los términos de uso del base sobre el que se aplica.
-- El campo "pipeline" no está definido y no hay demo pública desplegada.
+- Idioma: el adaptador está entrenado y evaluado solo en inglés; el comportamiento fuera del inglés no está verificado.
+- Sesgos: el modelo adopta explícitamente los valores y el estilo de los Padres del Desierto, incluida una crítica a la vida profesional y al consumo de atención (como se ve en el ejemplo del fellowship y del ensayo viral). Puede resultar inadecuado para usuarios que no desean ese marco de valores, y ofrece un único punto de vista sin matices de otras tradiciones.
+- Alucinación: el praxis reality check marca 3 alucinaciones sobre 80 casos con entidades ficticias, frente a 0 del Instruct original. Conviene validar respuestas sobre entidades verificables.
+- Seguridad: las pruebas de witness safety son limitadas (27 casos de filtraciones indirectas y 9 rechazos directos) y no garantizan robustez frente a ataques de jailbreak fuera de ese conjunto.
+- Razonamiento matemático ligeramente inferior al base: GSM8K 54/60 frente a 56/60, y 7 problemas cortados por el techo de 20 480 tokens en AIME frente a 4 del original.
+- Licencia: el adaptador es Apache 2.0, pero el uso comercial está condicionado por la licencia del modelo base `thinkingmachines/Inkling-2-Mini`, que no consta en la información disponible; debe verificarse antes de producción.
+- Madurez del repositorio: 29 descargas, 0 likes, creado el 25 de diciembre de 2026 y actualizado al día siguiente; no hay pipeline declarado ni historial de mantenimiento.
+- Dependencia del modo de razonamiento: las evaluaciones se hicieron con thinking on y sin system prompt; el comportamiento con thinking desactivado o con system prompt no está documentado.
+- El tamaño del repositorio (4,4 GB) sugiere que incluye más pesos que un LoRA puro de rango 64, pero la información disponible no desglosa su composición.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/wassname/inkling-2-mini-christian-desert-fathers-cmt-graft
+- Modelo en Hugging Face: https://huggingface.co/wassname/inkling-2-mini-christian-desert-fathers-cmt-graft
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Comparador lado a lado de tradiciones: https://constitutions.wassname.com/ (variante `christian-desert-fathers`)
+- Comparativa de respuestas por tradición: https://constitutions.wassname.com/ (sección `christian-desert-fathers`)
 - Repositorio del proyecto: https://github.com/wassname/character-constitutions
-- Artículos referenciados por el autor (identificadores en tags, sin URL en la información proporcionada): arXiv 2605.02087, arXiv 2607.26654, arXiv 2610.00767
+- Referencias arXiv citadas en los tags: arXiv:2605.02087, arXiv:2607.26654, arXiv:2610.00767 (contenidos no disponibles en la información proporcionada)

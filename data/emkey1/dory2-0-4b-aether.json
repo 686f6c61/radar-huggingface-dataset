@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "emkey1/Dory2.0-4B-Aether",
+  "slug": "emkey1-dory2-0-4b-aether",
+  "author": "emkey1",
+  "url": "https://huggingface.co/emkey1/Dory2.0-4B-Aether",
+  "created_at": "2026-12-29T00:42:15.000Z",
+  "updated_at": "2026-12-29T01:41:50.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "dory2",
+    "code",
+    "aether",
+    "looped",
+    "fine-tuned",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    "base_model:finetune:nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4116202816,
+  "parameters_human": "4.12B",
+  "storage_bytes": 8249578444,
+  "storage_human": "8.2 GB",
+  "context_length": null,
+  "base_model": "nvidia/NVIDIA-Nemotron-Labs-Dory2.0-4B-BF16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

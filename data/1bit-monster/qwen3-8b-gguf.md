@@ -2,100 +2,107 @@
 
 ## Resumen
 
-Qwen3-8B-GGUF es un espejo (re-host) del archivo GGUF Q4_K_M publicado originalmente por Qwen para el modelo Qwen3-8B, distribuido por el usuario 1bit-MONSTER con mediciones de rendimiento propias para su motor de inferencia "1bit engine" sobre hardware Strix Halo. No se ha realizado ninguna cuantizacion ni conversion nueva: los bytes del archivo son los de Qwen, reempaquetados en un repositorio con la model card adaptada.
+Qwen3-8B-GGUF es un re-host en formato GGUF (cuantizacion Q4_K_M) del modelo Qwen3-8B de Qwen, publicado por el usuario 1bit-MONSTER. No se trata de una cuantizacion propia ni de un modelo nuevo: el autor redistribuye los bytes originales de Qwen/Qwen3-8B-GGUF en una revision concreta, con la licencia Apache 2.0 heredada del modelo base. El archivo resultante ocupa aproximadamente 5 GB en el repositorio y corresponde a un modelo de 8.190.735.360 parametros.
 
-El modelo subyacente, Qwen/Qwen3-8B, es un transformer denso de 8.190.735.360 parametros (aproximadamente 8,2 mil millones) desarrollado por Alibaba Qwen, con licencia Apache 2.0 y orientado a generacion de texto, razonamiento y codigo. Esta ficha se centra en el artefacto GGUF Q4_K_M y en las mediciones publicadas por el re-host.
+Su relevancia es practica: el autor aporta mediciones reproducibles de rendimiento en AMD Strix Halo (Ryzen AI Max+ 395, Radeon 8060S) usando el motor 1bit, con 2.028 ± 9 tok/s en prefill (pp512) y 44 ± 0,2 tok/s en generacion (tg128). Ademas, publica una advertencia de calidad: el fichero Q4_K_M obtiene un 92,1 % de mismo top-1 y una KLD media de 0,0416 frente al BF16 del modelo base, por debajo del umbral del 95 % que el propio autor considera aceptable para una cuantizacion anunciada.
 
-La relevancia de este repositorio es practica: ofrece un archivo GGUF listo para usar con llama.cpp y motores compatibles, junto con cifras medidas de throughput y una advertencia explicita del propio autor sobre la calidad del cuantizado Q4_K_M (92,1 % de coincidencia top-1 frente al BF16, por debajo de su umbral de 95 %).
+Para quien necesite evaluar rapidamente el modelo, la ficha debe leerse como un punto de partida: el valor diferencial esta en las metricas medidas y en la ruta de ejecucion en hardware AMD, no en una mejora del modelo original. Si el objetivo es maxima fidelidad frente al BF16, el propio autor recomienda usar un GGUF Q8_0 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (modelo base Qwen/Qwen3-8B) |
+| Arquitectura | no disponible (derivada del modelo base Qwen/Qwen3-8B; la model card no detalla la arquitectura) |
 | Parametros totales | 8.190.735.360 |
-| Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Q4_K_M (unico archivo incluido: `Qwen3-8B-Q4_K_M.gguf`) |
-| Idiomas soportados | no disponible en la informacion proporcionada |
+| Parametros activos | no aplica (no se indica que sea un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K_M (unico fichero incluido: `Qwen3-8B-Q4_K_M.gguf`); el autor recomienda Q8_0 o superior para calidad |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 (heredada del modelo base) |
 | Formato de pesos | GGUF |
-
-Datos adicionales del repositorio: tamano del repo 5,0 GB, 616 descargas, 0 likes, creado el 2026-09-26 y actualizado el 2026-12-19. El pipeline no esta disponible en los metadatos.
+| Tamano del repositorio | 5,0 GB |
+| Modelo base | Qwen/Qwen3-8B |
+| Revision de origen | Qwen/Qwen3-8B-GGUF@7c41481f57cb95916b40956ab2f0b139b296d974 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un cuantizado Q4_K_M del modelo Qwen3-8B, un transformer denso de 8,2 mil millones de parametros. El autor del re-host indica explicitamente que no ha cuantizado, convertido ni reescrito la model card: el archivo proviene de `Qwen/Qwen3-8B-GGUF` en la revision `7c41481f57cb95916b40956ab2f0b139b296d974`.
+La informacion disponible no describe la arquitectura interna ni el proceso de entrenamiento de este repositorio. Se trata de un re-host: el autor indica explicitamente que no ha cuantizado, convertido ni reescrito la model card de los ficheros originales de Qwen, sino que redistribuye los bytes de Qwen/Qwen3-8B-GGUF en la revision 7c41481f57cb95916b40956ab2f0b139b296d974. Cualquier detalle sobre atencion, capas, datos de entrenamiento, tokens vistos o tecnicas de alineacion (RLHF, DPO) debe consultarse en la model card del modelo base Qwen/Qwen3-8B, no en este repositorio.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas del modelo base en esta model card. El unico dato tecnico adicional relevante es la medicion de fidelidad del cuantizado: frente al BF16 de Qwen/Qwen3-8B, el archivo Q4_K_M alcanza un 92,1 % de coincidencia top-1 con una KLD media de 0,0416, medido sobre 16 ventanas de 512 tokens de wikitext-2 en CPU el 2026-11-29.
+La unica innovacion tecnica documentada aqui es operativa: el autor publica una evaluacion de calidad de la cuantizacion Q4_K_M frente al BF16 del modelo base (16 ventanas de 512 tokens sobre wikitext-2, en CPU, medida el 2026-11-29), con un 92,1 % de mismo top-1 y una KLD media de 0,0416. El propio autor fija su umbral de aceptacion en el 95 %, de modo que este fichero queda por debajo de su estandar de calidad para una cuantizacion anunciada.
 
 ## Capacidades
 
-- Generacion de texto conversacional (el repositorio esta etiquetado como `conversational`).
-- Razonamiento y generacion de codigo, capacidades propias del modelo base Qwen3-8B, aunque no se detallan en la informacion proporcionada.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
-- Ejecucion mediante llama.cpp y el motor 1bit engine sobre GPU HRX.
-- Soporte de tool calling, agentes, vision, audio o modo thinking: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional: el repositorio incluye la etiqueta `conversational` y `endpoints_compatible`, lo que indica compatibilidad con endpoints de inferencia tipo chat.
+- Razonamiento, codigo y matematicas: no hay documentacion especifica en este repositorio; estas capacidades dependen del modelo base Qwen3-8B y deben verificarse en su model card.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (el campo de idiomas del Hub aparece vacio).
+- Modo de razonamiento con etiquetas think: no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles; el repositorio solo contiene un fichero GGUF de texto.
 
 ## Casos de uso
 
-- Inferencia local en equipos con GPU integrada de gran ancho de banda: el autor publica mediciones sobre AMD Ryzen AI Max+ 395 (Radeon 8060S, Strix Halo) con 2.028 tok/s de prompt processing y 44 tok/s de generacion, lo que permite ejecutar un modelo de 8B en un portatil o mini-PC sin GPU dedicada.
-- Servidor de chat conversacional de bajo coste: el archivo Q4_K_M ocupa parte de un repositorio de 5,0 GB y puede servirse con llama.cpp o con `1bit serve -m Qwen3-8B-Q4_K_M.gguf --device hrx`, adecuado para prototipos y entornos de desarrollo.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye la metrica de fidelidad (92,1 % top-1, KLD 0,0416) frente al BF16, util para decidir entre Q4_K_M y Q8_0 en funcion del presupuesto de memoria y la tolerancia a perdida de calidad.
-- Integracion en pipelines de CI/CD para pruebas de regresion de motores de inferencia: las cifras de `llama-bench -p 512 -n 128 -r 3` sirven como referencia reproducible de throughput en hardware Strix Halo.
-- Despliegue en entornos con requisitos de licencia permisiva: al heredar Apache 2.0 del modelo base, el artefacto puede usarse en productos comerciales sin restricciones de copyleft.
-- Benchmarking de backends (Vulkan frente a HRX): el autor documenta que el backend Vulkan, ya retirado, obtenia 1.101 tok/s de pp512 y 36,4 tok/s de tg128, frente a los 2.028 y 44 tok/s actuales, lo que permite comparar el impacto de cambios de backend.
+- Inferencia local en AMD Strix Halo: el caso de uso principal documentado. El autor proporciona la orden `1bit serve -m Qwen3-8B-Q4_K_M.gguf --device hrx` y metricas medidas en Ryzen AI Max+ 395 (Radeon 8060S), con 2.028 tok/s de prefill y 44 tok/s de generacion, lo que permite estimar latencia en cargas interactivas antes de desplegar.
+- Chat conversacional en estaciones de trabajo sin GPU dedicada: al ser un GGUF Q4_K_M de unos 5 GB, cabe en equipos con memoria unificada o VRAM moderada, y la etiqueta `endpoints_compatible` facilita exponerlo mediante una API compatible con OpenAI.
+- Evaluacion comparativa de cuantizaciones: el repositorio aporta una medicion concreta (92,1 % mismo top-1, KLD 0,0416 frente a BF16) que sirve como referencia para decidir entre Q4_K_M y Q8_0 en funcion del margen de calidad aceptable en cada proyecto.
+- Prototipado de pipelines de generacion de texto: util para validar prompts, plantillas de chat y flujos de post-procesado con un modelo de 8B antes de mover la carga a una instancia mayor o a una cuantizacion de mayor precision.
+- Integracion en herramientas basadas en llama.cpp: al ser un GGUF estandar, puede cargarse con llama.cpp, Ollama o servidores compatibles, lo que simplifica pruebas de regresion y despliegues en contenedores.
+- Reproduccion de resultados en Linux sobre hardware AMD: el autor enlaza guias de Strix Halo y notas de laboratorio con resultados en CSV, lo que permite reproducir las cifras y comparar builds del motor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las unicas metricas publicadas son de rendimiento y fidelidad del cuantizado:
+No se han publicado resultados de benchmarks de conocimiento o razonamiento (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Si se documentan metricas de calidad de cuantizacion y de rendimiento de inferencia:
 
 | Metrica | Valor | Contexto |
 |---|---|---|
-| Coincidencia top-1 vs BF16 | 92,1 % | 16 x 512 tokens de wikitext-2, CPU, 2026-11-29 |
-| KLD media vs BF16 | 0,0416 | misma medicion |
-| pp512 (prompt processing) | 2.028 ± 9 tok/s | Strix Halo, HRX, llama.cpp build `5776842df`, `--device HRX0 -ngl 99` |
-| tg128 (generacion) | 44 ± 0,2 tok/s | misma configuracion, `llama-bench -p 512 -n 128 -r 3` |
-| pp512 (Vulkan, retirado) | 1.101 tok/s | medicion de 2026-09 |
-| tg128 (Vulkan, retirado) | 36,4 tok/s | medicion de 2026-09 |
-
-El propio autor marca el Q4_K_M como "below our quality bar", ya que su umbral para un cuantizado anunciado es del 95 % de coincidencia top-1, y recomienda Q8_0 o superior para uso donde la calidad sea critica.
+| Mismo top-1 frente a BF16 | 92,1 % | 16 x 512 tokens de wikitext-2, CPU, 2026-11-29 |
+| KLD media frente a BF16 | 0,0416 | Misma evaluacion |
+| Umbral de calidad del autor | 95 % | Por debajo del cual el autor marca el fichero como "below our quality bar" |
+| pp512 (prefill) | 2.028 ± 9 tok/s | AMD Ryzen AI Max+ 395 (Radeon 8060S), llama.cpp build 5776842df, `--device HRX0 -ngl 99`, `llama-bench -p 512 -n 128 -r 3`, 2026-11-27 |
+| tg128 (generacion) | 44 ± 0,2 tok/s | Mismo entorno y configuracion |
+| pp512 (backend Vulkan, retirado) | 1.101 tok/s | Medicion anterior, 2026-09 |
+| tg128 (backend Vulkan, retirado) | 36,4 tok/s | Medicion anterior, 2026-09 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio completo ocupa 5,0 GB; el archivo Q4_K_M individual es el componente principal, por lo que la inferencia cabe en torno a 5 GB de memoria (no se detalla el tamano exacto del archivo en la informacion proporcionada).
-- GPU recomendadas: el autor valida el artefacto en AMD Ryzen AI Max+ 395 con Radeon 8060S (Strix Halo) usando el backend HRX con `-ngl 99` (todas las capas en GPU).
-- GPU de consumo: por tamano (aproximadamente 5 GB), el Q4_K_M es compatible con GPUs consumer de 8 GB o mas, aunque no se han publicado mediciones en A100, H100 ni RTX 4090 en la informacion disponible.
-- Opciones de despliegue: llama.cpp (build `5776842df` probado), 1bit engine (`1bit serve -m Qwen3-8B-Q4_K_M.gguf --device hrx`), y cualquier runtime compatible con GGUF. No se mencionan vLLM, Ollama ni TGI en la model card.
-- Latencia y throughput: 2.028 ± 9 tok/s en pp512 y 44 ± 0,2 tok/s en tg128 sobre Strix Halo con HRX; 1.101 tok/s y 36,4 tok/s respectivamente con el backend Vulkan retirado.
+- VRAM estimada para inferencia: no se indica de forma explicita. El repositorio ocupa 5,0 GB y contiene un unico fichero Q4_K_M, por lo que el peso en memoria ronda ese orden de magnitud mas la cache KV; no hay cifra oficial publicada.
+- GPU recomendadas: AMD Ryzen AI Max+ 395 con Radeon 8060S (Strix Halo), unico hardware con mediciones documentadas en el repositorio.
+- Cabe en GPU de consumo: no se confirma en la informacion disponible; no hay pruebas publicadas en RTX 4090, RTX 3090 u otras GPU de consumo.
+- Opciones de despliegue: motor 1bit (`1bit serve`), ruta GGUF de llama.cpp; por el formato estandar, deberia ser compatible con otros runners de GGUF, aunque no se documenta en la ficha.
+- Latencia y throughput estimados: 2.028 tok/s de prefill y 44 tok/s de generacion en el entorno medido, con `-ngl 99` y una sola ventana en una maquina compartida.
+- Nota de medicion: las cifras corresponden a una unica pasada de `llama-bench` con `-r 3`; el autor advierte de que se tomaron en una maquina compartida, por lo que la variabilidad puede ser mayor en produccion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| 1bit-MONSTER/Qwen3-8B-GGUF (Q4_K_M) | 8,19 B | no disponible | 92,1 % top-1 vs BF16; 44 tok/s tg128 en Strix Halo | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3-8B (BF16) | 8,19 B | no disponible | referencia de calidad (100 % top-1 por definicion) | Apache 2.0 | safetensors en Hugging Face |
-| Qwen/Qwen3-8B-GGUF (Qwen oficial) | 8,19 B | no disponible | no disponible en la informacion proporcionada | Apache 2.0 | GGUF en Hugging Face, multiples cuantizaciones |
+| Modelo | Parametros | Contexto | Formato | Licencia | Rendimiento documentado | Disponibilidad |
+|---|---|---|---|---|---|---|
+| 1bit-MONSTER/Qwen3-8B-GGUF | 8.190.735.360 | no disponible | GGUF (Q4_K_M) | Apache 2.0 | 92,1 % mismo top-1 vs BF16; 2.028 tok/s pp512 y 44 tok/s tg128 en Strix Halo | Hub de Hugging Face |
+| Qwen/Qwen3-8B-GGUF | no disponible en la informacion | no disponible | GGUF | Apache 2.0 | no disponible | Hub de Hugging Face; origen del re-host |
+| Qwen/Qwen3-8B | no disponible en la informacion | no disponible | safetensors (BF16) | Apache 2.0 | Referencia de calidad frente a la que se compara | Hub de Hugging Face; modelo base |
 
-La comparativa se limita al propio modelo base y a su distribucion oficial, ya que no se han proporcionado datos de modelos alternativos de otros fabricantes. La diferencia practica entre este repositorio y el oficial de Qwen es la presencia de mediciones de rendimiento en Strix Halo y la advertencia de calidad del Q4_K_M.
+No se dispone de datos en la informacion proporcionada para comparar con otros modelos de 8B de otros fabricantes. La comparativa se limita a las tres variantes de Qwen3-8B citadas en la model card.
 
 ## Limitaciones y advertencias
 
-- Calidad del cuantizado: el autor advierte que el Q4_K_M mide 92,1 % de coincidencia top-1 frente al BF16, por debajo de su umbral de 95 %; recomienda Q8_0 o superior para usos sensibles a la calidad.
-- Riesgo de alucinacion: no se documenta en la informacion proporcionada, pero es inherente a los modelos de lenguaje de 8B; no hay datos de evaluaciones de factualidad.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan documentados en la model card; deben consultarse en la ficha del modelo base Qwen/Qwen3-8B.
-- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, heredada del modelo base; el re-host no anade restricciones.
-- Caveat de produccion: el repositorio es un espejo de terceros, no la fuente oficial; para despliegues en produccion conviene verificar la integridad de los bytes frente a `Qwen/Qwen3-8B-GGUF` en la revision indicada (`7c41481f57cb95916b40956ab2f0b139b296d974`).
-- Las mediciones de rendimiento provienen de una unica ventana en una maquina compartida, por lo que la variabilidad puede ser mayor en otros entornos.
-- El backend Vulkan mencionado en las mediciones anteriores ha sido retirado del motor 1bit, por lo que esas cifras no son reproducibles con la version actual.
+- Calidad de cuantizacion por debajo del umbral del autor: 92,1 % de mismo top-1 frente al 95 % exigido; para tareas sensibles a la fidelidad se recomienda Q8_0 o superior.
+- El repositorio es un re-host, no una cuantizacion propia: no hay garantia de que el autor vaya a mantener actualizaciones mas alla de la revision fijada, y la calidad depende integramente del fichero original de Qwen.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; deben consultarse en la model card del modelo base.
+- Riesgo de alucinacion: no cuantificado en este repositorio; es una caracteristica heredada del modelo base.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no aparecen documentados en el repositorio.
+- Restricciones de licencia: Apache 2.0, con las obligaciones habituales de atribucion; el autor indica que la licencia se hereda del modelo base.
+- Rendimiento medido en condiciones no controladas: una sola ventana en una maquina compartida, con `-r 3`, sin repeticiones entre builds del motor; las cifras no deben tomarse como garantia de servicio.
+- El backend Vulkan del motor 1bit fue retirado tras las mediciones de 2026-09, por lo que las cifras antiguas no son reproducibles con la configuracion actual.
+- No hay informacion sobre tool calling, agentes, vision ni modo de razonamiento; no deben asumirse en produccion sin verificacion en el modelo base.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3-8B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- GGUF oficial de Qwen: https://huggingface.co/Qwen/Qwen3-8B-GGUF
-- Motor 1bit engine: https://github.com/1bit-MONSTER/engine
+- GGUF original de Qwen: https://huggingface.co/Qwen/Qwen3-8B-GGUF
+- Guia de Strix Halo: https://1bit.gg/strix-halo.html
+- Modelos medidos: https://1bit.gg/models.html
+- Metodologia de medicion: https://1bit.gg/bench.html
+- Notas de laboratorio semanales: https://huggingface.co/spaces/1bit-MONSTER/weekly-milestones
+- Codigo del motor en GitHub: https://github.com/1bit-MONSTER/engine
 - Familias del autor: https://huggingface.co/1bit-MONSTER#families
-- Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here
+- Punto de partida del autor: https://huggingface.co/1bit-MONSTER#start-here

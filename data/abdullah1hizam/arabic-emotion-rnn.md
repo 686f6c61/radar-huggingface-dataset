@@ -2,87 +2,104 @@
 
 ## Resumen
 
-`arabic-emotion-rnn` es un clasificador de emociones para texto en arabe desarrollado por el usuario Abdullah1Hizam y publicado en Hugging Face. El modelo recibe una frase corta (tipicamente un tuit) y asigna una de ocho etiquetas: anger, fear, joy, love, none, sadness, surprise o sympathy. Se entrenó sobre el corpus Emotional Tone in Arabic de Al-Khatib y El-Beltagy, formado por unas 10.000 publicaciones de Twitter.
+`Abdullah1Hizam/arabic-emotion-rnn` es un clasificador de emociones para texto en arabe desarrollado por el usuario Abdullah1Hizam y publicado en Hugging Face. Resuelve un problema de clasificacion multiclase de texto en arabe con ocho etiquetas: anger, fear, joy, love, none, sadness, surprise y sympathy. El modelo se apoya en embeddings preentrenados FastText `cc.ar.300` (congelados) seguidos de dos capas `SimpleRNN` y una capa densa de salida.
 
-Técnicamente es una red recurrente (RNN) implementada en Keras sobre embeddings FastText `cc.ar.300` congelados (300 dimensiones). La arquitectura consta de una capa de embedding, dos capas recurrentes y una capa Dense con softmax de ocho clases. No es un modelo generativo: se limita a etiquetar texto, por lo que su relevancia no esta en la generacion sino en pipelines ligeros de analisis de sentimiento o emociones en arabe.
+El modelo es relevante como ejemplo de referencia de un pipeline clasico de PLN (embeddings congelados mas RNN ligera) aplicado a arabe, con un rendimiento moderado: accuracy de 0.5840 y F1 macro de 0.5677 sobre el conjunto de prueba de 2000 ejemplos. Su tamano de repositorio es de 0.7 GB (dominado por los embeddings), con 289 descargas y 1 like en el momento de la consulta. Es una opcion heredada y ligera para tareas de analisis de sentimiento en redes sociales en arabe, no un modelo generativo.
 
-El autor lo describe explicitamente como un proyecto educativo y reporta una accuracy de test del 46,30 %, lo que refleja las limitaciones del conjunto de datos y de la tarea (ocho clases, tweets cortos en dialectos mezclados). El repositorio ocupa aproximadamente 0,1 GB.
+La relevancia practica del modelo radica en su facilidad de despliegue con Keras/TensorFlow y en la publicacion conjunta de los datasets de entrenamiento (raw y cleaned), lo que facilita la reproducibilidad y la auditoria del pipeline. No obstante, sus metricas por clase son desiguales y el propio autor documenta limitaciones importantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RNN (Keras): embedding + dos capas recurrentes + Dense softmax |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (modelo Keras, inferencia en float) |
-| Idiomas soportados | arabe (ar) |
-| Licencia | no disponible |
-| Formato de pesos | `model.keras` (Keras nativo); `config.json`, `vocab.json`, `weights.json` y `embeddings.bin` para la demo web |
+| Arquitectura | Red neuronal recurrente: embeddings FastText `cc.ar.300` congelados + SimpleRNN(64) + Dropout(0.2) + SimpleRNN(32) + Dense |
+| Parametros totales | No disponible (el repositorio ocupa 0.7 GB, principalmente embeddings FastText) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Longitud maxima de secuencia fija de 30 tokens (`maxlen=30`, truncado posterior) |
+| Tipos de cuantizacion | No disponible (formato nativo Keras) |
+| Idiomas soportados | Arabe (ar) |
+| Licencia | CC BY-SA 3.0 |
+| Formato de pesos | Keras (`model.keras`), con artefactos auxiliares `tokenizer.json`, `labels.json` y `preprocess.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una RNN clasica de tres bloques: entrada transformada mediante embeddings FastText `cc.ar.300` (preentrenados y congelados, licencia CC BY-SA 3.0), dos capas recurrentes y una capa Dense con activacion softmax sobre ocho clases de emocion. El pipeline declarado en Hugging Face es `text-classification`.
+El modelo es un clasificador de texto multiclase de arquitectura recurrente sencilla. Utiliza embeddings preentrenados FastText `cc.ar.300` de 300 dimensiones, mantenidos congelados durante el entrenamiento, con una cobertura documentada del 68.5% del vocabulario. Sobre esa representacion apila dos capas `SimpleRNN`, de 64 y 32 unidades respectivamente, con un `Dropout(0.2)` entre ellas, y una capa `Dense` final para las ocho clases.
 
-El entrenamiento se realizo sobre el dataset Emotional Tone in Arabic (Al-Khatib y El-Beltagy), con aproximadamente 10.000 tuits en arabe y dialectos mezclados. No se indica en la model card el uso de RLHF, DPO ni tecnicas de refinamiento adicionales, ni el numero exacto de tokens de entrenamiento. El autor no documenta detalles como tipo concreto de celda recurrente (LSTM o GRU), dimension oculta, dropout ni hiperparametros de optimizacion.
+El entrenamiento se realizo sobre los datasets `Abdullah1Hizam/arabic-emotion-tweets-raw` y `Abdullah1Hizam/arabic-emotion-tweets-cleaned`, con una division estratificada 80/20 y `validation_split=0.2`, optimizador Adam, tamano de lote de 100 y parada temprana (EarlyStopping). El conjunto de prueba tiene 2000 ejemplos. El pipeline de inferencia requiere aplicar `clean_arabic` de `preprocess.py` antes de la tokenizacion, y la entrada se trunca a 30 tokens. El propio autor advierte que el tokenizer se entreno con todos los datos antes de la division, lo que introduce una fuga de informacion en la evaluacion.
 
 ## Capacidades
 
-- Clasificacion de emociones en texto corto en arabe con ocho etiquetas: anger, fear, joy, love, none, sadness, surprise y sympathy.
-- Salida de una unica etiqueta por fragmento de texto (no multi-etiqueta documentada).
-- Funciona sobre frases cortas similares a tuits, tipo de dato con el que se entreno.
-- Soporte multilingue: no, unicamente arabe.
-- Tool calling, function calling, agentes y razonamiento multi-paso: no soportado (modelo de clasificacion).
-- Capacidades de vision, audio, thinking mode o generacion de texto: no disponibles.
+- Clasificacion de texto en arabe en ocho categorias emocionales: anger, fear, joy, love, none, sadness, surprise y sympathy.
+- Analisis de sentimiento y emociones a nivel de publicacion corta de redes sociales (tweets).
+- Salida de una unica etiqueta por secuencia (clasificacion de etiqueta unica, no multilabel).
+- Inferencia sobre secuencias cortas de hasta 30 tokens.
+- Despliegue nativo en Keras/TensorFlow con artefactos de tokenizacion incluidos.
+- No soporta tool calling, function calling, agentes ni razonamiento multisalto.
+- No soporta vision, audio ni generacion de texto.
+- Capacidad multilingue limitada al arabe; no se documenta soporte para otras lenguas.
 
 ## Casos de uso
 
-- Monitorizacion de redes sociales en arabe: etiquetar automaticamente tuits o comentarios con la emocion dominante para construir paneles de opinion publica. Es adecuado por su ligeraza y el dominio de entrenamiento (tuits).
-- Moderacion de comunidades: detectar rapidamente mensajes con carga de anger o fear para priorizar revision humana, aprovechando que el modelo es barato en inferencia.
-- Analisis de encuestas abiertas: procesar respuestas en texto libre de cuestionarios en arabe y agregar resultados por categoria emocional.
-- Investigacion academica sobre emociones en arabe: usar el modelo como linea base reproducible en estudis comparativos del dataset Emotional Tone in Arabic.
-- Enrutamiento de atencion al cliente: clasificar quejas de usuarios araboparlantes en funcion de la emocion detectada para dirigirlas a equipos especializados (por ejemplo, anger a escalado).
-- Procesamiento por lotes en pipelines de analitica: integrar el modelo en scripts de Python/Keras para etiquetar grandes volumenes de texto con baja huella de memoria.
-- Demo interactiva o pruebas de concepto: el repositorio incluye ficheros de soporte y una Space publica de demostracion, utiles para validar rapidamente el comportamiento antes de integrarlo.
+- Monitorizacion de sentimiento en redes sociales en arabe: el modelo puede clasificar tweets cortos en tiempo casi real gracias a su inferencia ligera en Keras, agrupando publicaciones por emociones como joy, sadness o anger.
+- Investigacion academica sobre emociones en arabe: sirve como linea base reproducible para comparar con modelos basados en transformers, dado que se publican los datasets de entrenamiento y la matriz de confusion.
+- Deteccion de quejas o enfado en canales de atencion al cliente: las clases anger y sympathy muestran F1 de 0.602 y 0.711, lo que permite encaminar conversaciones hacia revision humana.
+- Analisis de opinion electoral o social: la clase fear obtiene F1 de 0.820, por lo que es adecuada para detectar discursos con carga de miedo en corpus controlados.
+- Filtrado autonomatico en moderacion de contenido: la clase none (F1 0.653) puede usarse para descartar publicaciones sin carga emocional antes de procesar un volumen mayor.
+- Integracion en pipelines de analisis de encuestas abiertas: el modelo clasifica respuestas textuales cortas en arabe y las etiqueta por emocion para agregacion estadistica.
 
 ## Benchmarks y rendimiento
 
-El unico dato reportado por el autor en la model card es la accuracy en el conjunto de test del dataset Emotional Tone in Arabic:
+Resultados sobre el conjunto de prueba (2000 ejemplos), segun la model card:
 
-| Metrica | Valor |
+| Clase | Precision | Recall | F1 |
+|---|---|---|---|
+| anger | 0.564 | 0.646 | 0.602 |
+| fear | 0.799 | 0.842 | 0.820 |
+| joy | 0.440 | 0.443 | 0.441 |
+| love | 0.663 | 0.698 | 0.680 |
+| none | 0.614 | 0.698 | 0.653 |
+| sadness | 0.385 | 0.289 | 0.330 |
+| surprise | 0.395 | 0.245 | 0.303 |
+| sympathy | 0.668 | 0.761 | 0.711 |
+
+| Metrica global | Valor |
 |---|---|
-| Accuracy (test) | 46,30 % |
-
-No se han publicado otros resultados de benchmarks en la informacion disponible.
+| accuracy | 0.5840 |
+| precision macro | 0.5660 |
+| recall macro | 0.5779 |
+| F1 macro | 0.5677 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa ~0,1 GB y los embeddings FastText cc.ar.300 son 300 dimensiones, por lo que la inferencia cabe holgadamente en CPU y en cualquier GPU consumer con menos de 1 GB de VRAM.
-- GPU recomendadas: no requiere GPU; una CPU moderna es suficiente para inferencia en tiempo razonable sobre lotes pequenos.
-- Cabida en GPU consumer: si, en cualquier GPU (incluso integradas) y en CPU.
-- Opciones de despliegue: Keras/TensorFlow directamente en Python; la Space sirve como referencia usando los ficheros `config.json`, `vocab.json`, `weights.json` y `embeddings.bin`. No hay versiones GGUF ni soporte documentado en vLLM, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles; por el tamano reducido del modelo se espera baja latencia en CPU, pero no hay cifras publicadas.
+- El repositorio ocupa 0.7 GB, principalmente por los embeddings FastText; la inferencia en CPU es viable dado el pequeno tamano de las capas RNN.
+- No se ha documentado VRAM ni requisitos especificos; el despliegue es compatible con CPU y con GPU de gama baja.
+- GPU recomendadas: no disponibles en la informacion proporcionada; no se requiere GPU dedicada.
+- Opciones de despliegue: Keras/TensorFlow, mediante `snapshot_download` de Hugging Face Hub y carga de `model.keras`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No hay modelos comparables identificados en la informacion proporcionada. Alternativas potenciales en clasificacion de emociones en arabe (por ejemplo, modelos basados en BERT multiligue o AraBERT) no aparecen en los datos de la ficha, por lo que no se dispone de una comparativa cuantitativa fiable.
+No se proporcionan datos de rendimiento de modelos comparables en la informacion disponible. Los posibles comparables naturales (clasificadores de emociones en arabe basados en AraBERT u otros transformers) no cuentan con resultados en esta ficha, por lo que no es posible establecer una comparativa cuantitativa.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (F1 macro) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| arabic-emotion-rnn | no disponible | no disponible | accuracy 46,30 % en test | no disponible | Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Abdullah1Hizam/arabic-emotion-rnn | No disponible (repo de 0.7 GB) | 30 tokens | 0.5677 | CC BY-SA 3.0 | Hugging Face |
+| Alternativas basadas en transformers (AraBERT, etc.) | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el conjunto de entrenamiento son tuits en dialectos arabes mezclados, con la distribucion y sesgos propios de esa fuente.
-- Riesgo de alucinacion: no aplica en sentido generativo, pero si puede etiquetar erroneamente por sarcasmo o ironia, tal y como advierte el autor.
-- Limitaciones de contexto o idioma: solo arabe; entrenado con frases cortas, no es fiable con textos largos o estructura diferente.
-- Restricciones de licencia: la licencia del modelo no esta indicada en la ficha. Los embeddings FastText cc.ar.300 son CC BY-SA 3.0, lo que introduce obligaciones de atribucion y comparticion si se emplean derivados.
-- Caveat de produccion: el autor lo declara como proyecto educativo; la accuracy del 46,30 % sobre ocho clases es baja para uso productivo sin validacion adicional ni ajuste fino.
-- No hay informacion sobre evaluacion por clase, matriz de confusion, calibracion ni pruebas con datos externos al dataset de origen.
+- Rendimiento desigual: clases como surprise (F1 0.303) y sadness (F1 0.330) tienen valores bajos, lo que se traduce en infra-deteccion de esas emociones.
+- El autor advierte de errores con sarcasmo y variacion dialectal en arabe.
+- Los emojis se eliminan durante el preprocesado, aunque suelen ser senales importantes de emocion, lo que probablemente degrada el rendimiento.
+- Fuga de datos: el tokenizer se entreno con todos los datos antes de la division train/test, por lo que las metricas deben interpretarse con cautela.
+- Cobertura de vocabulario limitada: FastText cubre el 68.5% del vocabulario, lo que implica un porcentaje relevante de tokens fuera del vocabulario con representacion nula.
+- Longitud de contexto muy corta (30 tokens): no apta para textos largos, boletines o respuestas extensas.
+- Licencia CC BY-SA 3.0: permite uso comercial, pero obliga a mantener la misma licencia en obras derivadas y a atribuir al autor; los embeddings FastText `cc.ar.300` comparten la misma licencia.
+- No es un modelo generativo ni soporta tool calling; no debe usarse para tareas conversacionales o de razonamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Abdullah1Hizam/arabic-emotion-rnn
-- Demo (Space): https://huggingface.co/spaces/Abdullah1Hizam/arabic-emotion-detector
+- Dataset raw: https://huggingface.co/datasets/Abdullah1Hizam/arabic-emotion-tweets-raw
+- Dataset cleaned: https://huggingface.co/datasets/Abdullah1Hizam/arabic-emotion-tweets-cleaned
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/Abdullah1Hizam/arabic-emotion-detector

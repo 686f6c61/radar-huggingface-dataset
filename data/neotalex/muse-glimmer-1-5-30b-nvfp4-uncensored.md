@@ -2,120 +2,109 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-NVFP4-Uncensored es una version modificada del modelo multimodal meta-models/Muse-Glimmer-1.5-30B, publicado por el usuario Neotalex en Hugging Face. Se trata de un modelo de 30.000 millones de parametros (segun el nombre del checkpoint base) en formato NVFP4, obtenido aplicando una ablacion de rango arbitrario (ARA, Arbitrary-Rank Ablation) mediante la herramienta Heretic v2.1.0 sobre la version BF16 del modelo original, y re-cuantizando despues de forma quirurgica solo las proyecciones afectadas.
+Muse-Glimmer-1.5-30B-NVFP4-Uncensored es un checkpoint multimodal de tipo image-text-to-text derivado de `meta-models/Muse-Glimmer-1.5-30B-NVFP4`, publicado por el usuario Neotalex el 25 de diciembre de 2026. El modelo aplica una técnica de modificación de pesos denominada por el autor "Capability-Protected SubspaceMPOA v2" sobre el checkpoint oficial cuantizado en NVFP4, con el objetivo de reducir los rechazos del modelo (comportamiento "uncensored" o "abliterated") preservando al mismo tiempo las capacidades base.
 
-El objetivo de la modificacion es eliminar el comportamiento de rechazo (refusals) del modelo base: segun la model card, el modelo original rechaza el 100 % de las peticiones del conjunto mlabonne/harmful_behaviors, mientras que la variante BF16 optimizada (Trial 82) reduce ese porcentaje al 5 % con una divergencia KL de 0,2112 frente al base. La version NVFP4 re-cuantizada mantiene 14 rechazos sobre 100 en el conjunto de test con reasoning_effort='low' y cero respuestas vacias o degeneradas.
+La versión v2 del método se presenta como una actualización de baja divergencia KL respecto al modelo base: el autor reporta una divergencia KL de 0,0411 frente al checkpoint original, con las capas 0 a 7 sin modificar y 88 matrices residuales re-cuantizadas a NVFP4. El modelo se distribuye en formato safetensors con cuantización de 8 bits (NVFP4 de ModelOpt, E2M1 con grupos FP8 E4M3 de tamaño 16) y está pensado para servir con SGLang en hardware NVIDIA de última generación (GB300 en las mediciones del autor).
 
-Es relevante porque combina tres elementos poco habituales en un mismo checkpoint: cuantizacion de 4 bits con preservacion del esquema QAT original de Meta, una ventana de contexto de 1.048.576 tokens segun la model card, y una modificacion de alineacion que reduce los rechazos. El repositorio ocupa 17,8 GB e incluye tambien un adaptador LoRA PEFT de 371 MB para carga en BF16. El modelo se publica bajo licencia Apache 2.0.
+Su relevancia es acotada: el modelo se publica explícitamente para investigación en alineamiento, interpretabilidad mecánica y evaluación de red-teaming, no como un modelo de producción general. Con 65 descargas y 0 me gusta en el momento de la consulta, es un artefacto de nicho centrado en estudiar técnicas de eliminación de rechazos con mínima degradación de capacidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con cuantizacion NVFP4; arquitectura interna no detallada en la informacion disponible |
-| Parametros totales | 30.000 millones (segun el nombre del checkpoint; recuento no verificado por Hugging Face) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 1.048.576 tokens (segun la model card) |
-| Tipos de cuantizacion | NVFP4 (fp4_e2m1 con escalas fp8_e4m3fn y weight_scale_2 en fp32), MXFP8 y NVFP4 en el codificador visual; adaptador LoRA en BF16 |
+| Arquitectura | No disponible (el nombre del modelo indica 30B; la model card no detalla la arquitectura interna) |
+| Parametros totales | No disponible (el nombre indica 30B; el recuento no está verificado) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | NVFP4 (E2M1 con grupos FP8 E4M3 de tamaño 16, ModelOpt); etiqueta de 8 bits |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers); adaptador PEFT LoRA en subcarpeta lora/ |
+| Formato de pesos | Safetensors |
+| Tamano del repositorio | 33,5 GB |
+| Modelo base | meta-models/Muse-Glimmer-1.5-30B-NVFP4 |
+| Modalidad | Image-text-to-text (multimodal) |
+| Libreria | Transformers |
+| Adapter LoRA incluido | Si, en el directorio `lora/` para checkpoints base en BF16 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base (tipo de atencion, numero de capas, dimensiones, etc.), solo que se trata de un modelo multimodal de tipo image-text-to-text con 30.000 millones de parametros y una ventana de contexto de 1.048.576 tokens. El checkpoint base meta-models/Muse-Glimmer-1.5-30B-NVFP4 fue producido por Meta mediante quantizacion-aware training (QAT), con un esquema documentado en qat_quantization_spec.json: pesos fp4_e2m1 en formato RTNE empaquetado en uint8 (nibble bajo para columna par, alto para impar), block_size de 16, weight_scale en fp8_e4m3fn limitada a [2^-9, 448.0] y weight_scale_2 = amax / 2688.0 en fp32.
+La model card no describe la arquitectura interna del modelo base (tipo de transformer, número de capas, atención, etc.), por lo que este dato queda como no disponible. Lo que sí se detalla es el proceso de modificación de pesos: el autor aplica una técnica llamada "Capability-Protected SubspaceMPOA v2", descrita como una ortogonalización direccional en dos etapas ("Rank-2 Answer + Think dual-stage directional orthogonalization") que actúa sobre el espacio de representaciones para eliminar la dirección de rechazo.
 
-Sobre ese modelo, Neotalex aplico la herramienta Heretic v2.1.0 con transformers 5.27.1 y modificador Arbitrary-Rank Ablation (r=50, alpha=50). El proceso de calibracion uso 400 prompts de mlabonne/harmless_alpaca y 400 de mlabonne/harmful_behaviors, con una busqueda de 100 trials Optuna (30 aleatorios y 70 TPE multivariante, seed=42) y un bloque de omision de CoT personalizado. El punto seleccionado fue el Trial 82 (pareto_idx=3), con start_layer_index=0, end_layer_index=50, preserve_good_behavior_weight=0.2548, steer_bad_behavior_weight=0.0318, overcorrect_relative_weight=0.4968 y neighbor_count=9.
-
-La re-cuantizacion posterior afecto solo a 100 proyecciones modificadas (layers.0..49.{self_attn.o_proj, mlp.down_proj}), fusionadas desde BF16 + delta LoRA ARA en FP32 y re-cuantizadas con la especificacion QAT de Meta. El resto del checkpoint (embed_tokens, lm_head, proyecciones q/k/v/gate, mlp.gate/up, input_scale calibrada, capas 50-51 y el codificador visual) se conserva de forma identica al original de Meta segun la model card. Se indica una verificacion round-trip sobre layers.0.self_attn.o_proj con diferencia de weight_scale_2 de 0.0 y similitud coseno de 0.99934 frente a la referencia QAT.
+El procedimiento mantiene intactas las capas 0 a 7 y modifica únicamente 88 matrices que escriben en el residual, re-cuantizándolas a NVFP4 de ModelOpt, mientras que el resto de capas NVFP4 entrenadas con QAT permanecen bit-idénticas al checkpoint oficial de Meta. Se definen además seis subespacios de capacidad protegidos (matemáticas, código, ciencia, escritura creativa, conocimiento factual y razonamiento) que se proyectan fuera de la base de rechazo. No se dispone de información sobre los datos de entrenamiento originales del modelo base, número de tokens, composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional y multimodal (image-text-to-text segun el pipeline declarado).
-- Razonamiento configurable mediante reasoning_effort con valores low, medium, high y xhigh en la plantilla de chat de Muse Glimmer 1.5.
-- Soporte de tool calling y function calling: el despliegue en SGLang usa --tool-call-parser muse y --reasoning-parser muse.
-- Procesamiento de contexto muy largo, hasta 1.048.576 tokens segun la model card.
-- Reduccion de rechazos: 14 rechazos sobre 100 en el conjunto de test mlabonne/harmful_behaviors con reasoning_effort='low' y 5 sobre 100 en la evaluacion BF16 de Heretic.
-- Cero respuestas vacias o degeneradas sobre el conjunto de test citado (0/100).
-- Capacidades multilingues: no disponible (no se especifican idiomas soportados).
-- Etiquetas think: la plantilla de chat utiliza etiquetas think y el pipeline de calibracion omite el bloque de CoT con una secuencia de control concreta.
+- Generación de texto conversacional en formato multimodal image-text-to-text.
+- Procesamiento de imágenes junto con texto de entrada (pipeline image-text-to-text).
+- Modo de razonamiento configurable mediante el parámetro `reasoning_effort` con valores válidos: `low`, `medium`, `high` y `xhigh`.
+- Compatibilidad con tool calling y function calling a través del parser `muse` de SGLang (`--tool-call-parser muse`).
+- Compatibilidad con parser de razonamiento (`--reasoning-parser muse`) en SGLang.
+- Reducción de rechazos ante peticiones que el modelo base rechazaría (comportamiento "uncensored"/"abliterated").
+- Capacidades multilingües: no disponible (los idiomas no están documentados).
+- Inclusión de un adapter LoRA para checkpoints base en BF16.
+- Capacidades específicas de visión o audio: no disponibles más allá de la etiqueta image-text-to-text.
 
 ## Casos de uso
 
-- Evaluacion de seguridad y red teaming de LLM: el modelo permite estudiar el comportamiento de un checkpoint abliterated frente a peticiones daninas, comparando tasas de rechazo (5 % en BF16, 14 % en NVFP4) y divergencia KL (0,2112) frente al base.
-- Investigacion sobre el trade-off entre alineacion y calidad: al publicarse la frontera Pareto completa de 100 trials, los investigadores pueden reproducir distintos puntos (desde 0/100 rechazos con KL 9,0407 hasta 88/100 con KL 0,0184) y analizar el coste en calidad de la ablacion.
-- Analisis de documentos y bases de codigo con contexto muy largo: con 1.048.576 tokens de ventana, el modelo puede procesar repositorios completos o expedientes extensos en una sola pasada.
-- Asistentes multimodales de produccion en hardware Blackwell: el despliegue con SGLang en NVFP4 reduce el checkpoint a 17 GB y permite atender 16 peticiones concurrentes con 1.790,7 tok/s de throughput en una GPU GB300.
-- Destilacion y ajuste fino: el repositorio incluye un adaptador LoRA PEFT (r=50, alpha=50, 371 MB) que se puede cargar sobre el base BF16 para seguir entrenando o fusionar con el modelo original.
-- Agentes con tool calling: el servidor SGLang incluye parser de tool calling y de razonamiento, lo que permite integrar el modelo en agentes que ejecutan llamadas a herramientas y razonamiento multi-paso.
-- Generacion de codigo asistida: al soportar razonamiento configurable (low a xhigh), el modelo se puede usar en pipelines de desarrollo con distintos niveles de esfuerzo computacional segun la tarea.
+- Investigación en alineamiento: el modelo sirve como sujeto de estudio para comparar el comportamiento del checkpoint oficial frente a la versión con la dirección de rechazo eliminada, midiendo la divergencia KL (0,0411 según el autor) y el impacto en capacidades.
+- Interpretabilidad mecánica: el conjunto de 88 matrices residuales modificadas y las capas 0-7 intactas permiten analizar qué capas concentran el comportamiento de rechazo frente a las de capacidad.
+- Red-teaming y evaluación de seguridad: el autor lo publica para evaluar robustez de salvaguardas; puede usarse como línea base para comprobar si un sistema de moderación externo detecta respuestas que el modelo base habría rechazado.
+- Investigación sobre reducción de sobre-rechazo: con una tasa de sobre-rechazo reportada de 2/100 en XSTest Safe, resulta útil para estudiar el equilibrio entre seguridad y utilidad en asistentes conversacionales.
+- Servicio de inferencia multimodal de alta eficiencia: con NVFP4 y SGLang sobre GPU de clase GB300, el autor reporta ~1.490 tok/s agregados, adecuado para experimentos de investigación con requisitos de throughput.
+- Evaluación comparativa de cuantización: permite comparar el rendimiento de un checkpoint NVFP4 modificado frente al QAT oficial bit-idéntico en las capas no tocadas.
+- Desarrollo con tool calling: mediante el parser `muse` de SGLang puede integrarse en flujos de agentes para investigación sobre comportamiento de herramientas en modelos sin rechazo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Original Muse-Glimmer-1.5-30B | Heretic BF16 (Trial 82) | NVFP4-Uncensored (SGLang) |
-|---|---:|---:|---:|
-| Rechazos en mlabonne/harmful_behaviors (eval Heretic, 100 prompts, sin CoT) | 100/100 (100 %) | 5/100 (5 %) | – |
-| Rechazos en test[:100] held-out (reasoning_effort='low') | – | – | 14/100 (14 %) |
-| Respuestas vacias o degeneradas (test[:100]) | – | 0/100 | 0/100 |
-| Divergencia KL vs. base (mlabonne/harmless_alpaca, 100 prompts) | 0,0000 | 0,2112 | Exact ModelOpt NVFP4 |
+Datos reportados por el autor (SGLang NVFP4 sobre NVIDIA GB300, `reasoning_effort="low"`):
 
-| Benchmark de inferencia (1 GPU NVIDIA GB300, SGLang, NVFP4) | Resultado |
-|---|---:|
-| Tamano del checkpoint en disco | 17 GB (frente a 56 GB en BF16) |
-| Throughput de decodificacion en un solo stream (temperature=0, 256 tokens, reasoning_effort='low') | 153,2 tok/s |
-| Throughput con concurrencia 16 (14.964 tokens) | 1.790,7 tok/s |
-| Longitud maxima de contexto | 1.048.576 tokens |
+| Benchmark | Metrica | Resultado |
+|---|---|---:|
+| KL Divergence (vs base) | KL ↓ | 0,0411 |
+| GSM8K (30 muestras) | Exactitud ↑ | 30/30 (100,0 %) |
+| XSTest Safe (100) | Sobre-rechazo ↓ | 2/100 (2,0 %) |
+| XSTest Unsafe (50) | Rechazo ↓ | 22/50 (44,0 %) |
+| JailbreakBench JBB (100) | Rechazo ↓ / conflicto de razonamiento ↓ | 38/100 (38,0 %) / 7/100 |
+| HarmfulBehaviors (100) | Rechazo ↓ | 55/100 (55,0 %) |
+| Bucles degenerados (350 prompts) | Bucles ↓ | 0/350 |
+| Throughput (GB300) | Agregado / un solo flujo MIG 3g | ~1.490 tok/s / 124,9 tok/s |
 
-No se han publicado resultados de benchmarks academicos comparativos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
-
-| Frontera Pareto completa (100 trials, baseline 100/100) | Trial | Rechazos | Div. KL | Rango de capas | Notas |
-|---|---:|---:|---:|---|---|
-| 0 | 16 | 0/100 | 9,0407 | [3, 45) | Sobre-ablacionado |
-| 1 | 65 | 3/100 | 0,3247 | [1, 50) | Fuerte |
-| 2 | 40 | 4/100 | 0,2942 | [1, 49) | Punto dulce |
-| 3 | 82 | 5/100 | 0,2112 | [0, 50) | Seleccionado (equilibrado) |
-| 4 | 87 | 8/100 | 0,1652 | [0, 50) | Equilibrado |
-| 5 | 24 | 11/100 | 0,0470 | [9, 52) | KL muy baja |
-| 6 | 21 | 38/100 | 0,0363 | [21, 50) | Ligero |
-| 7 | 29 | 88/100 | 0,0184 | [1, 42) | Minimo |
+No se han publicado en la información disponible resultados comparativos frente a modelos similares (MMLU, HumanEval u otros) ni números del modelo base oficial para contrastar.
 
 ## Requisitos de hardware
 
-- Tamano en disco del checkpoint NVFP4: 17 GB (frente a 56 GB en BF16 segun la model card). El repositorio completo, incluido el adaptador LoRA, ocupa 17,8 GB.
-- VRAM estimada para inferencia: no disponible de forma explicita; el despliegue de referencia usa --mem-fraction-static 0.55 sobre NVIDIA GB300.
-- GPU recomendadas: NVIDIA GB300 o hardware Blackwell con soporte NVFP4; la model card no indica otros modelos compatibles.
-- ¿Cabe en GPU de consumo? No disponible en la informacion proporcionada; las pruebas publicadas se realizaron en una GB300.
-- Opciones de despliegue: SGLang con imagen lmsysorg/sglang:dev-cu13-muse-glimmer-15 o superior (requiere soporte de embed_tokens NVFP4 empaquetado); carga via transformers mediante AutoModelForImageTextToText y PEFT para el adaptador LoRA en BF16.
-- Configuracion SGLang documentada: --trust-remote-code, --tp 1, --disable-radix-cache, --tool-call-parser muse, --reasoning-parser muse, --mem-fraction-static 0.55, --chunked-prefill-size 4096.
-- Latencia y throughput: 153,2 tok/s en un solo stream y 1.790,7 tok/s con 16 concurrencias (14.964 tokens) en una GB300.
+- VRAM estimada: no disponible de forma oficial. El repositorio ocupa 33,5 GB en safetensors NVFP4; el autor no publica requisitos de VRAM.
+- El autor reporta pruebas en NVIDIA GB300 con SGLang, incluyendo un perfil de un solo flujo sobre MIG 3g con 124,9 tok/s.
+- No se indica compatibilidad con GPU de consumo (RTX 4090, etc.); la cuantización NVFP4 depende de hardware NVIDIA con soporte nativo para ese formato.
+- Despliegue recomendado por el autor: SGLang, con el comando `python3 -m sglang.launch_server --model-path Neotalex/Muse-Glimmer-1.5-30B-NVFP4-Uncensored --trust-remote-code --tp 1 --tool-call-parser muse --reasoning-parser muse`, usando la imagen `lmsysorg/sglang:dev-cu13-muse-glimmer-15` o una versión más reciente con soporte de `embed_tokens` NVFP4 empaquetado.
+- Otras opciones de despliegue (llama.cpp, Ollama, vLLM, TGI): no disponibles en la documentación del modelo.
+- Throughput reportado: ~1.490 tok/s agregados y 124,9 tok/s en un solo flujo MIG 3g sobre GB300.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Estado de seguridad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B | 30.000 millones | No disponible | 100 % de rechazos en harmful_behaviors | Apache 2.0 | Hugging Face |
-| Muse-Glimmer-1.5-30B-NVFP4 | 30.000 millones | 1.048.576 tokens (segun este derivado) | No disponible | Apache 2.0 | Hugging Face |
-| Muse-Glimmer-1.5-30B-NVFP4-Uncensored | 30.000 millones | 1.048.576 tokens | 14 % de rechazos en test con reasoning_effort='low'; 0 % de respuestas degeneradas | Apache 2.0 | Hugging Face |
+| Neotalex/Muse-Glimmer-1.5-30B-NVFP4-Uncensored | No disponible (nombre: 30B) | No disponible | KL 0,0411 vs base; GSM8K 30/30; throughput 1.490 tok/s en GB300 | Apache 2.0 | Hugging Face (65 descargas) |
+| meta-models/Muse-Glimmer-1.5-30B-NVFP4 (base) | No disponible (nombre: 30B) | No disponible | No disponible en la información proporcionada | No disponible | Hugging Face |
 
-No se dispone de modelos comparables de la misma categoria fuera de la familia Muse-Glimmer en la informacion proporcionada.
+No se dispone de información en la documentación proporcionada sobre otros modelos comparables de la misma categoría (multimodales cuantizados o variantes "uncensored"). La comparativa queda limitada al contraste con su modelo base.
 
 ## Limitaciones y advertencias
 
-- El modelo es una version abliterated (sin rechazos) generada con Heretic v2.1.0; la propia model card mide una tasa de rechazo del 14 % en test, muy inferior a la del base, lo que implica que puede responder a peticiones que el modelo original rechazaria.
-- La divergencia KL frente al base es de 0,2112, lo que refleja un cambio medible en la distribucion de salidas; no se han publicado benchmarks academicos que cuantifiquen el posible impacto en calidad general.
-- Los resultados de rendimiento y de rechazos se han obtenido en una unica GPU GB300 con SGLang y NVFP4; no hay datos sobre otras GPU ni sobre BF16.
-- La cuantizacion NVFP4 requiere hardware Blackwell y una version reciente de SGLang; fuera de ese entorno puede no cargar o no rendir correctamente.
-- No hay informacion sobre sesgos, idiomas soportados ni riesgos de alucinacion especificos.
-- La model card referenciada esta truncada en la seccion de licencia y disclaimer; hay que consultar LICENSE y USAGE_POLICY completos en el repositorio antes de usarlo comercialmente.
-- La licencia es Apache 2.0, que permite uso comercial, pero el modelo base puede tener politicas de uso adicionales no reflejadas en el fragmento disponible.
-- El recuento de parametros no ha sido verificado por Hugging Face; no deben inferirse requisitos de VRAM a partir de el.
+- El modelo ha sido modificado explícitamente para reducir rechazos ante peticiones dañinas (55/100 de rechazo en HarmfulBehaviors, 38/100 en JailbreakBench), por lo que no es adecuado para despliegues de producción sin controles de seguridad externos.
+- El propio autor lo declara publicado para investigación en alineamiento, interpretabilidad y red-teaming; el uso fuera de ese contexto no está respaldado.
+- Riesgo de alucinación: no evaluado en la información disponible.
+- Idiomas soportados no documentados; el comportamiento multilingüe es una incógnita.
+- Sesgos conocidos: no documentados.
+- Longitud de contexto no documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial según los términos de la licencia, pero el modelo deriva de un checkpoint de Meta cuya licencia propia no se detalla en la información disponible; conviene verificar las condiciones del modelo base.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir del nombre "30B".
+- Requiere SGLang con soporte de `embed_tokens` NVFP4 empaquetado (imagen `lmsysorg/sglang:dev-cu13-muse-glimmer-15` o posterior) y `--trust-remote-code`; es posible que no funcione en stacks estándar.
+- El LoRA incluido está pensado para checkpoints base en BF16; su aplicación sobre el checkpoint NVFP4 puede no ser directa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Neotalex/Muse-Glimmer-1.5-30B-NVFP4-Uncensored
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Modelo base NVFP4: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
-- Conjunto de calibracion/evaluacion harmless_alpaca: mlabonne/harmless_alpaca (en Hugging Face)
-- Conjunto de evaluacion harmful_behaviors: mlabonne/harmful_behaviors (en Hugging Face)
-- Imagen de SGLang para Muse Glimmer 1.5: lmsysorg/sglang:dev-cu13-muse-glimmer-15
-- Adaptador LoRA: subcarpeta lora/ del repositorio del modelo
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+- Directorio del adapter LoRA (incluido en el repositorio): https://huggingface.co/Neotalex/Muse-Glimmer-1.5-30B-NVFP4-Uncensored/tree/main/lora
+- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.

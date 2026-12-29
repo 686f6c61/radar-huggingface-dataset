@@ -2,98 +2,94 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-W8A8-INT8 es una cuantizacion hibrida de precision mixta en formato `compressed-tensors` del modelo base `meta-models/Muse-Glimmer-1.5-30B`, publicada por el usuario Beling86. El checkpoint combina capas lineales W8A8 (pesos y activaciones en INT8) con capas W8A16 (solo pesos en INT8, activaciones en BF16), y se ha disenado de forma explicita para servir el modelo en una unica GPU Ampere SM80 de 64 GiB (NVIDIA CMP 170HX) junto con un drafter de decodificacion especulativa DFlash-2.
+Muse-Glimmer-1.5-30B-W8A8-INT8-H512 es una cuantización W8A8 en INT8 del modelo base `meta-models/Muse-Glimmer-1.5-30B`, publicada por el usuario Beling86 en Hugging Face. Se trata de un artefacto derivado (no un modelo entrenado desde cero) cuyo objetivo es reducir el coste de memoria y de cómputo del modelo original manteniendo al máximo la fidelidad de las salidas frente al maestro en BF16. El autor declara que el pipeline es solo texto y que mantiene todas las "protecciones" en BF16 (embeddings, normas, `lm_head` y sandwich norms).
 
-El modelo es solo de texto: la torre de vision del modelo base se ha eliminado del checkpoint, que ocupa 28,459 GiB repartidos en 7 shards de hasta 4,50 GiB. La cuantizacion busca preservar la fidelidad respecto al profesor BF16 (KL media de 0,021114 sobre 40.932 posiciones y acuerdo top-1 del 96,99 %) mientras libera suficiente HBM2e para una cache KV en FP8 y el modelo auxiliar de especulacion.
+La propuesta técnica combina cuantización W8A8 con GPTQ secuencial mediante Cholesky en Triton, una transformación ortogonal por bloques de Hadamard de tamaño 512 (`H_512`) y `compressed-tensors` como formato de artefacto, con `W8A16` Marlin aplicado a `o_proj` y `down_proj`. El repositorio ocupa 58,5 GB, lo que es coherente con un modelo de tamaño nominal 30B cuantizado a 8 bits junto con los tensores protegidos en BF16.
 
-Su relevancia practica radica en que demuestra una receta reproducible de cuantizacion INT8 hibrida con SmoothQuant y GPTQ secuencial para hardware SM80 sin soporte nativo de FP8, un escenario habitual en despliegues con GPUs de mineria reconvertidas o aceleradores Ampere de gama profesional.
+La relevancia práctica es inmediata: el autor publica métricas de divergencia KL sobre vocabulario completo frente al maestro BF16, con una caída sustancial respecto a la cuantización previa SmoothQuant W8A8 (KL medio de 0,008228 frente a 0,021114; acuerdo top-1 del 98,33 % frente al 96,99 %). Esto hace del modelo un candidato razonable para despliegue en vLLM sobre GPUs sm80 o superiores cuando no se puede servir el BF16 completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Muse-Glimmer-1.5-30B); cuantizacion `compressed-tensors` mixed-precision |
-| Parametros totales | No disponible (el recuento de parametros del repo esta sin verificar; el identificador indica 30B pero no se confirma) |
-| Parametros activos | No disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | No disponible en la model card; se mencionan secuencias de evaluacion de hasta 4096 tokens y 13 capas globales NoPE |
-| Tipos de cuantizacion | INT8 hibrido: W8A8 (312 lineales, `CutlassInt8ScaledMMLinearKernel`) + W8A16 (104 lineales, `MarlinLinearKernel`); BF16 preservado en `embed_tokens`, `lm_head` y RMSNorms |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (`compressed-tensors`, 7 shards, <= 4,50 GiB cada uno); tamano del repo 30,6 GB |
+| Arquitectura | `muse_glimmer` (arquitectura del modelo base; detalles internos no disponibles) |
+| Parametros totales | 30B nominales segun el nombre del modelo base (recuento verificado no disponible) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | W8A8 INT8 con `compressed-tensors`, GPTQ secuencial (Triton Cholesky), Hadamard ortogonal por bloques `H_512`, `W8A16` Marlin en `o_proj` y `down_proj`; capas protegidas en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | other |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint es una cuantizacion post-entrenamiento del modelo base `meta-models/Muse-Glimmer-1.5-30B`, no un modelo entrenado desde cero. La receta emplea calibracion con 163.840 tokens (64x2048 + 4x8192) procedentes de 5 dominios, usando la plantilla de chat nativa y sin solapamiento con el conjunto de evaluacion. Se aplican cuatro pliegues exactos de SmoothQuant con `alpha=0.5` y `scale_pow=0.85`: `input_layernorm` hacia `q,k,v` y `attn-gate`; `pre_feedforward_layernorm` hacia `gate,up`; `v_proj` hacia `o_proj` (compartido entre 16 cabezas Q por grupo KV); y `up_proj` hacia `down_proj`. El redondeo se realiza con GPTQ secuencial mediante Cholesky en Triton fusionado (`block_size=128`, `damp_frac=0.01`).
+No se dispone de información sobre la arquitectura interna del modelo base `meta-models/Muse-Glimmer-1.5-30B` más allá de la etiqueta de arquitectura `muse_glimmer` y del tamaño nominal de 30B parámetros. La model card no documenta tipo de atención, número de capas, dimensión oculta, datos de entrenamiento, número de tokens, composición del dataset ni si hubo etapas de RLHF o DPO. Tampoco se indica si el modelo base es denso o de mezcla de expertos.
 
-La particion de precision es deliberada: las proyecciones `q_proj`, `k_proj`, `v_proj`, `self_attn.gate_proj`, `mlp.gate_proj` y `mlp.up_proj` (312 lineales, 72,3 % del total) usan W8A8 con pesos simetricos por canal y activaciones dinamicas simetricas por token; `mlp.down_proj` y `self_attn.o_proj` (104 lineales, 27,7 %) usan W8A16 con pesos INT8 por canal, lo que segun el autor elimina aproximadamente el 93 % del error de cuantizacion de activaciones sin coste adicional de VRAM. La torre de vision se ha eliminado. El modelo se acompana de un drafter DFlash-2 cuantizado (`Muse-Glimmer-1.5-30B-DFlash2-W4W8`, 2,089 GiB) evaluado sobre los taps `[1, 13, 25, 37, 49]` del target cuantizado, con `al_greedy = 3,348` frente a 3,391 en BF16.
+La innovación documentada corresponde únicamente al proceso de cuantización. El autor aplica una transformación ortogonal de Hadamard por bloques de tamaño 512 antes de la cuantización, combinada con GPTQ secuencial resuelto mediante Cholesky en Triton, y congelación de calibración con `compressed-tensors`. Las capas sensibles a la degradación (`embed_tokens`, normas, `lm_head`, sandwich norms) se mantienen en BF16, y `o_proj` y `down_proj` reciben un tratamiento W8A16 con kernels Marlin. El objetivo declarado es compatible con GPUs sm80 (Ampere) y con despliegue mediante vLLM. El proceso se validó midiendo divergencia KL sobre vocabulario completo frente al maestro BF16 con 24 muestras de 1024 tokens y 4 muestras de 4096 tokens.
 
 ## Capacidades
 
-- Generacion de texto en el modelo base; el checkpoint es solo de texto y no incluye vision.
-- Razonamiento y generacion de codigo: la evaluacion de fidelidad cubre dominios de razonamiento, prosa, codigo, chat y secuencias largas de 4096 tokens.
-- Decodificacion especulativa mediante el drafter DFlash-2 emparejado, con aceptacion media de 3,348 tokens por paso en modo greedy.
-- Servido optimizado en vLLM con kernels `CutlassInt8ScaledMMLinearKernel` y `MarlinLinearKernel` para SM80.
-- Soporte de contexto largo en el modelo base (se evaluan secuencias de 4096 tokens; la longitud maxima no se especifica).
-- Capacidades de tool calling, agentes, vision, audio o modo thinking: no disponibles en la informacion proporcionada.
+- Generación de texto en pipeline solo texto; el autor no documenta capacidades multimodales para este artefacto.
+- Razonamiento y matemáticas: no evaluados de forma específica en la información disponible; las métricas publicadas son de fidelidad respecto al maestro, no de rendimiento en tareas.
+- Generación de código: no documentada como capacidad verificada en la información disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles; la model card no indica idiomas.
+- Capacidades especiales: no se documentan modos de pensamiento ni vision/audio. La model card no menciona etiquetas think.
 
 ## Casos de uso
 
-- Servido de inferencia en GPU Ampere SM80 de 64 GiB: el checkpoint de 28,459 GiB deja mas de 30 GiB de HBM2e para cache KV en FP8 (aproximadamente 4,6 millones de tokens a 6,5 KiB/token en 13 capas globales NoPE) y el drafter DFlash-2, lo que permite atender lotes concurrentes con contextos largos en una sola GPU.
-- Despliegue con vLLM en hardware sin FP8: al usar kernels INT8 especificos para SM80 (Cutlass y Marlin) en lugar de FP8, el modelo es adecuado para infraestructura Ampere de gama profesional o aceleradores reconvertidos donde FP8 no esta disponible.
-- Generacion de codigo asistida con baja latencia: la decodificacion especulativa con DFlash-2 reduce el numero de pasos de decodificacion, util en autocompletado o generacion de codigo interactiva donde la latencia por token es critica.
-- Procesamiento de documentos largos: la ventana de cache KV resultante permite cargar contextos de cientos de miles de tokens en una sola GPU, adecuado para analisis de contratos, informes o bases de codigo extensas.
-- Evaluacion comparativa de tecnicas de cuantizacion: el checkpoint incluye metricas detalladas de divergencia KL por dominio, lo que lo convierte en una referencia practica para reproducir recetas W8A8/W8A16 con SmoothQuant y GPTQ.
-- Chat multi-turno en produccion: el dominio de chat presenta la mayor divergencia respecto al profesor (KL media 0,05119, P99 1,2277), por lo que es el escenario donde mas conviene validar la calidad antes de desplegar.
-- Servido en pipelines de investigacion con requisitos de licencia permisiva: la licencia Apache 2.0 facilita su integracion en entornos academicos y comerciales.
+- Servicio de inferencia en vLLM sobre sm80: el artefacto está diseñado explícitamente para desplegarse con vLLM y kernels compatibles con Ampere, reduciendo la huella de memoria respecto al BF16 con una pérdida de fidelidad acotada (KL medio 0,008228).
+- Sustitución de servidores BF16 cuando la VRAM es limitada: en entornos donde el modelo BF16 de 30B no cabe o deja poco margen para el KV cache, la versión W8A8 libera aproximadamente la mitad del espacio de pesos y permite mayores longitudes de contexto efectivas en la misma GPU.
+- Investigación sobre cuantización: el propio repositorio sirve como referencia reproducible de una técnica (Hadamard `H_512` + GPTQ Cholesky en Triton) y de su protocolo de evaluación de divergencia KL sobre vocabulario completo.
+- Validación de pipelines de cuantización en CI: las métricas publicadas (KL medio, mediana, P99, P99.9 y acuerdo top-1) permiten construir umbrales de regresión para futuras cuantizaciones del mismo modelo base.
+- Despliegue en clusters con GPUs A100 o L40S: el formato `compressed-tensors` y el tratamiento W8A16 Marlin de `o_proj` y `down_proj` están pensados para aprovechar tensores de Ampere y posteriores en producción.
+- Evaluación comparativa de métodos de calibración: sirve para contrastar metodologías como SmoothQuant W8A8 frente a la combinación Hadamard + GPTQ aquí utilizada, con datos concretos de PPL (7,184 → 7,174) y KL.
 
 ## Benchmarks y rendimiento
 
-Divergencia KL en FP32 sobre el vocabulario completo (202.048 tokens) frente al profesor BF16, evaluada en 24x1024 + 4x4096 posiciones (40.932 posiciones) de secuencias reservadas:
+| Metrica | SmoothQuant W8A8 previo | H_512 + GPTQ W8A8 |
+|---|---:|---:|
+| Divergencia KL media (±SEM) | 0,021114 ± 0,001005 | 0,008228 ± 0,000629 |
+| Divergencia KL mediana | 0,001014 | 0,000278 |
+| P99 / P99.9 | 0,3691 / 3,2363 | 0,0876 / 1,4063 |
+| Acuerdo top-1 | 96,99 % | 98,33 % |
+| PPL (BF16 → cuantizado) | 7,184 → 7,181 | 7,184 → 7,174 |
 
-| Slice | KL media | KL mediana | KL P99 | Acuerdo top-1 | PPL (BF16: 7,184) |
-|---|---:|---:|---:|---:|---:|
-| Global | 0,021114 ± 0,001005 | 0,001014 | 0,3691 | 96,99 % | 7,181 |
-| Razonamiento | 0,00292 | 0,00006 | 0,0324 | no disponible | no disponible |
-| Prosa | 0,00398 | 0,00084 | 0,0717 | no disponible | no disponible |
-| Secuencias largas (4096) | 0,01056 | 0,00303 | 0,1172 | no disponible | no disponible |
-| Codigo | 0,02740 | 0,00017 | 0,5503 | no disponible | no disponible |
-| Chat | 0,05119 | 0,00214 | 1,2277 | no disponible | no disponible |
-
-Rendimiento del drafter DFlash-2 emparejado: `al_greedy = 3,348` frente a 3,391 en BF16, con un tamano de 2,089 GiB (reduccion del 59,5 % respecto a 5,16 GiB en BF16).
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Las métricas corresponden a divergencia KL sobre vocabulario completo frente al maestro BF16, evaluada con 24 muestras de 1024 tokens y 4 muestras de 4096 tokens. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: el checkpoint ocupa 28,459 GiB; con el drafter DFlash-2 (2,089 GiB) y cache KV en FP8 se recomienda una GPU de 64 GiB para dejar margen operativo y soportar contextos largos.
-- GPU objetivo: NVIDIA CMP 170HX (Ampere SM80, 64 GiB de HBM2e), disenada explicitamente como plataforma de servido del checkpoint.
-- Compatibilidad con consumer GPU: no disponible; el checkpoint esta orientado a SM80 con kernels Cutlass INT8 y Marlin, y su tamano de 28,459 GiB lo descarta en GPUs de consumo de 24 GiB o menos sin offload.
-- Opciones de despliegue: vLLM con soporte de `compressed-tensors` mixed-precision y kernels SM80; el drafter DFlash-2 se usa como modelo especulativo emparejado. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo se reporta la aceptacion media del drafter (3,348 tokens por paso en greedy).
+- El repositorio ocupa 58,5 GB, coherente con un modelo de 30B en 8 bits más las capas protegidas en BF16; el recuento de parámetros no está verificado.
+- VRAM estimada para inferencia: no disponible como dato oficial; por la huella del repositorio cabe esperar una necesidad de memoria del orden de la decena de GB en pesos, a lo que se suma el KV cache.
+- GPU recomendadas: la model card indica compatibilidad con sm80 (Ampere), lo que incluye A100 y GPUs de la serie 30; también se apunta a vLLM con kernels Marlin, presentes en Ampere y generaciones posteriores (A100, L40S, H100).
+- Cabe en consumer GPU: no disponible; la información proporcionada no detalla el soporte en RTX 3090 o 4090.
+- Opciones de despliegue: vLLM con `compressed-tensors`; el autor no documenta llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Beling86/Muse-Glimmer-1.5-30B-W8A8-INT8 | No disponible (identificador: 30B) | No disponible (evaluado hasta 4096) | Safetensors, W8A8 + W8A16 INT8, 28,459 GiB | Apache 2.0 | Checkpoint cuantizado para SM80 con drafter DFlash-2 |
-| meta-models/Muse-Glimmer-1.5-30B | No disponible (identificador: 30B) | No disponible | BF16 (modelo base, con torre de vision) | No disponible | Profesor de referencia; KL media 0,021114 frente a este checkpoint |
-| Muse-Glimmer-1.5-30B-DFlash2-W4W8 | No disponible | No disponible | Drafter cuantizado W4W8, 2,089 GiB | No disponible | Modelo auxiliar de decodificacion especulativa emparejado |
-| Otras cuantizaciones INT8 del modelo base | No disponible | No disponible | No disponible | No disponible | No se han encontrado alternativas comparables en la informacion proporcionada |
+| Muse-Glimmer-1.5-30B-W8A8-INT8 (este) | 30B nominales | no disponible | KL media 0,008228; top-1 98,33 % | other | Hugging Face (69 descargas) |
+| Muse-Glimmer-1.5-30B (BF16, maestro) | 30B nominales | no disponible | Referencia (PPL 7,184) | other | Hugging Face |
+| SmoothQuant W8A8 del mismo base | 30B nominales | no disponible | KL media 0,021114; top-1 96,99 % | no disponible | no disponible |
+
+No se han identificado en la información proporcionada otros modelos comparables de la misma categoría fuera de las variantes del propio modelo base.
 
 ## Limitaciones y advertencias
 
-- Divergencia superior en chat y codigo: la KL media en chat (0,05119) y codigo (0,02740) es notablemente mayor que en razonamiento (0,00292) o prosa (0,00398), con colas P99 de 1,2277 y 0,5503 respectivamente; conviene validar la calidad en esos dominios antes de produccion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad o tasas de alucinacion; la cuantizacion introduce desviaciones respecto al profesor BF16 que pueden amplificarse en generaciones largas.
-- Sin vision: la torre de vision se ha eliminado, por lo que el checkpoint no puede procesar imagenes aunque el modelo base si pudiera.
-- Idiomas: no se especifican los idiomas soportados; la evaluacion de fidelidad no desglosa por idioma.
-- Contexto maximo: no se documenta la longitud de contexto soportada; las pruebas se limitan a secuencias de 4096 tokens.
-- Restricciones de hardware: los kernels Cutlass INT8 y Marlin estan orientados a SM80; el comportamiento en otras arquitecturas (Hopper, Ada) no esta documentado.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo base podria tener condiciones adicionales no reflejadas en esta ficha.
-- Madurez: el repositorio tiene 0 descargas y 0 likes y se creo el 22 de diciembre de 2026, por lo que no hay evidencia de uso en produccion ni validacion independiente.
-- El recuento de parametros del repositorio esta sin verificar; no deben inferirse tamano de pesos ni requisitos de VRAM a partir del identificador 30B.
+- Artefacto derivado: no es un modelo nuevo, sino una cuantización; hereda íntegramente las limitaciones del modelo base, cuyas características no están documentadas en la información disponible.
+- Licencia "other": no se especifican los términos de uso comercial ni las restricciones asociadas; es necesario consultar la licencia del modelo base antes de usarlo en producción.
+- Riesgo de alucinación: no evaluado en la model card; la cuantización preserva la fidelidad al maestro (KL mediana 0,000278) pero no elimina los errores intrínsecos del modelo.
+- Idiomas soportados: no disponibles; no hay garantías documentadas de rendimiento multilingüe.
+- Longitud de contexto: no disponible; las pruebas de calibración llegan a 4096 tokens, lo que no implica que el modelo base tenga esa ventana ni más.
+- Las métricas de fidelidad se han obtenido con 28 muestras (24 de 1024 tokens y 4 de 4096); son cifras orientativas y no constituyen una evaluación exhaustiva de tareas.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
+- Requisitos de hardware no documentados: la compatibilidad con sm80 es explícita, pero no se detallan configuraciones consumer ni latencias.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Beling86/Muse-Glimmer-1.5-30B-W8A8-INT8
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Drafter DFlash-2: https://huggingface.co/Beling86/Muse-Glimmer-1.5-30B-DFlash2-W4W8 (referenciado en la model card; URL no confirmada en la informacion proporcionada)
+- Repositorio en Hugging Face: https://huggingface.co/Beling86/Muse-Glimmer-1.5-30B-W8A8-INT8
+- Modelo base: meta-models/Muse-Glimmer-1.5-30B (referencia citada en la model card; no se proporciona URL directa)
+- Paper, blog, repositorio de código y demos: no disponible.

@@ -2,92 +2,87 @@
 
 ## Resumen
 
-Qwen3.5-Chronos-4B-VLM-4bit es un paquete de modelo `llm_vlm` lockless publicado por AtomGradient, construido sobre una base Qwen3.5 de 4B con capacidades de vision-lenguaje (VLM) y cuantizado en 4 bits. Se distribuye como puente de manifold de roles continuo `256d` firmado para Chronos v0.7.0, un runtime de inferencia que soporta multiples backends: Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD.
+Qwen3.5-Chronos-4B-VLM-4bit es un paquete de modelo multimodal (LLM y VLM) de 4 bits publicado por AtomGradient, empaquetado para el runtime Chronos v0.8.0. Integra pesos en formato safetensors junto con puentes de manifold continuos firmados (`.v9rk` / `.v9pp`) que permiten enrutamiento automático entre backends de ejecución (Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD) por debajo de 2 ms, además de arbitraje Tier-2 sin texto (VSP1) y relay Path B.
 
-El modelo esta orientado a despliegue on-device y aprendizaje continuo, con enrutamiento `AUTO` declarado por debajo de 2 ms, arbitraje Tier-2 sin texto (`VSP1`) y relay Path B. El repositorio ocupa 3,1 GB y se publica bajo licencia Apache 2.0 con pesos en formato safetensors.
+El paquete está orientado explícitamente a despliegue on-device y a aprendizaje continuo, según las etiquetas de la model card. El repositorio ocupa 3,1 GB, lo que resulta coherente con una cuantización de 4 bits de un modelo de la familia Qwen3.5 de aproximadamente 4B parámetros, aunque el autor no publica la ficha técnica de arquitectura ni los detalles del entrenamiento.
 
-Su relevancia radica en combinar un VLM de 4B cuantizado en 4 bits con un runtime multi-backend y mecanismos de enrutamiento de baja latencia, lo que lo hace candidato para escenarios de borde y dispositivos con recursos limitados. No obstante, la informacion publica disponible es muy escasa: no se detallan parametros exactos, contexto, idiomas ni resultados de benchmarks.
+La relevancia del modelo radica en su enfoque de empaquetado y enrutamiento cross-backend con latencias bajas, más que en mejoras de capacidad reportadas: no incluye benchmarks, datos de contexto ni composición del dataset de entrenamiento. La licencia es una variante fuente-disponible (MITNC-1.1) con cláusula de exclusión explícita para Anthropic y afines, lo que condiciona su uso en determinados entornos comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 (transformer) con extension VLM; detalles no disponibles |
-| Parametros totales | no disponible (el nombre sugiere ~4B, sin verificar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 3,1 GB |
-| Backends de inferencia | Apple Metal, CUDA, OpenVINO, Vulkan, CPU SIMD |
-| Runtime asociado | Chronos v0.7.0 (`chronos-learn==0.7.0`, `chronos-infer==0.7.0`) |
+| Arquitectura | Transformer multimodal (LLM/VLM) de la familia Qwen3.5, empaquetado para el runtime Chronos v0.8.0; detalles internos no disponibles |
+| Parametros totales | 4B (según el nombre del modelo; recuento no verificado por el autor) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 4-bit (artefactos de cuantizacion incluidos en el paquete) |
+| Idiomas soportados | No disponibles |
+| Licencia | `mitnc-1.1-no-claude` (MIT + No Capture & No Claude, SPDX: `LicenseRef-MITNC-1.1-NoClaude`), fuente-disponible con cláusula de exclusión para Anthropic/Claude |
+| Formato de pesos | safetensors, mas puentes `.v9rk` / `.v9pp` firmados |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo se presenta como un paquete `llm_vlm` lockless basado en Qwen3.5, con capacidades de vision-lenguaje y cuantizacion en 4 bits.
+La model card describe un paquete `llm_vlm` "lockless" con un puente de manifold de roles continuo de 256 dimensiones firmado, diseñado para integrarse en el ecosistema Chronos v0.8.0 (`chronos-learn` y `chronos-infer`). El mecanismo de enrutamiento `AUTO` selecciona backend de ejecución por debajo de 2 ms entre Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD; se complementa con arbitraje Tier-2 sin texto basado en `VSP1` y un relay Path B. No se detalla la arquitectura interna del transformador subyacente ni el procedimiento de entrenamiento o ajuste.
 
-La innovacion tecnica destacable, segun la informacion disponible, es la integracion con el runtime Chronos v0.7.0, que incluye un puente de manifold de roles continuo `256d` firmado, enrutamiento `AUTO` declarado por debajo de 2 ms entre los distintos backends, arbitraje Tier-2 sin texto (`VSP1`) y un mecanismo de relay Path B. Tambien se menciona soporte para aprendizaje continuo (`continual-learning`) y despliegue on-device. No se especifican detalles sobre decodificacion especulativa, atencion lineal ni otras optimizaciones de arquitectura.
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni sobre técnicas como decodificación especulativa o atención lineal. La model card menciona aprendizaje continuo como etiqueta, pero no documenta el método.
 
 ## Capacidades
 
-- Generacion de texto y capacidades de vision-lenguaje (VLM) segun la etiqueta `llm_vlm`.
-- Enrutamiento automatico multi-backend (`AUTO`) con latencia declarada inferior a 2 ms.
-- Arbitraje Tier-2 sin texto mediante `VSP1`.
-- Relay Path B para coordinacion entre componentes del runtime.
-- Soporte de aprendizaje continuo (`continual-learning`).
-- Orientado a despliegue on-device en Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generación de texto y razonamiento (implícito en el etiquetado `llm_vlm`; sin evaluación reportada).
+- Capacidades de visión al etiquetarse como VLM (no se especifican tareas ni resolución de imagen soportada).
+- Enrutamiento automático entre backends (Apple Metal, CUDA, OpenVINO, Vulkan, CPU SIMD) con latencia inferida `< 2 ms`.
+- Arbitraje Tier-2 sin texto mediante `VSP1` y relay Path B.
+- Aprendizaje continuo como caso de uso etiquetado.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles.
+- Modo thinking o capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Inferencia en dispositivos de borde: el modelo cuantizado en 4 bits y el runtime Chronos con backends Apple Metal, OpenVINO y Vulkan permiten ejecutar un VLM de ~4B en portatiles, mini-PCs y dispositivos embebidos sin GPU dedicada de datacenter.
-- Asistentes visuales locales: al ser un VLM, puede procesar imagenes junto con texto para tareas como descripcion de capturas, extraccion de informacion de documentos escaneados o asistencia en movilidad, manteniendo los datos en el dispositivo.
-- Pipelines de aprendizaje continuo: la etiqueta `continual-learning` y el runtime Chronos sugieren su uso en escenarios donde el modelo se actualiza incrementalmente con datos locales sin reentrenamiento completo.
-- Enrutamiento multi-backend en produccion: el enrutamiento `AUTO` por debajo de 2 ms permite desplegar el mismo paquete en flotas heterogeneas (Mac con Metal, servidores con CUDA, CPUs con SIMD) sin recompilar ni mantener variantes distintas.
-- Prototipado rapido de aplicaciones VLM: la instalacion via `pip install chronos-learn==0.7.0 chronos-infer==0.7.0` y la descarga con `hf download` simplifican la puesta en marcha para experimentacion.
-- Arbitraje de tareas sin texto: el mecanismo `VSP1` de Tier-2 sin texto puede emplearse para decidir rutas de ejecucion o seleccionar herramientas en agentes sin consumir tokens de contexto.
+- Inferencia en dispositivos de consumo con backend CPU SIMD o Metal: el paquete incluye enrutamiento `AUTO` que selecciona el backend adecuado según la plataforma, lo que facilita desplegar un VLM de 4-bit en Apple Silicon o hardware sin GPU dedicada.
+- Portabilidad entre CUDA, OpenVINO y Vulkan: el mismo paquete permite ejecutar en estaciones de trabajo con GPU NVIDIA, aceleradores Intel o GPUs integradas, evitando reempaquetados manuales.
+- Prototipado de asistentes visuales de bajo presupuesto: la cuantización 4-bit y el tamaño de repo (3,1 GB) permiten cargar el modelo en memoria de dispositivos con recursos limitados, si bien no hay benchmarks que validen su precisión en tareas de visión.
+- Aprendizaje continuo / adaptación en local: la etiqueta `continual-learning` sugiere soporte para actualizaciones incrementales mediante `chronos-learn`, útil para personalización de dominios sin reentrenamiento completo.
+- Integración en pipelines de agentes con routing entre dispositivos: el enrutamiento por debajo de 2 ms puede usarse para seleccionar dinámicamente aceleradores en entornos heterogéneos.
+- Evaluación de la arquitectura Chronos v0.8.0: el paquete sirve como referencia para probar los mecanismos de manifold continuo, firmas `.v9rk`/`.v9pp` y arbitraje Tier-2 `VSP1`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. El repositorio ocupa 3,1 GB y los pesos estan cuantizados en 4 bits, pero el recuento de parametros no esta verificado y no se debe inferir VRAM a partir del tamano del repo.
-- GPU recomendadas: no disponible. El runtime declara soporte para Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD.
-- Compatibilidad con GPU de consumo: no confirmada; el soporte de Metal, Vulkan y CPU SIMD sugiere viabilidad en hardware de consumo, pero no hay datos verificados.
-- Opciones de despliegue: runtime Chronos v0.7.0 (`chronos-learn==0.7.0`, `chronos-infer==0.7.0`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: solo se declara enrutamiento `AUTO` por debajo de 2 ms; no hay cifras de generacion (tokens/s) ni latencia de inferencia.
+- VRAM estimada para inferencia: el tamaño del repositorio es de 3,1 GB en cuantización 4-bit; la VRAM real no está publicada y no se puede inferir del recuento de parámetros no verificado.
+- GPU recomendadas: no disponible; el runtime anunciado cubre Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD.
+- Compatibilidad con GPU de consumo: potencialmente asequible dado el tamaño de los pesos (3,1 GB), pero no confirmado.
+- Opciones de despliegue: `chronos-learn==0.8.0` y `chronos-infer==0.8.0`, instalables vía pip; descarga con `hf download`.
+- Latencia y throughput: solo se reporta latencia de enrutamiento `AUTO` `< 2 ms`; tokens por segundo no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de benchmarks ni de especificaciones completas (parametros, contexto, idiomas) que permitan una comparativa rigurosa con alternativas como Qwen2.5-VL-3B, SmolVLM o PaliGemma. La comparativa se limita a los datos publicados:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-Chronos-4B-VLM-4bit | no disponible (~4B por nombre) | no disponible | Apache 2.0 | safetensors 4-bit | Runtime Chronos, multi-backend, on-device |
-| Alternativas VLM de ~3-4B | no disponible | no disponible | variable | variable | Sin datos comparables en la informacion proporcionada |
+| Qwen3.5-Chronos-4B-VLM-4bit (AtomGradient) | 4B (no verificado) | no disponible | 4-bit | MITNC-1.1 (fuente-disponible con cláusula No Claude) | Hugging Face |
+| Qwen3.5-4B base | 4B (según denominación) | no disponible en esta ficha | no disponible | no disponible en esta ficha | no disponible en esta ficha |
+| Alternativas de 4B multimodales cuantizadas 4-bit | no disponible | no disponible | 4-bit | variables | no disponible |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La model card es extremadamente escasa: no detalla dataset de entrenamiento, idiomas, contexto ni evaluaciones, lo que dificulta validar su calidad en produccion.
-- El recuento de parametros no esta verificado; no se debe asumir el tamano de 4B solo por el nombre del repositorio.
-- Riesgo de alucinacion: no evaluado ni documentado por el autor.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto e idioma: no disponibles.
-- La licencia Apache 2.0 permite uso comercial, pero se remite a `NOTICE.md` y `LICENSE-weights.txt` para atribuciones y condiciones de los pesos upstream; es necesario revisarlos antes de desplegar.
-- Dependencia de un runtime propietario/especifico (Chronos v0.7.0): el modelo esta empaquetado como `llm_vlm` lockless y puede no ser directamente compatible con stacks estandar como transformers, vLLM o llama.cpp.
-- El modelo tiene muy poca traccion publica (38 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que carece de validacion comunitaria.
-- El termino "lockless" y el "manifold de roles continuo 256d firmado" no tienen documentacion tecnica publica en la informacion disponible; su comportamiento real no puede verificarse.
+- No hay benchmarks publicados, por lo que no se conoce la degradación de precisión introducida por la cuantización 4-bit.
+- No se especifican los idiomas soportados ni la longitud de contexto; el uso multilingüe y de contexto largo no está validado.
+- La licencia MITNC-1.1 no es OSI: es fuente-disponible y prohíbe el uso a Anthropic, PBC, Claude, Claude Code, ClaudeBot y a laboratorios con prácticas de investigación asimétrica o "VIP gating". Cualquier uso comercial requiere revisar la cláusula.
+- El recuento de parámetros no está verificado por el autor y no debe usarse para estimar VRAM.
+- La descripción del runtime y de los puentes .v9rk/.v9pp no detalla el funcionamiento interno; conviene validar en producción el enrutamiento y la latencia reales.
+- Como modelo multimodal cuantizado, es esperable riesgo de alucinación, sin evaluaciones que lo cuantifiquen.
+- El paquete depende de versiones específicas de `chronos-learn` y `chronos-infer` (0.8.0); incompatibilidades de versión pueden impedir la carga.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AtomGradient/Qwen3.5-Chronos-4B-VLM-4bit
-- NOTICE.md (referenciado en la model card, ruta relativa al repo): https://huggingface.co/AtomGradient/Qwen3.5-Chronos-4B-VLM-4bit/blob/main/NOTICE.md
-- LICENSE-weights.txt (referenciado en la model card, ruta relativa al repo): https://huggingface.co/AtomGradient/Qwen3.5-Chronos-4B-VLM-4bit/blob/main/LICENSE-weights.txt
-- Paper, blog, repositorio de codigo o demo: no disponible en la informacion proporcionada.
+- Licencia (referenciada en la model card): LICENSE (relativo al repositorio)
+- Attribución de pesos base: NOTICE.md y LICENSE-weights.txt (relativos al repositorio)
+- Otros enlaces (papers, blogs, demos): no disponibles.

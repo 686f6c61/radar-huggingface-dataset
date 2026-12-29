@@ -2,54 +2,54 @@
 
 ## Resumen
 
-Kirinki-110M es un modelo de reconocimiento automático del habla (ASR) en inglés desarrollado por FeanorLabs, con 110 millones de parámetros y construido sobre la arquitectura FastConformer con decodificación híbrida TDT/CTC heredada de NVIDIA Parakeet. La innovación principal no está en la arquitectura acústica, sino en el posprocesado: integra eliminación de disfluencias, resolución de autocorrecciones y normalización inversa de texto (ITN) para producir transcripciones limpias y listas para usar, en lugar de transcripciones literales.
+Kirinki-110M es un modelo de reconocimiento automático del habla (ASR) en inglés desarrollado por FeanorLabs, construido a partir de `nvidia/parakeet-tdt_ctc-110m` y del discriminador `google/electra-small-discriminator`. Está pensado para dictado en dispositivo (on-device): se distribuye en Core ML, ONNX y safetensors, con etiquetas explícitas para Apple Silicon, Neural Engine, iOS, macOS, Android y extensiones de teclado. Resuelve un problema muy concreto del dictado real: eliminar muletillas y autocorrecciones espontáneas del habla, aplicar normalización inversa de texto (ITN) para entidades y números, y hacerlo con un modelo de ~110 M de parámetros que quepa en un dispositivo móvil.
 
-El modelo está empaquetado específicamente para el ecosistema Apple: pesos en Core ML orientados a Neural Engine en Apple Silicon, con exportaciones adicionales en ONNX y safetensors. Su caso de uso declarado es la dictación en iOS y macOS mediante extensiones de teclado, donde la latencia y el consumo energético son críticos y no es viable depender de la nube.
+La relevancia actual está en que la mayoría de los ASR de alta precisión (Whisper large, Parakeet grandes) no son viables en un teclado de iOS o en un móvil sin conexión. Kirinki-110M mantiene una arquitectura FastConformer con decodificación TDT/CTC y añade módulos auxiliares de edición/limpieza (referidos en la model card como Edit-14M e ITN v2) para convertir transcripciones literales en texto dictado utilizable.
 
-Es relevante ahora porque combina un backbone de 110M parámetros (muy compacto) con calidad competitiva en ASR en inglés (WER de 2,54 en LibriSpeech test-clean) y añade el tratamiento de disfluencias, un problema práctico que la mayoría de modelos ASR dejan sin resolver y que degrada la experiencia de dictado en producción.
+El modelo se publica bajo licencia doble CC-BY-4.0 y Apache-2.0, con 1,0 GB de tamaño de repositorio y 517 descargas y 34 likes en el momento de la consulta. Solo soporta inglés.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer (encoder-conformer) con decodificador híbrido TDT + CTC; modelo base NVIDIA Parakeet TDT/CTC 110M; módulo de edición basado en google/electra-small-discriminator |
-| Parametros totales | 110M (modelo ASR) + ~14M (componente Edit, según nomenclatura "Edit-14M" en los benchmarks); el total combinado no está detallado explícitamente |
+| Arquitectura | FastConformer (encoder) con decodificación híbrida TDT y CTC, estilo NeMo/Parakeet; pipeline con módulos auxiliares de edición de disfluencias e ITN |
+| Parametros totales | aproximadamente 110 M (según el nombre y el modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio no especificada en la información disponible) |
-| Tipos de cuantizacion | no disponible (el repositorio incluye exportaciones Core ML y ONNX; niveles de cuantización no especificados) |
-| Idiomas soportados | inglés (en); evaluado adicionalmente en acento en-IN (Voice Arena Monsoon) |
-| Licencia | cc-by-4.0-and-apache-2.0 (CC BY 4.0 + Apache 2.0) |
-| Formato de pesos | Core ML (library_name: coreml), ONNX, safetensors |
+| Longitud de contexto | no disponible (no se especifica la ventana de audio máxima en la información proporcionada) |
+| Tipos de cuantizacion | no disponible (se publican artefactos Core ML, ONNX y safetensors, pero no se detallan las precisiones) |
+| Idiomas soportados | inglés (en) |
+| Licencia | CC-BY-4.0 y Apache-2.0 (doble) |
+| Formato de pesos | Core ML, ONNX, safetensors, NeMo |
 
 ## Arquitectura y entrenamiento
 
-Kirinki-110M reutiliza el backbone de NVIDIA Parakeet TDT/CTC 110M: un encoder FastConformer con decodificación híbrida, que combina Token-and-Duration Transducer (TDT) con CTC. El TDT decodifica simultáneamente tokens y duraciones, lo que reduce el número de pasos de decodificación e incorpora implicitamente capacidad de modelado temporal, mientras que la rama CTC actúa como alternativa o complemento. Sobre esta base, FeanorLabs añadió un componente de edición de 14M parámetros (denominado Edit-14M) derivado de google/electra-small-discriminator, encargado de eliminar disfluencias, resolver autocorrecciones del hablante y aplicar ITN. Los benchmarks de disfluencias y dictación declaran explícitamente que se evaluaron con el modelo combinado Kirinki-110M + Edit-14M (+ ITN v2 en el caso del dataset de dictación).
+Kirinki-110M parte de `nvidia/parakeet-tdt_ctc-110m`, un modelo FastConformer con capas de decodificación TDT (Token-and-Duration Transducer) y CTC, y de `google/electra-small-discriminator` como componente adicional. La tubería de inferencia incluye etapas posteriores de edición orientadas al dictado: eliminación de disfluencias y autocorrección de habla, y normalización inversa de texto (ITN) para números y entidades. Estos módulos se citan en los resultados como "Edit-14M" e "ITN v2", lo que sugiere un componente adicional de unos 14 M de parámetros para la edición.
 
-No consta información sobre el número de tokens de audio utilizados en el entrenamiento, la composición del dataset de entrenamiento (los datasets listados —LibriSpeech, ESB, DisfluencySpeech, VoiceArena Dictation y Entity ASR— aparecen asociados al repositorio, mayoritariamente como conjuntos de evaluación) ni sobre el uso de RLHF o DPO. No se mencionan innovaciones como decodificación especulativa o attention linear. El repositorio ocupa 0,9 GB, coherente con múltiples exportaciones (Core ML, ONNX y safetensors) del modelo de 110M parámetros.
+Los datos de entrenamiento y evaluación declarados incluyen `openslr/librispeech_asr`, `hf-audio/esb-datasets-test-only-sorted`, `amaai-lab/DisfluencySpeech`, `VoiceArena/Dictation_Dataset` y `VoiceArena/Entity_ASR_Dataset`. No se especifican en la información disponible el número total de horas de audio, la composición exacta del dataset de entrenamiento ni si se aplicó RLHF o DPO (no son técnicas habituales en ASR). Tampoco se detallan innovaciones adicionales más allá del pipeline de edición sobre TDT/CTC.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en inglés (pipeline: automatic-speech-recognition).
-- Decodificación híbrida TDT/CTC en la arquitectura base FastConformer.
-- Eliminación de disfluencias (muletillas y falsos arranques) y resolución de autocorrecciones en la transcripción.
-- Normalización inversa de texto (ITN): conversión de texto hablado a forma escrita canónica (números, entidades, formatos).
-- Evaluación con acento variado: el dataset VoiceArena Entity ASR cubre 7 acentos del inglés y el modelo reporta resultados en acento هندي (en-IN, Voice Arena Monsoon).
-- Empaquetado orientado a inferencia en dispositivo: Core ML para Neural Engine en Apple Silicon, con ONNX y safetensors como alternativas.
-- No consta soporte de tool calling, function calling, agentes, visión, audio de entrada multimodal ni modo de razonamiento; es un sistema puramente ASR y postprocesado de texto.
+- Reconocimiento automático del habla en inglés con salida de texto plano.
+- Decodificación híbrida TDT y CTC, lo que permite opciones de baja latencia (transductor) y de simplicidad de implementación (CTC).
+- Eliminación de muletillas y autocorrecciones en dictado (disfluency removal / self-correction).
+- Normalización inversa de texto (ITN) para números, fechas y entidades.
+- Ejecución en dispositivo en Apple Silicon con Neural Engine, además de exportaciones a ONNX para Android.
+- Integración pensada para extensiones de teclado en iOS y Android y apps de escritorio en macOS.
+- No dispone de tool calling, razonamiento multi-paso, capacidades de agente, visión, audio (más allá del propio ASR) ni modo de razonamiento explícito, por su naturaleza de modelo ASR pequeño y específico.
 
 ## Casos de uso
 
-- Dictado en iOS y macOS mediante extensión de teclado: el modelo está exportado a Core ML para ejecutarse en Apple Silicon y Neural Engine, y su tamaño de 110M parámetros permite inferencia en dispositivo con baja latencia y sin conexión, requisito clave para dictado asíncrono en teclados de sistema.
-- Limpieza de transcripciones de reuniones: el componente Edit-14M elimina muletillas ("eh", "este", repeticiones) y resuelve autocorrecciones ("quiero decir…"), entregando texto publicable sin pasar por una etapa de limpieza adicional; los resultados en AMI Meeting Corpus (12,97 WER) indican que el modelo está evaluado en este dominio.
-- Transcripción de llamadas de atención al cliente: la combinación de ASR con eliminación de disfluencias y ITN produce transcripciones directamente utilizables para análisis de calidad, búsqueda y resumen posterior, reduciendo el pipeline de postprocesado.
-- Dictado de entidades y datos estructurados: los benchmarks de VoiceArena Entity ASR y el entrenamiento con VoiceArena Dictation e ITN v2 apuntan a escenarios donde los números, nombres propios y formatos deben salir correctamente normalizados en una sola pasada.
-- Transcripción de discursos y material editorial: resultados de 3,89 WER en VoxPopuli y 3,97 en TED-LIUM v3 lo sitúan como opción para subtitulado y transcripción de contenido largo en inglés con un modelo de tamaño reducido.
-- Transcripción de audio con ruido de fondo en dispositivos móviles: los datos de URGENT 2024 (7,07 WER en limpio, 15,70 en ruidoso) documentan el comportamiento en audio degradado, útil para aplicaciones de campo, periodismo o notas de voz.
-- Pipeline híbrido de ingestión de voz en servidores: con exportación ONNX y safetensors, puede desplegarse en servidores con un backend de inferencia ONNX Runtime, mientras que la misma versión Core ML se distribuye a los clientes Apple.
+- Dictado por voz en teclados móviles (iOS/Android): el modelo está empaquetado en Core ML y ONNX y su tamaño de ~110 M permite ejecutarlo en el dispositivo sin depender de la nube. El módulo de disfluencias convierte un dictado con "eh, perdón, quiero decir martes" en "martes", que es exactamente el comportamiento esperado por un usuario de teclado.
+- Transcripción de notas de voz en apps de productividad para macOS y iOS: al usar Neural Engine y Core ML, se puede integrar en una app nativa sin enviar audio a servidores, reduciendo latencia y cumpliendo requisitos de privacidad.
+- Subtitulado o transcripción de reuniones en inglés con limpieza de habla espontánea: los benchmarks en AMI (WER 12,97) y TED-LIUM v3 (WER 3,97) indican que es utilizable en grabaciones limpias y moderadamente limpias de discurso continuo.
+- Extracción de entidades y normalización en dictado de contactos o direcciones: la pipeline con ITN v2 se evalúa en `VoiceArena/Entity_ASR_Dataset` (WER 19,62 en siete acentos ingleses), por lo que puede servir para formularios de entrada por voz con post-procesado de entidades.
+- Transcripción de audio de podcast o entrevistas en inglés para indexación: con WER 2,54 en LibriSpeech test-clean y 5,41 en test-other, el modelo ofrece una relación precisión/tamaño adecuada para pipelines de bajo coste.
+- Transcripción en dispositivos edge sin GPU: las exportaciones ONNX permiten ejecutarlo en CPUs ARM de Android o en mini-PC, útil para aplicaciones embebidas de captura de voz.
+- Filtrado de muletillas para entrenar o anotar datos de habla espontánea: el módulo de edición puede usarse como paso de limpieza previo a otros pipelines de datos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (WER, Open ASR norm; no verificados por terceros):
+Resultados declarados por el autor (no verificados, métrica WER con Open ASR norm):
 
 | Dataset | WER |
 |---|---|
@@ -59,54 +59,51 @@ Resultados declarados por el autor (WER, Open ASR norm; no verificados por terce
 | VoxPopuli (AA-Cleaned) | 3,89 |
 | TED-LIUM v3 (test) | 3,97 |
 | Voice Arena Monsoon (en-IN) | 5,97 |
+| URGENT 2024 (Clean) | 7,07 |
 | GigaSpeech (Cleaned) | 9,49 |
 | Earnings22-Cleaned-AA-chunked | 10,13 |
 | AMI Meeting Corpus (Cleaned) | 12,97 |
-| URGENT 2024 (Clean) | 7,07 |
 | URGENT 2024 (Noisy) | 15,70 |
-| DisfluencySpeech (cleaned transcript_c, Kirinki-110M + Edit-14M) | 8,93 (preservando muletillas: 10,08) |
-| VoiceArena Dictation (intended_text, Kirinki-110M + Edit-14M + ITN v2) | 7,88 (ITN-normalized: 8,69; Basic: 8,91) |
-| VoiceArena Entity ASR (7 acentos, + ITN v2) | 19,62 |
+| DisfluencySpeech, transcript_c (Kirinki-110M + Edit-14M) | 8,93 (filler-preserving: 10,08) |
+| VoiceArena Dictation, intended_text (+ Edit-14M + ITN v2) | 7,88 (ITN-normalized: 8,69; Basic: 8,91) |
+| VoiceArena Entity ASR (7 acentos ingleses, + ITN v2) | 19,62 |
 
-La información disponible no incluye una tabla comparativa con otros modelos ASR en estos mismos benchmarks, ni resultados de los baselines NVIDIA Parakeet 110M o Whisper en los mismos conjuntos.
+No hay comparación directa publicada en la información disponible contra otros modelos de la misma categoría; los resultados son únicamente los declarados por el autor y están marcados como "verified: false".
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 110M parámetros en FP16 el modelo base oscila en torno a 0,2-0,3 GB de pesos, más el componente Edit-14M. El tamaño completo del repositorio (0,9 GB) incluye varias exportaciones, no el consumo en ejecución.
-- GPU recomendadas: no se especifican; el objetivo primario es Apple Silicon (Neural Engine en M-series, iPhone y iPad vía Core ML). Para la exportación ONNX sería necesaria una backend compatible, pero no hay datos de hardware recomendado en la información disponible.
-- Encaje en GPU consumer: cabida razonable por tamaño (110M), aunque no hay cifras de latencia ni de memoria en la documentación.
-- Opciones de despliegue: Core ML (principal, para iOS/macOS y Apple Silicon); ONNX Runtime para entornos no Apple; safetensors para conversión a otros frameworks. No consta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un modelo ASR).
+- VRAM/huella de memoria estimada: no disponible de forma explícita; con 110 M de parámetros, la inferencia cabría en pocos cientos de MB en FP16/int8, pero la model card no publica cifras de pico de memoria.
+- Dispositivos recomendados: Apple Silicon (Neural Engine) para iOS/macOS, y Android con ejecución ONNX en CPU o NPU.
+- Cabe en GPU de consumo: no se han publicado pruebas con RTX 4090, etc., pero el tamaño lo haría viable en cualquier GPU moderna; no obstante, el formato principal (Core ML) apunta a ejecución en dispositivo, no a servidor GPU.
+- Opciones de despliegue: Core ML (runtime nativo de Apple), ONNX Runtime (Android y multiplataforma), NeMo (modelo base), y previsiblemente llama.cpp/Ollama/vLLM no aplican porque no es un modelo de lenguaje generativo. TGI no aplica.
 - Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Enfoque | Formato | Licencia | Contexto/idiomas | Rendimiento |
-|---|---|---|---|---|---|---|
-| Kirinki-110M (FeanorLabs) | 110M (+14M Edit) | FastConformer TDT/CTC + edición de disfluencias + ITN | Core ML, ONNX, safetensors | CC BY 4.0 + Apache 2.0 | inglés (con evaluación multi-acento) | WER 2,54 LibriSpeech test-clean; 5,41 test-other |
-| NVIDIA Parakeet TDT/CTC 110M | 110M | FastConformer TDT/CTC | safetensors (NeMo) | no disponible en la información | inglés y multilingüe según versión | base_model declarado; no se aportan cifras comparativas en la información |
-| google/electra-small-discriminator | ~14M | encoder estilo BERT para discriminación | safetensors | no disponible en la información | inglés | base del componente de edición, no es un ASR |
-| Whisper (tamaños comparable en parámetros: small/base) | ~74M-244M | encoder-decoder transformer | safetensors, GGUF, Core ML (comunidad) | MIT (según versión) | multilingüe | no disponible en la información proporcionada para comparación directa |
+| Modelo | Parámetros | Contexto/entrada | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kirinki-110M | ~110 M | no disponible | en | CC-BY-4.0 y Apache-2.0 | Core ML, ONNX, safetensors, NeMo |
+| nvidia/parakeet-tdt_ctc-110m | 110 M | no disponible | en | no disponible en esta ficha | Hugging Face (modelo base) |
+| Whisper small (referencia de categoría) | ~244 M | 30 s de audio | multilingüe | MIT (habitual) | amplia |
+| Moonshine / modelos edge similares | no disponible | no disponible | en | no disponible | no disponible |
 
-Las cifras de los modelos alternativos no se han obtenido de la documentación asociada a esta ficha; se indican únicamente cuando están declaradas en la información disponible.
+La comparación se limita al modelo base declarado (Parakeet 110M) y a referencias de categoría; no hay cifras de WER de los competidores en la información disponible para una comparación cuantitativa directa.
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta inglés según la model card; no se documenta comportamiento en otros idiomas (la evaluación en en-IN es acento del inglés, no un idioma distinto).
-- Los resultados de benchmarks no están verificados por terceros (verified: false en el model-index); deben considerarse cifras del autor.
-- En dominios ruidosos o de reuniones el error crece notablemente: URGENT Noisy 15,70 WER, AMI 12,97 WER y Entity ASR con 19,62 WER indican que no es apto para entidades exactas o audio degradado sin postprocesado adicional.
-- El componente de edición (Edit-14M) modifica la transcripción literal: elimina muletillas y aplica ITN, lo que puede no ser deseable en aplicaciones forenses, jurídicas o de transcripción textual estricta.
-- El repo depende de licencias dobles (CC BY 4.0 y Apache 2.0) y de los modelos base; conviene revisar compatibilidad de atribución para uso comercial y redistribución.
-- La arquitectura hereda sesgos y tasas de alucinación del backbone Parakeet y del modelo de edición ELECTRA; no hay evaluación de sesgos en la información proporcionada.
-- La ruta principal (Core ML) está optimizada para Apple Silicon y Neural Engine; el rendimiento en otras plataformas (ONNX) no está documentado con métricas.
-- No hay información sobre longitud máxima de audio soportada ni sobre segmentación de audio largo.
+- Solo inglés: no soporta castellano ni otros idiomas, pese a que la ficha y el público objetivo puedan tener esa expectativa.
+- Los WER empeoran notablemente en audio ruidoso (URGENT Noisy: 15,70) y en reuniones con solapamiento (AMI: 12,97), además de en acentos no estadounidenses (Entity ASR: 19,62).
+- Las métricas de la model card están declaradas por el autor y figuran como no verificadas (`verified: false`).
+- La licencia es doble (CC-BY-4.0 y Apache-2.0), lo que permite uso comercial con atribución; conviene revisar el archivo LICENSE del repositorio para las condiciones exactas de cada artefacto.
+- El modelo está orientado a dictado y ASR de línea corta/media; no es un modelo de lenguaje y no debe usarse para generación, razonamiento o agentes.
+- Riesgo de alucinación en segmentos de silencio o ruido extremo, como es habitual en TDT/CTC entrenados sobre datasets limpios y de habla espontánea.
+- La cadena de módulos (Edit-14M, ITN v2) implica varias etapas; los resultados que combinan Kirinki-110M con esos módulos no equivalen al rendimiento del modelo base por sí solo.
+- No se documentan sesgos por acento, género o edad más allá de las métricas por dataset; los resultados en VoiceArena Monsoon (en-IN) y URGENT sugieren una degradación fuera de inglés estadounidense.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/FeanorLabs/Kirinki-110M
+- Modelo en Hugging Face: https://huggingface.co/FeanorLabs/Kirinki-110M
 - Modelo base NVIDIA Parakeet TDT/CTC 110M: https://huggingface.co/nvidia/parakeet-tdt_ctc-110m
-- Modelo base google/electra-small-discriminator: https://huggingface.co/google/electra-small-discriminator
-- Dataset LibriSpeech ASR: https://huggingface.co/datasets/openslr/librispeech_asr
-- Dataset ESB de evaluación: https://huggingface.co/datasets/hf-audio/esb-datasets-test-only-sorted
-- Dataset DisfluencySpeech: https://huggingface.co/datasets/amaai-lab/DisfluencySpeech
-- Dataset VoiceArena Dictation: https://huggingface.co/datasets/VoiceArena/Dictation_Dataset
-- Dataset VoiceArena Entity ASR: https://huggingface.co/datasets/VoiceArena/Entity_ASR_Dataset
+- Modelo base Electra small discriminator: https://huggingface.co/google/electra-small-discriminator
+- Datasets citados: https://huggingface.co/datasets/openslr/librispeech_asr, https://huggingface.co/datasets/hf-audio/esb-datasets-test-only-sorted, https://huggingface.co/datasets/amaai-lab/DisfluencySpeech, https://huggingface.co/datasets/VoiceArena/Dictation_Dataset, https://huggingface.co/datasets/VoiceArena/Entity_ASR_Dataset
+- No se han encontrado papers, blogs o repositorios adicionales en la información proporcionada.

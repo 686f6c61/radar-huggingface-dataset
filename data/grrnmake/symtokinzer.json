@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "GRRNMAKE/SymbTokenizer",
-  "renamed_at": "2026-11-20T03:06:11.486Z",
+  "renamed_to": "CognitusLab/SymbTokenizer",
+  "renamed_at": "2026-12-29T03:43:24.949Z",
   "benchmarks": [],
   "sources": []
 }

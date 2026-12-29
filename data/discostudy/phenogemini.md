@@ -2,94 +2,90 @@
 
 ## Resumen
 
-PhenoGemini es un modelo de lenguaje especializado en priorizacion de genes candidatos a partir del fenotipo de un paciente. Lo desarrolla DISCOStudy y se publica en Hugging Face bajo licencia MIT, con un total de 32.363.165.696 parametros (aproximadamente 32,4 mil millones) repartidos en un repositorio de 64,7 GB en formato safetensors. La etiqueta de arquitectura del repositorio es `qwen3_moe`, lo que indica que se trata de un transformer con mezcla de expertos (MoE) derivado de la familia Qwen3; el modelo esta declarado unicamente en ingles y esta etiquetado como `medical`.
+PhenoGemini (PhenoGemini-LLM) es un modelo de diagnóstico de enfermedades genéticas desarrollado por DISCOStudy, ajustado a partir de Qwen/Qwen3-30B-A3B-Thinking-2507. En lugar de generar texto libre, realiza un ranking sobre el subespacio de tokens de genes en los logits de la última posición y devuelve una lista priorizada de genes candidatos a partir de los fenotipos del paciente.
 
-El problema que resuelve es concreto: dado un conjunto de terminos fenotipicos (tipicamente terminos HPO) mas un bloque de pacientes similares recuperados de la literatura, el modelo devuelve una lista priorizada de genes ordenada por probabilidad de ser el causante de la enfermedad. No es un modelo conversacional ni genera texto libre: durante la inferencia realiza un ranking sobre el subespacio de tokens de genes en los logits de la ultima posicion, enmascarando el resto del vocabulario. Para ello el tokenizador incorpora tokens especiales con el formato `<|PhenoGemini-Special-Token-Entrez-ID-XXXXX|>`, donde el numero final es el Entrez Gene ID.
+El modelo aborda el problema del diagnóstico genético asistido: dado un conjunto de fenotipos clínicos, ordena los genes potencialmente patogénicos. Es relevante porque introduce un mecanismo de predicción restringido al vocabulario de genes (tokens especiales con identificador Entrez), lo que evita la generación abierta y reduce el espacio de salida a una lista ordenada y evaluable.
 
-Su relevancia actual radica en el enfoque: en lugar de pedir a un LLM generalista que "escriba" el gen, restringe la salida a un vocabulario cerrado de identificadores geneticos y explota la distribucion de logits como puntuacion de ranking. Esto convierte la tarea de diagnostico genetico en un problema de clasificacion masiva evaluable de forma objetiva, y es reutilizable en cualquier pipeline bioinformatico que ya trabaje con HPO y Entrez IDs.
+La versión publicada en diciembre de 2026 corresponde a PhenoGemini-LLM sin router loss, entrenada únicamente con la pérdida de predicción de genes. El repositorio pesa 194,3 GB e incluye pesos base en formato safetensors, un adaptador LoRA y un tokenizador específico con tokens de genes. La información disponible no detalla el número de tokens de entrenamiento ni la longitud de contexto efectiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (tag `qwen3_moe`, familia Qwen3); detalles de capas y numero de expertos no disponibles |
-| Parametros totales | 32.363.165.696 (32,4 mil millones) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el repositorio solo publica pesos safetensors; por tamano de repo, 64,7 GB para 32,36 mil millones de parametros, corresponden a bf16/fp16) |
-| Idiomas soportados | en (ingles) |
-| Licencia | mit |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer MoE (Qwen3-MoE) con 136 expertos: 128 originales + 8 expertos de genes añadidos; atención ajustada mediante LoRA (q/k/v/o_proj) |
+| Parametros totales | No disponible (el recuento de parámetros del Hub no está verificado; el modelo base es Qwen3-30B-A3B) |
+| Parametros activos | No disponible (el modelo base Qwen3-30B-A3B es MoE con 30B totales y ~3B activos, dato no confirmado en la información proporcionada) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (pesos base + adaptador LoRA en `adapter_model.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos de la familia Qwen3, segun la etiqueta `qwen3_moe` del repositorio y el uso de `AutoModelForCausalLM` en el codigo de referencia. El modelo se carga con `torch_dtype="auto"` y `device_map="auto"`, y los pesos publicados ocupan 64,7 GB, lo que es coherente con precision bf16/fp16 sobre 32,36 mil millones de parametros. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o ajuste por instrucciones.
+PhenoGemini parte de Qwen/Qwen3-30B-A3B-Thinking-2507, un transformer MoE, y le añade 8 expertos de genes a los 128 originales, alcanzando 136 expertos. El entrenamiento afecta a las filas de tokens de genes en los embeddings y en `lm_head`, a las filas de router-gate de los 8 expertos de genes y a los propios 8 expertos. Las capas de atención se ajustan mediante un adaptador LoRA con r=16, alpha=32 sobre q/k/v/o_proj, que debe mantenerse sin fusionar en la inferencia.
 
-La innovacion tecnica destacable es la extension del vocabulario con tokens especiales que representan genes mediante su Entrez Gene ID. La inferencia consiste en una unica pasada hacia delante: se toma el vector de logits de la ultima posicion, se enmascaran todos los tokens que no pertenecen al subespacio genico y se ordenan los logits restantes de forma descendente. Esto evita la decodificacion autorregresiva y convierte el modelo en un ranker. Ademas, la funcion de formateo de prompt del autor inserta explicitamente un cierre de bloque de razonamiento (`</think>`) antes del fragmento final, lo que sugiere que el modelo fue entrenado con trazas de razonamiento extensas al estilo Qwen3. El flujo de trabajo documentado incluye un paso previo de recuperacion: la aplicacion PhenoGemini Atlas recupera pacientes similares de la literatura ("twin patients") y los anexa al prompt, funcionando como un RAG estructurado sobre casos publicados.
+El modelo se entrena con la pérdida de predicción de genes; la versión de diciembre de 2026 elimina el router loss y utiliza únicamente esa pérdida. No se documenta el volumen de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO. La inferencia no genera texto: toma los logits de la última posición, enmascara todos los tokens que no pertenecen al subespacio de tokens de genes (`<|PhenoGemini-Special-Token-Entrez-ID-...`) y ordena los genes por logit descendente.
+
+El flujo de uso requiere generar el prompt con PhenoGemini Atlas (https://phenogemini.org/), que incorpora "pacientes gemelos" recuperados de la literatura, y aplicar una función de envoltura (`wrap_prompt`) que inserta el chat template y la etiqueta think de cierre. El prompt no debe terminar con espacios ni saltos de línea, ya que el ranking depende del token final.
 
 ## Capacidades
 
-- Priorizacion de genes candidatos: ordena el vocabulario de genes por logit en la ultima posicion del prompt, devolviendo una lista priorizada con puntuaciones.
-- Ranking restringido por subespacio: al enmascarar los tokens no genicos, la salida no puede contener texto libre ni alucinaciones en formato; el resultado es siempre una lista de identificadores Entrez.
-- Razonamiento previo a la respuesta: la plantilla de chat esperada incluye un bloque de razonamiento que se cierra con `</think>` antes de la frase de conclusion, lo que indica modo de pensamiento entrenado.
-- Integracion con recuperacion externa: disenado para consumir prompts que incluyen pacientes fenotipicamente similares recuperados de la literatura por PhenoGemini Atlas.
-- Multilingue: no; la model card declara unicamente ingles.
-- Tool calling / function calling: no documentado.
-- Capacidades de agente o razonamiento multi-paso autonomo: no documentadas; el uso previsto es una pasada de ranking sobre un prompt ya construido.
-- Vision, audio u otras modalidades: no disponible.
+- Ranking de genes candidatos a patogénicos a partir de fenotipos clínicos del paciente, mediante puntuación de logits en el subespacio de tokens de genes.
+- Integración con pacientes gemelos recuperados de la literatura para enriquecer el prompt.
+- Clasificación y priorización de una lista ordenada de genes con puntuaciones (logits).
+- Manejo de tokens especiales de genes con identificadores Entrez.
+- No genera respuestas en texto libre: la salida es una lista priorizada de genes.
+- Soporte de razonamiento intermedio mediante la plantilla de chat de Qwen3 con etiquetas think.
+- Solo inglés.
+- No se documentan tool calling, function calling, soporte de agentes, visión ni audio.
 
 ## Casos de uso
 
-- Priorizacion genetica en investigacion de enfermedades raras: dado un listado de terminos HPO de un paciente, el modelo devuelve una lista ordenada de genes candidatos que un equipo de genetica puede contrastar con paneles o exomas. Es adecuado porque su salida es directamente un ranking comparable entre casos.
-- Triaje previo a la secuenciacion: en cohortes grandes donde secuenciar todos los exomas es inviable, el ranking permite seleccionar subconjuntos de genes a analizar primero, reduciendo el espacio de busqueda antes de aplicar herramientas de analisis de variantes.
-- Reanalisis de casos sin diagnostico: para pacientes que ya tienen exoma secuenciado pero sin diagnostico resuelto, el modelo reordena los genes y puede revalorizar variantes que habian quedado descartadas por prioridad baja.
-- Generacion de hipotesis para publicaciones: el ranking sirve como hipotesis reproducible y citables en articulos de genetica clinica, con una puntuacion numerica asociada en lugar de una afirmacion cualitativa.
-- Integracion en pipelines bioinformaticos: el codigo de referencia en Python con `transformers` encaja en flujos existentes de analisis tipo Nextflow o Snakemake, con una llamada de inferencia por paciente.
-- Benchmarking y validacion de metodos de priorizacion: al devolver una lista ordenada y una puntuacion, es directamente evaluable con metricas de ranking (top-k, MRR, recall@k) frente a herramientas clasicas de priorizacion genica.
-- Apoyo a la anotacion fenotipica en bases de datos: ordenar genes por fenotipo ayuda a curar relaciones gen-fenotipo en repositorios biomedicos.
-- Docencia en genetica clinica: permite construir ejercicios donde el alumno compara el ranking del modelo con el diagnostico real de un caso publicado.
+- Apoyo al diagnóstico clínico de enfermedades genéticas raras: dado un fenotipo detallado del paciente, el modelo ordena genes candidatos para que el genetista priorice pruebas confirmatorias. El ranking restringido al vocabulario de genes reduce el espacio de búsqueda frente a la generación abierta.
+- Investigación en cohortes reales: integrado con el pipeline del repositorio (https://github.com/discostudy/phenogemini), permite procesar datos de cohortes y evaluar la recuperación del gen causal en el top-k.
+- Enriquecimiento de prompts con pacientes gemelos: combinado con PhenoGemini Atlas, el modelo aprovecha casos similares recuperados de la literatura para mejorar la priorización.
+- Evaluación comparativa de modelos de predicción de genes: sirve como referencia para medir ranking de genes con logits en el último token.
+- Sistemas de apoyo a la decisión en genética médica: integrable en una plataforma donde el clínico introduce fenotipos y obtiene una lista priorizada con puntuaciones.
+- Automatización de triaje de variantes candidatas: en pipelines de análisis genómico, el ranking puede ordenar genes antes de la revisión manual, reduciendo el número de candidatos a inspeccionar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en bf16/fp16: los pesos ocupan 64,7 GB, por lo que se necesitan aproximadamente 70-80 GB de VRAM contando activaciones. Requiere una A100 80 GB, una H100 80 GB o reparto por tensor parallelism entre dos GPU de 48 GB (A6000 Ada, L40S) o dos RTX 4090 de 24 GB.
-- Inferencia en 8 bits: estimacion de 33-36 GB de VRAM, viable en A100 40 GB, RTX 6000 Ada 48 GB o L40S 48 GB.
-- Inferencia en 4 bits: estimacion de 18-20 GB de VRAM, lo que permite ejecucion en una unica GPU de consumo como RTX 4090 (24 GB), RTX 3090 (24 GB) o RTX 5090. La cuantizacion no esta documentada por el autor, por lo que requeriria cuantizar los pesos safetensors a GPTQ, AWQ o GGUF.
-- GPU de consumo: si cabe en RTX 4090 / RTX 3090 con cuantizacion de 4 bits. En precision completa, no cabe en ninguna GPU de consumo actual.
-- Opciones de despliegue: el autor solo documenta `transformers` con `AutoModelForCausalLM`. vLLM o TGI son tecnicamente posibles, pero requieren implementar a medida el enmascarado de logits sobre el subespacio genico y la gestion de los tokens especiales. llama.cpp u Ollama necesitarian conversion a GGUF y tambien logica adicional para el ranking, ya que el uso previsto no es la generacion de texto.
-- Al no haber decodificacion autorregresiva, no se genera cache KV creciente: el consumo de memoria depende de la longitud del prompt (fenotipos mas pacientes similares anexados), no del numero de tokens generados.
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 194,3 GB en disco (pesos base en bfloat16 más adaptador LoRA y tokenizador); se recomienda almacenamiento local con al menos esa capacidad.
+- El modelo base es un MoE de 30B (Qwen3-30B-A3B) en bfloat16; no se especifica VRAM exacta en la información disponible.
+- No se indican GPU recomendadas (A100, H100, RTX 4090) en la información disponible.
+- No se confirma si cabe en GPU de consumo; depende del tamaño real de pesos en bfloat16, dato no verificado en la información proporcionada.
+- Despliegue: la model card documenta carga con `transformers>=4.56`, `peft>=0.17`, `accelerate` y `torch`, usando `device_map="auto"`, pesos en bfloat16 y el adaptador LoRA sin fusionar.
+- No se documentan opciones con vLLM, llama.cpp, Ollama ni TGI, ni latencia o throughput estimados.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables de priorizacion genica en la informacion disponible. La unica referencia directa es la familia base indicada por la etiqueta del repositorio, cuyos valores se incluyen solo como contexto arquitectonico y no estan confirmados por la model card de PhenoGemini.
-
-| Modelo | Parametros totales | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| PhenoGemini | 32,36 mil millones | no disponible | Ranking de genes por fenotipo | mit | Hugging Face, 0 descargas |
-| Qwen3 (familia base, tag `qwen3_moe`) | no confirmado en la informacion proporcionada | no disponible | Generacion de texto general | no disponible | Hugging Face |
-| Herramientas clasicas de priorizacion genica (Exomiser, PhenIX, LIRICAL) | no disponible | no aplica | Priorizacion por fenotipo y herencia | no disponible | no disponible |
+| PhenoGemini (PhenoGemini-LLM) | Base Qwen3-30B-A3B + 8 expertos de genes (total no verificado) | No disponible | Sin benchmarks publicados en la información disponible | MIT | Hugging Face: DISCOStudy/PhenoGemini; GitHub y phenogemini.org |
+| Qwen3-30B-A3B-Thinking-2507 | 30B totales (MoE) | No disponible en la información proporcionada | No disponible en la información proporcionada | No indicada en la información proporcionada | Hugging Face (Qwen/Qwen3-30B-A3B-Thinking-2507) |
+
+No se dispone de otros modelos comparables de ranking de genes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Uso clinico no autorizado: la model card incluye texto (actualmente comentado en el frontmatter) que declara que el modelo y sus pesos se ofrecen solo con fines de investigacion y educativos, y que no deben emplearse para diagnostico, decisiones terapeuticas ni manejo de pacientes. Cualquier uso clinico exigiria validacion independiente, aprobacion regulatoria y supervision profesional.
-- Ausencia de validacion por la comunidad: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe evidencia publica de replicacion ni de rendimiento en cohortes externas.
-- Riesgo de ranking incorrecto no calibrado: los logits ordenados no constituyen probabilidades calibradas; un gen en primera posicion no implica una probabilidad clinica conocida.
-- Sesgo de recuperacion: el prompt recomendado depende de "twin patients" extraidos de la literatura, lo que introduce sesgo de publicacion y favorece genes y enfermedades ya bien caracterizados, en detrimento de asociaciones nuevas o infrecuentes.
-- Cobertura limitada del vocabulario: solo pueden puntuarse los genes representados por tokens del tipo `<|PhenoGemini-Special-Token-Entrez-ID-...|>`. Un gen ausente del vocabulario no puede aparecer nunca en el ranking.
-- Fragilidad del prompt: el autor advierte explicitamente de que el prompt no debe terminar en espacios, saltos de linea ni caracteres en blanco, ya que el ranking se calcula sobre el ultimo token. Un espacio final invalida el resultado.
-- Idioma: el modelo solo esta declarado en ingles; prompts en otros idiomas o terminos HPO traducidos no estan soportados de forma documentada.
-- Longitud de contexto no documentada: se desconoce cuantos pacientes similares pueden anexarse al prompt antes de truncar informacion.
-- Datos sensibles: la entrada son fenotipos de pacientes, potencialmente vinculables a datos geneticos. Cualquier despliegue debe cumplir la normativa aplicable de proteccion de datos y de investigacion con sujetos humanos, tal como recoge el texto de la propia model card.
-- Licencia: aunque la licencia declarada es MIT, que permite uso comercial, el texto comentado del autor expresa una intencion de uso exclusivamente no comercial y de investigacion; esta discrepancia debe resolverse con los responsables del modelo antes de un uso en produccion.
-- Gating desactivado: los campos de aceptacion de licencia aparecen comentados, por lo que el acceso al repositorio es abierto en la practica, sin control de uso.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible, pero el modelo se limita a inglés y depende de datos fenotípicos y de la literatura recuperada por Atlas.
+- Riesgo de alucinación: el diseño restringe la salida al vocabulario de genes, pero las puntuaciones pueden priorizar genes incorrectos; no se ofrecen métricas de calibración.
+- Restricción crítica de uso: el peso base debe usarse siempre junto al adaptador LoRA; `base_model/` por sí solo está incompleto porque la atención se ajustó con LoRA.
+- El tokenizador debe ser el del repositorio (`PhenoGemini-LLM/tokenizer/`), ya que los IDs de tokens de genes son específicos.
+- El prompt no puede terminar con espacios, saltos de línea u otros blancos al final, porque el ranking depende del token de la última posición.
+- La inferencia requiere aplicar `wrap_prompt` y la etiqueta think de cierre conforme a la plantilla documentada.
+- Licencia MIT: permite uso comercial, pero no se aclaran responsabilidades en aplicaciones clínicas; el modelo no sustituye el diagnóstico médico.
+- No se documentan longitud de contexto ni cuantizaciones, lo que limita la planificación de despliegue en producción.
+- El modelo no genera texto libre, por lo que no es adecuado para tareas conversacionales generales o explicaciones clínicas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DISCOStudy/PhenoGemini
-- Repositorio GitHub con ejemplos de uso y datos de demostracion: https://github.com/discostudy/phenogemini
-- Aplicacion PhenoGemini Atlas para generar prompts con pacientes similares: https://phenogemini.org/
-- La busqueda web realizada no devolvio resultados relevantes sobre este modelo; los unicos resultados obtenidos eran listados de museos de Chicago, sin relacion con el modelo.
+- Hugging Face: https://huggingface.co/DISCOStudy/PhenoGemini
+- Repositorio GitHub: https://github.com/discostudy/phenogemini
+- Plataforma PhenoGemini Atlas: https://phenogemini.org/
+- Modelo base: https://huggingface.co/Qwen/Qwen3-30B-A3B-Thinking-2507

@@ -1,114 +1,100 @@
 # 1bit-MONSTER/minicpm4-8b-loom
 
 ## Resumen
+`1bit-MONSTER/minicpm4-8b-loom` no es un modelo entrenado desde cero, sino un paquete de despliegue con formato Loom (`.loom` y `model.json`) que empaqueta el GGUF `MiniCPM4-8B-Q4_K_M.gguf` publicado por OpenBMB, listo para ejecutarse en hardware AMD Ryzen AI Max+ 395 "Strix Halo". Reproduce el checkpoint `OpenBMB/MiniCPM4-8B-GGUF` sin modificar sus pesos y añade una configuración optimizada para el servidor `loom-serve` con backend ROCm.
 
-MiniCPM4-8B (Q4_K_M) for AMD Loom es un paquete de despliegue en formato Loom (`.loom` y `model.json`) publicado por 1bit-MONSTER que empaqueta el checkpoint GGUF `MiniCPM4-8B-Q4_K_M.gguf` de OpenBMB/MiniCPM4-8B-GGUF para su ejecución con `loom-serve` sobre GPUs AMD (en concreto, generado en un AMD Ryzen AI Max+ 395 "Strix Halo" con el flujo loom-skills). No es un modelo nuevo ni un fine-tuning: es una receta de inferencia optimizada para el stack Loom de ROCm/hrx-system, con mediciones de rendimiento frente a llama.cpp ROCm.
+El interés del paquete es de infraestructura más que de modelado: sobre el mismo GGUF y la misma máquina, el autor reporta frente a llama.cpp ROCm un 6 % más de velocidad de decodificación en prompt corto (43,8 frente a 41,5 tok/s) y entre un 84 % y un 115 % más de throughput de prefill en documentos de 1k a 16k tokens (1.644,5 frente a 894,4 tok/s en 1k; 1.168,6 frente a 543,1 tok/s en 16k). Es relevante para quien quiera servir MiniCPM4-8B cuantizado en GPUs integradas AMD con un motor distinto de llama.cpp.
 
-El modelo subyacente es MiniCPM4-8B de OpenBMB, un transformer denso de 8.000 millones de parámetros bajo licencia Apache 2.0. La relevancia de esta ficha radica en que el autor documenta explícitamente una advertencia de calidad: la cuantización Q4_K_M publicada por el upstream mide un 92,6 % de coincidencia top-1 respecto a una referencia BF16 convertida por el propio autor, por debajo del umbral interno del 95 % que el autor exige a sus cuantizaciones. Es la única cuantización publicada por OpenBMB en el momento de la medición, por lo que el paquete se mantiene con esa advertencia visible.
+El propio autor advierte que el GGUF empaquetado **no alcanza su umbral de calidad**: mide un 92,65 % de coincidencia en top-1 (KLD media 0,0234) frente a una referencia BF16, por debajo de su barra del 95 %. Para aplicaciones sensibles a la precisión recomienda ejecutar el checkpoint en precisión completa `OpenBMB/MiniCPM4-8B`.
 
-Además, el paquete aporta datos medidos de rendimiento (decode y prefill) frente a llama.cpp ROCm en la misma máquina, lo que lo convierte en una referencia útil para quienes despliegan MiniCPM4-8B en hardware AMD con Loom.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (MiniCPM4-8B); paquete de despliegue Loom sobre GGUF |
-| Parametros totales | 8.000 millones (modelo base MiniCPM4-8B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base MiniCPM4-8B soporta contexto largo, pero la ficha no lo cuantifica) |
-| Tipos de cuantizacion | Q4_K_M (4,97 GB, sha256 `80b99ec4…`); Q3_K_M local de referencia (4,01 GB, no publicada) |
+| Arquitectura | No disponible en la información proporcionada (heredada de MiniCPM4-8B) |
+| Parámetros totales | 8B (según el nombre del checkpoint base; no se detalla en la ficha) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible (los benchmarks incluyen prompts de hasta 16k tokens; las filas de 32k aparecen como no disponibles) |
+| Tipos de cuantización | Q4_K_M (único GGUF publicado por el upstream; en la escalera de medición del autor se probó además Q3_K_M local) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`MiniCPM4-8B-Q4_K_M.gguf`) empaquetado como Loom (`.loom` + `model.json`) |
+| Formato de pesos | GGUF empaquetado como paquete Loom (`.loom` + `model.json`); referencia BF16 solo convertida y no publicada |
 
 ## Arquitectura y entrenamiento
+La información disponible no describe la arquitectura interna ni el proceso de entrenamiento de MiniCPM4-8B: esta ficha documenta un artefacto de empaquetado sobre el GGUF oficial de OpenBMB, no las decisiones de diseño del modelo base. No constan datos sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO.
 
-La arquitectura subyacente es el transformer denso MiniCPM4-8B de OpenBMB, del que este paquete toma el checkpoint GGUF sin modificar (`MiniCPM4-8B-Q4_K_M.gguf`). El paquete Loom añade una capa de configuración de servicio: `model.json`, programas `.loom` y un preset de memoria (`--pool_backing=fixed`) pensado para el backend ROCm/hrx-system en GPUs AMD. No hay reentrenamiento, destilación ni fine-tuning por parte de 1bit-MONSTER; el autor lo declara explícitamente como "unmodified GGUF checkpoint".
-
-El apartado técnico más relevante de la model card es la metodología de medición de calidad de la cuantización. El autor convirtió el checkpoint BF16 de OpenBMB/MiniCPM4-8B (revisión `bb2ae14c`) a GGUF BF16 con `convert_hf_to_gguf.py` de llama.cpp, ya que el upstream no publica GGUF de precisión completa, y lo usó como referencia de logits (PPL 12,4884 ± 0,58051; sha256 `8397b782…`). Sobre 16 ventanas de 512 tokens de wikitext-2-raw, en CPU (`-ngl 0 -t 4`) y con `llama-perplexity --kl-divergence` de un fork de llama.cpp (`345dbad3c`), midió para Q4_K_M un KLD medio de 0,0234 y un 92,65 ± 0,41 % de coincidencia top-1 frente a BF16. El umbral interno del autor es del 95 %, de modo que la cuantización queda marcada como "below our bar" con una excepción documentada (`gate-waived`) porque es la única publicada por el upstream.
-
-En el plano de inferencia, el paquete incorpora ajustes específicos: `completion_spin_ns=4294967295` (espera activa de finalizaciones de GPU) y `--pool_backing=fixed` (reserva fija del pool de memoria). Las mediciones se hicieron sin decodificación especulativa (no hay cabeza MTP en el GGUF ni drafter para este modelo exacto).
+Lo que sí está documentado es la validación de cuantización del paquete. El autor convirtió el checkpoint `OpenBMB/MiniCPM4-8B` (revisión `bb2ae14c`) a BF16 con `convert_hf_to_gguf.py` de llama.cpp, porque el upstream no publica un GGUF de precisión completa, y lo usó como referencia de logits (sha256 `8397b782…`, perplejidad 12,4884 ± 0,58051). Contra esa referencia, evaluada con `llama-perplexity --kl-divergence` sobre 16 ventanas de 512 tokens de `wikitext-2-raw` en CPU (`-ngl 0 -t 4`), el Q4_K_M empaquetado obtiene KLD media 0,0234 y 92,65 ± 0,41 % de mismo top-1; un Q3_K_M generado localmente sin imatrix baja a KLD 0,0722 y 87,92 ± 0,51 %. La referencia BF16 puntuada contra sus propios logits da 99,975 %. El paquete se publica con la advertencia de "below our quality bar" y la anotación `gate-waived: measured`.
 
 ## Capacidades
-
-- Generación de texto en el modelo base MiniCPM4-8B (capacidades detalladas del modelo base no están documentadas en la información proporcionada).
-- Inferencia servida mediante API compatible con OpenAI: endpoint `/v1/chat/completions` en `http://127.0.0.1:8080`.
-- Soporte de peticiones multi-stream: el paquete mide 4 streams concurrentes con decodificación agregada de 168,2 tok/s en Loom.
-- Procesamiento de prompts largos: se miden prefill para documentos de 1k, 2k, 8k y 16k tokens (no hay datos para 32k).
-- Ejecución en GPUs AMD vía ROCm/hrx-system con el backend `amdgpu://`.
-- No se documentan en la información disponible capacidades de tool calling, razonamiento multi-paso, visión, audio ni modo thinking para este paquete.
+- Generación de texto conversacional vía API compatible con OpenAI (`/v1/chat/completions`), con el nombre de modelo `OpenBMB/MiniCPM4-8B`.
+- Ejecución de prompts largos: prefill medido con documentos de 1k, 2k, 8k y 16k tokens.
+- Atención a múltiples peticiones concurrentes: soporta 4 streams en paralelo con decodificación agregada de 168,2 tok/s.
+- Decodificación especulativa: no disponible (ni el GGUF tiene cabeza MTP ni hay drafter para este modelo, según la ficha).
+- Tool calling, function calling, agentes, visión, audio, modo de razonamiento y capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Servicio de chat local en hardware AMD Strix Halo: el paquete se despliega con `loom-serve` sobre `amdgpu://` y expone una API compatible con OpenAI, adecuada para asistentes locales en un Ryzen AI Max+ 395 sin depender de la nube.
-- Procesamiento de documentos de hasta 16k tokens: el prefill medido en Loom alcanza 1.168,6 tok/s a 16k (frente a 543,1 tok/s en llama.cpp ROCm), lo que lo hace apto para resumir o extraer información de documentos largos en local.
-- Evaluación comparativa de motores de inferencia: los datos de la model card (decode, prefill, 4 streams, roofline) sirven como referencia reproducible para comparar Loom frente a llama.cpp ROCm con el mismo GGUF y la misma máquina.
-- Despliegue con múltiples usuarios concurrentes: con 4 streams el rendimiento agregado es de 168,2 tok/s (89 % del roofline), útil para pequeños equipos internos que comparten una única GPU.
-- Integración en pipelines de CI/CD o herramientas internas: la API HTTP compatible con OpenAI permite sustituir llamadas a un proveedor externo por un endpoint local en `127.0.0.1:8080` en entornos con hardware AMD.
-- Prototipado de aplicaciones sobre modelos Apache 2.0: la licencia permisiva del modelo base facilita el uso comercial y la modificación, siempre que se acepte la advertencia de calidad de la cuantización Q4_K_M.
+- Servir un asistente conversacional en hardware AMD Strix Halo: el paquete incluye la configuración de `loom-serve` con `completion_spin_ns=4294967295` y `--pool_backing=fixed`, con decodificación medida de 43,8 tok/s en prompt corto, suficiente para chat interactivo en una GPU integrada.
+- Procesamiento de documentos largos en local: el prefill de 1.644,5 tok/s con 1k tokens y 1.168,6 tok/s con 16k tokens permite indexar o resumir documentos extensos en una APU, a diferencia de los 543,1 tok/s de llama.cpp a 16k.
+- Inferencia multi-usuario de baja concurrencia: con 4 streams simultáneos y 168,2 tok/s agregados (frente a 126,2 tok/s en llama.cpp), es viable para pequeños equipos internos o entornos de desarrollo compartido.
+- Comparativa de motores de inferencia: el paquete documenta metodología reproducible (mismo GGUF, misma máquina, mismas prompts, mediana de sesión) y sirve como banco de pruebas para evaluar Loom frente a llama.cpp ROCm en APUs AMD.
+- Flujos que exigen reproducibilidad de contenido: los prompts largos y la cuantización fija Q4_K_M hacen del paquete una opción razonable para prototipos de automatización local donde la calidad no sea crítica y el requisito sea ejecutar sin GPU discreta.
+- Cumplimiento de licencia permisiva: al ser Apache 2.0, puede integrarse en pipelines internos o productos sin restricciones copyleft, siempre que se asuma la advertencia de calidad de la cuantización.
 
 ## Benchmarks y rendimiento
 
-Calidad de cuantización (16 ventanas × 512 tokens de wikitext-2-raw, CPU, `llama-perplexity --kl-divergence`, fork `345dbad3c`):
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos cuantitativos son de validación de cuantización y de rendimiento de inferencia:
 
-| Fichero | Tamano | KLD medio vs BF16 | Same top-1 |
+| Métrica | llama.cpp ROCm | Loom | Margen vs mejor llama.cpp |
 |---|---|---|---|
-| Referencia BF16 (convertida, no publicada) | — | 0,0000 | 99,97 % (contra sus propios logits) |
-| `MiniCPM4-8B-Q4_K_M.gguf` (paquete de esta ficha) | 4,97 GB | 0,0234 | 92,65 ± 0,41 % (bajo el umbral del 95 %) |
-| `local-Q3_K_M.gguf` (referencia local, no publicada) | 4,01 GB | 0,0722 | 87,92 ± 0,51 % (bajo el umbral) |
+| Decode tok/s, prompt corto | 41,5 | 43,8 | +6 % |
+| Decode tok/s, contexto 2k | 38,8 | no disponible | no disponible |
+| Decode tok/s, contexto 32k | no disponible | no disponible | no disponible |
+| Prefill tok/s, documento 1k | 894,4 | 1.644,5 | +84 % |
+| Prefill tok/s, documento 2k | 846,4 | 1.572,7 | +86 % |
+| Prefill tok/s, documento 8k | 686,2 | 1.264,7 | +84 % |
+| Prefill tok/s, documento 16k | 543,1 | 1.168,6 | +115 % |
+| Prefill tok/s, documento 32k | no disponible | no disponible | no disponible |
+| 4 streams, decode agregado tok/s | 126,2 | 168,2 | +33 % |
 
-Rendimiento de inferencia frente a llama.cpp ROCm (misma máquina, mismo GGUF, mismos prompts; mediana de 1 sesión):
+Metodología declarada: misma máquina, mismo GGUF y mismas prompts; Loom con espera activa, llama.cpp con sus valores por defecto más los argumentos de servidor; mediana de 1 sesión (4 streams, mediana de 1); Loom cronometrado por cliente y llama.cpp por su servidor; sin búsqueda de hiperparámetros en ninguno de los dos.
 
-| Metrica | llama.cpp | Loom | Margen vs mejor llama.cpp | Roofline | Loom % del roofline |
-|---|---|---|---|---|---|
-| Decode tok/s, prompt corto | 41,5 | 43,8 | +6 % | 47,6 | 92 % |
-| Decode tok/s, contexto 2k | 38,8 | — | — | 46,9 | — |
-| Decode tok/s, contexto 32k | n/a | n/a | n/a | n/a | n/a |
-| Prefill tok/s, documento 1k | 894,4 | 1644,5 | +84 % | 2838,9 | 58 % |
-| Prefill tok/s, documento 2k | 846,4 | 1572,7 | +86 % | 2791,4 | 56 % |
-| Prefill tok/s, documento 8k | 686,2 | 1264,7 | +84 % | 2537,1 | 50 % |
-| Prefill tok/s, documento 16k | 543,1 | 1168,6 | +115 % | 2262,3 | 52 % |
-| Prefill tok/s, documento 32k | n/a | n/a | n/a | n/a | n/a |
-| 4 streams, decode agregado tok/s | 126,2 | 168,2 | +33 % | 189,0 | 89 % |
-| Decodificación especulativa, tokens aceptados | n/a | n/a | n/a | n/a | n/a |
-
-No se han publicado resultados de benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Fichero | Tamaño | KLD media vs BF16 | Mismo top-1 |
+|---|---|---|---|
+| Referencia BF16 (convertida, no publicada) | no disponible | 0,0000 | 99,975 % |
+| `MiniCPM4-8B-Q4_K_M.gguf` (empaquetado) | 4,97 GB | 0,0234 | 92,65 ± 0,41 % |
+| `local-Q3_K_M.gguf` (generado localmente, sin imatrix) | 4,01 GB | 0,0722 | 87,92 ± 0,51 % |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el fichero Q4_K_M pesa 4,97 GB; con overhead de contexto y pool fijo se recomienda al menos 8 GB de VRAM para contextos moderados.
-- Hardware de referencia: AMD Ryzen AI Max+ 395 "Strix Halo" (GPU AMD vía ROCm/hrx-system); las mediciones se realizaron en esa plataforma con `--pool_backing=fixed` y `completion_spin_ns=4294967295`.
-- GPU recomendadas: no se detallan modelos concretos en la información disponible; el backend es `amdgpu://` (ROCm). No hay datos para NVIDIA.
-- Cabe en GPU de consumo: sí, por tamaño (4,97 GB en Q4_K_M), siempre que haya soporte ROCm/Loom en la GPU AMD; no se confirma compatibilidad con GPUs NVIDIA en esta ficha.
-- Opciones de despliegue: `loom-serve` (requiere `pipx install "hrx-loom[hf]==0.3.0"` y `loom-fetch`), y llama.cpp ROCm como alternativa (es el motor de comparación con el mismo GGUF). No se documentan vLLM, Ollama ni TGI para este paquete.
-- Latencia y throughput: decode de 43,8 tok/s con prompt corto; prefill de 1.644,5 tok/s con documento de 1k y 1.168,6 tok/s con 16k; 168,2 tok/s agregados con 4 streams. No hay datos de latencia extremo a extremo ni de TTFT.
+- VRAM estimada: alrededor de 5 GB para el Q4_K_M de 4,97 GB, más overhead de contexto y del pool fijado (`--pool_backing=fixed`).
+- Hardware de referencia: AMD Ryzen AI Max+ 395 "Strix Halo" con backend `amdgpu://` (ROCm). El paquete está etiquetado para esa plataforma; no hay datos de rendimiento en NVIDIA ni en otras GPUs.
+- GPU consumer: no disponible. El paquete no documenta compatibilidad con RTX 4090 u otras tarjetas NVIDIA; la ejecución Loom apunta a AMD.
+- Despliegue: `hrx-loom[hf]==0.3.0`, `loom-fetch huggingface:1bit-MONSTER/minicpm4-8b-loom:chat --materialize=copy`, `loom-serve --model=MiniCPM4-8B '--device=amdgpu://?completion_spin_ns=4294967295' --pool_backing=fixed`. El GGUF subyacente es estándar y, al estar en formato GGUF, puede cargarse con llama.cpp u otros motores compatibles, aunque la ficha solo aporta configuración para Loom.
+- Latencia y throughput: decodificación de 43,8 tok/s en prompt corto y prefill de 1.644,5 tok/s a 1k tokens en Strix Halo; el contexto de 32k y los datos de decodificación a 2k no están disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad de cuantizacion (same top-1 vs BF16) | Licencia | Despliegue |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM4-8B Q4_K_M (esta ficha, Loom) | 8.000 M | No disponible | 92,65 % (KLD 0,0234) | Apache 2.0 | Loom (`loom-serve`), AMD ROCm |
-| MiniCPM4-8B Q4_K_M (llama.cpp ROCm) | 8.000 M | No disponible | Mismo GGUF, 92,65 % | Apache 2.0 | llama.cpp ROCm |
-| MiniCPM4-8B BF16 (convertida por el autor) | 8.000 M | No disponible | 99,97 % (referencia) | Apache 2.0 | llama.cpp (`-ngl 0`, CPU) |
+| `1bit-MONSTER/minicpm4-8b-loom` (paquete) | 8B | no disponible | 92,65 % top-1 vs BF16; 43,8 tok/s decode en Strix Halo | Apache 2.0 | Hugging Face, 118 descargas, 0 likes |
+| `OpenBMB/MiniCPM4-8B-GGUF` (upstream) | 8B | no disponible | solo publica Q4_K_M, mismo fichero empaquetado aquí | Apache 2.0 | Hugging Face |
+| `OpenBMB/MiniCPM4-8B` (checkpoint) | 8B | no disponible | precisión completa; sin medición de top-1 en esta ficha | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada; la comparativa se limita al propio modelo base y a sus variantes de cuantización y motor.
+La comparativa con modelos de terceros no está disponible en la información proporcionada. Las únicas variantes comparables son el upstream GGUF y el checkpoint en BF16, con los datos de la tabla.
 
 ## Limitaciones y advertencias
-
-- Advertencia explícita del autor: la cuantización Q4_K_M publicada por el upstream mide un 92,6 % de coincidencia top-1 frente a BF16, por debajo del umbral del 95 % que el autor exige a sus cuantizaciones. Para calidad, el autor recomienda ejecutar el checkpoint completo OpenBMB/MiniCPM4-8B.
-- La referencia BF16 no está publicada por OpenBMB; fue convertida por el autor con `convert_hf_to_gguf.py`, por lo que las métricas de KLD dependen de esa conversión.
-- No hay datos de rendimiento para contexto de 32k (decode, prefill y decodificación especulativa marcados como n/a).
-- Las mediciones de rendimiento son la mediana de 1 sola sesión y sin barrido de ajuste en ninguno de los dos motores; el margen de ruido considerado es de ±3 %.
-- El paquete está orientado a AMD ROCm/hrx-system; no se documenta compatibilidad con CUDA ni con otros backends.
-- No se documentan idiomas soportados ni sesgos conocidos en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero la calidad de la cuantización Q4_K_M puede ser insuficiente para aplicaciones sensibles a la precisión.
-- Riesgo de alucinación: no documentado en la información disponible; aplica el comportamiento general del modelo base MiniCPM4-8B.
+- Calidad por debajo del umbral del propio autor: el Q4_K_M da 92,65 % de mismo top-1 y KLD 0,0234 frente a la referencia BF16, por debajo de la barra del 95 %; la ficha recomienda explícitamente usar `OpenBMB/MiniCPM4-8B` en precisión completa si la calidad es prioritaria.
+- Riesgo de divergencia en generaciones largas: la medida de KLD y de top-1 se hizo sobre ventanas de 512 tokens de wikitext-2 en CPU; el comportamiento a contextos mucho más largos y a temperatura de generación real no está caracterizado.
+- Sin cuantizaciones de mayor precisión publicadas por el upstream: la única opción es Q4_K_M, por lo que no se puede mitigar la pérdida de calidad con Q6 o Q8 desde el repositorio oficial.
+- Alcance de hardware limitado: las mediciones pertenecen a una sola máquina (Ryzen AI Max+ 395) y una sola sesión; no es un benchmark generalizable.
+- Sin datos de idiomas, sesgos, alucinación ni capacidades de tool calling; no se puede evaluar su idoneidad para producción sin pruebas propias.
+- Contexto de 32k sin medir: las filas de decodificación y prefill a 32k están marcadas como no disponibles.
+- Licencia Apache 2.0: permite uso comercial sin restricciones copyleft, pero la advertencia de calidad del empaquetado debe trasladarse al consumidor final.
+- Repositorio con escasa validación comunitaria: 118 descargas y 0 likes, sin pipeline declarado ni idiomas listados.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/1bit-MONSTER/minicpm4-8b-loom
-- Modelo base GGUF: https://huggingface.co/OpenBMB/MiniCPM4-8B-GGUF
-- Checkpoint completo: https://huggingface.co/OpenBMB/MiniCPM4-8B
+- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/minicpm4-8b-loom
+- Modelo base (GGUF): https://huggingface.co/OpenBMB/MiniCPM4-8B-GGUF
+- Checkpoint en precisión completa: https://huggingface.co/OpenBMB/MiniCPM4-8B
 - Repositorio Loom (ROCm/hrx-system): https://github.com/ROCm/hrx-system
-- Flujo loom-skills: https://github.com/loom-fun/loom-skills
-- Web del ecosistema Loom: https://loom-fun.github.io/loom-dev/
+- Flujo de trabajo loom-skills: https://github.com/loom-fun/loom-skills
+- Sitio del ecosistema Loom: https://loom-fun.github.io/loom-dev/

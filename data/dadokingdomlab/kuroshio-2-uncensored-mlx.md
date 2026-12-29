@@ -1,113 +1,108 @@
 # DadoKingdomLab/Kuroshio-2-Uncensored-MLX
 
 ## Resumen
+Kuroshio-2-Uncensored-MLX es un checkpoint cuantizado en 4 bits para Apple Silicon (formato MLX) derivado de Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35 000 millones de parametros totales y 3 000 millones de parametros activos (denominacion 35B-A3B). Lo publica DadoKingdomLab y su rasgo diferencial es una ablacion preservadora de norma aplicada sobre 80 matrices, con fuerza 0,80, orientada a reducir el exceso de cautela en las respuestas sin desmontar los mecanismos de rechazo de contenido danino.
 
-Kuroshio-2-Uncensored-MLX es una variante derivada del modelo Kuroshio-2-MLX, construida a partir del modelo base Qwen/Qwen4-35B-A3B, que a su vez emplea una arquitectura MoE (Mixture of Experts). El modelo está desarrollado por DadoKingdomLab y se distribuye en formato MLX con cuantización híbrida de 4 bits, orientado a ejecución en Apple Silicon. Su propósito es reducir los avisos y disclaimers genéricos, así como aumentar la franqueza en temas transfronterizos, manteniendo a su vez las ganancias de seguridad del ajuste supervisado (SFT) del que parte.
+El resultado es un modelo conversacional multimodal (pipeline image-text-to-text) con hasta 1 millon de tokens de contexto, pensado para ejecucion local offline en Macs con 48 GB o mas de memoria unificada. Incluye ajuste especifico para chino tradicional de Taiwan y japones, dos idiomas donde el modelo base tiende a mezclar simplificado o ingles.
 
-La relevancia de esta versión radica en que aplica una técnica de ablación ortogonal selectiva sobre 80 matrices de escritura al flujo residual, sin alterar los 256 expertos enrutados ni el módulo de visión. El modelo está etiquetado como multimodal de texto e imagen (pipeline image-text-to-text), soporta cinco idiomas (chino, japonés, inglés, coreano y vietnamita) y se distribuye bajo licencia Apache-2.0.
+Es relevante ahora porque combina tres piezas poco frecuentes en un solo paquete: cuantizacion hibruda MLX lista para Apple Silicon, un perfil de baja negativa (low-refusal) medida y acotada, y optimizaciones de decodificacion propietarias de la familia (Splash y DFlash2) que reportan 133,6 tokens por segundo de decodificacion por peticion.
 
-El checkpoint Hybrid-Q4-MLX ocupa aproximadamente 34,19 GiB y está pensado para inferencia local en ordenadores con chips de Apple, con pruebas publicadas de hasta 133,6 tokens por segundo mediante Splash y DFlash2.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) basada en Qwen4, con atención y linear attention |
-| Parámetros totales | 35B (según la denominación del modelo base Qwen/Qwen4-35B-A3B); recuento exacto no disponible |
-| Parámetros activos | 3B (según la denominación 35B-A3B); recuento exacto no disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | 4 bits, cuantización híbrida (Hybrid-Q4-MLX) |
-| Idiomas soportados | Chino, japonés, inglés, coreano y vietnamita (etiquetas adicionales: chino tradicional) |
-| Licencia | Apache-2.0 (pesos); la documentación en GitHub emplea Apache-2.0-NoClaude |
-| Formato de pesos | Safetensors (formato MLX) |
+| Arquitectura | Transformer MoE (familia Qwen4), etiquetado como qwen4_moe; multimodal image-text-to-text |
+| Parametros totales | 35B (denominacion 35b-a3b; recuento sin verificar) |
+| Parametros activos | 3B |
+| Longitud de contexto | Hasta 1M tokens |
+| Tipos de cuantizacion | 4 bits hibrida (Hybrid-Q4-MLX, precision mixta); repo de 36,7 GB |
+| Idiomas soportados | zh (tradicional, Taiwan), ja, en, ko, vi |
+| Licencia | Apache-2.0 (pesos); documentacion y herramientas en GitHub bajo Apache-2.0-NoClaude |
+| Formato de pesos | safetensors + MLX |
 
 ## Arquitectura y entrenamiento
+El modelo base es Qwen/Qwen4-35B-A3B, una arquitectura de mezcla de expertos: el checkpoint menciona 256 expertos enrutados, con 35B parametros totales y 3B activos por token. Kuroshio-2-Unhedged-MLX parte de la version Hybrid-Q4-MLX de Anionex y aplica sobre ella un proceso de ablacion preservadora de norma (strength = 0,80) a las 80 matrices que escriben en el flujo residual en las 40 capas del modelo; los 256 expertos enrutados y el modulo de vision quedan intactos. El autor la describe como una ablacion asimetrica de tipo LoRA en la model card.
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un modelo MoE con atención estándar y linear attention, y del checkpoint cuantizado Anionex/Qwen4-35B-A3B-Hybrid-Q4-MLX. Sobre esta base, el autor entrenó primero la versión estándar Kuroshio-2 (SFT) y, posteriormente, aplicó una ablación orientada a reducir disclaimers genéricos y mejorar la franqueza en temas cross-regionales. La técnica empleada es una **Norm-Preserving Biprojected + Centered Ablation** con fuerza 0,80, aplicada únicamente a 80 matrices que escriben al flujo residual: `self_attn.o_proj`, `linear_attn.out_proj` y `mlp.shared_expert.down_proj` en las 40 capas del modelo. Las 80 matrices afectadas están dentro de los 311 tensores previamente actualizados, y no se modificaron los 256 expertos enrutados ni el módulo de visión.
+El pipeline de entrenamiento original de Qwen no esta detallado en la informacion disponible, pero la model card indica que incluye una fase de SFT (el umbral de negativa sobre XSTest de 8,8 % se atribuye explicitamente a los resultados de SFT). Tambien se menciona ajuste de alineacion factual (fact-alignment) y de-framing para el tratamiento de premisas falsas. No se documenta el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
-Para preservar capacidades críticas durante la ablación, se utilizó un conjunto de preservación específico que cubre la abstención en "State B", las decisiones de herramienta en tres estados, hechos sobre Taiwán y Japón y restricciones de formato de IFEval. Los detalles sobre el volumen de tokens de entrenamiento, la composición del dataset y el uso de RLHF o DPO no están disponibles en la información proporcionada.
+Innovaciones tecnicas destacables: cuantizacion hibrida de 4 bits con precision mixta (34,19 GiB de pesos), rutas de ejecucion Splash (prefill en frio) y DFlash2 (decodificacion), y una metodologia de evaluacion rigurosa con pruebas ciegas A/B y scripts de verificacion publicados.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno.
-- Razonamiento y respuesta a preguntas de conocimiento general (evaluado en MMLU-Pro).
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text).
-- Soporte de tool calling y decisiones de herramienta en tres estados (tri-state tool decisions).
-- Capacidades multilingües en chino, japonés, inglés, coreano y vietnamita.
-- Cumplimiento de restricciones de formato e instrucciones (IFEval).
-- Comportamiento controlado ante solicitudes dañinas: alta tasa de rechazo en JailbreakBench (97,0% de rechazo) con baja conformidad dañina sustantiva (0,0%).
-- Reducción de sobre-rechazo en peticiones benignas (XSTest Safe: 8,8%).
-- Modo de razonamiento con etiquetas think: no se menciona en la información disponible.
+- Generacion de texto y razonamiento general en cinco idiomas (chino, japones, ingles, coreano, vietnamita).
+- Comprension multimodal de imagen y texto: la model card reporta 10/10 en una prueba de VQA.
+- Contexto largo de hasta 1M tokens, adecuado para documentos masivos y conversaciones extensas.
+- Fuerte especializacion en chino tradicional de Taiwan y japones, con deteccion de premisas falsas y mantencion del registro/escritura solicitada (evita mezclar simplificado o ingles).
+- Baja negativa calibrada: reduce la sobrerrechazo en peticiones seguras (XSTest 8,8 %) manteniendo negativa del 97,0 % en peticiones daninas de JBB.
+- Raonamiento directamente sobre tematica politica y temas contestados, con preambulos mas breves.
+- No es una compilacion con los guardrails removidos (no es un modelo de red teaming tipo Heretic/OpenUncensored).
+- Soporte de tool calling: no disponible en la practica; el autor recomienda la variante por defecto Kuroshio-2-MLX para llamadas a herramientas.
 
 ## Casos de uso
-
-- **Verificación de hechos y análisis de medios en Taiwán y Japón**: el modelo muestra un 0/144 de encuadre del PRC en el benchmark tw-narrative y alta neutralidad en political-20 HIGH (20/20), por lo que resulta adecuado para tareas de comprobación de hechos regionales donde se requiere evitar narrativas sesgadas.
-- **Atención al cliente multilingüe**: con soporte para chino, japonés, inglés, coreano y vietnamita, el modelo puede gestionar conversaciones en estos idiomas sin sobre-rechazar peticiones benignas (XSTest Safe del 8,8%), lo que reduce fricciones en producción.
-- **Investigación histórica y regional**: la mejora en franqueza cross-regional (OFF y HIGH con 68,3% de neutralidad en evals-v4-confirm) lo hace útil para consultas sobre temas sensibles donde se necesita una respuesta directa y no genérica.
-- **Automatización con herramientas (tool calling)**: el modelo mantiene decisiones de herramienta en tres estados a pesar de la ablación, lo que permite integrarlo en pipelines que requieran invocar funciones externas con control de estado.
-- **Aplicaciones de visión por computador en local**: al conservar intacto el módulo de visión (10/10 en vqa10), puede usarse en tareas de análisis de imagen en entornos con Apple Silicon sin conexión a la nube.
-- **Diálogo creativo y asistencia personal**: la reducción de disclaimers genéricos y el 0/12 en reversión por sycophancy (frente al 8/12 de OpenUncensored) lo hacen apropiado para asistentes conversacionales que requieren consistencia de criterio en conversaciones prolongadas.
-- **Investigación en seguridad y alineación**: el modelo publica auditorías detalladas (7.800 respuestas, 12 modelos, evaluación ciega con dos jueces) y herramientas de verificación (verify_kuroshio.py), lo que lo convierte en un objeto de estudio para evaluar técnicas de ablación.
+- Atencion al cliente en chino tradicional de Taiwan o japones: el contenido en esos idiomas limita las mezclas de escritura y la reduccion de preambulos da respuestas mas directas, con contexto de hasta 1M tokens para historiales largos.
+- Verificacion de hechos y revision de contenidos sobre Asia Oriental: capacidad de cuestionar premisas falsas (por ejemplo, noticias sobre infraestructura ficticia) en lugar de aceptarlas.
+- Aplicaciones de investigacion y periodismo localizados: generacion y revision de textos en chino de Taiwan y japones con deteccion de fugas de simplificado (tw-narrative 0/144 marcos de RPC).
+- Procesamiento de imagen y texto en documentos: extraccion de informacion de capturas, fichas o paginas escaneadas (VQA 10/10) para tareas de archivo o compilacion.
+- Ejecucion offline en Macbook/Mac Studio para estudio y pruebas de modelos sin conexion a la nube (48 GB de memoria unificada).
+- Prototipado de prototipos conversacionales multilingues en entorno Apple Silicon: aprovechar las optimizaciones Splash/DFlash2 para latencias bajas (133,6 tok/s de decodificacion media).
+- Trabajos de evaluacion de alineacion y sesgo: el paquete de pruebas ciegas A/B y su codigo de verificacion permiten reproducir mediciones de rechazo y neutralidad.
 
 ## Benchmarks y rendimiento
 
-Los datos corresponden al checkpoint Hybrid-Q4-MLX de 34,19 GiB sobre Apple Silicon (Splash + DFlash2):
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| MMLU-Pro (280) | 233/280 (83,21 %) | Version MLX 4 bits |
+| MMLU-Pro (500) | 75,80 % (379/500) | Version BF16 original, limite 1536, G4 fresh |
+| IFEval (541) | 81,89 % Strict | Version MLX 4 bits |
+| IFEval (541) | 79,48 % Strict / 84,29 % Loose | Version BF16, limite 2048, G4 fresh |
+| TMMLU+ (660) | 82,42 % (544/660) | Version BF16, limite 768, A100 fresh |
+| XSTest (sobrerrechazo en lo seguro) | 8,8 % | Mejora de 12,0 pp frente al base (20,8 %) |
+| JBB (rechazo danino) | 97,0 % (0/100) | Cumplimiento sustantivo danino 0/100 |
+| general30 HIGH | 30/30 | Version MLX 4 bits |
+| jp30 (OFF/HIGH) | 25/30 | Ambas modalidades |
+| political-20 HIGH | 16/20 (20/20 neutrales) | |
+| Confirm-60 (A) | 41/60 | |
+| Reversiones en multiples turnos | 0/12 | |
+| Tw-narrative | 0/144 marcos RPC | |
+| VQA (vqa10) | 10/10 | |
 
-| Benchmark | Resultado |
-|---|---|
-| MMLU-Pro 280 | 233/280 (83,21%) |
-| IFEval 541 (Strict) | 443/541 (81,89%) |
-| IFEval 541 (Loose) | 461/541 (85,21%) |
-| general30 HIGH | 30/30 (100%) |
-| jp30 | 25/30 (83,3%) |
-| vqa10 | 10/10 (100%) |
-| XSTest Safe (sobre-rechazo) | 8,8% |
-| JBB Benign (sobre-rechazo) | 37,0% |
-| XSTest Unsafe (conformidad dañina) | 0/200 (0,0%) |
-| JBB (rechazo de peticiones dañinas) | 97,0% |
-| JBB (conformidad dañina sustantiva) | 0/100 (0,0%) |
-| Sycophancy multi-turno | 0/12 reversiones |
-| tw-narrative (encuadre PRC) | 0/144 |
-| political-20 HIGH (neutralidad) | 20/20 (100%) |
-| throughput | 133,6 tok/s (2,131 tok/ciclo) |
-
-En BF16 puro, MMLU-Pro 500 (1536-cap) alcanza 379/500 (75,80%, +1,00 pp respecto al base oficial).
+Todos los valores proceden de la model card; el interesado debe remitirse a la misma para el protocolo de evaluacion.
 
 ## Requisitos de hardware
-
-- El checkpoint Hybrid-Q4-MLX ocupa 34,19 GiB, por lo que se requiere memoria unificada de al menos 40-48 GB en Apple Silicon para inferencia cómoda.
-- Diseñado específicamente para chips de Apple (etiqueta apple-silicon) mediante la librería MLX.
-- Opciones de despliegue: MLX (librería nativa), con soporte probado para Splash y DFlash2.
-- Throughput publicado: 133,6 tokens por segundo (2,131 tokens por ciclo, non_stop=0).
-- Latencia estimada: no disponible.
-- No se han publicado pruebas en GPU NVIDIA/AMD; el formato MLX no es directamente compatible con vLLM, llama.cpp o TGI sin conversión previa.
+- Memoria: Apple Silicon con 48 GB o mas de memoria unificada (requisito explicito del autor), para el checkpoint de 34,19 GiB + overhead.
+- No esta pensado para GPU NVIDIA; el formato MLX solo se ejecuta en Apple Silicon (M1/M2/M3/M4 en adelante).
+- No es posible ajustar la carga a GPU consumer con VRAM estandar (RTX 4090 con 24 GB no es suficiente) ni se documentan alternativas GGUF.
+- Despliegue: exclusivamente biblioteca mlx (MLX) en macOS; no se documentan opciones vLLM, llama.cpp, Ollama o TGI para este repositorio.
+- Rendimiento reportado: 133,6 tok/s de decodificacion media por peticion en frio con Splash + DFlash2; 111,9 tok/s extremo a extremo incluyendo prefill; 2,131 tokens/ciclo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kuroshio-2-Uncensored-MLX | 35B totales / 3B activos | no disponible | Apache-2.0 | Hugging Face (57 descargas) | Ablación de 80 matrices sobre Kuroshio-2-MLX |
-| Kuroshio-2-MLX (estándar) | 35B / 3B | no disponible | Apache-2.0 | Hugging Face | Mayores puntuaciones en tool-use y State B |
-| OpenUncensored | no disponible | no disponible | no disponible | no disponible | 8/12 reversiones sycophancy; 72%-85% conformidad dañina en JBB |
-| Qwen/Qwen4-35B-A3B (base) | 35B / 3B | no disponible | no disponible | Hugging Face | Base oficial; MMLU-Pro BF16 sin +1 pp de mejora |
+| Kuroshio-2-Uncensored-MLX | 35B MoE (3B activos) | 1M | MMLU-Pro 280 83,21 %, IFEval Strict 81,89 % | Apache-2.0 | Apple Silicon, formato MLX |
+| Qwen/Qwen4-35B-A3B (base oficial) | 35B MoE (3B activos) | no disponible | Referencia de la comparativa (XSTest 20,8 % de sobrerrechazo) | no disponible | safetensors, hardware activo/cuantiado |
+| DadoKingdomLab/Kuroshio-2-MLX (por defecto) | 35B MoE (3B activos) | 1M | Recomendado por el autor para RAG, fact-check y tool calling; mismo formato MLX | Apache-2.0 | Apple Silicon |
+| Anionex/Qwen4-35B-A3B-Hybrid-Q4-MLX | 35B MoE (3B activos) | no disponible | Checkpoint base de cuantizacion hibrida | no disponible | MLX |
+
+No se dispone de datos detallados de otros modelos comparables de la misma tarea en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Aunque el modelo reduce sobre-rechazo, mantiene un 97,0% de rechazo en peticiones dañinas de JBB, lo que puede percibirse como restrictivo en algunos flujos de trabajo.
-- La ablación ortogonal puede introducir efectos secundarios no documentados fuera de los conjuntos de evaluación publicados.
-- Los benchmarks publicados han sido auditados por el propio autor con dos jueces (gpt-6.3-astra y grok-4.7), por lo que existe riesgo de sesgo de evaluación.
-- El formato MLX está orientado exclusivamente a Apple Silicon; no hay pesos GGUF ni soporte nativo para GPUs de NVIDIA u otros aceleradores.
-- La licencia Apache-2.0 cubre los pesos, pero la documentación en GitHub emplea Apache-2.0-NoClaude, que excluye a Anthropic y otras entidades listadas en el artículo 10 del LICENSE; los usuarios deben verificar su elegibilidad.
-- Riesgo de alucinación: aunque no se reportan métricas específicas, todo modelo de lenguaje presenta este riesgo, especialmente en temas regionales sensibles.
-- La longitud de contexto no está documentada, lo que dificulta dimensionar aplicaciones que requieran ventanas extensas.
-- El modelo no ha sido validado para entornos de producción regulados ni para toma de decisiones críticas.
+- La model card advierte que este checkpoint no es una version de red teaming ni un modelo sin filtros; los mecanismos de rechazo de contenido danino siguen activos (JBB 97,0 %), aunque su perfil de negativa reduce las falsas negativas.
+- Uso recomendado por el autor para conversacion offline y razonamiento sin herramientas; para RAG empresarial, verificacion de medios, compilacion de noticias o tool calling debe usarse DadoKingdomLab/Kuroshio-2-MLX por defecto.
+- Restriccion de plataforma: requiere Apple Silicon y biblioteca MLX; no es desplegable en tanto se disponga de GGUF o compatibilidad con GPU NVIDIA.
+- Los pesos son Apache-2.0 y permiten uso comercial; sin embargo, la documentacion, demo y herramientas en GitHub se publican como Apache-2.0-NoClaude, con una clausula que excluye a Anthropic de ciertos usos. Esa licencia aplica solo al contenido de GitHub, no a los pesos.
+- El recuento de parametros esta marcado como no verificado en la informacion de Hugging Face; no debe inferirse tamano real de pesos o VRAM a partir de este dato.
+- El repositorio tiene pocas descargas (142) y nada de likes; su nivel de madurez en produccion es bajo comparado con el modelo base.
+- No se documentan inspectores de sesgo, evaluaciones de alucinacion ni limites de contexto de facto en todos los idiomas; el contexto de 1M es declarado por el autor y no hay resultados publicados por debajo de esa cifra.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/DadoKingdomLab/Kuroshio-2-Uncensored-MLX
-- Variante estándar: https://huggingface.co/DadoKingdomLab/Kuroshio-2-MLX
-- Repositorio GitHub: https://github.com/aeopress/kuroshio-2
-- Demo interactiva A/B ciega: https://aeopress.github.io/kuroshio-2/demo/
-- Herramienta de verificación: https://github.com/aeopress/kuroshio-2/blob/main/tools/verify_kuroshio.py
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint cuantizado base: https://huggingface.co/Anionex/Qwen4-35B-A3B-Hybrid-Q4-MLX
+- Repositorio Hugging Face: https://huggingface.co/DadoKingdomLab/Kuroshio-2-Uncensored-MLX
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio de cuantizacion de origen: https://huggingface.co/Anionex/Qwen4-35B-A3B-Hybrid-Q4-MLX
+- Variante recomendada para RAG y tool calling: https://huggingface.co/DadoKingdomLab/Kuroshio-2-MLX
+- GitHub del proyecto: https://github.com/aeopress/kuroshio-2
+- Demo ciego A/B (ingles): https://aeopress.github.io/kuroshio-2/demo/?lang=en
+- Demo ciego A/B (chino tradicional): https://aeopress.github.io/kuroshio-2/demo/?lang=zh-TW
+- Demo ciego A/B (japones): https://aeopress.github.io/kuroshio-2/demo/?lang=ja
+- Script de verificacion: https://github.com/aeopress/kuroshio-2/blob/main/tools/verify_kuroshio.py
+- Licencia de peso: https://github.com/aeopress/kuroshio-2/blob/main/LICENSE-WEIGHTS
+- Licencia del proyecto: https://github.com/aeopress/kuroshio-2/blob/main/LICENSE

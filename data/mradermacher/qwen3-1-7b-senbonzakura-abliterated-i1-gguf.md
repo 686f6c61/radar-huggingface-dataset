@@ -1,83 +1,77 @@
 # mradermacher/Qwen3-1.7B-Senbonzakura-Abliterated-i1-GGUF
 
 ## Resumen
+Qwen3-1.7B-Senbonzakura-Abliterated-i1-GGUF es una recolección de cuantizaciones GGUF, generadas por mradermacher, de una variante "abliterada" del modelo Qwen3-1.7B. El modelo base (senbonzakura-ai/Qwen3-1.7B-Senbonzakura-Abliterated) es un derivado del Qwen3-1.7B al que se le ha aplicado una técnica de "abliteration": una modificación de los pesos de atención/salida para eliminar parcialmente los mecanismos de rechazo y filtrado, produciendo un modelo de chat menos restrictivo (uncensored/decensored).
 
-Repositorio de cuantizaciones GGUF del modelo Qwen3-1.7B-Senbonzakura-Abliterated, publicado por el usuario mradermacher. Se trata de una derivación del modelo base Qwen3 de 1.700 millones de parámetros (familia Qwen3 de Alibaba), sobre la que el proyecto senbonzakura-ai ha aplicado una técnica de "abliteration" (eliminación selectiva de direcciones de rechazo en los pesos) y que mradermacher ha convertido posteriormente a formato GGUF con cuantización ponderada usando matrices de importancia (imatrix).
+Se trata de un transformer denso de 1,7 mil millones de parámetros con estructura Qwen3, pensado para ejecución local en hardware modesto y para flujos conversacionales sin las negativas habituales de un modelo con alineación estándar. Esta repositoria ofrece las cuantizaciones "weighted/imatrix" (prefijo i1) de mradermacher, desde IQ1_S (0,7 GB) hasta Q5_K_S (1,5 GB), útiles para equipos con poca memoria.
 
-El modelo resuelve el problema de desplegar en hardware modesto una variante del Qwen3 de 1.7B con las restricciones de rechazo atenuadas, ofreciendo 24 niveles de cuantización distintos (desde IQ1_S hasta Q6_K, pasando por Q2, Q3, Q4, Q5 y formatos heredados Q4_0/Q4_1) para ajustar el compromiso entre tamaño y calidad. La relevancia ahora radica en que permite ejecutar un modelo de la familia Qwen3 en CPU o GPU de consumo mediante llama.cpp, Ollama u otros runners compatibles con GGUF.
+Su relevancia actual radica en el interés de la comunidad por modelos pequeños, sin censura y desplegables en portátiles o GPUs de gama media, con soporte de chat y razonamiento, y compatibilidad con llama.cpp y Ollama. La licencia Apache-2.0 se hereda del Qwen3 original.
 
-El repositorio se creó el 25 de diciembre de 2026 y, en el momento de la consulta, registra 0 descargas y 0 likes, con un tamaño de repositorio de 0,0 GB en los metadatos del Hub. Los datos de arquitectura, licencia e idiomas no están disponibles en la información proporcionada.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3; detalles de la variante abliterated no disponibles) |
-| Parámetros totales | 1.700 millones (metadatos del Hub: 1.034.740 tensores de pesos; cifra exacta de parámetros no disponible) |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | 24 variantes GGUF: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, small-IQ4_NL, IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (quantize_version: 2; convert_type: hf; output_tensor_quantised: 1) |
+| Arquitectura | Transformer denso basado en Qwen3 (abliterado) |
+| Parametros totales | 2.031.739.904 (≈2,03 B; packaging "1.7B" comercial) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S (y otros listados en el repo) |
+| Idiomas soportados | Inglés (etiqueta `language: en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors/bf16 |
 
 ## Arquitectura y entrenamiento
+El modelo base Senbonzakura-Abliterated deriva de Qwen3-1.7B, un transformer decoder-only denso con embeddings compartidos y atención con GQA (Grouped Query Attention) y tokenizador Qwen. Sobre esa arquitectura, la variante "abliterated" aplica ediciones en los pesos de matriz de salida y de proyección de atención para reducir la dirección latente asociada a rechazos ("safety direction"), práctica habitual en la comunidad para obtener modelos sin filtros.
 
-La información disponible no describe la arquitectura interna del modelo base ni del proceso de abliteration. Por los metadatos del repositorio se deduce que se parte de un checkpoint en formato Hugging Face (convert_type: hf) que se convierte a GGUF con cuantización versión 2 y tensores cuantizados (output_tensor_quantised: 1). Las cuantizaciones son de tipo ponderado por importancia (weighted/imatrix), lo que habitualmente mejora la fidelidad de las cuantizaciones de baja precisión respecto a cuantizaciones sin matriz de importancia, aunque la información proporcionada no detalla la metodología exacta ni el dataset usado.
-
-El modelo de origen es Qwen3-1.7B-Senbonzakura-Abliterated, del proyecto senbonzakura-ai, que aplica abliteration sobre Qwen3-1.7B. No se proporcionan datos sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF o DPO. No hay información sobre innovaciones técnicas específicas más allá de la cuantización imatrix.
+No se dispone de datos específicos sobre el proceso de entrenamiento adicional (tokens usados, dataset, RLHF/DPO) ni sobre el detalle exacto de la abliteración (número de capas intervenidas, método: orthogonalization o difference vectors). El repo de cuantización no publica esa información; se recomienda consultar el repo base del modelo.
 
 ## Capacidades
-
-- Generación de texto en el checkpoint base Qwen3-1.7B (capacidades específicas de la variante abliterated no documentadas en la información disponible).
-- Las capacidades de tool calling, razonamiento multi-paso, agentes, código y matemáticas del Qwen3 base son de conocimiento general de la familia Qwen3, pero no están confirmadas en la documentación proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidad especial de la variante: abliteration, que reduce los mecanismos de rechazo del modelo al eliminar direcciones en el espacio de activaciones; no se documenta su impacto concreto.
-- Las cuantizaciones GGUF son compatibles con los motores de inferencia estándar compatibles con este formato.
+- Generación de texto conversacional en inglés.
+- Razonamiento y modos de "pensar" activados mediante las etiquetas `think` nativas de la familia Qwen3.
+- Generación de código y matemáticas básicas (capacidad inherente de Qwen3-1.7B).
+- Menor tasa de negativas y filtros que el modelo Qwen3 alineado (característica principal de la variante).
+- Soporte de chat multi-turno.
+- No se documenta explícitamente tool calling ni function calling en la información del repo (probable heredado de Qwen3, pero no confirmado).
+- Capacidades multilingües no documentadas; la etiqueta del repo indica únicamente inglés.
 
 ## Casos de uso
-
-- Ejecución local en equipos de consumo: las variantes de baja cuantización (IQ2/IQ3/Q4) permiten ejecutar un modelo de 1.7B parámetros en CPU o en GPUs de gama media/baja mediante llama.cpp u Ollama.
-- Análisis de restricciones y sesgos de seguridad: útil para investigar cómo la abliteration afecta a los mecanismos de rechazo en modelos de la familia Qwen3 en un tamaño reducido.
-- Prototipado de aplicaciones de texto con presupuesto de memoria reducido: la disponibilidad de 24 niveles de cuantización permite ajustar la huella de memoria según el dispositivo.
-- Integración en pipelines de CI/CD que requieran inferencia local de modelos pequeños para tareas auxiliares (resúmenes, extracción de información) sin dependencias de la nube.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece desde IQ1_S hasta Q6_K, lo que permite estudiar el compromiso entre calidad y tamaño en un mismo modelo.
-- Investigación de seguridad de modelos cuantizados: observar si la abliteration y la cuantización de baja precisión interactúan y cómo afectan al comportamiento del modelo.
-- Fine-tuning o generación aumentada en entornos sin GPU de alta gama: las versiones Q4/Q5 permiten servir un modelo de 1.7B con requisitos de VRAM muy moderados en entornos de desarrollo.
+- Generación narrativa y creativa sin censura en local: el modelo, al no rechazar peticiones habituales de un modelo alineado, permite escribir ficción con temas sensibles en equipos personales con 2 GB de VRAM o menos.
+- Chat de asistente personal en portátiles sin GPU dedicada: las cuantizaciones Q2_K o IQ3 permiten ejecutar el modelo en CPU con pocos GB de RAM (en torno a 2-4 GB) manteniendo respuestas coherentes.
+- Prototipado de ideas de investigación sobre alineación y abliteración: permite comparar el comportamiento del modelo original frente al abliterado en tareas de evaluación (p. ej., estudio de tasas de rechazo).
+- Desarrollo de personajes virtuales o bots con voz propia: un modelo pequeño y sin filtros resulta adecuado para juegos interactivos y demos en local.
+- Experimentación con llama.cpp y Ollama/llm.fit: las cuantizaciones i1 (weighted/imatrix) sirven como bancos de pruebas para comparar calidad entre niveles de compresión en modelos pequeños.
+- Generación de código y snippets en contextos personales sin la política de rechazo de un modelo alineado, con la salvedad de que a 1,7B la calidad de código es limitada.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: para un modelo de 1.7B parámetros, las cuantizaciones de Q2/Q3 ocupan aproximadamente 0,5-0,8 GB, las de Q4/Q5 aproximadamente 1,0-1,2 GB y Q6_K en torno a 1,3-1,4 GB. Valores aproximados; no están confirmados en la información proporcionada.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Cabe en GPU de consumo: por el tamaño del modelo (1.7B) y las cuantizaciones GGUF, es esperable que quepa en GPUs consumer como GTX 1660, RTX 3060, RTX 4060, etc., aunque no hay datos confirmados.
-- Opciones de despliegue: llama.cpp, Ollama, y otros runners compatibles con GGUF; el uso de imatrix es la metodología declarada para la cuantización.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: entre 0,7 GB (IQ1_S) y 1,5 GB (Q5_K_S) solo para pesos; sumar KV cache y overhead de contexto (típicamente 0,5-1 GB adicionales según contexto).
+- GPU recomendadas: cualquier GPU consumer con ≥3 GB de VRAM es suficiente; RTX 3050, GTX 1650, RTX 3060 y superiores son aptas.
+- Cabe en GPUs consumer (incluso integradas con suficiente memoria compartida) y en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llm.fit, llama-cpp-python; también vLLM con soporte GGUF experimental.
+- Latencia/throughput: no disponibles; en una RTX 3060 se espera del orden de centenares de tokens/s con cuantizaciones Q4, pero no está verificado en la información.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-1.7B-Senbonzakura-Abliterated-i1-GGUF | 1.7B | No disponible | No disponible | GGUF | Hub de Hugging Face (mradermacher) |
-| Qwen3-1.7B-Senbonzakura-Abliterated | 1.7B (base del repositorio) | No disponible | No disponible | Hugging Face (según convert_type) | Hub de Hugging Face (senbonzakura-ai) |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone en la información proporcionada de datos de rendimiento ni de alternativas verificadas de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3-1.7B (oficial) | 1,7 B (packaging) | No disponible aqui | Apache-2.0 | Modelo base alineado y con filtros |
+| Senbonzakura-Abliterated (bf16) | 1,7 B | No disponible | Apache-2.0 | Variante abliterada en safetensors |
+| Este repo (i1-GGUF) | 1,7 B | No disponible | Apache-2.0 | Cuantizaciones GGUF i1 de la variante abliterada |
 
 ## Limitaciones y advertencias
-
-- La abliteration reduce los mecanismos de rechazo del modelo, lo que puede aumentar la probabilidad de generar contenido que el modelo base rechazaría; no se documenta el alcance de este efecto.
-- La licencia no está indicada en los metadatos, por lo que no se puede confirmar el uso comercial del modelo ni la compatibilidad con la licencia del Qwen3 base.
-- El tamaño del repositorio según el Hub es 0,0 GB, lo que puede indicar que los archivos GGUF no están presentes o son de tamaño muy reducido, o que los metadatos no se han actualizado; conviene verificar los archivos reales antes de usar.
-- Las cuantizaciones de muy baja precisión (IQ1_S, IQ2_XXS) suelen degradar la calidad del modelo de forma notable, aunque no hay datos específicos para este modelo.
-- Riesgo de alucinación: no cuantificado en la información disponible; los modelos de 1.7B parámetros tienen una capacidad limitada en tareas complejas de razonamiento.
-- No se dispone de información sobre el contexto máximo soportado, los idiomas cubiertos ni los sesgos conocidos.
-- La fecha de creación del repositorio (2026-12-25) y el contador de 0 descargas indican que es un recurso muy reciente y sin validación comunitaria.
+- La abliteración no elimina conocimientos pero reduce los mecanismos de rechazo; persisten sesgos aprendidos durante el preentrenamiento y el fine-tuning.
+- Riesgo de alucinación inherente a un modelo de 1,7 B: es alto en dominios especializados.
+- El idioma documentado es exclusivamente inglés; el comportamiento en castellano puede degradarse y no hay evaluación.
+- Las cuantizaciones IQ1, IQ2 y Q2_K tienen pérdida de calidad notable (el propio autor marca IQ1 como "for the desperate").
+- Restricciones de licencia: Apache-2.0 permite uso comercial; sin embargo, el modelo abliterado puede generar contenido inapropiado, y la responsabilidad legal recae en el desplegador.
+- No se documenta la ventana de contexto máxima en esta repo; consúltese la documentación de Qwen3-1.7B.
+- El modelo no está recomendado para producción sin supervisión por falta de datos de evaluación.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/mradermacher/Qwen3-1.7B-Senbonzakura-Abliterated-i1-GGUF
-- Modelo base citado en la model card: https://huggingface.co/senbonzakura-ai/Qwen3-1.7B-Senbonzakura-Abliterated
+- Repositorio HF: https://huggingface.co/mradermacher/Qwen3-1.7B-Senbonzakura-Abliterated-i1-GGUF
+- Modelo base: https://huggingface.co/senbonzakura-ai/Qwen3-1.7B-Senbonzakura-Abliterated
+- Repo de quants estáticos: https://huggingface.co/mradermacher/Qwen3-1.7B-Senbonzakura-Abliterated-GGUF
+- Página de descarga de quants de mradermacher: https://hf.tst.eu/model#Qwen3-1.7B-Senbonzakura-Abliterated-i1-GGUF
+- README de uso de GGUF (referencia enlazada por el autor): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "shiwano/git-gguf",
+  "slug": "shiwano-git-gguf",
+  "author": "shiwano",
+  "url": "https://huggingface.co/shiwano/git-gguf",
+  "created_at": "2026-12-28T13:55:08.000Z",
+  "updated_at": "2026-12-28T14:14:04.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "ggml",
+    "imaging.cpp",
+    "image-captioning",
+    "video-captioning",
+    "image-to-text",
+    "en",
+    "arxiv:2205.14100",
+    "base_model:microsoft/git-base-coco",
+    "base_model:quantized:microsoft/git-base-coco",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 176619066,
+  "parameters_human": "176.6M",
+  "storage_bytes": 708909120,
+  "storage_human": "709 MB",
+  "context_length": null,
+  "base_model": "microsoft/git-base-coco, microsoft/git-base-vatex",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

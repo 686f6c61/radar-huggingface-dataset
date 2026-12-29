@@ -2,110 +2,100 @@
 
 ## Resumen
 
-V-AI-35B-A3B es un ajuste fino (finetune) del modelo Qwen/Qwen4-35B-A3B, publicado por el usuario bikramjitsarkar en formato GGUF y orientado a la ejecución local de un asistente de programación con capacidades de agente, uso de herramientas y visión. El objetivo declarado por el autor es ofrecer una alternativa privada y offline que quepa en una GPU de gama de consumo de 16 GB de VRAM, con velocidades de generación cercanas a las de un modelo notablemente menor.
+V-AI-35B-A3B-GGUF es la distribucion cuantizada en formato GGUF del modelo V-AI-35B-A3B, un modelo de lenguaje multimodal (texto e imagen) de tipo Mixture of Experts desarrollado por Vikramjit Sarkar. Empaquetado para su uso con llama.cpp, incluye archivos de 4 bits (Q4_K_M, 32,7 GB) y 8 bits (Q8_0 en dos partes, 60 GB), mas un proyector de vision F16 de 0,9 GB que habilita la lectura de imagenes. El modelo esta orientado a programacion, uso de herramientas y razonamiento dentro de agentes, con ejecucion local.
 
-El modelo base es una arquitectura MoE (mezcla de expertos) de la familia Qwen4, con 56.376.690.560 parámetros totales según los metadatos del Hub y una ventana de contexto anunciada de hasta 1M de tokens en la model card. El ajuste añade una capa de decodificación especulativa integrada (MTP, multi-token prediction) y una diferenciación de esfuerzo de razonamiento configurable por plantilla de chat.
-
-Su relevancia actual radica en que combina tres factores poco frecuentes en modelos locales: contexto muy largo, un modo de visión opcional mediante un fichero proyector multimodelo independiente y un rendimiento de codificación que, según las mediciones del propio autor, supera ligeramente al modelo base en tareas MBPP (127/160 frente a 122/160). Todo ello bajo licencia Apache 2.0.
+El modelo base se presenta con 35B de parametros totales en arquitectura MoE con aproximadamente 3B activos (segun la nomenclatura A3B) y una ventana de contexto anunciada de un millon de tokens en la model card. La cuantizacion se realizo con tecnicas de importancia (imatrix) y expone etiquetas think con niveles de esfuerzo de razonamiento configurables. Su relevancia actual radica en ofrecer un flujo de programacion asistida y agentes sobre hardware de consumo, sin dependencia de API y con pesos abiertos bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (modelo base Qwen/Qwen4-35B-A3B) con capa MTP integrada |
-| Parametros totales | 56.376.690.560 (según metadatos del Hub) |
-| Parametros activos | No disponible (la denominación "35B-A3B" sugiere ~35B totales y ~3B activos, pero el Hub reporta 56,4B de pesos totales) |
-| Longitud de contexto | Hasta 1M de tokens (anunciado); configuración de ejemplo con `-c 16384` y `-c 65536` |
-| Tipos de cuantizacion | GGUF 4-bit (Q4 recomendado, 32,7 GB) y 8-bit (Q8_0, 60,0 GB en 2 partes); caché KV cuantizada q8_0 (`-ctk q8_0 -ctv q8_0`) e imatrix |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Mixture of Experts (MoE) transaccional, con proyector de vision separado (mmproj) para entrada de imagen |
+| Parametros totales | 56.376.690.560 segun metadatos del Hub (etiquetado comercial como 35B) |
+| Parametros activos | No disponible de forma precisa (la nomenclatura del modelo indica A3B, aproximadamente 3B activos) |
+| Longitud de contexto | Hasta 1.000.000 de tokens anunciada por el autor |
+| Tipos de cuantizacion | Q4_K_M (4 bits) y Q8_0 (8 bits), generadas con imatrix; existen variantes aparte en 2 bits (Lite y Mini) |
+| Idiomas soportados | Ingles (etiqueta `en`); no se declaran otros idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector de visión separado `vai-vision.gguf` (0,9 GB) |
+| Formato de pesos | GGUF (llama.cpp), con archivos mmproj F16 para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, una arquitectura de mezcla de expertos de tipo transformer. Sobre esa base, el autor ha realizado un ajuste fino con relación declarada `finetune` y ha incorporado una capa MTP (multi-token prediction) dentro del propio fichero GGUF para acelerar la decodificación especulativa sin necesidad de un modelo borrador externo. La model card indica que el ajuste se centró en "los problemas difíciles", es decir, tareas de codificación que el modelo base resuelve de forma intermitente, y en reducir el consumo de tokens de razonamiento y el tiempo hasta la respuesta.
+El modelo sigue una arquitectura Mixture of Experts del linaje Qwen4 (referenciado en las etiquetas como `qwen4-35b-a3b`), lo que implica que en cada token se activa solo una fraccion de la red. El autor no publica detalles tecnicos del backbone (numero de capas, dimension de los expertos o dimensiones de atencion), por lo que estos datos no estan disponibles. La distribucion GGUF incluye un proyector multimodal separado (`mmproj-V-AI-35B-A3B-v2-F16.gguf`) que se carga de forma opcional para la entrada de imagenes.
 
-No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset de ajuste ni si se emplearon técnicas de RLHF, DPO o similar. La model card sí documenta un mecanismo de control del razonamiento por plantilla de chat: `reasoning_effort` con valores `low` y `high` (por defecto), y la opción `enable_thinking: false` para desactivar por completo el pensamiento. El autor menciona además que el razonamiento antiguo no se arrastra en la conversación, lo que reduce el consumo de contexto en chats largos. Los ficheros se generan con cuantización imatrix, y existe un cuantizador MTP alternativo publicado por el mismo autor (Vikram MTP) que, según sus mediciones, eleva la velocidad de escritura de 177,9 a 186,8 tokens/s.
+Segun la model card, el ajuste se realizo sobre 474 ejemplos propios de programacion, correccion de errores y uso de herramientas, verificados manualmente por el autor. En su evaluacion interna el modelo resuelve mas tareas que el modelo base (127 frente a 122 de 160) y termina el conjunto en menos tiempo (31 frente a 36 minutos). No se indica el numero de tokens de entrenamiento total, la composicion del dataset ni si se aplicaron RLHF o DPO. La model card tambien menciona un archivo adicional opcional de Multi-Token Prediction (Vikram-MTP) para acelerar la decodificacion, aunque no detalla su implementacion.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con modo de razonamiento configurable (bajo, alto o desactivado).
-- Generación de código: aplicaciones web autocontenidas (juegos, escenas 3D, apps con gráficos) generadas en una sola petición, según los demos incluidos.
-- Razonamiento y resolución de problemas de programación (tareas tipo MBPP).
-- Uso de herramientas (tool calling / function calling) para agentes de código, tareas web, de navegador y de ficheros.
-- Modo agente con razonamiento en varios pasos, mediante API compatible con OpenAI expuesta por `llama-server`.
-- Capacidades de visión: entrada de imagen junto con texto (pipeline `image-text-to-text`) mediante el proyector `vai-vision.gguf`. Soporta capturas de pantalla, diseños y fotografías.
-- Contexto muy largo (hasta 1M de tokens anunciado, con ejemplos prácticos de 16K y 64K en la configuración de llama.cpp).
-- Decodificación especulativa mediante capa MTP integrada o con el borrador externo Vikram MTP.
-- No se documentan capacidades de audio ni de generación de imagen.
-- Solo inglés: no se anuncia soporte multilingüe.
+- Generacion de texto y codigo en ingles, orientada a escribir programas completos y corregir errores.
+- Razonamiento con modo de pensamiento configurable: niveles `reasoning_effort` alto y bajo, y posibilidad de desactivarlo por completo; las etiquetas think aparecen en el modelo.
+- Uso de herramientas (tool calling) mediante plantillas Jinja y endpoint compatible con OpenAI en llama-server.
+- Capacidades de agente y flujos multi-paso para tareas de programacion.
+- Entrada de imagen a traves del proyector mmproj (image-text-to-text), activada al cargar el modelo con `--mmproj`.
+- Ventana de contexto de hasta un millon de tokens anunciada, adecuada para repositorios y documentos extensos.
+- No se declara soporte de audio ni de otros idiomas distintos del ingles.
 
 ## Casos de uso
 
-- Asistente de programación local en estación de trabajo: desplegado con `llama-server` y conectado como endpoint compatible con OpenAI (`http://localhost:8080/v1`), el modelo puede usarse desde IDE y agentes de código sin que el código salga de la máquina, gracias a la ventana de contexto ampliable y al tool calling.
-- Agentes de código autónomos con herramientas de ficheros y navegador: la model card documenta pruebas de tareas web, navegador y ficheros (56/66), lo que lo sitúa en el rango adecuado para pipelines de agente con múltiples pasos.
-- Generación de prototipos web completos en una sola petición: los demos del repositorio (juego espacial, isla 3D flotante, aplicación de presupuesto con gráficos) se generaron en 35-47 segundos sobre una RTX 4080 SUPER, lo que resulta útil para prototipado rápido de front-end.
-- Corrección de errores en aplicaciones existentes: con 20/20 bugs corregidos en la prueba del autor (5 bugs × 4 rondas), el modelo puede integrarse en un bucle de diagnóstico y parcheo sobre un repositorio.
-- Clasificación y enrutado de correo o documentos: la prueba de clasificación de 60 correos × 4 rondas con 239/240 aciertos indica su viabilidad para tareas de automatización de bandeja de entrada y triaje documental.
-- Asistencia con entrada visual en local: con `vai-vision.gguf`, puede analizar capturas de pantalla y diseños para depuración de interfaz o generación de código a partir de una maqueta, manteniendo la privacidad de las imágenes.
-- Atención de soporte técnico con contexto largo: la ventana anunciada de 1M de tokens permite incorporar documentación extensa o histórico de incidencias, aunque en consumo han de calibrarse los requisitos de RAM/VRAM y el uso de caché KV cuantizada.
+- Asistencia de codigo local en IDE: el modelo puede autocompletar y generar funciones enteras sin enviar el codigo a la nube, gracias a la licencia Apache 2.0 y al peso de 32,7 GB en Q4_K_M que cabe en GPUs de consumo.
+- Refactorizacion y correccion de errores en repositorios: la ventana anunciada de un millon de tokens permite cargar varios archivos a la vez y analizar dependencias entre ellos.
+- Agentes de programacion con tool calling: expuesto como servidor local compatible con OpenAI (`http://localhost:8080/v1`), puede integrarse en pipelines de pruebas continuas o scripts de automatizacion para ejecutar herramientas y parchear codigo.
+- Revision de interfaces y capturas de pantalla: usando el proyector mmproj, el modelo puede leer imagenes para comparar disenos contra requisitos o generar codigo HTML/CSS a partir de una captura.
+- Generacion rapida de prototipos web: la model card documenta demos de una sola instruccion (un juego en 35 segundos, una isla 3D y una aplicacion de presupuesto en 47 segundos cada una).
+- Despliegue en entornos sin conectividad: adecuado para equipos con requisitos de confidencialidad, ya que toda la inferencia se ejecuta en la maquina local con llama.cpp.
+- Chat interactivo con modo de razonamiento ajustable: se puede reducir la latencia desactivando el thinking (`enable_thinking: false`) para consultas cotidianas y activarlo para tareas complejas.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor proceden de pruebas propias sobre una única máquina (RTX 4080 SUPER 16 GB, 32 GB RAM, llama.cpp b13043), comparando V-AI con su modelo base Qwen/Qwen4-35B-A3B, ambos en 4 bits (Q4_K_M para la base) y con los mismos ajustes y semillas.
+Los unicos datos publicados son comparativas internas entre V-AI y su modelo base:
 
-| Prueba | V-AI | Modelo base |
+| Metrica | V-AI | Modelo base |
 |---|---|---|
-| Tareas de código resueltas (MBPP test, 40 tareas × 4 rondas) | 127 / 160 | 122 / 160 |
-| Bugs corregidos en una app real (5 bugs × 4 rondas) | 20 / 20 | 19 / 20 |
-| Clasificación de correo (60 correos × 4 rondas) | 239 / 240 | 239 / 240 |
-| Tareas de herramientas web, navegador y ficheros | 56 / 66 | 56 / 66 |
-| Respuestas cortadas (de 404) | 0 | 2 |
-| Tokens consumidos en el test completo | 164,7K | 177,2K |
-| Tiempo del test completo | 31 min | 36 min |
-| Velocidad de escritura con Vikram MTP en ambos | 186,8 tok/s | 177,3 tok/s |
-| Velocidad de escritura con MTP integrado (solo V-AI) | 177,9 tok/s | no disponible |
-| VRAM en esos ajustes | 14,9 GB | 15,9 GB |
+| Tareas de programacion resueltas | 127/160 | 122/160 |
+| Tiempo total del conjunto | 31 minutos | 36 minutos |
+| Velocidad de escritura | 187 tokens/s | 177 tokens/s |
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible. En las variantes de 2 bits (V-AI Lite y V-AI Mini), el autor afirma que leen prompts largos seis veces mas rapido y escriben codigo 1,5 veces mas rapido que el archivo de 4 bits en su prueba de velocidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con Q4 (32,7 GB de fichero), aproximadamente 14,9 GB de VRAM en la configuración de ejemplo descargando parte de la capa MoE a CPU (`--n-cpu-moe 32 --moe-cache-mib 5632`). El autor indica un objetivo de 16 GB de VRAM.
-- RAM: 32 GB para el fichero Q4; 64 GB o más para el Q8_0 en dos partes (60,0 GB).
-- GPU recomendadas: RTX 4080 SUPER 16 GB probada por el autor; la propia model card etiqueta el modelo como `16gb-vram`, por lo que cabe en tarjetas de consumo de 16 GB (por ejemplo, RTX 4080/4080 SUPER, RTX 4070 Ti SUPER). No se documentan pruebas en A100, H100 ni en tarjetas de 8 GB.
-- Cabe en GPU de consumo: sí, en modelos de 16 GB con descarga de expertos a CPU; se recomienda subir `--n-cpu-moe` hasta 40 y bajar `--moe-cache-mib` si se dispone de menos VRAM.
-- Opciones de despliegue: llama.cpp (build b13043 o superior), `llama-server` con interfaz web y API compatible con OpenAI; no se documenta soporte probado de vLLM, TGI, Ollama o LM Studio, aunque el formato GGUF es compatible con los usuarios de GGUF.
-- Latencia y throughput: 177,9 tok/s con MTP integrado y 186,8 tok/s con el borrador Vikram MTP en RTX 4080 SUPER 16 GB; lectura de prompt largo de 825 tok/s (frente a 743 tok/s del base); 164,7K tokens en 31 minutos para el test completo.
-- Opciones de razonamiento: ajustar `reasoning_effort` a `low` para respuestas rápido/día a día o desactivar con `enable_thinking: false`.
+- VRAM estimada en inferencia: aproximadamente 33-36 GB para Q4_K_M (32,7 GB de archivo mas la KV cache); aproximadamente 60-65 GB para Q8_0; sumar 0,9 GB si se carga el proyector de vision F16.
+- GPU recomendadas: A100 80 GB o H100 para 8 bits; dos RTX 4090 (48 GB en total) o una RTX 5090 (32 GB) para el 4 bits; para la variante 8 bits en consumer seria necesario repartir los pesos entre varias GPUs.
+- Con tarjetas de 24 GB conviene usar las variantes de 2 bits (17,9 GB y 15,0 GB) o repartir capas entre GPU y CPU.
+- Opciones de despliegue: llama.cpp (version b13043 o posterior), llama-server con `--jinja` y `--mmproj` para vision; el servidor expone una API compatible con OpenAI; no se mencionan vLLM, TGI ni Ollama en la documentacion.
+- Latencia y throughput: la model card cita 187 tokens/s en su prueba de escritura, sin especificar el hardware empleado; el tiempo de lectura de prompts largos no esta cuantificado en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| V-AI-35B-A3B (GGUF) | 56,4B totales (MoE) | Hasta 1M (anunciado) | MBPP 127/160; 186,8 tok/s con MTP externo | Apache 2.0 | Hugging Face (bikramjitsarkar) |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B (MoE) | No disponible en la información | MBPP 122/160; 177,3 tok/s con MTP en ambos | Apache 2.0 (heredada) | Hugging Face (Qwen) |
-| Qwen4-35B-A3B-Vikram-MTP-16GB-GGUF | No disponible | No disponible | MTP alternativo del mismo autor; +9 tok/s sobre el integrado | Apache 2.0 | Hugging Face (bikramjitsarkar) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| V-AI-35B-A3B (GGUF) | 35B etiquetados (56,4B segun metadatos), MoE | 1M anunciado | Apache 2.0 | Hugging Face, llama.cpp |
+| Modelo base V-AI-35B-A3B | Mismo backbone | No disponible | Apache 2.0 | Hugging Face |
+| V-AI Lite / V-AI Mini (2 bits) | Familia Qwen4 35B-A3B, cuantizacion 2 bits | No disponible | Apache 2.0 | Hugging Face |
+| Otras variantes Qwen4 35B-A3B | No disponible en la informacion | No disponible | No disponible | No disponible |
 
-No se dispone en la información proporcionada de datos de terceros (Llama, Mistral, Gemma u otros) para establecer comparaciones verificables.
+No se dispone de datos publicados para comparar frente a modelos de otros fabricantes en la misma categoria; la informacion disponible solo permite comparar con los modelos de la propia familia del autor.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card; al ser un ajuste fino sobre un modelo base en inglés, hereda los sesgos del modelo original sin análisis publicado.
-- Riesgo de alucinación: no se menciona ni se evalúa en la documentación; las pruebas del autor miden capacidad de código y clasificación, no veracidad factual.
-- Idioma: solo inglés. No se anuncia rendimiento en castellano ni en otros idiomas; su uso en productos en español requiere evaluación previa.
-- Restricciones de licencia: Apache 2.0, que permite uso comercial, modificación y redistribución con obligaciones de atribución y aviso de licencia. No se identifican restricciones adicionales en la model card; conviene verificar también la licencia del modelo base.
-- Caveats de producción: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, con fecha de creación y actualización del 25 de diciembre de 2026, por lo que se trata de una publicación reciente y sin validación externa. Todos los benchmarks son autoinformados por el autor en un único entorno con una sola semilla por configuración, y las pruebas de MBPP (40 tareas × 4 rondas) son una muestra reducida frente al conjunto estándar.
-- La configuración recomendada depende de descargar parte de la capa MoE a CPU; el rendimiento y la latencia pueden degradarse en máquinas con menos RAM o ancho de banda de memoria inferior.
-- El proyector de visión (`vai-vision.gguf`) es un componente adicional: el fichero principal no incluye capacidades visuales por sí solo.
-- Requiere llama.cpp build b13043 o superior para las opciones empleadas (`--moe-cache-mib`, `--moe-cache-cpu-share`, `--spec-type draft-mtp`).
-- La ventana de 1M de tokens es una afirmación de la tarjeta que no se acompaña de evaluación de degradación a esa longitud; los ejemplos de despliegue usan 16K o 64K.
+- Modelo ajustado con solo 474 ejemplos propios; la mejora frente al base es modesta (127 frente a 122 de 160) y no se han aportado evaluaciones independientes.
+- Solo declara soporte de ingles; no hay evidencia de calidad en castellano ni en otros idiomas.
+- La ventana de un millon de tokens es una afirmacion del autor sin verificacion publicada; el rendimiento en contextos extremadamente largos no esta medido.
+- No se detallan sesgos conocidos, pero todos los modelos de lenguaje presentan riesgo de alucinacion y, en tareas de programacion, pueden generar APIs o dependencias inexistentes.
+- La licencia Apache 2.0 permite uso comercial, con la obligacion de conservar el aviso de copyright y la licencia en las redistribuciones.
+- La cuantizacion a 4 bits reduce la fidelidad respecto al original; para tareas largas de correccion de errores el autor recomienda el archivo de 4 bits, mientras que el 8 bits es el mas fiel.
+- El soporte de vision depende de cargar el archivo mmproj F16 aparte; olvidarlo deshabilita la entrada de imagen silenciosamente.
+- Algunos archivos referenciados en la model card pertenecen a otros repositorios del autor (variantes 2 bits, Vikram-MTP) y requieren descargas adicionales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bikramjitsarkar/V-AI-35B-A3B-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizador MTP alternativo del autor: https://huggingface.co/bikramjitsarkar/Qwen4-35B-A3B-Vikram-MTP-16GB-GGUF
-- Directorio de demos del repositorio: https://huggingface.co/bikramjitsarkar/V-AI-35B-A3B-GGUF/tree/main/demos
+- Hugging Face (este repositorio): https://huggingface.co/bikramjitsarkar/V-AI-35B-A3B-GGUF
+- Modelo base: https://huggingface.co/bikramjitsarkar/V-AI-35B-A3B
+- Variante 2 bits Lite: https://huggingface.co/bikramjitsarkar/V-AI-Lite-Qwen4-35B-A3B-2bit-GGUF
+- Variante 2 bits Mini: https://huggingface.co/bikramjitsarkar/V-AI-Mini-Qwen4-35B-A3B-2bit-GGUF
+- Modulo MTP opcional: https://huggingface.co/bikramjitsarkar/Qwen4-35B-A3B-Vikram-MTP-16GB-GGUF
+- Discusiones de la comunidad: https://huggingface.co/bikramjitsarkar/V-AI-35B-A3B-GGUF/discussions
+- Demos: https://huggingface.co/bikramjitsarkar/V-AI-35B-A3B-GGUF/tree/main/demos
+- llama.cpp: https://github.com/ggml-org/llama.cpp/releases
 - Canal de YouTube del autor: https://www.youtube.com/@IamVikramjit
-- llama.cpp (releases): https://github.com/ggml-org/llama.cpp/releases
+- Discord del autor: https://discord.gg/C2HHMeweh9

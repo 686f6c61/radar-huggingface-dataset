@@ -2,48 +2,53 @@
 
 ## Resumen
 
-MentX-MedGround-9B-GGUF es la recopilacion de cuantizaciones en formato GGUF del modelo base MentX-MedGround-9B, publicada por el usuario mradermacher en Hugging Face. Se trata de un modelo de 9.197.093.888 parametros (aproximadamente 9,2 mil millones) orientado a tareas conversacionales, segun las etiquetas del repositorio. La model card no incluye descripcion funcional del modelo, por lo que las capacidades concretas y el dominio de aplicacion medico que sugiere el nombre no pueden confirmarse a partir de la informacion disponible.
+MentX-MedGround-9B-GGUF es la version cuantizada en formato GGUF del modelo multimodal MentX-MedGround-9B, desarrollado por MentX-MedAI y cuantizado por mradermacher. Se trata de un modelo de lenguaje y vision (VLM) orientado al ambito medico, con capacidades especificas de visual grounding, localizacion de lesiones y seguimiento longitudinal en imagenes radiologicas. El modelo base deriva de la familia Qwen3.5 y cuenta con 9.197.093.888 parametros.
 
-La relevancia de esta publicacion radica en que facilita el despliegue local del modelo en hardware de consumo mediante cuantizaciones de 2 a 8 bits en formato GGUF, compatible con llama.cpp, Ollama y otros motores de inferencia locales. El repositorio ocupa 46,8 GB e incluye variantes de cuantizacion estatica generadas con convert_type hf y quantize_version 2.
+La relevancia de esta publicacion radica en que permite ejecutar un modelo medico multimodal de ~9B parametros en hardware de consumo mediante cuantizacion GGUF, con rangos que van desde 4,1 GB (Q2_K) hasta 18,5 GB (f16), mas el suplemento multimodal mmproj. Esta orientado a desarrolladores e investigadores que necesitan prototipar o desplegar pipelines de analisis radiologico asistido por IA en entornos locales o con recursos limitados.
 
-No se dispone de informacion sobre la arquitectura interna, la licencia, los idiomas soportados ni el proceso de entrenamiento del modelo base, ya que la model card solo referencia el repositorio original y lista las cuantizaciones generadas.
+La distribucion se publica bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en herramientas de investigacion y desarrollo, siempre que se respeten las advertencias clinicas habituales sobre modelos de IA en medicina.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 9.197.093.888 (aprox. 9,2B) |
+| Arquitectura | no disponible (modelo base derivado de Qwen3.5, VLM multimodal) |
+| Parametros totales | 9.197.093.888 (~9,2B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas del modelo base) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, ademas de mmproj en Q8_0 y f16 |
+| Idiomas soportados | zh, en (segun la model card del modelo base) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con suplemento multimodal mmproj) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la informacion disponible. El repositorio es una conversion a GGUF del modelo base MentX-MedAI/MentX-MedGround-9B, realizada con convert_type hf y quantize_version 2, lo que indica una conversion estandar desde pesos Hugging Face a formato GGUF usando el pipeline habitual de llama.cpp.
+La informacion disponible no detalla la arquitectura interna del modelo base MentX-MedGround-9B. Los metadatos y etiquetas indican que se trata de un VLM multimodal derivado de Qwen3.5, con 9,2B parametros totales y capacidades declaradas de visual grounding, localizacion de lesiones y seguimiento longitudinal en imagenes radiologicas. No se especifica si emplea mecanismos MoE, atencion lineal u otras innovaciones.
 
-Tampoco se detallan los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas como RLHF o DPO. La unica referencia tecnica de la model card es la lista de cuantizaciones generadas, que cubre desde F16 sin perdida hasta Q2_K e IQ4_XS para entornos con memoria muy limitada.
+Tampoco se dispone de datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion como RLHF o DPO, ni detalles sobre el entrenamiento multimodal. La cuantizacion GGUF realizada por mradermacher es de tipo estatico (quantize_version: 2, output_tensor_quantised: 1) y no incluye, segun la model card, cuantizaciones ponderadas o con imatrix en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta conversational del repositorio.
+- Generacion de texto y conversacion multi-turno (etiqueta conversational).
+- Procesamiento multimodal de imagenes medicas y radiologicas.
+- Visual grounding: localizacion de regiones de interes en imagenes.
+- Localizacion de lesiones (lesion localization) en estudios de imagen.
+- Seguimiento longitudinal (longitudinal followup) para comparar estudios a lo largo del tiempo.
+- Analisis radiologico asistido.
+- Soporte multilingue limitado a chino (zh) e ingles (en).
 - Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- No se dispone de informacion sobre razonamiento, generacion de codigo, matematicas, vision u otras capacidades especificas.
-- No se ha confirmado soporte de tool calling, function calling ni agentes.
-- No se ha confirmado capacidad multilingue ni idiomas concretos.
-- No se ha confirmado existencia de modo thinking ni capacidades de audio.
+- Uso con libreria transformers y mediante GGUF (llama.cpp y derivados).
+- No se documentan capacidades de tool calling, function calling, agentes ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar un modelo de 9,2B parametros en GPU de consumo con 8-12 GB de VRAM mediante llama.cpp u Ollama.
-- Prototipado de asistentes conversacionales en entornos sin conexion: al ser GGUF, el modelo puede ejecutarse en equipos aislados con llama.cpp, util en entornos con requisitos de privacidad.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 12 variantes (de F16 a Q2_K) que permiten medir el compromiso entre calidad y memoria en un mismo modelo base.
-- Integracion en pipelines de inferencia locales: la etiqueta endpoints_compatible sugiere que puede servirse a traves de APIs compatibles con OpenAI mediante motores como llama.cpp server o vLLM (con conversion adicional).
-- Experimentacion academica con modelos medicos: el nombre MedGround sugiere un dominio medico, adecuado para investigacion exploratoria, aunque las capacidades reales no estan documentadas.
-- Ajuste fino posterior: las cuantizaciones F16 y Q8_0 pueden servir como referencia de calidad para validar cambios en el modelo base.
+- Prototipado de asistencia radiologica local: ejecutar el modelo cuantizado en Q4_K_M (5,9 GB) en una estacion de trabajo para analizar radiografias y generar descripciones preliminares, aprovechando que no requiere infraestructura cloud.
+- Investigacion en localizacion de lesiones: utilizar las capacidades de visual grounding para experimentar con deteccion y demarcacion de hallazgos en imagenes medicas en entornos academicos.
+- Seguimiento longitudinal de pacientes: comparar estudios de imagen de un mismo paciente en distintos momentos para apoyar tareas de monitorizacion, dado que el modelo esta disenado para followup longitudinal.
+- Evaluacion comparativa de cuantizaciones: emplear las distintas variantes GGUF (desde Q2_K hasta Q8_0 y f16) para medir el impacto de la cuantizacion en tareas de grounding medico antes de elegir un despliegue en produccion.
+- Integracion en pipelines de investigacion con transformers: cargar el modelo base o las variantes GGUF en scripts de Python para procesar lotes de imagenes radiologicas y extraer descripciones estructuradas.
+- Despliegue en entornos con GPU de consumo: usar Q4_K_S o Q4_K_M en GPUs de 8-12 GB VRAM para demos interactivas y validacion de conceptos con equipos de radiologia.
+- Educacion y formacion tecnica: servir como ejemplo practico de VLM medico cuantizado para cursos sobre IA aplicada a imagen medica.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +56,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (9,2B parametros, con overhead de contexto y KV cache):
-  - F16: aproximadamente 18-19 GB de VRAM.
-  - Q8_0: aproximadamente 10-11 GB.
-  - Q6_K: aproximadamente 8-9 GB.
-  - Q5_K_M: aproximadamente 7-8 GB.
-  - Q4_K_M: aproximadamente 6-7 GB.
-  - Q3_K_M: aproximadamente 5-6 GB.
-  - Q2_K: aproximadamente 4-5 GB.
-- GPU recomendadas: A100 40 GB o H100 para F16 con contexto largo; RTX 4090 (24 GB) o A6000 para cuantizaciones altas; RTX 3080/4070 (10-12 GB) para Q5/Q4.
-- Cabe en GPU de consumo: si, con cuantizaciones Q4_K_M o inferiores en GPUs de 8 GB o mas.
-- Opciones de despliegue: llama.cpp, Ollama, llama-cpp-python; vLLM y TGI requeririan conversion a safetensors desde el modelo base.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre ~4,1 GB (Q2_K) y 18,5 GB (f16) solo para los pesos de texto; hay que sumar el suplemento multimodal mmproj (0,7 GB en Q8_0 o 1,0 GB en f16) y el overhead de contexto y activaciones.
+- Opciones de cuantizacion recomendadas por el autor: Q4_K_S (5,6 GB) y Q4_K_M (5,9 GB) como "fast, recommended"; Q8_0 (9,9 GB) como "fast, best quality"; Q6_K (7,7 GB) como "very good quality".
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, las variantes Q4 caben en GPUs de consumo como RTX 3060 12 GB, RTX 4070, RTX 4080 y RTX 4090; Q8_0 requiere al menos 12-16 GB; f16 requiere 24 GB o mas (A5000, RTX 4090, A100, H100).
+- Cabe en GPU de consumo: si, en la mayoria de variantes Q2 a Q5; Q6 y Q8_0 en GPUs de 12-16 GB; f16 en GPUs de 24 GB o superiores.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, koboldcpp) para GGUF; transformers para el modelo base; endpoints compatibles segun la etiqueta endpoints_compatible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| MentX-MedGround-9B-GGUF | 9,2B | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| MentX-MedGround-9B (base) | 9,2B | no disponible | no disponible | no disponible | Hugging Face (MentX-MedAI) |
-| Alternativas de 9B en GGUF | no disponible | no disponible | no disponible | GGUF | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones comparables de modelos equivalentes en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
-No se dispone de informacion suficiente para establecer comparativas de rendimiento con modelos de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| MentX-MedGround-9B-GGUF | ~9,2B | no disponible | apache-2.0 | GGUF + mmproj | VLM medico con grounding y seguimiento longitudinal |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta la arquitectura, licencia ni idiomas; no se puede garantizar el uso comercial sin consultar el repositorio original MentX-MedAI/MentX-MedGround-9B.
-- Al ser una conversion GGUF, la calidad en cuantizaciones bajas (Q2_K, Q3_K_S) puede degradarse notablemente respecto a F16.
-- Riesgo de alucinacion no evaluado: no hay benchmarks publicados.
-- El nombre sugiere dominio medico; si se usa en aplicaciones sanitarias, requiere validacion clinica independiente que no esta documentada.
-- Verificar la licencia del modelo base antes de cualquier despliegue en produccion, ya que este repositorio no la replica.
+- No es un dispositivo medico: la model card no declara validacion clinica ni certificacion regulatoria; cualquier uso en contexto sanitario debe ser supervisado por profesionales.
+- Riesgo de alucinacion: como VLM generativo, puede producir descripciones o localizaciones incorrectas en imagenes medicas; se requiere validacion humana en cualquier aplicacion sensible.
+- Idiomas limitados: solo chino e ingles segun la model card del modelo base; no hay soporte declarado para castellano.
+- Longitud de contexto no documentada: se desconoce el maximo de tokens de contexto, lo que complica el diseno de pipelines con historiales largos o multiples imagenes.
+- Cuantizacion: las variantes de baja precision (Q2_K, Q3_K_S/M/L) degradan la calidad; el autor recomienda Q4_K_S o Q4_K_M como minimo practico. No hay cuantizaciones ponderadas o imatrix disponibles en el momento de la publicacion.
+- Suplemento multimodal obligatorio: para uso de imagenes hay que descargar el archivo mmproj correspondiente; sin el, el modelo no procesa vision.
+- Licencia Apache 2.0: permite uso comercial, pero no exime de las responsabilidades legales y eticas del uso de IA en medicina.
+- Repositorio grande: 85,6 GB en total por alojar todas las cuantizaciones; conviene descargar solo la variante necesaria.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/mradermacher/MentX-MedGround-9B-GGUF
+- Repo GGUF: https://huggingface.co/mradermacher/MentX-MedGround-9B-GGUF
 - Modelo base: https://huggingface.co/MentX-MedAI/MentX-MedGround-9B
+- Pagina de descarga y vision general: https://hf.tst.eu/model#MentX-MedGround-9B-GGUF
+- Preguntas frecuentes y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Discusion sobre tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafica comparativa de perplejidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Empresa responsable de la cuantizacion: https://www.nethype.de/

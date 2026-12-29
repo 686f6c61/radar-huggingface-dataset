@@ -1,79 +1,71 @@
 # AtomGradient/Gemma-4-Chronos-26B-A4B-4bit
 
 ## Resumen
+Gemma-4-Chronos-26B-A4B-4bit es un paquete de modelo `llm` lockless y un puente de manifold de rol continuo firmado (`256d`) desarrollado por AtomGradient para el framework Chronos v0.8.0. Se distribuye como una cuantizacion de 4 bits de un modelo base Gemma 4, orientado a despliegue on-device y a escenarios de aprendizaje continuo (continual learning).
 
-Gemma-4-Chronos-26B-A4B-4bit es un paquete de modelo de lenguaje cuantizado a 4 bits publicado por AtomGradient, presentado como un "lockless llm model package" y puente continuo de manifold de roles de 256 dimensiones ("signed 256d continuous role-manifold bridge") para el runtime Chronos v0.7.0. El nombre sugiere una variante de la familia Gemma 4 con 26 000 millones de parametros totales y 4 000 millones activos (esquema MoE), aunque la model card no detalla la arquitectura ni confirma esos datos.
+El repositorio empaqueta artefactos de ingenieria cuantizados y puentes de manifold en formato `.v9rk` / `.v9pp` firmados, disenados para integrarse con las librerias `chronos-learn==0.8.0` y `chronos-infer==0.8.0`. La propuesta tecnica se centra en un enrutamiento `AUTO` en menos de 2 ms sobre multiples backends (`APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN`, `CPU_SIMD`), arbitraje Tier-2 `VSP1` sin texto y relay Path B.
 
-El modelo se orienta a despliegue on-device y aprendizaje continuo ("continual-learning"), con enrutamiento automatico en menos de 2 ms sobre Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD, y arbitraje Tier-2 sin texto ("VSP1") junto con un mecanismo de relay Path B. La publicacion es muy reciente (diciembre de 2026), con 37 descargas y 0 likes, y el repositorio ocupa 14,3 GB en formato safetensors.
-
-Es relevante porque propone un empaquetado especifico para inferencia local con cuantizacion de 4 bits y un runtime propio (Chronos), pero la informacion publica disponible es muy escasa: no hay ficha tecnica detallada, ni benchmarks, ni descripcion del dataset de entrenamiento.
+Es relevante ahora porque propone un formato de empaquetado propio (no estandar entre ecosistemas como transformers o llama.cpp) y una licencia fuente disponible no OSI con una clausula explicita de exclusion para Anthropic y Claude, lo que condiciona fuertemente su adopcion en produccion y en investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre sugiere Gemma 4 con posible esquema MoE, sin confirmar) |
-| Parametros totales | 26B segun el nombre del modelo (no verificado en la model card) |
-| Parametros activos | 4B segun el nombre del modelo (no verificado; no se confirma que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit (unica variante publicada en este repo) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (tamano del repo: 14,3 GB) |
+| Arquitectura | no disponible (etiqueta `gemma4`; no se detalla si es transformer denso o MoE) |
+| Parametros totales | no disponible (la nomenclatura "26B" aparece en el nombre del repo, no verificada en la model card) |
+| Parametros activos | no disponible (la nomenclatura "A4B" sugiere MoE, no confirmado en la informacion) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4 bits |
+| Idiomas soportados | no disponible |
+| Licencia | `mitnc-1.1-no-claude` (MITNC-1.1 + No-Anthropic Addendum; source-available, no OSI) |
+| Formato de pesos | safetensors (empaquetado Chronos con puentes `.v9rk` / `.v9pp`) |
 
 ## Arquitectura y entrenamiento
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base (ni confirmacion de si es transformer denso o mixture-of-experts), ni del proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF/DPO). Las etiquetas del repo (`gemma4`, `chronos`, `on-device`, `continual-learning`) y el nombre del modelo ("26B-A4B") indican un posible origen en la familia Gemma 4 y un patron de nomenclatura compatible con MoE, pero esto no esta verificado en la informacion proporcionada.
 
-La model card no describe la arquitectura interna del modelo base ni el proceso de entrenamiento. El nombre "Gemma-4-Chronos-26B-A4B-4bit" indica que se trata de una variante cuantizada a 4 bits de un modelo denominado Gemma-4 con 26B de parametros totales y 4B activos, pero no se aporta confirmacion tecnica de si emplea mezcla de expertos, atencion estandar u otra variante.
-
-El unico detalle tecnico explicito es el componente Chronos v0.7.0: un runtime con enrutamiento automatico `AUTO` en menos de 2 ms sobre Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD, arbitraje Tier-2 sin texto mediante `VSP1` y relay Path B. Tambien se menciona un "signed 256d continuous role-manifold bridge", sin especificar su funcion ni su implementacion. No hay informacion sobre numero de tokens de entrenamiento, composicion del dataset, RLHF, DPO ni tecnicas de decodificacion especulativa.
+La parte especifica de Chronos v0.8.0 descrita en la model card incluye un modelo `llm` "lockless" y un puente de manifold de rol continuo firmado de 256 dimensiones. El paquete soporta enrutamiento `AUTO` con latencia inferior a 2 ms en multiples backends (`APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN`, `CPU_SIMD`), un mecanismo de arbitraje Tier-2 `VSP1` sin texto y un esquema de relay denominado Path B. No se detalla el algoritmo de cuantizacion aplicado a los pesos en 4 bits ni el procedimiento de firma de los puentes.
 
 ## Capacidades
-
-- Generacion de texto e inferencia de lenguaje general (segun la etiqueta `llm`).
-- Despliegue on-device con enrutamiento automatico entre backends (Apple Metal, CUDA, OpenVINO, Vulkan, CPU SIMD).
-- Aprendizaje continuo ("continual-learning") segun las etiquetas del repositorio, sin detalle de mecanismo.
-- Arbitraje Tier-2 sin texto (`VSP1`) y relay Path B, funcionalidades propias del runtime Chronos.
-- Soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio o modo thinking: no disponible en la informacion publicada.
-- Capacidades multilingues: no disponible.
+- Generacion de texto: no se detallan capacidades especificas mas alla de la etiqueta `llm`.
+- Razonamiento, codigo, matematicas: no disponible.
+- Tool calling / function calling: no disponible.
+- Agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (idiomas no especificados).
+- Capacidades especiales declaradas por el autor: despliegue on-device, aprendizaje continuo (`continual-learning`), enrutamiento `AUTO` entre backends con latencia < 2 ms, arbitraje `VSP1` Tier-2 sin texto y relay Path B.
+- Formato de ejecucion propio: requiere instalacion de `chronos-learn==0.8.0` y `chronos-infer==0.8.0`; no se documenta compatibilidad con `transformers`, `vLLM`, `llama.cpp` u otros runtimes habituales.
 
 ## Casos de uso
-
-- Inferencia local en portatiles y estaciones de trabajo: el paquete de 14,3 GB en 4 bits y el runtime Chronos con backend CPU SIMD y Apple Metal permiten ejecutar el modelo sin GPU dedicada de datacenter, aunque no se publican requisitos minimos.
-- Despliegue en dispositivos Apple Silicon: el soporte explicito de Apple Metal con enrutamiento `AUTO` en menos de 2 ms sugiere uso en Mac con chip M-series para asistentes locales.
-- Integracion en pipelines con CUDA: el soporte de CUDA y Vulkan permite servir el modelo en GPUs NVIDIA o en entornos graficos multiplataforma mediante el runtime Chronos.
-- Escenarios de aprendizaje continuo: la etiqueta `continual-learning` apunta a casos donde el modelo se adapta con datos nuevos en local, aunque no se documenta el procedimiento.
-- Experimentacion con arbitraje sin texto (`VSP1`): util para investigacion sobre enrutamiento de roles o agentes que no dependen de texto intermedio.
-- Evaluacion comparativa de cuantizacion 4-bit: el repositorio sirve como referencia para medir el impacto de la cuantizacion a 4 bits frente al modelo base, si se dispone de el.
+- Despliegue on-device con enrutamiento automatico entre backends: el paquete incluye enrutamiento `AUTO` con latencia inferior a 2 ms que selecciona entre `APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN` y `CPU_SIMD`, lo que permitiria ejecutar inferencia local en portatiles y equipos con GPU discreta o integrada sin un servicio centralizado.
+- Prototipado de aprendizaje continuo: la combinacion de los puentes `.v9rk` / `.v9pp` firmados y `chronos-learn==0.8.0` esta orientada explicitamente a flujos de continual learning, lo que resulta adecuado para experimentos academicos o de investigacion con actualizaciones incrementales del modelo.
+- Investigacion sobre representaciones de rol: el puente de manifold de rol continuo de 256 dimensiones firmado proporciona un artefacto verificable para estudiar representaciones de rol en LLM, aunque no se documenta su uso fuera del ecosistema Chronos.
+- Experimentacion con arbitraje basado en texto cero (`VSP1` Tier-2): la propuesta permite validar rutas de decision sin texto intermediario, util en escenarios de control de flujo o enrutamiento de tareas.
+- Integracion en pipelines de investigacion que requieran pesos cuantizados a 4 bits en formato safetensors: el repo de 14,3 GB y cuantizacion de 4 bits facilitan la carga en entornos de investigacion con almacenamiento y VRAM limitados (siempre que se use el runtime Chronos).
+- Evaluacion comparativa bajo licencia source-available: util para equipos que evaluan modelos con restricciones de uso frente a Anthropic/Claude, aunque la clausula de exclusion condiciona el alcance de la comparacion.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma oficial. El repositorio ocupa 14,3 GB en safetensors a 4 bits, lo que da una referencia aproximada del espacio de pesos, pero no se confirma el pico de memoria en ejecucion.
-- GPU recomendadas: no disponible. El runtime Chronos declara soporte de Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD.
-- Cabe en GPU de consumo: no confirmado; por tamano de pesos (14,3 GB) seria necesario al menos una GPU con 16 GB o mas de VRAM, pero es una estimacion no oficial.
-- Opciones de despliegue: el autor indica `chronos-learn==0.7.0` y `chronos-infer==0.7.0` como runtime. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. Solo se indica que el enrutamiento `AUTO` de Chronos es inferior a 2 ms.
+- VRAM estimada para inferencia: no disponible. El tamano del repo (14,3 GB) y la cuantizacion a 4 bits son los unicos datos objetivos, pero el alcance del recuento de parametros no esta verificado y no debe inferirse VRAM a partir del nombre "26B".
+- GPU recomendadas: no disponibles en la informacion proporcionada. El autor declara compatibilidad con backends `APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN` y `CPU_SIMD`.
+- Cabida en GPU consumer: no disponible de forma explicita; el empaquetado en 4 bits y el enfoque on-device sugieren viabilidad en GPUs consumer, pero no se cuantifica.
+- Opciones de despliegue: exclusivamente `chronos-learn==0.8.0` y `chronos-infer==0.8.0`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: el unico dato declarado es una latencia de enrutamiento `AUTO` inferior a 2 ms, no latencia de inferencia. Throughput no disponible.
 
 ## Comparativa con modelos similares
-
-No disponible. La informacion publicada no incluye comparaciones con otros modelos ni datos de rendimiento que permitan establecer una comparativa fiable. Por nombre y tamano podria situarse junto a modelos de la familia Gemma o variantes MoE de ~26B con ~4B activos, pero no hay datos verificables en la model card.
+No disponible. La informacion proporcionada no identifica modelos comparables de la misma familia o tamano con los que establecer una comparacion fiable (ni se confirma la arquitectura base Gemma 4).
 
 ## Limitaciones y advertencias
-
-- La model card es extremadamente escueta: no documenta arquitectura, contexto, idiomas, dataset ni proceso de entrenamiento.
-- El nombre del modelo sugiere 26B totales y 4B activos, pero no se confirma que sea un modelo MoE ni que esos parametros correspondan al modelo base.
-- No hay benchmarks publicados, por lo que no se puede evaluar su calidad frente a alternativas.
-- Requiere un runtime propietario o especifico (Chronos v0.7.0) con dependencias `chronos-learn` y `chronos-infer`; no se documenta compatibilidad con ecosistemas estandar como transformers, vLLM o llama.cpp.
-- El repositorio tiene muy poca traccion (37 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que no hay validacion comunitaria.
-- Licencia Apache-2.0 declarada, pero el autor remite a `NOTICE.md` y `LICENSE-weights.txt` para atribucion y licencia de los pesos originales; conviene revisarlos antes de uso comercial.
-- Riesgo de alucinacion y sesgos: no disponible en la informacion publicada.
-- El "signed 256d continuous role-manifold bridge" y el arbitraje `VSP1` no estan documentados tecnicamente, lo que dificulta evaluar su comportamiento en produccion.
+- Dependencia de runtime propietario: requiere `chronos-learn==0.8.0` y `chronos-infer==0.8.0`; sin ellos, los artefactos `.v9rk` / `.v9pp` y el empaquetado no son directamente utilizables en otros runtimes como transformers o llama.cpp.
+- Licencia restrictiva y no estandar: `MITNC-1.1 + No-Anthropic Addendum` es source-available y no OSI. Excluye explicitamente a Anthropic PBC, Claude, Claude Code, ClaudeBot y a laboratorios de IA con practicas asimetricas de investigacion o VIP gating. Cualquier uso comercial debe verificarse frente a la lista de "Excluded Parties".
+- Atribucion upstream no resuelta en la informacion disponible: la model card menciona NOTICE.md y LICENSE-weights.txt con terminos del modelo base, pero no se han detallado en la informacion proporcionada.
+- Metadatos incompletos: no se declaran idiomas soportados, contexto, arquitectura ni proceso de entrenamiento.
+- Adopcion muy limitada: 57 descargas y 0 likes en el momento de la consulta; sin benchmarks publicados ni validacion externa.
+- Riesgo de alucinacion y sesgos: no disponible (no hay evaluaciones).
+- Firma de manifold: el autor indica que los puentes estan firmados; la verificacion criptografica de los artefactos no se documenta en la informacion disponible.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/AtomGradient/Gemma-4-Chronos-26B-A4B-4bit
-- NOTICE.md (referenciado en la model card): https://huggingface.co/AtomGradient/Gemma-4-Chronos-26B-A4B-4bit/blob/main/NOTICE.md
-- LICENSE-weights.txt (referenciado en la model card): https://huggingface.co/AtomGradient/Gemma-4-Chronos-26B-A4B-4bit/blob/main/LICENSE-weights.txt
+- Licencia (`LICENSE`): https://huggingface.co/AtomGradient/Gemma-4-Chronos-26B-A4B-4bit/blob/main/LICENSE
+- Atribucion upstream (`NOTICE.md`): https://huggingface.co/AtomGradient/Gemma-4-Chronos-26B-A4B-4bit/blob/main/NOTICE.md
+- Terminos de pesos (`LICENSE-weights.txt`): https://huggingface.co/AtomGradient/Gemma-4-Chronos-26B-A4B-4bit/blob/main/LICENSE-weights.txt

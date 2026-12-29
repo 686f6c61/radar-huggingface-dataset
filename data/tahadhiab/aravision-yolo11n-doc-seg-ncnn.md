@@ -2,93 +2,93 @@
 
 ## Resumen
 
-AraVision YOLO11n Document Segmentation NCNN es un modelo de segmentación de instancias de una sola clase (`0: document`) derivado de `ultralytics/yolo11n-seg` y exportado a NCNN en precisión FP16 con entrada fija de 320x320 RGB. Lo publica el usuario `tahadhiab` como componente de segmentación de documentos para la aplicación AraVision AI, orientada a escaneo en dispositivos Android.
+AraVision YOLO11n Document Segmentation (NCNN FP16) es un modelo de segmentación de instancias derivado de Ultralytics YOLO11n-seg, ajustado para detectar y segmentar documentos en imágenes (clase única `0: document`) y exportado al formato NCNN en FP16 con entrada fija de 320x320 RGB. Lo publica el desarrollador tahadhiab y forma parte del proyecto AraVision AI, una aplicación de escaneo documental en tiempo real orientada a dispositivos Android y entornos edge.
 
-Su función concreta es localizar y segmentar la silueta de un documento en una fotografía, devolviendo una máscara que permite después aplicar corrección de perspectiva (rectificación) antes del OCR. La versión v1.1.0 corrige el problema de cajas delimitadoras holgadas en escenarios sim-to-real detectado en v1.0.0, entrenando con un corpus mixto de datos reales y sintéticos y evaluando sobre documentos fotografiados reales, donde obtiene mAP50 de máscara 0.9901 y un Mean Quad IoU de 0.9654.
+Resuelve un problema muy concreto —localizar y delimitar la silueta del documento antes de aplicar rectificación de perspectiva o preprocesado OCR— con un modelo de 5,7 MB de pesos binarios (el repositorio completo ocupa unos 0,6 GB) que se ejecuta íntegramente en el dispositivo sin dependencias de servidor ni conectividad. La versión 1.1.0 corrige el problema de cajas delimitadoras holgadas (sim-to-real) detectado en la versión 1.0.0, para lo cual se reentrenó durante 60 épocas sobre un conjunto real de 1.800 imágenes de entrenamiento, 360 de validación y 240 de test.
 
-El modelo gana relevancia por su orientación a despliegue en el borde: al estar exportado a NCNN FP16 con entrada de 320x320 y un backbone YOLO11n de escala nano, está pensado para inferencia en CPU/GPU móvil sin depender de la nube, en un contexto de privacidad de documentos de identidad.
+Su relevancia actual radica en que demuestra que una variante nano de YOLO11, cuantizada a FP16 y convertida a NCNN, alcanza métricas muy altas en segmentación de documentos (mAP50-M de 0,9901 y Mean Quad IoU de 0,9654 sobre el conjunto de test real) con un consumo de recursos compatible con gama media Android. La licencia AGPL-3.0, heredada de Ultralytics YOLO11, condiciona su incorporación en productos propietarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO11n-seg (detector de instancias con rama de máscaras, escala nano), exportado a NCNN FP16 |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, entrada 320x320 RGB) |
-| Tipos de cuantizacion | FP16 (exportación NCNN); el repo incluye además artefactos ONNX |
-| Idiomas soportados | ar, en (etiquetas del repo; el modelo no procesa texto, solo imagen) |
-| Licencia | AGPL-3.0 |
-| Formato de pesos | NCNN (`.param` / `.bin`, FP16) y ONNX |
+| Arquitectura | YOLO11n-seg (detector y segmentador de instancias, CNN de una sola etapa, familia ultralytics) |
+| Parametros totales | no disponible (los pesos binarios exportados ocupan 5.741.616 bytes en FP16) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision); entrada fija de 320x320 RGB |
+| Tipos de cuantizacion | FP16 (exportacion NCNN); el repositorio solo distribuye la variante FP16 |
+| Idiomas soportados | ar, en (etiquetado declarado; el modelo no procesa texto) |
+| Licencia | agpl-3.0 (GNU AGPL v3.0) |
+| Formato de pesos | NCNN (`yolo11n_doc_seg.param` y `yolo11n_doc_seg.bin`); tambien se menciona ONNX en los tags |
 
 ## Arquitectura y entrenamiento
 
-Se trata de una red YOLO11n-seg, es decir, un detector de una etapa con cabeza de segmentación de instancias añadida a la detección de cajas, en la variante nano de la familia YOLO11 de Ultralytics. El despliegue se hace sobre el runtime NCNN, con un contrato de inferencia explícito: `in0` como entrada 320x320 RGB normalizada en el rango [0, 1], `out0` de forma [37, 2100] y `out1` de forma [32, 80, 80], correspondientes a las salidas de detección/máscara y a los prototipos de máscara a resolución reducida. El modelo es de clase única: `document`.
+La arquitectura base es YOLO11n-seg: un backbone y neck convolucionales ligeros con cabeza de detección y cabeza de máscaras de prototipos (`out1` de forma `[32, 80, 80]`), unidas por la salida de detección con coeficientes de máscara (`out0` de forma `[37, 2100]`). El modelo es de clase única (`document`), por lo que 37 corresponde a cuatro coordenadas de caja, una puntuación de confianza y 32 coeficientes de máscara por anclaje, sobre 2.100 candidatos a 320x320. La exportación a NCNN en FP16 reduce el tamaño de los pesos a menos de 6 MB.
 
-El entrenamiento combina datos del mundo real y sintéticos. La model card atribuye los datos a `aginjoseph/document-segmentation-dataset`, `shregar/doc-midv500-id` (documentos de identidad del conjunto MIDV-500) y `tahadhiab/aravision-harddoc-synth-2.4k`, un conjunto sintético del propio autor. En validación mixta se reporta mAP50 (máscara) de 0.9999 y mAP50-95 (máscara) de 0.9788; en el conjunto de test de documentos fotografiados reales, mAP50 de 0.9901, mAP50-95 de 0.9793 y Mean Quad IoU de 0.9654. No se detalla el número de épocas, la composición exacta del corpus ni si hubo fases de ajuste fino adicionales.
+El reentrenamiento de la versión 1.1.0 se realizó durante 60 épocas sobre una partición de documentos reales con 1.800 imágenes de entrenamiento, 360 de validación y 240 de test. Las fuentes de datos declaradas son `aginjoseph/document-segmentation-dataset`, `shregar/doc-midv500-id` (documentos de identidad MIDV-500) y el conjunto sintético propio `tahadhiab/aravision-harddoc-synth-2.4k`. No se indica el número total de tokens ni si hubo fases de RLHF o DPO, que en cualquier caso no aplican a este tipo de modelo. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Segmentación de instancias de una sola clase (`document`) sobre imágenes RGB.
-- Localización y extracción de la silueta del documento, apta para estimación de cuadrilátero y corrección de perspectiva posterior (Mean Quad IoU de 0.9654 en test real).
-- Detección robusta con dominios mixtos: documentos de identidad, documentos sintéticos y fotografías reales (el autor reporta mejora frente a v1.0.0 en el escenario sim-to-real).
-- Ejecución en el dispositivo mediante NCNN, con entrada fija de 320x320 y pesos FP16.
-- No soporta tool calling, ni generación de texto, ni agentes: es un componente puramente visual de segmentación.
-- No dispone de modo de razonamiento ni etiquetas think; no hay procesamiento de audio.
+- Segmentación de instancias de documentos: devuelve máscara binaria por instancia y caja delimitadora, con una clase única `0: document`.
+- Entrada fija de 320x320 RGB con normalización y letterboxing; salida en dos tensores (`out0` con cajas, confianza y coeficientes de máscara; `out1` con las máscaras prototipo).
+- Ejecución en dispositivo mediante NCNN, pensada para Android y hardware edge con aceleración CPU (y potencialmente GPU/Vulkan según el runtime).
+- Recorte y localización de documentos en escenas reales, incluidos documentos de identidad del conjunto MIDV-500 y un conjunto sintético de documentos difíciles (`harddoc`).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: es un modelo puramente visual.
+- No dispone de modo de razonamiento (etiquetas think), visión general, audio ni capacidades multilingües de procesamiento de lenguaje; los idiomas declarados hacen referencia al etiquetado del repositorio.
 
 ## Casos de uso
 
-- Escaneo de documentos en aplicaciones Android: el modelo se integra como paso previo al OCR para detectar el documento en la escena, recortarlo y rectificarlo; su formato NCNN FP16 con entrada 320x320 está pensado para ejecutarse localmente en el dispositivo.
-- Digitalización de documentos de identidad (DNI, pasaporte, tarjetas): los datos de entrenamiento incluyen MIDV-500, por lo que la segmentación de documentos de identidad en fotografías es un escenario directo.
-- Corrección de perspectiva en capturas fotográficas: la máscara y el cuadrilátero derivado (Mean Quad IoU 0.9654) permiten pasar de una foto tomada en ángulo a una imagen plana lista para procesamiento.
-- Escaneo con privacidad local: al no requerir subida a la nube, encaja en aplicaciones de gestión documental que no pueden enviar documentos de identidad a servicios externos.
-- Preprocesado en pipelines de OCR con cámara: detectar el documento antes de aplicar binarización o enderezado mejora la tasa de acierto del OCR posterior en aplicaciones móviles.
-- Componente embebido en una app de gestión de archivos y recibos: detección automática del papel en la imagen para recortar y comprimir antes de almacenar.
-- Prototipado rápido en entornos no móviles: con los artefactos ONNX del repo se puede validar el pipeline de segmentación en servidor antes de portarlo a NCNN.
+- Escaneo documental en Android en tiempo real: sobre cada fotograma de la cámara se ejecuta el modelo con entrada 320x320 y se usa la máscara resultante para localizar los cuatro vértices del documento antes de aplicar la corrección de perspectiva. Una salida de 37x2100 y máscaras 32x80x80 mantenida en FP16 encaja en el presupuesto de cómputo de un móvil de gama media.
+- Digitalización de documentos de identidad (DPI/pasaporte): el modelo se entrenó con el conjunto MIDV-500, de modo que reconoce el contorno de documentos tipo tarjeta con las mismas convenciones de entrada; útil en flujos de alta de usuario (KYC) en los que la captura debe recortarse con precisión antes de enviar la imagen al OCR.
+- Pipeline de preprocesado OCR: actúa como primera etapa de un sistema de OCR; su salida (máscara y caja) permite aislar la región del documento y reducir el área que procesa el motor de reconocimiento, con ahorro de cómputo en el dispositivo y menos falsos positivos.
+- Captura de documentos en aplicaciones de inventario o logística: la segmentación de un documento sobre fondos heterogéneos permite recortar albaranes o etiquetas antes de subirlos a un backend, manteniendo la inferencia local y reduciendo el tráfico de datos.
+- Escaneo sin red en entornos aislados o con requisitos de privacidad: al ejecutarse con NCNN integrado en la app, no requiere envío de imágenes a un servidor, propiedad relevante para documentos que contienen datos personales.
+- Control de calidad de captura: la puntuación de confianza de la detección y la forma de la máscara permiten decidir si el documento está completo y bien encuadrado antes de continuar, mostrando avisos al usuario en tiempo real.
+- Aplicaciones de archivo y fotografía de documentos en el dispositivo: segmentación de bordes para recortar y rotar expedientes o facturas, integrable con herramientas de OCR/visión existentes en la app.
 
 ## Benchmarks y rendimiento
 
-| Split | mAP50 (mascara) | mAP50-95 (mascara) | Mean Quad IoU |
-|---|---:|---:|---:|
-| Mixed Val | 0.9999 | 0.9788 | no disponible |
-| Real-World Test | 0.9901 | 0.9793 | 0.9654 |
+No se han publicado resultados de benchmarks en la informacion disponible. La única evaluación disponible son las métricas del modelo recogidas por el autor:
 
-No se han publicado resultados de benchmarks comparativos con otros modelos (MMLU, HumanEval o similares no aplican a este tipo de modelo de segmentación).
+| Split | mAP50-M | mAP50-95-M | mAP50-B | mAP50-95-B | Mean Quad IoU |
+|---|---|---|---|---|---|
+| Mixed Val (n=360) | 0,9999 | 0,9788 | 0,9999 | 0,9841 | no disponible |
+| Real Test (n=240) | 0,9901 | 0,9793 | no disponible | no disponible | 0,9654 |
 
 ## Requisitos de hardware
 
-- Modelo de escala nano y entrada fija de 320x320, con pesos exportados en FP16: el coste de memoria es reducido y cabe con holgura en GPUs de consumo e incluso en CPU móvil.
-- El tamaño del repo es de 0,6 GB, que incluye tanto los artefactos NCNN como los ONNX; el peso de inferencia individual es menor que el conjunto del repositorio.
-- No se proporcionan cifras de VRAM ni de rendimiento (FPS, latencia, throughput) en la información disponible.
-- Despliegue: runtime NCNN (Android y plataformas con soporte NCNN); los artefactos ONNX permiten usar ONNX Runtime, aunque no se documenta soporte específico para vLLM, llama.cpp, Ollama o TGI, que no aplican a un modelo de visión de este tipo.
-- No se detallan GPU concretas (H100, A100, RTX 4090 ni otras) recomendadas.
+- Inferencia en CPU de dispositivo móvil: el tamaño de pesos (5,7 MB en FP16) permite modelos residentes en memoria con un footprint muy bajo, propio de NCNN en Android.
+- GPU: no se especifica hardware; por el formato de entrada fija 320x320 y el tamaño de la red, el modelo cabe en GPU de consumo (RTX 3060/4060 y superiores) y en GPUs integradas mediante el backend correspondiente de NCNN.
+- VRAM estimada: el modelo no publica estimaciones; con 5,7 MB de pesos y activaciones de 32x80x80 el requisito de memoria es de decenas de megabytes, pero no hay cifra oficial disponible.
+- Opciones de despliegue: NCNN (nativo, librería declarada) y, por los tags, conversión ONNX para runtimes compatibles; también se podría reconvertir a otros backends de la familia YOLO, aunque sólo la exportación NCNN está verificada con checksums en el repositorio.
+- Latencia y throughput: no disponibles; no se publican mediciones de FPS ni de tiempo por inferencia en ningún dispositivo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Parametros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AraVision YOLO11n doc-seg NCNN | Segmentación de documentos (clase única) | no disponible (escala nano) | 320x320 RGB | AGPL-3.0 | Repo de Hugging Face del autor |
-| ultralytics/yolo11n-seg | Segmentación de instancias genérica | no disponible en esta informacion | no disponible | no disponible en esta informacion | Modelo base declarado por el autor |
-| Otros segmentadores de documentos | Segmentación de documentos | no disponible | no disponible | no disponible | no disponible |
+No se han publicado comparativas directas con modelos alternativos en la información disponible. Las alternativas de la misma categoría (segmentación de documentos en edge) serían las variantes YOLO11-seg estándar de Ultralytics y modelos de detección de documento como los usados en librerías de escaneo móvil, pero no se dispone de datos de rendimiento de esos modelos en esta ficha.
 
-No hay en la información proporcionada datos de modelos de terceros con los que comparar métricas numéricas; la única comparación disponible es frente a la versión anterior v1.0.0 del propio modelo, que presentaba el problema sim-to-real de cajas holgadas.
+| Modelo | Parametros | Entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AraVision YOLO11n doc-seg NCNN | no disponible (5,7 MB en FP16) | 320x320 RGB | AGPL-3.0 | Hugging Face (este repositorio) |
+| ultralytics/yolo11n-seg (base) | no disponible en esta ficha | flexible (por defecto 640) | AGPL-3.0 | Repositorio Ultralytics |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia AGPL-3.0: impone obligaciones de copyleft que pueden afectar a aplicaciones comerciales que integren el modelo, especialmente si se distribuye software que lo enlaza. Verificar con asesoría legal antes de uso comercial.
-- Modelo de clase única: solo detecta `document`; no distingue tipos de documento ni segmenta partes internas (fotografía, texto, firmas).
-- No se han publicado análisis de sesgo, robustez ante condiciones de iluminación adversas, rotaciones severas ni documentos parcialmente ocluidos.
-- Riesgo de alucinación de máscara: al ser una red de segmentación, puede producir máscaras espurias en escenas con objetos rectangulares similares a papel; no se documenta umbral de confianza recomendado.
-- Las métricas de validación son muy altas (mAP50 de 0.9999 en validación mixta), lo que sugiere cercanía al conjunto de entrenamiento; el test real, con 0.9901, es la referencia más fiable, pero solo está reportada por el autor sin verificación independiente.
-- El repo tiene 0 descargas y 2 likes y fue creado en diciembre de 2026: el ecosistema y la documentación son incipientes, sin garantías de mantenimiento.
-- No se especifica el esquema detallado de postprocesado (NMS, umbrales) necesario para reproducir las métricas.
-- El campo de idiomas (ar, en) describe etiquetas del repositorio, no capacidades lingüísticas: el modelo no procesa texto.
+- Licencia AGPL-3.0: cualquier uso del modelo como parte de una aplicación distribuida exige cumprir las obligaciones de la AGPL (publicación del código fuente modificado y del software que lo enlaza si se distribuye). Es una restricción importante para productos propietarios; Ultralytics ofrece un acuerdo comercial alternativo que no cubre automáticamente a este modelo.
+- Riesgo de alucinación en forma de detecciones falsas: aunque el modelo es de clase única, la confianza en documentos parcialmente presentes, sombras o patrones similares no está documentada; se recomienda umbral de confianza y validación posterior de la geometría del cuadrilátero.
+- Sesgos de datos: entrenado con MIDV-500 y un conjunto sintético; puede degradarse con documentos que difieran de esa distribución (monitor, reconocimiento de tarjetas, documentos irregulares o muy inclinados) sin que se publiquen evaluaciones de dominio abiertas.
+- Entrada fija de 320x320: documentos pequeños o con texto fino se benefician de una resolución baja; no hay variante de entrada mayor documentada.
+- Sin métricas en idiomas ni en dispositivos: los tags `ar, en` no corresponden a capacidades de texto, y no hay mediciones de latencia que permitan garantizar tiempo real en todos los dispositivos.
+- Repositorio poco descargado (0 descargas y 2 likes en el momento de la consulta) y con versión reciente (v1.1.0): el soporte comunitario y la validación independiente son limitados.
+- Los tags declaran `onnx` pero los artefactos publicados son únicamente `.param` y `.bin` de NCNN; no hay exportación ONNX verificada en la model card.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/tahadhiab/aravision-yolo11n-doc-seg-ncnn
-- Modelo base: https://huggingface.co/ultralytics/yolo11n-seg (referencia declarada; enlace construido, no verificado en la búsqueda web)
-- Dataset citado: https://huggingface.co/datasets/aginjoseph/document-segmentation-dataset (referencia en la model card)
-- Dataset citado: https://huggingface.co/datasets/shregar/doc-midv500-id (referencia en la model card)
-- Dataset sintético del autor: https://huggingface.co/datasets/tahadhiab/aravision-harddoc-synth-2.4k (referencia en la model card)
-- No se han encontrado en la información disponible enlaces a papers, blogs, repos de código ni demos adicionales.
+- Modelo en Hugging Face: https://huggingface.co/tahadhiab/aravision-yolo11n-doc-seg-ncnn
+- Repositorio del proyecto AraVision AI: https://github.com/tahadeab-ai/aravision-ai
+- Repositorio base Ultralytics YOLO11: https://github.com/ultralytics/ultralytics
+- Dataset `aginjoseph/document-segmentation-dataset`: https://huggingface.co/datasets/aginjoseph/document-segmentation-dataset
+- Dataset `shregar/doc-midv500-id`: https://huggingface.co/datasets/shregar/doc-midv500-id
+- Dataset `tahadhiab/aravision-harddoc-synth-2.4k`: https://huggingface.co/datasets/tahadhiab/aravision-harddoc-synth-2.4k
+- Contacto del autor: tahadeab60@gmail.com

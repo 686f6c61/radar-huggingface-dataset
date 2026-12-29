@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "stillframe-lab28/picture-to-video-free",
+  "slug": "stillframe-lab28-picture-to-video-free",
+  "author": "stillframe-lab28",
+  "url": "https://huggingface.co/stillframe-lab28/picture-to-video-free",
+  "created_at": "2026-12-29T00:17:37.000Z",
+  "updated_at": "2026-12-29T00:18:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-video",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "image-to-video",
+    "notebook",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to make a cameo on Snapchat? - California Learning Resource …",
+      "url": "https://www.clrn.org/how-to-make-a-cameo-on-snapchat/",
+      "snippet": "Jul 2, 2025 · Snapchat’s Cameo feature, a short-form video insertion tool, allows users to superimpose their face onto pre-designed …Read more"
+    },
+    {
+      "title": "How to do cameos on Snapchat? - California Learning Resource …",
+      "url": "https://www.clrn.org/how-to-do-cameos-on-snapchat/",
+      "snippet": "Jul 2, 2025 · Snapchat’s Cameos feature, first introduced as a method of integrating user-generated video clips into pre-designed, …Read more"
+    }
+  ]
+}

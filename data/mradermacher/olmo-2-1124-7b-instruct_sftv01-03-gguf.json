@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mradermacher/OLMo-2-1124-7B-Instruct_SFTv01.03-GGUF",
+  "slug": "mradermacher-olmo-2-1124-7b-instruct_sftv01-03-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/OLMo-2-1124-7B-Instruct_SFTv01.03-GGUF",
+  "created_at": "2025-04-27T14:33:29.000Z",
+  "updated_at": "2026-12-29T03:12:32.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "generated_from_trainer",
+    "open-r1",
+    "trl",
+    "sft",
+    "en",
+    "dataset:Neelectric/OpenR1-Math-cn_k12-86k",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 374,
+  "trending_score": 0,
+  "parameters": 7298617344,
+  "parameters_human": "7.30B",
+  "storage_bytes": 65153762432,
+  "storage_human": "65.2 GB",
+  "context_length": 4096,
+  "base_model": "Neelectric/OLMo-2-1124-7B-Instruct_SFTv01.03",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

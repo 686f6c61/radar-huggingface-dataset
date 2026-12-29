@@ -1,99 +1,113 @@
 # Xylolabs/Hy4.1-flash-MLX-6bit
 
 ## Resumen
-Hy4.1-flash-MLX-6bit es una cuantizacion en 6 bits en formato MLX del modelo multimodal Hy4.1-flash de Tencent, publicada por Xylolabs. El modelo base es un transformer MoE nativo multimodal que acepta texto e imagen y que, segun la model card de Tencent, suma 220B parametros totales (incluidos 64B de parametros Engram) con 12B parametros activos por token y una ventana de contexto de hasta 1M tokens. La cuantizacion emplea 6 bits, pesa 184,7 GB y esta pensada para servirse con oMLX.
+Hy4.1-flash-MLX-6bit es una cuantización en 6 bits de Hy4.1-flash, el modelo multimodal y de razonamiento de Tencent Hunyuan, publicada por Xylolabs en formato MLX para su uso con el servidor oMLX. El modelo base es un MoE de 220.000 millones de parámetros totales —de los cuales 64.000 millones son parámetros Engram— con 12.000 millones de parámetros activos por token, y acepta de forma nativa texto e imagen con una ventana de contexto de hasta 1 millón de tokens.
 
-La relevancia de esta ficha es practica: es una variante orientada a Mac Apple Silicon y a MLX CUDA que reduce el peso del modelo respecto a la referencia INT4 de terceros (221,1 GB) y menor divergencia KL frente al modelo BF16 en las cuatro pruebas publicadas. El repo incluye pesos safetensors y una tabla de precision con KL y tasa Top-1.
+La relevancia de esta ficha concreta reside en que permite ejecutar el modelo con una divergencia KL muy baja respecto al original en BF16 (0,0039 sobre respuestas propias y un 98,7 % de coincidencia top-1) a cambio de un tamaño de descarga de 184,7 GB. Esa cifra lo restringe a estaciones Mac o equipos NVIDIA con al menos 256 GB de memoria unificada o VRAM, por lo que no está pensado para GPU de consumo.
 
-No es un modelo nuevo entrenado desde cero, sino un artefacto de cuantizacion: la arquitectura, el entrenamiento y las capacidades provienen de tencent/Hy4.1-flash. Este fichero no documenta datos de entrenamiento ni benchmarks de tareas estandar; solo metricas de fidelidad de la cuantizacion.
+Su interés práctico ahora es que ofrece pesos listos para macOS en Apple Silicon, algo poco habitual en modelos de este tamaño, con el respaldo de variantes alternativas en GGUF, NVFP4, INT4, EXL3, Sushi, Basalt y Strata del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE multimodal (backbone de 42 capas: 1 capa densa y 41 MoE; atencion hibrida con atencion dispersa IndexPool y sliding-window attention en ratio 1:3; LatentMoE; identity Hyper-Connections) con encoder de vision SigLIP2-So400m-Patch16-Res512 y proyector MLP; borrador integrado DFly2.1 de 5 capas |
-| Parametros totales | 220B (incluidos 64B de parametros Engram), segun la model card del modelo base |
-| Parametros activos | 12B por token (MoE) |
-| Longitud de contexto | Hasta 1M tokens (modelo base) |
-| Tipos de cuantizacion | 6-bit (MLX); existen variantes MLX 4-bit y MLX 3-bit del mismo autor |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | Tencent Hy License, Version 1.0 (campo `license: other`, `license_name: tencent-hy-license`) |
-| Formato de pesos | MLX, safetensors (biblioteca `mlx`, servido con oMLX) |
+| Arquitectura | Híbrida: backbone de lenguaje de 42 capas (1 capa densa + 41 capas MoE) con Hyper-Connections de identidad (iHC) y codificador de visión adaptado de SigLIP2-So400m-Patch16-Res512 (detalles de la conexión no disponibles) |
+| Parametros totales | 220B (incluye 64B de parámetros Engram) |
+| Parametros activos | 12B por token |
+| Longitud de contexto | Hasta 1M tokens |
+| Tipos de cuantizacion | 6-bit MLX (esta versión); el autor publica además MLX 3-bit y 4-bit, GGUF, NVFP4, INT4, EXL3, Sushi, Basalt y Strata |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | Tencent Hy License, Version 1.0 (etiqueta `other` en Hugging Face) |
+| Formato de pesos | safetensors en formato MLX (`mlx`, `6-bit`, `quantized`); biblioteca `mlx` |
 
 ## Arquitectura y entrenamiento
-El backbone de lenguaje tiene 42 capas, con una capa feed-forward densa y 41 capas MoE. La atencion es hibrida: intercala atencion dispersa (IndexPool) y sliding-window attention en proporcion 1:3, y los expertos enrutados operan en LatentMoE. El flujo de informacion entre capas se apoya en identity Hyper-Connections (iHC). Para la entrada visual se anade un encoder de vision adaptado de SigLIP2-So400m-Patch16-Res512 conectado al backbone mediante un proyector MLP. Ademas, el paquete incorpora un borrador DFly2.1 de 5 capas y 0,85B parametros que reutiliza la cache KV y los indices dispersos del modelo objetivo para decodificacion especulativa de contexto largo con coste constante y bajo.
+El backbone de lenguaje consta de 42 capas: una capa de feed-forward densa y 41 capas de mezcla de expertos (MoE), con Hyper-Connections de identidad (iHC) para modelar el flujo de información entre capas. El modelo suma un codificador de visión adaptado de SigLIP2-So400m-Patch16-Res512, que habilita la entrada de imágenes junto con texto. Los 220.000 millones de parámetros totales incorporan 64.000 millones de parámetros Engram, y solo 12.000 millones se activan por token, lo que explica su apuesta por el coste computacional ajustado frente a modelos densos del mismo orden de magnitud.
 
-Sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) no se ha facilitado informacion en el material disponible: no disponible. Lo que si documenta este repositorio es el proceso de cuantizacion a 6 bits en MLX. Segun el autor, esta cuantizacion presenta una divergencia KL de 0,0039 frente a la salida BF16 en sus propias respuestas, 0,0083 en WikiText-2, 0,0134 en un conjunto held-out y 0,0037 en modo thinking, con una tasa Top-1 del 98,7%; la comparativa frente a ddark-il INT4 da 0,0367, 0,0617, 0,0558 y 0,0330 respectivamente, con Top-1 del 96,2%.
+La model card consultada menciona capacidades de razonamiento y de uso de ordenador, un modo de razonamiento que puede desactivarse mediante `reasoning_effort: "no_think"`, y decodificación especulativa con DFly2.1. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del corpus, ni si el proceso incluyó RLHF, DPO u otra etapa de alineamiento posterior.
+
+La cuantización de esta variante es de 6 bits en MLX. La tabla de precisión publicada por Xylolabs indica una divergencia KL de 0,0039 en respuestas propias, 0,0083 en WikiText-2, 0,0134 en held-out y 0,0037 en thinking, con un 98,7 % de coincidencia top-1 frente al modelo BF16.
 
 ## Capacidades
-- Generacion de texto y razonamiento, con un modo thinking gestionado mediante etiquetas think y desactivable por peticion con `reasoning_effort: "no_think"`.
-- Comprension multimodal imagen-texto (`image-text-to-text`): acepta imagenes junto a texto y genera respuesta textual.
-- Conversacion multiturno con pipeline `conversational`.
-- Contexto largo de hasta 1M tokens, con soporte de decodificacion especulativa de bajo coste mediante el borrador integrado DFly2.1.
-- Capacidades de trabajo de conocimiento cotidiano, desarrollo frontend y uso de ordenador (computer use), segun las mejoras declaradas para el modelo base.
-- Multilinguismo limitado a ingles y chino.
-- No se documentan capacidades de audio ni de generacion de imagen.
+- Generación de texto y razonamiento en modo conversacional, con un modo de pensar que puede desactivarse.
+- Entrada multimodal de imagen y texto (`image-text-to-text`), con salida únicamente de texto.
+- Capacidades de conocimiento cotidiano y trabajo de conocimiento, desarrollo frontend y uso de ordenador, según las mejoras destacadas por el autor.
+- Contexto largo de hasta 1M tokens, adecuado para documentos completos, repositorios o transcripciones extensas.
+- Multilingüismo limitado al inglés y el chino.
+- Servidor compatible con OpenAI API (`/v1`) a través de oMLX.
+- Decodificación especulativa mediante DFly2.1 en el modelo base.
+- Soporte de tool calling y de agentes: no confirmado en la información disponible.
 
 ## Casos de uso
-- Asistente multimodal de escritorio: el modelo recibe capturas de pantalla junto con la pregunta del usuario y mantiene el hilo gracias a su ventana de 1M tokens, lo que permite analisis de documentos extensos o conversaciones muy largas sin recorte de contexto.
-- Automatizacion front-end: generacion de componentes y correccion iterativa de interfaces a partir de capturas o descripciones, integrable en un servidor OpenAI-compatible en `http://localhost:8000/v1`.
-- Computer use y agentes: el modelo base declara mejoras especificas en computer use y en flujos agente, por lo que se puede usar como planificador de acciones sobre interfaces graficas en tareas encadenadas de varios pasos.
-- Analisis de imagenes en idioma chino e ingles: clasificacion y extraccion de informacion de capturas, formularios o graficos en entornos双语 en/zh sin necesitar modelos separados por idioma.
-- Razonamiento con esfuerzo ajustable: empleo de modo thinking para tareas que requieren cadena de razonamiento y desactivacion con `reasoning_effort: "no_think"` para respuestas rapidas de baja latencia, segun la naturaleza de la peticion.
-- Evaluacion y despliegue en estaciones Apple Silicon: entorno de pruebas local en un Mac con al menos 256 GB de memoria para validar prompts, plantillas y plantillas de vision antes de llevar el modelo a servidores.
-- Serve en un solo nodo con oMLX para prototipados internos, aprovechando la API compatible con OpenAI y la decodificacion especulativa para generacion de contexto largo.
+- Automatización de trabajo de conocimiento sobre documentos corporativos: el contexto de hasta 1M tokens permite cargar informes, contratos o manuales enteros y hacer preguntas cruzadas sin trocear manualmente, con un coste de 12B parámetros activos por token.
+- Desarrollo frontend asistido: el autor destaca mejoras específicas en este dominio, así que encaja en generación y revisión de componentes y estilos con el historial de ficheros del proyecto dentro de la ventana de contexto.
+- Uso de ordenador y automatización de interfaz: las mejoras de computer use publicadas por Tencent indican que el modelo puede razonar sobre capturas de pantalla y decidir acciones sobre una aplicación, lo que sirve para automatizar tareas repetitivas de escritorio.
+- Análisis de imágenes con preguntas en lenguaje natural: al aceptar imagen y texto de forma nativa, es adecuado para extraer información estructurada de capturas, diagramas o paneles.
+- Despliegue local en macOS profesional: con oMLX y 256 GB de memoria unificada, se puede servir la API compatible con OpenAI en un Mac Studio, útil para prototipado con datos que no deben salir de la máquina.
+- Razonamiento con modo thinking desactivable: para tareas de clasificación o resumen con latencia ajustada se puede enviar `reasoning_effort: "no_think"` y evitar el coste de las etiquetas think.
+- Evaluación de cuantizaciones en investigación: la publicación incluye métricas de KL y top-1 frente a BF16, lo que permite al investigador medir el impacto de la cuantización sobre su propio conjunto antes de adoptar la variante de 6 bits.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks de tareas estandar (MMLU, HumanEval, GSM8K u similares) en la informacion disponible. Las unicas metricas publicadas corresponden a fidelidad de la cuantizacion:
+No se han publicado resultados de benchmarks en la información disponible (MLMU, HumanEval, GSM8K u otros). Lo único que aparece son métricas de fidelidad de la cuantización frente al modelo BF16, cedidas por el autor:
 
-| Cuantizacion | Tamano | KL (respuestas propias) | KL WikiText-2 | KL held-out | KL thinking | Top-1 |
+| Cuantizacion | Tamano | KL, respuestas propias | KL, WikiText-2 | KL, held-out | KL, thinking | Top-1 |
 |---|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 6-bit | 184,7 GB | 0,0039 | 0,0083 | 0,0134 | 0,0037 | 98,7% |
-| ddark-il INT4 para oMLX | 221,1 GB | 0,0367 | 0,0617 | 0,0558 | 0,0330 | 96,2% |
+| MLX 3-bit | 113,2 GB | 0,0637 | 0,1027 | 0,0928 | 0,0612 | 94,8 % |
+| MLX 4-bit | 131,8 GB | 0,0182 | 0,0344 | 0,0395 | 0,0177 | 97,2 % |
+| MLX 6-bit | 184,7 GB | 0,0039 | 0,0083 | 0,0134 | 0,0037 | 98,7 % |
 
-Menor KL es mejor. Top-1 indica la frecuencia con la que ambos modelos eligen el mismo token.
+| Variante | Tamano | Parámetros activos | Contexto |
+|---|---:|---:|---:|
+| Hy4.1-flash-MLX-6bit | 184,7 GB | 12B | 1M tokens |
+| Hy4.1-flash-MLX-4bit | 131,8 GB | 12B | 1M tokens |
+| Hy4.1-flash-MLX-3bit | 113,2 GB | 12B | 1M tokens |
 
 ## Requisitos de hardware
-- Memoria: 184,7 GB solo para los pesos, mas el contexto; el autor indica un minimo de 256 GB de memoria Apple Silicon (Mac).
-- GPU recomendadas: no se especifican modelos concretos de NVIDIA; la model card menciona MLX CUDA en versiones 0.32.5 y 0.33.0 como opcion para GPU NVIDIA.
-- Ajuste en GPU consumer: no disponible; el tamano de 184,7 GB de pesos excluye su carga en GPU de consumo habitual.
-- Despliegue: oMLX 0.8.9 o superior (`omlx serve --model-dir ~/models`, API en `http://localhost:8000/v1`, nombre de modelo `Hy4.1-flash-MLX-6bit`). Tambien existen libras de inferencia para el modelo base: vLLM y SGLang, y soporte de Transformers.
-- Nota para CUDA: en NVIDIA GPU el autor recomienda `--max-concurrent-requests 1` (MLX CUDA 0.32.5 y 0.33.0 mezcla peticiones concurrentes) y, en CUDA 0.32.5, reducir el tamano de los chunks de prompt de oMLX de 4.096 a 2.048 tokens.
-- Latencia y throughput estimados: no disponible.
-- Alternativas de menor huella del mismo autor: MLX 4-bit y MLX 3-bit, que reducen la memoria necesaria a cambio de mayor perdida de fidelidad.
+- Memoria: 184,7 GB solo para los pesos, más el contexto y los búferes de imagen. El autor indica que hace falta al menos un Mac de 256 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon de gama alta con memoria unificada grande (Mac Studio o MacBook Pro con 256 GB o más). Para NVIDIA, la model card da instrucciones de compatibilidad con MLX CUDA 0,32.5 y 0.33.0, sin listar modelos concretos; por capacidad de VRAM, encajarían tarjetas de centro de datos como A100, H100 o H200 en configuraciones multi-GPU.
+- GPU de consumo: no cabe en placas consumer tipo RTX 4090 (24 GB) ni en las de 32-48 GB, dado el tamaño de pesos.
+- Despliegue: oMLX 0.8.9 o superior con `omlx serve --model-dir`; la API expone `http://localhost:8000/v1` con el nombre `Hy4.1-flash-MLX-6bit`. Para el modelo base, el autor documenta vLLM y SGLang, con decodificación especulativa DFly2.1. Esta cuantización MLX concreta no está documentada para llama.cpp, Ollama ni TGI.
+- Ajustes de concurrencia: en GPU NVIDIA, añadir `--max-concurrent-requests 1`, ya que MLX CUDA 0.32.5 y 0.33.0 mezcla peticiones concurrentes; en CUDA 0.32.5, reducir los fragmentos de prompt de 4.096 a 2.048 tokens.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
+No hay datos de rendimiento de terceros en la información disponible para comparar con alternativas de la misma categoría. La única comparación posible se limita a las variantes del mismo modelo base:
 
-| Modelo | Parametros | Contexto | Cuantizacion | Fidelidad (KL / Top-1) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Hy4.1-flash-MLX-6bit (Xylolabs) | 220B totales, 12B activos | 1M tokens | 6-bit MLX | 0,0039 / 98,7% | Tencent Hy License 1.0 | Hugging Face, oMLX |
-| Hy4.1-flash-MLX-4bit (Xylolabs) | 220B totales, 12B activos | 1M tokens | 4-bit MLX | no disponible | Tencent Hy License 1.0 | Hugging Face |
-| Hy4.1-flash-MLX-3bit (Xylolabs) | 220B totales, 12B activos | 1M tokens | 3-bit MLX | no disponible | Tencent Hy License 1.0 | Hugging Face |
-| Hy4.1-flash-INT4-oMLX-g64 (ddark-il) | 220B totales, 12B activos | 1M tokens | INT4 | 0,0367 / 96,2% | Tencent Hy License 1.0 | Hugging Face |
-| tencent/Hy4.1-flash (BF16 base) | 220B totales, 12B activos | 1M tokens | BF16 | referencia | Tencent Hy License 1.0 | Hugging Face, ModelScope, AtomGit |
+| Modelo | Parámetros totales | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Xylolabs Hy4.1-flash-MLX-6bit | 220B (64B Engram) | 12B | 1M tokens | Tencent Hy License 1.0 | MLX safetensors |
+| Xylolabs Hy4.1-flash-MLX-4bit | 220B (64B Engram) | 12B | 1M tokens | Tencent Hy License 1.0 | MLX safetensors |
+| Xylolabs Hy4.1-flash-MLX-3bit | 220B (64B Engram) | 12B | 1M tokens | Tencent Hy License 1.0 | MLX safetensors |
+| tencent/Hy4.1-flash | 220B (64B Engram) | 12B | 1M tokens | Tencent Hy License 1.0 | safetensors (BF16) |
+
+Otros modelos comparables de la misma categoría (MoE multimodal con contexto millonario) no disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Es una cuantizacion de un modelo base; cualquier limitacion, sesgo o fallo del modelo Hy4.1-flash se hereda. No se ha documentado la composicion del dataset de entrenamiento ni las medidas de mitigacion de sesgos.
-- Riesgo de alucinacion no cuantificado en el material disponible; no hay evaluaciones de tareas que permitan estimarlo.
-- Idiomas: solo ingles y chino. El castellano no figura como idioma soportado.
-- Licencia: Tencent Hy License, Version 1.0 (campo `license: other`). Se deben consultar LICENSE y NOTICE antes de cualquier uso comercial; no se proporciona en la informacion disponible una descripcion de las restricciones concretas.
-- Requisito de memoria muy alto (minimo 256 GB segun el autor), lo que limita el despliegue a equipos Apple Silicon de gama alta o a infraestructura con GPU NVIDIA de gran capacidad.
-- Limitacion conocida de MLX CUDA en las versiones 0.32.5 y 0.33.0 con peticiones concurrentes; hay que forzar concurrencia 1 y reducir chunks de prompt con la 0.32.5.
-- El modo thinking es el comportamiento por defecto; para respuestas sin razonamiento hay que enviar `reasoning_effort: "no_think"`.
-- El recuento de parametros del repo no esta verificado; no debe usarse para inferir el tamano del archivo ni la VRAM (el propio autor indica que el tamano del recuento de parametros no esta verificado).
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; es una publicacion muy reciente, sin validacion comunitaria.
+- Sesgos conocidos: no documentados en la información disponible.
+- Riesgo de alucinación: inherente a modelos de razonamiento y conversación; la cuantización a 6 bits introduce una divergencia KL de 0,0039 frente a BF16, pequeña pero no nula (98,7 % de coincidencia top-1).
+- Idiomas: solo inglés y chino; sin cobertura declarada de castellano, por lo que el rendimiento en español no está garantizado.
+- Licencia: Tencent Hy License Version 1.0, una licencia propia con condiciones distintas de las de código abierto permisivo. Hay que revisar el fichero LICENSE y NOTICE antes de cualquier uso comercial o de redistribución.
+- Hardware: requiere 256 GB de memoria; no es viable en GPU de consumo ni en portátiles de 64-128 GB.
+- Concurrencia: con MLX CUDA 0.32.5 y 0.33.0 las peticiones concurrentes se mezclan; hay que limitar a una petición concurrente en NVIDIA.
+- Compatibilidad: la cuantización está pensada para oMLX; el uso con otros runners MLX o convertidores no está verificado en la información disponible.
+- Parámetros Engram: la model card no describe cómo se comportan los 64B parámetros Engram en inferencia; no se puede estimar su impacto en memoria por separado.
+- Recuento de parámetros sin verificar, según la ficha de Hugging Face.
 
 ## Enlaces
 - Modelo en Hugging Face: https://huggingface.co/Xylolabs/Hy4.1-flash-MLX-6bit
 - Modelo base: https://huggingface.co/tencent/Hy4.1-flash
-- Modelo base en chino: https://huggingface.co/tencent/Hy4.1-flash/blob/main/README_CN.md
-- ModelScope: https://modelscope.cn/models/Tencent-Hunyuan/Hy4.1-flash
-- AtomGit: https://ai.gitcode.com/tencent_hunyuan/Hy4.1-flash
-- Web oficial: https://hy.tencent.ai/research/hy4-flash
-- GitHub del modelo base: https://github.com/Tencent-Hunyuan/Hy4.1-flash
+- Model card en chino del base: https://huggingface.co/tencent/Hy4.1-flash/blob/main/README_CN.md
+- Guía de ejecución en el Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/hy4.1-flash-mlx-6bit/
 - oMLX: https://github.com/jundot/omlx
-- Repositorio de herramientas de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Variante GGUF: https://huggingface.co/Xylolabs/Hy4.1-flash-GGUF
+- Variante NVFP4: https://huggingface.co/Xylolabs/Hy4.1-flash-NVFP4
+- Variante INT4: https://huggingface.co/Xylolabs/Hy4.1-flash-INT4
+- Variante EXL3: https://huggingface.co/Xylolabs/Hy4.1-flash-EXL3-3.0bpw
+- Variante Sushi STQ: https://huggingface.co/Xylolabs/Hy4.1-flash-Sushi-STQ-4bpw
+- Variante Basalt: https://huggingface.co/Xylolabs/Hy4.1-flash-Basalt
+- Variante Strata: https://huggingface.co/Xylolabs/Hy4.1-flash-Strata
 - Variante MLX 4-bit: https://huggingface.co/Xylolabs/Hy4.1-flash-MLX-4bit
 - Variante MLX 3-bit: https://huggingface.co/Xylolabs/Hy4.1-flash-MLX-3bit
-- Variante INT4 de terceros para oMLX: https://huggingface.co/ddark-il/Hy4.1-flash-INT4-oMLX-g64
-- Documentacion de benchmarks en el repo: https://huggingface.co/Xylolabs/Hy4.1-flash-MLX-6bit/blob/main/BENCHMARKS.md
+- Sitio oficial de Tencent Hy: https://hy.tencent.ai/research/hy4-flash
+- GitHub de Tencent Hunyuan: https://github.com/Tencent-Hunyuan/Hy4.1-flash
+- ModelScope: https://modelscope.cn/models/Tencent-Hunyuan/Hy4.1-flash
+- AtomGit: https://ai.gitcode.com/tencent_hunyuan/Hy4.1-flash

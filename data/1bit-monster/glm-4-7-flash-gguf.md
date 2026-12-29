@@ -2,97 +2,102 @@
 
 ## Resumen
 
-GLM-4.7-Flash-GGUF, publicado por 1bit-MONSTER, es un reempaquetado en formato GGUF de la cuantizacion dinamica UD-Q4_K_XL de Unsloth para el modelo GLM-4.7-Flash, desarrollado originalmente por zai-org. El modelo base es un transformer de tipo mixture-of-experts (MoE) de aproximadamente 30.000 millones de parametros totales —29.943.393.920 segun los metadatos del Hub— con unos 3.000 millones de parametros activos por token, lo que permite una inferencia notablemente mas barata que su tamano total sugiere.
+GLM-4.7-Flash-GGUF es un repositorio de cuantización GGUF publicado por el usuario 1bit-MONSTER que re-aloja los pesos ya cuantizados por unsloth del modelo base zai-org/GLM-4.7-Flash. Se trata de una mezcla de expertos (MoE) de aproximadamente 30.000 millones de parámetros totales, de los cuales unos 3.000 millones están activos por token, empaquetada en cuantización dinámica UD-Q4_K_XL con calibración imatrix. El repo no aporta cuantización propia: los bytes son los de unsloth en la revisión 0d32489e, sin conversión ni modificación de la model card.
 
-El repositorio no contiene pesos originales ni una cuantizacion propia: el autor re-hospeda sin cambios los bytes de Unsloth en una revision concreta (`0d32489ecb9db6d2a4fc93bd27ef01519f95474d`), declarando la licencia MIT heredada del modelo base. Su valor anadido es documentar el rendimiento medido del fichero en el motor propio del autor (1bit engine) sobre hardware Strix Halo con backend Vulkan.
+El interés práctico del repo reside en que añade mediciones de rendimiento del motor de inferencia 1bit sobre hardware AMD Strix Halo (Ryzen AI MAX+ 395, GPU Radeon 8060S) con backend Vulkan, y documenta la ruta de ejecución actual mediante el motor `1bit` en modo HRX GPU. Para el desarrollador, esto ofrece una alternativa local de un modelo MoE grande con licencia MIT, contexto de conversación y compatibilidad con endpoints, sin necesidad de GPUs de datacenter de gama alta.
 
-Es relevante ahora porque ofrece una via de despliegue local de un MoE de ~30B con cuantizacion de ~4 bits en un unico fichero GGUF de 17,5 GB, compatible con endpoints y con el ecosistema llama.cpp, lo que lo hace apto para equipos con 24 GB de VRAM o aceleracion grafica integrada de gran ancho de banda.
+La relevancia actual está en la combinación de tamaño (~30B totales, ~3B activos) y cuantización de 4 bits, que permite ejecutar un MoE comercialmente permisivo en equipos de escritorio o en aceleradores integrados de gran ancho de memoria como Strix Halo, a velocidades de generación de decenas de tokens por segundo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts) |
-| Parametros totales | 29.943.393.920 (~30B) |
-| Parametros activos | ~3B (segun la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | UD-Q4_K_XL (Dynamic 2.0 de Unsloth), ~4 bits |
-| Idiomas soportados | no disponible |
-| Licencia | MIT (heredada de zai-org/GLM-4.7-Flash) |
-| Formato de pesos | GGUF (fichero `GLM-4.7-Flash-UD-Q4_K_XL.gguf`) |
+| Arquitectura | Mezcla de expertos (MoE), transformer (según el modelo base GLM-4.7-Flash) |
+| Parámetros totales | 29.943.393.920 (~30B) |
+| Parámetros activos | ~3B (según la model card del repo) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | GGUF UD-Q4_K_XL (Dynamic 2.0 de unsloth, con imatrix) |
+| Idiomas soportados | No disponible |
+| Licencia | MIT |
+| Formato de pesos | GGUF (`GLM-4.7-Flash-UD-Q4_K_XL.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo como MoE y lo describe como "~30B, ~3B active MoE", lo que implica que en cada paso de decodificacion solo se activa aproximadamente una decima parte de los parametros. No se proporcionan detalles sobre el numero de capas, dimensiones de atencion, numero de expertos ni mecanismo de enrutamiento; estos datos no estan disponibles en la informacion consultada.
+Según la model card, el modelo subyacente es zai-org/GLM-4.7-Flash, una arquitectura de mezcla de expertos de aproximadamente 30.000 millones de parámetros totales y unos 3.000 millones activos por token. La cuantización GGUF en formato UD-Q4_K_XL procede del trabajo de unsloth (Dynamic 2.0), que selecciona de forma dinámica los tipos de cuantización por capa y usa imatrix para reducir el error de cuantización en las capas más sensibles. Este repositorio re-aloja esos pesos sin modificar los bytes en la revisión 0d32489e del repo de unsloth, sin conversión ni recuantización.
 
-Tampoco hay informacion sobre el entrenamiento del modelo base: numero de tokens, composicion del dataset, fases de preentrenamiento, ajuste supervisado o tecnicas de alineacion como RLHF o DPO. La model card de este repositorio es una ficha de reempaquetado: no documenta el proceso de entrenamiento, solo la procedencia de los bytes y las mediciones de rendimiento. La cuantizacion empleada es la UD-Q4_K_XL de Unsloth, que utiliza un metodo de cuantizacion dinamica con matriz de importancia (imatrix) para asignar mayor precision a las capas mas sensibles.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. Tampoco se documentan innovaciones técnicas concretas como decodificación especulativa o atención lineal. La model card únicamente documenta el proceso de cuantización (Dynamic 2.0 con imatrix) y el hecho de que el modelo se ejecuta en el motor 1bit mediante la ruta GGUF de llama.cpp y el dispositivo HRX GPU.
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta `conversational` del repositorio.
-- Razonamiento y generacion de codigo: capacidades esperables en la familia GLM, aunque no se documentan explicitamente en la informacion disponible.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; no se listan idiomas en los metadatos del Hub.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
-- Vision o audio: no disponible en la informacion proporcionada.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere integracion con infraestructura de inferencia gestionada, sin mas detalle.
+- Generación de texto conversacional: el repo está etiquetado como `conversational`, lo que indica que el formato de plantilla y los pesos están preparados para diálogo multi-turno.
+- Razonamiento y generación de código: herencia del modelo base GLM-4.7-Flash, aunque la información disponible no detalla benchmarks ni capacidades específicas verificables.
+- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que los ficheros GGUF pueden servirse mediante endpoints de inferencia estándar.
+- Capacidades multilingües: no disponibles en los metadatos del repo.
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
+- Modo visión, audio o thinking explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de 24 GB: el fichero GGUF de 17,5 GB en cuantizacion ~4 bits cabe en una RTX 4090 o similar, permitiendo ejecutar un MoE de ~30B con solo ~3B activos y obtener velocidades de generacion superiores a las de un modelo denso del mismo tamano.
-- Inferencia en hardware con memoria unificada de gran ancho de banda: la model card documenta 63,4 tok/s de generacion y 1185 tok/s de prefill en Strix Halo con backend Vulkan, lo que lo hace adecuado para portatiles y mini-PC con GPU integrada potente.
-- Servicio de chat conversacional de bajo coste: el modelo esta etiquetado como conversacional y puede servirse con llama.cpp o motores compatibles para atender conversaciones multi-turno, aunque la longitud de contexto no esta documentada.
-- Prototipado y evaluacion de modelos MoE: al ser un reempaquetado fiel de la cuantizacion de Unsloth, sirve para comparar el comportamiento de GLM-4.7-Flash cuantizado frente a otras variantes sin necesidad de reconvertir pesos.
-- Integracion en pipelines de generacion de codigo: si el modelo base hereda las capacidades de codigo de la familia GLM, puede usarse como asistente de programacion local; no obstante, la ausencia de datos de benchmarks en esta ficha impide cuantificar su calidad.
-- Experimentacion con el motor 1bit: el repositorio existe principalmente para validar el motor 1bit (`1bit serve --device hrx`) sobre un MoE cuantizado, por lo que es util para desarrolladores que evaluen ese runtime.
-- Uso en entornos con requisitos de licencia permisiva: la licencia MIT facilita la integracion en productos comerciales sin obligaciones de atribucion mas alla de las habituales de MIT.
+- Ejecución local en un equipo Strix Halo: ejecutar un MoE de ~30B con ~3B activos en una APU Ryzen AI MAX+ 395 mediante el motor 1bit (ruta HRX GPU). El repo documenta 1185 tok/s en prefill (pp512) y 63,4 tok/s en generación (tg128) con backend Vulkan, lo que hace viable la asistencia conversacional interactiva en local.
+- Asistente de desarrollo en un portátil o mini-PC sin GPU dedicada de gama alta: al estar en GGUF, puede ejecutarse con llama.cpp o con el motor 1bit, sin necesidad de una A100 o H100, aprovechando la naturaleza MoE para reducir cómputo activo por token.
+- Servicio de API interna compatible con endpoints: el tag `endpoints_compatible` y el formato GGUF permiten desplegar el modelo detrás de un servidor de inferencia estándar (vLLM, llm-d, llama.cpp server) para atender a varios usuarios internos.
+- Prototipado de aplicaciones conversacionales: la etiqueta `conversational` y el tamaño de 30B activando solo ~3B lo hacen adecuado para chats multi-turno con buena calidad de respuesta manteniendo latencia baja en hardware modesto.
+- Evaluación y experimentación con cuantizaciones GGUF dinámicas: el repo sirve como referencia reproducible de la cuantización UD-Q4_K_XL de unsloth, útil para comparar calidad frente a otras cuantizaciones (Q4_K_M, Q8_0) con calibración imatrix.
+- Benchmarking de motores de inferencia en hardware AMD: la model card incluye mediciones de pp512 y tg128 que permiten comparar el rendimiento del motor 1bit frente a llama.cpp, Ollama o TGI sobre Strix Halo y la NPU XDNA 2.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica medicion documentada es de rendimiento de inferencia, no de calidad:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Metrica | Valor | Contexto |
+El repo sí proporciona mediciones de inferencia (no de calidad del modelo) sobre AMD Strix Halo con backend Vulkan y el motor 1bit, realizadas en septiembre de 2026:
+
+| Medida | Valor | Condiciones |
 |---|---|---|
-| Prefill (pp512) | 1185 tok/s | Strix Halo, backend Vulkan, medido en 2026-09 |
-| Generacion (tg128) | 63,4 tok/s | Strix Halo, backend Vulkan, medido en 2026-09 |
+| pp512 (prefill) | 1185 tok/s | Strix Halo, Vulkan, motor 1bit |
+| tg128 (generación) | 63,4 tok/s | Strix Halo, Vulkan, motor 1bit |
 
-La propia model card advierte de que el backend Vulkan fue eliminado del motor y que las cifras en la ruta HRX GPU estan pendientes de volver a medirse, por lo que estos numeros deben tomarse como referencia historica.
+La propia model card advierte de que el backend Vulkan ha sido retirado del motor y que estas cifras están pendientes de re-medición en la ruta HRX GPU actual.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~17,5 GB para el fichero GGUF UD-Q4_K_XL, mas overhead de contexto KV; con ventanas de contexto largas puede acercarse a los 20-24 GB.
-- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 para ejecucion completa en VRAM; A100/H100 si se necesita mayor contexto o concurrencia.
-- Cabe en consumer GPU: si, en tarjetas de 24 GB o superiores. En tarjetas de 16 GB requeriria descargar parte de las capas a RAM del sistema, con la penalizacion de velocidad correspondiente.
-- Opciones de despliegue: llama.cpp (formato nativo del fichero), motores compatibles con GGUF, el motor 1bit del autor (`1bit serve -m GLM-4.7-Flash-UD-Q4_K_XL.gguf --device hrx`) y, con conversion previa, vLLM o TGI; Ollama puede importar ficheros GGUF.
-- Latencia y throughput: 63,4 tok/s de generacion y 1185 tok/s de prefill en Strix Halo con Vulkan (mediciones de 2026-09, backend ya retirado). No hay datos para GPU dedicadas.
+- VRAM estimada: el tamaño del repositorio es de 17,5 GB, por lo que la inferencia con UD-Q4_K_XL requiere en torno a 17-18 GB de memoria en la GPU o en memoria unificada de la APU.
+- Hardware validado: AMD Strix Halo (Ryzen AI MAX+ 395, GPU Radeon 8060S y NPU XDNA 2) con el motor 1bit (ruta HRX GPU, anteriormente Vulkan).
+- GPU de consumo: no se documenta en la información proporcionada si cabe en RTX 4090 (24 GB VRAM) u otras GPU dedicadas de consumo, aunque el tamaño del fichero (~17,5 GB) lo permite teóricamente en GPUs con 24 GB o más.
+- GPU de datacenter: no disponible en la información proporcionada (A100, H100, etc. no aparecen en los datos).
+- Opciones de despliegue: motor 1bit (`1bit serve -m GLM-4.7-Flash-UD-Q4_K_XL.gguf --device hrx`), llama.cpp por ser formato GGUF, y servidores compatibles con endpoints (`endpoints_compatible`).
+- Latencia y throughput: medidos en Strix Halo con el motor 1bit — 1185 tok/s de prefill y 63,4 tok/s de generación; estas cifras corresponden al backend Vulkan ya retirado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|---|
-| GLM-4.7-Flash-GGUF (este) | ~30B totales, ~3B activos | no disponible | MIT | GGUF UD-Q4_K_XL | Reempaquetado de Unsloth |
-| zai-org/GLM-4.7-Flash | ~30B totales, ~3B activos | no disponible | MIT | safetensors (original) | Modelo base sin cuantizar |
-| unsloth/GLM-4.7-Flash-GGUF | ~30B totales, ~3B activos | no disponible | MIT | GGUF (varias cuantizaciones) | Fuente de los bytes re-hospedados |
+| GLM-4.7-Flash-GGUF (1bit-MONSTER) | ~30B totales, ~3B activos | No disponible | Medido en Strix Halo: 1185 tok/s pp512, 63,4 tok/s tg128 | MIT | GGUF UD-Q4_K_XL, re-alojado de unsloth |
+| zai-org/GLM-4.7-Flash (modelo base) | No disponible | No disponible | No disponible | MIT | Modelo base upstream, pesos originales |
+| unsloth/GLM-4.7-Flash-GGUF | Mismos pesos que el repo, ~30B/~3B activos | No disponible | No disponible en la información | MIT según la card del repo | GGUF UD-Q4_K_XL (fuente de los bytes) |
 
-No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con modelos de otras familias; la informacion disponible solo permite comparar variantes del mismo modelo base.
+No se dispone en la información proporcionada de otros modelos comparables de la misma categoría (MoE ~30B activando ~3B) con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al no haber model card tecnica del modelo base en este repositorio, no hay analisis de sesgos.
-- Riesgo de alucinacion: no cuantificado; no hay benchmarks de fiabilidad ni de tasas de alucinacion.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan disponibles, lo que impide planificar despliegues que dependan de ventanas largas o de cobertura multilingue.
-- Restricciones de licencia: la licencia MIT es permisiva, pero el repositorio no incluye fichero LICENSE porque el modelo base no publica texto de licencia; el autor declara la licencia de la model card upstream y no inventa un texto. Para uso comercial conviene verificar la declaracion en zai-org/GLM-4.7-Flash.
-- Caveat de produccion: las mediciones de rendimiento corresponden a un backend Vulkan ya retirado del motor 1bit; no hay cifras actualizadas en la ruta HRX GPU.
-- Caveat de procedencia: los pesos no han sido verificados ni modificados por el autor del repositorio; la integridad depende de la revision concreta de Unsloth referenciada.
-- El repositorio tiene 0 likes y 1015 descargas, lo que sugiere una adopcion limitada y poca validacion comunitaria.
+- Sesgos: no se ha reportado información sobre sesgos en la información proporcionada; al heredar el modelo base GLM-4.7-Flash sin documentación adicional, los sesgos propios del base están presentes.
+- Riesgo de alucinación: no disponible en la información proporcionada; el modelo no ha publicado resultados de benchmarks de fiabilidad.
+- Limitaciones de idioma y contexto: los metadatos no indican idiomas soportados ni longitud de contexto, por lo que no se puede garantizar el comportamiento en castellano ni en contextos largos.
+- Licencia: MIT declarada por herencia del modelo base. La model card advierte de que el repo upstream no incluye fichero `LICENSE` y que 1bit-MONSTER declara la licencia sin inventar texto legal. Para uso comercial conviene verificar la licencia del modelo base de zai-org/GLM-4.7-Flash directamente en su repositorio.
+- Repositorio de re-alojamiento: el contenido no es una cuantización propia; los bytes son los de unsloth en una revisión concreta (0d32489e) y podrían quedar desactualizados si unsloth publica nuevas revisiones.
+- Medidas de rendimiento obsoletas: las cifras de 1185 tok/s y 63,4 tok/s se obtuvieron con un backend Vulkan que el motor 1bit ya ha retirado; la model card indica que faltan re-mediciones en la ruta HRX GPU.
+- Advertencia de hardware: los datos de rendimiento solo cubren Strix Halo con el motor 1bit; no se han documentado tiempos de inferencia en GPU dedicadas o en otros backends.
+- Detalles del motor: la ruta HRX GPU es específica del motor 1bit (Apache-2.0), por lo que el uso en otros servidores (llama.cpp, Ollama, TGI) requerirá la plantilla de chat correcta y puede arrojar rendimientos distintos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/GLM-4.7-Flash-GGUF
+- Hugging Face: https://huggingface.co/1bit-MONSTER/GLM-4.7-Flash-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-4.7-Flash
-- Cuantizacion de origen: https://huggingface.co/unsloth/GLM-4.7-Flash-GGUF
-- Motor 1bit: https://github.com/1bit-MONSTER/engine
-- Revision concreta de Unsloth referenciada: https://huggingface.co/unsloth/GLM-4.7-Flash-GGUF/tree/0d32489ecb9db6d2a4fc93bd27ef01519f95474d
-- Revision del modelo base citada para la licencia: https://huggingface.co/zai-org/GLM-4.7-Flash/tree/7dd20894a642a0aa287e9827cb1a1f7f91386b67
-- Familias del autor: https://huggingface.co/1bit-MONSTER#families
+- Cuantización de unsloth: https://huggingface.co/unsloth/GLM-4.7-Flash-GGUF
+- Familia de modelos 1bit-MONSTER: https://huggingface.co/1bit-MONSTER#families
+- Guía Strix Halo: https://1bit.gg/strix-halo.html
+- Modelos medidos: https://1bit.gg/models.html
+- Metodología de medición: https://1bit.gg/bench.html
+- Notas semanales del laboratorio: https://huggingface.co/spaces/1bit-MONSTER/weekly-milestones
+- Código del motor en GitHub (Apache-2.0): https://github.com/1bit-MONSTER/engine
+- Revisión de unsloth referenciada: https://huggingface.co/unsloth/GLM-4.7-Flash-GGUF/commit/0d32489ecb9db6d2a4fc93bd27ef01519f95474d
+- Revisión del modelo base referenciada: https://huggingface.co/zai-org/GLM-4.7-Flash/tree/7dd20894a642a0aa287e9827cb1a1f7f91386b67

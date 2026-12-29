@@ -2,95 +2,79 @@
 
 ## Resumen
 
-Ego4WAM es un modelo unificado de mundo y accion (world-action model, WAM) desarrollado por HorizonRobotics para aprendizaje de robots a partir de datos humanos egocentricos. El trabajo estudia que factores importan al escalar datos humanos de primera persona para robotica: alineacion humano-robot, duracion del dato, diversidad de tareas y supervision disponible. El modelo se construye sobre el difusor de video Wan2.2-TI2V-5B y el codificador de texto UMT5-XXL, e incorpora un modulo de accion especifico para control de robots.
+Ego4WAM es un modelo de accion-mundo (world-action model) para manipulacion robotica desarrollado por HorizonRobotics. Se construye a partir del modelo de difusion video Wan2.2-TI2V-5B y del codificador de texto google/umt5-xxl, y se publica bajo libreria starvla y licencia Apache 2.0. El modelo estudia como los videos humanos en primera persona pueden mejorar los modelos de accion-mundo para robots, analizando el impacto de la escala de datos, la diversidad de tareas, el tipo de supervision y el alineamiento entre demostraciones humanas y roboticas.
 
-Tecnicamente es un transformer de difusion con dos ramas DiT (una para video y otra para accion), proyeccion de estado y VAE, empaquetado en la libreria `starvla` (namespace Python `starVLA`) y orientado a evaluacion en el simulador RoboDojo. No es un modelo `AutoModel` estandar de Transformers, sino un bundle con configuracion de inferencia propia. El repositorio incluye dos variantes: una inicializacion solo-video (Base) y una politica postentrenada en RoboDojo (Joint) lista para inferencia.
-
-La relevancia del modelo radica en su enfoque: en lugar de entrenar directamente con datos de robot, aprovecha video humano egocentrico como preentrenamiento y luego alinea con acciones de robot. Con 13.456.608.092 parametros reales en safetensors y un horizonte de accion de 32 pasos con muestreador Euler de 20 pasos, Ego4WAM es una referencia para investigacion en vision-language-action (VLA) y modelos de mundo aplicados a robotica.
+El repositorio incluye un checkpoint de preentrenamiento en video y checkpoints de benchmark para RoboDojo (variante Joint). No se dispone de informacion detallada sobre el numero de parametros totales, la longitud de contexto ni los idiomas en la informacion proporcionada, aunque el modelo base Wan2.2-TI2V-5B tiene 5B parametros de difusion. Es relevante porque combina generacion de video futuro con prediccion de acciones, un enfoque hibrido que permite transferir el conocimiento de demos humanas al control robotico. El repositorio ocupa 53,8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion con doble rama DiT (Video DiT + Action DiT), VAE y codificador de texto UMT5; framework StarVLA |
-| Parametros totales | 13.456.608.092 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | difusion video + world-action model (base Wan2.2-TI2V-5B) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizacion indicada) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (pesos y codigo propio de Ego4WAM); componentes heredados (StarVLA, FastWAM, Wan2.2, UMT5) sujetos a sus propias licencias |
-| Formato de pesos | safetensors (model.safetensors de 26.913.478.024 bytes por variante) |
-| Tamano del repo | 53.8 GB |
-| Modelo base | Wan-AI/Wan2.2-TI2V-5B-Diffusers, google/umt5-xxl |
-| Libreria | starvla |
-| Pipeline | robotics |
-| Fecha de creacion | 2026-09-29 |
-| Ultima actualizacion | 2026-10-21 |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-Ego4WAM sigue una arquitectura de modelo de mundo y accion unificada. Cada checkpoint contiene un Video DiT, un Action DiT, una proyeccion de estado, un VAE y los pesos de UMT5. El modelo parte de Wan2.2-TI2V-5B-Diffusers como inicializacion de video y de UMT5-XXL como codificador de texto. La rama de accion opera sobre representaciones de estado/accion de 32 dimensiones con un horizonte de 32 pasos, y el servidor de RoboDojo convierte las predicciones a la salida de control articular de 14 dimensiones. Las entradas son observaciones RGB de cabeza, muneca izquierda y muneca derecha, ademas de estado y geometria del entorno.
+Ego4WAM es un world-action model basado en el modelo de difusion de texto/imagen a video Wan2.2-TI2V-5B (5B parametros) con el codificador de texto google/umt5-xxl. La libreria empleada es starvla, orientada a modelos vision-language-action en robotica. El modelo se preentrena en video y se especializa en tareas de manipulacion robotica, generando futuros visuales junto con las acciones necesarias.
 
-El entrenamiento se organiza en dos etapas: una inicializacion solo-video (Ego4WAM_VideoPretrained) y un postentrenamiento en RoboDojo (Ego4WAM_VideoPretrained_RoboDojoJoint). El paper investiga como influyen la alineacion humano-robot, la duracion del dato, la diversidad de tareas y la supervision disponible en el valor del dato humano egocentrico. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon RLHF o DPO. La inferencia usa un muestreador Euler fijo de 20 pasos.
+El entrenamiento estudia el efecto del uso de videos humanos egocentricos frente a demostraciones roboticas, examinando la escala de datos, la diversidad de tareas y el alineamiento entre dominios. No se proporciona en la informacion disponible el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de video condicionada y modelado de mundo a partir de observaciones visuales.
-- Prediccion de acciones de robot en espacio de 32 dimensiones con horizonte de 32 pasos.
-- Control de robot a partir de observaciones multi-camara (cabeza y dos munecas) mas estado y geometria del entorno.
-- Inicializacion video-pretrained reutilizable para postentrenamiento Base o Joint.
-- Evaluacion integrada en el simulador RoboDojo mediante scripts de policy-server.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, vision general, audio ni modo thinking.
-- Capacidades multilingues: no disponibles.
+- Generacion de video futuro condicionado a texto e imagen (heredado de Wan2.2-TI2V-5B).
+- Prediccion de acciones para manipulacion robotica (world-action model).
+- Transferencia desde videos humanos en primera persona a demostraciones roboticas.
+- Variante de evaluacion conjunta RoboDojo (Joint).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Investigacion en aprendizaje por imitacion desde video humano: el modelo permite estudiar el impacto de la duracion y diversidad del dato egocentrico en el rendimiento de politicas roboticas, usando la variante VideoPretrained como inicializacion.
-- Evaluacion de politicas VLA en simulacion: la variante Joint se despliega con los scripts de RoboDojo para medir rendimiento en tareas de manipulacion con observaciones multi-camara.
-- Preentrenamiento de politicas con datos humanos: sirve como punto de partida para postentrenamiento con datos de robot, reduciendo la dependencia de teleoperacion costosa.
-- Modelado de mundo para planificacion: la rama de video DiT permite generar predicciones visuales que pueden usarse para evaluar la coherencia de acciones antes de ejecutarlas.
-- Transferencia humano-robot: el modelo esta disenado para alinear representaciones de video egocentrico humano con acciones de robot, util en laboratorios que recopilan datos con wearables.
-- Benchmarking de metodos de robotica: al estar empaquetado con configuracion fija (32-D estado/accion, 20 pasos Euler), facilita comparaciones reproducibles entre metodos de investigacion.
+- Manipulacion robotica en simulacion RoboDojo: el checkpoint RoboDojoJoint permite evaluar y ejecutar tareas de manipulacion en el benchmark, sirviendo de referencia para comparar politicas de control.
+- Planificacion con modelo de mundo: el modelo genera el video del futuro esperado antes de ejecutar una accion, lo que permite verificar visualmente el resultado antes de enviar la trayectoria al robot.
+- Aprendizaje a partir de videos humanos: al estar disenado para transferir conocimiento desde videos egocentricos, permite aprovechar datasets humanos mas economicos que datos teleoperados.
+- Investigacion en alineamiento humano-robot: sirve para estudiar como afecta la similitud entre demos humanas y roboticas al rendimiento de la politica final.
+- Preentrenamiento de politicas VLA: el checkpoint de preentrenamiento en video puede usarse como base congelada o inicializacion para fine-tuning en nuevas tareas de manipulacion.
+- Generacion de datos sinteticos de manipulacion: los futuros visuales generados pueden alimentar entrenamiento de politicas adicionales en entornos simulados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona evaluacion en RoboDojo, pero no incluye cifras numericas de rendimiento ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Con 13.456.608.092 parametros y pesos safetensors de 26.913.478.024 bytes por variante, se requiere al menos el equivalente a los pesos en precision nativa; no se documentan cuantizaciones oficiales.
-- GPU recomendadas: no disponible. Por el tamano del modelo y el repo de 53.8 GB, se espera necesidad de GPUs de datacenter (A100, H100) para inferencia comoda.
-- Cabe en consumer GPU: no confirmado; el tamano de pesos y la ausencia de cuantizaciones oficiales lo hacen poco probable en GPUs de consumo sin adaptaciones.
-- Opciones de despliegue: scripts de policy-server de RoboDojo incluidos en la release de codigo; carga mediante `baseframework.from_pretrained` de `starVLA`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM para inferencia: no disponible en la informacion proporcionada; el modelo base Wan2.2-TI2V-5B implicaria requisitos propios de un modelo de difusion de 5B.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la model card no detalla servidores de inferencia; la libreria declarada es starvla.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ego4WAM | 13.456.608.092 | no disponible | World-action model para robotica | Apache-2.0 | Hugging Face, bundle starvla |
-| Wan2.2-TI2V-5B-Diffusers | no disponible en esta ficha | no disponible | Generacion de video | no disponible en esta ficha | Hugging Face |
-| StarVLA (framework) | no disponible | no disponible | Framework VLA | licencia original | release de codigo |
-
-No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con otros modelos VLA o world-action de la misma categoria. Los datos de parametros, contexto y rendimiento de las alternativas no estan disponibles.
+No disponible. No se han proporcionado datos sobre modelos comparables de world-action de manipulacion robotica.
 
 ## Limitaciones y advertencias
 
-- No es un bundle estandar de Transformers `AutoModel`; requiere la libreria `starvla` y su configuracion de inferencia especifica.
-- La variante VideoPretrained no es una politica postentrenada para acciones de robot; usarla como tal es un error de uso.
-- La release no incluye los checkpoints RoboDojo inicializados en Wan ni los pesos Base video-pretrained de RoboDojo.
-- La evaluacion esta ligada a una version fijada de RoboDojo; no apunta al protocolo oficial actual de leaderboard ni al reentrenamiento con datos sincronizados mas recientes.
-- Un smoke test de una sola tarea no reproduce el rendimiento de la suite completa.
-- Las semillas del entorno no fijan por si solas el flujo RNG del modelo, lo que afecta a la reproducibilidad.
-- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de idioma; al ser un modelo de robotica y no de texto general, estos riesgos no aplican de la forma habitual.
-- Restricciones de licencia: los pesos y el codigo propio son Apache-2.0, pero Wan2.2, UMT5, datasets, SDKs de simulador y assets de benchmark mantienen sus propios terminos; revisar NOTICE y LICENSES antes de uso comercial.
-- No se documentan cuantizaciones oficiales, lo que limita el despliegue en hardware modesto.
+- No se dispone de datos sobre sesgos, idiomas o contexto, por lo que no pueden evaluarse limitaciones en esas dimensiones.
+- Al ser un modelo de difusion generativa, existe riesgo de alucinacion visual en los futuros video generados.
+- El recuento de parametros no esta verificado; no debe inferirse VRAM o tamano de pesos a partir de el.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), el modelo deriva de Wan2.2-TI2V-5B y google/umt5-xxl, por lo que las condiciones de los modelos base deben verificarse.
+- Uso orientado a investigacion en robotica y manipulacion; no se especifican garantias de robustez en produccion.
+- El repositorio (53,8 GB) requiere una infraestructura de almacenamiento considerable para clonar los checkpoints.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HorizonRobotics/Ego4WAM
+- Proyecto: https://sunzhihao18.github.io/Ego4WAM/
 - Paper: https://arxiv.org/abs/2609.40341
-- Project page: https://sunzhihao18.github.io/Ego4WAM/
-- Modelo base de video: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
-- Codificador de texto: https://huggingface.co/google/umt5-xxl
-- Revision plana inicial: `262306ba29e9a4581ac5f714b90711498917444f`
+- Checkpoint preentrenamiento video: https://huggingface.co/HorizonRobotics/Ego4WAM/blob/main/Ego4WAM_VideoPretrained/README.md
+- Checkpoint RoboDojo Joint: https://huggingface.co/HorizonRobotics/Ego4WAM/blob/main/Ego4WAM_VideoPretrained_RoboDojoJoint/README.md
+- Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
+- Codificador de texto base: https://huggingface.co/google/umt5-xxl

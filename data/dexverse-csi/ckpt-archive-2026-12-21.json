@@ -36,5 +36,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Across Bridge SDK: Automate L2 Transfers in 12 Steps",
+      "url": "https://shattered.io/across-bridge-sdk-automate-l2-transfers-2026/",
+      "snippet": "Sep 21, 2026 · Learn to automate Across bridge transfers across Arbitrum, Base, and Optimism with a Node.js SDK tutorial: quotes, …Read more"
+    }
+  ]
 }

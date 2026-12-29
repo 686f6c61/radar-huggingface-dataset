@@ -2,112 +2,125 @@
 
 ## Resumen
 
-PiNozCam es un conjunto de modelos de detección de objetos precompilados y precuantizados, publicados por DrAlexLiu como artefactos de compilación para el plugin OctoPrint-PiNozCam, un detector de fallos en impresión 3D que monitoriza la cámara del extrusor. No se trata de un modelo de lenguaje ni de un modelo fundacional: es un detector de visión por computador empaquetado en múltiples formatos de runtime (ExecuTorch, RKNN, NBG, hbdk, CoreML) para ejecutarse en CPU, GPU y NPU de placas embebidas de bajo consumo.
+PiNozCam es un detector de objetos especializado en la deteccion de "spaghetti" en impresiones 3D, es decir, filamento suelto que la impresora deposita en el aire cuando una pieza se rompe o una capa falla. Lo desarrolla DrAlexLiu como componente de IA del plugin gratuito OctoPrint-PiNozCam, y esta disenado para ejecutarse integramente en placas locales (Raspberry Pi, NPU de Rockchip, D-Robotics, Allwinner, Apple Neural Engine, GPU Vulkan), sin enviar imagenes a la nube.
 
-El repositorio no está pensado para instalación directa por parte del usuario final. Cada archivo es una entrada de build que el pipeline de release del plugin descarga fijándose por SHA de commit; el plugin distribuye después cada modelo dentro de un Wheel de runtime específico de plataforma. El tamaño total del repositorio es de 0,4 GB y la licencia es AGPL-3.0, coherente con la del plugin.
+Se trata de un detector CNN de una sola clase (spaghetti) con cuantizacion int8, version 1.1.2rc1, que acepta entradas de 1280x736, 640x384 o 640x352 pixeles. Su relevancia radica en que es una prueba practica de inferencia en el borde (edge AI) sobre hardware muy limitado, incluida una Raspberry Pi Zero 2 W con 512 MB de RAM, y en que reduce la dependencia de servicios cloud para monitorizacion industrial de bajo coste.
 
-La relevancia actual reside en su enfoque de despliegue en el borde: un único contrato de entrada y salida (640x384 RGB, normalización dentro del grafo, salida de 10 tensores) implementado sobre nueve formatos de acelerador distintos, con cuantización int8 y verificaciones de integridad por commit y digest. Es un caso práctico de ingeniería de distribución de modelos para hardware heterogéneo.
+El repositorio ocupa 1,0 GB e incluye multiples artefactos compilados (`.pte`, `.rknn`, `.bin`, `.nb`) para diferentes familias de chips.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | red neuronal convolucional de detección de objetos (detalles de capas no disponibles) |
+| Arquitectura | CNN detector de objetos (feature pyramid de cinco niveles), una clase: spaghetti |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada de imagen 640x384 RGB) |
-| Tipos de cuantizacion | int8 en todos los artefactos publicados |
-| Idiomas soportados | no aplica (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | AGPL-3.0 |
-| Formato de pesos | ExecuTorch `.pte` (CPU, GPU, CoreML), RKNN `.rknn`, NBG `.nb`, hbdk `.bin` |
-| Tarea | object-detection |
-| Entrada | 640x384 RGB, valores 0-255, normalización interna al grafo |
-| Salida | 10 tensores decodificados por el plugin en cajas, puntuaciones y fracción de severidad |
-| Preprocesado obligatorio | redimensionado con BICUBIC por defecto de Pillow, ajuste con relleno negro (sin estiramiento) |
-| Tamaño del repositorio | 0,4 GB |
-| Descargas | 236 |
-| Likes | 0 |
-| Fecha de creación | 2026-08-16 |
-| Última actualización | 2026-11-29 |
+| Longitud de contexto | no aplica (modelo de vision por imagen) |
+| Tipos de cuantizacion | int8 |
+| Idiomas soportados | no disponible (modelo de vision; etiquetas en ingles: "spaghetti") |
+| Licencia | CC BY-SA 3.0 |
+| Formato de pesos | `.pte` (ExecuTorch), `.rknn` (Rockchip), `.bin` (D-Robotics), `.nb` (Allwinner); int8 |
+| Tamano del repo | 1,0 GB |
+| Version | 1.1.2rc1 |
+| Resolucion de entrada | 1280x736, 640x384 o 640x352 |
+| Salida | 10 tensores (puntuaciones y cajas de los cinco niveles del feature pyramid) |
+| Descargas / likes | 284 descargas, 1 like |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la topología interna de la red (número de capas, bloques, mecanismo de detección ni función de pérdida). Lo que sí se especifica es el contrato de inferencia: entrada de imagen RGB de 640x384 con normalización integrada en el grafo, de modo que el llamador solo debe redimensionar; el fotograma se escala para encajar y se rellena con negro, nunca se estira, y el rectángulo de contenido se pasa junto a la imagen para que la severidad se mida sobre el contenido real de la cámara y no sobre el relleno.
+La red es una CNN detectora compacta derivada de un modelo preentrenado en imagenes de objetos cotidianos. Sobre esa base se realizo ajuste fino con imagenes de impresiones 3D reales generadas por las propias impresoras del proyecto, tanto impresiones fallidas como correctas, capturadas con camaras de boquilla y camaras de vision general. Posteriormente el autor redujo el tamano de la red, la reentreno y convirtio los pesos a int8 por chip, con variantes de kernels (por ejemplo `wino`, `wpad`, `res2`, `lmres2`) adaptadas a las capacidades de cada CPU.
 
-El preprocesado es parte crítica del modelo: el redimensionado debe usar BICUBIC por defecto de Pillow, que es el empleado en todas las imágenes de calibración y en todas las cifras de precisión publicadas. OpenCV con `INTER_CUBIC` introduce 3,2 veces el error total de cuantización int8 del modelo y puede invertir una alarma, porque Pillow aplica antialiasing al reducir y OpenCV no, y los coeficientes bicúbicos difieren (-0,5 frente a -0,75).
-
-La cuantización es int8 en todos los destinos. Los dos artefactos `constrained` para CPU Arm sin instrucción de producto punto (Cortex-A53, A72) emplean un operador Winograd F(4,3) int8 personalizado compilado en el demonio PiNozCam, y requieren el runtime 1.1.2 o superior; un runtime ExecuTorch estándar los rechaza al cargar por operador ausente. Sus detecciones son idénticas byte a byte a las de `cpu/nozcam-cpu.pte`; solo son más rápidos en núcleos sin `SDOT`, donde la ruta int8 de XNNPACK es más lenta. Los archivos CPU son portables y bit-idénticos entre arquitecturas, porque la inferencia int8 es aritmética entera sin reasociación en coma flotante.
-
-No se dispone de información sobre el conjunto de datos de entrenamiento, el número de tokens o muestras, ni sobre si hubo ajuste fino con RLHF o DPO (no aplicable en un detector visual).
+La entrada es RGB con valores 0-255; la propia red realiza la normalizacion. La imagen debe escalarse manteniendo la proporcion (Pillow, bicubico) y rellenarse con negro el resto. En los ficheros de Rockchip las puntuaciones se emiten antes de la sigmoide. Los `.pte` requieren el runtime de PiNozCam, ya que algunos usan una convolucion rapida propia ausente en ExecuTorch estandar. Los datos de entrenamiento no son publicos.
 
 ## Capacidades
 
-- Detección de fallos de impresión 3D a partir de la cámara del extrusor, con salida de cajas, puntuaciones y una fracción de severidad.
-- Inferencia int8 sobre CPU (armhf, aarch64, x86-64, macOS arm64), GPU Vulkan (aarch64, x86-64), NPU Rockchip (RK3566, RK3576, RK3588), NPU Allwinner con VeriSilicon VIP (A733 con VIPLite v2.0 y T527 con VIPLite v1.13), BPU de D-Robotics RDK X5 (bayes-e) y Apple Neural Engine vía CoreML.
-- Contrato de entrada y salida idéntico en todos los destinos, con posprocesado compartido en el plugin.
-- Preprocesado con ajuste y relleno que preserva la relación de aspecto y permite medir severidad contra el contenido de la cámara.
-- Verificación de integridad mediante SHA de commit resuelto (cabecera `x-repo-commit`) y digest de archivo (`SHA256SUMS`).
-- Versionado por commit con nombres de archivo inmutables, lo que permite actualizar un destino sin afectar a los demás y revertir de forma content-addressed.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
+- Deteccion de un unico tipo de defecto: spaghetti (filamento suelto en el aire, sobre la pieza o sobre la cama).
+- Deteccion desde camara de boquilla y desde camara de vision general de la impresora.
+- Salida de cajas delimitadoras con puntuacion entre 0 y 1 por deteccion.
+- Analisis temporal: una sola imagen no dispara nada; PiNozCam evalua las imagenes de los ultimos dos minutos antes de alertar, pausar o detener la impresion.
+- Ejecucion 100 % local en CPU ARM/x86, GPU Vulkan, Apple Neural Engine y NPU de Rockchip, D-Robotics y Allwinner.
+- Integracion con OctoPrint mediante plugin.
+- No detecta: subextrusion, stringing, desplazamiento de capa, warping ni boquilla obstruida sin filamento suelto.
 
 ## Casos de uso
 
-- Detección de fallos en impresión 3D con OctoPrint: el plugin ejecuta el modelo sobre los fotogramas de la cámara del extrusor y decodifica las 10 salidas en cajas y fracción de severidad para disparar alarmas o pausar la impresión.
-- Despliegue en placas Rockchip RK3566/RK3576/RK3588: se usa el `.rknn` correspondiente para aprovechar la NPU integrada y liberar la CPU del host de impresión.
-- Despliegue en Allwinner A733 o T527: se selecciona el `.nb` con la versión mayor de VIPLite adecuada (v2.0 o v1.13), ya que los dos archivos no son intercambiables aunque compartan IP VeriSilicon VIP.
-- Despliegue en D-Robotics RDK X5: se emplea `nozcam-x5.bin` sobre la BPU bayes-e para inferencia int8 en placa dedicada.
-- Aceleración en Apple Silicon: `nozcam-coreml.pte` ejecuta el payload `.mlpackage` en el Neural Engine en macOS arm64, útil para estaciones de monitorización basadas en Mac.
-- Hosts sin acelerador dedicado: `cpu/nozcam-cpu.pte` cubre armhf, aarch64, x86-64 y macOS arm64 con resultados bit-idénticos entre arquitecturas, lo que simplifica la validación.
-- Equipos Arm de bajos recursos: las variantes `constrained` y `constrained-lowmem` cubren Cortex-A53/A72 con 1 GB o más de RAM y con menos de 768 MiB respectivamente, usando Winograd int8 para compensar la ausencia de `SDOT`.
-- Integración en pipelines de release: el repositorio actúa como fuente de artefactos fijados por SHA de commit, lo que permite builds reproducibles y auditoría de contenido.
+- Monitorizacion autonomica de impresion 3D en granja de impresoras: el plugin analiza las ultimas dos minutos de imagenes y pausa o detiene la impresora cuando detecta spaghetti, evitando acumular filamento sobre una pieza ya fallida y ahorrando material y horas de maquina.
+- Instalacion en Raspberry Pi Zero 2 W: con 2,4 s por comprobacion sobre 3 nucleos y 512 MB de memoria, es viable como sistema de bajo coste en impresoras domesticas o equipos de laboratorio docente.
+- Impresion con camara de boquilla: la deteccion temprana de filamento en el aire permite abortar la pieza en las primeras capas, antes de que el fallo sea visible en una camara general.
+- Agregacion de datos en laboratorio de materiales: el registro de alertas (6 alarmas sobre 90 impresiones correctas con el modelo 640x384) sirve como senal para auditar tasas de fallo por material o geometria.
+- Inferencia en NPU de placa RK3588 (0,13 s por comprobacion) o Jetson Orin Nano Super (0,09 s): adecuado para sistemas con varias camaras compartiendo un mismo SoC.
+- Prototipo de research en edge AI: el repositorio ofrece artefactos int8 para siete familias de hardware, lo que permite comparar latencia y exactitud entre CPU, GPU, NPU y Neural Engine con un mismo modelo base.
+- Base para una expansion a otras clases de fallo: al ser un detector generico con una sola clase, sirve de plantilla metodologica para anadir clases (subextrusion, warping) con datos propios.
+- Auditoria de privacidad: al no salir ninguna imagen de la placa, encaja en entornos con requisitos de confidencialidad sobre las piezas impresas.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica precisión frente al modelo fp32 sobre el conjunto de calibración del proyecto (34 fotogramas, todos en 16:9), con el mismo preprocesado de ajuste y relleno, emparejando cajas por vecino más cercano y promediando la desviación sobre todas las cajas.
+Exactitud declarada por el autor sobre impresiones completas no vistas en entrenamiento (80 fallidas y 90 correctas), con sensibilidad por defecto y medida antes del cambio a int8:
 
-| Archivo | Desviación absoluta media de puntuación | Acuerdo en número de cajas |
+| Metrica | 1280x736 | 640x384 |
 |---|---:|---:|
-| `npu/nozcam-t527.nb` | 0,0222 | 34/34 |
-| `npu/nozcam-coreml.pte` | 0,0078 | 26/34 |
+| Impresiones fallidas detectadas | 75 de 80 | 77 de 80 |
+| Impresiones correctas con alarma | 6 de 90 | 6 de 90 |
 
-El propio autor advierte que ese conjunto es a la vez calibración y evaluación, y que todos los fotogramas son 16:9: puede detectar una regresión, pero no confirmar precisión en escenas no vistas ni en otras relaciones de aspecto. Las cifras de los demás destinos se publican con el plugin, no en este repositorio, porque se midieron en su hardware correspondiente. No hay datos publicados de latencia ni throughput.
+En las seis impresiones correctas con alarma del modelo 640x384, una revision humana confirmo que dos tenian realmente un fallo y dos eran ambiguas.
+
+En generalizacion a impresoras no vistas en entrenamiento, con 45 impresiones correctas de esas impresoras, se produjeron 3 alarmas con 1280x736 y 8 con 640x384.
+
+Latencia por comprobacion (de la imagen de camara al resultado):
+
+| Placa | Ejecucion | Tiempo |
+|---|---|---:|
+| Raspberry Pi 5 | CPU, 2 nucleos | 0,31 s |
+| Raspberry Pi CM4 (como Raspberry Pi 4) | CPU, 2 nucleos | 1,4 s |
+| Raspberry Pi Zero 2 W | CPU, 3 nucleos | 2,4 s |
+| Orange Pi 3B (RK3566) | NPU | 0,7 a 0,8 s |
+| LubanCat-4 (RK3588) | NPU | 0,13 s |
+| D-Robotics RDK X5 | NPU | 0,25 s |
+| Jetson Orin Nano Super | GPU | 0,09 s |
+| Mac mini M4 | Neural Engine | 0,015 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el sentido habitual; el modelo es int8 y está pensado para memoria unificada o NPU. El repositorio completo ocupa 0,4 GB, pero cada artefacto individual es una fracción de ese tamaño (no se publica el tamaño por archivo).
-- CPU: cualquier armhf, aarch64, x86-64 o macOS arm64 con `cpu/nozcam-cpu.pte`. Para Cortex-A53/A72 sin `SDOT`, usar las variantes `constrained` (1 GB de RAM o más) o `constrained-lowmem` (menos de 768 MiB).
-- GPU: Vulkan en aarch64 o x86-64 con `gpu/nozcam-gpu.pte`.
-- NPU: Rockchip RK3566, RK3576 y RK3588; Allwinner A733 (VIPLite v2.0) y T527 (VIPLite v1.13); D-Robotics RDK X5 (BPU bayes-e); Apple Neural Engine en macOS arm64.
-- GPU de escritorio tipo A100, H100 o RTX 4090: no aplica; no hay artefactos CUDA ni se documenta soporte para estas tarjetas.
-- Opciones de despliegue: runtime ExecuTorch (CPU, GPU y CoreML), runtime RKNN de Rockchip, VIPLite de VeriSilicon, toolchain hbdk de D-Robotics y el demonio PiNozCam 1.1.2 o superior para los artefactos `constrained`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM: el fichero para Raspberry Pi Zero 2 W esta adaptado a 512 MB de memoria (variante `wino-lmres2-wpad`). Toda la inferencia es int8.
+- GPU de escritorio: no requiere GPU; existe un fichero Vulkan (`gpu/mix_736.vk.int8.pte`) para GPU compatibles con Vulkan.
+- Aceleradores: Apple Neural Engine (`npu/mix_736.coreml.int8.pte`), NPU Rockchip RK3566/RK3576/RK3588, D-Robotics RDK X5 y Allwinner A733/T527.
+- Cabe en cualquier Raspberry Pi (desde Pi 3 hasta Pi 5 y CM4), ademas de PC/Mac en CPU.
+- Despliegue: runtime de PiNozCam sobre ExecuTorch (los `.pte` pueden no funcionar con ExecuTorch estandar por la convolucion rapida propia); los ficheros NPU solo corren en su chip concreto. No se mencionan vLLM, llama.cpp ni Ollama, al no ser un modelo de lenguaje.
+- Latencia: de 0,015 s (Mac mini M4) a 2,4 s (Raspberry Pi Zero 2 W) por comprobacion.
+- Caveat de madurez: los ficheros para RK3576, A733 y T527 solo se han ejecutado en simuladores del fabricante, no en placa real.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. No se publican parámetros, contexto ni métricas de rendimiento que permitan una comparación cuantitativa con otros detectores de fallos de impresión 3D o detectores de objetos para el borde.
+No se han publicado en la informacion disponible comparativas con otros detectores de fallos de impresion 3D. Se pueden citar como referencias categoricas genericas, sin datos de rendimiento comparables:
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Clases | Licencia | Hardware objetivo |
 |---|---|---|---|---|
-| PiNozCam | no disponible | no aplica | AGPL-3.0 | Hugging Face, artefactos por commit |
-| Alternativas | no disponible | no disponible | no disponible | no disponible |
+| PiNozCam 1.1.2rc1 | CNN detector int8 | 1 (spaghetti) | CC BY-SA 3.0 | CPU ARM/x86, GPU Vulkan, NPU, Neural Engine |
+| Detectores genericos de objetos (p. ej. familias YOLO) | CNN detector | decenas de clases | variable | GPU, CPU |
+| Clasificadores de fallo a medida en la nube | CNN/cloud | variable | no disponible | servidores con GPU |
+
+La ventaja diferencial de PiNozCam es el despliegue en dispositivos muy limitados con cuantizacion int8 y artefactos precompilados por chip; la contrapartida es el alcance de una unica clase de defecto.
 
 ## Limitaciones y advertencias
 
-- Cada modelo NPU está atado a un chip concreto: todo `.rknn` y `.nb` lleva un identificador de hardware y es rechazado al cargar por cualquier otro destino. Los dos archivos de Allwinner apuntan además a versiones mayores de runtime incompatibles entre sí.
-- `nozcam-coreml.pte` es un archivo ExecuTorch pero su carga útil es un `.mlpackage` de CoreML, por lo que solo puede cargarse en silicio Apple. Solo los archivos CPU son portables.
-- Los artefactos `constrained` exigen el runtime PiNozCam 1.1.2 o superior por su operador Winograd F(4,3) int8 personalizado; un runtime ExecuTorch estándar los rechaza.
-- El redimensionado debe ser BICUBIC de Pillow: usar OpenCV `INTER_CUBIC` introduce 3,2 veces el error de cuantización int8 y puede invertir una alarma.
-- El conjunto de evaluación es el mismo que el de calibración y solo contiene fotogramas 16:9; no hay evidencia publicada de precisión en escenas no vistas ni en otras relaciones de aspecto.
-- No se publican métricas de latencia ni throughput por destino, lo que dificulta dimensionar el hardware.
-- No se detalla el conjunto de entrenamiento ni la topología de la red, lo que limita la evaluación independiente de sesgos y de riesgo de falsos positivos o negativos.
-- El repositorio no debe someterse a `super_squash_history`, borrarse, recibir force-push sobre `main` ni mover tags: cada build fija un SHA de commit y estas operaciones romperían todos los builds fijados a la vez, incluidas versiones ya publicadas.
-- La licencia AGPL-3.0 impone obligaciones de copyleft sobre el software que integre el modelo y se distribuya en red; debe revisarse antes de un uso comercial propietario.
-- Los nombres de archivo son inmutables: una red genuinamente distinta (no una recalibración, sino con formas de entrada o salida diferentes) debe ir en un directorio nuevo, no en un commit nuevo sobre los mismos nombres.
+- Detecta unicamente spaghetti. No detecta subextrusion, stringing, desplazamiento de capa, warping ni boquilla obstruida sin filamento suelto.
+- Rendimiento inferior en impresoras no vistas durante el entrenamiento: las alarmas falsas pasan de 0 a 3 (1280x736) y de 6 a 8 (640x384) sobre 45 impresiones correctas.
+- Tasa de falsas alarmas medida: 6 sobre 90 impresiones correctas en el conjunto de prueba principal, de las cuales solo 2 se confirmaron como fallos reales.
+- Las metricas de exactitud se midieron antes de la cuantizacion a int8; los ficheros int8 pueden diferir ligeramente.
+- El modelo no es un dispositivo de seguridad: no ve fuego, calor ni humo.
+- Recomendacion del autor: empezar en modo "solo alerta" y habilitar pausa o parada solo tras varias impresiones con alertas correctas.
+- Licencia CC BY-SA 3.0: permite uso comercial, pero obliga a atribucion y a compartir bajo la misma licencia las obras derivadas; conviene revisar implicaciones si se integra en producto propietario.
+- Los datos de entrenamiento no son publicos, lo que impide auditar sesgos o composicion del dataset.
+- Los ficheros RK3576, A733 y T527 no se han validado en placa real.
+- Los `.pte` dependen de un runtime especifico (PiNozCam) y pueden no cargar en ExecuTorch estandar.
+- Uso de versiones: debe referenciarse el commit completo en la URL de descarga, no `main`, para fijar una version reproducible.
+- Idiomas: no aplica a vision, pero las etiquetas y documentacion estan en ingles; los mensajes de la interfaz dependen del plugin OctoPrint.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/DrAlexLiu/PiNozCam
-- Repositorio del plugin OctoPrint-PiNozCam: https://github.com/DrAlexLiu/OctoPrint-PiNozCAM
-- Patrón de descarga fijada por commit: https://huggingface.co/DrAlexLiu/PiNozCam/resolve/<commit-sha>/npu/nozcam-t527.nb
-- Referencia de cambios por versión: `CHANGELOG.md` del repositorio (ruta no disponible como URL directa)
-- Sumas de verificación: `SHA256SUMS` del repositorio (ruta no disponible como URL directa)
+- Hugging Face: https://huggingface.co/DrAlexLiu/PiNozCam
+- Repositorio del plugin y codigo: https://github.com/DrAlexLiu/OctoPrint-PiNozCam
+- Decodificador y fuentes: https://github.com/DrAlexLiu/OctoPrint-PiNozCam/tree/master/src
+- Documentacion de rendimiento por placa: https://pinozcam.readthedocs.io/en/latest/performance/
+- CHANGELOG del proyecto: CHANGELOG.md (dentro del repositorio de Hugging Face)
+- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.

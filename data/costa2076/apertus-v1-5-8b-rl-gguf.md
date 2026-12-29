@@ -2,48 +2,47 @@
 
 ## Resumen
 
-Apertus-v1.5-8B-RL-GGUF es una cuantización en formato GGUF del modelo Apertus-v1.5-8B-RL de Swiss AI, publicada por el usuario Costa2076 en Hugging Face. Se trata de un modelo conversacional de aproximadamente 8.600 millones de parámetros (8.609.083.456 según los metadatos del Hub) destinado a inferencia local mediante runtimes compatibles con GGUF, como llama.cpp u Ollama.
+Costa2076/Apertus-v1.5-8B-RL-GGUF es una cuantización en formato GGUF del modelo base swiss-ai/Apertus-v1.5-8B-RL, publicada por el usuario Costa2076 en Hugging Face. El objetivo de esta versión es ofrecer los pesos originales cuantizados en Q4_K_M y Q5_K_M para su ejecución con llama.cpp y herramientas compatibles, reduciendo el requisito de VRAM sin salir del ecosistema de inferencia local.
 
-El repositorio tiene un tamaño de 11,6 GB, lo que indica que incluye varias cuantizaciones del modelo base. La licencia declarada es Apache 2.0, al igual que la del modelo del que deriva. La model card publicada es mínima: solo incluye los campos de licencia y modelo base, sin documentación adicional sobre arquitectura, datos de entrenamiento o capacidades.
+El modelo base procede de Swiss AI y tiene 8.609.083.456 parámetros (aproximadamente 8,6 mil millones), lo que lo sitúa en la categoría de modelos de ~8B para generación de texto multilingüe y uso conversacional. La licencia Apache 2.0 permite uso comercial y modificación, y el repo ocupa 11,6 GB en total, coherente con varias cuantizaciones del mismo checkpoint de 8B.
 
-Su relevancia radica en que facilita la ejecución en hardware de consumo de un modelo de la familia Apertus, al empaquetarlo en GGUF. No obstante, al tratarse de una cuantización de terceros con cero descargas y sin documentación técnica propia, debe evaluarse con cautela antes de usarla en producción.
+La relevancia de esta ficha es práctica: permite a desarrolladores e investigadores evaluar rápidamente si esta cuantización encaja en su infraestructura (GPU de consumo, estaciones de trabajo o servidores sin aceleradores de gama alta) antes de adoptarla en producción. No se dispone de información detallada sobre el entrenamiento o el rendimiento del modelo base en la información proporcionada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: swiss-ai/Apertus-v1.5-8B-RL) |
-| Parámetros totales | 8.609.083.456 (según metadatos del Hub) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF; niveles concretos no disponibles |
-| Idiomas soportados | no disponibles |
+| Arquitectura | Transformer (según el modelo base, no detallada en la información disponible) |
+| Parametros totales | 8.609.083.456 (~8,6B) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M y Q5_K_M (GGUF) |
+| Idiomas soportados | Multilingüe (etiqueta genérica; lista concreta no disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base en la documentación proporcionada; los metadatos del Hub solo confirman que deriva de swiss-ai/Apertus-v1.5-8B-RL. El sufijo "RL" del nombre del modelo base sugiere un ajuste mediante aprendizaje por refuerzo, pero no hay detalles publicados en la información disponible sobre el proceso, los datos o los hiperparámetros.
+La información proporcionada no detalla la arquitectura interna del modelo base swiss-ai/Apertus-v1.5-8B-RL más allá de su naturaleza de transformer de ~8,6B parámetros para generación de texto. Tampoco se especifican los datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO, aunque el sufijo "RL" del nombre del modelo base sugiere que se aplicó algún tipo de refinamiento por refuerzo.
 
-Tampoco se documentan en esta ficha el número de tokens de entrenamiento, la composición del dataset ni innovaciones técnicas específicas. El único dato técnico cierto es que el repositorio contiene pesos cuantizados en GGUF con un tamaño total de 11,6 GB, lo que implica la presencia de múltiples variantes de cuantización.
+Esta publicación concreta es una cuantización de terceros: el autor Costa2076 ha convertido los pesos del modelo base a formato GGUF con niveles Q4_K_M y Q5_K_M. No se ha documentado en la información disponible si la cuantización incluyó calibración específica, evaluación de pérdida tras cuantizar ni comparación con el modelo original en tareas de referencia.
 
 ## Capacidades
 
-- Generación de texto conversacional (etiqueta "conversational" en los metadatos).
-- Compatibilidad con endpoints de inferencia (etiqueta "endpoints_compatible").
-- Capacidades de razonamiento, código, matemáticas o multilingüismo: no disponibles en la documentación.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (modo de razonamiento con etiquetas think, visión, audio): no disponibles.
+- Generación de texto en formato conversacional y de un solo turno.
+- Soporte multilingüe declarado mediante la etiqueta "multilingual", sin lista detallada de idiomas.
+- Compatible con endpoints de Hugging Face (etiqueta endpoints_compatible).
+- Ejecución en llama.cpp y runtimes compatibles con GGUF.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio, modo thinking ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: el formato GGUF permite ejecutar el modelo en un portátil o estación de trabajo con llama.cpp u Ollama, sin necesidad de GPU de centro de datos, para validar flujos de chat antes de pasar a producción.
-- Inferencia en entornos sin conexión: al poder ejecutarse en local, es adecuado para aplicaciones con requisitos de privacidad donde los datos no pueden salir del dispositivo, siempre que se valide previamente la calidad del modelo base.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye varias cuantizaciones (11,6 GB en total), lo que permite medir el intercambio entre calidad y tamaño en tareas concretas de la organización.
-- Integración en pipelines de CI para pruebas de regresión de prompts: un modelo de 8B en GGUF puede ejecutarse en runners con CPU o GPU modesta para detectar cambios de comportamiento en prompts versionados.
-- Servicio de chat interno de baja concurrencia: con una única GPU de consumo, el modelo puede atender un volumen reducido de conversaciones en una herramienta interna, aunque el throughput no está documentado.
-- Base para ajuste fino posterior: al estar bajo Apache 2.0, los pesos pueden servir como punto de partida para adaptaciones con LoRA en dominios específicos, tras verificar la licencia del modelo base.
+- Inferencia local en estaciones de trabajo: cargar la cuantización Q4_K_M (~5 GB) o Q5_K_M (~6 GB) en llama.cpp para prototipos de generación de texto sin depender de APIs externas.
+- Asistentes conversacionales autoalojados: desplegar el modelo en un servidor propio con Apache 2.0 para aplicaciones internas de chat donde la confidencialidad de los datos sea prioritaria.
+- Evaluación comparativa de cuantizaciones: medir la degradación de calidad entre Q4_K_M y Q5_K_M frente al modelo base en tareas de generación abierta para decidir el nivel óptimo de compresión.
+- Integración en aplicaciones de escritorio: usar los GGUF con bindings de llama.cpp en herramientas de escritorio (por ejemplo, asistentes de redacción o resumen) que deban funcionar offline.
+- Generación de texto multilingüe en entornos con recursos limitados: aprovechar la etiqueta multilingüe del modelo base en tareas de redacción o traducción informal cuando no se dispone de GPUs de datacenter.
+- Base para fine-tuning ligero o adaptación con LoRA: partir del modelo original y usar la cuantización para validar prototipos antes de invertir en entrenamiento completo.
 
 ## Benchmarks y rendimiento
 
@@ -51,30 +50,30 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta; para un modelo de 8,6B parámetros en GGUF, las cuantizaciones de 4 bits suelen ocupar del orden de 5 GB, las de 8 bits unos 9 GB y FP16 unos 17 GB. Estas cifras son estimaciones generales del formato, no datos publicados por el autor.
-- GPU recomendadas: no disponibles. Por tamaño, el modelo podría ejecutarse en GPUs de consumo como RTX 4090 (24 GB) en cuantizaciones de 4 a 8 bits, y en GPUs de centro de datos como A100 o H100 sin problema de memoria.
-- Cabe en GPU de consumo: previsiblemente sí en cuantizaciones de 4 bits en GPUs con 8 GB o más, aunque no hay confirmación del autor.
-- Opciones de despliegue: llama.cpp, Ollama y otros runtimes compatibles con GGUF; vLLM y TGI no se mencionan en la documentación.
+- VRAM estimada: Q4_K_M en torno a 5-6 GB; Q5_K_M en torno a 6-7 GB (estimación basada en el tamaño de parámetros; no confirmada por el autor).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para Q4_K_M; 8-12 GB para Q5_K_M con contexto moderado.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070 y superiores.
+- Opciones de despliegue: llama.cpp, Ollama (a partir del GGUF), y servidores compatibles con GGUF como llama-cpp-python o text-generation-webui. vLLM y TGI no soportan GGUF de forma nativa en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Costa2076/Apertus-v1.5-8B-RL-GGUF | 8,6B | no disponible | Apache 2.0 | GGUF | Cuantización de terceros, sin documentación técnica |
-| swiss-ai/Apertus-v1.5-8B-RL | no disponible | no disponible | no disponible en esta ficha | no disponible | Modelo base original |
-| Otros modelos de 8B en GGUF | ~7-9B | variable | variable | GGUF | No disponibles datos concretos en la información proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Costa2076/Apertus-v1.5-8B-RL-GGUF | ~8,6B | No disponible | Apache 2.0 | GGUF |
+| swiss-ai/Apertus-v1.5-8B-RL (base) | ~8,6B | No disponible | Apache 2.0 | Safetensors (previsible, no confirmado) |
+| Otras cuantizaciones GGUF de modelos ~8B | ~7-9B | Variable | Variable | GGUF |
 
-No se dispone de información suficiente para establecer comparativas de rendimiento con alternativas concretas.
+No se dispone de datos de rendimiento ni de modelos comparables concretos en la información proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos, riesgos de alucinación ni limitaciones de idioma; deben evaluarse empíricamente antes de cualquier uso en producción.
-- El repositorio es una cuantización no oficial publicada por un tercero (Costa2076) con cero descargas y cero likes en el momento de la consulta; no hay garantía de que los pesos correspondan fielmente al modelo base.
-- No se especifican los niveles de cuantización incluidos ni sus parámetros, lo que impide anticipar la pérdida de calidad.
-- La licencia Apache 2.0 se declara en los metadatos, pero la licencia del modelo base swiss-ai/Apertus-v1.5-8B-RL no se ha verificado en la información proporcionada; conviene comprobarla antes de uso comercial.
-- El contexto máximo no está documentado, por lo que no debe asumirse una ventana larga sin pruebas.
-- Al tratarse de un modelo conversacional sin documentación de seguridad, no se recomienda su uso directo en aplicaciones orientadas al público sin filtros y evaluaciones adicionales.
+- La cuantización Q4_K_M introduce pérdida de precisión frente al modelo base; conviene validar la calidad en las tareas objetivo antes de usarla en producción.
+- No se han publicado evaluaciones de sesgo, alucinación ni robustez para esta cuantización ni para el modelo base en la información disponible.
+- La lista concreta de idiomas soportados no está documentada; la etiqueta "multilingual" es genérica.
+- La longitud de contexto no está especificada, lo que impide garantizar el comportamiento en conversaciones largas.
+- El autor de la cuantización es un usuario individual (Costa2076); no hay garantía de mantenimiento ni de actualizaciones futuras.
+- Aunque la licencia Apache 2.0 permite uso comercial, conviene verificar la licencia del modelo base swiss-ai/Apertus-v1.5-8B-RL de forma independiente.
 
 ## Enlaces
 

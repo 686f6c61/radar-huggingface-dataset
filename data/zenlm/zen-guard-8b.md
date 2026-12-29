@@ -1,87 +1,94 @@
 # zenlm/zen-guard-8b
 
 ## Resumen
-Zen Guard (Safety Classifier) es un clasificador de seguridad y moderacion de contenido de pesos abiertos, identificado en el Hub como `zenlm/zen-guard-8b`. Lo desarrollan conjuntamente Hanzo AI, Inc. y Zoo Labs Foundation dentro de la suite de especialistas Zen LM. Su proposito es actuar como guardrail antes y despues de la generacion de texto: detectar contenido que viola politicas y filtrar tanto entradas de usuario como salidas de otros modelos.
+Zen Guard (Safety Classifier), publicado como `zenlm/zen-guard-8b`, es un clasificador de seguridad de contenido y guardrail de politicas de pesos abiertos, co-desarrollado por Hanzo AI y Zoo Labs Foundation dentro de la suite de especialistas de Zen LM. Aunque el nombre comercial indica "Safety Classifier", el repositorio se presenta con pipeline `text-generation` y arquitectura de tipo causal LM basada en Granite, pensada para moderacion previa y posterior a la generacion.
 
-Aunque se publica con pipeline `text-generation`, la model card lo describe explicitamente como un clasificador de moderacion (`text-classification`, etiquetas `safety`, `moderation`, `content-classification`). Los metadatos del Hub declaran 5.779.996.672 parametros de pesos completos, es decir, un modelo denso de escala 8B, con 11,6 GB de repositorio y pesos en safetensors compatibles con transformers.
+La ficha tecnica indica 5.779.996.672 parametros en los metadatos del Hub (aproximadamente 5,78 mil millones) y un tamano de repositorio de 11,6 GB en formato safetensors. Se distribuye bajo licencia Apache-2.0, con soporte declarado exclusivamente en ingles, lo que lo orienta a despliegues de moderacion en entornos angloparlantes y a su integracion en pipelines que ya usan `transformers`.
 
-Su relevancia actual radica en que ofrece un guardrail con licencia Apache-2.0, sin restricciones de uso comercial, para despliegues que necesitan moderacion propia sin depender de API de terceros. La model card indica que forma parte de una familia junto a Zen Guard, Zen Guard Gen y Zen Guard Stream, orientada a moderacion en pre y post-generacion.
+Su relevancia actual radica en la proliferacion de despliegues LLM donde se necesita un filtro dedicado, con pesos auditables, que separe la clase de seguridad del modelo generador principal y pueda ejecutarse como etapa independiente de pre- y post-generacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso basado en Granite (etiqueta `granite` del Hub; detalles no disponibles) |
-| Parametros totales | 5.779.996.672 (~8B segun metadatos del Hub) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; sin versiones GGUF documentadas) |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Transformer causal basado en Granite (familia declarada en tags) |
+| Parametros totales | 5.779.996.672 (aprox. 5,78 mil millones) |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | Safetensors (libreria `transformers`; repo de 11,6 GB) |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer denso del orden de 5,78 mil millones de parametros, asociado en el Hub a la familia Granite. La model card no proporciona detalle sobre numero de capas, dimensiones de atencion, tipo de atencion (MHA/GQA), funcion de activacion ni tokenizador empleado. Tampoco se documenta si el modelo usa cabezas especificas de clasificacion o informa de la etiqueta mediante generacion de texto, aunque la model card emplea la carga generica `AutoModelForCausalLM`.
+La model card identifica el modelo como parte de la familia Granite, con pipeline de texto y carga mediante `AutoModelForCausalLM` y `AutoTokenizer` de `transformers`. Los metadatos del Hub confirman 5.779.996.672 parametros totales y un repositorio de 11,6 GB, coherente con pesos en safetensors en la precision habitual (bf16/fp16) para un modelo de ese tamano.
 
-No hay informacion publicada en la informacion proporcionada sobre volumen de tokens de entrenamiento, composicion del dataset, tecnicas de alineamiento (RLHF, DPO, SFT) ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La documentacion se limita a la descripcion funcional como clasificador de politicas y a la organizacion del proyecto.
+La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron RLHF, DPO u otras tecnicas de alineamiento. Tampoco se documentan innovaciones especificas como decodificacion especulativa, atencion lineal o mecanismos hibridos. El modelo se posiciona como clasificador de moderacion con tags de `text-classification`, `safety`, `moderation` y `content-classification`, pero no se describe el esquema exacto de cabecera o prompt de clasificacion en la informacion disponible.
 
 ## Capacidades
-- Clasificacion de contenido seguro/no seguro y de politicas de moderacion.
-- Guardrail de pre-generacion: analisis de prompts de entrada antes de pasar a un LLM.
-- Guardrail de post-generacion: evaluacion de respuestas generadas antes de mostrarlas al usuario.
-- Deteccion de contenido politicamente sensible, abusivo, dañino o inapropiado (segun la finalidad declarada de safety/moderation).
-- Compatibilidad con la libreria transformers y con `endpoints_compatible` segun las etiquetas del Hub.
-- Soporte de idioma limitado al ingles.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision o audio.
+- Clasificacion de seguridad de contenido y moderacion de politicas, con enfasis declarado en moderacion previa y posterior a la generacion.
+- Deteccion de contenido sensible segun categorias de guardrail, dentro del ecosistema Zen Guard (existen variantes Zen Guard, Zen Guard Gen 8B y Zen Guard Stream).
+- Generacion de texto mediante la interfaz de causal LM, aunque el proposito principal documentado es la clasificacion y no la generacion abierta.
+- Soporte de conversaciones multi-turno en el formato del tokenizador (tag `conversational`), orientado al filtrado de turnos.
+- Integracion con librerias estandar de Hugging Face (`transformers`) y compatibilidad con endpoints (`endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-- Moderacion de chat en linea: insertar Zen Guard como filtro en la entrada y la salida de un asistente conversacional para bloquear prompts maliciosos y respuestas inapropiadas antes de llegar al usuario final.
-- Guardrail en pipelines RAG: evaluar documentos recuperados y respuestas sintetizadas para evitar que el modelo generador filtre contenido no seguro o inapropiado.
-- Filtrado de UGC en plataformas: clasificar comentarios, titulos y descripciones generadas por usuarios antes de su publicacion en foros o redes sociales.
-- Conformidad y auditoria: registrar decisiones de moderacion para justificar bloqueos ante revisiones regulatorias o equipos de confianza y seguridad.
-- Contenido para colectivos sensibles: proteger aplicaciones educativas o infantiles filtrando tanto entradas como salidas del modelo generador.
-- Pipeline de moderacion por lotes: clasificar grandes volumenes de texto de forma offline antes de alimentar un corpus a un modelo generador, aprovechando pesos Apache-2.0 y despliegue self-hosted.
-- Cortafuegos entre multiples LLM: situar Zen Guard como capa intermedia entre agentes o entre el modelo generador y sistemas downstream para limitar la difusion de contenido no conforme.
+- Moderacion previa de prompts en una API de chat: situar Zen Guard como etapa anterior al LLM principal para filtrar entradas que violen politicas de uso antes de invocar al generador, reduciendo coste de inferencia y exposicion a contenido no permitido.
+- Moderacion posterior en pipelines de generacion: clasificar respuestas del modelo principal antes de mostrarlas al usuario, actuando como segunda capa de control junto a reglas heuristicas.
+- Guardrail en plataformas UGC (comentarios, foros, reseñas): clasificar textos enviados por usuarios en ingles antes de su publicacion, con un modelo de ~5,8 mil millones de parametros desplegable en infraestructura GPU moderada.
+- Filtrado de datasets de entrenamiento: pasar corpus en ingles por Zen Guard para eliminar muestras que vulneren politicas antes de usarlos en fine-tuning de otros modelos.
+- Evaluacion de seguridad en red-teaming: etiquetar respuestas generadas por otros LLM durante pruebas adversarias para construir metricas de tasa de contenido nocivo detectado.
+- Enrutado de politicas y severidad: usar la salida del clasificador para decidir entre permitir, marcar para revision humana o bloquear, integrándolo en un sistema de triage con colas de moderacion.
+- Integracion en gateways compatibles con OpenAI: dado el tag `endpoints_compatible`, servir el modelo como endpoint HTTP detras de un gateway y aplicar la moderacion de forma centralizada a multiples aplicaciones.
 
 ## Benchmarks y rendimiento
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada en bf16/fp16: en torno a 12-14 GB para pesos mas activaciones y overhead de inferencia en funcion de la longitud de contexto (no disponible el contexto oficial).
-- VRAM estimada en int8: aprox. 6-8 GB; en int4: aprox. 4-6 GB, aunque no hay cuantizaciones oficiales publicadas.
-- GPU recomendadas para produccion: A100, H100, L40S o similares con al menos 16 GB de VRAM.
-- Consumo en GPU: cabe en tarjetas de consumo como RTX 4090 (24 GB) en bf16 y en RTX 3090 (24 GB); con cuantizacion cabria en gamas de 8-12 GB, pero sin conversiones oficiales documentadas.
-- Opciones de despliegue: transformers (metodo documentado en la model card), y potencialmente vLLM, TGI o llama.cpp si se realizan conversiones, aunque no hay compatibilidades oficialmente declaradas.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16/fp16: aproximadamente 12-14 GB solo para pesos (~11,6 GB de pesos en disco), mas memoria de activaciones y KV cache segun longitud de secuencia.
+- VRAM estimada en cuantizacion 4 bits: aproximadamente 4-5 GB para pesos, si se dispone de build compatible (no documentada en la ficha; habria que generarla con herramientas tipo llama.cpp o AWQ/GPTQ).
+- GPUs recomendadas para version completa en bf16: A100 40/80 GB, H100 80 GB, L40S 48 GB, A6000 48 GB.
+- GPUs de consumo: en bf16 encaja con holgura en RTX 4090 (24 GB) y RTX 3090 (24 GB); en cuantizacion 4-8 bits podria ejecutarse en GPUs de 8-16 GB, sujeto a validacion.
+- Opciones de despliegue: `transformers` es la ruta documentada oficialmente; vLLM, TGI, llama.cpp u Ollama no aparecen documentados en la informacion proporcionada, aunque son compatibles en principio con arquitecturas causales estandar si se dispone de configuracion de tokenizador y plantilla adecuadas.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-No se dispone de datos de rendimiento ni de parametros detallados de alternativas en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Se puede indicar a nivel estructural:
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| zenlm/zen-guard-8b | ~5,78B | no disponible | Apache-2.0 | Clasificador de seguridad, solo ingles |
-| zenlm/zen-guard | no disponible | no disponible | Apache-2.0 (segun familia) | Variante de la misma familia |
-| zenlm/zen-guard-gen | no disponible | no disponible | no disponible | Variante de la misma familia |
-| zenlm/zen-guard-stream | no disponible | no disponible | no disponible | Variante orientada a streaming (nombre) |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| zenlm/zen-guard-8b | 5,78 mil millones | No disponible | Moderacion y guardrails en ingles, base Granite | Apache-2.0 | Hugging Face |
+| zenlm/zen-guard | No disponible | No disponible | Guardrail Zen LM (variante base) | No disponible | Hugging Face |
+| zenlm/zen-guard-gen-8b | No disponible | No disponible | Variante generativa de guardrail | No disponible | Hugging Face |
+| zenlm/zen-guard-stream | No disponible | No disponible | Guardrail orientado a streaming | No disponible | Hugging Face |
+
+No se dispone de datos publicos en la informacion proporcionada para comparar Zen Guard 8B con clasificadores de moderacion externos (parametros, contexto, rendimiento o licencia). La comparativa se limita a las variantes de la propia coleccion Zen Guard.
 
 ## Limitaciones y advertencias
-- Solo soporta ingles; el uso en otros idiomas puede degradar gravemente la deteccion.
-- No se publican benchmarks ni metricas de precision/recall, por lo que el rendimiento real de moderacion no es verificable.
-- Riesgo de falsos positivos y negativos: como cualquier clasificador de politicas, puede bloquear contenido legitimo o dejar pasar contenido dañino.
-- La naturaleza de generacion (`text-generation` / `AutoModelForCausalLM`) frente a su uso como clasificador puede requerir prompts y post-procesado especificos no documentados en la model card.
-- No se documenta el contexto maximo soportado, lo que dificulta planificar el analisis de documentos largos.
-- Riesgo de alucinacion introducido si se usa el modelo fuera de su funcion de clasificacion, por ejemplo para generacion libre.
-- Requiere validacion empirica en el dominio concreto antes de usarse como guardrail en produccion.
+- El modelo esta declarado solo para ingles; textos en castellano u otros idiomas pueden degradar la precision de la clasificacion.
+- No hay benchmarks publicados en la informacion disponible, por lo que no se puede verificar la calidad de deteccion ni la tasa de falsos positivos y negativos frente a alternativas.
+- El pipeline declarado es `text-generation` mientras que los tags indican `text-classification`; el desarrollador debe revisar la model card y la configuracion del modelo para confirmar el formato exacto de prompt y salida antes de usar el modelo como clasificador.
+- No se documentan sesgos conocidos, pero al ser un clasificador de politicas entrenado probablemente con datos angloparlantes, cabe esperar sesgos culturales y linguisticos en la decision de moderacion.
+- Riesgo de alucinacion: al exponerse como modelo generativo, la salida no garantiza etiquetas estructuradas; conviene validar el formato de salida o anadir un parser estricto.
+- La licencia Apache-2.0 permite uso comercial, pero el repositorio incluye un fichero `NOTICE` que puede contener condiciones adicionales que deben revisarse.
+- No se documenta la longitud maxima de contexto, lo que impide garantizar el comportamiento en secuencias largas; habra que fijar limites conservadores.
+- Las etiquetas de razonamiento internas, si existen en el tokenizador o en la plantilla de prompt, no deben exponerse al usuario en produccion; deben gestionarse en la capa de aplicacion.
+- El modelo tiene bajo numero de descargas (178) y 0 likes en el momento de la consulta, lo que sugiere adopcion temprana y poca validacion comunitaria.
+- La arquitectura base Granite no se acompana de una descripcion detallada de la cabecera de clasificacion, lo que complica su evaluacion precisa en pipelines estrictos de moderacion.
 
 ## Enlaces
-- [Hugging Face: zenlm/zen-guard-8b](https://huggingface.co/zenlm/zen-guard-8b)
-- [Zen LM](https://zenlm.io)
-- [Documentation](https://docs.zenlm.io)
-- [Zen LM Blog](https://blog.zenlm.io)
-- [Zen LM Papers](https://papers.zenlm.io)
-- [Coleccion Zen Guard Classifier](https://huggingface.co/collections/zenlm/zen-3-guard-safety-classification)
-- [Coleccion Zen Guard](https://huggingface.co/collections/zenlm/zen-guard-content-moderation)
-- [Hanzo AI](https://hanzo.ai)
-- [Zoo Labs Foundation](https://zoo.ngo)
-- [Zen Guard](https://huggingface.co/zenlm/zen-guard)
-- [Zen Guard Gen](https://huggingface.co/zenlm/zen-guard-gen)
-- [Zen Guard Stream](https://huggingface.co/zenlm/zen-guard-stream)
+- Modelo en Hugging Face: https://huggingface.co/zenlm/zen-guard-8b
+- Web de Zen LM: https://zenlm.io
+- Documentacion de Zen LM: https://docs.zenlm.io
+- Blog de Zen LM: https://blog.zenlm.io
+- Papers de Zen LM: https://papers.zenlm.io
+- Hanzo AI: https://hanzo.ai
+- Zoo Labs Foundation: https://zoo.ngo
+- Coleccion Zen Guard Classifier: https://huggingface.co/collections/zenlm/zen-3-guard-safety-classification
+- Coleccion Zen Guard Content Moderation: https://huggingface.co/collections/zenlm/zen-guard-content-moderation
+- Zen Guard (variante base): https://huggingface.co/zenlm/zen-guard
+- Zen Guard Gen 8B: https://huggingface.co/zenlm/zen-guard-gen-8b
+- Zen Guard Stream: https://huggingface.co/zenlm/zen-guard-stream

@@ -2,105 +2,102 @@
 
 ## Resumen
 
-Nehanda-v4.3-27B-GGUF es la distribucion cuantizada en formato GGUF del modelo asoba/nehanda-v4.3-27B, un modelo de lenguaje causal de 27B parametros especializado en sintesis de informacion con anclaje en evidencia (evidence-grounded synthesis). El modelo esta desarrollado por el usuario asoba y toma como punto de partida una variante abliterated de Qwen3.8-27B (huihui-ai/Huihui-Qwen3.8-27B-abliterated) sobre la que se aplica un curriculum de cinco etapas con QLoRA (SFT + DPO) y fusion final del adaptador.
+Nehanda-v4.3-27B-GGUF es la exportación cuantizada en formato GGUF del modelo asoba/nehanda-v4.3-27B, un modelo de lenguaje causal de 27.320.697.856 parámetros (~27B) orientado a la síntesis de evidencia y a la disciplina epistémica. Lo desarrolla asoba, y su linaje parte de huihui-ai/Huihui-Qwen3.8-27B-abliterated, sobre el que se aplicó un currículo QLoRA de cinco etapas (SFT y DPO) con posterior fusión del adaptador.
 
-El problema que resuelve es la generacion de tesis factuales a partir de registros de fuentes ordenados por credibilidad: el modelo corrige premisas falsas antes de responder, pondera la evidencia segun su credibilidad, preserva conflictos no resueltos entre fuentes y declara explicitamente cuando las fuentes no contienen la respuesta. Esta orientacion hacia la disciplina epistemica lo hace relevante para pipelines de RAG y flujos de investigacion que requieren citas en linea y trazabilidad del conflicto de fuentes.
+El problema que ataca es el de la síntesis RAG con fuentes ponderadas por credibilidad: el modelo lee registros de fuentes ordenados, corrige premisas falsas antes de responder, distingue lo conocido de lo inferido y lo desconocido, preserva los conflictos sin resolver entre fuentes y cita los títulos en corchetes. Frente a un modelo genérico, su ventaja es epistémica: evita inventar hechos, fechas, citas o estadísticas y declara abiertamente cuándo las fuentes no contienen la respuesta.
 
-Esta version GGUF esta pensada para despliegue local en una estacion de trabajo con GPU unica o maquina de memoria unificada, usando llama.cpp o aplicaciones compatibles (LM Studio, Jan, Ollama). La cuantizacion principal es Q4_K_M (4 bits, K-quant), con Q3_K_L tambien listado en las etiquetas del repositorio. El export es solo texto, sin proyector de vision. El tamano del repositorio es de 65,8 GB y los pesos completos declarados en los metadatos del Hub son 27.320.697.856 parametros.
+Este repositorio es un export en texto únicamente, sin proyector de visión, destinado a inferencia local con llama.cpp y aplicaciones compatibles. Incluye cuantizaciones K-quant de 4 bits (Q4_K_M) y de 3 bits (Q3_K_L), pensadas para ejecutarse en una única GPU de estación de trabajo o en una máquina con memoria unificada. El repositorio ocupa 65,8 GB y acumula 2.447 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de lenguaje causal (transformers), exportado en GGUF; la model card no detalla configuracion interna adicional |
-| Parametros totales | 27.320.697.856 (aprox. 27B) |
-| Parametros activos | No es MoE; no aplica |
-| Longitud de contexto | 2.048 tokens (etapas de entrenamiento 1, 2 y 5) y 4.096 tokens (etapas 3 y 4); ejemplo de despliegue con -c 8192 |
-| Tipos de cuantizacion | Q4_K_M (por defecto) y Q3_K_L; exportado con Unsloth save_pretrained_gguf |
-| Idiomas soportados | No disponible en la informacion proporcionada |
-| Licencia | No disponible en la informacion proporcionada |
-| Formato de pesos | GGUF (texto unicamente, sin proyector de vision) |
+| Arquitectura | Modelo de lenguaje causal (transformer), basado en Qwen3.8-27B abliterado |
+| Parametros totales | 27.320.697.856 (~27B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Contexto de entrenamiento: 2.048 tokens (etapas 1, 2 y 5) y 4.096 tokens (etapas 3 y 4). El quickstart propone `-c 8192` |
+| Tipos de cuantizacion | Q4_K_M (4 bits K-quant) y Q3_K_L; exportadas con `save_pretrained_gguf` de Unsloth |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 (según la insignia de la model card; el campo de licencia del Hub figura como no disponible) |
+| Formato de pesos | GGUF (texto únicamente, sin proyector de visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un causal language model de 27B parametros derivado de huihui-ai/Huihui-Qwen3.8-27B-abliterated mediante un curriculum QLoRA de cinco etapas que combina SFT y DPO, con fusion posterior del adaptador sobre los pesos en 16 bits. La base abliterated se eligio, segun la model card, para que el comportamiento de rechazo heredado de los desarrolladores originales no constrinase el trabajo de investigacion. La exportacion a GGUF se realizo desde el checkpoint fusionado en 16 bits con la funcion save_pretrained_gguf de Unsloth, con el tipo q4_k_m.
+Se trata de un modelo de lenguaje causal de ~27B parámetros sin mezcla de expertos. Su linaje parte de `huihui-ai/Huihui-Qwen3.8-27B-abliterated`, una base abliterada que elimina el comportamiento de rechazo heredado de los desarrolladores originales. Sobre esa base se aplicó un currículo QLoRA de cinco etapas que combina SFT y DPO, con el adaptador final fusionado en el checkpoint de 16 bits. Las etapas 1, 2 y 5 se entrenaron con secuencias de hasta 2.048 tokens, y las etapas 3 y 4 con hasta 4.096 tokens.
 
-El entrenamiento utilizo secuencias de hasta 2.048 tokens en las etapas 1, 2 y 5, y de hasta 4.096 tokens en las etapas 3 y 4. El formato de entrenamiento es texto plano con Cabeceras ### Task y ### Response, sin plantilla de chat y sin token BOS, lo que implica que el endpoint de Completions reproduce de forma mas fiel la configuracion de entrenamiento y evaluacion. Tambien admite el servidor OpenAI-compatible de llama.cpp con --jinja y el parametro enable_thinking a false. No hay datos disponibles sobre el numero total de tokens de entrenamiento, la composicion del dataset ni el uso especifico de RLHF mas alla del DPO mencionado.
+La formación está orientada a la síntesis fundamentada en evidencia: el modelo se entrenó para leer registros de fuentes clasificados por credibilidad y producir una tesis factual que pondera la evidencia más fuerte frente a priors más débiles, conserva la incertidumbre y los conflictos, y no inventa datos. La exportación GGUF se generó a partir del checkpoint fusionado de 16 bits con `save_pretrained_gguf(..., "q4_k_m")` de Unsloth; el modelo base completo está en Transformers/vLLM en el repositorio original. No hay constancia de datos sobre número de tokens de entrenamiento, composición del dataset, ni de innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Sintesis de informacion anclada en evidencia a partir de registros de fuentes ordenados por credibilidad.
-- Correccion de premisas falsas o no respaldadas antes de responder.
-- Separacion explicita entre lo conocido, lo inferido y lo desconocido.
-- Ponderacion de evidencia segun credibilidad, prefiriendo fuentes mas solidas frente a priors mas debiles.
-- Preservacion de conflictos entre fuentes en lugar de forzar una unica respuesta.
-- Citas en linea de titulos de fuente entre corchetes cuadrados.
-- Declaracion directa de cuando las fuentes no contienen la respuesta.
-- Capacidad conversacional de un solo turno / formato Task-Response; el pipeline declarado es text-generation.
-- Compatible con endpoints OpenAI (Completions y servidor llama.cpp con --jinja).
-- No incluye vision: el export es solo texto y no incorpora proyector de vision.
-- No hay informacion sobre soporte de tool calling, function calling, agentes o modo thinking mas alla de la opcion enable_thinking del servidor.
+- Generación de texto en formato de completado con plantilla textual `### Task / ### Response`, sin chat template y sin token BOS.
+- Disciplina epistémica: corrige premisas falsas o no sustentadas antes de responder y separa lo conocido, lo inferido y lo desconocido.
+- Síntesis RAG ponderada por credibilidad: prioriza evidencia más fuerte, conserva conflictos entre fuentes y cita títulos en corchetes en línea.
+- Declaración explícita de ausencia de evidencia cuando las fuentes no contienen la respuesta.
+- Evita la invención de hechos, citas, fechas y estadísticas.
+- Soporte de modo de razonamiento mediante etiquetas think (el quickstart desactiva el thinking con `--chat-template-kwargs '{"enable_thinking": false}'`).
+- Servidor compatible con la API de OpenAI a través de llama.cpp (`llama-server`), apto para integración en pipelines.
+- Capacidad multilingüe: no disponible (no se especifican idiomas).
+- Visión, audio y tool calling: no disponible en la información proporcionada; este export es texto únicamente.
 
 ## Casos de uso
 
-- Sintesis de investigacion para analistas: el modelo procesa bloques de registros de fuentes ordenados por credibilidad y produce una tesis factual con citas en linea, corrigiendo premisas erroneas introducidas por el usuario y preservando los conflictos no resueltos.
-- Pipelines RAG sobre noticias y datos economicos: integrar el modelo como paso final de un pipeline que recupera articulos y resumentes economicos y necesita que el modelo pondere la credibilidad de cada fuente y no invente cifras ni fechas.
-- Auditoria de afirmaciones en informes: usar el modelo para revisar borradores y señalar que afirmaciones no estan respaldadas por las fuentes suministradas, distinguiendo lo inferido de lo desconocido.
-- Asistencia a due diligence documental: con ventanas de hasta 8.192 tokens en despliegue (las fuentes mas el bloque de respuesta de hasta 1.024 tokens), el modelo permite sintetizar expedientes de fuentes heterogeneas y dejar explicitos los desacuerdos entre documentos.
-- Flujos de investigacion con control de datos: el despliegue local via llama.cpp mantiene los datos en la maquina del operador, adecuado para entornos donde no se puede enviar informacion a APIs externas.
-- Evaluacion de sistemas de recuperacion: como generador de respuestas ancladas, sirve para medir si un retriever aporta evidencia suficiente y si el modelo detecta correctamente la ausencia de informacion en las fuentes.
-- Prototipado en cuadernos y estaciones de trabajo: carga directa desde el Hub con llama-server -hf asoba/nehanda-v4.3-GGUF:Q4_K_M o en Ollama mediante ollama run hf.co/asoba/nehanda-v4.3-GGUF:Q4_K_M, con temperatura recomendada de 0.1 y top_p 0.95.
+- Investigación asistida y síntesis de informes: se le pasan registros de noticias o datos económicos clasificados por credibilidad y produce una tesis factual citando los títulos en corchetes; el formato de completado con `### Task` reproduce exactamente el entrenamiento.
+- Automatización de due diligence documental: al preservar conflictos entre fuentes en lugar de forzar una única respuesta, es adecuado para detectar contradicciones entre informes y señalar qué evidencia es más fuerte.
+- Verificación de hechos en flujos internos: su disciplina epistémica le permite responder "las fuentes no lo contienen" y corregir premisas erróneas del usuario antes de continuar.
+- Pipelines RAG autoalojados con llama.cpp: integrable con `llama-server` y su endpoint compatible con OpenAI para sustituir APIs en entornos con requisitos de soberanía de datos.
+- Asistentes de análisis de documentación regulatoria o técnica: dadas fuentes largas (hasta 8.192 tokens con `-c 8192`, reservando 1.024 para la respuesta), sintetiza posturas divergentes con pesos de credibilidad.
+- Despliegue en estación de trabajo única: cuantizado en Q4_K_M, cabe en una GPU de gama alta o en una máquina de memoria unificada, lo que lo hace apto para uso de investigación local sin infraestructura de servidor.
+- Generación de resúmenes con trazabilidad de citas: útil en informes donde cada afirmación debe poder rastrearse al título de la fuente.
 
 ## Benchmarks y rendimiento
 
-La model card reporta la evaluacion del checkpoint base fusionado en 16 bits (asoba/nehanda-v4.3-27B), no de las cuantizaciones GGUF:
+El modelo base fusionado de 16 bits (`asoba/nehanda-v4.3-27B`) obtiene **87,21 % (750/860)** en `google/FACTS-grounding-public` con voto mayoritario de 3 jueces: gemini-3.5-flash-lite 95,93 %, gpt-4o-mini 73,60 % y claude-sonnet-5 63,72 %, con 48,49 % unánime. Esto supone +5,00 pp respecto a Nehanda v3.1 (82,21 %).
 
-| Benchmark | Modelo | Puntuacion | Notas |
+| Benchmark | Resultado | Modelo | Notas |
 |---|---|---|---|
-| google/FACTS-grounding-public | asoba/nehanda-v4.3-27B (16 bits) | 87,21 % (750 / 860) | Voto mayoritario de 3 jueces: gemini-3.5-flash-lite 95,93 %, gpt-4o-mini 73,60 %, claude-sonnet-5 63,72 %; 48,49 % unanime |
-| google/FACTS-grounding-public | Nehanda v3.1 (referencia de la model card) | 82,21 % | Mejora de +5,00 pp respecto a v3.1 |
+| FACTS Grounding (public) | 87,21 % (750/860) | Nehanda v4.3-27B (16 bits) | Voto mayoritario 3 jueces; no evaluado en GGUF Q4_K_M ni Q3_K_L |
+| FACTS Grounding (public) | 82,21 % | Nehanda v3.1 | Referencia anterior del autor |
 
-La model card indica explicitamente que FACTS Grounding no se ha evaluado de forma separada sobre las cuantizaciones Q4_K_M ni Q3_K_L. No hay datos publicados de MMLU, HumanEval, GSM8K u otros benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, no confirmada en la model card): un modelo de 27B en Q4_K_M suele ocupar del orden de 15-17 GB de pesos, mas overhead de contexto; Q3_K_L reduce esta cifra. El repositorio completo ocupa 65,8 GB porque incluye varias cuantizaciones.
-- El ejemplo oficial usa -ngl 99 para descargar todas las capas en GPU, con indicacion de reducirlo si se agota la VRAM.
-- GPU recomendadas: no se detallan modelos concretos en la informacion disponible; la model card apunta a una GPU de estacion de trabajo unica o a una maquina de memoria unificada.
-- Compatibilidad con GPU de consumo: no confirmada de forma explicita; dado el tamano en Q4_K_M, cabe esperar que requiera GPUs de gama alta con 16 GB o mas de VRAM o memoria unificada, aunque la model card no lo afirma.
-- Opciones de despliegue: llama.cpp (llama-server y llama-cli), LM Studio, Jan y Ollama (ollama run hf.co/asoba/nehanda-v4.3-GGUF:Q4_K_M). Para los pesos completos en 16 bits, el repositorio original asoba/nehanda-v4.3-27B soporta Transformers y vLLM.
-- Comando de referencia: llama-server -hf asoba/nehanda-v4.3-GGUF:Q4_K_M --alias nehanda-v4.3-27b -c 8192 -ngl 99 --host 127.0.0.1 --port 8080 --jinja --chat-template-kwargs '{"enable_thinking": false}'.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: ~27B en Q4_K_M suele requerir del orden de 16–20 GB de VRAM o memoria unificada, más overhead de contexto; el repo completo (65,8 GB) incluye varias cuantizaciones.
+- GPU recomendadas: según la documentación, una GPU de estación de trabajo individual o máquina con memoria unificada; con `-ngl 99` se descargan todas las capas a GPU.
+- Cabe en GPU de consumo: sí, en tarjetas de 24 GB (clase RTX 4090) con Q4_K_M; Q3_K_L reduce aún más el requisito.
+- Despliegue: llama.cpp (`llama-server` y `llama-cli`), LM Studio, Jan, Ollama (`ollama run hf.co/asoba/nehanda-v4.3-GGUF:Q4_K_M`) y cualquier app compatible con GGUF; el modelo base completo está disponible para Transformers/vLLM.
+- Contexto de ejecución: `-c 8192` deja margen para fuentes clasificadas más 1.024 tokens de respuesta; ajustable según memoria.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
 |---|---|---|---|---|---|
-| asoba/nehanda-v4.3-GGUF (Q4_K_M) | 27B | Entrenamiento 2.048 / 4.096 tokens; ejemplo de servicio con 8.192 | FACTS Grounding 87,21 % medido en el base 16 bits, no en GGUF | No disponible | Hugging Face, GGUF para llama.cpp y Ollama |
-| asoba/nehanda-v4.3-27B | 27B | Igual que el anterior | 87,21 % en FACTS Grounding | No disponible | Hugging Face, pesos fusionados 16 bits para Transformers/vLLM |
-| Nehanda v3.1 (version anterior citada) | No disponible | No disponible | 82,21 % en FACTS Grounding | No disponible | No disponible |
-| huihui-ai/Huihui-Qwen3.8-27B-abliterated (base) | 27B | No disponible | No disponible | No disponible | Hugging Face |
+| Nehanda-v4.3-27B | ~27B | Entrenamiento 2.048–4.096; despliegue 8.192 | Apache 2.0 | GGUF / 16 bits | 87,21 % FACTS Grounding |
+| Nehanda v3.1 | no disponible | no disponible | no disponible | no disponible | 82,21 % FACTS Grounding |
+| Huihui-Qwen3.8-27B-abliterated (base) | ~27B | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone en la informacion proporcionada de modelos comparables de terceros con los que contrastar parametros, contexto, rendimiento y licencia.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el modelo deriva de una base abliterated, orientacion que la model card justifica para no verse limitado por rechazos heredados.
-- Riesgo de alucinacion: el modelo esta disenado explicitamente para no inventar hechos, citas, fechas ni estadisticas, pero no se proporcionan tasas de error ni evaluaciones independientes al margen de FACTS Grounding.
-- Limitacion de contexto: el entrenamiento uso secuencias de hasta 2.048 tokens en tres etapas y 4.096 en dos etapas; el ejemplo de servicio con -c 8192 es una recomendacion de despliegue, no una garantia de calidad en ventanas tan largas.
-- Formato de uso: el entrenamiento no uso plantilla de chat ni token BOS; usar el endpoint de Completions con el formato ### Task / ### Response y detener en los tokens de fin de turno reproduce mejor el setup original.
-- Licencia: no disponible en la informacion proporcionada; no se puede confirmar el uso comercial ni las condiciones de redistribucion.
-- Idiomas: no disponibles; no se puede confirmar la calidad multilingue.
-- Sin vision: el export es solo texto y no incorpora proyector de vision.
-- Evaluacion de cuantizaciones: las puntuaciones de FACTS Grounding corresponden al modelo base en 16 bits; el rendimiento real de Q4_K_M y Q3_K_L no esta documentado.
-- Comportamiento abliterated: al eliminar restricciones de rechazo, el operador asume la responsabilidad sobre el filtrado de contenido en produccion.
-- Metadatos incompletos: la ficha del Hub no declara licencia ni idiomas, lo que complica la evaluacion de cumplimiento.
+- Los resultados de FACTS Grounding se midieron sobre el checkpoint base de 16 bits; no se ha evaluado separadamente en GGUF Q4_K_M ni Q3_K_L, por lo que la degradación por cuantización es desconocida.
+- Export solo de texto: no incorpora proyector de visión; no debe esperarse soporte multimodal.
+- El modelo se entrenó con el formato plano `### Task / ### Response`, sin chat template ni token BOS; usar el endpoint de Chat Completions puede degradar la calidad respecto al endpoint de Completions.
+- Contexto de entrenamiento limitado a 4.096 tokens (2.048 en algunas etapas); usar ventanas mayores a 8.192 sin verificación puede degradar la coherencia.
+- Base abliterada: la supresión del comportamiento de rechazo puede conllevar menor seguridad frente a contenido sensible, lo que exige controles adicionales en producción.
+- Licencia Apache 2.0 según la insignia de la card, pero el campo de licencia del Hub figura como no disponible; verificar antes de uso comercial.
+- Idiomas soportados no documentados; el rendimiento en castellano no está verificado.
+- Riesgo de alucinación mitigado pero no eliminado: aunque la disciplina epistémica es una característica entrenada, no es una garantía absoluta.
+- Sesgos conocidos: no disponible.
 
 ## Enlaces
 
-- Hugging Face (esta cuantizacion): https://huggingface.co/asoba/nehanda-v4.3-GGUF
-- Modelo base 16 bits: https://huggingface.co/asoba/nehanda-v4.3-27B
-- Seccion Design Choice (abliterated base) del modelo base: https://huggingface.co/asoba/nehanda-v4.3-27B#design-choice-abliterated-base
-- Base abliterated: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
+- Repositorio GGUF: https://huggingface.co/asoba/nehanda-v4.3-GGUF
+- Modelo base (16 bits): https://huggingface.co/asoba/nehanda-v4.3-27B
+- Sección de diseño (base abliterada): https://huggingface.co/asoba/nehanda-v4.3-27B#design-choice-abliterated-base
+- Base abliterada: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
+- Homepage: https://asoba.co
+- Substack (Power Brief): https://asobapowerbrief.substack.com/
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Benchmark google/FACTS-grounding-public: https://huggingface.co/datasets/google/FACTS-grounding-public

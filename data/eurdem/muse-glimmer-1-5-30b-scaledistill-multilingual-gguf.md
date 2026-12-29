@@ -1,90 +1,116 @@
 # Eurdem/Muse-Glimmer-1.5-30B-ScaleDistill-Multilingual-GGUF
 
 ## Resumen
-Muse-Glimmer-1.5-30B-ScaleDistill-Multilingual-GGUF es una cuantización de 3 bits en formato GGUF del modelo multimodal meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario Eurdem. El modelo resuelve el problema de desplegar un LLM multimodal de ~28.000 millones de parámetros en GPUs de consumo: gracias a una técnica de destilación de escalas, ocupa 9,9 GB en GPU y puede ejecutarse con 32 000 tokens de contexto en una tarjeta de 12 GB.
 
-La relevancia actual reside en que mantiene el rendimiento multilingüe del modelo original en siete idiomas (inglés, turco, alemán, español, árabe, ruso y chino) pese a la compresión agresiva a IQ3_XXS. El autor reporta menor divergencia KL frente al modelo BF16 que la cuantización equivalente de ISTA DASLab en todos los idiomas, así como en código y matemáticas.
+Muse-Glimmer-1.5-30B-ScaleDistill-Multilingual-GGUF es una coleccion de cuantizaciones GGUF de 3 y 2 bits del modelo multimodal Muse-Glimmer-1.5-30B, publicada por el usuario Eurdem sobre el modelo base meta-models/Muse-Glimmer-1.5-30B. El objetivo es reducir el peso del modelo para que quepa en GPUs de consumo (12-16 GB de VRAM) manteniendo la fidelidad al modelo original en siete idiomas: ingles, turco, aleman, espanol, arabe, ruso y chino.
 
-El pipeline es image-text-to-text: incluye ficheros mmproj para entrada de imágenes. Los pesos completos en BF16 suman 27 854 794 240 parámetros y el repositorio ocupa 18,5 GB. La licencia es Apache 2.0, la misma que el modelo base.
+La distincion tecnica de esta publicacion es el metodo de destilacion de escalas (ScaleDistill): tras cuantizar cada tensor con GPTQ por bloques, se entrenan unicamente las escalas de bloque y las normas para reproducir las salidas del modelo BF16 original. El pipeline declarado es image-text-to-text, con ficheros mmproj separados para la torre de vision.
+
+La relevancia practica es alta: un modelo de aproximadamente 27.850 millones de parametros queda en ficheros de 11,0 a 13,4 GB, lo que permite inferencia local en tarjetas de 12 GB con contexto de 32K (IQ3_XXS) o en 16 GB con la variante de mayor calidad (IQ3_S). La licencia Apache 2.0 y la compatibilidad con llama.cpp facilitan el despliegue tanto en entornos de desarrollo como en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text; detalles de arquitectura no publicados en la ficha) |
-| Parametros totales | 27 854 794 240 (BF16 del modelo original) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32 768 tokens (configuración de ejemplo con `-c 32768`) |
-| Tipos de cuantizacion | IQ3_XXS (3 bits, GPTQ por bloques + destilación de escalas); mmproj en BF16 y Q8_0 |
-| Idiomas soportados | inglés, turco, alemán, español, árabe, ruso, chino |
+| Arquitectura | no disponible (modelo base multimodal de tipo transformer; el repo solo distribuye cuantizaciones GGUF) |
+| Parametros totales | 27.854.794.240 (metadatos del Hub; aproximadamente 27,85B) |
+| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
+| Longitud de contexto | 32K recomendado en 12 GB (se menciona hasta 128K tokens por pregunta en la evaluacion de GPQA Diamond; no se especifica el maximo oficial) |
+| Tipos de cuantizacion | IQ3_S, IQ3_XXS (3 bits); IQ2_S, IQ2_XS (2 bits); mmproj en BF16 y Q8_0 |
+| Idiomas soportados | en, tr, de, es, ar, ru, zh (siete idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (safetensors no distribuido en este repo) |
+
+Ficheros publicados:
+
+| Fichero | Descripcion | VRAM estimada | Tamano |
+|---|---|---|---|
+| Muse-Glimmer-1.5-30B-ScaleDistill-IQ3_S.gguf | 3 bits, la de mayor calidad | 10,7 GB | 13,4 GB |
+| Muse-Glimmer-1.5-30B-ScaleDistill-IQ3_XXS.gguf | 3 bits, para tarjetas de 12 GB | 9,9 GB | 12,6 GB |
+| Muse-Glimmer-1.5-30B-ScaleDistill-IQ2_S.gguf | 2 bits, la mayor de las dos | 9,1 GB | 11,8 GB |
+| Muse-Glimmer-1.5-30B-ScaleDistill-IQ2_XS.gguf | 2 bits, la mas pequena | 8,3 GB | 11,0 GB |
+| mmproj-Muse-Glimmer-1.5-30B-BF16.gguf | Torre de vision, calidad completa | 3,9 GB | 3,9 GB |
+| mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf | Torre de vision en 8 bits | 2,1 GB | 2,1 GB |
+
+En cada fichero de modelo, 2,7 GB corresponden al embedding de tokens, que se mantiene en BF16 y que llama.cpp ubica en memoria del sistema. El tamano total del repositorio es de 54,7 GB. Se debe seleccionar un unico fichero mmproj segun el caso de uso.
 
 ## Arquitectura y entrenamiento
-El modelo es una cuantización del modelo base meta-models/Muse-Glimmer-1.5-30B. El autor no detalla la arquitectura interna (atención, MoE, híbrida, etc.) en la ficha; sí confirma que el modelo base es multimodal de tipo image-text-to-text y que el proceso de cuantización se aplicó sobre él. La cuantización emplea un flujo de selección de ancho de bits por tensor seguido de GPTQ por bloques, y a continuación entrena únicamente las escalas de bloque y las normas para acercar las salidas de la cuantización a las del modelo BF16 original, técnica inspirada en el paso de destilación de escalas de RoleQ (arXiv:2610.21808).
 
-Los datos de entrenamiento para esa destilación combinan textos de Wikipedia, soluciones matemáticas escritas por humanos (mayoritariamente del conjunto de entrenamiento de MATH) y respuestas generadas por la propia cuantización y por DeepSeek V4.1 Flash. En todos los casos, los objetivos de entrenamiento proceden del modelo BF16 original. No se menciona uso de RLHF, DPO ni otros métodos de alineación en esta ficha. El archivo principal IQ3_XXS ocupa 12,6 GB en disco, de los cuales 2,7 GB corresponden al embedding de tokens, que se deja en BF16 porque llama.cpp lo mantiene en memoria del sistema.
+La publicacion no describe la arquitectura interna del modelo base (tipo de atencion, numero de capas, dimensiones ocultas ni detalles del entrenamiento original). Lo que si se documenta es el procedimiento de cuantizacion: se elige el ancho de bits de cada tensor individualmente, se cuantiza con GPTQ por bloques y, a continuacion, se entrenan solo las escalas de bloque y las normas para que las salidas coincidan con las del modelo BF16 original. El autor senala que RoleQ (arXiv:2610.21808) emplea un paso de destilacion de escalas similar para modelos ternarios.
+
+El corpus de entrenamiento de esa etapa de destilacion combina textos de Wikipedia, soluciones matematicas escritas por humanos (principalmente del conjunto de entrenamiento de MATH) y respuestas generadas tanto por la propia cuantizacion como por DeepSeek V4.1 Flash. Las etiquetas objetivo proceden siempre del modelo BF16 original, no de los generadores auxiliares. No se han publicado detalles sobre RLHF, DPO u otras etapas de alineamiento del modelo base.
 
 ## Capacidades
-- Generación de texto conversacional multi-turno (tag `conversational`).
-- Procesamiento de entradas de imagen mediante ficheros mmproj separados (pipeline image-text-to-text). Requiere cargar `mmproj-Muse-Glimmer-1.5-30B-BF16.gguf` o `mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf`.
-- Multilingüismo en siete idiomas: inglés, turco, alemán, español, árabe, ruso y chino.
-- Razonamiento matemático y resolución de problemas, evaluado indirectamente sobre soluciones del conjunto MATH.
-- Generación de código, evaluada indirectamente sobre soluciones de HumanEval.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Modo de razonamiento con etiquetas think: no disponible en la información proporcionada.
+
+- Generacion de texto conversacional en siete idiomas (en, tr, de, es, ar, ru, zh).
+- Entrada de imagen mediante los ficheros mmproj (pipeline image-text-to-text), con opcion de desactivarla con `--no-mmproj`.
+- Razonamiento y resolucion de problemas de matematicas: el autor evalua sobre el conjunto MATH y reporta resultados en GPQA Diamond con hasta 128K tokens de contexto por pregunta.
+- Generacion y comprension de codigo: la evaluacion de fidelidad de cuantizacion usa soluciones de HumanEval.
+- Capacidad multilingue medida sobre pasajes de Belebele en los siete idiomas.
+- No se documenta soporte de tool calling, function calling ni modos de razonamiento explicitos (etiquetas think) en la informacion disponible.
+- No se documenta soporte de audio ni de video.
 
 ## Casos de uso
-- Atención al cliente multilingüe: el modelo atiende conversaciones en inglés, turco, alemán, español, árabe, ruso y chino con una ventana de 32 000 tokens, suficiente para historiales largos de soporte, y cabe en una GPU de 12 GB, lo que reduce el coste de despliegue en producciones pequeñas o medianas.
-- Resolución de problemas matemáticos en un asistente educativo: la destilación de escalas se entrenó específicamente con soluciones del conjunto MATH y el autor reporta menor divergencia KL que la cuantización de ISTA también en matemáticas, por lo que es adecuado para tutores que muestran pasos intermedios.
-- Asistencia de programación en local: el modelo mantiene calidad en código medido sobre soluciones de HumanEval; puede usarse como autocompletado o explicación de código en entornos sin conexión con llama-server.
-- Análisis de documentos con imágenes: cargando el fichero mmproj BF16 (3,9 GB) o Q8_0 (2,1 GB), el modelo acepta imágenes junto con texto, útil para descripción de capturas, extracción de texto o preguntas sobre diagramas sencillos; el autor advierte de que la entrada de imagen no se ha probado en profundidad.
-- Despliegue en estaciones de trabajo con una RTX 3060 12 GB o RTX 4070 Ti 12 GB: con `-ngl 99` y `-c 32768` el modelo y el mmproj Q8_0 caben con margen ajustado (9,9 + 2,1 GB más el embedding en RAM del sistema).
-- Servidor de inferencia ligero para prototipos: llama-server expone una API HTTP compatible con clientes de endpoints y permite servir el modelo en una única GPU de consumo sin infraestructura de centro de datos.
+
+- Despliegue local en estaciones de trabajo con GPU de 12 GB: la variante IQ3_XXS ocupa 9,9 GB en GPU y permite contexto de 32K, adecuada para asistentes personales y pruebas de desarrollo sin coste de API.
+- Asistentes multilingues en produccion: al cubrir turco, aleman, espanol, arabe, ruso y chino ademas de ingles, sirve para atencion al cliente o soporte interno en organizaciones con mercados en esos idiomas, ejecutandose en un unico nodo con GPU de consumo.
+- Analisis de documentos con imagen: con el fichero mmproj Q8_0 (2,1 GB) se puede procesar capturas, formularios o diagramas y generar resumenes o extraccion estructurada en local, sin enviar datos a servicios externos.
+- Razonamiento matematico verificable: los datos de GPQA Diamond (173 de 198 aciertos, 87,4%, con hasta 128K tokens por pregunta) indican que el modelo tolera preguntas largas de varias disciplinas, util para pipelines de evaluacion de problemas cientificos.
+- Generacion de codigo en entornos con restricciones de red: integrable en editores o scripts locales mediande llama-server, con la ventaja de que el embedding de tokens se mantiene en RAM del sistema y libera VRAM para contexto.
+- Prototipado de agents de vision: la combinacion de entrada de imagen y conversacion multi-turno permite construir flujos de pregunta-respuesta sobre imagenes en prototipos, siempre que se valide el comportamiento con imagenes reales porque no se ha probado este aspecto.
+- Evaluacion comparativa de cuantizaciones: los ficheros publicados permiten medir divergencia KL frente al original BF16 en siete idiomas, codigo y matematicas, util para equipos que deciden que nivel de compresion aceptar.
 
 ## Benchmarks y rendimiento
-El autor publica una comparativa de divergencia KL frente al modelo BF16 original, en siete idiomas (pasajes de Belebele), código (soluciones de HumanEval) y matemáticas (soluciones de MATH), frente a la cuantización GSQ-RCO IQ3_XXS de ISTA DASLab del mismo tamaño. El resultado reportado es que la cuantización de Eurdem tiene menor divergencia KL que la de ISTA en los siete idiomas y también en código y matemáticas. Los valores numéricos concretos no aparecen en el texto de la ficha, solo en la figura `assets/kld.png`.
 
-| Modelo | Divergencia KL vs BF16 (7 idiomas, código, matemáticas) |
+| Metrica | IQ3_XXS | ISTA GSQ-RCO (mismo tamano) | Notas |
+|---|---|---|---|
+| GPQA Diamond (aciertos) | 173 de 198 (87,4%) | 171 de 198 (86,4%) | Una sola ejecucion, hasta 128K tokens por pregunta; diferencia no concluyente |
+
+Resultados cualitativos de fidelidad (divergencia KL frente al BF16 original, menor es mejor); no son puntuaciones de benchmark:
+
+| Comparacion | Resultado |
 |---|---|
-| Eurdem Muse-Glimmer-1.5-30B-ScaleDistill IQ3_XXS | Menor que la cuantización de ISTA en todos los idiomas, código y matemáticas (valores numéricos no disponibles) |
-| ISTA-DASLab GSQ-RCO IQ3_XXS | Peor que la cuantización de Eurdem en todos los puntos medidos |
+| IQ3_XXS, IQ2_S, IQ2_XS frente a ISTA | Mas cercanos al original en los siete idiomas |
+| IQ3_S frente a ISTA | Mas cercano en seis idiomas; ISTA es mas cercano en ingles |
+| Codigo y matematicas | IQ3_XXS por delante; IQ2_S por delante en codigo y aproximadamente igual en matematicas; IQ3_S e IQ2_XS aproximadamente iguales |
 
-El autor advierte de que la divergencia KL mide la fidelidad respecto al modelo original, no es una puntuación de benchmark absoluta. No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+Las mediciones de idiomas se hicieron sobre pasajes de Belebele, las de codigo sobre soluciones de HumanEval y las de matematicas sobre soluciones del conjunto de test de MATH. No se ejecuto GPQA Diamond en el resto de ficheros. No se han publicado resultados de MMLU ni de otras suites estandar en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: 9,9 GB del archivo IQ3_XXS en GPU más 2,7 GB del embedding de tokens en memoria del sistema. Los 32 768 tokens de contexto requieren además memoria para la caché KV, no cuantificada en la información disponible.
-- Visión: el mmproj BF16 añade 3,9 GB en GPU y el Q8_0 añade 2,1 GB.
-- Cabe en tarjetas de consumo de 12 GB (p. ej. RTX 3060 12 GB, RTX 4070 Ti 12 GB), siempre que se deje el embedding en memoria del sistema (comportamiento por defecto de llama.cpp). En esas tarjetas, si se usa visión conviene cargar el mmproj Q8_0 y usar `--no-mmproj` para modo solo texto cuando no haga falta.
-- GPU recomendadas de gama superior: no disponibles en la información proporcionada. Por tamaño, cualquier GPU con más de 15 GB de VRAM permite ampliar el contexto o cargar el mmproj BF16.
-- Opciones de despliegue: llama.cpp es lo único probado por el autor. El formato GGUF es compatible con otras aplicaciones GGUF (Ollama, llama-cpp-python, etc.) pero no han sido verificadas.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada en GPU: 10,7 GB (IQ3_S), 9,9 GB (IQ3_XXS), 9,1 GB (IQ2_S) y 8,3 GB (IQ2_XS). A esto se suman 2,7 GB de embedding en memoria del sistema y, si se usa vision, 2,1 GB (mmproj Q8_0) o 3,9 GB (mmproj BF16).
+- Tarjetas de 16 GB: el autor indica que es el encaje adecuado para IQ3_S, el fichero mas fiel al original.
+- Tarjetas de 12 GB: IQ3_XXS con contexto de 32K; para ejecucion solo texto hay que anadir `--no-mmproj`, ya que la torre de vision consume unos 2 GB adicionales.
+- Tarjetas de 24 GB o superiores (RTX 4090, A100 40 GB, H100): caben todas las variantes con margen para contextos mayores que 32K; no se han publicado cifras de latencia ni throughput.
+- Despliegue: llama.cpp es el unico runtime probado por el autor; se invoca con `llama-server -hf Eurdem/Muse-Glimmer-1.5-30B-ScaleDistill-Multilingual-GGUF:IQ3_XXS -ngl 99 -c 32768`. Otras aplicaciones compatibles con GGUF deberian funcionar, pero no estan verificadas. No se documenta compatibilidad con vLLM, TGI ni Ollama en la informacion disponible.
+- Repositorio con etiqueta endpoints_compatible, lo que indica que el autor lo declara apto para endpoints gestionados del Hub.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Formato | Contexto | Rendimiento relativo | Licencia |
+| Modelo | Parametros | Formato | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Eurdem Muse-Glimmer-1.5-30B-ScaleDistill IQ3_XXS | 27,85 B (base BF16) | GGUF IQ3_XXS, ~12,6 GB en disco | 32 768 tokens en 12 GB | Referencia: menor KL que ISTA en 7 idiomas, código y matemáticas | Apache 2.0 |
-| ISTA-DASLab GSQ-RCO IQ3_XXS (mismo base) | 27,85 B (base BF16) | GGUF IQ3_XXS, mismo tamaño | no disponible | Peor KL que la cuantización de Eurdem | no disponible en la ficha (heredada del base) |
-| meta-models/Muse-Glimmer-1.5-30B BF16 (base) | 27,85 B | safetensors / BF16, ~56 GB | no disponible | Objetivo de referencia de la destilación | Apache 2.0 |
-
-No hay información sobre alternativas de la misma categoría (modelos multimodales de ~30 B en GGUF) en la documentación proporcionada aparte de las dos cuantizaciones y el modelo base.
+| Eurdem Muse-Glimmer-1.5-30B-ScaleDistill (este repo) | 27,85B | GGUF IQ3/IQ2 | 32K en 12 GB; hasta 128K en evaluacion | Apache 2.0 | Destilacion de escalas tras GPTQ; siete idiomas |
+| meta-models/Muse-Glimmer-1.5-30B | 27,85B | safetensors (BF16) | no disponible | Apache 2.0 | Modelo original; requiere mucha mas VRAM (sin cuantizar) |
+| ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF | 27,85B | GGUF (GSQ-RCO) | no disponible | no disponible | Referencia de comparacion del autor; misma familia de cuantizacion |
+| IQ3_XXS / IQ3_S / IQ2_S / IQ2_XS del mismo repo | 27,85B | GGUF | no disponible | Apache 2.0 | Variantes internas con distinto compromiso tamano-fidelidad |
 
 ## Limitaciones y advertencias
-- La entrada de imagen no se ha probado; el autor espera cambios pequeños al usar el mmproj BF16 sin cuantizar, pero no hay evaluación publicada.
-- El contexto muy largo no se ha probado; solo se confirma que la configuración `-c 32768` cabe en una tarjeta de 12 GB.
-- Solo se ha validado con llama.cpp; otras aplicaciones GGUF podrían no funcionar correctamente.
-- La cuantización tiene 3 bits por peso: aunque la destilación de escalas reduce la divergencia KL, la fidelidad frente al BF16 no es total y puede degradarse en tareas fuera de los idiomas, código y matemáticas evaluados.
-- La divergencia KL reportada es frente al modelo BF16 del propio repositorio; no equivale a puntuación en benchmarks estándar, por lo que no debe presentarse como rendimiento absoluto.
-- El modelo base es conversacional y no se documenta ningún proceso de alineación o moderación adicional en esta ficha, por lo que no hay garantías publicadas sobre sesgos ni rechazo de contenidos.
-- Riesgo de alucinación: no disponible (no se documenta en la ficha).
-- Licencia Apache 2.0: uso comercial permitido con las obligaciones habituales de atribución y aviso de cambios; conviene revisar la licencia del modelo base por si añade restricciones.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no existe evidencia comunitaria de validación independiente.
+
+- La cuantizacion a 3 y 2 bits introduce deriva respecto al modelo BF16; los ficheros de 2 bits (IQ2_S, IQ2_XS) son entre 0,8 y 1,6 GB mas pequenos que IQ3_XXS pero se alejan mas del original, segun el propio autor.
+- La entrada de imagen no ha sido probada por el autor; el fichero mmproj BF16 no esta cuantizado, por lo que no se esperan cambios grandes con imagenes, pero es una suposicion no verificada.
+- El contexto muy largo tampoco se ha probado, pese a que la evaluacion de GPQA usara hasta 128K tokens por pregunta.
+- La evaluacion de GPQA Diamond es una unica ejecucion y la diferencia frente a ISTA (2 preguntas) es demasiado pequena para declarar un ganador.
+- Solo se ha verificado el funcionamiento en llama.cpp; otros runtimes GGUF pueden presentar incompatibilidades.
+- Los datos de rendimiento, sesgos, riesgo de alucinacion y comportamiento fuera de los siete idiomas soportados no estan documentados en la informacion disponible.
+- Licencia Apache 2.0, igual que el modelo original: permite uso comercial con las obligaciones habituales de atribucion y aviso de licencia.
+- El tamano del repositorio (54,7 GB) obliga a descargar unicamente el fichero GGUF y el mmproj necesarios en lugar de clonar todo el repo.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/Eurdem/Muse-Glimmer-1.5-30B-ScaleDistill-Multilingual-GGUF
+
+- Hugging Face: https://huggingface.co/Eurdem/Muse-Glimmer-1.5-30B-ScaleDistill-Multilingual-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Cuantización comparable de ISTA DASLab: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
-- Organización ISTA DASLab: https://huggingface.co/ISTA-DASLab
-- Papel RoleQ (destilación de escalas, referencia del método): https://arxiv.org/abs/2610.21808
+- Cuantizacion de referencia ISTA: https://huggingface.co/ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF
+- Organizacion ISTA DASLab: https://huggingface.co/ISTA-DASLab
+- Paper RoleQ (arXiv:2610.21808): https://arxiv.org/abs/2610.21808
+- Imagen de resultados KL: assets/kld.png (relativa al repositorio)
+- Imagen de banner: assets/banner.png (relativa al repositorio)

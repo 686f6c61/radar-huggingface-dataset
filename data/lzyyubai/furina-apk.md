@@ -2,11 +2,11 @@
 
 ## Resumen
 
-`LZYYuBai/furina-apk` es un repositorio alojado en Hugging Face que, por sus etiquetas (`android`, `apk`, `roleplay`, `chat`, `offline`, `zh`), parece contener un paquete de aplicación Android (APK) orientado a conversaciones de rol en chino y funcionamiento sin conexión, más que un modelo de lenguaje en el sentido habitual. El autor es el usuario LZYYuBai y el repositorio tiene un tamano de 2,8 GB, lo que es coherente con un binario de aplicación que empaqueta pesos de un modelo pequeno o mediano para inferencia local en dispositivo.
+`LZYYuBai/furina-apk` es un repositorio alojado en Hugging Face que, por sus etiquetas (`android`, `apk`, `roleplay`, `chat`, `offline`, `zh`), contiene una aplicación Android en formato APK orientada a conversaciones de rol y chat en chino, con funcionamiento sin conexión. El autor es LZYYuBai y el repositorio ocupa aproximadamente 2,8 GB, un tamaño compatible con un paquete que empaqueta pesos de un modelo de lenguaje junto con el binario de la aplicación.
 
-No se dispone de informacion sobre arquitectura, numero de parametros, longitud de contexto ni proceso de entrenamiento. El repositorio no declara pipeline de Hugging Face, no tiene descargas ni likes, y su acceso esta restringido (gated), por lo que requiere aceptar condiciones en la plataforma antes de poder descargar el contenido. La licencia declarada es Apache 2.0 y el unico idioma indicado es el chino (`zh`).
+El repositorio figura como acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, y su licencia declarada es `mitnc-1.0` (en los tags aparece además `license:other`). No se declara un pipeline de inferencia ni se publican especificaciones de arquitectura, número de parámetros o longitud de contexto en la información disponible, por lo que esta ficha se limita a describir lo verificable del repositorio y marca como "no disponible" todo dato técnico no documentado.
 
-Su relevancia actual es limitada y muy especifica: sirve como ejemplo de distribucion de experiencias de chat de rol completamente offline en Android, un nicho en el que empaquetar un modelo cuantizado junto con la interfaz en un APK permite uso sin red ni servidor. Fuera de ese caso, no constituye una referencia tecnica para evaluacion de modelos.
+Su relevancia actual es acotada: se trata de una distribución empaquetada para un caso de uso concreto (rol conversacional offline en Android en idioma chino), no de un modelo de propósito general con documentación técnica o resultados publicados. Cualquier evaluación rigurosa requeriría inspeccionar el paquete y sus pesos, algo que no puede derivarse de la información proporcionada.
 
 ## Especificaciones tecnicas
 
@@ -16,65 +16,76 @@ Su relevancia actual es limitada y muy especifica: sirve como ejemplo de distrib
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el formato APK sugiere pesos cuantizados para movil, sin detalle) |
-| Idiomas soportados | chino (`zh`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio distribuye un APK de Android, no pesos sueltos) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | chino (zh) |
+| Licencia | mitnc-1.0 (tags: `license:other`) |
+| Formato de pesos | no disponible (el repositorio contiene un paquete APK de Android; tamano del repo: 2,8 GB) |
+
+Otros datos verificables del repositorio:
+
+| Campo | Valor |
+|---|---|
+| ID del repositorio | LZYYuBai/furina-apk |
+| Autor | LZYYuBai |
+| Descargas | 0 |
+| Likes | 0 |
+| Acceso | restringido (gated) |
+| Creacion | 2026-10-31 |
+| Ultima actualizacion | 2026-12-24 |
+| Tamano del repositorio | 2,8 GB |
+| Tags | android, apk, roleplay, chat, offline, zh, license:other, region:us |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion publica sobre la arquitectura del modelo subyacente, el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Las etiquetas del repositorio apuntan a una aplicacion Android de chat de rol que funciona offline, lo que implica que el modelo, sea cual sea, va empaquetado dentro del APK y se ejecuta en el dispositivo, probablemente mediante un runtime de inferencia movil y pesos cuantizados.
+No se dispone de información sobre la arquitectura del modelo subyacente: no se documentan si es un transformer denso, un modelo MoE o una arquitectura híbrida, ni el número de parámetros, la longitud de contexto o el mecanismo de atención. El repositorio se presenta como un APK de Android para chat y roleplay offline en chino, lo que sugiere que el paquete incluye los pesos de un modelo de lenguaje y un runtime de inferencia local en el dispositivo, pero no se especifica cuál ni con qué configuración.
 
-Tampoco se documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, modos de razonamiento, etc.). Cualquier afirmacion sobre la arquitectura seria especulativa y no se incluye aqui.
+Tampoco se documentan los datos de entrenamiento, el número de tokens utilizados, la composición del dataset ni si hubo fases de ajuste con RLHF, DPO o SFT. No consta ninguna innovación técnica reseñable en la información proporcionada.
 
 ## Capacidades
 
-- Conversacion de rol en chino: la etiqueta `roleplay` y el idioma `zh` indican el caso de uso principal.
-- Funcionamiento offline: la etiqueta `offline` sugiere inferencia local sin conexion a red.
-- Distribucion como aplicacion Android: el contenido se entrega como APK, no como pesos para integrar en pipelines.
-- Generacion de texto conversacional: implícita en el caso de uso de chat.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo chino declarado.
-- Vision, audio o modo thinking: no disponible.
+- Conversación de rol (roleplay) en chino, segun las etiquetas del repositorio.
+- Chat de texto en modo offline, sin depender de un servicio de inferencia remoto.
+- Ejecución en Android mediante un paquete APK.
+- Generación de texto libre en idioma chino (capacidad implícita del caso de uso, no documentada con detalle).
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento extendido.
 
 ## Casos de uso
 
-- Chat de rol offline en movil: el APK permite mantener conversaciones de personaje en chino sin conexion, adecuado para escenarios de privacidad o conectividad limitada, ya que toda la inferencia ocurre en el dispositivo.
-- Demostraciones de personajes en ferias o entornos sin red: al no depender de servidor, se puede instalar en terminales Android y usar como demo interactiva de un personaje concreto.
-- Prototipado de interfaces de chat conversacional: util para evaluar la experiencia de usuario de un asistente de rol antes de invertir en infraestructura de servidor.
-- Uso educativo sobre despliegue de IA en dispositivo: sirve como ejemplo practico de empaquetado de un modelo cuantizado dentro de una app Android.
-- Pruebas de rendimiento en hardware movil: permite medir latencia y consumo de un modelo local en telefonos o tablets Android concretos.
-- Aplicaciones de acompanamiento conversacional sin conexion: para contextos donde no se quiere enviar datos de conversacion a la nube.
+- Personajes conversacionales en chino sin conexión: el paquete APK permite la interacción con una personalidad conversacional en un dispositivo Android sin acceso a red, lo que es útil en escenarios de demostración en ferias, entornos aislados o zonas con conectividad limitada.
+- Entretenimiento y roleplay personal: el tag `roleplay` y `chat` indican un uso orientado a conversaciones recreativas en chino, ejecutables localmente.
+- Pruebas de experiencia de usuario en dispositivos móviles: permite evaluar la latencia y el comportamiento de un modelo empaquetado en Android antes de integrar un runtime propio.
+- Prototipado de aplicaciones de chat local: serviría como referencia para equipos que quieran ver cómo se distribuye un modelo junto con una app Android, aunque sin documentación de arquitectura.
+- Escenarios de baja conectividad en entorno chino-parlante: uso en dispositivos sin datos móviles o en redes restringidas, siempre que la licencia lo permita.
+- Estudios de usabilidad con usuarios finales: el formato APK simplifica la instalación y permite recoger feedback cualitativo sobre respuestas conversacionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. No consta ningún dato de MMLU, HumanEval, GSM8K ni de evaluaciones específicas de conversación en chino.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de un APK para Android, la inferencia se ejecuta en CPU/GPU movil y depende del modelo empaquetado.
-- GPU recomendadas: no aplica en el sentido de servidor; el destino es hardware Android.
-- Cabe en consumer GPU: no disponible; el destino declarado es movil, no GPU de escritorio.
-- Opciones de despliegue: instalacion del APK en Android; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- Dispositivo Android compatible con la instalación de APK y almacenamiento suficiente para un paquete de 2,8 GB (más el espacio de instalación y de datos).
+- VRAM y memoria RAM necesarias para la inferencia: no disponible.
+- GPU recomendadas: no disponible; el escenario descrito (offline en Android) apunta a ejecución en el dispositivo, pero no se documenta el backend (CPU, NNAPI, GPU móvil, etc.).
+- No hay información sobre opciones de despliegue en servidor (vLLM, llama.cpp, Ollama, TGI) ni sobre latencia o throughput.
+- Acceso al repositorio: requiere aceptar las condiciones de uso en Hugging Face antes de poder descargarlo.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables en la informacion proporcionada, ya que este repositorio distribuye una aplicacion Android y no un modelo con especificaciones publicas.
+No se dispone de información sobre modelos comparables en la misma categoría (aplicaciones Android con modelo conversacional offline en chino) en la información proporcionada. Los datos necesarios para una comparativa (arquitectura, parámetros, contexto, benchmarks y licencia de uso comercial) no están disponibles.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
-- Ausencia total de documentacion tecnica: sin arquitectura, parametros, contexto ni datos de entrenamiento, no es evaluable como modelo.
-- Idioma limitado al chino: no se declara soporte de castellano ni de otras lenguas.
-- Riesgo de alucinacion: inherente a cualquier modelo conversacional; sin datos de alineacion no se puede estimar su magnitud.
-- Sesgos: no documentados; al ser un modelo de rol en chino, pueden aparecer sesgos culturales y de personaje no evaluados.
-- Licencia Apache 2.0 declarada, pero el contenido es un APK: conviene verificar que los pesos empaquetados y los recursos del personaje cumplen dicha licencia antes de uso comercial.
-- Repositorio sin descargas ni likes y con fecha de creacion futura respecto a la informacion habitual: tratar con cautela su mantenimiento y procedencia.
-- No apto como dependencia en produccion sin auditoria previa del binario y del modelo embebido.
+- La información disponible es mínima: no hay arquitectura, parámetros ni contexto documentados, por lo que no es posible evaluar el rendimiento del modelo embebido.
+- Acceso restringido: el repositorio está gated y requiere aceptar condiciones; conviene leerlas antes de integrarlo en un producto.
+- Licencia `mitnc-1.0`: no es una licencia estándar y no se han publicado aquí sus términos; es imprescindible revisarla antes de cualquier uso comercial, especialmente al tratarse de un APK que puede incluir componentes de terceros.
+- Sin benchmarks publicados: no hay evidencia verificable de calidad de generación, adherencia al rol ni sesgos del modelo subyacente.
+- Idioma: el etiquetado declara únicamente chino (zh); no consta soporte de castellano ni de otros idiomas.
+- Riesgo de alucinación y sesgos: inherentes a cualquier modelo de lenguaje, pero no cuantificables con la información disponible.
+- Al tratarse de un paquete APK distribuido por un autor individual con 0 descargas y 0 likes, no hay trazabilidad de seguridad ni auditoría del binario; en producción sería necesario revisar el contenido del paquete y su procedencia.
+- El tamaño de 2,8 GB y la etiqueta `roleplay` sugieren uso en primer plano; no se documenta compatibilidad ni contexto de uso en dispositivos de gama baja.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/LZYYuBai/furina-apk
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.

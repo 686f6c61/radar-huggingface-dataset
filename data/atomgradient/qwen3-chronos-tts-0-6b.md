@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Qwen3-Chronos-TTS-0.6B es un paquete de modelo de texto a voz (TTS) publicado por AtomGradient bajo el marco Chronos v0.7.0. El repositorio se presenta como un "model package" sin bloqueo (lockless) con un puente continuo de manifold de roles de 256 dimensiones firmado, orientado a la integracion de capacidades TTS en el runtime Chronos. El nombre sugiere una base derivada de la familia Qwen3, pero la model card no documenta explicitamente la arquitectura, los datos de entrenamiento ni las capacidades del modelo mas alla de la etiqueta `tts`.
+Qwen3-Chronos-TTS-0.6B es un paquete de modelo de texto a voz (TTS) publicado por el usuario AtomGradient en Hugging Face, empaquetado para el ecosistema Chronos v0.8.0. Se distribuye como un bridge continuo de manifiesto de rol de 256 dimensiones firmado (ficheros `.v9rk` / `.v9pp`), junto con artefactos cuantizados a 6 bits y pesos en formato safetensors. El nombre hace referencia a la familia Qwen3 y a un supuesto modelo base Qwen3.5, pero la model card no detalla la arquitectura interna ni los datos de entrenamiento.
 
-El modelo se distribuye en formato safetensors con una licencia Apache 2.0 y esta etiquetado como `on-device`, `continual-learning` y con cuantizacion de 6 bits. El repositorio ocupa 1,8 GB y las etiquetas mencionan soporte para multiples backends de ejecucion (Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD) con enrutamiento automatico en menos de 2 ms. La informacion publicada es muy limitada: no se detallan parametros verificados, idiomas soportados, benchmarks ni casos de uso concretos.
+El paquete está orientado a inferencia on-device con enrutamiento automático entre múltiples backends (APPLE_METAL, CUDA, OPENVINO, VULKAN y CPU_SIMD) con una latencia declarada inferior a 2 ms para el enrutamiento `AUTO`, además de arbitraje Tier-2 `VSP1` sin texto y relay Path B. La model card tampoco documenta el pipeline estándar de Hugging Face ni los idiomas soportados.
+
+Su relevancia actual radica en que propone un formato de despliegue TTS "lockless" con aprendizaje continuo y puentes de manifiesto firmados, pero la documentación pública es muy escasa: no hay benchmarks, ni composición de datos, ni especificaciones de arquitectura verificables, por lo que debe evaluarse con cautela en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetas: `qwen3_tts`, `chronos`, `qwen3_5`) |
-| Parametros totales | no disponible (el nombre del repo indica 0.6B, no verificado) |
-| Parametros activos | no aplica / no disponible |
+| Arquitectura | no disponible (empaquetado Chronos v0.8.0 con puente de manifiesto de rol de 256 dimensiones; base Qwen3/Qwen3.5 no detallada) |
+| Parametros totales | 0.6B segun el nombre del modelo (no verificado; no inferir tamano de pesos ni VRAM) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 6-bit (segun etiquetas) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Tipos de cuantizacion | 6-bit (artefactos cuantizados incluidos en el paquete) |
+| Idiomas soportados | no disponibles |
+| Licencia | MITNC-1.1 + No Claude (`LicenseRef-MITNC-1.1-NoClaude`, source-available, no OSI) |
+| Formato de pesos | safetensors; puentes firmados `.v9rk` / `.v9pp` |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo. Las etiquetas `qwen3_tts` y `qwen3_5` apuntan a una base de la familia Qwen3 adaptada a tareas de sintesis de voz, mientras que `chronos` hace referencia al marco de ejecucion Chronos v0.7.0, que incluye enrutamiento automatico entre backends (Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD) y un mecanismo de arbitraje Tier-2 denominado VSP1 y un relay Path B. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
+La model card no describe la arquitectura del modelo base: solo indica que es un paquete TTS "lockless" con un puente continuo de manifiesto de rol de 256 dimensiones firmado para Chronos v0.8.0. El enrutamiento `AUTO` entre APPLE_METAL, CUDA, OPENVINO, VULKAN y CPU_SIMD se declara con latencia inferior a 2 ms, junto con arbitraje Tier-2 `VSP1` sin texto y relay Path B. No se especifica si el modelo es transformer, MoE o híbrido, ni el número de capas, cabezas o dimensión oculta.
 
-El componente destacado en la documentacion es el "signed 256d continuous role-manifold bridge", un puente de 256 dimensiones para representaciones de rol, junto con la etiqueta `continual-learning`, que sugiere soporte para aprendizaje continuo. No hay informacion tecnica adicional sobre innovaciones como decodificacion especulativa o atencion lineal.
+No hay información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni de técnicas de decodificación especulativa. El tag `continual-learning` sugiere que el paquete está pensado para actualizaciones incrementales, pero no se documenta el procedimiento. Los términos originales del modelo base se conservan en `NOTICE.md` y `LICENSE-weights.txt`, sin que se detallen en la página.
 
 ## Capacidades
 
-- Sintesis de texto a voz (TTS) como capacidad principal segun las etiquetas y el nombre del modelo.
-- Ejecucion on-device con enrutamiento automatico entre backends (Apple Metal, CUDA, OpenVINO, Vulkan, CPU SIMD).
-- Soporte de aprendizaje continuo (`continual-learning`).
-- Cuantizacion de 6 bits para reducir huella de memoria.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo thinking, vision o audio adicional: no disponible.
+- Síntesis de voz (TTS) mediante el ecosistema Chronos (`chronos-infer==0.8.0`).
+- Enrutamiento automático de backend entre metal, CUDA, OpenVINO, Vulkan y CPU SIMD.
+- Arbitraje Tier-2 `VSP1` sin texto y relay Path B (según la model card).
+- Puente de manifiesto de rol de 256 dimensiones firmado, orientado a control continuo de rol o estilo de voz.
+- Soporte de aprendizaje continuo (tag `continual-learning`).
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, visión, audio de entrada ni capacidades multilingües concretas.
 
 ## Casos de uso
 
-- Sintesis de voz en dispositivos locales: el modelo esta etiquetado como `on-device` y soporta multiples backends de ejecucion, lo que lo hace adecuado para aplicaciones de lectura de texto en movil o escritorio sin depender de la nube.
-- Asistentes de voz embebidos: la cuantizacion de 6 bits y el enrutamiento automatico entre Metal, CUDA, OpenVINO, Vulkan y CPU SIMD permiten integrar el modelo en asistentes que deben funcionar en hardware heterogeneo.
-- Sistemas de lectura de accesibilidad: la generacion de voz local puede emplearse para leer contenido en pantalla en aplicaciones de accesibilidad con baja latencia.
-- Prototipado de pipelines TTS en investigacion: el paquete Chronos v0.7.0 ofrece un runtime unificado que facilita experimentar con el modelo en distintos backends sin reescribir el codigo de inferencia.
-- Aprendizaje continuo en produccion: la etiqueta `continual-learning` sugiere que el modelo puede actualizarse con nuevos datos de voz sin reentrenar desde cero, util en entornos con dominios de voz cambiantes.
-- Integracion en agentes conversacionales: aunque no se documenta soporte de tool calling, el modelo puede actuar como capa de salida de voz en pipelines de agentes que generan texto y delegan la sintesis en este paquete.
+- Asistentes de voz on-device en macOS o iOS mediante el backend APPLE_METAL, aprovechando el enrutamiento `AUTO` con latencia declarada inferior a 2 ms.
+- Integración en aplicaciones de escritorio Windows/Linux con CUDA o Vulkan para leer notificaciones y respuestas de un asistente local sin depender de la nube.
+- Despliegue en dispositivos de borde con OpenVINO o CPU SIMD para sistemas embebidos con presupuesto de memoria reducido (el repo ocupa 1.8 GB).
+- Control de estilo o rol de voz mediante el puente de manifiesto de 256 dimensiones firmado, útil para mantener una voz consistente entre sesiones.
+- Experimentación en aprendizaje continuo de voces o estilos, dado el tag `continual-learning` y el empaquetado `.v9rk` / `.v9pp`.
+- Investigación sobre formatos de empaquetado TTS con integridad firmada, para estudiar la verificación criptográfica de artefactos de modelo.
 
 ## Benchmarks y rendimiento
 
@@ -51,27 +51,29 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,8 GB y las etiquetas indican cuantizacion de 6 bits, pero el tamaño real de los pesos no se ha verificado.
-- GPU recomendadas: no disponible; las etiquetas mencionan soporte para Apple Metal, CUDA, OpenVINO y Vulkan, lo que sugiere compatibilidad con GPUs de NVIDIA, Apple Silicon e Intel.
-- Compatibilidad con consumer GPU: probable segun el tamaño del repositorio (1,8 GB) y la cuantizacion de 6 bits, pero no confirmada por el autor.
-- Opciones de despliegue: paquetes `chronos-learn==0.7.0` y `chronos-infer==0.7.0`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el autor afirma un enrutamiento `AUTO` en menos de 2 ms, pero no se proporcionan cifras de latencia de sintesis ni de throughput.
+- VRAM estimada: no disponible. La advertencia del recuento de parámetros indica explícitamente no inferir tamaño de pesos ni VRAM a partir del nombre "0.6B".
+- GPU recomendadas: no disponible; la model card menciona compatibilidad con CUDA y Vulkan, así como APPLE_METAL y OpenVINO, sin recomendar modelos concretos de GPU.
+- Cabe en GPU de consumo: no se puede confirmar con los datos disponibles.
+- Opciones de despliegue: `chronos-learn==0.8.0` y `chronos-infer==0.8.0`; compatibilidad con vLLM, llama.cpp, Ollama o TGI no documentada.
+- Latencia y throughput: solo se declara latencia de enrutamiento `AUTO` inferior a 2 ms; latencia de síntesis y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion rigurosa.
+No disponible: la información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan una comparación rigurosa.
 
 ## Limitaciones y advertencias
 
-- La documentacion es muy escasa: no se especifican arquitectura, datos de entrenamiento, idiomas ni benchmarks.
-- El recuento de parametros del nombre (0.6B) no esta verificado por el autor.
-- No se documenta soporte de tool calling, agentes ni capacidades multilingues.
-- La licencia Apache 2.0 permite uso comercial, pero el autor remite a `NOTICE.md` y `LICENSE-weights.txt` para detalles de atribucion y licencias upstream que no se han incluido en la informacion disponible.
-- El modelo depende del runtime Chronos v0.7.0 (`chronos-learn` y `chronos-infer`), lo que introduce una dependencia externa para su despliegue.
-- Riesgo de alucinacion y sesgos: no disponible.
-- Advertencia de produccion: al no haber benchmarks ni documentacion de calidad de sintesis, se recomienda evaluar el modelo en el dominio objetivo antes de desplegarlo.
+- Documentación muy escasa: no hay arquitectura, datos de entrenamiento, idiomas ni benchmarks; la evaluación en producción queda sin base técnica pública.
+- El alcance del recuento de parámetros está sin verificar y la propia ficha advierte de no inferir tamaño de pesos ni VRAM a partir del nombre.
+- Licencia `MITNC-1.1 + No Claude` (`LicenseRef-MITNC-1.1-NoClaude`): source-available, no OSI Open Source; prohíbe explícitamente su uso por Anthropic, PBC, Claude, Claude Code, ClaudeBot y laboratorios con restricciones asimétricas de investigación, con condiciones que conviene revisar antes de uso comercial.
+- Riesgo de alucinación no evaluado en la información disponible.
+- Idiomas soportados no disponibles, por lo que no se puede garantizar cobertura multilingüe.
+- Dependencia de versiones concretas de las librerías `chronos-learn` y `chronos-infer` (0.8.0), sin documentarse compatibilidad con otras versiones.
+- Actualizaciones recientes (2026-12-28) y número bajo de descargas (74), sin señales de adopción o mantenimiento a largo plazo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AtomGradient/Qwen3-Chronos-TTS-0.6B
-- `NOTICE.md` y `LICENSE-weights.txt`: referenciados en la model card dentro del repositorio de Hugging Face (no se proporcionan URLs directas).
+- Licencia (referenciada en el repo): LICENSE (https://huggingface.co/AtomGradient/Qwen3-Chronos-TTS-0.6B/blob/main/LICENSE)
+- Atribución del modelo base: NOTICE.md (https://huggingface.co/AtomGradient/Qwen3-Chronos-TTS-0.6B/blob/main/NOTICE.md)
+- Términos de los pesos: LICENSE-weights.txt (https://huggingface.co/AtomGradient/Qwen3-Chronos-TTS-0.6B/blob/main/LICENSE-weights.txt)

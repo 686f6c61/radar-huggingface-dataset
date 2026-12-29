@@ -1,105 +1,85 @@
 # 1bit-MONSTER/Qwen3.8-27B-UD-Q4_K_XL-MTP
 
 ## Resumen
+Este repositorio es un paquete de inferencia para Qwen3.8-27B, un modelo de lenguaje de 27.320.697.856 parámetros publicado por Qwen y cuantizado a GGUF. Lo distribuye el usuario 1bit-MONSTER bajo licencia Apache 2.0 y combina dos ficheros: una cuantización dinámica Q4_K_XL del modelo base y una cabeza borrador MTP (multi-token prediction) para decodificación especulativa.
 
-Qwen3.8-27B-UD-Q4_K_XL-MTP es un bundle listo para ejecutar publicado por el usuario 1bit-MONSTER que empaqueta dos ficheros ya existentes de Unsloth: la cuantizacion dinamica UD-Q4_K_XL del modelo Qwen3.8-27B (17,56 GB) y su cabeza draft MTP (multi-token prediction) en Q4_0 (1,37 GB), pensada para decodificacion especulativa. No introduce pesos nuevos: es un re-host documentado de una combinacion concreta medida por el autor en hardware AMD consumer (Strix Halo, backend Vulkan). El modelo base Qwen3.8-27B tiene 27.320.697.856 parametros segun los safetensors del modelo original.
+El objetivo es reducir el coste de memoria y acelerar la generación en hardware de consumo, concretamente en la iGPU AMD Strix Halo con backend Vulkan. La combinación documentada eleva la velocidad de decodificación de unos 12,2 tok/s sin decodificación especulativa hasta 28,3-35,0 tok/s con la cabeza MTP activada.
 
-La relevancia del bundle es practica: el autor reporta que emparejar la cuantizacion con la cabeza MTP eleva el decode de aproximadamente 12 tok/s a 29-36 tok/s en llama.cpp con Vulkan, y a 35,0 / 28,3 / 28,9 tok/s (codigo / prosa / prompts cortos) mediante su propio motor `1bit serve --mtp`. Es, por tanto, una receta de velocidad para servir un modelo de 27B en iGPU AMD, no una mejora de calidad.
-
-Conviene senalar que la propia model card clasifica el repositorio como `declined`: lo describe como un bundle superado, no una release vigente, y remite a `Qwen3.8-27B-Q4_K_M-MTP-Q6K-GGUF` como la version que supera los criterios de publicacion. Ademas, la procedencia de los bytes del fichero base esta registrada como `provenance-unrecorded`, y la unica fila de calidad disponible para esos bytes tiene referencia no registrada.
+Es relevante porque muestra el patrón de despliegue de un modelo grande cuantizado con un borrador especulativo emparejado, pero el propio autor clasifica el bundle como rechazado para publicación y advierte de un problema de procedencia sin resolver en el fichero de pesos principal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.8), con cabeza MTP para decodificacion especulativa; detalles de capas y atencion no disponibles |
-| Parametros totales | 27.320.697.856 (modelo base Qwen3.8-27B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | transformer (no se documenta el detalle en esta ficha; es una cuantización GGUF de Qwen/Qwen3.8-27B) |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible (no se indica que el modelo sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | UD-Q4_K_XL (Dynamic 2.0 de Unsloth) para el modelo; Q4_0 para la cabeza MTP |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_XL dinámica (Unsloth Dynamic 2.0) para el modelo base; Q4_0 para la cabeza draft MTP |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos ficheros: modelo + cabeza MTP) |
+| Formato de pesos | GGUF (`Qwen3.8-27B-UD-Q4_K_XL.gguf` y `MTP/mtp-Qwen3.8-27B-Q4_0.gguf`) |
 
 ## Arquitectura y entrenamiento
+No hay información sobre el entrenamiento del modelo base en esta ficha: ni tokens, ni composición del dataset, ni técnica de alineación. El repositorio no crea pesos nuevos; reempaqueta dos ficheros que Unsloth publica por separado y documenta los parámetros de ejecución medidos en una GPU integrada AMD Strix Halo con backend Vulkan.
 
-El repositorio no entrena ni modifica pesos: reempaqueta dos artefactos. El primero es `Qwen3.8-27B-UD-Q4_K_XL.gguf` (17.559.178.144 bytes), una cuantizacion dinamica UD-Q4_K_XL de Unsloth cuyo metadata GGUF declara `general.quantized_by = Unsloth` y como base `Qwen/Qwen3.8-27B`. El segundo es `MTP/mtp-Qwen3.8-27B-Q4_0.gguf` (1.369.590.656 bytes), byte a byte identico al publicado en `unsloth/Qwen3.8-27B-GGUF` en la revision `4af51b35`, con sha256 `50d9ce5a6da381bb…`.
-
-La innovacion tecnica del bundle es el uso conjunto de ambos ficheros mediante decodificacion especulativa con la cabeza MTP: en llama.cpp se invoca con `--spec-type draft-mtp -md MTP/mtp-Qwen3.8-27B-Q4_0.gguf` y una longitud maxima de draft de 3. El autor indica que Vulkan fue consistentemente mejor backend que ROCm para este emparejamiento en Strix Halo. No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni fases de RLHF/DPO del modelo base en la informacion proporcionada.
+La innovación operativa es el emparejamiento de la cuantización dinámica Q4_K_XL con una cabeza MTP del mismo modelo base. La decodificación especulativa usa `--spec-type draft-mtp -md MTP/mtp-Qwen3.8-27B-Q4_0.gguf` con longitud máxima de borrador de 3. El autor indica que la calidad de la cuantización se mide con `llama-perplexity --kl-divergence`: el fichero de este repositorio (sha256 3f227079…) registra KLD 0.0081 y 95,3 % de coincidencia top-1, pero con referencia no documentada. La reconstrucción actual de Unsloth del mismo tipo de cuantización (sha256 2a5f3565…, 17,66 GB, bytes distintos) registra KLD 0.00524 y 96,94 % frente a `base-bf16.kld`.
 
 ## Capacidades
-
-- Generacion de texto conversacional: el tag `conversational` y el pipeline del modelo base apuntan a uso de chat; el bundle esta pensado para servir conversaciones.
-- Decodificacion especulativa con cabeza MTP: acelera el decode entre 2,4x y 3x aproximadamente frente a la ejecucion sin cabeza en las mediciones del autor.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere integracion con APIs de inferencia compatibles.
-- Capacidades del modelo base Qwen3.8-27B (razonamiento, codigo, matematicas, tool calling, multilingue): no disponible en la informacion proporcionada; no se detallan en la model card.
-- Modo thinking, vision o audio: no disponible.
+- Generación de texto conversacional en formato GGUF vía `llama.cpp`/`llama-server` y motor 1bit (`1bit serve`).
+- Decodificación especulativa mediante cabeza MTP (`--spec-type draft-mtp`, borrador de hasta 3 tokens).
+- Ejecución en Vulkan (backend medido) y ROCm (el autor indica que Vulkan rindió mejor en este emparejamiento).
+- Compatibilidad con `endpoints_compatible` según los metadatos del Hub.
+- Capacidades de razonamiento, código, matemáticas, tool calling o multimodalidad: no disponibles en la información proporcionada.
 
 ## Casos de uso
-
-- Servicio de chat en hardware AMD consumer: el bundle esta medido en Strix Halo con Vulkan y ofrece 28-35 tok/s, suficiente para conversaciones interactivas en una iGPU sin GPU dedicada.
-- Asistente de codigo en local: el autor reporta 35,0 tok/s en prompts de codigo via `1bit serve --mtp`, lo que permite autocompletado y generacion de fragmentos con latencia aceptable en escritorio.
-- Prototipado de agentes con contexto conversacional: al ser un GGUF compatible con llama.cpp, se puede integrar en pipelines de agentes que requieran ejecucion local y privada.
-- Evaluacion de decodificacion especulativa: util como referencia reproducible para comparar el rendimiento de cabezas MTP frente a decode sin draft en distintos backends (Vulkan vs ROCm).
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local con llama.cpp, los datos no salen de la maquina, adecuado para prototipos con informacion sensible.
-- Benchmarking de cuantizaciones: sirve para comparar la calidad (KLD, top-1) de UD-Q4_K_XL frente a otras cuantizaciones de la escalera de Unsloth en el mismo hardware.
+- Inferencia local en hardware AMD de consumo: usar `llama-server` con Vulkan y la cabeza MTP permite generar a 29-36 tok/s en Strix Halo, adecuado para asistentes locales interactivos.
+- Asistente de código en portátil con iGPU: el benchmark de `1bit serve --mtp` reporta 35,0 tok/s en prompts de código, frente a 12,2 tok/s sin borrador.
+- Chat multiusuario en un único sistema Strix Halo: la cuantización Q4_K_XL reduce el peso del modelo a 17,56 GB, manteniendo un KLD de 0,0081 medido en el instrumento del autor.
+- Pruebas de calidad de cuantizaciones: el flujo `llama-perplexity --kl-divergence` documentado sirve para comparar cuantizaciones GGUF del mismo modelo base.
+- Evaluación de decodificación especulativa en producción: el emparejamiento modelo+borrador Q4_0 permite medir la ganancia de throughput antes de desplegar en servidor.
+- Prototipado de pipelines 1bit: los comandos `1bit serve --mtp` y `llama-server` están documentados para reproducir las mediaciones.
 
 ## Benchmarks y rendimiento
 
-Calidad (KLD frente a referencia, `llama-perplexity --kl-divergence`):
-
-| Fichero | KLD medio | Top-1 coincidente | Referencia | Instrumento |
-|---|---|---|---|---|
-| `Qwen3.8-27B-UD-Q4_K_XL.gguf` de este repo (sha256 `3f227079…`) | 0,0081 | 95,3 % | no registrada | Strix Halo, Vulkan |
-| Rebuild actual de Unsloth del mismo quant (sha256 `2a5f3565…`, 17,66 GB), no son los bytes de este repo | 0,00524 | 96,94 % | `base-bf16.kld`, 16 x 512 = 4.080 posiciones, vocabulario completo de 248.320 tokens | GPU, build `5776842df` |
-
-Velocidad (decode):
-
 | Prueba | Resultado | Estado MTP |
 |---|---|---|
-| Decode en llama.cpp Vulkan, Strix Halo | 29-36 tok/s | Activado, draft n-max 3 |
-| Decode via `1bit serve --mtp`, codigo / prosa / corto | 35,0 / 28,3 / 28,9 tok/s | Activado, draft 3 |
-| Decode via `1bit serve` sin cabeza | 12,2 tok/s | Desactivado |
-| Prefill | no medido | No se debe inferir a partir de las filas de decode |
+| Decodificación, `llama.cpp` Vulkan, Strix Halo | 29-36 tok/s | activado (`--spec-type draft-mtp`, borrador máximo 3) |
+| Decodificación vía `1bit serve --mtp` (código / prosa / prompts cortos) | 35,0 / 28,3 / 28,9 tok/s | activado (mismo borrador, longitud por defecto 3) |
+| Decodificación vía `1bit serve` | 12,2 tok/s | desactivado |
+| Prefill | no medido | no disponible |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Fila de calidad | KLD medio | Coincidencia top-1 | Referencia | Instrumento |
+|---|---|---|---|---|
+| `Qwen3.8-27B-UD-Q4_K_XL.gguf` de este repo (sha256 3f227079…) | 0,0081 | 95,3 % | no documentada | `llama-perplexity --kl-divergence`, Strix Halo, Vulkan |
+| Reconstrucción actual de Unsloth (sha256 2a5f3565…, no son los bytes de este repo) | 0,00524 | 96,94 % | `base-bf16.kld` (sha256 22ab9aac…), 16 × 512 = 4.080 posiciones, vocabulario de 248.320 tokens | `llama-perplexity --kl-divergence`, GPU, build `5776842df` |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM/espacio estimado: el bundle ocupa aproximadamente 18,9 GB en disco (17,56 GB modelo + 1,37 GB cabeza MTP); para inferencia se necesita al menos esa cantidad de memoria unificada o VRAM, mas overhead de contexto.
-- Hardware medido: Strix Halo (iGPU AMD) con backend Vulkan; el autor indica que Vulkan rinde mejor que ROCm para este emparejamiento.
-- GPU dedicadas: no se han publicado mediciones para A100, H100 o RTX 4090 en la informacion disponible.
-- Cabe en GPU consumer: si, en GPUs con 24 GB o mas de VRAM (RTX 3090, RTX 4090) o en equipos con memoria unificada de 32 GB o superior; no se especifica en la model card.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--spec-type draft-mtp`), motor propio `1bit serve --mtp` del autor; compatibilidad con vLLM, Ollama o TGI no disponible.
-- Latencia y throughput: 29-36 tok/s en decode con MTP en Strix Halo; prefill no medido.
+- VRAM estimada: el fichero base ocupa 17.559.178.144 bytes (~17,56 GB) y la cabeza MTP 1.369.590.656 bytes (~1,37 GB); el total de pesos ronda los 18,9 GB, más overhead de contexto y KV cache.
+- GPU recomendadas: no hay recomendación oficial; todas las mediciones del autor se hicieron en iGPU AMD Strix Halo con Vulkan.
+- ¿Cabe en consumer GPU? El bundle de ~18,9 GB no cabe en GPUs de 16 GB; cabría en tarjetas de 24 GB como RTX 4090 o 3090 con margen para contexto moderado, y con holgura en A100/H100 de 40/80 GB. En Strix Halo la ejecución se validó con memoria unificada.
+- Opciones de despliegue: `llama.cpp` (`llama-server`, build Vulkan) y el motor propio 1bit (`1bit serve --mtp`); ROCm está soportado pero el autor midió peor rendimiento que Vulkan.
+- Latencia y throughput: decodificación de 29-36 tok/s en `llama.cpp` Vulkan con MTP activado y 12,2 tok/s sin él; prefill no medido.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-UD-Q4_K_XL-MTP (este repo) | 27,3 B | no disponible | GGUF | Apache 2.0 | Bundle superado segun el autor; procedencia del fichero base no registrada |
-| Qwen3.8-27B-Q4_K_M-MTP-Q6K-GGUF (mismo autor) | 27,3 B | no disponible | GGUF | Apache 2.0 | Release vigente recomendada por el autor; procedencia registrada con comando de cuantizacion y hash BF16 |
-| unsloth/Qwen3.8-27B-GGUF (UD-Q4_K_XL actual) | 27,3 B | no disponible | GGUF | Apache 2.0 | Rebuild de 17,66 GB con KLD 0,00524 y top-1 96,94 %; no incluye la cabeza MTP empaquetada |
-| Qwen/Qwen3.8-27B (BF16 original) | 27,3 B | no disponible | safetensors | Apache 2.0 | Modelo base de referencia; requiere mucha mas memoria |
+No disponible: la información proporcionada no incluye modelos comparables con parámetros y contexto verificables. El único punto de comparación documentado es la reconstrucción actual de Unsloth del mismo tipo de cuantización (`unsloth/Qwen3.8-27B-GGUF`, sha256 2a5f3565…, 17,66 GB), que reporta KLD 0,00524 y 96,94 % frente a 0,0081 y 95,3 % de los bytes de este repositorio.
 
 ## Limitaciones y advertencias
-
-- Repositorio clasificado como `declined` por el propio autor: es un bundle superado, no una release vigente; para uso nuevo remite a `Qwen3.8-27B-Q4_K_M-MTP-Q6K-GGUF`.
-- Procedencia del fichero base no registrada (`provenance-unrecorded`): no existe comando de cuantizacion, mapa por tensor ni hash de origen para `Qwen3.8-27B-UD-Q4_K_XL.gguf`, y ninguna revision de `unsloth/Qwen3.8-27B-GGUF` publica esos bytes exactos.
-- La unica fila de calidad de los bytes de este repo tiene referencia no registrada; debe tratarse como `quality-row-reference-unrecorded` hasta re-evaluarse contra `base-bf16.kld`.
-- La escalera de cuantizaciones que justifica la eleccion de UD-Q4_K_XL es prosa, no filas medidas; el autor la registra como `sweet-spot-unmeasured`.
-- Prefill no medido: no se debe inferir a partir de las cifras de decode.
-- Rendimiento medido unicamente en Strix Halo con Vulkan; no hay datos para NVIDIA, ROCm ni otras plataformas.
-- Sesgos, riesgo de alucinacion y limitaciones de idioma del modelo base: no disponibles en la informacion proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de trazabilidad de los bytes del fichero base es un caveat relevante para produccion.
+- **Bundle clasificado como `declined`**: el autor indica que es un paquete superado, no una release vigente, y recomienda usar `1bit-MONSTER/Qwen3.8-27B-Q4_K_M-MTP-Q6K-GGUF`.
+- **Procedencia no documentada del fichero principal**: el GGUF base declara `general.quantized_by = Unsloth` y base `Qwen/Qwen3.8-27B`, pero no existe línea de comandos del cuantizador en registros y ninguna revisión de `unsloth/Qwen3.8-27B-GGUF` publica esos bytes exactos (revisado el 2026-12-01). No hay receta, mapa por tensor ni hash de origen.
+- **Fila de calidad sin referencia**: el KLD 0,0081 y el 95,3 % se midieron contra un fichero de referencia no conservado y sin la línea de comandos del run; el autor lo marca como `quality-row-reference-unrecorded`.
+- **Cabeza MTP**: es una re-copia byte a byte de `unsloth/Qwen3.8-27B-GGUF` @ `4af51b35`, no se ha cuantizado aquí.
+- **Datos no disponibles**: contexto, idiomas, arquitectura detallada del base, licencia del modelo base más allá del campo Apache 2.0 del repo, y rendimiento de prefill.
+- **Métricas de velocidad no comparables**: las mediciones se hicieron en Strix Halo + Vulkan y en builds distintas; no se extrapolan a otras GPUs.
+- **Uso comercial**: Apache 2.0 permite uso comercial en principio, pero el propio autor marca el bundle como no vigente, por lo que no es la opción recomendada para producción.
+- **Sesgos y alucinaciones**: no hay información proporcionada sobre sesgos ni tasas de alucinación.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-UD-Q4_K_XL-MTP
+- Repositorio en Hugging Face: https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-UD-Q4_K_XL-MTP
 - Release recomendada por el autor: https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-Q4_K_M-MTP-Q6K-GGUF
-- Coleccion de variantes Qwen3.8 del autor: https://huggingface.co/collections/1bit-MONSTER/qwen38-variants-1bit-monster-6b0efbb746440fc0c454e3f1
-- Pagina de familias del autor: https://huggingface.co/1bit-MONSTER#families
-- Punto de entrada del autor: https://huggingface.co/1bit-MONSTER#start-here
-- Issue del motor del autor sobre este bundle: https://github.com/1bit-MONSTER/engine/issues/3723
+- Colección de variantes Qwen3.8: https://huggingface.co/collections/1bit-MONSTER/qwen38-variants-1bit-monster-6b0efbb746440fc0c454e3f1
+- Incidencia de trazabilidad del motor: https://github.com/1bit-MONSTER/engine/issues/3723
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- GGUF de Unsloth: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
+- Repositorio GGUF de Unsloth: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF

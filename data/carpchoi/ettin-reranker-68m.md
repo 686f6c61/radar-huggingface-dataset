@@ -1,109 +1,123 @@
 # CarpChoi/ettin-reranker-68m
 
 ## Resumen
-ettin-reranker-68m es un modelo de reranking (cross-encoder) de arquitectura ModernBERT desarrollado por CarpChoi, construido a partir del encoder jhu-clsp/ettin-encoder-68m. Con 68,4 millones de parametros, su proposito es reordenar pasajes candidatos recuperados en una primera fase (por ejemplo, mediante BM25) para mejorar la precision de sistemas de recuperacion de informacion. Es un modelo exclusivamente en ingles, con licencia Apache 2.0 y pesos en formato safetensors, y se distribuye a traves de sentence-transformers y text-embeddings-inference.
 
-El modelo se entrena con una combinacion de destilacion de conocimiento con dos profesores (gte-reranker-modernbert-base y mxbai-rerank-base-v1) y aprendizaje de ranking ponderado por posicion, una tecnica que el autor denomina Hybrid KD-LTR. Su interes actual radica en que un modelo de menos de 70 millones de parametros obtiene un NDCG@10 medio de 0,6474 en los 13 benchmarks de NanoBEIR-en, superando en varios dominios a modelos mas grandes como su propio profesor de 149,6 millones de parametros, lo que lo hace atractivo para despliegues de bajo coste en produccion.
+CarpChoi/ettin-reranker-68m es un cross-encoder de reordenación (reranker) ultraligero de 68,4 millones de parámetros, desarrollado por el usuario CarpChoi sobre el encoder jhu-clsp/ettin-encoder-68m. Su función es puntuar pares consulta-pasaje para reordenar los resultados de una primera fase de recuperación (por ejemplo, BM25), mejorando la precisión del top-k en sistemas de recuperación de información. Está diseñado para un escenario de dos etapas: recuperar 100 candidatos con BM25 y reordenarlos hasta dejar un top-10.
 
-La motivacion central del trabajo es el problema de los falsos negativos en los conjuntos de datos de retrieval: el autor audita los negativos duros de MS MARCO y encuentra que un 82,81 % de los pasajes en la posicion 1 de ranking son falsos negativos no etiquetados, un 53,96 % en la posicion 3. Frente a la funcion de perdida binaria clasica, el objetivo listwise y pairwise propuesto mejora el NDCG@10 de dominio cruzado en 29,17 puntos.
+El modelo emplea arquitectura ModernBERT (encoder transformer con soporte de contexto largo) y está entrenado mediante un currículo de dos etapas con destilación de conocimiento, aprendizaje para reordenación (learning-to-rank), destilación de dos profesores y fusión de pesos (model soup). Soporta hasta 1024 tokens de contexto en inferencia. Su relevancia actual radica en que, con menos de la mitad de parámetros que el profesor de 149,6M (45,7 %), iguala o supera a ese profesor en 7 de los 13 dominios de NanoBEIR-en y obtiene un NDCG@10 medio de 0,6545 en ese conjunto, superando también a cross-encoder/ms-marco-MiniLM-L6-v2 en 11 de 13 dominios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT cross-encoder (encoder de dos torres fusionadas, RoPE, activaciones GeGLU) |
-| Parametros totales | 68.407.809 (68,4 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (soporta 512+ segun la model card; max_length configurado en los ejemplos a 512) |
-| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors; no se documentan cuantizaciones GGUF/INT8 oficiales) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Pipeline | text-ranking (cross-encoder reranker) |
-| Biblioteca | sentence-transformers (compatible con text-embeddings-inference y endpoints) |
-| Modelo base | jhu-clsp/ettin-encoder-68m |
+| Arquitectura | ModernBERT (cross-encoder, encoder transformer) |
+| Parametros totales | 68.407.809 (68,4M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 1024 tokens en inferencia (576 en entrenamiento) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (libreria sentence-transformers) |
 
 ## Arquitectura y entrenamiento
-El modelo emplea la arquitectura ModernBERT, que sustituye las codificaciones posicionales aprendidas del BERT clasico por embeddings posicionales rotatorios (RoPE), incorpora activaciones GeGLU y esta disenada para manejar contextos largos sin degradacion. Es un cross-encoder: recibe pares (consulta, pasaje) y produce una puntuacion de relevancia. El autor destaca que, a diferencia de BERT/MiniLM clasicos, mantiene rendimiento en consultas de tipo parrafo de 512 tokens.
 
-El entrenamiento combina destilacion de conocimiento entre dos profesores de distinta arquitectura (Alibaba-NLP/gte-reranker-modernbert-base y mixedbread-ai/mxbai-rerank-base-v1) con calibracion Z-score de sus puntuaciones, una divergencia KL Soft-ListNet a multiples temperaturas y una regresion de margen Smooth-L1 ponderada por NDCG sobre todos los pares, con suavizado EMA de pesos. Los conjuntos de datos utilizados incluyen msmarco-co-condenser-margin-mse-sym-mnrl-mean-v1, msmarco-bm25, natural-questions, hotpotqa y gooaq.
+La arquitectura es un cross-encoder basado en ModernBERT, inicializado desde jhu-clsp/ettin-encoder-68m. Al ser un cross-encoder, procesa conjuntamente la consulta y el pasaje para producir una puntuación de relevancia, en lugar de generar embeddings independientes. La salida utiliza activación Identity para evitar empates por saturación de la sigmoide en float32.
+
+El entrenamiento se estructura en dos etapas. La etapa 1 consiste en destilación de conocimiento entre arquitecturas con un ensamble de dos profesores calibrados en escala Z (Alibaba-NLP/gte-reranker-modernbert-base y mixedbread-ai/mxbai-rerank-base-v1), usando KL Soft-ListNet multi-temperatura y destilación de márgenes Smooth-L1 ponderada por NDCG sobre todos los pares. La etapa 2 introduce un currículo de QA y contexto largo con recuperación de párrafos completos (s2orc, reddit-title-body, hasta 576 tokens en entrenamiento) y QA de Wikipedia con pool de 20k (natural-questions, paq); adicionalmente se combinaron los modelos mediante model soup en el espacio de pesos (alpha = 1.00) con suavizado EMA. Los datasets listados incluyen msmarco-co-condenser-margin-mse-sym-mnrl-mean-v1, msmarco-bm25, natural-questions, paq, hotpotqa, gooaq, s2orc y reddit-title-body. No se indica el número total de tokens de entrenamiento ni si hubo RLHF o DPO.
 
 ## Capacidades
-- Reranking de pasajes para tareas de recuperacion de informacion (information retrieval), con puntuacion de relevancia por pares consulta-documento.
-- Evaluacion en dominios fuera de distribucion: los 13 benchmarks de NanoBEIR-en cubren FEVER, HotpotQA, MS MARCO, NQ, Quora y otros.
-- Manejo de consultas extensas de tipo parrafo gracias a la arquitectura ModernBERT.
-- Integracion directa con `sentence_transformers.CrossEncoder` (metodos `rank`, `predict`) y con `transformers.AutoModelForSequenceClassification`.
-- Compatibilidad con text-embeddings-inference y endpoints gestionados.
-- No soporta generacion de texto, tool calling ni razonamiento multi-paso: su unica salida es una puntuacion de relevancia.
+
+- Puntuación de relevancia consulta-pasaje para reordenación (text-ranking, pipeline text-ranking).
+- Integración nativa con sentence-transformers mediante la clase CrossEncoder (método rank).
+- Reordenación en dos etapas: pensado para recibir top-100 de BM25 y devolver top-10.
+- Soporte de contexto largo (hasta 1024 tokens), aplicable a pasajes, documentos científicos y discusiones.
+- Compatible con mteb (evaluado en mteb v2.28.19 en la suite de reranking en inglés).
+- Compatible con text-embeddings-inference y endpoints compatible según las etiquetas del Hub.
+- Idioma: inglés exclusivamente.
+- No dispone de generación de texto, razonamiento conversacional, tool calling, visión ni audio; su única capacidad es la puntuación/reordenación.
 
 ## Casos de uso
-- Reranking en pipelines RAG: tras la recuperacion por BM25 o un retriever denso, el modelo reordena los 100 candidatos y selecciona los 10 mejores; su tamano de 68 M permite gestionar miles de consultas por segundo en CPU/GPU modestas.
-- Motores de busqueda corporativa: colocar un cross-encoder ligero como segunda etapa mejora el NDCG@10 de dominios como FEVER (0,9106) o Quora (0,9311) frente a BM25 sin el coste de un reranker grande.
-- Busqueda en documentos cientificos o medicos: los benchmarks NanoSciFact (0,8022) y NanoNFCorpus (0,3584) muestran capacidad en dominios especializados, util en sistemas de apoyo a la busqueda de literatura.
-- Preguntas y respuestas sobre bases de conocimientos: la combinacion de recuperacion por BM25 seguida de reranking con este modelo es el flujo de dos etapas estandar para QA extractivo y sobre documentos largos.
-- Evaluacion de sistemas de recuperacion: el modelo sirve como referencia barata en pruebas A/B de pipelines de busqueda, dado que su inferencia puede ejecutarse en CPU gracias al tamano reducido.
-- Filtrado de resultados en e-commerce o directorios: ordenar descripciones de producto frente a una consulta con un modelo de 68 M es viable en entornos sin GPU, aunque sólo en ingles.
-- Investigacion academica sobre distilacion y learning-to-rank: el repositorio documenta la metodologia completa (auditoria de falsos negativos, objetivos listwise y pairwise), sirviendo como base reproductible.
+
+- Buscadores de documentación técnica: usar BM25 para recuperar 100 candidatos por consulta y reordenar con este modelo hasta top-10; su ventana de 1024 tokens permite incluir fragmentos largos de código y documentación.
+- Sistemas de QA sobre Wikipedia y corpus abiertos: adecuado para flujos de recuperación aumentada en inglés, dado su entrenamiento con natural-questions y paq y su rendimiento en NanoNQ (NDCG@10 de 0,7044) y NanoHotpotQA (0,9092).
+- Recuperación científica y argumentativa: su etapa 2 entrenada con s2orc y reddit-title-body lo hace apto para reordenar párrafos completos en corpus académicos o foros.
+- Deduplicación y detección de preguntas similares: útil para reordenar y agrupar preguntas duplicadas en plataformas técnicas, como avala su rendimiento en AskUbuntuDupQuestions (MAP 0,5856) y StackOverflowDupQuestions (MAP 0,5071).
+- Asistente de atención al cliente en inglés: reordenar respuestas candidatas a partir de una base de conocimiento con ventana de 1024 tokens; el bajo coste de 68M parámetros permite atender muchas consultas concurrentes.
+- Despliegue en entornos con recursos limitados (edge o CPU): al ser un modelo de 68M parámetros, puede ejecutarse en servidores modestos para reordenación de catálogos de productos o bases de conocimiento interna sin depender de GPU de gama alta.
+- Integración en pipelines de búsqueda híbrida (léxica + semántica): reordenar resultados de un retriever semántico o BM25 antes de la generación en sistemas RAG en inglés.
 
 ## Benchmarks y rendimiento
-Resultados declarados por el autor en la model card (dos etapas: BM25 Top-100 -> Top-10; evaluador `CrossEncoderNanoBEIREvaluator` con `rerank_k=100`, `at_k=10`). Los valores no estan verificados por un tercero.
 
-| Metrica / dominio | BM25 | ms-marco-MiniLM-L6-v2 (22,7 M) | ettin-reranker-68m (68,4 M) | gte-reranker-modernbert-base (149,6 M) |
-|---|---:|---:|---:|---:|
-| Media NDCG@10 (13 dominios) | — | — | 0,6474 | — |
-| Media MRR@10 | — | — | 0,7139 | — |
-| Media MAP | — | — | 0,5645 | — |
-| NanoFEVER | 0,8094 | 0,8984 | 0,9106 | 0,8935 |
-| NanoDBPedia | 0,6144 | 0,6831 | 0,7118 | 0,6905 |
-| NanoQuoraRetrieval | — | — | 0,9311 | — |
-| NanoHotpotQA | — | — | 0,9067 | — |
-| NanoNQ | — | — | 0,6912 | — |
-| NanoMSMARCO | — | — | 0,6684 | — |
-| NanoSciFact | — | — | 0,8022 | — |
-| NanoArguAna | — | — | 0,5745 | — |
-| NanoFiQA2018 | 0,4374 | 0,4767 | 0,5326 | 0,5348 |
-| NanoSCIDOCS | — | — | 0,4051 | — |
-| NanoNFCorpus | — | — | 0,3584 | — |
-| NanoClimateFEVER | 0,3177 | 0,3268 | 0,3314 | 0,3470 |
-| NanoTouche2020 | — | — | 0,5921 | — |
+Resultados declarados por el autor (no verificados) en NanoBEIR-en (13 dominios, macro promedio, BM25 R@100 → Top-10):
 
-Ademas, el autor afirma que la funcion de perdida propuesta (listwise + pairwise con ponderacion por rango) mejora el NDCG@10 de dominio cruzado en +29,17 puntos frente a entropia cruzada binaria sobre la misma arquitectura base.
+| Metrica | Valor |
+|---|---|
+| Mean NDCG@10 | 0,6545 |
+| Mean MRR@10 | 0,7179 |
+| Mean MAP | 0,5731 |
+
+Detalle por dominio (NDCG@10):
+
+| Dominio | NDCG@10 |
+|---|---|
+| NanoClimateFEVER | 0,3463 |
+| NanoDBPedia | 0,7047 |
+| NanoFEVER | 0,9031 |
+| NanoFiQA2018 | 0,5367 |
+| NanoHotpotQA | 0,9092 |
+| NanoMSMARCO | 0,6551 |
+| NanoNFCorpus | 0,3504 |
+| NanoNQ | 0,7044 |
+| NanoQuoraRetrieval | 0,9349 |
+| NanoSCIDOCS | 0,4107 |
+| NanoArguAna | 0,6500 |
+| NanoSciFact | 0,8118 |
+| NanoTouche2020 | 0,5919 |
+
+Suite MTEB English Reranking (mteb v2.28.19, MAP):
+
+| Tarea | MAP |
+|---|---|
+| AskUbuntuDupQuestions | 0,5856 |
+| SciDocsRR | 0,7522 |
+| StackOverflowDupQuestions | 0,5071 |
+| Promedio de la suite | 0,6150 |
+
+Comparaciones declaradas por el autor: supera a cross-encoder/ms-marco-MiniLM-L6-v2 (0,6217 de NDCG@10 medio en NanoBEIR-en) en 11 de 13 dominios, e iguala o supera al profesor ModernBERT de 149,6M (0,6561) en 7 de 13 dominios usando el 45,7 % de sus parámetros.
 
 ## Requisitos de hardware
-- VRAM estimada: aproximadamente 0,15 GB en fp16 para los pesos (68,4 M parametros); en la practica, la memoria de inferencia la dominan las activaciones de batche. En fp32, aproximadamente 0,27 GB de pesos. Cabe en cualquier GPU consumer, incluida VRAM integrada.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con rendimiento aceptable para reranking de 100 pasajes por consulta.
-- Opciones de despliegue: sentence-transformers (`CrossEncoder`), transformers (`AutoModelForSequenceClassification`), text-embeddings-inference, endpoints compatibles de Hugging Face. No hay GGUF oficial documentado, por lo que llama.cpp/Ollama no estan soportados de serie.
-- Latencia y throughput: no disponibles en la informacion proporcionada. Con 68 M de parametros y 512 tokens de entrada, el coste por par es bajo, pero el autor no publica cifras.
+
+- VRAM estimada para inferencia: no disponible de forma oficial; por tamaño (68,4M parámetros, aproximadamente 0,27 GB en float32 y unos 0,07 GB en int8), cabe con holgura en GPU de consumo.
+- GPU recomendadas: cualquiera con al menos 1-2 GB de VRAM para lotes pequeños; válida para RTX 4090, RTX 3090, A100, H100 e incluso GPUs de gama de entrada.
+- Cabe en consumer GPU: sí, en prácticamente cualquier GPU consumer moderna; también es viable en CPU para volúmenes moderados (latencia no disponible).
+- Opciones de despliegue: sentence-transformers (CrossEncoder), mteb, text-embeddings-inference (etiqueta oficial), y otros motores compatibles con safetensors; no se indica soporte de GGUF.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | NDCG@10 medio NanoBEIR-en | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| ettin-reranker-68m | 68,4 M | 512+ | 0,6474 | Apache 2.0 | HF, sentence-transformers |
-| ms-marco-MiniLM-L6-v2 | 22,7 M | 512 | No disponible (solo valores por dominio) | Apache 2.0 | HF, sentence-transformers |
-| gte-reranker-modernbert-base | 149,6 M | 512+ | No disponible (solo valores por dominio) | Apache 2.0 | HF |
-| mxbai-rerank-base-v1 | No disponible | 512 | No disponible | No disponible | HF |
+| Modelo | Parametros | Contexto | Rendimiento (NanoBEIR-en NDCG@10) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| CarpChoi/ettin-reranker-68m | 68,4M | 1024 | 0,6545 | Apache-2.0 | Hugging Face |
+| jhu-clsp/ettin-encoder-68m (base) | 68,4M | no disponible | no disponible (usado como base) | no disponible | Hugging Face |
+| Alibaba-NLP/gte-reranker-modernbert-base (profesor) | 149,6M | no disponible | 0,6561 | no disponible | Hugging Face |
+| cross-encoder/ms-marco-MiniLM-L6-v2 | no disponible en la ficha | no disponible en la ficha | 0,6217 | no disponible | Hugging Face |
 
-Comparaciones directas por dominio disponibles en la model card: en NanoFEVER, ettin-reranker-68m (0,9106) supera a gte-reranker (0,8935) y a MiniLM (0,8984); en NanoDBPedia, ettin (0,7118) supera a gte (0,6905) y a MiniLM (0,6831); en NanoFiQA2018, ettin (0,5326) supera a MiniLM (0,4767) y queda practicamente empatado con gte (0,5348).
+Nota: los valores de los modelos comparados provienen de las afirmaciones de la model card del autor; no se incluyen otros benchmarks de esos modelos por no estar disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Solo ingles: no se han entrenado ni evaluado capacidades en castellano ni en otros idiomas.
-- Contexto limitado a 512 tokens; documentos mas largos deben dividirse en pasajes, lo que puede degradar la relevancia global.
-- Entrenado en datos de recuperacion en ingles (MS MARCO, Natural Questions, HotpotQA, GooAQ); el rendimiento en dominios muy especializados puede caer (NanoNFCorpus 0,3584, NanoClimateFEVER 0,3314).
-- Riesgo de alucinacion no aplica en el sentido generativo, pero el modelo puede asignar puntuaciones altas a pasajes irrelevantes si el dominio no se parece a los datos de entrenamiento.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false` en el model-index); pueden variar segun configuracion y hardware.
-- No dispone de cuantizacion GGUF disponible: el despliegue en llama.cpp/Ollama requiere conversion manual.
-- Modelo de 0 descargas y 0 likes en el momento de la ficha; el soporte y mantenimiento no estan garantizados a largo plazo.
-- Licencia Apache 2.0: permite uso comercial sin restricciones relevantes, pero el autor no ofrece garantias ni soporte.
+
+- Idioma único: entrenado y evaluado solo en inglés; su uso en castellano u otros idiomas no está soportado ni validado.
+- Todos los resultados de benchmarks están declarados como no verificados (verified: false) por el autor; conviene reproducirlos antes de tomar decisiones de producción.
+- Al ser un cross-encoder, requiere puntuar cada par consulta-pasaje, lo que escala linealmente con el número de candidatos; no es apto como retriever de primera fase sobre corpus grandes.
+- En dominios como NanoClimateFEVER (0,3463) y NanoNFCorpus (0,3504) el NDCG@10 es notablemente bajo; rinde peor en consultas de verificación de hechos factuales y en corpus de evaluación de afirmaciones.
+- No se documentan sesgos conocidos ni tasas de alucinación (al no generar texto, no alucina, pero puede asignar puntuaciones erróneas de relevancia).
+- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia; aun así, revisar la licencia del modelo base (jhu-clsp/ettin-encoder-68m), no indicada en la ficha.
+- Para producción en flujos RAG, el límite de 1024 tokens obliga a truncar o dividir pasajes muy largos.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/CarpChoi/ettin-reranker-68m
+
+- Ficha en Hugging Face: https://huggingface.co/CarpChoi/ettin-reranker-68m
 - Modelo base: https://huggingface.co/jhu-clsp/ettin-encoder-68m
-- Profesor de destilacion 1: https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base
-- Profesor de destilacion 2: https://huggingface.co/mixedbread-ai/mxbai-rerank-base-v1
-- Conjunto de datos MS MARCO (co-condenser): https://huggingface.co/datasets/sentence-transformers/msmarco-co-condenser-margin-mse-sym-mnrl-mean-v1
-- Conjunto de datos MS MARCO BM25: https://huggingface.co/datasets/sentence-transformers/msmarco-bm25
-- Conjunto de datos Natural Questions: https://huggingface.co/datasets/sentence-transformers/natural-questions
-- Conjunto de datos HotpotQA: https://huggingface.co/datasets/sentence-transformers/hotpotqa
-- Conjunto de datos GooAQ: https://huggingface.co/datasets/sentence-transformers/gooaq
-- Papers, blogs, repos y demos adicionales: no disponibles en la informacion proporcionada.
+- Profesor 1: https://huggingface.co/Alibaba-NLP/gte-reranker-modernbert-base
+- Profesor 2: https://huggingface.co/mixedbread-ai/mxbai-rerank-base-v1
+- Modelo comparable: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2

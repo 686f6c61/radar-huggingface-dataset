@@ -2,94 +2,88 @@
 
 ## Resumen
 
-Microduck-duck-bolt es una política de control por refuerzo (reinforcement learning) para el robot cuadrúpedo Microduck de Pollen Robotics, entrenada específicamente para la carrera de 2 m de la Microduck Arena. Lo publica el usuario Onfa como un fine-tune del modelo comunitario Microduck-arena-comet de cagataydev, y se distribuye en formato ONNX bajo licencia Apache-2.0.
+`microduck-duck-bolt` es una política de control por refuerzo desarrollada por el usuario Onfa para el Microduck, un robot bípedo de Pollen Robotics, y entrenada específicamente para la prueba de 2 metros de la Microduck Arena. Se trata de un ajuste fino (fine-tune) de la red de retroalimentación de Comet (`cagataydev/microduck-arena-comet`) publicado el 25 de diciembre de 2026 bajo licencia Apache-2.0.
 
-A diferencia de políticas que memorizan trayectorias, duck-bolt se presenta como un "runner general": una única red neuronal que reacciona a lo que el robot percibe, sin grabaciones de runs ni tabla de salidas predefinidas para las posiciones oficiales de salida. El resultado en simulación es de 200 de 200 llegadas en 0,865 s de media sobre salidas aleatorias no vistas en entrenamiento, y 5 de 5 en las cinco salidas oficiales con 0,866 s.
+El modelo resuelve una tarea concreta: hacer que el robot llegue a la línea de meta en el menor tiempo posible partiendo desde posiciones aleatorias, reaccionando únicamente a lo que el robot percibe, sin guiones grabados ni tablas de salidas oficiales. Para ello incorpora un contador de pasos codificado en los últimos decimales de la acción de giro de cabeza (head-yaw), que la Arena devuelve como "last action", lo que le permite cronometrar el arranque y el salto final.
 
-Su relevancia es acotada pero clara: es un ejemplo reproducible de entrenamiento PPO en un simulador propio de un robot open source, entrenado en unos 95 minutos en un portátil y exportado a ONNX para inferencia ligera. No es un modelo de lenguaje ni tiene relación con tareas de texto: es una política de robótica de muy baja dimensionalidad.
+Su relevancia es acotada pero clara para la comunidad de robótica simulada: demuestra que una red ligera (61 observaciones, 14 acciones a 50 Hz) entrenada con PPO en el simulador propio de la Arena durante unas pocas horas en un portátil puede alcanzar 0,838 s de media en las cinco salidas oficiales, con 199 de 200 salidas aleatorias completadas. No obstante, el propio autor advierte que es un modelo solo para simulación y que nunca debe cargarse en un Microduck real.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal de política (feedback network) para control robótico; detalles de capas no disponibles |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (política de control en tiempo real a 50 Hz) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Arquitectura | Red neuronal de política para control robótico (entrada de 61 observaciones, salida de 14 acciones); arquitectura interna no detallada |
+| Parametros totales | no disponible (el repo ocupa 0.0 GB) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica; se ejecuta a 50 Hz con reactividad por paso |
+| Tipos de cuantizacion | no disponible; se distribuye en ONNX |
+| Idiomas soportados | no aplica (no es un modelo de lenguaje) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX |
 
-Interfaz de la política según la model card: 61 observaciones de entrada, 14 acciones de salida, frecuencia de 50 Hz, escala de acción 1.0, normalizador incluido y reescalado interno de la consigna de avance (0,2 a 1,2 m/s).
-
 ## Arquitectura y entrenamiento
 
-La política es una red de feedback entrenada con PPO en el simulador propio de la Microduck Arena. Parte de la red de feedback de Comet (cagataydev), que obtenía 1,04 s de media en salidas aleatorias. Sobre esa base se aplicó una búsqueda de postura de 17 desplazamientos (lo que siente el robot y el offset y tamaño del movimiento de cada articulación), plegada en los pesos, lo que bajó el tiempo a 0,99 s.
+La política recibe 61 observaciones (percepción propia del robot, offset y tamaño del movimiento de cada articulación, comando de avance entre 0,2 y 1,2 m/s reescalado internamente) y emite 14 acciones a 50 Hz con una escala de acción de 1,0, incluyendo un normalizador en el propio modelo. El entrenamiento parte de la red de feedback de Comet (1,04 s en salidas aleatorias) y combina búsquedas de postura (17 variantes de percepción y desplazamiento articular plegadas en los pesos) con PPO en el simulador de la Arena sobre salidas aleatorias.
 
-A continuación se ejecutó PPO sobre salidas aleatorias durante aproximadamente 95 minutos en un portátil, con una segunda búsqueda de postura durante el proceso, con una progresión de tiempos de 0,94, 0,91, 0,87 y finalmente 0,866 s. Las grabaciones de runs de Comet para las salidas oficiales no se utilizaron en el entrenamiento. La red se entrenó y validó con ayuda de un agente de IA.
-
-Un comportamiento emergente documentado: en pistas más largas el robot cae hacia los 2,4 m, porque la política aprendió por sí misma que lanzarse sobre la línea ahorra tiempo.
+La iteración más reciente añadió una tercera búsqueda de postura (0,864 s), una búsqueda sobre el tiempo real de carrera de unos 12 minutos (0,855 s), 45 minutos de PPO sin descuento que no aportaron mejora (0,856 s) y unos 70 minutos adicionales de búsqueda que llevaron el resultado a 0,843 s. El contador de pasos se codifica en los decimales de la acción head-yaw. El autor señala que el entrenamiento y la validación se hicieron con ayuda de un agente de IA.
 
 ## Capacidades
 
-- Control locomotor de carrera en línea recta para el Microduck simulado en la Microduck Arena (prueba de 2 m).
-- Generalización a posiciones de salida arbitrarias: reacciona a las observaciones en lugar de reproducir trayectorias grabadas.
-- Consigna de velocidad de avance entre 0,2 y 1,2 m/s, reescalada internamente por la red.
-- Ejecución determinista y consistente entre plataformas: los cinco tiempos oficiales son idénticos en Apple silicon y en Linux x86-64.
-- No dispone de tool calling, agentes, capacidades multilingües, visión, audio ni modo de razonamiento: es una política de control numérico.
-- Comportamiento de llegada agresivo: se lanza sobre la línea y cae, lo que forma parte del óptimo aprendido para la prueba.
+- Control locomotor bípedo a 50 Hz con 61 observaciones y 14 acciones.
+- Reacción en tiempo real a la percepción del robot, sin secuencias pregrabadas.
+- Recuperación de posiciones de salida arbitrarias (200 salidas aleatorias, 199 completadas).
+- Cronometraje interno mediante contador de pasos codificado en los decimales de la acción head-yaw.
+- Comando de avance variable entre 0,2 y 1,2 m/s reescalado dentro de la red.
+- Salto final sobre la línea de meta (el modelo aprende a lanzarse hacia delante).
+- No soporta tool calling, ni razonamiento multi-paso, ni capacidades multilingües: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Benchmark de referencia en la Microduck Arena: usar duck-bolt como línea base de tiempo (0,866 s en las salidas oficiales) para comparar nuevas políticas entrenadas en el mismo simulador.
-- Entrenamiento de políticas por refuerzo en robótica educativa: sirve como ejemplo completo de un pipeline PPO con búsqueda de postura ejecutado en un portátil en menos de dos horas.
-- Pruebas de generalización de políticas de control: evaluar el modelo sobre salidas aleatorias no vistas permite medir si una arquitectura reacciona a la percepción o memoriza posiciones.
-- Validación de exportación ONNX para inferencia a 50 Hz: el modelo permite comprobar cadenas de exportación e inferencia de bajo coste en Apple silicon y Linux x86-64.
-- Investigación sobre comportamiento emergente: el caso del salto sobre la línea a partir de unos 2,4 m de pista es un ejemplo documentado de compensación aprendida entre tiempo y estabilidad.
-- Integración en simulaciones de enjambre o carreras multi-robot dentro del simulador de la Arena, donde una política ligera y determinista a 50 Hz reduce el coste computacional.
-- Docencia sobre políticas de feedback frente a controladores basados en tablas de posiciones, con métricas reproducibles publicadas en la model card.
+- Investigación en robótica simulada: como línea base reproducible para comparar políticas de locomoción rápida en la Microduck Arena con el runner v5.
+- Evaluación de búsqueda de postura y ajuste de offset/tamaño de movimiento articular: el modelo documenta qué configuraciones de percepción y articulación mejoran el tiempo de carrera.
+- Estudio de codificación de estado en la salida de acción: el truco del contador en los decimales de head-yaw sirve como ejemplo de cómo transmitir información discreta por el canal de acción.
+- Benchmark de entrenamiento con PPO en hardware modesto: el autor reporta ~95 minutos en un portátil para la primera ronda de PPO, útil para calibrar presupuestos de entrenamiento.
+- Pruebas de transferencia entre plataformas: el autor confirma tiempos idénticos en Apple silicon y x86-64 Linux, sirviendo como caso de portabilidad del simulador.
+- Docencia y demos en simulación: ejemplo de un agente entrenado con RL para una tarea de sprint de 2 m con métrica objetiva (tiempo medio y tasa de llegada).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (simulación, Arena runner v5):
+Resultados reportados por el autor en simulación con Arena runner v5:
 
-| Prueba | Llegadas | Tiempo medio |
+| Test | Llega | Tiempo medio |
 |---|---|---|
-| 200 salidas aleatorias no usadas ni para entrenar ni para elegir la red | 200 de 200 | 0,865 s |
-| Las cinco salidas oficiales, nunca usadas en entrenamiento | 5 de 5 | 0,866 s |
+| 200 salidas aleatorias (no usadas en entrenamiento ni selección) | 199 de 200 | 0,844 s |
+| Las cinco salidas oficiales (nunca usadas en entrenamiento) | 5 de 5 | 0,838 s |
 
-Progresión durante el desarrollo: 1,04 s (red de feedback de Comet) → 0,99 s (búsqueda de postura) → 0,94 s → 0,91 s → 0,87 s → 0,866 s (PPO). No se han publicado resultados de benchmarks adicionales ni comparativas numéricas con otras políticas en la información disponible.
+Notas del autor: los cinco tiempos oficiales son idénticos en Apple silicon y en x86-64 Linux; en pistas más largas el robot cae alrededor de los 2,4 m. No se han publicado resultados de benchmarks frente a modelos comparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño del repositorio es de 0,0 GB y la red tiene 61 entradas y 14 salidas, por lo que el modelo es de tamaño despreciable.
-- GPU recomendadas: no se indica ninguna; el entrenamiento PPO se completó en aproximadamente 95 minutos en un portátil.
-- Cabe en cualquier GPU de consumo e incluso en CPU: el modelo es una política ONNX de muy pocos parámetros ejecutada a 50 Hz.
-- Opciones de despliegue: inferencia ONNX con la librería `microduck` (library_name declarado en la model card); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles; la única restricción conocida es la frecuencia de control de 50 Hz.
-- Consistencia entre plataformas: los cinco tiempos oficiales coinciden en Apple silicon y en Linux x86-64.
+- VRAM estimada: no disponible; el modelo se distribuye en ONNX con 61 observaciones y 14 acciones, por lo que la huella es mínima.
+- GPU recomendadas: no disponible; no requiere GPU de altas prestaciones.
+- Cabe en GPU de consumo y en CPU: el autor reporta ejecución en Apple silicon y en x86-64 Linux.
+- Opciones de despliegue: el propio simulador de la Microduck Arena (runner v5) usando ONNX Runtime; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
+- Latencia y throughput: ejecución a 50 Hz; no se reportan latencias ni throughput adicionales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Relación | Parámetros | Salidas aleatorias | Salidas oficiales | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Onfa/microduck-duck-bolt | Política PPO + búsqueda de postura | no disponible | 0,865 s (200/200) | 0,866 s (5/5) | Apache-2.0 | Hugging Face |
-| cagataydev/microduck-arena-comet | Modelo base del fine-tune | no disponible | 1,04 s | no disponible | no disponible | Hugging Face |
-| Otras políticas de la Microduck Arena | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La única comparación cuantitativa publicada es frente a Comet, su modelo base: duck-bolt reduce el tiempo medio en salidas aleatorias de 1,04 s a 0,865 s, sin usar las grabaciones de Comet para las salidas oficiales.
+| Modelo | Parámetros | Contexto | Rendimiento (2 m, salidas aleatorias) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Onfa/microduck-duck-bolt | no disponible | no aplica | 0,844 s; 199 de 200 llegadas | Apache-2.0 | Hugging Face (46 descargas) |
+| cagataydev/microduck-arena-comet (modelo base) | no disponible | no aplica | 1,04 s en salidas aleatorias (según el autor) | no disponible | Hugging Face |
+| Otros modelos de la Microduck Arena | no disponible | no aplica | no disponible | no disponible | Hugging Face Spaces / Arena |
 
 ## Limitaciones y advertencias
 
-- Solo simulación: el autor advierte explícitamente de que nunca se ha probado en un robot real y de que no debe cargarse en un Microduck físico.
-- Siempre corre a fondo: una consigna cero no lo detiene, lo que impide usarlo en tareas que requieran parada controlada.
-- Se lanza sobre la línea y cae: en pistas más largas falla hacia los 2,4 m por el salto aprendido.
-- Riesgo de sobreajuste al simulador: aunque generaliza a salidas aleatorias, el entrenamiento se realizó íntegramente en el simulador de la Arena v5 y no hay datos de transferencia a otros simuladores o al mundo real.
-- Sin información sobre sesgos, robustez a perturbaciones, ruido de sensores o variaciones de fricción.
-- Licencia Apache-2.0: permite uso comercial, pero deben conservarse `LICENSE` y `NOTICE`, que nombran créditos a cagataydev y a Pollen Robotics.
-- Procedencia inusual: el entrenamiento y la validación contaron con ayuda de un agente de IA, según declara el autor.
-- Metadatos incompletos: sin idiomas, sin número de parámetros, sin resultados de benchmarks fuera de la prueba de 2 m y con 0 descargas y 0 likes en el momento de la consulta.
+- Solo simulación: el autor advierte explícitamente que nunca se ha probado en un robot real y que no debe cargarse en un Microduck físico.
+- No se detiene: siempre corre al máximo; un comando cero no lo frena.
+- Salto y caída: se lanza sobre la línea de meta y cae, y en pistas más largas falla alrededor de los 2,4 m.
+- Especializado en la pista de 2 m: el contador de pasos está calibrado para esa distancia y no sirve para pistas más largas.
+- Selección y validación limitadas: solo 5 salidas oficiales y 200 aleatorias; el autor no reporta evaluaciones en condiciones de motor distintas a las de las salidas trato.
+- Riesgo de sobreajuste a retardos motores: una política perfeccionada en una única salida alcanzó 0,82 s pero fallaba en un tercio de las salidas con otros retardos de motor.
+- Modelo de nicho con escasa adopción: 0 likes y 46 descargas en el momento de la consulta; sin idiomas ni documentación adicionales.
+- Licencia Apache-2.0: permite uso comercial, pero el autor remite a `LICENSE` y `NOTICE` del repo para los créditos de Comet y Pollen Robotics.
+- No es un modelo de lenguaje: no tiene capacidades de texto, razonamiento, tool calling ni multilingüe.
 
 ## Enlaces
 

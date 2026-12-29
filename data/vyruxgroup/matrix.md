@@ -2,90 +2,89 @@
 
 ## Resumen
 
-MATRIX (ModernBERT Architecture for Threat Representation and Intelligence eXtraction) es un modelo de lenguaje encoder-only de tipo Transformer, con arquitectura ModernBERT y unos 210 millones de parametros, desarrollado por Bonaventure Chidube Molokwu (CSU Sacramento) y publicado bajo el identificador VyruxGroup/MATRIX en Hugging Face. Se trata de un modelo base preentrenado desde cero (no es un fine-tune de ModernBERT) sobre texto de ciberseguridad, con tokenizador propio y cabecera de masked language modeling (MLM).
+MATRIX es un modelo de lenguaje encoder-only de unos 210 millones de parámetros, desarrollado por Bonaventure Chidube Molokwu (CSU Sacramento) y publicado bajo el identificador VyruxGroup/MATRIX en Hugging Face. Se basa en la arquitectura ModernBERT y se ha entrenado desde cero, con pesos y tokenizador nuevos, sobre corpus de ciberseguridad, sin ser un ajuste fino de los modelos ModernBERT existentes.
 
-El modelo resuelve un problema especifico: los transformadores encoder de proposito general fragmentan el vocabulario de seguridad (CVE, TTP, IOC, RCE, XSS, LOLBins) en subtokens sin significado y estan limitados a 512 tokens de contexto. MATRIX incorpora un tokenizador BPE byte-level de 50.496 tokens entrenado desde cero que asigna un unico ID a terminos frecuentes de seguridad, y una ventana de entrada de 2.048 tokens (4x la de BERT estandar) gracias a la atencion alterna local/global de ModernBERT.
+Su propósito es servir como modelo base para Cyber Threat Intelligence (CTI): a partir de informes de amenazas, avisos de seguridad y descripciones de vulnerabilidades, se puede ajustar para extraer entidades e indicadores, mapear técnicas MITRE ATT&CK, clasificar informes o priorizar vulnerabilidades. No es un chatbot ni un generador: es un modelo de masked language modeling que produce representaciones y predicciones de tokens enmascarados.
 
-Es relevante ahora como punto de partida para tareas de Cyber Threat Intelligence (CTI): extraccion de entidades e indicadores, mapeo de tecnicas MITRE ATT&CK, triaje de vulnerabilidades y clasificacion de informes de seguridad. No es un chatbot ni un generador de texto: produce representaciones y predicciones MLM, y el checkpoint publicado no ha sido afinado para ninguna tarea concreta.
+Es relevante porque el texto de ciberseguridad contiene jerga muy específica (CVE, TTP, IOC, RCE, XSS, LOLBins), identificadores máquinicos dentro de prosa y documentos largos, lo que fragmenta la tokenización de modelos generalistas. MATRIX resuelve esto con un vocabulario de 50.496 tokens aprendido sobre corpus de seguridad y una ventana de 2.048 tokens, cuatro veces la de un BERT estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-only Transformer, ModernBERT (`ModernBertForMaskedLM`), atencion alterna local/global, RoPE, GeGLU, pre-normalizacion sin bias |
-| Parametros totales | 209.916.992 (~210 M, incluyendo cabecera MLM; 45,2 M son embeddings de tokens) |
+| Arquitectura | ModernBERT (encoder-only Transformer, `ModernBertForMaskedLM`) |
+| Parametros totales | 209.916.992 (≈ 210 M, incluida la cabeza MLM; 45,2 M en embeddings de tokens) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 2.048 tokens de entrada (2.050 posiciones maximas) |
-| Tipos de cuantizacion | No disponible (pesos publicados en float32; el repo ocupa 1,7 GB) |
-| Idiomas soportados | Ingles |
+| Longitud de contexto | 2.048 tokens (máximo de posiciones: 2.050) |
+| Tipos de cuantizacion | No disponible en la información proporcionada; pesos publicados en float32 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`, float32, ~840 MB) |
+| Formato de pesos | safetensors (`model.safetensors`, float32, ≈ 840 MB); tamaño del repo 1,7 GB |
+
+Otros detalles técnicos: 24 capas, dimensión oculta 896, 14 cabezas de atención (dimensión por cabeza 64), feed-forward GeGLU de 1.344, tokenizador BPE a nivel de byte con vocabulario de 50.496 tokens y sensible a mayúsculas. Librería: Hugging Face Transformers ≥ 4.48 (exportado con 4.57.3). Publicación v1.0, octubre de 2026.
 
 ## Arquitectura y entrenamiento
 
-MATRIX sigue el diseno de ModernBERT con un tamano intermedio entre ModernBERT-base y ModernBERT-large: 24 capas, hidden size de 896, 14 cabezas de atencion (dimension de cabeza 64), feed-forward GeGLU de 1.344 y vocabulario de 50.496 tokens. De las 24 capas, 8 (una de cada tres) usan atencion global y 16 usan atencion local sobre una ventana deslizante de 128 tokens; las capas globales emplean RoPE con theta = 160.000 y las locales con theta = 10.000. El modelo usa pre-normalizacion, ausencia de terminos de bias y embeddings atados entre la entrada y la capa de salida MLM.
+MATRIX sigue el diseño de ModernBERT y se sitúa en tamaño entre ModernBERT-base (149 M, 22 capas, 768 de dimensión) y ModernBERT-large (395 M, 28 capas, 1.024 de dimensión). Usa atención alterna: de las 24 capas, 8 implementan atención global (cada token atiende a todos los demás) y 16 implementan atención local con ventana deslizante de 128 tokens. Emplea embeddings posicionales rotatorios (RoPE) con base θ = 160.000 en las capas de atención global y θ = 10.000 en las locales, bloques feed-forward GeGLU, pre-normalización, ausencia de términos de sesgo y embeddings compartidos (la capa de salida MLM reutiliza la matriz de embeddings de entrada). La implementación de Hugging Face elimina tokens de padding internamente (unpadding) si FlashAttention 2 está instalado, lo que acelera lotes de documentos de longitud mixta.
 
-El entrenamiento es desde cero con inicializacion aleatoria sobre corpus publicos de ciberseguridad, en ingles, con un tokenizador BPE byte-level sensible a mayusculas entrenado tambien desde cero. Los terminos frecuentes de seguridad aparecen como tokens unicos dentro de las primeras ~1.800 entradas del vocabulario. No se dispone de informacion sobre el numero exacto de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF o DPO (en un modelo MLM encoder-only no seria esperable). Tampoco consta el uso de decodificacion especulativa. Si esta instalado FlashAttention 2, la implementacion de Hugging Face elimina internamente los tokens de padding ("unpadding"), lo que acelera lotes de documentos de longitud variable.
+El entrenamiento es desde cero: inicialización aleatoria y tokenizador BPE entrenado sobre corpus públicos de seguridad. La model card no indica el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo RLHF o DPO; tampoco hay información sobre ajuste con datos etiquetados. El checkpoint publicado incluye la cabeza MLM y no está ajustado para ninguna tarea concreta.
 
 ## Capacidades
 
-- Representacion bidireccional de texto en ingles y prediccion de tokens enmascarados (masked language modeling).
-- Extraccion de entidades e indicadores (IOCs, CVEs, tecnicas ATT&CK, hashes, dominios, rutas) tras fine-tuning.
-- Mapeo de tecnicas MITRE ATT&CK y triaje de vulnerabilidades como tareas de clasificacion.
-- Clasificacion de informes de seguridad y avisos de proveedor.
-- Manejo de documentos largos de hasta 2.048 tokens, adecuado para avisos y reportes de varias paginas fragmentados.
-- Vocabulario especializado en jerga de seguridad (C2, TTP, IOC, RCE, XSS, CSRF, LOLBins).
-- No soporta generacion de texto, tool calling, function calling ni razonamiento multi-paso de forma nativa: es un modelo encoder-only sin cabeza generativa mas alla de MLM.
-- Sin capacidades de vision, audio ni modo de pensamiento.
+- Masked language modeling (predicción de tokens enmascarados) en texto técnico de ciberseguridad en inglés.
+- Representaciones contextuales bidireccionales para extracción de entidades e indicadores (IOC), técnicas MITRE ATT&CK, CVE y otros identificadores.
+- Tokenización compacta de jerga de seguridad: términos como `vulnerab`, `exploit`, `attacker`, `malicious`, `privileg`, `XSS` y `CSRF` aparecen como tokens únicos dentro de las primeras ~1.800 entradas del vocabulario.
+- Procesamiento de documentos largos de hasta 2.048 tokens, adecuado para informes de proveedores y avisos gubernamentales.
+- Soporte de batches de longitud mixta con unpadding interno (requiere FlashAttention 2).
+- No dispone de generación de texto, tool calling, razonamiento multi-paso ni capacidades multimodales; no está ajustado para tareas específicas.
 
 ## Casos de uso
 
-- Extraccion de indicadores de compromiso: tras fine-tuning como etiquetador token-level, convertir informes de amenazas en listas estructuradas de IPs, dominios, hashes y rutas de fichero; la ventana de 2.048 tokens permite procesar secciones completas de reportes sin truncar en exceso.
-- Mapeo a MITRE ATT&CK: clasificacion multi-etiqueta de descripciones de incidentes a tecnicas concretas, aprovechando que los identificadores ATT&CK se tokenizan de forma compacta.
-- Triaje de vulnerabilidades: clasificador de severidad y tipo de fallo (XSS, CSRF, RCE, SQL injection) a partir de descripciones CVE, util para enrutar tickets de seguridad.
-- Clasificacion de correos y avisos de phishing: modelo de deteccion de campanas a partir de texto de correos reportados, con el tokenizador especializado reduciendo la fragmentacion de terminos como "phishing" o "trojan".
-- Enriquecimiento de SIEM/SOAR: servicio de inferencia por lotes que etiqueta eventos textuales antes de almacenarlos, usando unpadding con FlashAttention 2 para lotes heterogeneos.
-- Construccion de embeddings para busqueda semantica de inteligencia: usar las representaciones de las capas ocultas como base para recuperacion de informes similares y agrupacion de campanas.
-- Analisis de avisos gubernamentales y de proveedor: procesar documentos regulatorios de seguridad (CISA, CERTs) para extraer recomendaciones y vectores afectados.
+- Extracción de indicadores de compromiso (IOC): ajustar el modelo como clasificador de etiquetas BIO sobre informes de amenazas para detectar direcciones IP, dominios, hashes y rutas de fichero mencionados en prosa, aprovechando que los identificadores raros se tokenizan de forma más estable con el vocabulario de seguridad.
+- Mapeo de técnicas MITRE ATT&CK: ajustar la cabeza de clasificación para asignar técnicas a párrafos de un informe; la ventana de 2.048 tokens permite procesar secciones completas sin truncar contexto relevante.
+- Triaje de vulnerabilidades: clasificar descripciones de CVE por severidad, tipo de debilidad o explotabilidad; la tokenización compacta de `vulnerab`, `exploit` y `privileg` reduce la longitud efectiva de entrada y acelera la inferencia.
+- Clasificación de informes de phishing y malware: categorizar correos o avisos según familia de amenaza (ransomware, phishing, troyano de acceso remoto) usando el checkpoint como base de clasificación tras un ajuste supervisado.
+- Enriquecimiento de bases de conocimiento CTI: generar embeddings de documentos para búsqueda semántica o deduplicación de avisos de seguridad, aprovechando la representación bidireccional y el contexto de 2.048 tokens.
+- Detección de entidades en registros técnicos y guías de remediación: extracción de marcos de explotación, productos afectados y mitigaciones en documentación de proveedores, aplicable a pipelines de agregación de inteligencia.
+- Filtrado previo en pipelines de seguridad: usar el modelo con la cabeza MLM para puntuar la coherencia de texto de amenaza y filtrar contenido irrelevante antes de enviarlo a modelos generativos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en float32: ~840 MB de pesos mas activaciones; en la practica menos de 2 GB para secuencias de 2.048 tokens en batch pequeno.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060/4090, A10, L4, A100 o H100 son suficientes, siendo el modelo muy ligero computacionalmente.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna con 4 GB o mas (GTX 1660, RTX 2060 en adelante), y tambien en CPU para inferencia en lotes pequenos.
-- Opciones de despliegue: Hugging Face Transformers >= 4.48 (exportado con 4.57.3), con soporte de FlashAttention 2 para unpadding; tambien exportable a ONNX y a llama.cpp/GGUF mediante conversion, aunque no se publican pesos GGUF oficiales. vLLM y TGI soportan modelos ModernBERT encoder-only en versiones recientes, pero no consta configuracion oficial.
-- Latencia y throughput estimados: no disponibles; por el tamano (210 M) se espera alta velocidad en GPU, con orden de magnitud de miles de tokens por segundo en A100 en float32, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: los pesos en float32 ocupan unos 840 MB; con precisión de 16 bits, aproximadamente 420 MB, más el margen de activaciones para entradas de 2.048 tokens (no hay cifras oficiales publicadas).
+- GPU recomendadas: el tamaño de 210 M permite inferencia en GPU grand消费者 como RTX 4090, RTX 3090 o RTX 4080, y también en GPU de servidor como A100 o H100 para procesamiento en lote.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM; también es viable en CPU para lotes pequeños, aunque la latencia será mayor.
+- Opciones de despliegue: Hugging Face Transformers (≥ 4.48) con FlashAttention 2 recomendado para unpadding y aceleración; no se indica soporte oficial de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: no se han publicado mediciones oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Dominio |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MATRIX | ~210 M | 2.048 tokens | ModernBERT encoder-only | Apache 2.0 | Ciberseguridad (ingles) |
-| ModernBERT-base | 149 M | 8.192 tokens | ModernBERT encoder-only | Apache 2.0 | General web/enciclopedico |
-| ModernBERT-large | 395 M | 8.192 tokens | ModernBERT encoder-only | Apache 2.0 | General web/enciclopedico |
-| BERT-base-uncased | 110 M | 512 tokens | BERT encoder-only | Apache 2.0 | General |
+| MATRIX | ≈ 210 M | 2.048 | ModernBERT | Apache 2.0 | Hugging Face (151 descargas, 0 likes) |
+| ModernBERT-base | 149 M | 8.192 | ModernBERT | Apache 2.0 | Hugging Face |
+| ModernBERT-large | 395 M | 8.192 | ModernBERT | Apache 2.0 | Hugging Face |
 
-MATRIX sacrifica contexto frente a ModernBERT-base y large (2.048 frente a 8.192 tokens) y tiene un vocabulario mas pequeno ajustado a seguridad, a cambio de un tokenizador especializado y de un preentrenamiento en dominio. No hay benchmarks comparativos publicados que permitan medir la mejora frente a estos modelos en tareas CTI.
+MATRIX se diferencia de los ModernBERT de referencia por su entrenamiento desde cero con tokenizador propio orientado a ciberseguridad y por su ventana de 2.048 tokens, menor que los 8.192 de ModernBERT pero mayor que los 512 de BERT clásico. No hay datos de rendimiento comparativo publicado.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin fine-tuning: no debe usarse directamente para predicciones de produccion sin ajuste previo.
-- Solo ingles; no hay soporte multilingue documentado.
-- Contexto maximo de 2.048 tokens: documentos mas largos deben fragmentarse, lo que puede perder dependencias entre secciones.
-- No es generativo: no puede responder preguntas ni mantener conversaciones.
-- Riesgo de alucinacion en la tarea MLM: las predicciones de tokens enmascarados pueden ser plausibles pero incorrectas, especialmente en entidades poco frecuentes.
-- Sesgos: los sesgos derivados de los corpus publicos de seguridad utilizados en el preentrenamiento no estan documentados; el modelo puede sobrerrepresentar terminologia de ciertos proveedores o productos.
-- Licencia Apache 2.0: permite uso comercial con atribucion y clausulas estandar; sin restricciones adicionales declaradas.
-- El modelo procede de un autor individual/academico con baja traccion en el Hub (146 descargas, 0 likes) en la fecha de la consulta; conviene validar su calidad en las tareas concretas antes de integrarlo.
-- No se documentan datos de entrenamiento (tokens, composicion) ni evaluaciones, lo que limita la reproducibilidad y la confianza en el dominio cubierto.
+- Es un modelo de selección de tokens y representación, no un generador: no debe usarse como chatbot ni para generar texto libre.
+- No está ajustado para ninguna tarea de CTI concreta; los resultados dependerán del ajuste supervisado que haga cada equipo.
+- Solo inglés: el tokenizador y los corpus de entrenamiento están orientados a textos de seguridad en inglés, por lo que el rendimiento en otros idiomas no está documentado.
+- El contexto máximo de 2.048 tokens obliga a trocear informes extensos; en documentos de decenas de páginas se pierde coherencia entre secciones.
+- Riesgo de alucinación no aplica en la tarea MLM de la misma forma que en modelos generativos, pero las predicciones del modelo pueden ser incorrectas en identificadores numéricos (CVE, hashes, IP), por lo que conviene verificar las extracciones.
+- Sesgos: no hay documentación sobre la composición del corpus de entrenamiento (fuentes, proporción de fabricantes, sesgo geográfico o temporal), lo que impide evaluar sesgos conocidos.
+- Licencia Apache 2.0: permite uso comercial, modificación y redistribución con atribución y conservación de avisos; no impone restricciones adicionales reseñables.
+- La model card no indica el número de tokens de entrenamiento ni la fecha exacta de finalización del entrenamiento; las cifras de descargas y likes son muy bajas, lo que refleja una validación externa limitada.
+- El repositorio (1,7 GB) es mayor que los pesos en float32 (≈ 840 MB) por los archivos anexos; conviene comprobar el contenido antes de descargarlo en entornos con espacio limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VyruxGroup/MATRIX
-- Paper de ModernBERT: https://arxiv.org/abs/2412.13663
-- ModernBERT en Hugging Face (arquitectura de referencia): https://huggingface.co/answerdotai/ModernBERT-base
+- Paper de ModernBERT: https://arxiv.org/abs/2412.13663 (etiqueta arxiv:2412.13663 en los tags del Hub)
 - Perfil del autor: https://www.csus.edu/faculty/m/bonaventure.molokwu/
+- No se han encontrado otros enlaces (blogs, repositorios de código o demos) en la información proporcionada.

@@ -2,113 +2,121 @@
 
 ## Resumen
 
-Alpie Seed 9B GGUF es la distribución cuantizada en formato GGUF del modelo multimodal Alpie Seed 9B, desarrollado por 169Pi AI sobre la base de Qwen3.5-9B del equipo Qwen. El modelo acepta entrada de texto e imagen y produce salida de texto, con una arquitectura `qwen35` de aproximadamente 8.950 millones de parámetros y una longitud de contexto nativa de 262.144 tokens (256K). Su propósito es llevar inferencia multimodal y razonamiento offline a hardware de consumo, desde portátiles hasta teléfonos móviles.
+Alpie Seed 9B GGUF es la distribucion cuantizada en formato GGUF del modelo Alpie Seed 9B, desarrollado por 169Pi AI y construido sobre Qwen3.5-9B del equipo Qwen. El modelo es multimodal de tipo image-text-to-text: acepta texto e imagen como entrada y genera texto, con soporte declarado para razonamiento, programacion y uso agente. Su proposito es habilitar inferencia local de un modelo de 9B en equipos de consumo, desde portatiles hasta telefonos, sin depender de la nube.
 
-La relevancia de esta publicación radica en que ofrece cuatro builds cuantizados (Q4_K_M, Q3_K_M, IQ2_M e IQ1_M) con tamaños de archivo entre 3,02 GB y 5,63 GB, compatibles con llama.cpp, Ollama y otros runtimes GGUF. El autor reporta una retención de fidelidad del 94,1% de coincidencia en el siguiente token frente al modelo BF16 para Q4_K_M (KL medio de 0,029), y velocidades de generación de 110,7 tok/s en una NVIDIA RTX PRO 4500, 14,1 tok/s en un MacBook M2 y 9,6 tok/s en un iPhone 17 Pro.
+La relevancia de esta publicacion reside en la combinacion de tamano, licencia permisiva (Apache 2.0) y cuatro niveles de cuantizacion que cubren un rango de 3,02 GB a 5,63 GB, con una perdida de fidelidad medida para el nivel Q4_K_M del 94,1 % de coincidencia en el siguiente token respecto al modelo BF16 (KL media de 0,029). El contexto nativo del modelo base es de 262.144 tokens, aunque los builds GGUF solo se han probado hasta 32K.
 
-El modelo se publica bajo licencia Apache 2.0 y está orientado a tareas de razonamiento, generación de código, uso de herramientas y comprensión de imágenes, con soporte de modo "thinking" y "non-thinking" en los builds de mayor precisión.
+El repositorio acumula 10.805 descargas y 41 likes, con un tamano total de 59,8 GB y 8.953.803.264 parametros de pesos completos segun los metadatos del Hub. La documentacion del autor indica que los builds se actualizan periodicamente en el mismo repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen35` (transformer multimodal texto-imagen, base Qwen3.5-9B) |
-| Parametros totales | 8.953.803.264 (aproximadamente 9B) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 262.144 tokens (256K) nativa; builds GGUF probados hasta 32K |
-| Tipos de cuantizacion | Q4_K_M, Q3_K_M, IQ2_M, IQ1_M |
+| Arquitectura | `qwen35` (transformer, segun la model card); multimodal texto+imagen |
+| Parametros totales | 8.953.803.264 (aprox. 9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens nativos (256K); builds GGUF probados hasta 32K |
+| Tipos de cuantizacion | Q4_K_M, Q3_K_M, IQ2_M, IQ1_M (GGUF); proyector de vision en F16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (proyector de visión F16 de 0,92 GB aparte) |
+| Formato de pesos | GGUF (llama.cpp, Ollama y otros runtimes GGUF) |
+
+Tamano de cada build segun la model card:
+
+| Build | Tamano | Modos recomendados | Uso sugerido |
+|---|---:|---|---|
+| Q4_K_M | 5,63 GB | Thinking y non-thinking | Programacion y tareas exigentes; mayor fidelidad de texto medida |
+| Q3_K_M | 4,62 GB | Thinking y non-thinking | Uso general, matematicas y codigo |
+| IQ2_M | 3,7 GB | Non-thinking | Preguntas y respuestas cortas cuando Q3 no cabe; precision no establecida |
+| IQ1_M | 3,02 GB | Non-thinking | Experimental, prompts cortos con memoria muy limitada |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Qwen3.5-9B del equipo Qwen, con arquitectura identificada como `qwen35` y capacidad de entrada texto-imagen con salida de texto. Los pesos completos suman 8.953.803.264 parámetros. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; estos datos figuran como no disponibles en la información proporcionada.
+El modelo base es Alpie Seed 9B de 169Pi AI, derivado de Qwen3.5-9B del equipo Qwen. La arquitectura declarada en la model card es `qwen35`, con 9B parametros, entrada de texto e imagen y salida de texto. Para la parte de vision necesita un proyector independiente en F16 de 0,92 GB (o la etiqueta `:vision` en Ollama, 6,6 GB). La longitud de contexto nativa es de 262.144 tokens, pero los builds GGUF solo se han validado hasta 32K, con recomendacion de empezar en 8K.
 
-La innovación técnica destacable de esta publicación es el proceso de cuantización a GGUF con cuatro niveles de precisión. El autor indica que la fuente prevista es el checkpoint BF16 de Alpie Seed 9B, aunque señala que la procedencia del antiguo origen Q2_K no está verificada. Para la entrada de imágenes se requiere un proyector F16 de 0,92 GB o, en Ollama, la etiqueta `:vision` (6,6 GB). Los builds Q4_K_M y Q3_K_M admiten modos thinking y non-thinking, mientras que IQ2_M e IQ1_M se recomiendan solo en modo non-thinking.
+Los datos de entrenamiento no se detallan en la informacion disponible: no se indica numero de tokens, composicion del dataset ni si se emplearon RLHF o DPO. Tampoco se describe ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.). En cuanto a la cuantizacion, la model card indica que la fuente prevista es el checkpoint BF16 de Alpie Seed 9B, aunque la procedencia de un Q2_K heredado figura como no verificada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo "thinking" y "non-thinking" en los builds Q4_K_M y Q3_K_M.
-- Generación de código y tareas de ingeniería de software (el modelo base reporta 61,20 en SWE-Bench Verified).
-- Razonamiento matemático y científico (GPQA Diamond de 84,32 en el modelo de 16 bits).
-- Comprensión de imágenes (OCRBench de 90,30 en el modelo de 16 bits), con entrada de imagen mediante proyector F16.
-- Capacidades agénticas y de razonamiento multi-paso, según los benchmarks de la model card.
-- Inferencia local offline en llama.cpp, Ollama y otros runtimes GGUF.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada.
+- Generacion de texto conversacional y multimodal: acepta texto e imagen y produce texto.
+- Razonamiento: la model card reporta resultados en GPQA Diamond (84,32) sobre el modelo de 16 bits.
+- Programacion: soporte declarado de tareas de codigo, con resultado SWE-Bench Verified de 61,20 en el modelo de 16 bits.
+- Vision por computador / OCR: entrada de imagen mediante proyector F16; OCRBench de 90,30 en el modelo de 16 bits.
+- Modo de razonamiento ("thinking") y modo directo ("non-thinking"), disponibles en Q4_K_M y Q3_K_M.
+- Tareas agente: la model card incluye benchmarks de tipo agentic, aunque sin detallar cifras en la informacion proporcionada.
+- Capacidades multilingues: no disponible (idiomas no declarados).
+- Soporte de tool calling / function calling: no disponible explicitamente en la model card.
 
 ## Casos de uso
 
-- Asistente de código offline en portátil: con el build Q4_K_M (5,63 GB) y un runtime llama.cpp, el modelo puede generar y revisar código sin conexión, aprovechando su rendimiento en SWE-Bench Verified y su modo thinking para tareas de depuración.
-- Atención al cliente en dispositivo: el modelo gestiona conversaciones multi-turno con contexto de hasta 32K tokens probados en GGUF, lo que permite mantener historiales largos en un portátil o estación de trabajo sin depender de la nube.
-- Análisis de documentos con imágenes en móvil: con el proyector de visión (0,92 GB) y un build IQ2_M o Q3_K_M, se puede extraer texto de capturas o fotos (OCR) en un iPhone o Android con aproximadamente 7 GB de memoria pico.
-- Razonamiento científico y matemático asistido: el modo thinking del build Q4_K_M permite resolver problemas de matemáticas y ciencia en local, adecuado para entornos con requisitos de privacidad.
-- Automatización agéntica en estación de trabajo: con 110,7 tok/s en una RTX PRO 4500, el modelo puede ejecutar bucles de razonamiento multi-paso y uso de herramientas en pipelines internos.
-- Prototipado multimodal en CI/CD: el modelo puede integrarse en pruebas automatizadas que validen descripciones de imágenes o extracción de texto en builds, usando Ollama con la etiqueta `:vision`.
-- Evaluación de modelos en hardware de consumo: los cuatro builds permiten comparar fidelidad y velocidad en distintos dispositivos (MacBook M2, Windows CPU-only, móviles) para elegir el compromiso adecuado.
+- Inferencia local en portatil sin GPU dedicada: con Q4_K_M (5,63 GB) o Q3_K_M (4,62 GB) se puede ejecutar en un MacBook M2 de 16 GB a aproximadamente 14,1 tokens/s, lo que permite asistentes personales y resumen de documentos sin conexion.
+- Asistencia de programacion en estacion de trabajo: el nivel Q4_K_M esta orientado por el autor a tareas de codigo y tareas exigentes; su fidelidad de 94,1 % respecto a BF16 reduce el riesgo de degradar la calidad del autocompletado o la generacion de funciones.
+- Analisis de documentos e imagenes en movil: con el proyector F16 (0,92 GB) y un build Q4 se puede procesar OCR y preguntas sobre imagenes en un iPhone 17 Pro (9,6 tokens/s de generacion, 231 tokens/s de procesamiento de prompt).
+- Automatizacion de respuestas cortas en entornos con memoria muy restringida: IQ2_M (3,7 GB) e IQ1_M (3,02 GB) permiten Q&A breve en dispositivos con menos de 6 GB disponibles, asumiendo menor precision.
+- Prototipado de pipelines multimodales con llama.cpp u Ollama: al ser GGUF y usar la etiqueta `:vision` en Ollama, se puede integrar rapidamente en pruebas de concepto de clasificacion y descripcion de imagenes.
+- Despliegue de servidores en CPU: en un PC Windows solo-CPU se midieron 16,7 tokens/s de procesamiento de prompt y 1,95 tokens/s de generacion con un build de 5,24 GB, suficiente para tareas por lotes no interactivas.
+- Evaluacion de agentes y razonamiento de varios pasos: los modos thinking y non-thinking permiten alternar entre respuestas rapidas y cadenas de razonamiento dentro de la misma aplicacion.
 
 ## Benchmarks y rendimiento
 
-Los siguientes resultados fueron medidos sobre el modelo de 16 bits, no sobre los archivos GGUF, según advierte la model card. No deben interpretarse como puntuaciones de tarea de ninguna cuantización GGUF.
+Los resultados siguientes corresponden al modelo de 16 bits, no a los archivos GGUF; la model card advierte explicitamente de que no deben interpretarse como metricas de tarea de ninguna cuantizacion.
 
-| Benchmark | Alpie Seed 9B (16-bit) |
-|---|---|
-| GPQA Diamond | 84,32 |
-| SWE-Bench Verified | 61,20 |
-| OCRBench | 90,30 |
+| Benchmark | Alpie Seed 9B (16 bits) | Notas |
+|---|---:|---|
+| GPQA Diamond | 84,32 | Modelo de 16 bits |
+| SWE-Bench Verified | 61,20 | Modelo de 16 bits |
+| OCRBench | 90,30 | Modelo de 16 bits |
 
-Velocidad de generación offline en builds de 4 bits (5,2 a 5,6 GB):
+La model card incluye graficas comparativas de reasoning, coding y agentic frente a Qwen3.5, Gemma 4, GPT-OSS y Sarvam, y de vision frente a GPT-5-Nano, Gemini 2.5 Flash-Lite, Qwen3-VL, Qwen3.5 y Gemma 4, pero no se proporcionan en la informacion disponible los valores numericos de esas comparativas.
 
-| Dispositivo | Tamano del build | Procesamiento de prompt | Generacion | Memoria pico |
+Rendimiento medido en dispositivos (builds de 4 bits, 5,2-5,6 GB):
+
+| Dispositivo | Tamano del build | Procesamiento de prompt | Generacion | Memoria maxima |
 |---|---:|---:|---:|---:|
 | NVIDIA RTX PRO 4500 | 5,24 GB | 3.057 tok/s | 110,7 tok/s | no disponible |
-| MacBook M2, 16 GB | 5,23 GiB | ~130 tok/s | ~14,1 tok/s | ~5,5 GB |
-| iPhone 17 Pro | 5,62 GB | 231 tok/s | 9,6 tok/s | ~7 GB |
-| Samsung Galaxy Z Flip8 | 5,62 GB | 24,3 tok/s | 5,9 tok/s | ~7 GB |
+| MacBook M2, 16 GB | 5,23 GiB | aprox. 130 tok/s | aprox. 14,1 tok/s | aprox. 5,5 GB |
+| iPhone 17 Pro | 5,62 GB | 231 tok/s | 9,6 tok/s | aprox. 7 GB |
+| Samsung Galaxy Z Flip8 | 5,62 GB | 24,3 tok/s | 5,9 tok/s | aprox. 7 GB |
 | PC Windows, solo CPU | 5,24 GB | 16,7 tok/s | 1,95 tok/s | 5,96 GB |
-
-Fidelidad medida: Q4_K_M coincide con el modelo BF16 en el 94,1% de los siguientes tokens (KL medio de 0,029).
-
-La model card incluye gráficas comparativas frente a Qwen3.5, Gemma 4, GPT-OSS, Sarvam, GPT-5-Nano, Gemini 2.5 Flash-Lite y Qwen3-VL, pero los valores numéricos de esas gráficas no están disponibles en el texto proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 3,02 GB (IQ1_M) y 5,63 GB (Q4_K_M) para texto; añadir 0,92 GB para el proyector de visión (o usar la etiqueta `:vision` de Ollama, 6,6 GB).
-- GPU recomendadas: NVIDIA RTX PRO 4500 (110,7 tok/s medidos); cualquier GPU con al menos 6-8 GB de VRAM puede ejecutar los builds de 4 bits.
-- Cabe en GPU de consumo: sí, en tarjetas con 6-8 GB de VRAM o más; también en MacBook M2 de 16 GB (~5,5 GB de memoria pico) y en móviles como iPhone 17 Pro o Samsung Galaxy Z Flip8 (~7 GB pico).
-- Opciones de despliegue: llama.cpp, Ollama, y otros runtimes compatibles con GGUF; también disponible en Kaggle.
-- Latencia y throughput estimados: 110,7 tok/s en RTX PRO 4500, ~14,1 tok/s en MacBook M2, 9,6 tok/s en iPhone 17 Pro, 5,9 tok/s en Galaxy Z Flip8 y 1,95 tok/s en PC Windows solo CPU (builds de 4 bits).
+- VRAM o memoria estimada para inferencia: 3,02 GB (IQ1_M), 3,7 GB (IQ2_M), 4,62 GB (Q3_K_M) y 5,63 GB (Q4_K_M); añadir 0,92 GB para el proyector de vision en F16.
+- GPU recomendadas: NVIDIA RTX PRO 4500 como referencia medida (110,7 tokens/s con un build de 4 bits); el modelo cabe en gama consumer y en aceleradores integrados de Apple (M2 con 16 GB).
+- Cabe en GPU de consumo: si, con los cuatro build de 4 bits o menos; en memoria unificada de Apple M2 de 16 GB el build de 4 bits consume aprox. 5,5 GB.
+- Moviles: medido en iPhone 17 Pro (aprox. 7 GB de pico) y Samsung Galaxy Z Flip8 (aprox. 7 GB de pico).
+- Opciones de despliegue: llama.cpp, Ollama (etiqueta `:vision` para multimodal, 6,6 GB), y cualquier runtime compatible con GGUF. Los tags del Hub incluyen endpoints_compatible.
+- Latencia y throughput: los valores de la tabla de rendimiento anterior; la model card indica que la velocidad depende del hardware, el runtime, la longitud de contexto y la carga de trabajo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Benchmark destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Alpie Seed 9B GGUF | ~9B | 256K nativo (32K probado en GGUF) | GPQA Diamond 84,32; SWE-Bench Verified 61,20; OCRBench 90,30 (16-bit) | Apache 2.0 | Hugging Face, Ollama, Kaggle |
-| Qwen3.5-9B | ~9B | no disponible | no disponible en la información | no disponible | Hugging Face |
-| Gemma 4 | no disponible | no disponible | no disponible en la información | no disponible | no disponible |
-| GPT-OSS | no disponible | no disponible | no disponible en la información | no disponible | no disponible |
-| Sarvam | no disponible | no disponible | no disponible en la información | no disponible | no disponible |
+| Alpie Seed 9B GGUF (este) | 9B | 256K nativo (32K probado en GGUF) | GPQA 84,32; SWE-Bench 61,20; OCRBench 90,30 (16 bits) | Apache 2.0 | Hugging Face, Ollama, Kaggle |
+| Qwen3.5-9B (modelo base) | 9B | no disponible | no disponible en la informacion | no disponible | Hugging Face |
+| Qwen3.5 | no disponible | no disponible | comparado en graficas de la model card | no disponible | no disponible |
+| Gemma 4 | no disponible | no disponible | comparado en graficas de la model card | no disponible | no disponible |
+| GPT-OSS | no disponible | no disponible | comparado en graficas de la model card | no disponible | no disponible |
 
-La model card menciona comparativas gráficas frente a Qwen3.5, Gemma 4, GPT-OSS, Sarvam, GPT-5-Nano, Gemini 2.5 Flash-Lite y Qwen3-VL, pero los datos numéricos de esos modelos no están disponibles en la información proporcionada.
+La informacion proporcionada no incluye parametros, contexto ni condiciones de licencia de los modelos de comparacion; solo se cita que la model card los usa como referencia en sus graficas.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks publicados corresponden al modelo de 16 bits, no a los archivos GGUF; no deben usarse como puntuaciones de tarea de las cuantizaciones.
-- IQ1_M es experimental: el autor advierte respuestas inconsistentes y repetición bajo restricciones severas de memoria.
-- IQ2_M no tiene precisión de tarea formal establecida; se recomienda solo para preguntas y respuestas cortas y enfocadas.
-- La procedencia del antiguo origen Q2_K no está verificada; la fuente prevista es el checkpoint BF16.
-- Los builds GGUF se probaron hasta 32K tokens, muy por debajo del contexto nativo de 256K; se recomienda empezar con 8K y aumentar según memoria y carga.
-- La velocidad depende del hardware, runtime, longitud de contexto y carga; las cifras son ejemplos, no garantías.
-- Los idiomas soportados no están disponibles en la información proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero deben revisarse las condiciones del modelo base Qwen3.5-9B.
-- Riesgo de alucinación y sesgos conocidos: no disponible en la información proporcionada.
+- Los benchmarks publicados (GPQA, SWE-Bench, OCRBench) se midieron en el modelo de 16 bits: no reflejan la precision de los builds GGUF, y en IQ2_M o IQ1_M la precision de tareas formales no esta establecida.
+- El nivel IQ1_M es experimental: la model card advierte de respuestas inconsistentes y repeticiones; solo adecuado para prompts cortos bajo restricciones severas de memoria.
+- El contexto de 256K nativo no se ha validado en GGUF: el autor recomienda empezar en 8K y ampliar solo segun la memoria disponible; los builds se probaron hasta 32K, por lo que el rendimiento en ventanas largas no esta contrastado.
+- Procedencia no verificada: la model card indica que la fuente por defecto de un Q2_K heredado no esta confirmada.
+- Riesgo de alucinacion: no se han publicado tasas de alucinacion en la informacion disponible.
+- Idiomas soportados: no disponibles; el rendimiento multilengue no se puede evaluar con los datos ofrecidos.
+- Licencia Apache 2.0: permisiva para uso comercial, pero el repositorio no detalla obligaciones adicionales especificas de uso (por ejemplo, terminos de uso responsable) en la informacion disponible.
+- Sesgos conocidos: no se han documentado en la model card proporcionada.
+- El tag `endpoints_compatible` figura en los metadatos del Hub, pero la model card no describe el formato de chat plantilla ni el soporte de tool calling, lo que supone un riesgo para integraciones con frameworks de agentes.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/169Pi/Alpie_Seed_GGUF
-- Modelo base BF16: https://huggingface.co/169Pi/Alpie_seed
-- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Repositorio GGUF: https://huggingface.co/169Pi/Alpie_Seed_GGUF
+- Modelo BF16 base: https://huggingface.co/169Pi/Alpie_seed
+- Modelo Qwen3.5-9B (base upstream): https://huggingface.co/Qwen/Qwen3.5-9B
 - Ollama: https://ollama.com/169pi/alpie-seed
 - Kaggle: https://www.kaggle.com/models/alpie/alpie-seed-9b
-- Benchmarks del modelo principal: https://huggingface.co/169Pi/Alpie_seed#benchmarks
+- Detalles de evaluacion y benchmarks del modelo principal: https://huggingface.co/169Pi/Alpie_seed#benchmarks

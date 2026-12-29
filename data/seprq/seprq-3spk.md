@@ -2,58 +2,59 @@
 
 ## Resumen
 
-SepRQ es un modelo auto-supervisado de representacion del habla (SSL, self-supervised learning) desarrollado por SepRQ y disenado para escenarios de multiples hablantes o "cocktail party". A diferencia de los SSL clasicos como HuBERT o WavLM, que se entrenan sobre audio monofonico, SepRQ preentrena su encoder sobre mezclas sinteticas de varios hablantes generadas al vuelo, de modo que las representaciones resultantes son directamente utiles para tareas de diarizacion, separacion y mejora de voz.
+SepRQ (3 speakers) es un modelo de aprendizaje autosupervisado para representaciones de audio y voz, desarrollado por el autor SepRQ (Séverin Baroudi, Hervé Bredin y Ricard Marxer en el paper asociado). Está preentrenado con mezclas de tres hablantes y expone la tarea `feature-extraction`, es decir, se usa como extractor de características congelado o como base para fine-tuning. La idea central es entrenar el modelo sobre mezclas multi-hablante para que las representaciones sean útiles en tareas de separación, diarización y reconocimiento de hablante.
 
-Este checkpoint concreto, seprq-3spk, es la variante preentrenada con mezclas de tres hablantes y se exporta en formato compatible con transformers (safetensors) junto con codigo remoto personalizado. Cuenta con aproximadamente 88,5 millones de parametros, un tamano de repo de 0,4 GB y una frecuencia de salida de 20 ms por frame con dimension de embedding de 576.
+Arquitectura basada en transformer de 88,5 millones de parámetros (88.557.584 según los metadatos del Hub), entrenada sobre mezclas de tres hablantes generadas al vuelo a partir del conjunto de entrenamiento de LibriSpeech (960 horas), con posibles contaminantes de ruido WHAM! y voz adicional. La salida es una secuencia de 576 dimensiones con un frame cada 20 ms y hasta 13 hidden states.
 
-Su relevancia actual radica en que ofrece, con una huella de parametros propia de un modelo "Base" (~88 M), resultados de diarizacion y separacion que en los benchmarks publicados superan a SSL genericos del mismo tamano como HuBERT Base o WavLM Base+. Se distribuye bajo licencia Apache 2.0 y esta vinculado al articulo arXiv:2610.04690.
+Es relevante porque ataca el problema de aprender representaciones en escenarios "cocktail party" (varios hablantes simultáneos): en los benchmarks reportados sobre SUPERB multi-hablante, DIHARD 3 y WSJ0-2/3mix obtiene mejores métricas que líneas base genéricas como HuBERT Base o WavLM Base+, con un número de parámetros inferior al de las variantes Base de 94 M.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Encoder tipo transformer auto-supervisado para audio, con cabeza de representacion discreta/VQ (family SepRQ/BestRQ); arquitectura detallada no disponible |
-| Parametros totales | 88.557.584 (~88,6 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF/INT8 en la model card) |
-| Idiomas soportados | no disponible (modelo de audio; entrenado sobre LibriSpeech, por tanto habla en ingles en la practica) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 0,4 GB) |
-
-Otros datos tecnicos relevantes: entrada a 16 kHz mono, un frame cada 20 ms, dimension de embedding 576 y 13 capas ocultas devueltas por `output_hidden_states`.
+| Arquitectura | Transformer (detalle detallado en el diagrama de arquitectura del repo); salida de 576 dims, frame cada 20 ms, 13 hidden states |
+| Parámetros totales | 88.557.584 (88,56 M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (ventana de entrada en muestras de audio no especificada en la tarjeta) |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | No disponible (metadato Hub vacío; entrenado con LibriSpeech) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (librería `transformers`, requiere `trust_remote_code=True`) |
+| Tarea / pipeline | feature-extraction (audio, 16 kHz mono) |
+| Dependencias | `torch`, `torchaudio`, `speechbrain>=1.0.3`, `transformers>=4.57,<5` |
+| Tamaño del repo | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-SepRQ emplea un encoder de audio auto-supervisado que produce representaciones por frame para audio de multiples hablantes. Segun la model card, el modelo se preentreno sobre mezclas de tres hablantes generadas al vuelo ("on the fly") a partir del conjunto de entrenamiento de LibriSpeech de 960 horas. Las mezclas podian incluir ademas ruido WHAM! y voz adicional de LibriSpeech, lo que introduce variabilidad de SNR y condiciones de ruido durante el preentrenamiento.
+SepRQ se basa en un backbone transformer que procesa waveform mono a 16 kHz y produce representaciones de 576 dimensiones con un frame cada 20 ms (50 Hz), junto con 13 capas de hidden states. El código personalizado debe cargarse con `trust_remote_code=True`. Los detalles exactos de escalado, número de capas y mecanismo de atención están ilustrados en el diagrama de arquitectura del repositorio y en la sección 3 del paper (arXiv:2610.04690), no reproducidos en la tarjeta.
 
-El checkpoint exportado en este repositorio incluye codigo remoto (flag `trust_remote_code=True`) que carga el wrapper de SepRQ, un preprocesador que preserva la amplitud de la forma de onda y una normalizacion de features aplicada por el encoder. La salida `last_hidden_state` tiene forma `(1, frames, 576)` con un frame cada 20 ms, y `hidden_states` devuelve 13 tensores del mismo tamano. Los detalles de objetivo de entrenamiento, funcion de perdida concreta y uso de datos adicionales se remiten al articulo (arXiv:2610.04690), no detallados en la model card.
+El preentrenamiento es autosupervisado y específico para mezclas: se construyen mezclas de tres hablantes al vuelo a partir de las 960 horas de LibriSpeech, pudiendo añadir ruido WHAM! y voz adicional de LibriSpeech. El objetivo técnico destacado es un esquema de enmascaramiento y separación multi-escala sin máscaras ("mask-free, multi-scale source separation"), que según el título del paper constituye la innovación principal. La evaluación del paper reporta la variante de 2 hablantes en SUPERB multi-hablante y la variante de 3 hablantes en los benchmarks fuera de dominio (DIHARD 3 y WSJ0-2/3mix).
 
 ## Capacidades
 
-- Extraccion de representaciones de habla (feature extraction) para audio mono a 16 kHz, con un frame cada 20 ms y vectores de 576 dimensiones.
-- Produccion de 13 capas ocultas (`hidden_states`) para usar en tareas downstream de audio.
-- Soporte de fine-tuning: la model card indica que se puede activar `requires_grad=True`; los gradientes fluyen a traves del encoder mientras se mantiene en modo eval.
-- Manejo de lotes con longitud desigual mediante `padding=True` y mascara de atencion.
-- Orientado a tareas de multiples hablantes: diarizacion (SD/DER), separacion de fuente (SS/SI-SDRi) y mejora de voz (SE/PESQ, STOI).
-- Compatible con el paquete `seprq` (`SepRQEncoder("SepRQ", streams=3)`) ademas de `transformers`.
-- No incluye generacion de texto, razonamiento, codigo, vision, tool calling ni agentes; es un modelo de caracteristicas de audio.
+- Extracción de características de audio: produce `last_hidden_state` (1, frames, 576) y 13 hidden states, un frame cada 20 ms.
+- Soporte de fine-tuning: el modelo puede descongelarse cambiando `model.requires_grad_(True)`.
+- Entrada de batches irregulares mediante padding y atención enmascarada (lista de waveforms mono).
+- Representaciones entrenadas para escenarios multi-hablante: separación de fuentes, diarización y reconocimiento de hablante mediante sondas o modelos aguas abajo.
+- No es un modelo generativo de texto ni de audio: no genera respuestas, transcripciones ni diálogo.
+- No se documentan capacidades de tool calling, agentes, visión, multimodalidad ni modo "thinking".
+- Capacidades multilingües: no disponibles; el corpus de entrenamiento es LibriSpeech (inglés).
 
 ## Casos de uso
 
-- Diarizacion de hablantes en grabaciones de reunion: usar las features del encoder como entrada a un clasificador EEND o clustering de embeddings para segmentar quien habla en cada instante en audio con tres o mas personas.
-- Separacion de voz en mezclas de tres hablantes: las representaciones preentrenadas sobre mezclas de 3 speakers alimentan modelos de separacion tipo ConvTasNet/attention, mejorando el SDRi frente a SSL genericos.
-- Mejora de voz (denoising/enhancement): las features capturan estructura de voz y ruido, utiles como entrada a redes de mejora que buscan subir PESQ y STOI en audio con ruido WHAM! o grabaciones reales.
-- Transcripcion robusta (ASR) en entornos compartidos: el encoder puede usarse como extractor congelado para fine-tuning de ASR en audio multihablante, reduciendo la confusion entre hablantes.
-- Analisis de llamadas de centro de atencion: extraer embeddings por frame para detectar turnos, cambios de hablante y calidad de audio en llamadas grabadas, alimentando dashboards de QA.
-- Sistemas de identificacion/biometria de voz: los embeddings por frame pueden agregarse para construir representaciones de hablante y alimentar tareas de verificacion o clustering.
-- Investigacion en modelos SSL para audio: base para reproducir y ampliar el trabajo de SepRQ con `pip install seprq`, comparando con HuBERT/WavLM en tareas multi-speaker.
+- Diarización de hablantes en reuniones y llamadas: las representaciones se emplean como entrada de un cabezal EEND; en el paper, SepRQ (3 src) alcanza DER 16,4 en DIHARD 3 frente a 17,7 de HuBERT Base y 16,6 de WavLM Base+.
+- Separación de fuentes en audio de producción: sirve como upsteam para modelos tipo ConvTasNet; en WSJ0-3mix logra SDRi 17,2 frente a 13,2 de WavLM Base.
+- Sistemas de reconocimiento de hablante en entornos ruidosos: extracción congelada a 50 Hz y 576 dims para clasificación o verificación de hablante con sondas ligeras.
+- Preprocesado para ASR multi-hablante: características robustas a solapamiento que alimentan un back-end de reconocimiento en reuniones o transcripciones de podcast.
+- Investigación en aprendizaje autosupervisado de audio: modelo base de 88,56 M con licencia Apache-2.0 para reproducir y extender experimentos de separación enmascarada multi-escala.
+- Fine-tuning con SpeechBrain en tareas específicas: integración documentada con `speechbrain>=1.0.3` y `transformers>=4.57,<5` para adaptar el modelo a dominios propios.
+- Análisis forense o de medios: segmentación y atribución de hablantes en grabaciones con varios interlocutores simultáneos.
 
 ## Benchmarks y rendimiento
 
-Resultados multi-speaker SUPERB reportados en la model card (SD = diarizacion, SS = separacion, SE = mejora; LS = LibriSpeech, LL = Libri-Light, Mix = LL-60k + GigaSpeech-10k + VoxPopuli-24k). Las metricas SD y SS en la columna de SS son SI-SDRi; DER y SI-SDRi/SE en la tabla original corresponden a las columnas SD (DER) / SS (SI-SDRi) / SE (PESQ, STOI):
+Resultados reportados en la tarjeta (SUPERB multi-hablante). SD = speaker diarization (DER ↓), SS = speaker/source separation (SI-SDRi ↑), SE = speech enhancement (PESQ ↑, STOI ↑).
 
-| Modelo | Clase | Param (M) | Datos (h) | DER ↓ | SI-SDRi ↑ | PESQ ↑ | STOI ↑ |
+| Modelo | Clase | #Param (M) | Datos (h) | SD DER ↓ | SS SI-SDRi ↑ | SE PESQ ↑ | SE STOI ↑ |
 |---|---|---|---|---|---|---|---|
 | HuBERT Base | Base | 94,68 | LS-960 | 5,88 | 9,36 | 2,58 | 93,9 |
 | WavLM Base | Base | 94,70 | LS-960 | 4,55 | 10,37 | 2,58 | 94,0 |
@@ -63,59 +64,58 @@ Resultados multi-speaker SUPERB reportados en la model card (SD = diarizacion, S
 | C-HuBERT Base | Base | 96,00 | LS-960 | 2,77 | 11,08 | 2,63 | 94,0 |
 | C-HuBERT Large | Large | 318,00 | LL-60k | 2,65 | 11,24 | 2,65 | 94,3 |
 | SepRQ (2 speakers) | Base | 85,68 | LS-960 | 2,08 | 12,10 | 2,67 | 94,4 |
-| BestRQ (50 Hz, ablacion 100 h) | Base | — | LS-100 | 7,24 | 9,55 | — | — |
+| BestRQ (50 Hz) | Base | TODO | LS-960 | TODO | TODO | TODO | TODO |
 
-Nota de la model card: la fila BestRQ corresponde a una ablacion separada de 100 horas (Tabla 1); el checkpoint de 960 h no tiene puntuacion en esa tabla. La comparativa multi-speaker SUPERB se reporta con la variante de dos hablantes; el checkpoint de tres hablantes se evalua en los benchmarks fuera de dominio.
+Resultados fuera de dominio (EEND en DIHARD 3 y ConvTasNet en WSJ0-2/3mix):
 
-Resultados fuera de dominio (EEND diarization en DIHARD 3 y separacion ConvTasNet en WSJ0-2/3mix). La fila "SepRQ (2 src)" aparece destacada en la tabla original:
-
-| Upstream | DIHARD 3 FA/MD/SC ↓ | DIHARD 3 DER ↓ | WSJ0-2mix SDRi ↑ | WSJ0-3mix SDRi ↑ |
+| Upstream | DIHARD 3 FA / MD / SC ↓ | DIHARD 3 DER ↓ | WSJ0-2mix SDRi ↑ | WSJ0-3mix SDRi ↑ |
 |---|---|---|---|---|
-| Sin features SSL | 6,1 / 8,1 / 4,9 | 19,3 | 16,4 | 13,1 |
+| w/o SSL features | 6,1 / 8,1 / 4,9 | 19,3 | 16,4 | 13,1 |
 | HuBERT Base | 4,3 / 8,6 / 4,7 | 17,7 | 17,0 | 12,7 |
 | WavLM Base | 4,4 / 8,3 / 4,5 | 17,3 | 17,5 | 13,2 |
 | WavLM Base+ | 4,8 / 7,6 / 4,2 | 16,6 | 18,2 | 13,4 |
 | SepRQ (2 src) | 4,9 / 7,4 / 3,8 | 16,1 | 19,8 | 14,5 |
+| SepRQ (3 src) | 5,0 / 7,3 / 4,1 | 16,4 | 19,4 | 17,2 |
+
+Nota: la fila de BestRQ(50 Hz) figura como TODO en la tarjeta; no se dispone de sus valores. La variante de 3 hablantes corresponde a este checkpoint y solo aparece evaluada en los benchmarks fuera de dominio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~88,6 M de parametros en float32 (~354 MB de pesos) mas activaciones y buffers de audio; en fp16/bf16 alrededor de 180-200 MB de pesos. La VRAM total estimada es inferior a 1 GB para inferencia en GPU con audio de duracion moderada.
-- GPU recomendadas: cualquier GPU moderna con al menos ~2 GB de VRAM libre es suficiente; A100/H100 sobran y permiten lotes grandes. En consumer, cabe en GTX 1060 6GB, RTX 2060, RTX 3060, RTX 4060 y superiores, y tambien en CPU.
-- Cabe en consumer GPU: si, practicamente en cualquier GPU con >=2 GB de VRAM y en CPU (aunque mas lenta). Incluso puede ejecutarse en Apple Silicon con MPS.
-- Opciones de despliegue: `transformers>=4.57,<5` con `trust_remote_code=True` (uso directo), paquete `seprq` (`pip install seprq`), y frameworks estandar de PyTorch/torchaudio. No se documentan exportaciones a GGUF, ONNX ni integraciones con vLLM/Ollama/TGI en la model card.
-- Latencia y throughput estimados: no disponible (no se reportan en la model card). Por la escala (~88 M de parametros), se espera inferencia muy rapida por segundo de audio en GPU, pero conviene medirla en el entorno objetivo.
-- Dependencias: `torch`, `torchaudio`, `speechbrain>=1.0.3`, `transformers>=4.57,<5`.
+- VRAM estimada: no disponible como dato publicado. Como referencia por tamaño, un modelo de 88,56 M en fp32 ocupa en torno a 0,35 GB de pesos; en fp16/bf16 aproximadamente 0,18 GB; en int8 aproximadamente 0,09 GB. La VRAM total dependerá de la longitud de audio de entrada y del tamaño de batch, no especificados.
+- GPU recomendadas: no disponibles en la tarjeta. Por tamaño, cualquier GPU con al menos 2-4 GB de VRAM (p. ej., GTX 1650, RTX 3060, RTX 4090) debería poder ejecutar inferencia en fp32/bf16; A100/H100 solo serían necesarias para batches grandes o entrenamiento.
+- Cabe en GPU de consumo: sí previsiblemente, dado el tamaño de 88,56 M, aunque no hay confirmación oficial en la información disponible.
+- Opciones de despliegue: el modelo se carga vía `transformers` con `AutoFeatureExtractor` y `AutoModel(trust_remote_code=True)`. No se documentan vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos generativos de texto; no aplican a este extractor de audio). SpeechBrain se usa para el flujo de extracción.
+- Latencia y throughput: no disponibles.
+- Requisitos de software: `torch`, `torchaudio`, `speechbrain>=1.0.3`, `transformers>=4.57,<5`; entrada de audio mono a 16 kHz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Param (M) | Datos (h) | Tipo | DER ↓ (multi-spkr) | SI-SDRi ↑ | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| SepRQ (2 spk) | 85,68 | LS-960 | SSL cocktail-party | 2,08 | 12,10 | Apache 2.0 | HF (SepRQ/seprq-3spk y familia) |
-| C-HuBERT Base | 96,00 | LS-960 | SSL cocktail-party | 2,77 | 11,08 | no disponible | HF |
-| HuBERT Base | 94,68 | LS-960 | SSL generico | 5,88 | 9,36 | no disponible | HF |
-| WavLM Base+ | 94,70 | Mix-94k | SSL generico | 3,50 | 10,85 | no disponible | HF |
+| Modelo | #Param (M) | Datos | Licencia | Enfoque | Resultado destacado |
+|---|---|---|---|---|---|
+| SepRQ (3 speakers) | 88,56 | LS-960 (mezclas 3 hablantes) | Apache-2.0 | SSL para mezclas multi-hablante | DER 16,4 en DIHARD 3; SDRi 17,2 en WSJ0-3mix |
+| SepRQ (2 speakers) | 85,68 | LS-960 | Apache-2.0 (asumido por la familia) | SSL para mezclas 2 hablantes | DER 16,1; SDRi 19,8; SI-SDRi 12,10 |
+| WavLM Base+ | 94,70 | Mix-94k | MIT (según el modelo original) | SSL genérico de voz | DER 16,6; SDRi 13,4 en WSJ0-3mix |
+| HuBERT Base | 94,68 | LS-960 | Apache-2.0 (según el modelo original) | SSL genérico de voz | DER 17,7; SDRi 12,7 en WSJ0-3mix |
+| C-HuBERT Base | 96,00 | LS-960 | MIT (según el modelo original) | SSL para cocktail party | DER 2,77; SI-SDRi 11,08 (SUPERB) |
 
-Observaciones: SepRQ consigue en los benchmarks publicados mejor DER y SI-SDRi que C-HuBERT Base con menos parametros (85,68 M frente a 96,00 M), y supera ampliamente a HuBERT Base y a WavLM Base+ en DER y separacion, con datos de entrenamiento solo de LS-960. La comparativa de "SepRQ (2 speakers)" y el checkpoint 3-spk son variantes distintas; el paper reporta la variante 3-speaker solo en benchmarks fuera de dominio de la model card.
+La diferencia clave frente a los SSL genéricos (HuBERT, WavLM) es el entrenamiento con mezclas de varios hablantes, que mejora la separación y la diarización fuera de dominio. Frente a C-HuBERT, SepRQ (2 speakers) obtiene mejores métricas en SUPERB multi-hablante con menos parámetros (85,68 M frente a 96,00 M). Los datos de licencias de los modelos de comparación son los estándar de sus publicaciones, no se verifican en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de extraccion de features, no de generacion de texto; no debe usarse como LLM ni para tareas de razonamiento.
-- El preentrenamiento se hace sobre LibriSpeech (habla en ingles); el rendimiento en otros idiomas no esta documentado en la model card.
-- No se reportan resultados propios del checkpoint de tres hablantes en la comparativa multi-speaker SUPERB: esa tabla usa la variante de dos hablantes. El 3-spk solo aparece en los benchmarks fuera de dominio.
-- Los valores de "DTYPE/parametros activos" y contexto no estan documentados; ademas el uso de `trust_remote_code=True` implica ejecutar codigo arbitrario del repositorio: audita el codigo antes de desplegar en produccion.
-- Sesgos: al entrenarse sobre LibriSpeech (audiolibros, dominio muy concreto) puede degradarse en audio fuera de dominio (microfonos de telefono, ruido industrial, dialectos) mas alla de lo evaluado en DIHARD 3/WSJ0.
-- Riesgo de alucinacion: no aplica en sentido generativo, pero las representaciones pueden ser poco informativas en habla muy solapada (>=4 hablantes) o con SNR muy baja, lo que degrada tareas downstream.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; conviene revisar tambien las licencias de los datasets de evaluacion y de los modelos downstream.
-- En produccion: los checkpoints no incluyen cabezas de tarea (diarizacion, separacion, ASR); hay que anadir y entrenar cabezas especificas. No hay garantia de throughput ni de compatibilidad con backends como vLLM/Ollama.
-- El repo tiene 0 descargas y 0 likes y fue creado en 2026-12-25; su ecosistema es joven y puede cambiar, por lo que conviene fijar versiones y hashes.
+- Sesgos conocidos: no disponibles de forma explícita; el entrenamiento con LibriSpeech (inglés, audiolibros) puede introducir sesgos de dominio, acento y género no evaluados en la tarjeta.
+- Riesgo de alucinación: no aplica en sentido generativo (no produce texto ni audio), pero las representaciones sí pueden degradar la calidad de tareas aguas abajo (p. ej., diarización) si el dominio se aleja del entrenamiento.
+- Limitaciones de contexto o idioma: solo se ha documentado entrenamiento con LibriSpeech (inglés); los idiomas soportados figuran como no disponibles. No hay datos sobre longitud máxima de audio que el modelo procesa en una pasada.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución; debe conservarse el aviso de copyright y la licencia. El código remoto personalizado (`trust_remote_code=True`) debe revisarse antes de ejecutarlo en producción.
+- Tren de dependencias restringido: `transformers>=4.57,<5`; actualizaciones a la versión 5 podrían romper la carga.
+- El modelo es un extractor de características, no un pipeline completo; requiere cabezales o modelos aguas abajo para diarización, separación o reconocimiento de hablante.
+- La tarjeta contiene valores TODO (BestRQ(50 Hz)) y alguna etiqueta con emoji, lo que sugiere documentación inacabada; conviene contrastar con el paper antes de decisiones de producción.
+- El checkpoint de 3 hablantes no tiene resultados propios publicados en la tabla SUPERB multi-hablante; su evaluación se limita a los benchmarks fuera de dominio.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/SepRQ/seprq-3spk
-- Project card / repositorio principal: https://huggingface.co/SepRQ/SepRQ
-- Checkpoint original (3_streams): https://huggingface.co/SepRQ/SepRQ/tree/9268e650fc222336cc8b944f3b4cf7effc704573/SepRQ/3_streams
-- Articulo arXiv: https://arxiv.org/abs/2610.04690
-- Articulo (HTML): https://arxiv.org/html/2610.04690
-- Seccion de entrenamiento y evaluacion del paper: https://arxiv.org/html/2610.04690#S3
-- Diagrama de arquitectura: https://raw.githubusercontent.com/SevKod/SepRQ/main/assets/seprq_architecture.png
-- Repositorio GitHub (inferido del activo de arquitectura): https://github.com/SevKod/SepRQ
+- Página del modelo en Hugging Face: https://huggingface.co/SepRQ/seprq-3spk
+- Paper en arXiv: https://arxiv.org/abs/2610.04690
+- Versión HTML del paper (sección de entrenamiento y evaluación): https://arxiv.org/html/2610.04690#S3
+- Repositorio GitHub del proyecto SepRQ: https://github.com/SevKod/SepRQ
+- Logo (asset): https://raw.githubusercontent.com/SevKod/SepRQ/main/assets/seprq-logo-card.png
+- Diagrama de arquitectura (asset): https://raw.githubusercontent.com/SevKod/SepRQ/main/assets/seprq_architecture.png

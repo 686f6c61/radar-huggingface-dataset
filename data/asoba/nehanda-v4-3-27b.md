@@ -2,52 +2,50 @@
 
 ## Resumen
 
-Nehanda v4.3 27B es un ajuste fino (fine-tune) del modelo abliterado Huihui-Qwen3.8-27B-abliterated, publicado por el usuario asoba en Hugging Face. Se trata de un modelo multimodal de tipo image-text-to-text construido sobre la familia Qwen 3.5/3.8, con 27.781.427.952 parametros (~27,8 mil millones), que combina un LoRA fusionado con una fase de DPO (Direct Preference Optimization) orientada a lo que el autor etiqueta como "disciplina epistemica" y uso en RAG e investigacion.
+nehanda-v4.3-27B es un ajuste fino de tipo LoRA fusionado y posteriormente alineado con DPO sobre el modelo huihui-ai/Huihui-Qwen3.8-27B-abliterated, publicado por el usuario asoba en Hugging Face. El modelo se presenta orientado a generacion de texto conversacional, tareas de recuperacion aumentada (RAG) e investigacion, con etiquetas que destacan "disciplina epistemica". La etiqueta de arquitectura del Hub (qwen3_5) y el pipeline image-text-to-text indican que hereda la familia Qwen3.5 multimodal de 27B.
 
-El modelo esta disenado para generacion de texto conversacional y razonamiento con entrada de imagenes, y declara compatibilidad con vLLM y endpoints compatibles con la API de OpenAI. Su interes practico radica en que parte de una variante abliterada (sin las capas de rechazo habituales), lo que lo hace relevante para experimentacion en investigacion abierta, si bien esto tambien implica caveats importantes de seguridad y de licencia.
+Con 27.781.427.952 parametros de pesos completos (57 GB en bf16, repo de 105,2 GB) y formato safetensors compatible con transformers y vLLM, el modelo es relevante porque combina un backbone abliterated (sin mecanismos de rechazo) con una fusion LoRA y un proceso DPO orientado a moderar ese comportamiento mediante disciplina epistemica, un enfoque poco habitual que busca mantener utilidad conversacional sin incurrir en rechazos sistematicos.
 
-La ficha se elabora exclusivamente con los metadatos del Hub disponibles en el momento de la consulta: no se han publicado datos de entrenamiento, benchmarks ni licencia explicita, por lo que numerosos campos se marcan como no disponibles.
+El acceso esta restringido (gated) en Hugging Face y la licencia no esta declarada, lo que condiciona su uso en produccion. Con 75 descargas y 0 likes en el momento de la consulta, se trata de un experimento comunitario reciente, no de un lanzamiento oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) basada en Qwen 3.5/3.8, segun los tags del Hub; detalles internos no disponibles |
-| Parametros totales | 27.781.427.952 (~27,8 B) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer tipo Qwen3.5 (tag `qwen3_5`), multimodal image-text-to-text |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors en precision nativa) |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | no disponible en el repo; al ser safetensors puede cuantizarse externamente a GGUF, AWQ, GPTQ, etc. |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (repo de 105,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-Segun los metadatos, el modelo es un fine-tune de `huihui-ai/Huihui-Qwen3.8-27B-abliterated`, es decir, parte de una variante de Qwen 3.8 de 27 B a la que se ha aplicado una tecnica de "abliteration" para atenuar el comportamiento de rechazo. Sobre esa base, el autor ha aplicado un adaptador LoRA fusionado en los pesos (`lora-merged`) y una etapa de DPO (`dpo`). Los tags incluyen `rag`, `research` y `epistemic-discipline`, lo que sugiere que el ajuste busca mejorar la calibracion y el manejo de incertidumbre en tareas de recuperacion y analisis.
+El modelo parte de huihui-ai/Huihui-Qwen3.8-27B-abliterated, un ajuste abliterated de la familia Qwen3.5 de 27B parametros. La arquitectura de Qwen3.5 mantiene un transformer decoder-only con atencion por cabezas y soporte multimodal (image-text-to-text), coherente con la etiqueta de pipeline. El checkpoint publicado tiene los parametros fondo fusionados (no es un adaptador LoRA separado, aunque el tag `lora-merged` indique que se partio de una fusion LoRA).
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, la mezcla de datos multimodales ni los hiperparametros de DPO o del LoRA. Tampoco se especifican innovaciones tecnicas adicionales como decodificacion especulativa, atencion lineal o mecanismos hibriles. El repo ocupa 105,2 GB, lo que es coherente con pesos en precision alta (posiblemente bf16/fp16 mas ficheros adicionales) para un modelo de ~27,8 B.
+El entrenamiento declarado combina LoRA fusionado y optimizacion por preferencias DPO sobre la base abliterated. Los tags `rag`, `research` y `epistemic-discipline` sugieren que el dataset de ajuste estaba orientado a tareas de razonamiento con fuentes y reduccion de afirmaciones no justificadas, aunque no se publican detalles del numero de tokens, composicion del dataset ni hiperparametros. No hay informacion sobre RLHF adicional, decodificacion especulativa ni innovaciones de atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno (pipeline `text-generation`).
-- Procesamiento de imagen y texto combinados (`image-text-to-text`).
-- Razonamiento orientado a investigacion y a disciplina epistemica, segun los tags del autor (sin datos cuantitativos).
-- Soporte declarado para integracion con RAG (recuperacion aumentada) en el etiquetado del modelo.
-- Compatibilidad con endpoints estilo OpenAI (`endpoints_compatible`).
-- Ejecucion en vLLM declarada en los tags.
-- Tool calling / function calling: no confirmado en la informacion disponible.
-- Capacidades de agente multi-paso: no confirmadas.
-- Idiomas: no disponibles.
-- Capacidades de audio o modos "thinking" explicitos: no disponibles.
+- Generacion de texto conversacional multi-turno (pipeline `text-generation`, tag `conversational`).
+- Procesamiento de imagen y texto combinados (pipeline `image-text-to-text`).
+- Razonamiento orientado a investigacion y RAG, con etiquetas especificas de `rag` y `research`.
+- Disciplina epistemica: el tag sugiere comportamiento calibrado ante incertidumbre, aunque no se documentan evaluaciones.
+- Compatibilidad con endpoints de inferencia (`endpoints_compatible`) y despliegue con vLLM.
+- Hereda las capacidades del backbone Qwen3.5 (codigo, matematicas, tool calling), aunque no se documentan explicitamente en el repo.
+- Comportamiento abliterated: ausencia de mecanismos de rechazo por defecto, matizada mediante DPO.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: al ser un modelo conversacional multimodal de 27,8 B, puede gestionar dialogos multi-turno en los que el usuario adjunte imagenes (capturas, fotos de producto) junto con texto; la ventana de contexto real deberia verificarse antes de desplegar en produccion, ya que no esta documentada.
-- Automatizacion documental con entrada visual: extraccion y resumen de informacion a partir de tablas, capturas o scans combinada con instrucciones textuales, aprovechando el pipeline image-text-to-text.
-- Pipelines de RAG en investigacion: el etiquetado `rag` y `epistemic-discipline` apunta a un uso en sistemas donde el modelo debe citar y reconocer incertidumbre al responder sobre documentos recuperados.
-- Asistente de analisis de codigo o logs con capturas de error: la combinacion de imagen y texto permite interpretar pantallazos de trazabilidad junto a fragmentos de codigo pegados por el usuario.
-- Prototipado de agentes experimentales: la compatibilidad con vLLM y endpoints estilo OpenAI facilita integrarlo en frameworks de agentes para pruebas internas de investigacion.
-- Evaluacion academica de tecnicas de abliteration y DPO: comparar el comportamiento del modelo base abliterado frente a la version ajustada en tareas de calibracion, rechazo y adherencia factual.
+- Analisis de documentos con RAG: el modelo acepta contexto textual e imagenes, lo que permite construir pipelines donde se recuperan fragmentos y figuras y se pide una sintesis con citas; la etiqueta `epistemic-discipline` apunta a reducir afirmaciones sin respaldo.
+- Asistente de investigacion tecnica: para resumir articulos o informes donde conviene distinguir hechos verificados de inferencias, aprovechando el ajuste DPO hacia respuestas calibradas.
+- Extraccion de informacion de capturas y diagramas: al ser image-text-to-text, puede procesar tablas, graficos y esquemas junto a texto y devolver estructuras JSON o tablas.
+- Entorno controlado de red teaming y evaluacion de seguridad: el origen abliterated lo hace util como referencia para medir comportamientos sin rechazo y comparar con versiones alineadas.
+- Generacion de codigo y scripts con integracion en endpoints compatibles con OpenAI (`endpoints_compatible`), aunque la ausencia de benchmarks no permite garantizar calidad de codigo.
+- Chat tecnico interno con despliegue self-hosted via vLLM, siempre que se acepten las condiciones gated del repositorio.
+- Traduccion y reescritura multilingue como caso secundario, sin garantia documentada por falta de datos de idiomas.
 
 ## Benchmarks y rendimiento
 
@@ -55,31 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con ~27,8 B de parametros, en bf16/fp16 se requiere del orden de 55-60 GB de VRAM (solo pesos) mas overhead de KV cache; en cuantizacion de 8 bits, aproximadamente 28-30 GB; en 4 bits, aproximadamente 15-18 GB. No hay cuantizaciones GGUF o AWQ publicadas en la informacion disponible.
-- GPU recomendadas: para precision nativa, A100 80 GB o H100 80 GB (una sola GPU) o dos GPU de 48 GB; en cuantizacion 4-8 bits puede ejecutarse en RTX 6000 Ada, A6000 (48 GB) o combinaciones de dos RTX 4090 de 24 GB.
-- Consumer GPU: si cabe en cuantizacion baja (4 bits) en RTX 4090 24 GB con margen ajustado; en BF16 no cabe en ninguna GPU de consumo de 24 GB.
-- Opciones de despliegue: vLLM (explicitamente etiquetado), transformers (libreria declarada) y cualquier runtime compatible con safetensors; no se ha verificado llama.cpp/Ollama al no haber cuantizaciones GGUF publicadas.
+- VRAM para inferencia en bf16/fp16: aproximadamente 56-60 GB solo para pesos, mas cache KV y overhead; requiere GPUs de 80 GB o reparto multi-GPU.
+- Cuantizacion a 8 bits (GPTQ/AWQ/FP8): en torno a 28-32 GB, viable en una A100 40GB, H100 40/80GB o dos RTX 4090 24GB.
+- Cuantizacion a 4 bits (GGUF Q4_K_M o AWQ 4-bit): aproximadamente 15-17 GB, entra en una RTX 4090, RTX 5090 o L4 de 24 GB.
+- No cabe en GPUs consumer de 8-16 GB sin cuantizaciones agresivas (3 bits o inferencia CPU) con penalizacion de calidad.
+- Opciones de despliegue: transformers (libreria declarada), vLLM (tag `vllm`, `endpoints_compatible`), llama.cpp/Ollama tras convertir a GGUF, TGI no declarado.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| asoba/nehanda-v4.3-27B | ~27,8 B | no disponible | no disponible | Gated en Hugging Face | Fine-tune DPO + LoRA de Huihui-Qwen3.8-27B-abliterated |
-| huihui-ai/Huihui-Qwen3.8-27B-abliterated | ~27 B (segun nombre) | no disponible | no disponible (heredada de Qwen) | Publico en Hugging Face | Modelo base del anterior |
-| Familia Qwen 3 de 27-32 B | 27-32 B | variable segun version | segun los terminos de Qwen | Publico en Hugging Face | Referencia de arquitectura y rendimiento |
-| Otros fine-tunes abliterados de la misma base | ~27 B | no disponible | no disponible | Variables | Comparativa no disponible con datos fiables |
+| asoba/nehanda-v4.3-27B | 27,78B | no disponible | sin benchmarks | no disponible | gated, 75 descargas |
+| huihui-ai/Huihui-Qwen3.8-27B-abliterated | ~27B | no disponible aqui | no disponible | no disponible | base declarada del modelo |
+| Qwen3.5-27B (oficial) | ~27B | no disponible aqui | no disponible aqui | segun familia Qwen | publica en Hugging Face |
+
+La comparativa se limita a parametros y disponibilidad; no hay datos publicados de contexto, benchmarks ni licencia para nehanda-v4.3-27B que permitan una comparacion cuantitativa robusta.
 
 ## Limitaciones y advertencias
 
-- Al derivar de un modelo abliterado, presenta un comportamiento de rechazo reducido frente a contenidos sensibles; debe evaluarse con detalle antes de cualquier uso en produccion orientada al publico.
-- La licencia no esta declarada en el Hub: no puede asumirse permiso de uso comercial y conviene rastrear la licencia de la cadena base (Qwen y el modelo abliterado) antes de desplegar.
-- El acceso esta restringido (gated): es necesario aceptar condiciones en Hugging Face y tener cuenta aprobada.
-- Riesgo de alucinacion propio de modelos de este tamano; los tags `rag` y `epistemic-discipline` no garantizan calibracion, y no hay benchmarks que lo respalden.
-- Idiomas soportados no disponibles; el multilingue debe validarse empiricamente.
-- Longitud de contexto no documentada; sistemas tipo RAG o dialogos largos requeriran comprobar el limite efectivo.
-- No se publican datos de entrenamiento, evaluacion ni reproducibilidad; el numero de descargas (69) y likes (0) indica un modelo muy poco contrastado por la comunidad.
-- Tamanos y cuantizaciones no estan verificados salvo los pesos safetensors nativos; no hay GGUF/llama.cpp documentados.
+- Licencia no declarada: no se puede asumir uso comercial; conviene consultar con el autor antes de produccion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita la distribucion automatica en CI/CD.
+- Procede de un backbone abliterated: aunque el ajuste DPO busca moderar el comportamiento, el modelo puede emitir contenido sensible que un modelo alineado rechazaria.
+- Riesgo de alucinacion no medido: sin benchmarks publicados no hay evidencia cuantitativa de fidelidad en RAG ni de disciplina epistemica real.
+- Sin datos de contexto maximo ni idiomas: no es posible garantizar ventanas largas ni cobertura multilingue.
+- Sin resultados de benchmarks: cualquier afirmacion de calidad frente a la familia Qwen3.5 o frente a Llama/DeepSeek de tamano similar seria especulativa.
+- Repo de 105,2 GB: el almacenamiento y la descarga son costosos frente a los ~56 GB teoricos de pesos bf16, posiblemente por multiples formatos o shards duplicados.
+- Trazabilidad limitada: sin documentacion de dataset ni hiperparametros de DPO, la reproducibilidad es baja.
+- Etiquetas de think no documentadas en la informacion disponible; si el backbone las emite, habra que filtrarlas en pipelines de produccion.
+- Despliegue en consumer GPU posible solo con cuantizacion 4 bits, con perdida de calidad no evaluada.
 
 ## Enlaces
 

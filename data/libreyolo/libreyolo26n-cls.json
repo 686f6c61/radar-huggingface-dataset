@@ -5,7 +5,7 @@
   "author": "LibreYOLO",
   "url": "https://huggingface.co/LibreYOLO/LibreYOLO26n-cls",
   "created_at": "2026-12-24T13:24:09.000Z",
-  "updated_at": "2026-12-27T13:09:32.000Z",
+  "updated_at": "2026-12-28T19:37:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 7,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

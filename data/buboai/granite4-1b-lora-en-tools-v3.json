@@ -30,8 +30,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 233435168,
-  "storage_human": "233 MB",
+  "storage_bytes": 1400611008,
+  "storage_human": "1.4 GB",
   "context_length": null,
   "base_model": "ibm-granite/granite-4.0-1b",
   "formats": [

@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Este repositorio distribuye el modelo Gemma 3 4B instruction-tuned de Google en formato GGUF, cuantizado a Q4_K_M y acompanado de su proyector de vision en F16. Lo publica Advantech-EIOT como parte de su iniciativa AMD GenAI para ejecucion en CPU e iGPU sobre llama.cpp, orientada a plataformas con procesadores AMD Ryzen AI. Advantech no ha entrenado ni cuantizado el modelo: los ficheros son identicos byte a byte a los publicados por ggml-org, que a su vez los genero a partir de google/gemma-3-4b-it.
+AMD_google-gemma-3-4b-it_GGUF-Q4-K-M es una redistribución del modelo Gemma 3 4B en su variante instruction-tuned (IT) de Google, convertido a formato GGUF y cuantizado a Q4_K_M, orientado a la ejecución en el hardware GenAI de Advantech con procesadores AMD P100 (CPU e iGPU) mediante llama.cpp. El repositorio, publicado por Advantech-EIOT, no introduce cambios propios: los archivos son idénticos byte a byte a los de ggml-org/gemma-3-4b-it-GGUF.
 
-El modelo base es un transformer denso de 3.880.099.328 parametros (aproximadamente 3,9 mil millones), 34 capas y un tamano oculto de 2560, con una ventana de contexto de 128K tokens. Al estar en formato GGUF y en una cuantizacion de 4 bits, el fichero del modelo de lenguaje ocupa 2,49 GB, lo que lo hace viable en equipos de consumo y en SoCs con memoria unificada.
+El modelo resuelve el problema de desplegar un modelo multimodal (texto e imagen) de forma local en dispositivos con recursos limitados de memoria y cómputo, sin depender de GPUs de gran formato. Al estar en GGUF con cuantización Q4_K_M, el modelo de lenguaje ocupa 2,49 GB y el proyector de visión F16 ocupa 0,85 GB, lo que permite ejecutar inferencia en CPU o iGPU con una huella de memoria muy contenida.
 
-Su relevancia practica radica en que combina tres factores poco habituales en modelos de este tamano: capacidad multimodal (entrada de texto e imagen), contexto muy largo y un empaquetado listo para inferencia local eficiente. Es una opcion adecuada para prototipado rapido, despliegue en el borde y tareas de vision-lenguaje en hardware modesto.
+Es relevante ahora porque permite a desarrolladores de sistemas embebidos y edge computing integrar un modelo conversacional con capacidad de visión y una ventana de contexto de 128 000 tokens en equipos AMD P100, usando la pila estándar de llama.cpp. La arquitectura es Gemma 3 con 34 capas y tamaño oculto de 2560, con 3 880 099 328 parámetros en los pesos completos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma 3 (transformer denso), 34 capas, hidden size 2560 |
-| Parametros totales | 3.880.099.328 |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 128K tokens |
-| Tipos de cuantizacion | Q4_K_M (modelo de lenguaje); F16 (proyector de vision) |
-| Idiomas soportados | no disponible |
-| Licencia | Gemma Terms of Use (licencia "gemma") |
-| Formato de pesos | GGUF (llama.cpp); ficheros `gemma-3-4b-it-Q4_K_M.gguf` (2,49 GB) y `mmproj-model-f16.gguf` (0,85 GB) |
+| Arquitectura | Gemma 3, 34 capas, hidden size 2560 |
+| Parametros totales | 3 880 099 328 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128 000 tokens |
+| Tipos de cuantizacion | Q4_K_M (modelo de lenguaje), F16 (proyector de visión) |
+| Idiomas soportados | No disponible |
+| Licencia | Gemma (Gemma Terms of Use) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Gemma 3 4B IT, un transformer denso de la familia Gemma 3 de Google, con 34 capas y dimension oculta de 2560. Acepta texto y, mediante el proyector multimodal incluido (`mmproj-model-f16.gguf`), tambien imagenes como entrada, produciendo texto como salida. La plantilla de chat esta embebida en los metadatos del GGUF.
+El modelo sigue la arquitectura Gemma 3 de Google, con 34 capas y una dimensión oculta de 2560. Se trata de la variante instruction-tuned de 4B parámetros, con pesos completos de 3 880 099 328 parámetros. La inferencia de texto se realiza con el archivo GGUF cuantizado a Q4_K_M, y la entrada de imágenes se gestiona mediante un proyector de visión separado en F16 (mmproj-model-f16.gguf), lo que confirma el pipeline image-text-to-text.
 
-Este repositorio concreto no aporta entrenamiento ni cuantizacion propios: los ficheros son copia sin modificaciones de ggml-org/gemma-3-4b-it-GGUF en la revision `d0976223747697cb51e056d85c532013931fe52e`, y los valores SHA-256 de `SHA256SUMS` coinciden con los publicados alli. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO) del modelo original.
+No hay información proporcionada sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO u otras. Tampoco se detallan innovaciones técnicas adicionales en el material disponible. La redistribución de Advantech no modifica los pesos ni el proceso de conversión: los archivos provienen sin cambios de ggml-org/gemma-3-4b-it-GGUF en la revisión d0976223747697cb51e056d85c532013931fe52e, que a su vez convirtió y cuantizó desde google/gemma-3-4b-it.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo instruction-tuned (chat multi-turno).
-- Comprension de imagenes (image-text-to-text) mediante el proyector de vision F16.
-- Ventana de contexto de 128K tokens, adecuada para documentos largos y conversaciones extensas.
-- Razonamiento y respuesta a instrucciones en formato conversacional.
-- Soporte multilingue: no disponible en la informacion proporcionada.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente o multi-step reasoning explicitas: no disponible en la informacion proporcionada.
-- Modo "thinking", audio u otras capacidades especiales: no disponible en la informacion proporcionada.
+- Generación de texto conversacional e instruccional en modo chat, con plantilla de chat embebida en los metadatos del GGUF.
+- Comprensión de imágenes mediante el proyector de visión mmproj-model-f16.gguf, con salida de texto.
+- Razonamiento multi-turno aprovechando la ventana de contexto de 128 000 tokens.
+- Capacidades multilingües: no disponibles en la información proporcionada (el modelo base las incluye según Google, pero no se enumeran en esta ficha).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades especiales (modo pensamiento, audio, etc.): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede mantener dialogos multi-turno con contexto largo (hasta 128K tokens) en equipos AMD Ryzen AI con CPU e iGPU, sin depender de la nube, gracias a su cuantizacion Q4_K_M de 2,49 GB.
-- Descripcion y analisis de imagenes en el borde: con el proyector de vision F16 puede procesar capturas, documentos escaneados o fotos y generar descripciones o respuestas textuales, util en inspeccion industrial o accesibilidad.
-- Extraccion de informacion de documentos largos: su ventana de 128K permite resumir o extraer datos de contratos, informes o transcripciones extensas en una sola pasada.
-- Prototipado rapido de aplicaciones LLM: al estar en GGUF y ser compatible con llama.cpp, se integra facilmente en entornos de desarrollo para validar flujos de chat y vision antes de escalar a modelos mayores.
-- Procesamiento por lotes en hardware modesto: el tamano reducido permite ejecutar tareas de clasificacion, resumen o generacion en serie sobre CPU/iGPU en estaciones de trabajo sin GPU dedicada.
-- Educacion y experimentacion: sirve como base para practicas de cuantizacion, inferencia local y evaluacion de modelos multimodales en cursos y laboratorios.
+- Asistente conversacional en dispositivos edge: el modelo puede gestionar conversaciones multi-turno con contexto de 128 000 tokens en equipos AMD P100, gracias a la huella reducida de la cuantización Q4_K_M (2,49 GB para el modelo de lenguaje).
+- Análisis de imágenes en entorno local: mediante el proyector de visión F16 (0,85 GB), se pueden procesar imágenes junto con texto en aplicaciones de inspección, documentación o asistencia visual sin enviar datos a la nube.
+- Integración en aplicaciones industriales de Advantech: el despliegue sobre CPU e iGPU AMD P100 con llama.cpp permite incorporar un asistente conversacional multimodal en sistemas embebidos con memoria limitada.
+- Prototipado rápido en llama.cpp: el formato GGUF y la compatibilidad con llama.cpp facilitan pruebas con distintas configuraciones de cuantización y comparación de rendimiento en hardware de consumo.
+- Asistencia en tareas de documentación técnica: el modelo puede resumir manuales, extraer información de capturas o diagramas y generar respuestas en un flujo conversacional con contexto largo.
+- Aplicaciones de accesibilidad con entrada de imagen: descripción de imágenes o lectura asistida de contenido visual en dispositivos sin GPU dedicada, aprovechando el tamaño contenido del modelo.
+- Evaluación de modelos base en pipelines de desarrollo: útil como referencia para comparar el rendimiento de Gemma 3 4B IT en formato cuantizado frente a otras alternativas antes de optar por despliegues mayores.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: aproximadamente 2,49 GB para el modelo de lenguaje en Q4_K_M; sumar 0,85 GB si se usa el proyector de vision F16 (en torno a 3,3 GB en total).
-- GPU recomendadas: no se especifican en la informacion; el repositorio esta orientado a CPU e iGPU de plataformas AMD Ryzen AI (referencia AMD P100).
-- Cabe en GPU de consumo: si, dado el tamano (~3,3 GB con vision); cualquier GPU con al menos 4 GB de memoria libre deberia poder alojarlo, aunque la informacion no detalla modelos concretos.
-- Opciones de despliegue: llama.cpp (objetivo principal declarado); otros motores compatibles con GGUF no se detallan en la informacion.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2,49 GB para el modelo de lenguaje en Q4_K_M más 0,85 GB para el proyector de visión F16, en torno a 3,4 GB de memoria en total para uso multimodal.
+- GPU recomendadas: el repositorio está orientado a AMD P100 (CPU e iGPU) con llama.cpp. No se especifican otras GPU en la información disponible.
+- Cabe en GPU de consumo: sí, por tamaño, aunque la información no enumera modelos concretos. El tamaño total del repositorio es de 3,3 GB.
+- Opciones de despliegue: llama.cpp (con soporte GGUF). No se mencionan vLLM, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Este repositorio (Gemma 3 4B IT GGUF Q4_K_M) | 3,88 B | 128K | Si (texto + imagen) | Gemma Terms of Use | GGUF |
-| google/gemma-3-4b-it (original) | 3,88 B | 128K | Si | Gemma Terms of Use | safetensors |
-| ggml-org/gemma-3-4b-it-GGUF | 3,88 B | 128K | Si | Gemma Terms of Use | GGUF |
+| AMD_google-gemma-3-4b-it_GGUF-Q4-K-M | 3 880 099 328 | 128 000 tokens | GGUF (Q4_K_M + F16 mmproj) | Gemma | Redistribución de ggml-org/gemma-3-4b-it-GGUF |
+| google/gemma-3-4b-it | 3 880 099 328 (pesos completos) | 128 000 tokens | Safetensors (base) | Gemma | Modelo original de Google |
+| ggml-org/gemma-3-4b-it-GGUF | 3 880 099 328 | 128 000 tokens | GGUF | Gemma | Fuente directa de los archivos de este repositorio |
 
-Rendimiento comparativo: no disponible. Otras alternativas de la misma categoria: no disponible en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo para otros modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada; el modelo hereda los sesgos del Gemma 3 4B IT original.
-- Riesgo de alucinacion: inherente a los modelos generativos de este tamano; no se aportan evaluaciones especificas.
-- Limitaciones de contexto o idioma: la ventana es de 128K tokens, pero el rendimiento efectivo en contextos muy largos no esta documentado; la lista de idiomas soportados no esta disponible.
-- Restricciones de licencia: el uso esta sujeto a los Gemma Terms of Use y a la Gemma Prohibited Use Policy; es necesario revisar ambas antes de un uso comercial.
-- Caveat de produccion: el repositorio no incluye entrenamiento ni ajuste propio; es una redistribucion de ficheros de terceros, por lo que las garantias y el soporte dependen del modelo original y de ggml-org.
-- La cuantizacion Q4_K_M introduce perdida de precision respecto al modelo en precision completa; conviene evaluar la calidad en la tarea concreta antes de desplegar.
+- Sesgos conocidos: no disponibles en la información proporcionada; al ser una redistribución de Gemma 3 4B IT, hereda las limitaciones del modelo base.
+- Riesgo de alucinación: no cuantificado en la información disponible; como modelo de 4B parámetros, cabe esperar riesgo de alucinación en tareas de conocimiento factual, aunque no se documenta específicamente.
+- Limitaciones de contexto o idioma: la ventana de contexto es de 128 000 tokens; los idiomas soportados no están disponibles en la información proporcionada.
+- Restricciones de licencia: sujeta a Gemma Terms of Use y Gemma Prohibited Use Policy; el uso comercial debe verificarse contra dichos términos.
+- Caveats para producción: los archivos son idénticos a los de ggml-org/gemma-3-4b-it-GGUF; el mantenimiento y soporte dependen del repositorio original. La orientación a hardware AMD P100 está documentada por el autor, pero no se detallan pruebas de rendimiento.
+- No se incluyen datos sobre tool calling, agentes ni modo pensamiento, por lo que no deben asumirse en producción sin validación adicional.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Advantech-EIOT/AMD_google-gemma-3-4b-it_GGUF-Q4-K-M
+- Repositorio en Hugging Face: https://huggingface.co/Advantech-EIOT/AMD_google-gemma-3-4b-it_GGUF-Q4-K-M
 - Modelo base: https://huggingface.co/google/gemma-3-4b-it
-- Ficheros GGUF de origen: https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF
+- Archivos GGUF de origen: https://huggingface.co/ggml-org/gemma-3-4b-it-GGUF
 - Gemma Terms of Use: https://ai.google.dev/gemma/terms
 - Gemma Prohibited Use Policy: https://ai.google.dev/gemma/prohibited_use_policy

@@ -2,101 +2,110 @@
 
 ## Resumen
 
-`mmbert-adverse-drug-event-base` es un modelo de clasificación de texto biomédico desarrollado por el usuario ibrahima2222 sobre la base de `jhu-clsp/mmBERT-base`, con aproximadamente 307,5 millones de parámetros y una ventana de contexto de 8.192 tokens. Su tarea concreta es determinar si un fragmento de literatura biomédica, nota clínica o informe de seguridad del paciente describe un evento adverso a fármacos (`ADVERSE_DRUG_EVENT`) o texto médico sin evento adverso asociado (`NO_ADE`). Resuelve el problema de la triaje automatizado en farmacovigilancia y minería de literatura médica, un paso previo al análisis detallado de relaciones fármaco-evento.
+`mmbert-adverse-drug-event-base` es un modelo de clasificación de texto en el dominio biomédico desarrollado por el usuario `ibrahima2222`, especializado en la detección de eventos adversos a medicamentos (ADE, por sus siglas en inglés) en literatura científica, notas clínicas y notificaciones de farmacovigilancia. Se construye mediante fine-tuning del modelo base `jhu-clsp/mmBERT-base`, un transformer de arquitectura ModernBERT con 307,5 millones de parámetros y una ventana de contexto de 8.192 tokens, e incluye exportaciones ONNX en FP32 y QUInt8 para inferencia en CPU y en el navegador mediante Transformers.js.
 
-Es relevante porque ofrece una alternativa de código abierto bajo licencia Apache 2.0 entrenada exclusivamente sobre el corpus público ADE-Corpus-v2 (sin registros clínicos restringidos como MIMIC), con exportaciones verificadas a ONNX en FP32 y QUInt8 para despliegue en CPU y entornos web. La arquitectura ModernBERT heredada de mmBERT proporciona codificación bidireccional con atención de contexto largo, lo que permite clasificar párrafos completos de artículos o fichas clínicas sin fragmentación agresiva.
+El modelo resuelve una tarea binaria concreta: distinguir si un fragmento de texto describe un evento adverso farmacológico (`ADVERSE_DRUG_EVENT`) o no (`NO_ADE`). Se entrenó exclusivamente sobre el corpus público ADE-Corpus-v2, sin datos clínicos restringidos, y su código y pesos se distribuyen bajo licencia Apache-2.0, lo que facilita su reutilización en proyectos de investigación y en pipelines de triaje farmacológico. Su relevancia actual reside en la combinación de contexto largo (8.192 tokens frente a los 512 habituales en modelos biomédicos comparables) con despliegue ligero vía ONNX y soporte multilingüe declarado.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (transformer bi-direccional) sobre mmBERT |
-| Parametros totales | 307.531.778 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer tipo encoder (ModernBERT, base `jhu-clsp/mmBERT-base`) |
+| Parámetros totales | 307.531.778 (307,5 M) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | FP32, QUInt8 (ONNX) |
-| Idiomas soportados | inglés y multilingüe (según metadatos) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, ONNX (FP32 y cuantizado) |
+| Tipos de cuantización | FP32 (ONNX) y QUInt8 (ONNX) |
+| Idiomas soportados | Inglés (`en`) y multilingüe (según metadatos; sin listado cerrado de idiomas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors, ONNX (FP32 y QUInt8), compatible con Transformers.js |
+| Pipeline | `text-classification` |
+| Etiquetas de salida | `ADVERSE_DRUG_EVENT`, `NO_ADE` |
+| Tamaño del repositorio | 2,2 GB |
+| Librería | Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `jhu-clsp/mmBERT-base`, un encoder tipo ModernBERT que incorpora atención con ventana deslizante y atención global para manejar secuencias largas de hasta 8.192 tokens. Es un transformer bidireccional de codificación pura, sin cabeza generativa: se acopla una cabeza de clasificación binaria sobre el token de pooling o el embedding de `[CLS]` ajustada específicamente a la tarea de detección de eventos adversos.
+El modelo hereda la arquitectura de `jhu-clsp/mmBERT-base`, una familia ModernBERT optimizada para contexto largo mediante atención lineal/rotativa y mejoras de eficiencia en el encoder. Cuenta con 307,5 millones de parámetros y una ventana efectiva de 8.192 tokens, lo que permite procesar documentos clínicos completos o fragmentos extensos de literatura biomédica sin truncar en 512 tokens como ocurre con arquitecturas anteriores tipo BERT o PubMedBERT.
 
-El ajuste fino se realizó sobre el corpus público ADE-Corpus-v2 (`SetFit/ade_corpus_v2_classification` y `ade-benchmark-corpus/ade_corpus_v2`), con particiones oficiales de entrenamiento, validación y test (5.879 frases en el conjunto de test reservado). El autor reporta que se emplearon los mismos hiperparámetros y particiones que el baseline BiomedBERT/PubMedBERT para garantizar comparabilidad. No se documenta en la información disponible el número exacto de tokens de entrenamiento, la composición detallada del corpus ni si se emplearon técnicas de RLHF o DPO, que serían atípicas en una tarea de clasificación supervisada.
+El fine-tuning se realizó sobre los conjuntos públicos `SetFit/ade_corpus_v2_classification` y `ade-benchmark-corpus/ade_corpus_v2`, con particiones e hiperparámetros documentados como idénticos a los empleados para el baseline PubMedBERT. Los datos son exclusivamente públicos (sin registros clínicos restringidos). La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF/DPO; en tareas de clasificación supervisada como esta no suele haberlo. Sí se documenta la exportación verificada a ONNX con paridad del 100,00 % respecto a PyTorch tanto en FP32 como en QUInt8.
 
 ## Capacidades
 
-- Clasificación binaria de texto biomédico: distingue `ADVERSE_DRUG_EVENT` frente a `NO_ADE`.
-- Procesamiento de contexto largo (8.192 tokens), adecuado para párrafos extensos de artículos, resúmenes de historiales o informes de farmacovigilancia.
-- Soporte multiidioma declarado en los metadatos del modelo, aunque el entrenamiento principal se realizó sobre un corpus en inglés.
-- Exportación ONNX (FP32 y QUInt8) con paridad del 100 % frente a PyTorch, lo que permite ejecución en entornos sin GPU y en el navegador mediante `transformers.js`.
-- Integración nativa con `transformers` (pipeline `text-classification`) y con Text Embeddings Inference.
-- No dispone de modo thinking, generación de texto, tool calling ni capacidades multimodales (visión o audio).
+- Clasificación binaria de texto en dos etiquetas: `ADVERSE_DRUG_EVENT` y `NO_ADE`.
+- Procesamiento de contexto largo de hasta 8.192 tokens, útil para notas clínicas extensas o párrafos de artículos científicos.
+- Inferencia en CPU mediante ONNX (FP32 y QUInt8) y en el navegador con Transformers.js.
+- Despliegue en servidores con endpoints compatibles con Text Embeddings Inference (`text-embeddings-inference`, `endpoints_compatible`).
+- Soporte declarado multilingüe además del inglés, aunque sin lista explícita de idiomas validados.
+- Integración directa con la API `pipeline` de Transformers y con el ecosistema `safetensors`.
+- No soporta generación de texto, tool calling, razonamiento multi-paso ni visión: es un modelo exclusivamente discriminativo.
 
 ## Casos de uso
 
-- Triaje automatizado de farmacovigilancia: clasificar notificaciones espontáneas de pacientes o profesionales sanitarios para priorizar las que describan un posible evento adverso, permitiendo derivar rápidamente los casos `ADVERSE_DRUG_EVENT` a revisión humana cualificada.
-- Minería de literatura biomédica: procesar resúmenes y párrafos de PubMed para filtrar artículos que describan reacciones adversas a fármacos, alimentando un corpus posterior de extracción de relaciones fármaco-reacción.
-- Enriquecimiento de pipelines de extracción de spans: usar el modelo como filtro previo para decidir qué documentos deben pasar al extractor de spans hermano `mmbert-ade-extractor-base`.
-- Monitorización de secciones de seguridad en fichas técnicas de medicamentos (RCP/SPC): clasificar automáticamente párrafos que describan eventos adversos durante la actualización de documentación regulatoria.
-- Análisis de informes de ensayos clínicos: detectar en la sección de eventos adversos cuáles describen reacciones adversas confirmadas frente a eventos no relacionados con el fármaco evaluado.
-- Inferencia en el navegador o en dispositivos sin GPU: gracias a la exportación QUInt8 (309,3 MB) es viable clasificar identificadores de informes clínicos en un entorno con `transformers.js` para privacidad diferencial en el cliente.
-- Servicio de texto con Text Embeddings Inference: desplegar un clasificador de triaje en una API HTTP ligera con latencia de centenas de milisegundos por solicitud.
+- Triaje automatizado de notificaciones de sospecha de reacciones adversas: cada notificación del sistema de farmacovigilancia se clasifica como ADE o texto sin evento adverso antes de escalar a un revisor humano, reduciendo el volumen manual.
+- Minería de literatura biomédica: procesar resúmenes y párrafos de PubMed con la ventana de 8.192 tokens para filtrar artículos que describan reacciones adversas concretas de un fármaco.
+- Preprocesado de registros clínicos en sistemas de vigilancia postcomercialización: identificar menciones implícitas de eventos adversos en notas narrativas para su posterior extracción de spans con el modelo hermano `mmbert-ade-extractor-base`.
+- Monitorización en tiempo real en el navegador: integrar la exportación ONNX QUInt8 (309,3 MB) mediante Transformers.js para clasificar texto introducido por un profesional sanitario sin enviar datos a un servidor.
+- Enriquecimiento de bases de datos de reacciones adversas: clasificar bases de informes regulatorios o de ensayos clínicos para construir índices de eventos adversos por fármaco.
+- Filtrado previo en pipelines de búsqueda biomédica: ordenar resultados de búsquedas sobre farmacovigilancia descartando documentos que no describen eventos adversos antes de aplicar modelos más costosos.
+- Investigación académica reproducible: el repositorio `github.com/ibusnowden/cookbook` contienen el código de entrenamiento y evaluación con splits idénticos, lo que permite reutilizarlo como baseline en experimentos sobre ADE-Corpus-v2.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de test reservado oficial de `SetFit/ade_corpus_v2_classification` (5.879 frases), según la model card del autor:
+Resultados publicados por el autor sobre el conjunto de test oficial de `SetFit/ade_corpus_v2_classification` (5.879 frases), comparados con `BiomedBERT / PubMedBERT`:
 
-| Modelo | F1 test | Precisión | Recall | ROC-AUC | Exactitud |
+| Modelo | F1 | Precision | Recall | ROC-AUC | Accuracy |
 |---|---:|---:|---:|---:|---:|
-| `mmbert-adverse-drug-event-small` (141 M, 8k ctx) | 0,8693 | 0,9083 | 0,8335 | 0,9775 | 0,9286 |
 | `mmbert-adverse-drug-event-base` (307 M, 8k ctx) | 0,8833 | 0,9075 | 0,8604 | 0,9803 | 0,9352 |
-| BiomedBERT / PubMedBERT (110 M, 512 ctx) | 0,8890 | 0,8801 | 0,8980 | 0,9792 | 0,9360 |
+| `mmbert-adverse-drug-event-small` (141 M, 8k ctx) | 0,8693 | 0,9083 | 0,8335 | 0,9775 | 0,9286 |
+| BiomedBERT / PubMedBERT (110 M, 512 ctx, inglés) | 0,8890 | 0,8801 | 0,8980 | 0,9792 | 0,9360 |
 
-Rendimiento de las exportaciones ONNX:
+Latencia del artefacto exportado en CPU (128 tokens, 4 hilos):
 
-| Artefacto | Tamaño | Paridad vs PyTorch | Latencia CPU (128 tokens, 4 hilos) |
+| Artefacto | Tamaño | Paridad vs PyTorch | Latencia CPU |
 |---|---:|---:|---:|
-| `onnx/model.onnx` (FP32) | 1230,7 MB | 100,00 % | 123,33 ms |
+| `onnx/model.onnx` (FP32) | 1.230,7 MB | 100,00 % | 123,33 ms |
 | `onnx/model_quantized.onnx` (QUInt8) | 309,3 MB | 100,00 % | 107,0 ms |
+
+El modelo base obtiene un F1 ligeramente inferior al de PubMedBERT (0,8833 frente a 0,8890), a cambio de mayor contexto (8.192 frente a 512 tokens) y soporte multilingüe declarado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,3 GB en FP32 (tamaño del modelo más activaciones para secuencias de 512 tokens); en torno a 0,4 GB con cuantización QUInt8 en ONNX Runtime.
-- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM; en la práctica RTX 3050, RTX 3060, RTX 4090, A10G, A100, H100. No requiere GPU de centro de datos.
-- Cabe en GPU de consumo y también en CPU: con 4 hilos, la variante QUInt8 clasifica 128 tokens en ~107 ms por solicitud.
-- Opciones de despliegue: `transformers` (pipeline), ONNX Runtime, `transformers.js` en el navegador, Text Embeddings Inference (metadatos `endpoints_compatible`), y otros servidores compatibles con modelos Hugging Face (TGI con soporte de clasificación).
-- Latencia y throughput: los únicos datos disponibles son los de la tabla ONNX anterior; no se publican medidas de throughput por GPU.
+- VRAM aproximada en FP16/BF16: alrededor de 1,5 GB (dos veces los ~615 MB de pesos en BF16), más overhead de activaciones y batch.
+- En FP32 completo: ~1,3 GB de pesos, ~2,5 GB efectivos con activaciones.
+- Cabe con holgura en GPU consumer: RTX 3060 Ti (8 GB), RTX 4060 Ti, RTX 4080 y RTX 4090; también en AMD o en Apple Silicon vía MPS.
+- GPU de centro de datos recomendadas (A100, H100, L40) solo si se requiere throughput masivo o batched inference; el modelo es pequeño para ellas.
+- CPU: viable gracias a las exportaciones ONNX; 107 ms por secuencia de 128 tokens en QUInt8 con 4 hilos.
+- Opciones de despliegue: `transformers`, ONNX Runtime, Transformers.js, Text Embeddings Inference, vLLM (encoder model), llama.cpp no (no es GGUF), Ollama no.
+- Latencia y throughput detallados en GPU no están disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | F1 test | Licencia | Disponibilidad |
-|---|---:|---:|---:|---|---|
-| `mbbert-adverse-drug-event-base` (este) | 307,5 M | 8.192 | 0,8833 | Apache 2.0 | Hugging Face (ONNX y safetensors) |
-| `mmbert-adverse-drug-event-small` | 141 M | 8.192 | 0,8693 | Apache 2.0 | Hugging Face |
-| BiomedBERT / PubMedBERT base | 110 M | 512 | 0,8890 | Apache 2.0 (según autor original) | Hugging Face |
-| `microsoft/BiomedNLP-BiomedBERT-base-uncased-abstract-fulltext` | ~110 M | 512 | 0,8890 | Apache 2.0 (según autor original) | Hugging Face |
+|---|---|---:|---:|---|---|
+| `mmbert-adverse-drug-event-base` | 307 M | 8.192 | 0,8833 | Apache-2.0 | Hugging Face + ONNX |
+| `mmbert-adverse-drug-event-small` | 141 M | 8.192 | 0,8693 | Apache-2.0 | Hugging Face |
+| BiomedBERT / PubMedBERT | 110 M | 512 | 0,8890 | MIT (según model card del proveedor; no verificada aquí) | Hugging Face |
+| `mmbert-ade-extractor-base` | No disponible (span extraction) | 8.192 | No disponible | Apache-2.0 | Hugging Face |
 
-El modelo de este artículo sacrifica aproximadamente 0,6 puntos de F1 frente a PubMedBERT en el test, a cambio de una ventana de 16 veces mayor, exportaciones ONNX cuantizadas y soporte multilingüe declarado.
+Frente al baseline PubMedBERT, este modelo ofrece 16 veces más contexto y coarse-grain multilingüe a costa de algo menos de F1 y un tamaño 2,8 veces mayor. Frente a su variante `small`, el modelo `base` gana 1,4 puntos de F1 con el doble de parámetros. El `mmbert-ade-extractor-base` complementa la tarea con extracción de spans, pero no es directamente comparable en la misma métrica.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación no aplicable en sentido estricto (es un clasificador), pero sí hay riesgo de clasificación errónea en frases ambiguas, negaciones ("no se observaron eventos adversos") o textos muy cortos.
-- Sesgos: entrenado exclusivamente sobre ADE-Corpus-v2 en inglés; el rendimiento fuera de dominio (informes clínicos reales, jerga local, otros idiomas) no está evaluado y puede degradarse.
-- La etiqueta multilingüe declarada en los metadatos no está respaldada por benchmarks públicos en otros idiomas.
-- El modelo distingue ADE vs. no-ADE a nivel de fragmento; no identifica el fármaco, la reacción ni la relación causal, tareas reservadas a modelos como `mmbert-ade-extractor-base`.
-- Licencia Apache 2.0: permite uso comercial y modificación, con obligación de conservar avisos de copyright y licencia.
-- Advertencia del propio autor: destinado a investigación, triaje en farmacovigilancia y minería de literatura; no sustituye el juicio clínico de un profesional licenciado ni constituye dispositivo médico regulado.
-- El modelo tiene 0 descargas y 0 likes en el momento de redactar esta ficha, por lo que no existe validación independiente de la comunidad.
-- No se dispone de información sobre la composición exacta ni el número de tokens de entrenamiento.
+- Solo clasifica fragmentos como ADE o no ADE; no identifica el fármaco, el tipo de reacción ni su gravedad. Para eso es necesario complementarlo con el extractor de spans hermano o con modelos NER.
+- El entrenamiento se realizó únicamente sobre ADE-Corpus-v2, que está altamente centrado en literatura biomédica en inglés; el rendimiento fuera de esa distribución (notas electrónicas reales, idiomas distintos del inglés) no está documentado.
+- Aunque los metadatos declaran soporte multilingüe, no hay evaluación publicada en idiomas distintos del inglés.
+- Riesgo de alucinación bajo en clasificación, pero posibilidad de falsos positivos en textos que mencionan fármacos sin evento adverso (Precision 0,9075).
+- Licencia Apache-2.0: permite uso comercial sin restricciones significativas, incluyendo redistribución, siempre manteniendo avisos.
+- La model card advierte explícitamente de que no sustituye el juicio clínico ni cuenta con certificación regulatoria de dispositivo médico.
+- El modelo no debe usarse como sistema diagnóstico ni en decisiones terapéuticas sin supervisión humana.
+- Existen muy pocas descargas (54) y ningún like, lo que indica que no ha sido ampliamente validado por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ibrahima2222/mmbert-adverse-drug-event-base
+- Hugging Face: https://huggingface.co/ibrahima2222/mmbert-adverse-drug-event-base
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-base
-- Modelo hermano pequeño: https://huggingface.co/ibrahima2222/mmbert-adverse-drug-event-small
+- Modelo hermano small: https://huggingface.co/ibrahima2222/mmbert-adverse-drug-event-small
 - Extractor de spans: https://huggingface.co/ibrahima2222/mmbert-ade-extractor-base
-- Repositorio de código reproducible: https://github.com/ibusnowden/cookbook
-- Dataset de clasificación: https://huggingface.co/datasets/SetFit/ade_corpus_v2_classification
-- Corpus ADE benchmark: https://huggingface.co/datasets/ade-benchmark-corpus/ade_corpus_v2
+- Código reproducible: https://github.com/ibusnowden/cookbook
+- Dataset: https://huggingface.co/datasets/SetFit/ade_corpus_v2_classification
+- Dataset (mirror): https://huggingface.co/datasets/ade-benchmark-corpus/ade_corpus_v2

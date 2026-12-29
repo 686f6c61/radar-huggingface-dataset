@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Kosei-6-E4B-GGUF es la version cuantizada en formato GGUF del modelo Kosei-6-E4B, desarrollado por K-Ai-Official y convertido por mradermacher. Se trata de un modelo conversacional multilingue orientado al uso de herramientas (tool-use), con soporte para indonesio, ingles y japones, y etiquetado como perteneciente a la familia Gemma 4 segun los tags de la model card. El modelo base se entreno mediante QLoRA sobre el dataset Kosei-6-SFT.
+Kosei-6-E4B-GGUF es la version cuantizada en formato GGUF del modelo Kosei-6-E4B, publicado por el usuario mradermacher a partir del modelo base K-Ai-Official/Kosei-6-E4B. Se trata de un modelo conversacional multimodal de la familia Kosei, etiquetado con la arquitectura gemma4 y afinado mediante QLoRA sobre el dataset Kosei-6-SFT. Su proposito principal es ofrecer inferencia local eficiente en equipos de consumo mediante cuantizacion de precision reducida, manteniendo capacidades multilingues (indonesio, ingles y japones) y de uso de herramientas (tool-use).
 
-Esta publicacion resulta relevante porque ofrece pesos GGUF listos para inferencia local en llama.cpp y entornos compatibles (por ejemplo, Ollama), con un abanico de cuantizaciones que van desde Q2_K (4,5 GB) hasta f16 (15,1 GB), ademas de suplementos multimodales mmproj. La licencia Apache 2.0 facilita tanto el uso comercial como la redistribucion.
+La relevancia de esta publicacion radica en que facilita el despliegue del modelo base en entornos sin GPUs de datacenter: los ficheros GGUF varian desde 4,5 GB (Q2_K) hasta 15,1 GB (f16), permitiendo ejecutar el modelo en GPUs de consumo y en CPU con llama.cpp u Ollama. El repositorio incluye tambien ficheros mmproj (proyeccion multimodal) en Q8_0 y f16, lo que confirma que el modelo base conserva capacidades de vision.
 
-No obstante, la informacion disponible es limitada: no se detallan parametros totales, longitud de contexto ni resultados de benchmarks, por lo que la evaluacion debe apoyarse en pruebas propias antes de llevarlo a produccion.
+El modelo esta publicado bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones significativas, y el repositorio acumula 2114 descargas desde su creacion el 25 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiqueta "gemma4"; detalles no disponibles) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer (etiqueta de familia: gemma4), multimodal |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado; el sufijo E4B sugiere una configuracion tipo Mixture of Experts con 4B activos, pero no se confirma en la informacion disponible) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; mmproj en Q8_0 y f16 |
 | Idiomas soportados | indonesio (id), ingles (en), japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base original usa safetensors via transformers |
+| Formato de pesos | GGUF (version cuantizada); modelo base en formato Hugging Face transformers |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que Kosei-6-E4B pertenece a la familia Gemma 4, lo que sugiere una arquitectura transformer, y que el modelo base se obtuvo mediante ajuste fino con QLoRA sobre el dataset Kosei-6-SFT de K-Ai-Official. Los detalles sobre numero de capas, dimensiones, atencion, datos de entrenamiento (tokens, composicion), tecnicas de alineacion (RLHF, DPO) o innovaciones como decodificacion especulativa no estan disponibles en la informacion proporcionada.
+No se dispone de informacion detallada sobre la arquitectura interna en la informacion proporcionada. La model card etiqueta el modelo como perteneciente a la familia gemma4, conversacional y multimodal (los ficheros mmproj indican soporte de entrada de imagenes). El sufijo E4B y la presencia de ficheros mmproj sugieren una arquitectura de tipo Mixture of Experts con proyeccion multimodal, coherente con el linaje Gemma 4, aunque estos extremos no estan confirmados de forma explicita en los datos disponibles.
 
-La contribucion de mradermacher consiste en la conversion a formato GGUF. Segun los metadatos del README, la conversion se hizo con convert_type "hf", quantize_version 2 y output_tensor_quantised 1, generando cuantizaciones estaticas (sin cuantizaciones ponderadas por imatrix, segun indica el propio autor). Tambien se incluyen dos ficheros mmproj como suplemento multimodal, aunque no se especifica la naturaleza exacta de las capacidades multimodales.
+El afinamiento se realizo mediante QLoRA (cuantizacion de bajo rango) sobre el dataset K-Ai-Official/Kosei-6-SFT, segun las etiquetas de la model card. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Esta publicacion concreta es una cuantizacion estatica (quantize_version 2, output_tensor_quantised 1) del modelo base K-Ai-Official/Kosei-6-E4B, generada por mradermacher con las herramientas estandar de llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto conversacional en indonesio, ingles y japones.
-- Soporte de tool-use / uso de herramientas, segun los tags del repositorio.
-- Capacidad multimodal parcial sugerida por la presencia de ficheros mmproj (detalles no disponibles).
-- Compatibilidad con endpoints (tag "endpoints_compatible").
-- Razonamiento multi-turno en conversaciones (pipeline "conversational" etiquetado).
-- Capacidades de agentes, razonamiento extendido, vision o audio: no disponible.
+- Generacion de texto conversacional multi-turno.
+- Soporte de tool calling y function calling (etiqueta tool-use).
+- Capacidades multilingues en indonesio, ingles y japones.
+- Procesamiento multimodal de imagenes mediante los ficheros mmproj incluidos.
+- Compatible con endpoints (etiqueta endpoints_compatible).
+- No se dispone de informacion sobre modo de razonamiento explicito, agentes multi-paso, matematicas avanzadas ni generacion de codigo especializada en la informacion disponible.
 
 ## Casos de uso
 
-- Atencion al cliente en mercados de Indonesia y Japon: el soporte nativo de id, en y ja permite desplegar un asistente conversacional multilingue en local, evitando enviar datos a APIs externas.
-- Orquestacion de herramientas en aplicaciones backend: el soporte de tool-use permite conectar el modelo a funciones registradas (consultas a bases de datos, API internas) mediante function calling.
-- Despliegue en entornos sin conexion: las cuantizaciones desde 4,5 GB (Q2_K) hacen viable la inferencia en portatiles o estaciones de trabajo modestas, util en escenarios aislados o con restricciones de privacidad.
-- Prototipado de asistentes conversacionales: la integracion con llama.cpp u Ollama permite iterar rapidamente sobre prompts y flujos multi-turno con conversiones ya generadas.
-- Traduccion y atencion multilingue id-en-ja: como base para tareas de soporte, clasificacion o resumen entre los tres idiomas cubiertos.
-- Uso en pipelines de investigacion: con licencia Apache 2.0 se puede modificar, distribuir y embeber en productos comerciales sin restricciones de copyleft, adecuado para experimentos academicos o industriales controlados por el usuario.
+- Asistente conversacional en indonesio y japones: el modelo esta entrenado especificamente para estos idiomas, lo que lo hace adecuado para atencion al cliente regional en Indonesia y Japon sin necesidad de traduccion intermedia.
+- Chatbot con soporte de herramientas en produccion: la etiqueta tool-use indica que puede invocar funciones externas, por lo que encaja en pipelines de automatizacion con APIs (consultas a bases de datos, reservas, busquedas).
+- Analisis de imagenes en local: los ficheros mmproj permiten el uso del modelo como asistente visual de bajo coste, por ejemplo para clasificar o describir imagenes en aplicaciones de escritorio sin conexion a la nube.
+- Despliegue en equipos sin GPU dedicada: las cuantizaciones Q4_K_S (5,3 GB) y Q3_K_M (5,0 GB) permiten ejecutar el modelo en CPU con llama.cpp u Ollama, util para pruebas de concepto y prototipado.
+- Educacion e investigacion en idiomas del sudeste asiatico: el modelo puede servir como base para experimentos de NLP en indonesio, un idioma con pocos modelos de codigo abierto de calidad.
+- Aplicaciones de escritorio embebidas: el formato GGUF y la licencia Apache 2.0 facilitan la integracion en aplicaciones locales distribuidas comercialmente, con inferencia offline y privacidad de datos.
 
 ## Benchmarks y rendimiento
 
@@ -51,38 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-8 GB con cuantizaciones Q4_K_S/Q4_K_M (5,3-5,4 GB de pesos) si se reserva ventana para el contexto; 8,1 GB con Q8_0; 15,1 GB con f16.
-- Cabe en GPUs de consumo: si, con Q4_K_M en GPUs de 8 GB (RTX 3060, RTX 4060, RTX 2070); con Q8_0 en GPUs de 12 GB o superior (RTX 3060 12GB, RTX 4070); con f16 en GPUs de 16-24 GB (RTX 4090, A5000, A6000).
-- GPUs recomendadas para produccion: A100, H100, L40S o similares si se busca mayor throughput; RTX 4090 para entornos de desarrollo.
-- Opciones de despliegue: llama.cpp (directamente con los GGUF), Ollama (mediante importacion), y otros servidores compatibles GGUF como llama-cpp-python o text-generation-webui. vLLM y TGI no son aplicables a GGUF puro.
-- Latencia y throughput: no disponibles; dependera de la GPU, la cuantizacion y la longitud de contexto.
+- VRAM estimada para inferencia (segun tamano de fichero GGUF, con overhead de contexto variable): aproximadamente 5-6 GB para Q4_K_S/Q4_K_M, 6-7 GB para Q5/Q6, 8-9 GB para Q8_0 y 15-16 GB para f16.
+- Para el modo multimodal, sumar aproximadamente 0,7-1,1 GB correspondientes a los ficheros mmproj segun la cuantizacion elegida.
+- GPU recomendadas: RTX 3060 12 GB o superiores para cuantizaciones Q4-Q8; RTX 4090, A100 o H100 para f16 y mayor concurrencia.
+- Cabe en GPUs de consumo: si, desde cuantizaciones Q2_K/Q3_K en GPUs de 6-8 GB hasta Q8_0 en GPUs de 12 GB o superiores.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base admite el ecosistema transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Kosei-6-E4B-GGUF | no disponible | no disponible | Apache 2.0 | GGUF estatico en HF | Multilingue id/en/ja, tool-use; sin benchmarks publicados |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se ha proporcionado informacion sobre modelos de la misma categoria; no disponible |
+No disponible: la informacion proporcionada no incluye datos de rendimiento ni modelos comparables verificables.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al no haber documentacion sobre el dataset de SFT ni evaluacion, no se puede descartar sesgo en los tres idiomas cubiertos.
-- Riesgo de alucinacion: inherente a modelos conversacionales; no hay evaluacion que permita cuantificarlo.
-- Limitaciones de contexto: la longitud de contexto no se ha publicado, lo que impide planificar aplicaciones con ventanas extensas.
-- Idiomas: solo se garantiza indonesio, ingles y japones; el castellano no esta declarado como soportado.
-- Licencia: Apache 2.0 permite uso comercial y modificaciones, con atribucion; no obstante, los ficheros mmproj y el modelo base deben verificarse por separado por si heredan condiciones adicionales.
-- Cuantizaciones bajas (Q2_K, Q3_K_S): pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para produccion.
-- Riesgo de seguridad y tool-use: no hay informacion sobre salvaguardas; cualquier integracion con herramientas deberia validarse manualmente.
-- Sin benchmarks ni contexto declarado, la idoneidad para tareas concretas requiere evaluacion propia.
+- No se dispone de informacion sobre sesgos conocidos del modelo; dado el limitado conjunto de idiomas (indonesio, ingles, japones), el rendimiento fuera de esos idiomas sera previsiblemente degradado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen en la informacion disponible.
+- Los sufijos del repositorio y el nombre del modelo sugieren una arquitectura MoE, pero el recuento de parametros no esta verificado; no utilizar el tamano del repo (76,7 GB) para inferir requisitos de VRAM, ya que incluye todas las cuantizaciones.
+- Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; el propio autor recomienda Q4_K_S, Q4_K_M u Q8_0 segun tolerancia a perdida de calidad.
+- Licencia Apache 2.0 sin restricciones comerciales significativas, pero las condiciones de uso del modelo base deben verificarse en el repositorio de K-Ai-Official/Kosei-6-E4B.
+- La model card no detalla el contexto maximo; esto puede limitar casos de uso con ventanas largas.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/mradermacher/Kosei-6-E4B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Kosei-6-E4B-GGUF
 - Modelo base: https://huggingface.co/K-Ai-Official/Kosei-6-E4B
 - Dataset de SFT: https://huggingface.co/datasets/K-Ai-Official/Kosei-6-SFT
-- Pagina de resumen de descargas: https://hf.tst.eu/model#Kosei-6-E4B-GGUF
-- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Referencia sobre GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del cuantizador: https://www.nethype.de/
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Kosei-6-E4B-i1-GGUF
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Kosei-6-E4B-GGUF
+- Grafica de perplexidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones GGUF: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

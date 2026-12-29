@@ -1,0 +1,88 @@
+{
+  "schema": 2,
+  "id": "OpenMed/EmbeddingGemma2-BiomedicalEvidence-270M-v2",
+  "slug": "openmed-embeddinggemma2-biomedicalevidence-270m-v2",
+  "author": "OpenMed",
+  "url": "https://huggingface.co/OpenMed/EmbeddingGemma2-BiomedicalEvidence-270M-v2",
+  "created_at": "2026-10-23T10:28:38.000Z",
+  "updated_at": "2026-12-28T21:02:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "embedding_gemma2",
+    "sentence-similarity",
+    "feature-extraction",
+    "text-embeddings",
+    "retrieval",
+    "semantic-search",
+    "medical",
+    "biomedical",
+    "consumer-health",
+    "question-answering",
+    "embeddinggemma",
+    "openmed",
+    "en",
+    "arxiv:2508.01630",
+    "arxiv:2610.37364",
+    "base_model:google/embeddinggemma-2",
+    "base_model:finetune:google/embeddinggemma-2",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 136,
+  "trending_score": 0,
+  "parameters": 271002648,
+  "parameters_human": "271.0M",
+  "storage_bytes": 1116232203,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "google/embeddinggemma-2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Medical FAQ answer retrieval",
+      "dataset": "MedQuAD (1,966 held-out development questions, 15,139 answers)",
+      "metric": "NDCG@10",
+      "value": 91.76
+    },
+    {
+      "task": "Medical FAQ answer retrieval",
+      "dataset": "MedQuAD (1,966 held-out development questions, 15,139 answers)",
+      "metric": "Recall@10",
+      "value": 95.79
+    },
+    {
+      "task": "Medical FAQ answer retrieval",
+      "dataset": "MedQuAD (1,966 held-out development questions, 15,139 answers)",
+      "metric": "MRR@10",
+      "value": 91.12
+    },
+    {
+      "task": "Medical FAQ answer retrieval",
+      "dataset": "MedQuAD (1,966 held-out development questions, 15,139 answers)",
+      "metric": "Recall@1",
+      "value": 82.95
+    }
+  ],
+  "sources": []
+}

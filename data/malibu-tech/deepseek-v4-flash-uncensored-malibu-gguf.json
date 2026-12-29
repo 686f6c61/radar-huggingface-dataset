@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "malibu-tech/DeepSeek-V4-Flash-Uncensored-Malibu-GGUF",
+  "slug": "malibu-tech-deepseek-v4-flash-uncensored-malibu-gguf",
+  "author": "malibu-tech",
+  "url": "https://huggingface.co/malibu-tech/DeepSeek-V4-Flash-Uncensored-Malibu-GGUF",
+  "created_at": "2026-12-29T00:42:02.000Z",
+  "updated_at": "2026-12-29T00:56:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "uncensored",
+    "abliterated",
+    "cb-eval",
+    "tool-calling",
+    "malibu-verified",
+    "text-generation",
+    "base_model:unsloth/DeepSeek-V4-Flash",
+    "base_model:quantized:unsloth/DeepSeek-V4-Flash",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 284334567511,
+  "parameters_human": "284.33B",
+  "storage_bytes": 86720111200,
+  "storage_human": "86.7 GB",
+  "context_length": 1048576,
+  "base_model": "unsloth/DeepSeek-V4-Flash",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Malibu (alcool) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Malibu_(alcool)",
+      "snippet": "Malibu (communément appelé « Malibu coco ») est une marque commerciale appartenant à Pernod Ricard sous laquelle est …"
+    },
+    {
+      "title": "Malibu Coco – Malibu Drinks",
+      "url": "https://www.malibudrinks.com/fr-fr/products/malibu-original/",
+      "snippet": "Cette liqueur au rhum blanc aromatisée à la noix de coco est un classique pour vos cocktails. Au sein de la distillerie West Indies, le …"
+    },
+    {
+      "title": "Malibu Genius – Le fourgon aménagé innovant alliant confort et style",
+      "url": "https://www.malibu-carthago.com/fr/malibu-genius/",
+      "snippet": "Le Malibu genius offre un large salon confortable avec suffisamment de place pour 4 personnes grâce aux sièges pivotants en …"
+    },
+    {
+      "title": "Malibu | Pernod Ricard",
+      "url": "https://www.pernod-ricard.com/fr/nos-marques/malibu",
+      "snippet": "L'un des spiritueux aromatisés les plus appréciés au monde, Malibu incarne les saveurs de l'été. Élaborée au sein d'une distillerie …"
+    },
+    {
+      "title": "Camper vans Malibu pour voyager tout confort",
+      "url": "https://www.malibu-carthago.com/fr/",
+      "snippet": "Des atouts supplémentaires de série. Un Malibu van n’est pas juste un camper van ou un van aménagé. Il offre bien davantage. En …"
+    }
+  ]
+}

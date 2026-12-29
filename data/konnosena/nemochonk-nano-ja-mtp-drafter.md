@@ -2,104 +2,103 @@
 
 ## Resumen
 
-NemoChonk-Nano Japanese MTP Drafter es un conjunto de pesos auxiliares para decodificacion especulativa, publicado por el usuario konnosena, que se acopla al modelo objetivo NemoChonk-Nano-95B-A7B-Preview. No es un modelo autonomo: contiene una capa MTP (multi-token prediction) y una proyeccion que alimenta el paso de borrador con estados ocultos extraidos de dos bloques del modelo objetivo (denominada `mtp_fc_3tap`). Su funcion es acelerar la generacion autoregresiva proponiendo dos tokens por paso de verificacion en lugar de uno.
+NemoChonk-Nano Japanese MTP Drafter es un modelo borrador (*drafter*) de pesos abiertos para decodificación especulativa, publicado por el usuario konnosena en Hugging Face. No es un modelo autónomo: contiene únicamente los tensores de una capa MTP (*multi-token prediction*) más una proyección que alimenta la fase de borrador con los estados ocultos de dos bloques del modelo objetivo, NemoChonk-Nano-95B-A7B-Preview. Su función es acelerar la inferencia del modelo grande proponiendo tokens candidatos que el modelo objetivo valida en una sola pasada.
 
-El paquete pesa 0,2 GB y almacena 26 tensores en BF16 con escalas de cuantizacion en FP32, derivados de la capa MTP del modelo base y refinados mediante destilacion sobre texto generado por el propio modelo: unos 7,2 millones de tokens y 380 pasos de optimizador, con predominio de japones y una mezcla menor de ingles, codigo y conversaciones con uso de herramientas. Ademas incluye un vocabulario reducido de 32.768 identificadores de token del tokenizador para la cabeza de borrador.
+El artefacto pesa 220 MB (26 tensores en BF16, con escalas de cuantización en FP32) frente a los 95.000 millones de parámetros totales del modelo objetivo, del que solo se activan 7.000 millones por token. La especialización en japonés es su rasgo diferencial: fue destilado sobre unos 7,2 millones de tokens generados por el propio modelo objetivo, mayoritariamente en japonés, con algo de inglés, código y conversaciones de uso de herramientas, durante 380 pasos de optimizador.
 
-Es relevante porque la decodificacion especulativa permite reducir la latencia en modelos MoE grandes sin alterar la distribucion de salida del modelo objetivo, y porque el paquete esta ajustado especificamente para japones. Su principal restriccion practica es que solo lo carga un motor modificado de vLLM del mismo autor (pensado para una NVIDIA GB10); vLLM estandar y Transformers no lo soportan.
+Su relevancia práctica es acotada pero concreta: en un único NVIDIA GB10, con el motor modificado del autor y el fichero opcional de estadísticas de la cabeza de salida, la decodificación para un solo usuario alcanza unos 91 tokens por segundo. La longitud de aceptación media medida (E[L]@K2) es de 1,852 tokens por pasada del modelo objetivo sobre siete conjuntos de validación, con el mejor resultado en japonés (1,953).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Capa MTP (multi-token prediction) con proyeccion de estados ocultos de dos bloques del modelo objetivo (`mtp_fc_3tap`) |
-| Parametros totales | No disponible (26 tensores, fichero de 220 MB) |
-| Parametros activos | No aplica: es un drafter, no un MoE completo (el objetivo es un A7B de 95B) |
-| Longitud de contexto | No disponible (depende del modelo objetivo) |
-| Tipos de cuantizacion | Pesos en BF16 con escalas de cuantizacion en FP32; no se documentan cuantizaciones GGUF/INT del drafter |
-| Idiomas soportados | Japones (ja), ingles (en) |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (`license_name: mistral-5-ecosystem`) |
-| Formato de pesos | safetensors (`nemochonk-nano-ja-mtp-drafter.safetensors`, 26 tensores, 220 MB) mas `draft_vocab_32k.json` |
+| Arquitectura | Capa MTP (multi-token prediction) de un transformer MoE, mas proyeccion `mtp_fc_3tap` que toma estados ocultos de dos bloques del modelo objetivo |
+| Parametros totales | 220 MB en 26 tensores BF16 (parametros exactos no disponibles); el modelo objetivo NemoChonk-Nano-95B-A7B-Preview tiene 95.000 millones |
+| Parametros activos | 7.000 millones en el modelo objetivo (A7B); no aplica al drafter, que no es MoE por si mismo |
+| Longitud de contexto | No disponible para el drafter; hereda la del modelo objetivo (no disponible) |
+| Tipos de cuantizacion | Pesos en BF16 con escalas de cuantizacion en FP32; no se ofrecen variantes GGUF, INT8 ni INT4 |
+| Idiomas soportados | japones (ja), ingles (en) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (derivada de NemoChonk-Nano-95B-A7B-Preview) |
+| Formato de pesos | safetensors: `nemochonk-nano-ja-mtp-drafter.safetensors` (26 tensores, 220 MB) y, opcional, `head_moment.safetensors` (3 tensores, 9,5 MB); ademas `draft_vocab_32k.json` con 32.768 ids de tokenizer |
 
 ## Arquitectura y entrenamiento
 
-El drafter no replica el modelo objetivo: reutiliza la capa MTP de NemoChonk-Nano-95B-A7B-Preview y le anade una proyeccion que toma estados ocultos de dos bloques del target para alimentar el paso de borrador. En tiempo de carga, los tensores del fichero sustituyen a los tensores MTP del checkpoint base con el mismo nombre, de modo que los pesos completos del modelo objetivo siguen siendo necesarios. La cabeza reducida opera sobre 32.768 identificadores de token extraidos del tokenizador del modelo, lo que abarata el calculo del borrador.
+El drafter replica la capa MTP del modelo objetivo y anade una proyeccion de tres tomas (`mtp_fc_3tap`) que inyecta en el paso de borrador los estados ocultos procedentes de dos bloques de NemoChonk-Nano-95B-A7B-Preview. En tiempo de carga, los tensores sustituyen a los tensores MTP del checkpoint con el mismo nombre dentro del motor, de modo que los pesos completos del modelo objetivo siguen siendo imprescindibles. La cabeza de borrador emplea un vocabulario reducido de 32.768 tokens, listado en `draft_vocab_32k.json`.
 
-El entrenamiento se organizo en etapas previas de fine-tuning que incorporaron la proyeccion y, para esta version, una destilacion adicional sobre texto generado por el propio NemoChonk-Nano-95B-A7B-Preview: principalmente japones, con algo de ingles, codigo y conversaciones de tool use, en un total aproximado de 7,2 millones de tokens durante 380 pasos de optimizador. El motor que lo integra (una vLLM modificada para GB10) emite dos tokens de borrador por paso con una sola peticion en curso y uno cuando hay entre 2 y 12 peticiones simultaneas.
+Los pesos derivan de la capa MTP del modelo objetivo a traves de etapas previas de ajuste fino que incorporaron dicha proyeccion. Para esta version se destilaron adicionalmente sobre texto autogenerado por NemoChonk-Nano-95B-A7B-Preview: principalmente japones, con algo de ingles, codigo y dialogos de uso de herramientas, en total unos 7,2 millones de tokens y 380 pasos de optimizador. No se menciona el uso de RLHF ni DPO en esta etapa. El fichero opcional `head_moment.safetensors` almacena la media, la escala y la correlacion de los estados ocultos finales del modelo objetivo, medidos sobre textos del repositorio del motor y las respuestas del modelo a esos textos; no contiene texto ni pesos y permite al motor calcular logits completos solo para los tokens que el muestreo aun puede escoger.
 
 ## Capacidades
 
-- Generacion de borradores de dos tokens por paso para decodificacion especulativa sobre NemoChonk-Nano-95B-A7B-Preview.
-- Reduccion de la latencia de decodificacion sin modificar la distribucion de salida del modelo objetivo.
-- Ajuste especifico para japones, con soporte secundario de ingles, codigo y conversaciones con tool calling.
-- Gestion adaptativa del numero de tokens borrador segun la concurrencia (2 tokens con 1 peticion, 1 token con 2 a 12 peticiones).
-- Cabeza de borrador reducida a 32.768 tokens del tokenizador del modelo, para menor coste por paso.
-- No genera texto por si mismo ni es utilizable como modelo de inferencia independiente.
-- No soporta vision, audio ni modos de razonamiento propios.
+- Propuesta de tokens para decodificacion especulativa: genera borradores de 2 tokens por paso cuando hay una peticion en curso y de 1 token cuando hay entre 2 y 12 peticiones simultaneas.
+- Especializacion por idioma: el tuneado se concentra en japones, con soporte secundario de ingles, codigo y conversaciones de tool use.
+- Integracion con la cabeza de salida del modelo objetivo mediante el fichero opcional de estadisticas, que reduce el coste de calcular logits.
+- No es un modelo generativo autonomo: no responde peticiones por si mismo y necesita siempre el modelo objetivo y el motor especifico.
+- No soporta vision, audio ni ninguna modalidad distinta de texto.
 
 ## Casos de uso
 
-- Servicio de generacion en japones de baja latencia: el drafter alcanza un E[L]@K2 de 1,953 sobre el conjunto de validacion japones, lo que reduce el numero de pasos del modelo objetivo por token emitido en un chatbot o asistente en japones.
-- Despliegue en un nodo individual GB10: con el motor del autor y este drafter, la decodificacion monousuario ronda los 88 tok/s, adecuado para prototipos en una sola maquina.
-- Atencion al cliente multi-turno bilingue ja/en: el E[L]@K2 medio de 1,852 sobre las siete validaciones mantiene la aceleracion tambien en ingles (1,918 y 1,737 en los dos conjuntos) y en prompts largos (1,730), escenarios tipicos de conversaciones multi-turno.
-- Generacion asistida de codigo en japones: la validacion de codigo registra 1,859, por lo que sigue siendo rentable acelerar completions y explicaciones de codigo con instrucciones en japones.
-- Agentes con llamada a herramientas: el conjunto de tool use obtiene 1,860, lo que permite acelerar bucles de agente que alternan llamadas a funciones y respuestas en japones o ingles.
-- Evaluacion comparativa de tecnicas de decodificacion especulativa: al publicar las cifras E[L]@K2 por conjunto con temperatura 1 y la configuracion exacta del motor, sirve como referencia reproducible para medir el impacto de un drafter MTP frente a un drafter independiente.
-- Ajuste y destilacion sobre salida propia del modelo: la composicion del dataset (texto autogenerado, mezcla ja/en/codigo/tool use) es un ejemplo documentado de destilacion de drafter con datos del target.
+- Servicio de chat en japones de baja latencia: cargando el drafter junto a NemoChonk-Nano-95B-A7B-Preview en el motor `nemochonk-gb10-engine`, la generacion para un usuario alcanza unos 91 tokens por segundo en un GB10, lo que hace viable un asistente conversacional en japones sobre hardware de gama de escritorio profesional.
+- Generacion de codigo asistida en IDE: el drafter mantiene E[L]@K2 de 1,859 en el conjunto de codigo, por lo que la autocompletacion de fragmentos en japonés e ingles se beneficia de la validacion en bloque, reduciendo el numero de pasadas del modelo de 95.000 millones.
+- Agentes con llamadas a herramientas: con E[L]@K2 de 1,860 en el conjunto de tool use, los bucles de razonamiento multi-paso con function calling se aceleran sin cambiar la distribucion de salida del modelo objetivo, que sigue siendo el responsable de la validacion.
+- Analisis de documentos largos en japones: el drafter incluye un conjunto de validacion de prompts largos con E[L]@K2 de 1,730, adecuado para resumenes y extraccion sobre textos extensos en los que la latencia sostenida es critica.
+- Evaluacion comparativa de tecnicas de decodificacion especulativa: los siete conjuntos de validacion con valores E[L]@K2 publicados sirven como referencia reproducible para medir el impacto de un drafter MTP frente a otros esquemas de speculative decoding en modelos MoE grandes.
+- Despliegue en un unico nodo GB10 para equipos pequenos: el motor incluido en el repositorio del autor esta adaptado a una sola GPU NVIDIA GB10, lo que permite servir localmente un modelo de 95.000 millones con aceleracion sin infraestructura de cluster.
+- Investigacion en destilacion de capas MTP: el historial de entrenamiento (7,2 millones de tokens autogenerados, 380 pasos, proyeccion de tres tomas) documenta un metodo replicable para adaptar borradores MTP a un idioma concreto.
 
 ## Benchmarks y rendimiento
 
-El autor publica la longitud esperada de aceptacion E[L]@K2 (tokens producidos por cada pasada del modelo objetivo con dos tokens de borrador, incluyendo el token adicional del target), medida offline a temperatura 1 sobre conjuntos de validacion reservados de texto generado por el modelo.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor si publica la longitud esperada de aceptacion con dos tokens de borrador (E[L]@K2) medida fuera de linea a temperatura 1 sobre conjuntos de validacion de texto generado por el modelo:
 
 | Conjunto de validacion | E[L]@K2 |
-|---|---:|
+|---|---|
 | Japones | 1,953 |
 | Ingles | 1,918 |
 | Japones, conjunto 2 | 1,908 |
-| Uso de herramientas | 1,860 |
+| Tool use | 1,860 |
 | Codigo | 1,859 |
 | Ingles, conjunto 2 | 1,737 |
 | Prompts largos | 1,730 |
-| Media de los 7 conjuntos | 1,852 |
-
-No se han publicado resultados de benchmarks de calidad estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; el drafter no altera la calidad del modelo objetivo. El unico dato de rendimiento del sistema es el throughput de decodificacion monousuario de aproximadamente 88 tok/s en una GB10 con este drafter.
+| **Media de los 7 conjuntos** | **1,852** |
 
 ## Requisitos de hardware
 
-- VRAM del drafter: el fichero de pesos ocupa 220 MB en BF16; el consumo real depende del modelo objetivo NemoChonk-Nano-95B-A7B-Preview, que debe estar cargado.
-- GPU recomendada segun el autor: una NVIDIA GB10, entorno para el que esta desarrollado el motor de referencia.
-- Cabe en GPU de consumo solo si el modelo objetivo cabe; el drafter en si no es el cuello de botella.
-- Opciones de despliegue: exclusivamente el motor del autor en github.com/konnosena/nemochonk-gb10-engine (una vLLM modificada). vLLM estandar y Transformers no cargan este fichero. No hay soporte documentado para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: aproximadamente 88 tok/s en decodificacion monousuario con el drafter sobre una GB10; no se publican latencias por token ni throughput bajo carga concurrente mas alla de la regla de 1 token de borrador con 2 a 12 peticiones.
+- VRAM del drafter: 220 MB en BF16 (mas 9,5 MB si se usa `head_moment.safetensors`); el grueso de los requisitos proviene del modelo objetivo NemoChonk-Nano-95B-A7B-Preview.
+- GPU de referencia del autor: un NVIDIA GB10, con el motor basado en vLLM modificado `nemochonk-gb10-engine`.
+- GPU recomendadas: GB10 como plataforma validada; no hay datos publicados para A100, H100 ni RTX 4090.
+- Encaje en GPU de consumo: no se ha confirmado en ninguna; el limite practico depende de los 95.000 millones de parametros del modelo objetivo, no del drafter.
+- Opciones de despliegue: solo `nemochonk-gb10-engine` (vLLM modificado). vLLM estandar y Transformers no cargan este fichero. Instalacion mediante `scripts/install_gb10.sh` y arranque con `scripts/serve_gb10.sh` pasando `MODEL_DIR` y `DRAFTER_DIR`.
+- Rendimiento: unos 91 tokens por segundo en decodificacion de usuario unico en un GB10 con el drafter y `head_moment.safetensors`; sin ese fichero el motor funciona igual pero algo mas lento. No hay datos de throughput agregado ni de latencia p99.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto | Licencia | Carga en motores estandar |
-|---|---|---|---|---|---|
-| NemoChonk-Nano Japanese MTP Drafter (este) | Capa MTP drafter para NemoChonk-Nano-95B-A7B-Preview | 220 MB (26 tensores) | No disponible | Mistral 5 Ecosystem Open-Weight License | No (solo motor modificado de vLLM del autor) |
-| Drafter MTP de NemoChonk-Nano-95B-A7B-Preview | Capa MTP original del modelo base | No disponible | No disponible | Mistral 5 Ecosystem Open-Weight License | Parcialmente, segun el soporte de MTP del motor |
-| Drafters EAGLE / EAGLE-3 | Drafter de decodificacion especulativa independientes | 0,1-1 GB tipicos | Depende del target | Diversas licencias abiertas | Si en vLLM y SGLang |
-| Drafters ngram o prompt lookup | Metodo sin modelo de borrador | 0 | N/A | N/A | Si en vLLM y otros |
+No se conocen drofters MTP publicos directamente comparables a este en japonés, ninguno con modelos comparables en la informacion disponible. A modo de referencia de la categoria, la tabla contrasta el modelo objetivo y su drafter frente a otros modelos MoE grandes de pesos abiertos:
 
-La comparativa cuantitativa con EAGLE y EAGLE-3 no esta disponible en la informacion proporcionada; el autor solo reporta sus propias cifras de aceptacion.
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview + este drafter | 95.000 M / 7.000 M | no disponible | Mistral 5 Ecosystem Open-Weight | Hugging Face (repositorio del autor) y GitHub del motor |
+| Drafter MTP generico para modelos MoE | no disponible | no disponible | no disponible | no disponible |
+| Alternativas de speculative decoding (EAGLE, Medusa, n-gram) | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: solo funciona acoplado a NemoChonk-Nano-95B-A7B-Preview y sustituyendo los tensores MTP de ese checkpoint.
-- Solo lo carga el motor modificado de vLLM del autor; no hay integracion en vLLM estandar, Transformers, SGLang, llama.cpp ni Ollama.
-- Las cifras de aceptacion se midieron offline a temperatura 1 sobre texto generado por el propio modelo; en produccion con muestreo distinto o dominio ajeno al entrenamiento la aceptacion puede ser menor.
-- Sesgos: al destilarse sobre texto autogenerado por el modelo base, el drafter hereda los sesgos y el estilo de ese modelo en japones e ingles.
-- La licencia es fuente de riesgo en produccion: si el usuario o sus afiliados operan un negocio de Model-as-a-Service o superan mil millones de dolares de ingresos agregados en cualquier periodo de 12 meses consecutivos, necesitan una licencia comercial separada de Mistral. La exencion cubre pruebas internas, evaluacion y benchmarking temporal sin acceso de terceros.
-- Se exige redistribuir `LICENSE` y `NOTICE` junto con los pesos.
-- El modelo se entrega "as is", sin garantia de ningun tipo.
-- Es trabajo comunitario no oficial, sin afiliacion ni respaldo de Mistral AI.
-- No hay soporte documentado de cuantizacion del drafter ni de contextos de longitud especifica.
+- No es un modelo autonomo: requiere NemoChonk-Nano-95B-A7B-Preview cargado y el motor especifico del autor; los tensores solo sustituyen a los MTP del checkpoint al cargar.
+- Dependencia de un motor no estandar: vLLM estandar, Transformers y otros servidores no cargan este fichero, lo que ata el despliegue al repositorio `nemochonk-gb10-engine`.
+- Cobertura linguistica limitada a japones e ingles; el comportamiento fuera de estos idiomas no esta validado.
+- La ganancia en prompts largos es menor (E[L]@K2 de 1,730 frente a 1,953 en japones estandar), por lo que la aceleracion se reduce en ese escenario.
+- Solo se publican metricas de aceptacion, no benchmarks de calidad: el drafter no altera la calidad del modelo objetivo siempre que el mecanismo de verificacion este correcto, pero no hay evaluaciones independientes.
+- Licencia: permitida la copia, modificacion y redistribucion comercial .
+- Restricciones adicionales de la licencia: si el usuario o sus afiliados operan un negocio de Model-as-a-Service (con control significativo sobre entradas, parametros o datos de entrenamiento) o su facturacion agregada supera los 1.000 millones de dolares en 12 meses consecutivos, es necesario obtener una licencia comercial separada de Mistral AI. Las pruebas internas temporales y las evaluaciones que no exponen el modelo a terceros estan exentas.
+- Obligacion de incluir aviso de copyright, `LICENSE` y `NOTICE` en toda redistribucion de los pesos o derivados.
+- Es un trabajo comunitario no oficial, no afiliado ni respaldado por Mistral AI.
+- Sin garantias: los pesos y sus salidas se distribuyen "as is".
+- El drafter contiene tensores derivados del modelo objetivo, por lo que hereda sus sesgos y sus riesgos de alucinacion de contenido.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/konnosena/nemochonk-nano-ja-mtp-drafter
-- Motor de despliegue (vLLM modificada para GB10): https://github.com/konnosena/nemochonk-gb10-engine
-- Fichero de pesos: `nemochonk-nano-ja-mtp-drafter.safetensors` (SHA-256 `46d7c39db10e81f66a4d0c835c914964a24467e976183f1970aff80ee00abced`)
-- Vocabulario de borrador: `draft_vocab_32k.json` (SHA-256 `b0eeeb856b7bfce2b1fc86af71e89e64588a24d811b5055a677c2f2fdcf4586f`)
-- Licencia: `LICENSE` en el repositorio de Hugging Face (Mistral 5 Ecosystem Open-Weight License)
-- Aviso de atribucion: `NOTICE` en el repositorio de Hugging Face
+- Repositorio en Hugging Face: https://huggingface.co/konnosena/nemochonk-nano-ja-mtp-drafter
+- Motor de despliegue: https://github.com/konnosena/nemochonk-gb10-engine
+- Fichero de licencia: https://huggingface.co/konnosena/nemochonk-nano-ja-mtp-drafter/blob/main/LICENSE
+- Aviso de atribucion: https://huggingface.co/konnosena/nemochonk-nano-ja-mtp-drafter/blob/main/NOTICE
+- Descarga del drafter: `hf download konnosena/nemochonk-nano-ja-mtp-drafter --local-dir ~/models/nemochonk-nano-ja-mtp-drafter`
+- Paper del modelo: no disponible
+- Blog o demo: no disponible

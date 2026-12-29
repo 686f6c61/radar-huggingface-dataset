@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "mikwiseman/openramble-second-ear-english",
+  "slug": "mikwiseman-openramble-second-ear-english",
+  "author": "mikwiseman",
+  "url": "https://huggingface.co/mikwiseman/openramble-second-ear-english",
+  "created_at": "2026-12-28T13:58:32.000Z",
+  "updated_at": "2026-12-28T14:03:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "speech-recognition",
+    "whispered-speech",
+    "target-speaker-asr",
+    "openramble",
+    "automatic-speech-recognition",
+    "en",
+    "base_model:CohereLabs/cohere-transcribe-2.0",
+    "base_model:quantized:CohereLabs/cohere-transcribe-2.0",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2147302279,
+  "parameters_human": "2.15B",
+  "storage_bytes": 994934944,
+  "storage_human": "995 MB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-2.0",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

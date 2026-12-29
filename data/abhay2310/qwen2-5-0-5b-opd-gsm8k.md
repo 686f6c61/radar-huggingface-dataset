@@ -1,96 +1,103 @@
 # Abhay2310/qwen2.5-0.5b-opd-gsm8k
 
 ## Resumen
+Abhay2310/qwen2.5-0.5b-opd-gsm8k es un checkpoint experimental publicado por el usuario Abhay2310 que aplica destilacion on-policy (OPD) sobre Qwen/Qwen2.5-0.5B-Instruct, usando Qwen2.5-1.5B-Instruct como profesor y el conjunto de datos openai/gsm8k como dominio de entrenamiento. El checkpoint liberado corresponde al paso 20 de entrenamiento, realizado de principio a fin en una GPU T4 gratuita de Colab con la perdida implementada directamente en PyTorch.
 
-El modelo `Abhay2310/qwen2.5-0.5b-opd-gsm8k` es un experimento de destilación on-policy (OPD) que destila el modelo Qwen2.5-1.5B-Instruct en un estudiante Qwen2.5-0.5B-Instruct, utilizando exclusivamente el dataset GSM8K. El proyecto, desarrollado por Abhay2310, se centra en comprender el objetivo de destilación, sus limitaciones prácticas y sus modos de fallo, más que en optimizar una métrica de benchmark. El entrenamiento se realizó de extremo a extremo en una única GPU T4 gratuita de Colab.
+El proyecto no busca optimizar una metrica de benchmark, sino documentar el objetivo de la destilacion on-policy y sus modos de fallo. El resultado principal es negativo: el estudiante destilado rinde peor que el modelo base. En 200 problemas de GSM8K, el pass@1 greedy cae del 48,5 % al 23,5 % y el any-of-4 del 58,0 % al 7,0 %, con un aumento de salidas incoherentes (38,6 % de muestras con texto en alfabeto no latino frente a 0,6 % en el base). La causa probable es el truncado de la KL inversa, que no penaliza los tokens fuera del top-64 del profesor.
 
-El resultado principal es que el pass@1 del estudiante se mantuvo aproximadamente plano (pasó de 9.0% a 11.0% en GSM8K), mientras que su tasa de éxito any-of-4 cayó drásticamente (de 18.0% a 4.0%). Esto sugiere que el objetivo de KL inversa truncada estrechó la distribución de muestreo del estudiante, reduciendo su diversidad de salidas. El autor advierte explícitamente que estos resultados provienen de un único experimento con una sola semilla y 100 problemas, por lo que no deben interpretarse como una mejora fiable del modelo.
-
-El modelo tiene 494 millones de parámetros, está licenciado bajo Apache 2.0 y está diseñado para generación de texto en inglés. Es relevante como caso de estudio sobre los riesgos de la destilación on-policy y la importancia de evaluar más allá del pass@1.
+Es relevante como caso de estudio reproducible de destilacion on-policy con recursos minimos y como evidencia empirica de un fallo de entrenamiento concreto, no como modelo recomendable para produccion. El modelo base es de arquitectura transformer densa con unos 494 millones de parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) |
+| Arquitectura | Transformer densa (Qwen2), derivada de Qwen2.5-0.5B-Instruct |
 | Parametros totales | 494.032.768 |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la model card; el modelo base Qwen2.5-0.5B-Instruct soporta 32.768 tokens |
-| Tipos de cuantizacion | No disponible (repo en safetensors, sin cuantizaciones publicadas) |
-| Idiomas soportados | Ingles (segun la model card) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en safetensors; evaluado en FP32) |
+| Idiomas soportados | Ingles (etiqueta de idioma: en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (libreria transformers; repositorio de 2,0 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen2.5-0.5B-Instruct, un transformer denso de aproximadamente 494 millones de parametros. Sobre esa base se aplica destilacion on-policy: en cada iteracion el estudiante muestrea su propia trayectoria sin gradiente, el profesor (Qwen2.5-1.5B-Instruct, en FP16) hace una pasada forward sobre esos mismos tokens sin gradiente, se calcula la KL inversa truncada a nivel de token entre las distribuciones del estudiante y del profesor (top-64 del profesor) y se retropropaga la perdida a traves del estudiante. Con gamma igual a 0 no hay termino REINFORCE ni recompensa explicita de resultado: la supervision es local al token actual.
 
-El modelo se basa en la arquitectura Qwen2.5, un transformer decoder-only denso. El entrenamiento utiliza destilación on-policy (OPD), donde el estudiante genera sus propias trayectorias y el profesor (Qwen2.5-1.5B-Instruct) evalúa esas mismas trayectorias. El bucle de entrenamiento es: (1) muestrear una finalización de la política actual del estudiante sin gradiente, (2) realizar un pase forward del profesor sobre los tokens muestreados sin gradiente, (3) calcular la KL inversa truncada a nivel de token entre las distribuciones del estudiante y del profesor, y (4) propagar la pérdida a través del estudiante.
-
-Con γ=0, la supervisión es local al token actual, sin propagar señales de recompensa futuras. No hay término REINFORCE ni recompensa explícita por resultado. El profesor proporciona una señal densa a nivel de token solo con pases forward. La pérdida se escribió directamente en PyTorch en lugar de configurarse mediante un trainer, con el objetivo de comprender el objetivo y sus restricciones prácticas. El entrenamiento se realizó en el dataset GSM8K, con evaluación fuera de dominio en SVAMP.
+El entrenamiento se ejecuto de extremo a extremo en una unica T4 de Colab, con el dataset openai/gsm8k y la perdida escrita a mano en PyTorch en lugar de configurarse mediante un trainer. El checkpoint publicado es el del paso 20. La evaluacion usa 200 problemas del split de test de GSM8K con semilla fija, hasta 512 tokens nuevos, repetition_penalty de 1.0, estudiante y base en FP32, profesor en FP16, y any-of-4 con cuatro muestras por problema a temperatura 1.0 sin top-k ni top-p. La extraccion de respuesta prueba en orden `\boxed{}`, `#### <numero>` y el ultimo numero del texto.
 
 ## Capacidades
-
-- Generación de texto en inglés con formato conversacional (heredado del modelo base instruct).
-- Razonamiento matemático básico: el modelo fue entrenado en GSM8K, por lo que puede resolver problemas aritméticos simples de varios pasos, aunque con precisión limitada (pass@1 de 11% en GSM8K).
-- Generación de respuestas con formato: el modelo muestra una ligera mejora en el cumplimiento de formato (1.0% frente a 0.0% del base), aunque sigue siendo muy bajo.
-- No se ha demostrado soporte para tool calling, function calling, agentes o razonamiento multi-paso fiable.
-- Capacidades multilingües: no disponibles; el modelo solo declara inglés.
+- Generacion de texto conversacional y razonamiento aritmetico de varios pasos, heredados de Qwen2.5-0.5B-Instruct, aunque degradados tras el entrenamiento OPD.
+- Razonamiento matematico elemental orientado a problemas de tipo GSM8K, con salida en texto libre y marca `\boxed{}` o `####` cuando el modelo la respeta.
+- Generacion autoregresiva con decodificacion greedy o por muestreo; en el checkpoint destilado el muestreo a temperatura 1.0 degrada gravemente la coherencia.
+- Conversacion multi-turno en ingles (pipeline conversational).
+- Compatibilidad con text-generation-inference y endpoints compatibles, segun las etiquetas del Hub.
+- Soporte de tool calling, function calling, agentes, vision o audio: no disponible en la informacion proporcionada; no se documenta nada de esto para este checkpoint.
+- En el checkpoint destilado no se garantiza coherencia en salidas largas: el 20 % de las respuestas greedy se cortan a los 512 tokens y el 38,6 % de las muestras contienen caracteres de alfabetos no latinos.
 
 ## Casos de uso
-
-- Investigación académica sobre destilación: el modelo es un caso de estudio para analizar los efectos de la destilación on-policy en la diversidad de muestreo y la estabilidad del entrenamiento. Los investigadores pueden reproducir el experimento y comparar métricas como pass@1 frente a any-of-4.
-- Evaluación de métricas de calidad: sirve para demostrar que el pass@1 por sí solo puede ocultar cambios sustanciales en el comportamiento muestreado. Útil para desarrollar mejores protocolos de evaluación de modelos destilados.
-- Educación en IA: el código y la metodología documentada permiten a estudiantes aprender sobre destilación on-policy, KL inversa y los desafíos del entrenamiento con recursos limitados (una GPU T4 gratuita).
-- Experimentos de diagnóstico de colapso de diversidad: el modelo muestra un caso claro de estrechamiento de la distribución de salidas, útil para estudiar el fenómeno de colapso de diversidad en modelos de lenguaje.
-- Benchmark de referencia para destilación con recursos limitados: el proyecto demuestra que es posible ejecutar un experimento de destilación on-policy completo en hardware gratuito, sirviendo como punto de partida para optimizaciones.
-- Análisis de estabilidad de entrenamiento: el colapso del entrenamiento documentado (KL hacia cero, longitud de finalización hacia el límite, precisión hacia cero) proporciona un caso real para estudiar modos de fallo en RL/OPD.
+- Reproduccion academica de destilacion on-policy: el checkpoint sirve como referencia empirica de un experimento OPD y de sus modos de fallo (KL inversa truncada a top-64), util para quien implemente un pipeline de destilacion propio.
+- Ablacion sobre truncado de KL: comparar variantes con top-K mayor o KL completa usando este checkpoint como linea base de los resultados negativos documentados.
+- Estudio de la brecha entre decodificacion greedy y muestreo: el modelo muestra una caida mucho mayor en any-of-4 (7,0 %) que en pass@1 greedy (23,5 %), lo que lo hace adecuado para analizar calibracion y pesos de probabilidad excesivos en tokens improbables.
+- Docencia y formacion sobre entrenamiento con pesos pequenos: ejemplo completo entrenable en una T4 gratuita de Colab, con la perdida escrita en PyTorch y sin infraestructura distribuida.
+- Pruebas de extraccion de respuestas: las metricas documentadas dependen de la heuristica `\boxed{}` / `####` / ultimo numero, por lo que es un caso de prueba para parsers de evaluacion de matematicas.
+- Evaluacion de riesgos de despliegue de modelos destilados: sirve para justificar controles de coherencia (deteccion de texto en alfabeto extranjero, truncado a 512 tokens) antes de liberar checkpoints ajustados.
+- Uso directo en produccion: no recomendable, dado que el estudiante destilado queda por debajo del modelo base en ambas metricas (pass@1 greedy y any-of-4).
 
 ## Benchmarks y rendimiento
+Evaluacion sobre 200 problemas del split de test de GSM8K (semilla fija). Los corchetes indican intervalos de Wilson al 95 %.
 
-Los resultados provienen de un único experimento con una semilla y 100 problemas para evaluación greedy, y 50 problemas con cuatro muestras para any-of-4. El autor advierte que no son afirmaciones de benchmark, sino resultados empíricos de una sola ejecución.
+| Metrica | Base student | OPD student | Teacher (1.5B) |
+|---|---:|---:|---:|
+| GSM8K pass@1 (greedy) | 48,5 % [41,7; 55,4] | 23,5 % [18,2; 29,8] | 70,5 % [63,8; 76,4] |
+| GSM8K any-of-4 | 58,0 % [51,1; 64,6] | 7,0 % [4,2; 11,4] | No disponible |
+| Precision por muestra (T=1.0) | 30,9 % | 1,9 % | No disponible |
+| Respuestas unicas de 4 | 3,13 | 3,85 | No disponible |
+| Muestras con texto en alfabeto no latino | 0,6 % | 38,6 % | No disponible |
+| Respuestas greedy cortadas a 512 tokens | 6,0 % | 20,0 % | 3,0 % |
+| Longitud media en greedy | 317 tokens | 227 tokens | 277 tokens |
 
-| Metrica | Estudiante base | Estudiante OPD | Profesor (1.5B) |
-| :--- | ---: | ---: | ---: |
-| GSM8K pass@1 | 9.0% | 11.0% | 17.0% |
-| SVAMP pass@1 (fuera de dominio) | 40.0% | 35.0% | 57.0% |
-| GSM8K any-of-4 success | 18.0% | 4.0% | — |
-| Cumplimiento de formato | 0.0% | 1.0% | — |
-| Longitud media de finalizacion | 189 tokens | 168 tokens | — |
+En greedy, 57 problemas fueron resueltos solo por el base y 7 solo por el estudiante; en any-of-4, 103 frente a 1. Ambas diferencias son significativas en una prueba exacta de McNemar pareada (p < 0,0001).
 
-El autor señala que las diferencias en pass@1 no son interpretables dado el tamaño de la evaluación (incertidumbre alta con 100 problemas). El resultado any-of-4 es la señal diagnóstica más interesante: la caída del 18% al 4% sugiere un colapso de diversidad, pero se necesita una evaluación más amplia, más semillas y métricas de diversidad explícitas para establecer esa conclusión.
+Efecto de los ajustes de evaluacion en el profesor (mismos 200 problemas):
+
+| Configuracion del profesor | GSM8K pass@1 | Respuestas cortadas |
+|---|---:|---:|
+| 256 tokens, repetition_penalty por defecto (1,1) | 38,0 % | 118 de 200 |
+| 256 tokens, sin repetition_penalty | 43,0 % | 115 de 200 |
+| 512 tokens, sin repetition_penalty | 70,5 % | 6 de 200 |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: al ser un modelo de 0.5B, requiere aproximadamente 1-2 GB de VRAM en FP16, y menos de 1 GB en cuantizaciones de 4 bits (si estuvieran disponibles).
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (GTX 1650, RTX 3050, etc.) es suficiente. Una T4 de Colab gratuita es más que suficiente.
-- Cabe en GPU consumer: sí, es un modelo muy pequeño que puede ejecutarse incluso en CPU con llama.cpp.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama, TGI, Hugging Face Inference Endpoints (el repo es compatible con text-generation-inference).
-- Latencia y throughput: no se han publicado mediciones, pero para un modelo de 0.5B se espera una latencia de decenas de milisegundos por token en GPU moderna y throughput alto.
+- VRAM estimada para inferencia (modelo de 494 millones de parametros): en torno a 1 GB en FP16 y aproximadamente 0,4-0,5 GB en cuantizacion de 4 bits (estimacion por tamano de parametros; no figura en la informacion proporcionada).
+- GPU recomendadas: cualquiera con 4 GB o mas de VRAM para FP16; el entrenamiento del proyecto se completo en una T4 de Colab.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060, RTX 4060, RTX 2070 o superiores; tambien en Apple Silicon con suficiente memoria unificada.
+- Opciones de despliegue: transformers (biblioteca declarada en el repo), text-generation-inference y endpoints compatibles; compatibilidad con llama.cpp u Ollama no documentada en la informacion disponible, ya que solo se publican pesos safetensors.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GSM8K pass@1 | Licencia |
-|---|---|---|---|---|
-| Abhay2310/qwen2.5-0.5b-opd-gsm8k | 0.5B | 32K (base) | 11.0% | Apache 2.0 |
-| Qwen/Qwen2.5-0.5B-Instruct (base) | 0.5B | 32K | 9.0% (segun este experimento) | Apache 2.0 |
-| Qwen/Qwen2.5-1.5B-Instruct (profesor) | 1.5B | 32K | 17.0% (segun este experimento) | Apache 2.0 |
+| Modelo | Parametros | Contexto | GSM8K pass@1 (mismos 200 problemas) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Abhay2310/qwen2.5-0.5b-opd-gsm8k | 494 M | No disponible | 23,5 % (greedy) | Apache 2.0 | Hugging Face, 87 descargas |
+| Qwen/Qwen2.5-0.5B-Instruct | 494 M | No disponible | 48,5 % (medido en este proyecto) | Apache 2.0 | Hugging Face, oficial |
+| Qwen2.5-1.5B-Instruct (profesor) | ~1,5 B | No disponible | 70,5 % (medido en este proyecto) | Apache 2.0 | Hugging Face, oficial |
 
-La comparativa se limita a los modelos involucrados en el experimento, ya que no se dispone de datos de otros modelos destilados comparables en la informacion proporcionada. El modelo OPD muestra una ligera mejora en GSM8K pass@1 frente a su base, pero una caida significativa en diversidad de muestreo.
+El checkpoint destilado ocupa el mismo tamano que el modelo base pero rinde peor que el, y el profesor de 1,5 B lo supera en 24 puntos de pass@1 greedy en la misma evaluacion. No se han encontrado otros checkpoints OPD comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Resultados no concluyentes: el experimento usa una sola semilla, 100 problemas para pass@1 y 50 para any-of-4. Las diferencias en pass@1 no son estadisticamente significativas.
-- Colapso de diversidad: la tasa any-of-4 cayo del 18% al 4%, lo que sugiere que el objetivo de KL inversa estrecho la distribucion de muestreo del estudiante. Esto puede ser un problema grave para aplicaciones que requieren diversidad de respuestas.
-- Inestabilidad de entrenamiento: el entrenamiento entro en un estado degenerado (KL hacia cero, longitud hacia el limite, precision hacia cero, salidas degradadas a tokens repetidos). El checkpoint publicado es del paso 20, antes del colapso.
-- Sin soporte multilingue: el modelo solo declara ingles.
-- Sin tool calling ni capacidades de agente: no se ha demostrado soporte para function calling o razonamiento multi-paso fiable.
-- Riesgo de alucinacion: como cualquier modelo pequeno, puede generar respuestas plausibles pero incorrectas, especialmente en razonamiento matematico.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero el modelo es un experimento de investigacion y no se recomienda para produccion sin una evaluacion exhaustiva.
+- Degradacion demostrada: el estudiante destilado es peor que el base tanto en greedy (23,5 % frente a 48,5 %) como en any-of-4 (7,0 % frente a 58,0 %), con significacion estadistica (McNemar pareado, p < 0,0001).
+- Incoherencia de salida: el 38,6 % de las muestras contienen al menos tres caracteres fuera del alfabeto latino, frente al 0,6 % del base; el proyecto lo usa como indicador de output incoherente.
+- El muestreo a temperatura 1.0 es el escenario mas dañado (precision por muestra del 1,9 %), lo que sugiere exceso de probabilidad en tokens improbables.
+- Causa probable documentada: la KL inversa truncada a top-64 del profesor no penaliza los tokens fuera de ese conjunto.
+- Truncados: el 20,0 % de las respuestas greedy se cortan a los 512 tokens (frente al 6,0 % del base).
+- Cobertura limitada de idioma: solo ingles etiquetado; comportamiento multilingue no evaluado.
+- Ambito del entrenamiento restringido a GSM8K; no se documenta capacidad general, tool calling ni razonamiento fuera de matematicas elementales.
+- Licencia Apache 2.0, permisiva para uso comercial, heredada del modelo base, pero el rendimiento del checkpoint no lo hace apto para produccion.
+- Los resultados se miden sobre 200 problemas de GSM8K, no sobre el split completo.
+- El checkpoint publicado corresponde al paso 20; no se documenta la evolucion del entrenamiento mas alla de ese punto.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/Abhay2310/qwen2.5-0.5b-opd-gsm8k
-- Modelo base Qwen2.5-0.5B: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Coleccion Qwen2.5: https://huggingface.co/collections/Qwen/qwen25
-- Informe tecnico Qwen2.5 (arXiv): https://arxiv.org/abs/2412.15115
-- PDF del informe tecnico: https://arxiv.org/pdf/2412.15115v2
-- Repositorio GitHub de Qwen2.5: https://github.com/mx4ai/qwen2.5
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
+- Dataset: https://huggingface.co/datasets/openai/gsm8k
+- Referencia arXiv citada en las etiquetas: https://arxiv.org/abs/2306.13649
+- Referencia arXiv citada en las etiquetas: https://arxiv.org/abs/2306.08543

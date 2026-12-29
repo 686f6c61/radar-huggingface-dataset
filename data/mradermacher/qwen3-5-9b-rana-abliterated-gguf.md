@@ -1,94 +1,80 @@
 # mradermacher/Qwen3.5-9B-RANA-abliterated-GGUF
 
 ## Resumen
+`Qwen3.5-9B-RANA-abliterated-GGUF` es una coleccion de cuantizaciones GGUF publicadas por mradermacher a partir del modelo `abliterant/Qwen3.5-9B-RANA-abliterated`, una variante "abliterated" (sin rechazo de contenido) del modelo Qwen3.5 de 9B de Alibaba. El modelo base incluye capacidad vision-language segun los tags del repositorio y esta etiquetado como conversacional y compatible con endpoints. El paquete de pesos completos registra 9.197.093.888 parametros y una licencia Apache 2.0.
 
-Qwen3.5-9B-RANA-abliterated-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo abliterant/Qwen3.5-9B-RANA-abliterated, generadas y publicadas por mradermacher. El modelo de partida es una variante "abliterated" de Qwen3.5-9B, derivada de la familia Qwen3.5 de Alibaba, con capacidades de vision-lenguaje y aproximadamente 9.197 millones de parametros. La abliteracion elimina o atenua direcciones de activacion asociadas a rechazos, por lo que el resultado se distribuye como modelo "uncensored" con fines de investigacion.
+El aporte de este repositorio concreto es la conversion a formato GGUF con 12 cuantizaciones estaticas (desde Q2_K de 4,1 GB hasta f16 de 18,5 GB) mas dos ficheros mmproj para el componente multimodal (0,7 GB en Q8_0 y 1,0 GB en f16). Esto permite ejecutar el modelo en llama.cpp, Ollama y otros motores compatibles con GGUF sobre GPU de consumo, algo inviable con los pesos originales en precision completa.
 
-La aportacion principal de este repositorio es la coleccion de ficheros GGUF listos para ejecutarse en llama.cpp, Ollama, LM Studio y otros motores compatibles, con cuantizaciones que van de 4,1 GB (Q2_K) a 18,5 GB (f16) y suplementos multimodales mmproj en Q8_0 y f16. La licencia del modelo de partida es Apache 2.0 y el repositorio solo declara soporte de ingles (en). El modelo fue publicado el 25 de diciembre de 2026 y no registra descargas ni likes en el momento de la consulta.
+Es relevante ahora porque la familia Qwen3.5 es reciente y el ecosistema de cuantizaciones GGUF es la via principal para desplegar modelos de 9B con vision en hardware modesto. Ademas, la variante abliterated esta pensada para casos donde se requiere menor filtrado de contenido en generacion, aunque ello conlleva riesgos de seguridad que deben evaluarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer derivado de la familia Qwen3.5 (no se detalla variante exacta en la model card) |
-| Parametros totales | 9.197.093.888 (~9,2 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base de la familia Qwen3.5, con componente vision-language segun tags) |
+| Parametros totales | 9.197.093.888 (~9,2B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 (estaticas, sin imatrix) |
+| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K; mmproj en Q8_0 y f16 |
 | Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (modelo base Hugging Face) y GGUF (cuantizaciones de este repo) |
+| Formato de pesos | GGUF (cuantizaciones estaticas), mas pesos transformers originales referenciados en el modelo base |
 
 ## Arquitectura y entrenamiento
+No hay informacion detallada sobre la arquitectura en la model card de este repositorio; los tags apuntan a la familia Qwen3.5 con capacidad vision-language y a una modificacion mediante "abliteration", tecnica que identifica y anula las direcciones de activacion asociadas a los mecanismos de rechazo de contenido para eliminar la negativa a responder. El modelo base `abliterant/Qwen3.5-9B-RANA-abliterated` recibe el filtro sobre Qwen3.5-9B de 9.197.093.888 parametros.
 
-La model card no detalla la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni procesos de alineacion como RLHF o DPO. Los metadatos del Hub apuntan a un modelo de ~9,2 mil millones de parametros de la familia Qwen3.5, con etiquetas que indican soporte vision-lenguaje (vision-language) y conversacional (conversational), lo que sugiere un transformer multimodal con adaptador de proyeccion tratado como mmproj en las cuantizaciones GGUF.
-
-La particularidad tecnica de esta derivacion es la abliteracion (abliteration), una tecnica que identifica y elimina o proyecta fuera direcciones de activacion asociadas a respuestas de rechazo en los pesos del modelo. El resultado es una variante "uncensored" que suele reducir la tasa de negativas, a costa de posibles degradaciones en coherencia y seguir instrucciones. Las cuantizaciones de este repo son estaticas (convertidas con unquantised/static); la model card indica que no se han publicado cuantizaciones con imatrix/weighted en el momento de la publicacion.
+No se detallan datos de entrenamiento (numero de tokens, composicion del dataset) ni metodos de alineamiento como RLHF o DPO en la informacion disponible. Tampoco se especifica si hay innovaciones tecnicas adicionales mas alla de la cuantizacion GGUF (las cuantizaciones i1 con imatrix se publican en un repositorio separado: `mradermacher/Qwen3.5-9B-RANA-abliterated-i1-GGUF`).
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno en ingles.
-- Procesamiento de entradas multimodales (imagenes) mediante los ficheros suplementarios mmproj (Q8_0 o f16).
-- Razonamiento y generacion de codigo, esperables en un modelo de la familia Qwen3.5 (no verificado en la model card).
-- Comportamiento "uncensored": reduccion de rechazos a peticiones por efeito de la abliteracion.
-- Compatibilidad con endpoints tipo OpenAI (tag endpoints_compatible).
-- No se documentan en la model card capacidades especificas de tool calling, agentes, audio, ni modo de razonamiento explicito.
+- Generacion de texto conversacional multi-turno (tag `conversational`).
+- Capacidad vision-language, dado que el repositorio incluye ficheros mmproj para el modulo multimodal; el uso con imagenes requiere cargar el mmproj junto al modelo principal en engines como llama.cpp.
+- Comportamiento "abliterated": menor tasa de rechazo de contenido frente al modelo Qwen3.5 original.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Soporte de tool calling, razonamiento, matematicas o agentes multi-step: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; el unico idioma declarado es ingles (`en`).
 
 ## Casos de uso
-
-- Investigacion sobre alineacion y seguridad: comparar la tasa de rechazo entre el modelo base Qwen3.5-9B y la variante abliterada en un corpus de prompts estandarizado, para medir el efecto de la ablacion de direcciones de rechazo.
-- Evaluacion de robustez de cuantizaciones: ejecutar el modelo en distintos niveles (Q2_K a Q8_0) sobre benchmark de perplejidad y calidad para cuantificar la degradacion de las cuantizaciones extremas.
-- Experimentacion local en consumidor: ejecutar un modelo de ~9B multimodal con Q4_K_M (5,9 GB) en una GPU de 8-12 GB para prototipar asistentes conversacionales con entrada de imagen sin depender de APIs.
-- Analisis multimodal de documentos: usar los ficheros mmproj para extraer descripciones de capturas y diagramas en pipelines de documentacion o investigacion, siempre dentro de un entorno controlado.
-- Generacion de contenido sin restricciones estilisticas: redaccion creativa o escenarios de roleplay donde las negativas del modelo base interfieren con la evaluacion.
-- Comparativa de formatos GGUF en desarrollo de herramientas: probar cargas en llama.cpp, Ollama o LM Studio para validar exportaciones y suplementos mmproj en flujos propios de integracion.
-- Trabajo academico sobre des-rechazo: docencia y demostraciones sobre como una tecnica de intervencion en pesos modifica el comportamiento de un modelo de ~9B, con la cautela de que no hay evaluacion publicada de esta variante.
+- Procesamiento de imagenes en local con vision: cargando el fichero `mmproj` junto con una cuantizacion Q4_K_M o Q5_K_M en llama.cpp, se puede describir o analizar imagenes en hardware de consumo con un modelo de ~6 GB.
+- Asistente conversacional sin filtros para investigacion en seguridad de IA: la variante abliterated permite estudiar comportamientos de modelos sin rechazo de contenido en entornos controlados.
+- Despliegue en Ollama o motores GGUF: el modelo es directamente utilizable en pipelines locales que ya usan GGUF, sin necesidad de GPU de datacenter.
+- Generacion de contenido editorial creativo sin restricciones: redaccion de textos donde el modelo original rechaza determinadas peticiones (ficcion explicita, temas sensibles), con la advertencia de revision humana.
+- Evaluacion comparativa de cuantizaciones: los 12 niveles GGUF permiten medir el impacto de cuantizacion en calidad para un modelo de 9B con vision.
+- Prototipado de aplicaciones VLM en estaciones de trabajo: el par f16 (18,5 GB) + mmproj-f16 sirve como referencia de maxima calidad para comparar con cuantizaciones menores durante el desarrollo.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada (con KV cache adicional para contexto, no disponible en la model card):
-  - Q2_K (4,1 GB): ~5-6 GB de VRAM.
-  - Q4_K_M (5,9 GB): ~7-8 GB de VRAM, opcion recomendada por el autor como rapida.
-  - Q8_0 (9,9 GB) y f16 (18,5 GB): 12-24 GB de VRAM segun contexto.
-  - mmproj: 0,7 GB (Q8_0) o 1,0 GB (f16) adicionales para vision.
-- GPU recomendadas: tarjetas consumer de 8-12 GB (RTX 3060 12 GB, RTX 4070, RTX 4080/4090) para Q4_K_M; A10G/A100/H100 solo necesarias para f16 o contextos largos.
-- Cabe en GPU consumer: si, con cuantizaciones Q2_K a Q5_K en GPU de 8-12 GB. Las versiones Q8_0 y f16 requieren GPUs de gama alta o descarga CPU-GPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, KoboldCpp, Jan u otros motores GGUF; el modelo base tambien puede cargarse con la libreria transformers del Hub.
-- Latencia y throughput estimados: no disponibles; el autor indica que Q4_K_S y Q4_K_M son las opciones rapidas recomendadas, y Q8_0 como "fast, best quality".
+- VRAM estimada segun cuantizacion: Q2_K ~4,1 GB; Q4_K_M ~5,9 GB; Q8_0 ~9,9 GB; f16 ~18,5 GB (tamanos de fichero, debe sumarse overhead de KV cache y, para vision, los ~0,7-1,0 GB del mmproj).
+- GPU recomendadas: no disponible en la documentacion, pero por tamano encaja en RTX 3060 12 GB, RTX 4070, RTX 4080 y RTX 4090 con cuantizaciones Q4-Q8; en A100/H100 sin problema con f16.
+- Cabe en GPU de consumo: si, con cuantizaciones Q4_K_S/Q4_K_M (unos 5,6-5,9 GB) en GPUs de 8 GB o superiores; con Q8_0 en GPUs de 12 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; los ficheros mmproj habilitan inferencia multimodal en llama.cpp. vLLM y TGI no se mencionan para GGUF en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Vision | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-RANA-abliterated-GGUF (este) | ~9,2 B | no disponible | sin benchmarks publicados | Apache 2.0 | GGUF en HF (mradermacher) |
-| abliterant/Qwen3.5-9B-RANA-abliterated | ~9,2 B | no disponible | sin benchmarks publicados | Apache 2.0 | safetensors en HF |
-| Qwen3.5-9B (modelo base de Alibaba) | ~9,2 B | no disponible | no disponible (sin datos en la informacion proporcionada) | Apache 2.0 | no disponible (no se han verificado enlaces) |
-
-La comparativa se limita a las variantes referenciadas por el propio autor; no se dispone de datos de otros modelos de 9B comparables en la informacion proporcionada.
+| Qwen3.5-9B-RANA-abliterated-GGUF (este) | ~9,2B | no disponible | Si (via mmproj) | Apache 2.0 | GGUF |
+| abliterant/Qwen3.5-9B-RANA-abliterated (base) | ~9,2B | no disponible | Si (tag vision-language) | Apache 2.0 | Pesos transformers |
+| Qwen3.5-9B (original de Alibaba) | ~9B | no disponible | no disponible | Apache 2.0 (asumida por la familia Qwen) | Pesos originales |
+| mradermacher/Qwen3.5-9B-RANA-abliterated-i1-GGUF | ~9,2B | no disponible | Si | Apache 2.0 | GGUF con imatrix |
 
 ## Limitaciones y advertencias
-
-- La abliteracion elimina pesos asociados al rechazo; esto puede incrementar la probabilidad de generar contenido danos o inapropiado, y reducir la calidad de seguimiento de instrucciones en tareas que requieren negativas.
-- Riesgo de alucinacion no evaluado: no hay benchmarks ni evaluaciones publicadas para esta variante.
-- Idioma: la model card solo declara ingles (en); el multilingue no esta garantizado en esta derivacion.
-- Longitud de contexto y licencia de uso en produccion no estan documentadas en la model card; la licencia del modelo base es Apache 2.0, pero la modificacion abliterada puede tener implicaciones legales y de responsabilidad no aclaradas por el autor.
-- Las cuantizaciones Q2_K y Q3_K_M (marcada por el autor como "lower quality") degradan la calidad; Q4_K_M o superior son las opciones mas seguras.
-- Solo hay cuantizaciones estaticas; no hay imatrix/weighted quants, lo que puede penalizar la calidad en cuantizaciones bajas.
-- Repositorio recien publicado (0 descargas, 0 likes): sin validacion de la comunidad ni de pares.
-- Los ficheros mmproj son necesarios para el uso multimodal; las cuantizaciones de texto no incluyen el proyector.
-- El tag "uncensored" no implica que el modelo sea seguro; cualquier despliegue en produccion debe acompanarse de filtros y politicas propias.
+- El proceso de abliteration reduce los mecanismos de rechazo: el modelo puede generar contenido danino, ilegal o inapropiado que el original rechazaria. No es apto para produccion sin capas de moderacion adicionales.
+- Solo se declara soporte de ingles (`en`); el rendimiento en castellano no esta verificado.
+- Riesgo de alucinacion: no hay datos de benchmarks que cuantifiquen su fiabilidad, y la cuantizacion degrada aun mas la calidad en niveles bajos (Q2_K, Q3_K_S).
+- Los ficheros Q3_K_M estan marcados como "lower quality" por el propio autor; para calidad fiable usar Q4_K_M o superiores.
+- El componente multimodal requiere cargar correctamente el mmproj; omitirlo elimina la capacidad de vision.
+- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad sobre los contenidos generados recae en el usuario.
+- Modelo reciente (creado el 25 de diciembre de 2026): ecosistema de evaluacion comparativa minimo (0 likes al momento de la captura).
 
 ## Enlaces
-
 - Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3.5-9B-RANA-abliterated-GGUF
 - Modelo base: https://huggingface.co/abliterant/Qwen3.5-9B-RANA-abliterated
-- Lista de cuantizaciones y descargas: https://hf.tst.eu/model#Qwen3.5-9B-RANA-abliterated-GGUF
-- FAQ de peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de perplejidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Comentarios sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Web del autor: https://www.nethype.de/
+- Variante con cuantizaciones i1 (imatrix): https://huggingface.co/mradermacher/Qwen3.5-9B-RANA-abliterated-i1-GGUF
+- Pagina de resumen de descargas: https://hf.tst.eu/model#Qwen3.5-9B-RANA-abliterated-GGUF
+- Guia de uso de GGUF de TheBloke: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y peticiones de modelos: https://huggingface.co/mradermacher/model_requests

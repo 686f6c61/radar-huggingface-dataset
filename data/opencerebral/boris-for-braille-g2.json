@@ -1,0 +1,104 @@
+{
+  "schema": 2,
+  "id": "opencerebral/Boris-For-Braille-G2",
+  "slug": "opencerebral-boris-for-braille-g2",
+  "author": "opencerebral",
+  "url": "https://huggingface.co/opencerebral/Boris-For-Braille-G2",
+  "created_at": "2026-12-29T00:49:38.000Z",
+  "updated_at": "2026-12-29T01:02:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "boris2",
+    "text-generation",
+    "base-model",
+    "small-language-model",
+    "causal-lm",
+    "braille",
+    "ueb",
+    "grade-2-braille",
+    "weight-editing",
+    "custom_code",
+    "en",
+    "dataset:karpathy/climbmix-400b-shuffle",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:HuggingFaceTB/cosmopedia",
+    "base_model:opencerebral/Boris-2",
+    "base_model:finetune:opencerebral/Boris-2",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 144192782,
+  "parameters_human": "144.2M",
+  "storage_bytes": 1155784491,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "opencerebral/Boris-2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "BrailleSwag (Grade 2)",
+      "metric": "acc_norm",
+      "value": 47.21
+    },
+    {
+      "task": null,
+      "dataset": "ARC-E for Braille (Grade 2)",
+      "metric": "acc_norm",
+      "value": 54.29
+    },
+    {
+      "task": null,
+      "dataset": "ARC-C for Braille (Grade 2)",
+      "metric": "acc_norm",
+      "value": 30.03
+    },
+    {
+      "task": null,
+      "dataset": "PIQA for Braille (Grade 2)",
+      "metric": "acc_norm",
+      "value": 69.86
+    },
+    {
+      "task": null,
+      "dataset": "BrailleBench ContractionBench (Grade 2)",
+      "metric": "acc_norm",
+      "value": 70.49
+    },
+    {
+      "task": null,
+      "dataset": "BrailleBench DotSense (Grade 2)",
+      "metric": "acc_norm",
+      "value": 32.06
+    },
+    {
+      "task": null,
+      "dataset": "BrailleBench BrailleQA (Grade 2)",
+      "metric": "acc_norm",
+      "value": 32.5
+    }
+  ],
+  "sources": []
+}

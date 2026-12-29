@@ -2,47 +2,50 @@
 
 ## Resumen
 
-Furina 2B es un modelo de lenguaje afinado para roleplay y conversación, desarrollado por el usuario LZYYuBai y publicado en Hugging Face en formato GGUF para su uso con llama.cpp. Se trata de un ajuste sobre Qwen3.5-2B, el modelo base de 2.000 millones de parámetros de Alibaba, orientado a la generación de texto conversacional en chino (etiqueta de idioma principal: zh).
+Furina-2B es un modelo de 2.000 millones de parametros derivado de Qwen/Qwen3.5-2B y ajustado por el usuario LZYYuBai para tareas de chat y roleplay en chino. Se distribuye como cuantizaciones GGUF listas para usarse con llama.cpp y se publica bajo una licencia personalizada denominada mitnc-1.0. El repositorio es de acceso restringido: requiere aceptar las condiciones en Hugging Face antes de descargar los pesos.
 
-El modelo resuelve la necesidad de disponer de un modelo ligero, ejecutable en hardware de consumo, especializado en interacciones de roleplay y chat, un nicho donde los modelos de tamaño pequeño y cuantizados tienen gran demanda. Su licencia Apache 2.0, heredada del modelo base, permite su uso comercial sin restricciones adicionales.
+El modelo hereda la arquitectura de su base Qwen3.5-2B (familia Qwen), con 1.881.825.088 parametros segun los metadatos del Hub y un tamano de repositorio de 3,3 GB, compatible con inferencia en hardware de consumo. Su proposito principal es la generacion de conversaciones orientadas a personaje y asistente en chino, con formato de pesos GGUF para despliegue local.
 
-Cabe destacar que el repositorio está marcado como restringido (gated), por lo que es necesario aceptar unas condiciones en Hugging Face antes de poder descargar los pesos. No se ha publicado una model card detallada con datos de entrenamiento ni benchmarks en la información disponible.
+La relevancia practica de este modelo es limitada: el repo tiene 2 descargas y 1 like en la fecha de actualizacion, y la informacion publicada no incluye detalles de entrenamiento, datos de ajuste ni evaluaciones. Se trata de un fine-tune comunitario de nicho mas que de un modelo de referencia. Quien lo evalue debe asumir la falta de documentacion y proceder con la base Qwen3.5-2B como principal fuente de especificaciones arquitectonicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (familia Qwen3.5, no disponible el detalle exacto) |
-| Parametros totales | 1.881.825.088 (~1,88 B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones concretas no disponibles) |
-| Idiomas soportados | Chino (zh); capacidad multilingüe heredada de Qwen3.5 no documentada |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp); tamano del repo: 3,3 GB |
+| Arquitectura | Heredada de Qwen/Qwen3.5-2B (transformer; detalles no disponibles) |
+| Parametros totales | 1.881.825.088 |
+| Parametros activos | No disponible (no es MoE, segun los datos publicados) |
+| Longitud de contexto | No disponible en la ficha del modelo; se debe consultar Qwen/Qwen3.5-2B |
+| Tipos de cuantizacion | GGUF (variantes exactas no disponibles) |
+| Idiomas soportados | Chino (zh) |
+| Licencia | mitnc-1.0 (personalizada; acceso gated) |
+| Formato de pesos | GGUF (libreria llama.cpp) |
+| Pipeline | text-generation |
+| Tamano del repositorio | 3,3 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B, un transformer decoder-only de la familia Qwen de Alibaba. El ajuste (fine-tuning) se ha realizado aparentemente con datos orientados a roleplay y conversación, aunque la ficha original no detalla el dataset empleado, el numero de tokens de entrenamiento ni si se aplicaron tecnicas como RLHF o DPO. No hay informacion disponible sobre innovaciones tecnicas especificas introducidas en el ajuste.
+Furina-2B es un fine-tune de Qwen/Qwen3.5-2B. No se ha publicado informacion sobre el proceso de ajuste: ni el numero de tokens de entrenamiento, ni la composicion del dataset de roleplay, ni si se empleo RLHF, DPO u otro metodo de alineacion. Tampoco se detallan innovaciones tecnicas del ajuste (decodificacion especulativa, atencion lineal, etc.). Los tags del repositorio indican uso conversacional y de roleplay en chino, y la etiqueta, base_model:quantized:Qwen/Qwen3.5-2B, sugiere que el ajuste o la distribucion se realizo sobre una cuantizacion del modelo base.
 
-La distribucion en GGUF permite ejecutar el modelo en CPU y GPU mediante llama.cpp, con soporte de cuantizacion por debajo de precisión completa, lo que reduce significativamente los requisitos de memoria.
+Dado que la informacion del ajuste es escasa, la arquitectura efectiva del modelo coincide con la de Qwen3.5-2B en configuracion estándar de transformer. Cualquier criterio de calidad, contexto o rendimiento debe contrastarse directamente con la model card de Qwen/Qwen3.5-2B, no con las etiquetas de este fork.
 
 ## Capacidades
 
-- Generacion de texto conversacional en chino, con especializacion en roleplay.
-- Chat multi-turno (pipeline text-generation, etiqueta conversational).
-- Compatibilidad con el ecosistema llama.cpp (inferencia local en CPU/GPU).
-- Capacidades heredadas de Qwen3.5-2B (razonamiento, codigo, matematicas) presumiblemente presentes, aunque no documentadas para este ajuste.
-- No hay informacion disponible sobre tool calling, soporte de agentes, vision, audio ni modo de pensamiento (thinking mode) para esta variante afinada.
+- Generacion de texto conversacional en chino, orientada a dialogos de roleplay y chat.
+- Capacidad multilingue: el repositorio declara unicamente zh; no se garantiza espanol ni ingles.
+- Soporte de tool calling / function calling: no disponible (no declarado).
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades de vision o audio: no disponibles.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Roleplay interactivo en chino: el modelo esta afinado especificamente para mantener personajes ficticios en conversaciones largas, adecuado para chatbots de entretenimiento.
-- Compañeros de conversacion en local: con ~1,88 B de parametros cabe en portatiles y equipos sin GPU dedicada mediante llama.cpp.
-- Prototipado de chatbots: su tamano reducido permite iterar rapidamente en el desarrollo de agentes conversacionales antes de escalar a modelos mayores.
-- Generacion de dialogos creativos: util para escritores que necesiten generar dialogos de personajes en chino como material de partida.
-- Integracion en aplicaciones moviles o de escritorio: el formato GGUF facilita el despliegue embebido con backends como Ollama o LM Studio.
-- Investigacion sobre fine-tuning de roleplay: sirve como ejemplo de ajuste ligero sobre Qwen3.5-2B para estudiar como el roleplay afecta a las capacidades base del modelo.
+- Personaje conversacional local en chino: el modelo se distribuye en GGUF y puede servirse con llama.cpp para mantener un asistente o personaje de rol en un dispositivo con GPU de consumo, sin depender de API externas.
+- Prototipado de chatbots de nicho en chino: ideal para validar prompts de personaje y flujos multi-turno antes de invertir en modelos mayores, gracias a su tamano de 1,88 miles de millones de parametros.
+- Aplicaciones offline en portatiles: la cuantizacion GGUF permite ejecutar el modelo en CPU o GPU integrada, util en escenarios sin conectividad o con restricciones de privacidad.
+- Evaluacion de tecnicas de prompting y system prompts en chino: su especializacion en roleplay lo convierte en un sujeto de prueba para comparar estilos de instruccion en conversacion.
+- Integracion en entornos llama.cpp / servidores compatibles con la API de OpenAI: al llevar el tag endpoints_compatible, puede conectarse a frameworks de chat existentes y servir como ventana conversacional.
+- Experimentos de investigacion sobre fine-tunes comunitarios: comparar el comportamiento de este ajuste frente a la base Qwen3.5-2B en tareas de dialogo, como referencia para medir el efecto del ajuste de dominio.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +53,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM / memoria estimada: con un tamano de repo de 3,3 GB en GGUF, el modelo completo cabe en GPUs de 4-6 GB de VRAM o en RAM de sistemas con 8 GB; las cuantizaciones mas agresivas (Q4 y similares) reducen aun mas el consumo.
-- GPUs recomendadas: cualquier GPU de consumo con 4 GB o mas de VRAM (por ejemplo RTX 3060, RTX 4060); no requiere GPUs de centro de datos.
-- Consumer GPUs: si, es un modelo pensado para hardware de consumo gracias a su tamano de ~1,9 B de parametros y el formato GGUF.
-- Despliegue: llama.cpp (libreria principal del repo), compatible indirectamente con Ollama, LM Studio y otros runtimes que consuman GGUF.
-- Latencia y throughput: no disponible; al ser un modelo de ~2 B de parametros, se esperan velocidades altas incluso en CPU moderna.
+- Estimacion de VRAM: no disponible por cuantizacion oficial. Como referencia, para un modelo de 1,88 miles de millones de parametros caben esperarse rangos aproximados de 2-4 GB en cuantizaciones de 4-8 bits, pero este dato no consta en el repositorio.
+- GPU recomendadas: no especificadas. Por tamano, compatible con RTX 3060, RTX 4060, RTX 4090 y hardware Apple Silicon en la mayoria de cuantizaciones GGUF.
+- GPU de consumo: si, encaja previsiblemente en GPUs de consumo con 4-8 GB de VRAM, aunque no hay fichas confirmadas en el repo.
+- Opciones de despliegue: llama.cpp (formato declarado). No se documentan integraciones con vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Licencia | Especializacion |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| LZYYuBai/furina-2b | ~1,88 B | GGUF | Apache 2.0 | Roleplay / chat en chino |
-| Qwen/Qwen3.5-2B (base) | ~2 B | Safetensors | Apache 2.0 | Modelo generalista |
-| Otros fine-tunes de roleplay sobre Qwen | ~2 B | GGUF / Safetensors | Variable | Roleplay |
+| Furina-2B | 1,88 B | No disponible | mitnc-1.0 (gated) | GGUF, acceso restringido |
+| Qwen/Qwen3.5-2B | 2 B | Ver model card del base | Ver licencia del base | Público |
+| No disponible | — | — | — | — |
 
-Frente a su modelo base, furina-2b aporta especializacion en roleplay a costa de posibles perdidas en tareas generales, y se distribuye unicamente en GGUF. No hay datos de rendimiento comparativo disponibles.
+Alternativas comparables adicionales no disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma principal: chino (zh); el rendimiento en castellano o ingles no esta documentado y probablemente sea inferior o no garantizado.
-- Riesgo de alucinacion: inherente a modelos de ~2 B de parametros, especialmente tras un fine-tuning de roleplay que puede degradar la factualidad.
-- No hay model card detallada: se desconocen datos de entrenamiento, longitud de contexto y cuantizaciones exactas, lo que complica su evaluacion para produccion.
-- Acceso restringido (gated): hay que aceptar condiciones en Hugging Face antes de descargar, lo que añade friccion al despliegue.
-- Sesgos: no documentados; al tratarse de un modelo de roleplay, puede generar contenido ficticio o inapropiado si no se aplican salvaguardas.
-- Uso comercial: permitido por la licencia Apache 2.0, aunque conviene revisar las condiciones del gating del repositorio.
-- Adopcion minima: 0 descargas y 1 like en el momento de la ficha, sin historial comunitario que respalde su calidad.
+- Sesgos conocidos: no documentados; al tratarse de un fine-tune de roleplay sin fichas de evaluacion, existe riesgo de respuestas sesgadas o de personaje no controladas.
+- Riesgo de alucinacion: no medido; los modelos de 2B con ajuste conversacional muestran tipicamente mayor propension a alucinar que modelos mayores, sin datos aqui para acotarlo.
+- Limitacion idiomatica: solo declarado zh; no se garantiza calidad en espanol ni ingles.
+- Acceso restringido: el repositorio es gated; es obligatorio aceptar condiciones en Hugging Face antes de descargar.
+- Licencia: mitnc-1.0 (personalizada); hay que leer los terminos del repositorio antes de uso comercial, ya que la licencia no es estandar y sus restricciones no estan detalladas en la informacion disponible.
+- Advertencia de produccion: repo con 2 descargas y 1 like; sin documentacion de entrenamiento ni benchmarks, no es recomendable como dependencia de produccion sin evaluacion previa propia.
+- No se documentan mecanismos adicionales de seguridad (filtros, aligning, mitigaciones de jailbreak).
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/LZYYuBai/furina-2b
+- Hugging Face: https://huggingface.co/LZYYuBai/furina-2b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-
-No se han encontrado enlaces adicionales (paper, blog o demo) en la informacion disponible.

@@ -1,0 +1,46 @@
+{
+  "schema": 2,
+  "id": "AJS48/DF-mini-2M",
+  "slug": "ajs48-df-mini-2m",
+  "author": "AJS48",
+  "url": "https://huggingface.co/AJS48/DF-mini-2M",
+  "created_at": "2026-12-29T03:47:14.000Z",
+  "updated_at": "2026-12-29T04:10:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "decision-model",
+    "intent-classification",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1824788,
+  "parameters_human": "1.8M",
+  "storage_bytes": 7302200,
+  "storage_human": "7 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

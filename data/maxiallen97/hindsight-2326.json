@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "MaxiAllen97/Hindsight-2326",
+  "slug": "maxiallen97-hindsight-2326",
+  "author": "MaxiAllen97",
+  "url": "https://huggingface.co/MaxiAllen97/Hindsight-2326",
+  "created_at": "2026-12-28T21:44:03.000Z",
+  "updated_at": "2026-12-28T22:32:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "fiction",
+    "worldbuilding",
+    "character",
+    "time-capsule",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen3-14B",
+    "base_model:quantized:Qwen/Qwen3-14B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 14768307200,
+  "parameters_human": "14.77B",
+  "storage_bytes": 9003247384,
+  "storage_human": "9.0 GB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-14B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

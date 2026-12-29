@@ -24,13 +24,13 @@
     "4bit",
     "en",
     "dataset:Codemaster67/Unichem_10M",
-    "base_model:Codemaster67/Olmo-1b_token_extension_modern_molbert",
-    "base_model:adapter:Codemaster67/Olmo-1b_token_extension_modern_molbert",
+    "base_model:sauravroy34/Olmo-1b_token_extension_modern_molbert",
+    "base_model:adapter:sauravroy34/Olmo-1b_token_extension_modern_molbert",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 10,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "sauravroy34/olmo_1b_vocab_extension_10m",
+  "renamed_at": "2026-12-29T03:04:37.719Z",
   "benchmarks": [],
   "sources": [
     {

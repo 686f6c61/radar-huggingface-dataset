@@ -30,7 +30,7 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 65627848,
+  "storage_bytes": 65863749,
   "storage_human": "66 MB",
   "context_length": null,
   "base_model": "MiniMaxAI/MiniMax-H3",

@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "At1uri/rough-vol-calibration-engine",
+  "slug": "at1uri-rough-vol-calibration-engine",
+  "author": "At1uri",
+  "url": "https://huggingface.co/At1uri/rough-vol-calibration-engine",
+  "created_at": "2026-12-29T02:29:05.000Z",
+  "updated_at": "2026-12-29T02:29:18.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "safetensors",
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gated_residual_mlp",
+    "quantitative-finance",
+    "rough-volatility",
+    "rbergomi",
+    "options",
+    "implied-volatility",
+    "volatility-skew",
+    "institutional-trading",
+    "dataset:At1uri/rough-vol-calibration-benchmarks",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5689,
+  "parameters_human": "5689",
+  "storage_bytes": 23652,
+  "storage_human": "23652 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Rough Bergomi Parameter Calibration from IV Skew",
+      "dataset": "At1uri/rough-vol-calibration-benchmarks",
+      "metric": "Mean OOS Pearson IC",
+      "value": 0.9997
+    },
+    {
+      "task": "Rough Bergomi Parameter Calibration from IV Skew",
+      "dataset": "At1uri/rough-vol-calibration-benchmarks",
+      "metric": "Ultra-Rough Regime Detection (H < 0.18)",
+      "value": 1
+    },
+    {
+      "task": "Rough Bergomi Parameter Calibration from IV Skew",
+      "dataset": "At1uri/rough-vol-calibration-benchmarks",
+      "metric": "Hurst H OOS MAE",
+      "value": 0.00142
+    }
+  ],
+  "sources": []
+}

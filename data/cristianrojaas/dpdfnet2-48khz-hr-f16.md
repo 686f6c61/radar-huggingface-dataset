@@ -2,91 +2,86 @@
 
 ## Resumen
 
-dpdfnet2-48khz-hr-f16 es una conversión a formato safetensors en precisión de 16 bits de los pesos del modelo `dpdfnet2_48khz_hr` desarrollado por Ceva-IP, un sistema de mejora de voz (speech enhancement) y supresión de ruido de banda completa (fullband) que opera a 48 kHz. El modelo elimina el ruido de fondo de grabaciones de voz manteniendo la señal hablada, y está pensado para su integración en pipelines de audio en tiempo real o en procesado por lotes.
+`dpdfnet2-48khz-hr-f16` es una conversion a safetensors en precision de 16 bits de los pesos del modelo `dpdfnet2_48khz_hr` de [Ceva-IP/DPDFNet](https://huggingface.co/Ceva-IP/DPDFNet), una red de mejora de voz que elimina el ruido de fondo en grabaciones fullband de 48 kHz. El modelo original lo desarrolla Ceva-IP y esta descrito en el articulo arXiv 2512.16420; el repositorio aqui presentado, mantenido por CristianRojaas, es una obra derivada que solo cambia el formato y la precision de los pesos, sin reentrenar ni modificar la red.
 
-El repositorio, publicado por CristianRojaas, no contiene el grafo computacional sino únicamente los pesos en safetensors con nombres y formas compatibles con PyTorch, listos para ser cargados por código propio como el que usa el proyecto AI-Voice-InterConnector. El modelo base cuenta con 2.582.609 parámetros totales, lo que lo sitúa en la categoría de modelos ligeros aptos para ejecución en CPU o GPU de gama baja.
+Resuelve un problema concreto de procesado de audio: la supresion de ruido en senales de voz de banda completa (48 kHz), un escenario habitual en telefonia VoIP de alta calidad, grabacion de podcast, conferencias y pipelines de voz para asistentes. Con aproximadamente 2,58 millones de parametros, es un modelo muy ligero, disenado para ejecutarse en tiempo real y en hardware modesto, incluidos procesadores moviles o integrados.
 
-Su relevancia radica en que ofrece una alternativa de código abierto bajo licencia Apache-2.0 para limpieza de voz de alta fidelidad (48 kHz), un caso de uso creciente en telefonía VoIP, grabación de podcast, asistentes de voz y preprocesado para modelos de reconocimiento de habla. Al ser una obra derivada sin reentrenamiento, la fidelidad respecto al original de Ceva-IP es prácticamente total: la diferencia en el audio limpio queda más de 70 dB por debajo de la señal.
+Es relevante ahora porque el original solo se distribuye como grafo ONNX, mientras que esta version expone los pesos en safetensors con nombres y formas de PyTorch, lo que permite integrar la red en codigo propio, como hace [AI-Voice-InterConnector](https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector). La conversion es reproducible y verificable mediante SHA-256, y las diferencias de audio respecto al ONNX original quedan por debajo de -70 dB respecto a la senal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (red de mejora de voz de Ceva-IP; el repo solo contiene pesos) |
-| Parametros totales | 2.582.609 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de audio; ventana y salto en metadatos del archivo) |
-| Tipos de cuantizacion | F16 (63 tensores de matrices) y F32 (105 tensores de sesgos, normalizaciones y escalas) |
-| Idiomas soportados | No disponibles (independiente del idioma; procesa señal de audio) |
+| Arquitectura | Red neuronal de mejora de voz especifica de dominio (DPDFNet), con capas densas por grupos, celdas recurrentes tipo GRU, convoluciones y normalizacion en frecuencia (dominio ERB); detalles completos en el articulo arXiv 2512.16420 |
+| Parametros totales | 2.582.609 (2.556.032 en F16 + 26.577 en F32) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de audio); ventana y salto de procesamiento en metadatos del archivo |
+| Tipos de cuantizacion | F16 para matrices de capas densas, recurrentes y convoluciones de mezcla de canales; F32 para sesgos, normalizaciones, escalas por canal y convoluciones restantes |
+| Idiomas soportados | no disponible (procesado de audio independiente del idioma) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`model.safetensors`) |
-| Frecuencia de muestreo | 48 kHz |
-| Pipeline | audio-to-audio |
-| Modelo base | Ceva-IP/DPDFNet |
-| Tamano del repo | 0.0 GB (redondeado en el Hub) |
+| Formato de pesos | safetensors (63 tensores F16, 105 tensores F32) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo original. Por los nombres de los tensores descritos en la model card (celdas recurrentes con orden de puertas `torch.nn.GRU`, convoluciones con normalización por lotes incorporada, normalizaciones ERB y espectrales, y un decodificador ERB), se trata de una red híbrida que combina procesado en dominio espectral (bandas ERB) con capas recurrentes y convolucionales, típica de los sistemas de mejora de voz. No se especifica si emplea atención, estado espacio-temporal u otras innovaciones.
+DPDFNet es una arquitectura de supresion de ruido orientada a voz fullband a 48 kHz. La red combina capas densas por grupos, celdas recurrentes (GRU con puertas ordenadas como en `torch.nn.GRU`: olvido, actualizacion y candidato), convoluciones y modulos de normalizacion en el dominio de bandas ERB (`erb_norm`, `erb_dec`, `spec_norm`). Las convoluciones llevan incorporada su normalizacion por lotes, tal como aparecian en el grafo ONNX original. La frecuencia de muestreo, la ventana y el salto de procesamiento se almacenan como metadatos del archivo safetensors.
 
-No se dispone de datos sobre el corpus de entrenamiento, el número de tokens o horas de audio, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO (poco habituales en modelos de audio). La conversión aquí publicada no reentrena ni modifica el modelo: solo cambia el formato (de ONNX a safetensors) y la precisión de las matrices densas, recurrentes y convolucionales a 16 bits, manteniendo en 32 bits los sesgos, normalizaciones y escalas por canal. Los nombres y formas siguen la convención de PyTorch, y las convoluciones ya incorporan su normalización por lotes como en el ONNX original. La conversión es reproducible bit a bit.
+No se dispone de informacion sobre el corpus de entrenamiento, el numero de tokens o muestras, ni sobre el uso de tecnicas de ajuste por refuerzo o preferencias. El repositorio no reentrena el modelo: es una conversion directa del archivo `onnx/dpdfnet2_48khz_hr.onnx` (revision `dd6818d00f50c836fed43a6243ebe49116de5964`, SHA-256 `7f0575a5cec0ba4ffd8f8bd657e06d007e4ccdd955d76faab922b9d3291dc14b`) a pesos en PyTorch safetensors. La fidelidad de la conversion se valido comparando el audio resultante con el del ONNX Runtime original: la diferencia queda mas de 70 dB por debajo de la senal en dos grabaciones con ruido.
 
 ## Capacidades
 
-- Supresión de ruido de fondo en grabaciones de voz a 48 kHz (banda completa).
-- Mejora de voz (speech enhancement) en pipeline audio-to-audio.
-- Procesado de señal independiente del idioma (opera sobre audio, no sobre texto).
-- Ejecución con código propio cargando los pesos safetensors (proyecto AI-Voice-InterConnector).
-- Compatible con conversión a ONNX Runtime, TensorFlow Lite o PyTorch usando el repositorio original de Ceva-IP.
-- No dispone de soporte de tool calling, agentes, visión ni generación de texto: es un modelo exclusivamente de audio.
+- Supresion de ruido de fondo en voz grabada a 48 kHz (fullband), con salida audio-a-audio.
+- Eliminacion de ruido en tiempo real con un modelo de solo ~2,58 M de parametros.
+- Procesado independiente del idioma: actua sobre la senal, no sobre transcripcion o semantica.
+- Ejecucion en codigo propio: los pesos estan en safetensors con nombres y formas de PyTorch, listos para cargar en un grafo definido por el usuario.
+- Metadatos de audio embebidos (frecuencia de muestreo, ventana y salto) para configurar el pipeline de inferencia.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generacion de texto: sus capacidades se limitan al procesado de audio.
 
 ## Casos de uso
 
-- Limpieza de grabaciones de podcast y locución: el modelo elimina ruido de fondo en audio a 48 kHz, frecuencia estándar de producción profesional, manteniendo la calidad de la voz para su publicación directa.
-- Preprocesado para reconocimiento automático de habla (ASR): aplicar el modelo antes de un sistema ASR reduce el ruido ambiental y mejora la tasa de acierto en entornos ruidosos.
-- Telefonía VoIP y videollamadas: al tener solo 2,58 millones de parámetros, puede ejecutarse en tiempo real en CPU o GPU modesta para limpiar la señal del micrófono antes de transmitirla.
-- Asistentes de voz y altavoces inteligentes: integrado en el pipeline de captura, mejora la relación señal-ruido antes de la detección de palabra clave o del reconocimiento de comandos.
-- Restauración de archivos de audio históricos o grabaciones de campo: elimina ruido estacionario (ventiladores, tráfico, zumbido) en material grabado a 48 kHz.
-- Integración en aplicaciones de escritorio mediante AI-Voice-InterConnector: el repositorio está pensado para ser cargado directamente por ese proyecto con código propio, sin depender de ONNX Runtime.
-- Procesado por lotes en servidores: al ser ligero, permite limpiar grandes volúmenes de audio en CPU sin necesidad de GPU dedicada.
+- Telefonia VoIP y videoconferencia en alta calidad: aplicar el modelo como etapa de preprocesado sobre la senal de 48 kHz antes de codificarla, reduciendo ruido de fondo ambiental sin penalizar la inteligibilidad.
+- Limpieza de grabaciones para podcast y cursos: procesar por lotes archivos WAV de 48 kHz para eliminar zumbidos, ventilacion o trafico antes de la edicion final.
+- Pipelines de reconocimiento automatico del habla (ASR) y biometria de voz: usar la salida limpia como entrada de un motor ASR o de verificacion de hablante para mejorar la tasa de error en entornos ruidosos.
+- Aplicaciones de escritorio y moviles autoalojadas: al tener 2,58 M de parametros y pesos en F16, el modelo puede integrarse en clientes nativos que ejecutan la red en CPU sin depender de servicios en la nube.
+- Captura de voz en entornos industriales o de campo: grabaciones en entornos con maquinaria o viento se limpian antes de almacenarse, con una diferencia de audio inferior a -70 dB respecto a la referencia ONNX.
+- Integracion en asistentes de voz locales con captura de microfono: el modelo se aplica en la ruta de audio antes de pasar la senal a un sistema de transcripcion o sintesis, como demuestra el proyecto AI-Voice-InterConnector.
+- Procesado embebido en tiempo real: por su tamano reducido, es adecuado para dispositivos con recursos limitados donde no cabe un modelo de mejora de voz de mayor escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica proporcionada es que, en dos grabaciones con ruido, la diferencia entre el audio limpio generado por esta conversión y el del modelo original con ONNX Runtime queda más de 70 dB por debajo de la señal, lo que indica una fidelidad prácticamente idéntica al original.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la fidelidad de la conversion: en dos grabaciones con ruido, la diferencia de audio respecto al modelo ONNX original queda mas de 70 dB por debajo de la senal.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB para los pesos (2,58 millones de parámetros en F16/F32), más el estado de las capas recurrentes y los buffers de audio; cabe holgadamente en cualquier GPU consumer y en CPU.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En GPU, cualquier modelo consumer (GTX 1050, RTX 3060, RTX 4090) es más que suficiente.
-- Cabe en consumer GPU: sí, en cualquier GPU con al menos unos cientos de MB libres.
-- Opciones de despliegue: carga directa de safetensors con código propio (como AI-Voice-InterConnector), conversión a ONNX Runtime, TensorFlow Lite o PyTorch usando el repositorio original de Ceva-IP. No se menciona soporte para vLLM, llama.cpp ni Ollama (no aplica a modelos de audio).
-- Latencia y throughput estimados: no disponibles. Dependen de la implementación y del hardware; al ser un modelo de 2,58 M de parámetros, es esperable baja latencia en CPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: no disponible como cifra oficial; con 2,58 M de parametros y pesos F16 + F32 el consumo de memoria es del orden de decenas de MB, por lo que cabe practicamente en cualquier dispositivo.
+- GPU recomendadas: no disponible; el modelo es lo bastante pequeno para ejecutarse en CPU, GPU consumer o aceleradores integrados.
+- Cabe en GPU consumer: si, en cualquier GPU consumer actual e incluso en hardware sin GPU dedicada (CPU de escritorio, movil o DSP).
+- Opciones de despliegue: el repositorio contiene solo pesos y no el grafo. Para ONNX Runtime, TensorFlow Lite o PyTorch hay que acudir al repositorio original `Ceva-IP/DPDFNet`; para ejecucion con codigo propio se carga `model.safetensors` (ver AI-Voice-InterConnector).
+- Latencia y throughput estimados: no disponible. El modelo original esta disenado para procesado en tiempo real de audio a 48 kHz.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / frecuencia | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| dpdfnet2-48khz-hr-f16 (este) | 2.582.609 | Audio 48 kHz | Apache-2.0 | Hugging Face (safetensors) |
-| Ceva-IP/DPDFNet (original) | No disponible | Audio 48 kHz | Apache-2.0 | Hugging Face (ONNX) |
-| Otros modelos de speech enhancement de código abierto | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| `dpdfnet2-48khz-hr-f16` (este) | 2,58 M | no aplica (audio) | Apache-2.0 | safetensors, solo pesos | Conversion F16/F32 del ONNX; requiere grafo propio o del original |
+| `Ceva-IP/DPDFNet` (original) | 2,58 M (mismo modelo) | no aplica (audio) | Apache-2.0 | ONNX y repositorio GitHub | Modelo fuente, con grafo y codigo |
+| Otros modelos de supresion de ruido de codigo abierto (p. ej. DeepFilterNet, RNNoise) | no disponible en la informacion proporcionada | no aplica (audio) | no disponible en la informacion proporcionada | no disponible en la informacion proporcionada | No se dispone de datos comparativos verificados en la informacion proporcionada |
 
-La única comparativa directa disponible es con el modelo original de Ceva-IP, del que este repositorio es una conversión de formato y precisión sin cambios funcionales. No se dispone de información sobre alternativas comparables en la búsqueda proporcionada.
+La comparativa con alternativas externas no puede completarse con datos verificados a partir de la informacion disponible; se indican como "no disponible" en lugar de estimar cifras.
 
 ## Limitaciones y advertencias
 
-- Solo contiene pesos, no el grafo computacional: no puede ejecutarse directamente con ONNX Runtime, TensorFlow Lite o PyTorch sin usar el repositorio original de Ceva-IP o código propio que reconstruya la red.
-- Los nombres de los tensores siguen la convención de PyTorch y las celdas recurrentes ordenan las puertas como `torch.nn.GRU`; cualquier implementación debe respetar ese orden.
-- No se han publicado benchmarks objetivos (PESQ, STOI, DNSMOS) en la información disponible, por lo que el rendimiento cuantitativo frente a otros sistemas no está documentado.
-- Al ser una conversión a 16 bits de las matrices, existe un error de redondeo aunque la diferencia medida frente al original es inferior a -70 dB.
-- No se especifican sesgos, idiomas ni dominios de entrenamiento; el modelo procesa señal de audio y no depende del idioma, pero su comportamiento en condiciones acústicas no vistas (ruido no estacionario, reverberación fuerte) no está documentado.
-- Licencia Apache-2.0: permite uso comercial y modificación, pero debe mantenerse la atribución a Ceva-IP y el aviso de licencia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de repo redondeado a 0.0 GB; conviene verificar la integridad mediante el SHA-256 publicado.
+- Solo contiene pesos, no el grafo de inferencia: para usarlo con ONNX Runtime, TensorFlow Lite o PyTorch hay que acudir al repositorio original `Ceva-IP/DPDFNet`o reconstruir la arquitectura.
+- La conversion es derivada y no oficial: cualquier problema de integracion debe contrastarse con el modelo original.
+- Licencia Apache-2.0: permite uso comercial, siempre que se conserve el aviso de atribucion a Ceva-IP y la licencia.
+- No hay informe de sesgos, alucinacion ni comportamiento en dominios especificos; para audio, el riesgo es de artefactos o distorsion residual en escenarios distintos a los de entrenamiento.
+- El rendimiento del modelo no ha sido validado con benchmarks publicados en esta informacion; la unica garantia es la fidelidad a -70 dB respecto al ONNX original.
+- No se han publicado datos sobre idiomas, condiciones acusticas de entrenamiento ni limites de frecuencia o nivel de senal.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/CristianRojaas/dpdfnet2-48khz-hr-f16
 - Modelo original: https://huggingface.co/Ceva-IP/DPDFNet
-- Código del modelo original: https://github.com/ceva-ip/DPDFNet
-- Artículo: https://arxiv.org/abs/2512.16420
-- Proyecto consumidor: https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector
+- Codigo original: https://github.com/ceva-ip/DPDFNet
+- Articulo: https://arxiv.org/abs/2512.16420
+- Proyecto que consume estos pesos: https://github.com/CristianRojas-SoftwareEngineer/AI-Voice-InterConnector
 - Formato safetensors: https://github.com/huggingface/safetensors

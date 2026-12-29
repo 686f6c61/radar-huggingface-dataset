@@ -2,49 +2,62 @@
 
 ## Resumen
 
-music-llm es un modelo generativo de musica simbolica desarrollado por el usuario knoguchi. Se trata de un GPT plano de aproximadamente 25 millones de parametros que compone partituras de piano nota a nota, trabajando sobre representaciones simbolicas (MIDI) en lugar de audio. El checkpoint principal, `gpt_plan.pt`, genera primero un plan armonico para toda la pieza y despues las notas, una innovacion estructural frente a los modelos que generan secuencias sin planificacion global.
+music-llm es una coleccion de modelos GPT de escala reducida (25 millones de parametros) desarrollada por el usuario knoguchi para generar musica simbolica en formato MIDI, concretamente partituras de piano. El modelo principal actual, `gpt_plan.pt`, produce primero un plan armonico para toda la pieza y despues genera las notas una a una, lo que le permite estructurar la composicion antes de escribir la partitura.
 
-El modelo se distribuye como checkpoints de PyTorch para el codigo del repositorio de GitHub del autor, no como un modelo compatible con `transformers`. El repositorio incluye varios checkpoints especializados: un analizador armonico (`analyse.pt`), un modelo de forma previo (`gpt_form.pt`), un modelo que escribe una pieza alrededor de una frase dada (`gpt_around.pt`), un modelo base preentrenado (`gpt_pretrain.pt`) y un modelo afinado sobre piezas muy valoradas y obras de Bach (`gpt_bach.pt`).
+El proyecto resuelve un problema especifico: generar musica simbolica coherente con una arquitectura transformer estandar de bajo coste computacional. Se entrena sobre PDMX (47.937 partituras) y anotaciones armonicas humanas del corpus When in Rome (713 analisis), e incorpora un modelo auxiliar `analyse.pt` que extrae la armonia de una partitura para validar el resultado.
 
-Es relevante como ejemplo de aplicacion de arquitecturas transformer pequenas a dominios simbolicos especializados, donde la planificacion jerarquica (plan armonico y luego notas) sustituye a la escala masiva de parametros. El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, y el repositorio ocupa 0,5 GB.
+Es relevante para desarrolladores e investigadores interesados en generacion musical simbolica reproducible, con poco requisito de hardware y con un diseno de planificacion explicito (plan armonico intermedio) frente a la generacion directa nota a nota. El repositorio ocupa 0,5 GB y los checkpoints son ficheros PyTorch que no cargan con `transformers`, sino con el codigo del repositorio de GitHub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT (transformer decoder-only) plano |
-| Parametros totales | ~25 millones |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (checkpoints PyTorch en punto flotante) |
-| Idiomas soportados | No disponibles (dominio musical simbolico; etiquetas en japones) |
-| Licencia | No disponible |
-| Formato de pesos | PyTorch (`.pt`); no compatible con `transformers` |
+| Arquitectura | GPT (transformer autoregresivo) |
+| Parametros totales | 25M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (checkpoints PyTorch `.pt`) |
+| Idiomas soportados | no disponible (salida simbolica MIDI; tags de entrada en japones) |
+| Licencia | no disponible |
+| Formato de pesos | `.pt` (PyTorch checkpoints) |
+
+Checkpoints incluidos en el repositorio:
+
+| Fichero | Funcion |
+|---|---|
+| `gpt_plan.pt` | Modelo actual: tags y frase opcional, plan armonico, notas |
+| `analyse.pt` | Lee armonia de una partitura; `from_plan` lo usa para comprobar el resultado |
+| `gpt_form.pt` | Modelo anterior: tags, esquema, notas |
+| `gpt_around.pt` | Escribe una pieza alrededor de una frase dada |
+| `gpt_pretrain.pt` | Modelo base, solo prediccion del siguiente token |
+| `gpt_bach.pt` | Base continuado con piezas bien valoradas y despues con Bach |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder-only de tipo GPT con aproximadamente 25 millones de parametros, entrenado para prediccion del siguiente token sobre una representacion simbolica de musica. El modelo principal, `gpt_plan.pt`, implementa una generacion en dos fases: primero produce un plan armonico para la pieza completa a partir de etiquetas y, opcionalmente, de una frase musical dada; despues genera las notas condicionadas por ese plan. El checkpoint `analyse.pt` lee la armonia de una partitura y se usa para verificar el resultado generado.
+La arquitectura es un GPT estandar de 25 millones de parametros que trabaja sobre representacion simbolica de musica (secuencias de notas con marcas de tiempo), generando la partitura nota a nota. La innovacion principal es la descomposicion en dos fases: `gpt_plan.pt` genera primero un plan armonico de la pieza completa y despues produce las notas condicionadas por ese plan; `analyse.pt` permite extraer la armonia de una partitura existente, y la utilidad `from_plan` lo emplea para verificar el resultado generado. El modelo no usa `transformers`, sino un paquete propio (`music_llm.compose.from_plan`) con dependencias de torch, numpy, music21, symusic y huggingface_hub.
 
-Los datos de entrenamiento provienen de dos fuentes: PDMX, con 47.937 partituras, y When in Rome, con 713 analisis armonicos humanos que se emplean para entrenar `analyse.pt` y como planes armonicos adicionales para `gpt_plan.pt`. No se especifica el numero total de tokens de entrenamiento ni si hubo fases de RLHF o DPO. Existen checkpoints derivados, como `gpt_bach.pt`, que continuan el entrenamiento del modelo base sobre piezas muy valoradas y obras de Bach.
+El entrenamiento se basa en dos fuentes: PDMX, con 47.937 partituras, y When in Rome, con 713 analisis armonicos humanos usados para entrenar `analyse.pt` y como planes armonicos adicionales para `gpt_plan.pt`. El modelo base `gpt_pretrain.pt` se entrena con prediccion del siguiente token; `gpt_bach.pt` continua ese entrenamiento con piezas bien valoradas y despues con obras de Bach. No se mencionan en la informacion disponible datos sobre RLHF, DPO u otras etapas de alineamiento.
 
 ## Capacidades
 
-- Generacion de partituras de piano en formato simbolico (MIDI) nota a nota.
-- Planificacion armonica global de la pieza antes de generar las notas (checkpoint `gpt_plan.pt`).
-- Analisis armonico de partituras existentes mediante `analyse.pt`.
-- Generacion condicionada por etiquetas en japones (por ejemplo, compositor y tipo de pieza) y por una frase musical opcional.
-- Generacion de una pieza alrededor de una frase dada con `gpt_around.pt`.
-- Renderizado de audio a partir del MIDI generado mediante FluidSynth, ffmpeg y el banco de sonidos FluidR3_GM.
-- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni razonamiento multilingue.
+- Generacion de partituras de piano simbolicas en MIDI a partir de etiquetas descriptivas (por ejemplo, autor y tipo de pieza) y, opcionalmente, una frase musical de partida.
+- Planificacion armonica explicita de la pieza completa antes de generar las notas (`gpt_plan.pt`).
+- Extraccion de armonia a partir de una partitura existente (`analyse.pt`).
+- Generacion de piezas alrededor de una frase dada (`gpt_around.pt`).
+- Generacion por esquema previo en el modelo anterior (`gpt_form.pt`).
+- Variante estilizada hacia Bach (`gpt_bach.pt`) y modelo base de prediccion del siguiente token (`gpt_pretrain.pt`).
+- Salida renderizable a audio con `fluidsynth` (bank FluidR3_GM.sf2) y `ffmpeg`.
+- Soporte de tool calling, agentes y capacidades multilingues de texto: no disponible.
 
 ## Casos de uso
 
-- Generacion de bocetos de composicion para piano: el modelo produce un plan armonico y las notas correspondientes a partir de etiquetas como compositor o tipo de pieza, util como punto de partida para un compositor que luego edita la partitura.
-- Estudio de armonia asistido: `analyse.pt` extrae la armonia de una partitura y `from_plan` comprueba el resultado, lo que permite verificar la coherencia armonica de composiciones propias.
-- Generacion de variaciones alrededor de una frase musical: `gpt_around.pt` escribe una pieza completa que integra una frase dada, util para ejercicios de desarrollo tematico.
-- Experimentacion en investigacion sobre modelos simbolicos: con 25 millones de parametros y checkpoints separados por fase (pretrain, forma, plan, Bach), el modelo sirve como banco de pruebas para estudiar planificacion jerarquica en generacion musical.
-- Generacion de MIDI sintetico para pruebas de software musical: el pipeline produce archivos `.mid` y `.mp3` en `out/` que pueden usarse como datos de prueba en sintetizadores, secuenciadores o pipelines de analisis.
-- Aprendizaje y docencia: el codigo y los checkpoints permiten reproducir el entrenamiento sobre PDMX y When in Rome para explorar tecnicas de representacion simbolica y modelado armonico.
+- Composicion asistida de piezas de piano: introducir etiquetas como "作曲者:vivaldi;曲種:協奏曲" y obtener un MIDI completo con su render en MP3, util para prototipado rapido de ideas musicales con muy poca infraestructura (25M de parametros).
+- Estilizacion condicionada: generar obras en estilos concretos (por ejemplo, fuga al estilo de Bach con `gpt_bach.pt`) para estudiar diferencias estilisticas o disponer de material de referencia.
+- Generacion alrededor de un motivo musical: con `gpt_around.pt`, desarrollar una pieza a partir de una frase dada, util en ejercicios de desarrollo tematico o en composicion asistida.
+- Extraccion de armonia para analisis musicologico: `analyse.pt` lee la armonia de una partitura y permite construir o revisar etiquetados armonicos de forma automatica sobre PDMX u otras colecciones simbolicas.
+- Validacion de coherencia armonica en pipelines de generacion: `from_plan` comprueba el resultado con `analyse.pt`, de modo que el modelo se puede incrustar en un flujo de generacion y autocorreccion.
+- Investigacion en generacion musical simbolica: el proyecto expone un baseline GPT de 25M con datos publicos (PDMX y When in Rome), reproducible en una sola GPU NVIDIA, como referencia para comparar arquitecturas o representaciones.
+- Produccion de datos sinteticos MIDI: generacion masiva de partituras etiquetadas para entrenamiento de modelos de musica simbolica o sistemas de recuperacion musical.
 
 ## Benchmarks y rendimiento
 
@@ -52,31 +65,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El modelo requiere una GPU NVIDIA para su ejecucion segun la model card.
-- Con aproximadamente 25 millones de parametros, la inferencia en punto flotante cabe con holgura en GPUs de consumo; no se especifica la VRAM exacta.
-- No se detallan modelos de GPU recomendados ni opciones de despliegue con vLLM, llama.cpp, Ollama o TGI; al no ser compatible con `transformers`, el despliegue se realiza ejecutando el codigo del repositorio de GitHub con PyTorch.
-- Dependencias del pipeline: `torch`, `numpy`, `music21`, `symusic`, `huggingface_hub`, `fluidsynth` con el banco de sonidos `/usr/share/sounds/sf2/FluidR3_GM.sf2` y `ffmpeg`.
-- No se publican datos de latencia ni throughput.
+- GPU NVIDIA obligatoria segun la model card (requiere CUDA para el codigo del repositorio).
+- VRAM estimada: no disponible de forma explicita; con 25M de parametros en punto flotante de 32 bits los pesos ocupan aproximadamente 100 MB, mas el overhead del proceso de render con `fluidsynth`.
+- GPU recomendadas: no disponibles de forma especifica; por tamano, cualquier GPU NVIDIA consumer reciente (por ejemplo, RTX 30xx o 40xx) resulta suficiente.
+- Cabe en GPU consumer: si, por el tamano reducido del modelo (0,5 GB de repositorio completo con todos los checkpoints).
+- Opciones de despliegue: no hay soporte para vLLM, llama.cpp, Ollama ni TGI, ya que los pesos `.pt` no cargan con `transformers` y se ejecuta con el paquete propio `music_llm.compose.from_plan`. Dependencias del sistema: `fluidsynth` con `/usr/share/sounds/sf2/FluidR3_GM.sf2` y `ffmpeg`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han proporcionado datos de modelos comparables en la informacion disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| knoguchi/music-llm | 25M | no disponible | no disponible | Hugging Face + GitHub | GPT pianistico con plan armonico |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- No tiene forma a gran escala: las piezas raramente se desarrollan hacia un clímax y regresan.
-- Produce rafagas de notas muy cortas similares a glissandos, especialmente en piezas de estilo Chopin.
-- En `gpt_plan.pt`, la frase musical proporcionada a menudo se altera o se pierde.
-- Algunas piezas se detienen antes de completar su plan.
-- Los checkpoints son de PyTorch y no cargan con `transformers`, lo que limita su integracion en ecosistemas estandar.
-- Las etiquetas de condicionamiento estan en japones, lo que exige consultar el README del repositorio de GitHub para conocerlas.
-- La licencia no esta disponible, por lo que el uso comercial queda sin regularizar de forma explicita.
-- El modelo solo genera musica simbolica de piano; no sintetiza audio directamente, sino que depende de FluidSynth para el renderizado.
-- No se documentan idiomas soportados ni evaluaciones de sesgo; el riesgo de alucinacion se manifiesta como errores armonicos o estructurales en la partitura generada.
+- No hay forma musical a gran escala: las piezas rara vez desarrollan hacia un climax y retornan, segun el propio autor.
+- Glissando-like bursts de notas muy cortas, con mayor frecuencia en piezas al estilo Chopin.
+- En `gpt_plan.pt`, una frase dada se altera o se pierde a menudo.
+- Algunas piezas se detienen antes de que termine su plan.
+- Los tags de entrada estan en japones, lo que introduce una barrera de uso y posibles sesgos de estilo ligados al etiquetado.
+- Licencia no disponible: no se puede asumir uso comercial sin consultar al autor.
+- Los checkpoints no son compatibles con `transformers`; requieren el código del repositorio y GPU NVIDIA, ademas de `fluidsynth`, el banco de sonido FluidR3 y `ffmpeg`.
+- El entrenamiento depende de PDMX y When in Rome; la distribucion de estilos de las fuentes condiciona los sesgos de generacion.
+- Riesgo de alucinacion armonica: aunque existe comprobacion con `analyse.pt`, no invalida que algunas piezas terminen de forma incoherente con el plan.
+- Repositorio sin descargas ni likes registrados y con ficha sin licencia ni idiomas declarados, lo que limita la confianza en su mantenimiento en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/knoguchi/music-llm
-- Repositorio de GitHub (codigo, notas de diseno y MIDI generados): https://github.com/knoguchi/music-llm
-- PDMX (datos de entrenamiento): https://zenodo.org/records/15571083
-- When in Rome (datos de entrenamiento): https://github.com/MarkGotham/When-in-Rome
+- Repositorio de codigo, notas de diseno y MIDI generado: https://github.com/knoguchi/music-llm
+- Dataset PDMX: https://zenodo.org/records/15571083
+- Dataset When in Rome: https://github.com/MarkGotham/When-in-Rome
+- Muestras de audio (Vivaldi-style concerto): https://huggingface.co/knoguchi/music-llm/resolve/main/samples/vivaldi_00.mp3
+- Muestras de audio (Bach-style fugue): https://huggingface.co/knoguchi/music-llm/resolve/main/samples/bach_00.mp3

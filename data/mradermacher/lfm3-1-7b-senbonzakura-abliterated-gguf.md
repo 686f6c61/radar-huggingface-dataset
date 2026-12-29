@@ -2,52 +2,48 @@
 
 ## Resumen
 
-LFM3-1.7B-Senbonzakura-Abliterated-GGUF es la version cuantizada en formato GGUF del modelo senbonzakura-ai/LFM3-1.7B-Senbonzakura-Abliterated, un modelo de lenguaje de 1.728.801.600 parametros (~1,7B) derivado de la familia Liquid Foundation Models (LFM3) de Liquid AI. El modelo original ha sido sometido a un proceso de "abliteration", es decir, la eliminacion selectiva de las direcciones de activacion asociadas a los mecanismos de rechazo (refusal) entrenados mediante alineamiento, lo que produce un modelo sin censura (uncensored) orientado a generacion de texto conversacional y razonamiento.
+LFM3-1.7B-Senbonzakura-Abliterated-GGUF es una coleccion de cuantizaciones GGUF estaticas del modelo senbonzakura-ai/LFM3-1.7B-Senbonzakura-Abliterated, publicadas por el usuario mradermacher. Se trata de una variante "abliterated" (decensored) del modelo LFM3 de 1.7B parametros de la familia Liquid Foundation Models, orientada a generacion de texto conversacional y razonamiento en un formato consumible por llama.cpp y otros motores GGUF.
 
-Las cuantizaciones han sido generadas por mradermacher, autor especializado en la distribucion de pesos GGUF para llama.cpp y Ollama, e incluye doce variantes que abarcan desde Q2_K (0,9 GB) hasta f16 (3,6 GB), lo que permite ejecutar el modelo en hardware de consumo modesto. El modelo soporta 16 idiomas (incluido el castellano), presenta una arquitectura de tipo "liquid" con atencion lineal (linear attention) segun los tags de la model card, y se distribuye bajo la licencia lfm1.0 del modelo base.
+El modelo base cuenta con 1.728.801.600 parametros de pesos completos, soporta 16 idiomas (entre ellos castellano) y emplea una arquitectura de la familia Liquid con codigo personalizado (custom_code), lo que implica que la carga en transformers requiere confiar en codigo remoto. El proceso de abliteration elimina direcciones de rechazo del modelo, de modo que el modelo no aplica las restricciones de seguridad habituales del modelo original.
 
-Su relevancia actual reside en la combinacion de tres factores: un tamano muy reducido (1,7B) que lo hace desplegable en una GPU consumer o incluso en CPU, una ventana de contexto amplia propia de la familia LFM3, y la ausencia de capas de rechazo que permite utilizarlo en aplicaciones creativas, de roleplay o de investigacion sin los filtros habituales de los modelos alineados comercialmente.
+Su relevancia practica radica en que ofrece un modelo de 1.7B con capacidad de razonamiento y conversacion multilingue en cuantizaciones que van de 0,9 GB (Q2_K) a 3,6 GB (f16), lo que permite ejecutarlo en GPU de consumo, portatiles o incluso CPU. La licencia lfm1.0 impone condiciones especificas que deben revisarse antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Liquid Foundation Model (LFM3), atencion lineal / tipo hybrid, codigo personalizado (custom_code) |
-| Parametros totales | 1.728.801.600 (~1,7B) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
+| Arquitectura | Liquid Foundation Model (familia LFM3, custom_code); detalles internos no disponibles |
+| Parametros totales | 1.728.801.600 |
+| Parametros activos | no disponible (no consta que sea MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
 | Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (16) |
-| Licencia | lfm1.0 (modelo base); licencia "other" con enlace a LICENSE |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base original en safetensors |
+| Licencia | lfm1.0 (license: other) |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de la arquitectura LFM3 (Liquid Foundation Model) de Liquid AI, caracterizada por un diseno de atencion lineal y capas hibridas que reducen la complejidad computacional frente a la atencion cuadratica estandar de los transformers clasicos. La model card etiqueta el modelo con `custom_code` y `liquid`, lo que indica que la implementacion requiere codigo personalizado (los modelos LFM de Liquid AI no funcionan con el stack estandar de `transformers` sin soporte especifico). El modelo base original pesa 1.728.801.600 parametros en bf16.
+El modelo base pertenece a la familia LFM3 (Liquid Foundation Models) de 1.7B parametros y se carga mediante custom_code con library_name transformers, lo que indica una arquitectura propietaria que no corresponde a un transformer estandar y requiere el codigo de confianza proporcionado por el repositorio del autor original. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimension de atencion, atencion lineal o mecanismos hibriles concretos.
 
-El proceso de abliteration aplicado por senbonzakura-ai consiste en la identificacion de la diferencia de medias de activaciones entre prompts maliciosos y benignos, y la eliminacion (ablacion) de esa direccion en los tensores de proyeccion del modelo. Este procedimiento no requiere reentrenamiento completo, sino que modifica quirurgicamente los pesos de atencion y de las capas MLP responsables de la negativa. Como resultado, el modelo produce respuestas sin los rechazos aprendidos mediante alineamiento, manteniendo el resto de capacidades de generacion, razonamiento y conversacion. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO en la model card proporcionada.
+El modelo ha sido sometido a un proceso de abliteration por parte del autor original (senbonzakura-ai), que consiste en identificar y eliminar las direcciones de activacion asociadas al rechazo de peticiones, dando lugar a un modelo "uncensored" o "decensored". No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de datos ni si hubo fases de RLHF o DPO. Las cuantizaciones de mradermacher son estaticas (quantize_version: 2, output_tensor_quantised: 1, convert_type: hf) y existen tambien variantes weighted/imatrix en el repositorio i1-GGUF del mismo autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en 16 idiomas, incluido el castellano.
-- Razonamiento y capacidades de "thinking" segun los tags del autor (reasoning, aunque sin detalles tecnicos del modo de pensamiento en la informacion disponible).
-- Generacion de codigo y matematicas derivada de las capacidades generales de la familia LFM3.
-- Respuestas sin censura (uncensored/decensored) gracias al proceso de abliteration, util para investigacion y experimentacion creativa.
-- Soporte de conversation templates y chat (pipeline text-generation, tag conversational).
-- Compatible con endpoints de inferencia (tag endpoints_compatible).
-- Multiidioma amplio: 16 idiomas que cubren las principales familias linguisticas, incluido el arabe, chino, japones, coreano, hindi y castellano.
-
-No se dispone de informacion especifica sobre tool calling, function calling, capacidades de agente, vision o audio en la model card proporcionada.
+- Generacion de texto conversacional multilingue (16 idiomas, incluido el castellano).
+- Razonamiento (tag `reasoning`) y generacion de codigo como capacidades declaradas en los metadatos; sin datos de benchmark que las cuantifiquen.
+- Soporte de chat multi-turno (tag `conversational`, `chat`).
+- Capacidad de respuesta mediante etiquetas think, segun la indicacion del autor en los tags del modelo.
+- Modelo decensored/abliterated: no aplica rechazo ante contenido sensible que el modelo original restringiria.
+- No hay menciones a tool calling, function calling, vision, audio ni agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en portatil o mini-PC: con la cuantizacion Q4_K_M (1,2 GB), el modelo cabe en cualquier GPU consumer con 4 GB de VRAM o incluso se ejecuta en CPU mediante llama.cpp u Ollama, lo que permite un chatbot privado sin datos saliendo del dispositivo.
-- Investigacion en alineacion y seguridad: investigadores que estudian los mecanismos de rechazo pueden comparar sistematicamente las respuestas del modelo abliterado con las del modelo alineado original para evaluar el impacto de la ablacion sobre la utilidad y el sesgo.
-- Generacion creativa sin restricciones de contenido: escritura de ficcion, guiones o roleplay donde los filtros comerciales resultan demasiado restrictivos, aprovechando la ausencia de mecanismos de rechazo.
-- Chatbot multilingue ligero: gracias a su cobertura de 16 idiomas, puede servir como asistente de atencion al cliente en pequenas empresas para consultas en castellano, ingles, frances, aleman o arabe, con un despliegue de bajo coste en CPU/GPU.
-- Prototipado rapido de pipelines de generacion: por su reducido tamano y formato GGUF, es adecuado para experimentar con tecnicas de prompting, decodificacion especulativa o cuantizacion antes de escalar a modelos mayores.
-- Educacion y laboratorios de universidad: estudiantes que necesitan ejecutar un LLM completo en una maquina sin GPU dedicada pueden usar las cuantizaciones Q2_K o Q3_K_S (0,9-1,0 GB) para practicar inferencia, fine-tuning ligero o analisis de pesos.
-- Aplicaciones de bajo consumo energetico: escenarios embebidos o de borde (edge) donde el presupuesto de memoria y energia es limitado y se requiere generacion de texto sin conexion.
+- Generacion de texto creativo en local: el modelo puede ejecutarse en GPU de consumo con cuantizaciones Q4_K_S (1,2 GB) o Q4_K_M (1,2 GB), adecuado para escritura asistida, fichas de personaje y narrativa sin restricciones de filtrado.
+- Prototipado de chatbots conversacionales: su tamano de 1.7B permite levantar un chat multi-turno en un portatil o en una Raspberry Pi con llama.cpp usando Q2_K o Q3_K_S, con latencias bajas por la reduccion de memoria.
+- Traduccion y generacion multilingue: al soportar 16 idiomas, incluidos castellano, aleman, frances, japones o arabe, puede emplearse para borradores de traduccion o generacion de contenido en varios idiomas en entornos sin API externa.
+- Asistentes de razonamiento en entornos con recursos limitados: el modelo declara capacidad de razonamiento y etiquetas think; con Q6_K (1,5 GB) o Q8_0 (1,9 GB) puede servir para tareas de razonamiento basico en un portatil con GPU integrada.
+- Educacion y analisis de contenido sensible: al ser un modelo abliterated, resulta adecuado para estudios sobre moderacion, sesgos o respuestas sin rechazo en contextos academicos controlados.
+- Inferencia offline y privacidad: al ser pesos GGUF ejecutables con llama.cpp u Ollama, permite desplegar generacion de texto sin conexion en entornos con requisitos de privacidad.
 
 ## Benchmarks y rendimiento
 
@@ -55,40 +51,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,9 GB en Q2_K hasta 3,6 GB en f16 (mas ~0,5-1 GB de overhead para contexto y runtime de llama.cpp).
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 6GB, RTX 4060 8GB, RTX 4090, Apple M1/M2/M3 con Metal). En GPU de datacenter (A100, H100) funcionaria con holgura pero es sobredimensionada para un modelo de 1,7B.
-- Cabe en consumer GPU: si, practicamente en cualquier GPU con 4 GB o mas de VRAM; tambien en Raspberry Pi 5 y dispositivos ARM modestos con cuantizaciones Q2_K/Q3_K_S.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF. El modelo base original (safetensors) puede servirse con vLLM si se dispone del soporte custom_code para LFM3.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por bracket de tamano se esperan velocidades de decenas a cientos de tokens por segundo en GPU consumer, pero son estimaciones no confirmadas.
+- VRAM estimada (solo pesos, sin overhead de contexto): Q2_K ~0,9 GB; Q3_K_S ~1,0 GB; Q4_K_S/Q4_K_M ~1,2 GB; Q5_K_M ~1,4 GB; Q6_K ~1,5 GB; Q8_0 ~1,9 GB; f16 ~3,6 GB. Anadir 1-2 GB adicionales para KV cache y overhead del runtime.
+- Cabe holgadamente en GPU de consumo: RTX 3060 12 GB, RTX 4070, RTX 4090, incluso GPU con 4-6 GB en cuantizaciones Q4. En CPU, las cuantizaciones Q2_K a Q5_K son viables con 8-16 GB de RAM.
+- GPUs de datacenter (A100, H100) no son necesarias; el modelo queda sobredimensionado en ese hardware.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. El modelo base en safetensors puede ejecutarse con transformers (requiere custom_code).
+- Latencia y throughput estimados no disponibles en la informacion proporcionada. Por la clase de tamano (1.7B) y cuantizacion Q4, se espera una generacion fluida en GPU de consumo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| LFM3-1.7B-Senbonzakura-Abliterated-GGUF | 1,7B | No disponible | lfm1.0 | Version sin censura, 12 cuantizaciones GGUF |
-| senbonzakura-ai/LFM3-1.7B-Senbonzakura-Abliterated | 1,7B | No disponible | lfm1.0 | Modelo base original en safetensors |
-| Modelos LFM3 de Liquid AI (familia base) | 1,7B aprox. | No disponible | lfm1.0 | Version alineada con filtros de rechazo |
-| Otros modelos 1-2B abliterados (p. ej. Qwen2.5-1.5B-Instruct abliterado) | 1,5B | 32K aprox. | Apache 2.0 / Qwen | Alternativa sin restricciones, contexto mayor conocido |
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Notas |
+|---|---|---|---|---|---|
+| LFM3-1.7B-Senbonzakura-Abliterated-GGUF | 1.73B | no disponible | lfm1.0 | si (multiples quants) | Abliterated, 16 idiomas, custom_code |
+| Qwen2.5-1.5B-Instruct (referencia) | 1.54B | 32K (no verificado en esta ficha) | Apache 2.0 (no verificado) | si | no disponible comparativa de benchmarks |
+| Llama-3.2-1B-Instruct (referencia) | 1.24B | 128K (no verificado en esta ficha) | Llama 3.2 (no verificado) | si | no disponible comparativa de benchmarks |
 
-No se dispone de datos comparativos de benchmarks en la informacion proporcionada. La comparativa con la familia Qwen se ofrece como referencia de categoria, pero los datos de contexto y rendimiento de ese modelo no se han aportado en el material fuente y deben verificarse antes de usarse.
+No se dispone de datos comparativos de benchmarks ni de contexto en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration puede degradar ligeramente la calidad de las respuestas, la coherencia y la utilidad en tareas de razonamiento; no se han publicado evaluaciones cuantitativas del impacto.
-- Al ser un modelo uncensored, puede generar contenido sensible, ofensivo, ilegal o danino; el operador asume la responsabilidad legal y etica de su uso en produccion.
-- Riesgo de alucinacion alto por el tamano reducido (1,7B) y por la modificacion de pesos; no es adecuado para tareas que requieran precision factual sin verificacion humana.
-- La licencia lfm1.0 del modelo base puede imponer restricciones al uso comercial o al reentrenamiento; es necesario revisar el texto completo de la licencia antes de desplegarlo en produccion.
-- El modelo requiere `custom_code` para ejecutarse en transformers; las versiones GGUF pueden presentar incompatibilidades con runtimes que no soporten la arquitectura LFM3.
-- La longitud de contexto no esta documentada en la informacion proporcionada; no se debe asumir que soporta ventanas largas sin verificarlo en el modelo base.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la ficha; no existe evidencia de comunidad que valide su calidad.
-- El creador de las cuantizaciones (mradermacher) no ha generado cuantizaciones imatrix/weighted en el momento de la publicacion, por lo que la calidad de las cuantizaciones bajas (Q2_K, Q3_K_S) puede ser inferior a la de alternativas con imatrix.
+- El modelo es una variante abliterated/uncensored: eliminadas las direcciones de rechazo, puede generar contenido sensible, ofensivo o inseguro sin aplicar filtros, lo que desaconseja su uso directo en produccion sin moderacion adicional.
+- Riesgo de alucinacion elevado: modelos de 1.7B sin datos de benchmark publicados tienden a inventar hechos; no recomendado para tareas factuales sin verificacion.
+- La longitud de contexto no esta especificada, por lo que no se puede garantizar el manejo de conversaciones o documentos largos.
+- Licencia lfm1.0 (license: other): requiere revisar los terminos exactos del archivo LICENSE antes de uso comercial; no asumir permisos por defecto.
+- Requiere custom_code si se ejecuta desde transformers, lo que implica ejecutar codigo remoto y una dependencia de confianza en el repositorio del autor original.
+- El modelo es una cuantizacion de terceros (mradermacher) del modelo base de senbonzakura-ai; para maximizar la fidelidad en tareas sensitivas conviene usar Q6_K, Q8_0 o la variante i1 (weighted/imatrix).
+- No hay menciones a soporte de tool calling, agentes, vision o audio; limitaciones para pipelines que requieran esas capacidades.
+- El rendimiento multilingue en idiomas distintos del ingles no esta verificado con pruebas publicadas.
 
 ## Enlaces
 
-- Hugging Face (cuantizaciones GGUF): https://huggingface.co/mradermacher/LFM3-1.7B-Senbonzakura-Abliterated-GGUF
-- Modelo base original: https://huggingface.co/senbonzakura-ai/LFM3-1.7B-Senbonzakura-Abliterated
-- Pagina de resumen y descargas: https://hf.tst.eu/model#LFM3-1.7B-Senbonzakura-Abliterated-GGUF
-- Repositorio de solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa responsable del hosting (nethype GmbH): https://www.nethype.de/
+- Repositorio GGUF: https://huggingface.co/mradermacher/LFM3-1.7B-Senbonzakura-Abliterated-GGUF
+- Modelo base: https://huggingface.co/senbonzakura-ai/LFM3-1.7B-Senbonzakura-Abliterated
+- Variante i1 (weighted/imatrix): https://huggingface.co/mradermacher/LFM3-1.7B-Senbonzakura-Abliterated-i1-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#LFM3-1.7B-Senbonzakura-Abliterated-GGUF
+- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa patrocinadora: https://www.nethype.de/

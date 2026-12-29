@@ -5,7 +5,7 @@
   "author": "Eyesix",
   "url": "https://huggingface.co/Eyesix/gemma-4-E2B-it-eoc-min-GGUF",
   "created_at": "2026-12-28T00:12:39.000Z",
-  "updated_at": "2026-12-28T09:52:47.000Z",
+  "updated_at": "2026-12-28T21:02:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 258,
   "trending_score": 0,
   "parameters": 4647450147,
   "parameters_human": "4.65B",

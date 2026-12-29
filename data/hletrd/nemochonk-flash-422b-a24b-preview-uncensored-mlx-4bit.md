@@ -2,104 +2,102 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit es una versión cuantizada en 4 bits para MLX del modelo multimodal NemoChonk-Flash-422B-A24B-Preview-Uncensored de Xylolabs, un derivado "abliterated" (sin mecanismos de rechazo) de la familia Mistral 5 Flash Preview, desarrollada conjuntamente por Mistral AI y NVIDIA a través de la Nemotron Coalition. Se trata de un modelo de texto e imagen a texto que combina una arquitectura de mezcla de expertos (MoE) con 422,1 mil millones de parámetros totales y 24,1 mil millones activos por token, lo que le permite ofrecer capacidades de nivel frontera con un coste computacional comparable al de modelos mucho más pequeños.
+NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit es una cuantizacion a 4 bits en formato MLX del modelo NemoChonk Flash Preview Uncensored (derivado, a su vez, de mistralai/NemoChonk-Flash-422B-A24B-Preview). Lo publica el usuario hletrd en Hugging Face y esta pensado para ejecutarse en Apple Silicon mediante la libreria MLX de Apple. Se trata de un modelo multimodal de tipo imagen-texto-a-texto, con arquitectura de mezcla de expertos (MoE) de 422,1B parametros totales y 24,1B parametros activos, y una ventana de contexto de 1M tokens.
 
-El modelo destaca especialmente en tareas agénticas y de programación, incluyendo uso de herramientas de varios pasos y tareas de largo horizonte, gracias a su ventana de contexto de 1 millón de tokens. Incorpora además múltiples niveles de esfuerzo de razonamiento (low, high, max) para ajustar latencia y precisión por petición.
+El modelo base ha sido modificado para eliminar mecanismos de rechazo (uncensored/abliterated), de modo que el autor reporta una caida de los rechazos en HarmBench de 24/24 a 1/24 tras la cuantizacion, sin apenas degradacion respecto al modelo original: el 95,1% de coincidencia en la eleccion del siguiente token y una divergencia KL media de 0,0187 frente al modelo original en MXFP4 + BF16.
 
-Esta ficha concreta corresponde a la cuantización MLX de 4 bits publicada por el usuario hletrd (repo de 236,6 GB), pensada para ejecutarse en Apple Silicon mediante Metal. Los expertos enrutados se mantienen en OCP MXFP4 nativo sin pérdida, las proyecciones de texto no enrutadas usan 8 bits afines calibrados y los pesos de visión permanecen en BF16.
+Su relevancia radica en que permite ejecutar en hardware Apple Silicon un modelo fronterizo de ~422B totales en solo 236,5 GB de pesos cuantizados, manteniendo la torre de vision y capacidades agenticas y de codigo, algo que con pesos en precision completa requeriria infraestructura de centro de datos (8xH100, 4xH200 o 2xB200/B300 segun la documentacion de Mistral).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), familia `mistral_large5`; multimodal texto+imagen |
-| Parametros totales | 422,1 B (modelo base) |
-| Parametros activos | 24,1 B |
-| Longitud de contexto | 1 M tokens |
-| Tipos de cuantizacion | MLX 4 bits: expertos enrutados en OCP MXFP4 (group_size=32), proyecciones de texto no enrutadas en 8 bits afines (group_size=64), vision en BF16; 4,48 bits por peso (bpw) |
-| Idiomas soportados | no disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (etiqueta `other`) |
-| Formato de pesos | Safetensors MLX + `tekken.json`; tokenizador n4-v6 (~262k vocabulario) |
-| Modalidades | Entrada texto e imagen, salida texto |
-| Esfuerzo de razonamiento | Low / High (por defecto) / Max |
-| Tamano del repositorio | 236,6 GB |
-| Libreria | mlx |
-| Descargas | 329 |
+| Arquitectura | Mezcla de expertos (MoE), familia Mistral Large 5 / NemoChonk; multimodal texto e imagen |
+| Parametros totales | 422,1B (segun documentacion del modelo base) |
+| Parametros activos | 24,1B (MoE) |
+| Longitud de contexto | 1M tokens |
+| Tipos de cuantizacion | 4 bits (mxfp4) en este repositorio; el autor publica tambien variantes MLX 2-bit y 3-bit |
+| Idiomas soportados | No disponible |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (license: other) |
+| Formato de pesos | MLX safetensors (cuantizacion mxfp4 de 4 bits); repositorio de 236,6 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de la familia `mistral_large5` con 422,1 B de parámetros totales y 24,1 B activos por token, entrenado conjuntamente por Mistral AI y NVIDIA mediante la Nemotron Coalition. Soporta entrada multimodal (texto e imagen), lo que lo convierte en un modelo image-text-to-text. El modelo base original fue sometido a un proceso de "abliteration" por Xylolabs para eliminar los mecanismos de rechazo (refusal), produciendo la variante Uncensored.
+El modelo emplea una arquitectura de mezcla de expertos con 422,1B parametros totales y 24,1B activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano. El tokenizador es n4-v6 con un vocabulario de aproximadamente 262k tokens y pertenece a la familia Mistral Large 5; el modelo base fue preentrenado conjuntamente con NVIDIA a traves de la Nemotron Coalition. Admite entrada multimodal de texto e imagen y salida de texto, y expone tres niveles de esfuerzo de razonamiento (low, high y max, siendo high el valor por defecto) para ajustar latencia frente a precision por peticion.
 
-La versión MLX-4bit aplica cuantización híbrida: los expertos enrutados permanecen bit-exactos en MXFP4 nativo (`group_size=32`), las proyecciones de texto no enrutadas se cuantizan a 8 bits afines con calibración (`group_size=64`) y las capas de visión se mantienen en BF16. El tokenizador es n4-v6 con vocabulario de ~262k tokens (`tekken.json`). No se dispone de detalles sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO; esos datos no están disponibles en la información proporcionada.
-
-Una particularidad técnica relevante: el soporte de `mlx-lm` para `mistral_large5` está pendiente, por lo que el repositorio incluye un cargador Metal independiente (`mlx_mistral_large5.py`) junto a los safetensors MLX estándar.
+Sobre el modelo base, este repositorio aplica dos transformaciones: en primer lugar, una modificacion de tipo abliterated que reduce drastricamente los rechazos (de 24/24 a 1/24 en HarmBench, con 0/12 en XSTest y una KL de 0,0187 respecto al original); en segundo lugar, una cuantizacion a 4 bits en formato MLX que conserva la torre de vision y logra un 95,1% de coincidencia en la eleccion del token siguiente frente al modelo en MXFP4 + BF16. No se dispone de detalles publicados sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con múltiples niveles de esfuerzo (low, high, max) configurables por petición.
-- Comprensión multimodal de imágenes: entrada de texto e imagen, salida de texto.
-- Programación y copiloto de código, con especial énfasis del autor en cargas de trabajo agénticas y de código.
-- Uso de herramientas (tool calling / function calling) y tareas multi-paso de largo horizonte.
-- Flujos agénticos extendidos gracias a la ventana de contexto de 1 M de tokens.
-- Capacidad multilingüe: no disponible (el autor no documenta el conjunto de idiomas soportados).
-- Modelo "uncensored"/abliterated: se han eliminado los rechazos por defecto del modelo base.
-- Compatible con el formato de chat de `mistral-common` mediante `ChatCompletionRequest`.
+- Generacion de texto y razonamiento en varios niveles de esfuerzo (low, high, max).
+- Procesamiento de entrada multimodal: texto e imagen hacia salida de texto.
+- Codigo y tareas agenticas, segun la documentacion del modelo base, con especial enfasis en flujos de multiples pasos y tool use de largo alcance.
+- Soporte de llamadas a herramientas / function calling para agentes.
+- Ventana de contexto de 1M tokens para documentos extensos y sesiones agenticas largas.
+- Capacidad multilingue no documentada en la informacion disponible.
+- Comportamiento "uncensored" (eliminacion de rechazos) mediante abliteration.
+- Inference en Apple Silicon mediante la libreria MLX y un cargador incluido en el propio repositorio.
 
 ## Casos de uso
 
-- Copiloto de programación en producción: el modelo puede generar y refactorizar código con tool calling integrado en pipelines de CI/CD, aprovechando su fortaleza declarada en cargas de código y su contexto de 1 M de tokens para razonar sobre repositorios completos.
-- Agentes autónomos multi-paso: tareas largas que requieren mantener estado durante muchas interacciones se benefician de la ventana de 1 M tokens y de los niveles de esfuerzo de razonamiento ajustables según la complejidad de cada paso.
-- Análisis de documentos extensos combinados con imágenes: al aceptar imagen y texto, puede procesar informes con gráficos, capturas o diagramas dentro de un mismo contexto muy largo.
-- Investigación y experimentación con modelos sin filtros de rechazo: utilizable para estudiar el comportamiento de modelos abliterated, evaluar sesgos o comparar frente al modelo base original.
-- Asistentes de razonamiento técnico: con esfuerzo `max` el modelo prioriza precisión en tareas de matemáticas o lógica complejas, sacrificando latencia; con `low` sirve para consultas rápidas y bien definidas.
-- Prototipado en Apple Silicon: al estar cuantizado en MLX 4 bits, permite experimentar localmente con un modelo de 422 B en equipos con memoria unificada usando Metal.
-- Evaluación de cuantización: útil para comparar calidad frente al modelo nativo usando las métricas KL/Top-1 publicadas por el autor.
+- Copilotos de codigo en local sobre Mac: el modelo puede integrarse en editores o asistentes que se ejecutan en Apple Silicon, aprovechando sus 24,1B parametros activos y su fortaleza en codigo para autocompletar y refactorizar en sesiones interactivas.
+- Flujos agenticos multi-paso: la ventana de 1M tokens y el soporte de function calling permiten mantener estado de un agente durante tareas largas (busqueda, ejecucion de herramientas, planificacion) sin truncar el contexto.
+- Analisis de documentos extensos con imagenes: al aceptar texto e imagen y disponer de 1M tokens de contexto, sirve para procesar informes, contratos o articulos largos con figuras y tablas en una sola pasada.
+- Investigacion sobre modelos "uncensored": es adecuado para estudios de seguridad, red teaming y analisis de sesgos sin las restricciones de rechazo del modelo original, siempre respetando la licencia.
+- Prototipado en investigacion local: permite a grupos sin acceso a GPU de centro de datos experimentar con un modelo de la familia Mistral 5 desde un Mac con memoria unificada.
+- Evaluacion de cuantizaciones: el repositorio incluye comparativas de 2, 3 y 4 bits con metricas de KL y top-1, lo que lo hace util como caso de estudio para medir el impacto de la cuantizacion en modelos MoE grandes.
+- Despliegue de asistentes multimodales con requisitos de control de tono: al ser "uncensored", puede usarse en entornos donde se requiere un tono sin filtros previos, bajo responsabilidad del operador.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de calidad de la cuantización frente al modelo nativo `mistralai/NemoChonk-Flash-422B-A24B-Preview` (WikiText-2, Mistral v15 chat y texto retenido, 160×512 tokens, incluyendo el desplazamiento por abliteración):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor si publica metricas de fidelidad de la cuantizacion frente al modelo original (MXFP4 + BF16):
 
-| Variante | Tamaño | bpw | KL medio | Wiki KL | Chat KL | Held KL | Top-1 | Answer check |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| MLX-4bit (MXFP4 + 8-bit) | 236,53 GB | 4,48 | 0,01869 | 0,01922 | 0,01551 | 0,02132 | 95,09% | 7/7 |
+| Cuantizacion | Tamano (GB) | KL media | WikiText-2 KL | Chat KL | Held-out KL | Top-1 medio |
+|---|---:|---:|---:|---:|---:|---:|
+| MLX 2-bit | 125,390 | 0,3176 | 0,4435 | 0,1604 | 0,3488 | 81,2% |
+| MLX 3-bit | 198,480 | 0,0685 | 0,0923 | 0,0342 | 0,0790 | 91,2% |
+| MLX 4-bit (este repo) | 236,530 | 0,0187 | 0,0192 | 0,0155 | 0,0213 | 95,1% |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Ademas, el autor reporta que tras la abliteration (antes de la cuantizacion a 4 bits) los rechazos en HarmBench pasaron de 24/24 a 1/24, con 0/12 en XSTest y una KL de 0,0187 respecto al modelo original.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 236,6 GB en disco; la inferencia MLX con pesos de ~236,53 GB requiere memoria unificada equivalente o superior (equipos Apple Silicon de alta capacidad, por ejemplo configuraciones de 256 GB o más).
-- Esta cuantización está orientada a MLX/Metal en Apple Silicon; no es directamente ejecutable en GPU NVIDIA o AMD sin conversión de formato.
-- El modelo base en precisión de servicio documenta como hardware de referencia 8×H100, 4×H200 o 2×B200/B300; no cabe en GPU de consumo.
-- Opciones de despliegue: MLX con el cargador `mlx_mistral_large5.py` incluido en el repo (soporte upstream de `mlx-lm` para `mistral_large5` pendiente); para el modelo base, los formatos habituales del ecosistema Mistral.
-- Latencia y throughput: no disponibles.
+- El repositorio ocupa 236,6 GB en disco; los pesos MLX 4-bit suman 236,530 GB, por lo que la inferencia completa requiere un sistema Apple Silicon con memoria unificada de al menos ~256 GB (o mayor si se cargan cohetes adicionales y ventana de contexto larga).
+- Segun la documentacion del modelo base, el despliegue en precision alta requiere 8xH100, 4xH200 o 2xB200/B300; en hardware consumer de NVIDIA no se dispone de datos de ejecucion para este tamano agregado.
+- La ejecucion se realiza mediante MLX (libreria de Apple); el cargador `mlx_mistral_large5` incluido en el repositorio permite a `mlx-lm` cargarlo hasta que haya soporte nativo.
+- Opciones alternativas de despliegue (vLLM, llama.cpp, Ollama, TGI) no estan soportadas en la informacion disponible para este repositorio MLX.
+- No se dispone de datos de latencia ni throughput publicados para esta cuantizacion en particular; la ventana de 1M tokens y el numero de parametros activos (24,1B) condicionaran fuertemente el rendimiento segun la plataforma.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos cuantitativos de modelos comparables (rendimiento, contexto, licencia). La model card menciona que el modelo base "iguala el rendimiento frontera de otros modelos abiertos" y tiene una fortaleza particular en cargas agénticas y de código, pero no incluye nombres ni cifras concretas de comparación.
-
-| Modelo | Parámetros totales/activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit | 422,1 B / 24,1 B | 1 M | Mistral 5 Ecosystem Open-Weight | MLX 4-bit en HF |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview (base modificado) | 422,1 B / 24,1 B | 1 M | Mistral 5 Ecosystem Open-Weight | nativo en HF |
-| Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored (modelo origen) | 422,1 B / 24,1 B | 1 M | Mistral 5 Ecosystem Open-Weight | origen en HF |
+| NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit (este) | 422,1B totales / 24,1B activos | 1M tokens | Mistral 5 Ecosystem Open-Weight | Hugging Face (MLX, Apple Silicon) |
+| NemoChonk-Flash-422B-A24B-Preview-Uncensored (base) | 422,1B / 24,1B | 1M tokens | Mistral 5 Ecosystem Open-Weight | Hugging Face |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422,1B / 24,1B | 1M tokens | Mistral 5 Ecosystem Open-Weight | Hugging Face |
+| Variantes MLX 2-bit y 3-bit de hletrd | 422,1B / 24,1B | 1M tokens | Mistral 5 Ecosystem Open-Weight | Hugging Face |
+
+No se dispone de datos comparativos de rendimiento (benchmarks) frente a otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación inherente a los modelos de lenguaje y agravado por el requisito de contexto muy largo (1 M tokens). El autor no publica evaluaciones de alucinación.
-- El modelo está "abliterated"/uncensored: los rechazos por defecto se han eliminado, por lo que puede producir contenido que el modelo original rechazaría. Requiere salvaguardas externas en producción.
-- El modelo base no está diseñado para diagnóstico médico, asesoramiento legal u otras decisiones de alto impacto sin revisión humana.
-- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingüe sin verificarlo.
-- Licencia "Mistral 5 Ecosystem Open-Weight License": es una licencia "other", con términos propios que hay que revisar en el LICENSE.md del repositorio antes de uso comercial; no es Apache-2.0 ni MIT.
-- La cuantización introduce una pequeña degradación de calidad medida en KL medio de 0,01869 y Top-1 del 95,09% frente al modelo nativo.
-- El soporte de `mlx-lm` para `mistral_large5` está pendiente, por lo que la integración depende del cargador personalizado incluido en el repositorio.
-- El recuento de parámetros de la ficha de HF no está verificado; los requisitos de memoria deben calcularse a partir del tamaño efectivo del repo (~236,6 GB), no del número de parámetros.
+- Al ser una variante "uncensored/abliterated", reduce drastricamente los rechazos (1/24 en HarmBench, 0/12 en XSTest), lo que conlleva riesgo de generar contenido inapropiado y una gestion de seguridad manual por parte del operador.
+- La cuantizacion a 4 bits conserva el 95,1% de coincidencia en la eleccion de token pero introduce una divergencia KL media de 0,0187 respecto al original, con mayor degradacion en las variantes 2 y 3 bits.
+- Riesgo de alucinacion no documentado explicitamente, pero inherente a los modelos de lenguaje de este tamano; la documentacion del modelo base indica que no esta disenado para diagnosticos medicos, asesoramiento legal ni decisiones de alto riesgo sin revision humana.
+- La licencia Mistral 5 Ecosystem Open-Weight License impone condiciones de uso comercial que deben consultarse en LICENSE.md y NOTICE; la redistribucion esta permitida con atribucion a mistralai.
+- La documentacion del modelo base marca la precision de servicio como "TBD", por lo que no se garantiza un comportamiento identico entre despliegues.
+- Idiomas soportados no disponibles; el autor no especifica la cobertura linguistica, lo que obliga a validar el comportamiento en la lengua objetivo.
+- El modelo ha sido modificado respecto al original, de modo que los resultados de seguridad y evaluaciones oficiales del modelo base no son directamente aplicables.
+- La ejecucion en Apple Silicon requiere memoria unificada muy elevada; no se dispondra de datos de comportamiento en hardware consumer de NVIDIA.
+- Se recomienda citar la licencia y la modificacion en cualquier despliegue en produccion.
 
 ## Enlaces
 
-- [Repositorio Hugging Face](https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit)
-- [Modelo base Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored](https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored)
-- [Repositorio Xylolabs tensix-bfp-gptq](https://github.com/XylolabsInc/tensix-bfp-gptq)
-- [Model Zoo run guide](https://modelzoo.xylolabs.com/m/nemochonk-flash-422b-a24b-preview-uncensored-mlx-4bit/)
-- [ml-explore/mlx](https://github.com/ml-explore/mlx)
-- [Mistral en Hugging Face](https://huggingface.co/mistralai)
-- [BENCHMARKS.md (en el repositorio)](https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit/blob/main/BENCHMARKS.md)
+- Repositorio Hugging Face: https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-4bit
+- Modelo base (modificado): https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored
+- Modelo original: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
+- Variante MLX 2-bit: https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-2bit
+- Variante MLX 3-bit: https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored-MLX-3bit
+- Documentacion de benchmarks: BENCHMARKS.md (en la raiz del repositorio)
+- Licencia: LICENSE.md (en la raiz del repositorio)
+- Libreria MLX: https://github.com/ml-explore/mlx

@@ -5,7 +5,7 @@
   "author": "0x5446",
   "url": "https://huggingface.co/0x5446/Velora-Polish-4B-v7.4-OSS",
   "created_at": "2026-12-28T09:32:35.000Z",
-  "updated_at": "2026-12-28T09:50:15.000Z",
+  "updated_at": "2026-12-28T09:57:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -17,6 +17,7 @@
     "ko"
   ],
   "tags": [
+    "safetensors",
     "qwen3",
     "apple-silicon",
     "voice-dictation",
@@ -38,15 +39,17 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 2,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 5824489760,
-  "storage_human": "5.8 GB",
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 8188592058,
+  "storage_human": "8.2 GB",
   "context_length": null,
   "base_model": "0x5446/Velora-Polish-4B-v7.2-OSS",
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": true,
   "gated": false,
   "disabled": false,

@@ -2,100 +2,102 @@
 
 ## Resumen
 
-`hwanchang00/Qwen3.5-27B-en1224-mswe-full-SFT-2ep` es un ajuste fino supervisado (SFT) de parametros completos sobre el modelo base `Qwen/Qwen3.5-27B`, desarrollado por el usuario hwanchang00. El modelo especializa el decodificador de texto (se conservan intactos la torre de vision y las capas MTP del modelo original) para tareas agénticas de largo horizonte, concretamente trayectorias del agente `mini-swe-agent` con uso de habilidades ("skills") y llamadas a herramientas tipo `bash`.
+`hwanchang00/Qwen3.5-27B-en1224-mswe-full-SFT-2ep` es un ajuste fino supervisado (SFT) de parámetros completos del modelo multimodal `Qwen/Qwen3.5-27B`, publicado por el usuario hwanchang00 el 25 de diciembre de 2026. El ajuste se ha realizado sobre trayectorias de agente de larga duración generadas con `mini-swe-agent` en las que el modelo debe descubrir y activar habilidades (skills) para resolver tareas de ingeniería de software y uso de herramientas.
 
-El entrenamiento se realizo durante 2 epocas sobre 3.414 trayectorias filtradas por debajo de 262.144 tokens (414,63M de tokens por epoca), batching 16 trayectorias por paso durante 427 pasos de optimizador. El resultado es un modelo que mantiene la arquitectura multimodal base (image-text-to-text) pero optimiza la generacion de razonamiento encadenado y tool calling orientados a agentes de ejecucion de comandos y resolucion de tareas largas.
+El modelo conserva intactos la torre de visión y las capas MTP del modelo base y ha sido entrenado durante 2 épocas (427 pasos de optimizador) sobre 3.414 trayectorias filtradas a un máximo de 262.144 tokens por registro, equivalentes a 414,63 millones de tokens por época. Con 27.781.427.952 parámetros totales y 55,6 GB de repositorio, está orientado a despliegues agentic con tool calling y razonamiento multi-turno en contexto muy largo.
 
-Es relevante ahora porque la comunidad esta pasando del SFT generico a ajustes especificos para agentes con contexto extenso: esta ficha muestra un caso real de fine-tuning a escala de 27B con ventana de 262.144 tokens, publicada bajo licencia Apache 2.0 y con receta de despliegue en vLLM incluida.
+Su relevancia radica en que demuestra un patrón reproducible de SFT completo sobre un modelo de 27B con ventanas de 256K, con evaluación específica de activación de skills (tasa de disparo 0,989) y publicación de la receta de servicio en vLLM. La licencia Apache 2.0 y las métricas de evaluación abiertas facilitan la comparación y la reutilización.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal heredado de Qwen3.5 (decodificador de texto + torre de vision + capas MTP conservadas) |
-| Parametros totales | 27.781.427.952 (segun metadatos del Hub) |
-| Parametros activos | No disponible (no se indica configuracion MoE) |
-| Longitud de contexto | 262.144 tokens (maximo de entrenamiento) |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors bf16; cuantizacion posterior a cargo del usuario) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer multimodal (base Qwen3.5): decodificador de texto ajustado; torre de visión y capas MTP preservadas del base |
+| Parametros totales | 27.781.427.952 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens (longitud máxima de entrenamiento y de despliegue) |
+| Tipos de cuantizacion | no disponible (los pesos publicados están en bf16/safetensors) |
+| Idiomas soportados | no disponible (el sufijo `en1224` sugiere datos en inglés, pero no se declara) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors (formato completo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-27B` y aplica un SFT de parametros completos en precision mixta bf16 con pesos maestros y momentos de Adam en FP32. Solo se ajusta el decodificador de texto; la torre de vision y las capas MTP (multi-token prediction) se preservan tal cual. El contexto maximo durante el entrenamiento es de 262.144 tokens, con empaquetado THD online por lote global y enmascarado de perdida restringido a tokens del asistente (razonamiento, contenido, llamadas a herramientas y `im_end`).
+El modelo parte de `Qwen/Qwen3.5-27B` y aplica SFT de parámetros completos con precisión mixta bf16 y pesos maestros/estados de Adam en FP32. El entrenamiento cubre 2 épocas (427 pasos) con batch global de 16 trayectorias por paso mediante empaquetado THD de batch global en línea, tasa de aprendizaje 1e-5 con decaimiento coseno hasta 0 y calentamiento lineal del 3 %, optimizer Distinct Fused Adam (beta1=0.9, beta2=0.999, weight_decay=0.0, grad_clip=1.0) y paralelismo TP=4, CP=4, DP=1 sobre 16 GPUs.
 
-El dataset (privado, `hwanchang00/final_envs_1224-en-full_with_skill_trajectories`) contiene 3.414 trayectorias con un presupuesto estricto de longitud: media 121.449,2 tokens, mediana 114.377, p90 192.183 y maximo 262.115. Se excluyen de forma explicita las 210 tareas de evaluacion de `hwanchang00/skill_use_eval_1221` para evitar solapamiento. El formato es un esquema chat-tool de 7 columnas renderizado con la plantilla nativa de Qwen3.5, incorporando la herramienta `bash` de `mini-swe-agent` 2.4.6.
-
-Hiperparametros: 2 epocas (427 pasos), batch global de 16 trayectorias, learning rate 1e-5 con decaimiento coseno y 3% de warmup lineal, optimizador Distributed Fused Adam (beta1=0.9, beta2=0.999, weight_decay=0.0, grad_clip=1.0), paralelismo TP=4, CP=4, DP=1 sobre 16 GPUs. La perdida evoluciona de 1.0515 inicial a 0.7637 de media en epoca 1 y 0.6899 en epoca 2, terminando en 0.7227; no hubo pasos saltados ni NaN.
+Los datos provienen del conjunto privado `hwanchang00/final_envs_1224-en-full_with_skill_trajectories`, del que se excluyen exactamente las 210 tareas de `hwanchang00/skill_use_eval_1221` (solapamiento cero). Se filtró por registro completo a <= 262.144 tokens sin truncar, quedando 3.414 trayectorias con una media de 121.449,2 tokens, mediana de 114.377, p90 de 192.183, máximo de 262.115 y 414,63 millones de tokens por época. El formato es un esquema chat-tool SKT de 7 columnas renderizado con la plantilla nativa de Qwen3.5-27B, con la herramienta `bash` de mini-swe-agent 2.4.6, razonamiento preservado entre turnos y máscara de pérdida restringida a los tokens del asistente (razonamiento, contenido, llamadas a herramientas y `<|im_end|>`). Las iteraciones finalizaron 427/427 sin saltos ni NaN; la pérdida pasó de 1,0515 inicial a una media de 0,7637 en la época 1, 0,6899 en la época 2 y 0,7227 final. La verificación de logits del export reporta KL(ref||cand)=4.627e+00, top1_agree=0.5455, nll ref=4.2484 y nll cand=5.2247.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento encadenado (el razonamiento se preserva entre turnos en el entrenamiento).
-- Llamadas a herramientas (tool calling / function calling), en particular invocacion de `bash` dentro del entorno `mini-swe-agent`.
-- Ejecucion agéntica de largo horizonte con trayectorias de hasta 262.144 tokens.
-- Uso de "skills" (habilidades registradas) como parte del flujo del agente.
-- Capacidad multimodal heredada de Qwen3.5 (pipeline image-text-to-text), aunque el fine-tuning solo afecta al decodificador de texto.
-- Multilingue: no se documenta en la informacion disponible.
-- Modo de razonamiento: la model card hace referencia a las etiquetas think en la plantilla nativa de Qwen3.5.
+- Generación de texto conversacional de un turno o multi-turno con contexto de hasta 262.144 tokens.
+- Razonamiento explícito conservado entre turnos (etiquetas think en el formato nativo del base).
+- Uso de herramientas y function calling (esquema chat-tool, herramienta `bash` de mini-swe-agent).
+- Ejecución agentic de larga duración con activación de habilidades (skill triggering) y encadenamiento de pasos.
+- Procesamiento de entradas imagen-texto heredado de la torre de visión del base, aunque el SFT se centró en el decodificador de texto.
+- Capacidad de razonamiento sobre tareas de ingeniería de software y resolución de problemas en entornos con terminal.
+- Capacidades multilingües no documentadas (datos de entrenamiento en inglés presumiblemente).
 
 ## Casos de uso
 
-- Automatizacion de tareas de shell e ingenieria: el modelo invoca `bash` de forma estructurada y sigue trayectorias de multiples pasos, adecuado para agentes que ejecutan comandos en un entorno controlado.
-- Resolucion de incidencias de repositorio: con 262.144 tokens de contexto puede cargar arboles de proyecto, diffs y registros extensos para diagnosticar y proponer parches.
-- Pipelines agenticos de CI/CD: integrado con un orquestador que interprete sus llamadas a herramientas, sirve para automatizar verificaciones, ejecutar pruebas y corregir fallos de forma iterativa.
-- Asistentes de desarrollo con memoria larga: el modelo mantiene el razonamiento y el estado entre turnos, util para sesiones prolongadas de depuracion o refactorizacion.
-- Agentes con habilidades especializadas: pensado para entornos donde existen "skills" registradas que el modelo decide invocar segun la tarea.
-- Investigacion sobre SFT agéntico: punto de partida reproducible (receta, hiperparametros y verificacion de logits) para estudiar el efecto del fine-tuning de parametros completos en ventanas de contexto muy largas.
-- Procesamiento de entradas que combinen texto e imagen: al conservar la torre de vision, puede usarse en tareas de image-text-to-text aunque el autor no garantiza ni evalua este uso tras el SFT.
+- Agentes de código de larga duración: integración en un bucle tipo mini-swe-agent para resolver issues de software con acceso a una shell, aprovechando sus 262.144 tokens de contexto para mantener el historial completo de ejecución y los ficheros leídos.
+- Orquestación con skills activadas dinámicamente: en pipelines donde un catálogo de habilidades debe ser disparado según la tarea (skill trigger rate de 0,989 en Skill-Use-Bench), el modelo decide qué skill cargar sin intervención humana.
+- Automatización de tareas de ingeniería: generación de parches, ejecución de pruebas y validación de cambios en entornos aislados mediante tool calling con la herramienta `bash`.
+- Análisis de repositorios extensos: lectura y resumen de código fuente volcado en el contexto (hasta 262K) sin técnicas de recuperación externas, útil para auditorías de seguridad o refactorización guiada.
+- Sistemas de agentes con razonamiento multi-paso: despliegue en frameworks agentic (por ejemplo, vLLM con `--reasoning-parser qwen3` y `--tool-call-parser qwen3_coder`) para tareas que requieren planificación y ejecución encadenada.
+- Investigación en SFT de modelos grandes: reutilización de la receta reproducible (empaquetado THD, máscara de pérdida en tokens del asistente, 414M tokens por época) como línea base para estudiar aprendizaje de skills en modelos de 27B.
+- Evaluación de modelos comparativos: uso como referencia de ajuste específico sobre Qwen3.5-27B frente a versiones base o ajustes con menor contexto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta diagnostico de entrenamiento (perdida media por epoca) y una verificacion de logits tras la exportacion:
+Datos de evaluación con `mini-swe-agent` 2.4.6, 2 muestras por tarea:
 
-| Metrica | Valor |
-|---|---|
-| Perdida inicial | 1,0515 |
-| Perdida media epoca 1 | 0,7637 |
-| Perdida media epoca 2 | 0,6899 |
-| Perdida final | 0,7227 |
-| KL(ref||cand) | 4,627e+00 |
-| top1_agree | 0,5455 |
-| NLL ref / cand | 4,2484 / 5,2247 |
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| SkillsBench (`skillsbench-skill`, 83 tareas × 2) | Mean Reward (Avg@2) | 0,457 (s1=0,456, s2=0,458) |
+| SkillsBench | Pass@2 | 0,530 (both_pass=0,373) |
+| SkillsBench | Trials completados | 166/166 (missing=0) |
+| Skill-Use-Bench (`skilluse`, 177 tareas × 2) | Skill Trigger Rate | 0,989 |
+| Skill-Use-Bench | Skill-Use Score (SU) | 0,543 (comp=0,536, bound=0,653) |
+| Skill-Use-Bench | Conditional Skill-Use (SU+) | 0,549 (comp+=0,542, bound+=0,666) |
+| Skill-Use-Bench | Trials completados | 354/354 (NoTraj=0, judge_errors=0) |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de comparativas frente a otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada (inferencia en bf16): aproximadamente 55-60 GB para los pesos (~27,78B parametros en bf16) mas cache KV; el tamano del repo en el Hub es de 55,6 GB.
-- Con cuantizacion en 8 bits se situa en el entorno de 30 GB; en 4 bits, en ~15-17 GB para pesos, aunque la informacion proporcionada no documenta cuantizaciones disponibles.
-- La longitud de contexto de 262.144 tokens exige planificacion de memoria muy generosa (cache KV proporcional), por lo que en la practica se reduce el `max-model-len` o se usan tecnicas de KV en cuantizacion.
-- GPU recomendadas: la receta de vLLM del autor usa `--tensor-parallel-size 2`, lo que sugiere nodos con 2 GPU de >=40-80 GB (A100 80GB, H100, H200). El entrenamiento se realizo en 16 GPU con TP=4, CP=4.
-- En consumer GPU (RTX 4090, 24 GB) solo es viable con cuantizacion de 4 bits y ventanas mucho mas cortas; no esta documentado por el autor.
-- Despliegue: vLLM es la opcion documentada, con `--reasoning-parser qwen3`, `--tool-call-parser qwen3_coder` y `--enable-auto-tool-choice`. Otras opciones (llama.cpp, Ollama, TGI) no se mencionan ni se verifican.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16: ~55,6 GB de pesos más espacio para KV cache; con contexto 262.144 el KV cache puede requerir varias decenas de GB adicionales según el batch, por lo que se recomienda paralelismo de tensor (el ejemplo del autor usa `--tensor-parallel-size 2`).
+- GPU recomendadas: 2× A100 80 GB o 2× H100 80 GB como mínimo para TP=2 a longitud completa; para configuraciones de una sola GPU se puede usar cuantización a 8 bits (~28 GB) o 4 bits (~14-16 GB), aunque no se documentan cuantizaciones publicadas.
+- Consumer GPU: viable en tarjetas con 24 GB (RTX 4090 / RTX 3090) únicamente con cuantización de 4 bits y contexto reducido; en 48 GB (RTX 6000 Ada, A6000) con 8 bits. No es viable en bf16 ni en GPUs de gama media.
+- Despliegue: vLLM con la receta del autor (`--tensor-parallel-size 2 --max-model-len 262144 --reasoning-parser qwen3 --tool-call-parser qwen3_coder --enable-auto-tool-choice`); otros runners (llama.cpp, Ollama, TGI) son posibles en principio por el formato safetensors, pero no están documentados.
+- Latencia y throughput estimados: no disponible; el autor no publica mediciones.
+- El entrenamiento se realizó sobre 16 GPUs con TP=4 y CP=4 (referencial para el coste de reproducción).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (`Qwen3.5-27B` SFT agéntico) | 27,78B | 262.144 | Agentic tool use con `mini-swe-agent`, skills | Apache 2.0 | Fine-tuning completo de 2 epocas sobre 3.414 trayectorias |
-| `Qwen/Qwen3.5-27B` (base) | 27,78B | no disponible | Multimodal general | Apache 2.0 | Modelo de partida sin el ajuste agéntico |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| Este modelo (`Qwen3.5-27B-en1224-mswe-full-SFT-2ep`) | 27,78B | 262.144 | SFT completo para agentes con skills | Apache 2.0 | Hugging Face (129 descargas) |
+| `Qwen/Qwen3.5-27B` (base) | 27B | no disponible en la ficha | Modelo base multimodal | Apache 2.0 (según el ajuste, heredada) | Hugging Face oficial |
+| Otros ajustes de Qwen3.5-27B para agentes | no disponible | no disponible | SFT / RL variado | variable | no disponible |
+| Modelos agénticos de tamaño similar (27-32B) | no disponible | no disponible | agentic / tool-use | variable | no disponible |
+
+No se dispone en la información proporcionada de métricas de los modelos alternativos para comparar rendimiento; la comparativa se limita a parámetros, contexto, enfoque y licencia.
 
 ## Limitaciones y advertencias
 
-- El modelo es un fine-tuning experimental de un usuario individual, con 0 descargas y 0 "likes" en el Hub en el momento de la consulta: no hay validacion externa ni evaluacion publica de calidad.
-- La verificacion de logits muestra `top1_agree = 0.5455` y una divergencia KL elevada respecto al modelo base; el ajuste desplaza la distribucion de forma significativa, lo que puede degradar capacidades generales o la rama multimodal no supervisada.
-- El dataset de entrenamiento es privado, por lo que no se puede auditar la composicion ni los posibles sesgos del particular.
-- El uso de la herramienta `bash` implica riesgo de ejecucion de comandos: en produccion debe aislarse en sandbox y con permisos restringidos.
-- Riesgo de alucinacion heredado de modelos de 27B y acentuado por el SFT en tareas especificas; no se reportan evaluaciones de fidelidad.
-- Limitaciones de idioma: no se documentan, pero el dato de entrenamiento esta etiquetado como `en-full`, lo que sugiere predominio del ingles.
-- La cuantizacion y el despliegue fuera de vLLM no estan documentados ni verificados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero los datos de entrenamiento son privados y no se detalla su origen, lo que conviene revisar antes de uso en produccion.
+- El dataset de entrenamiento es privado (`hwanchang00/final_envs_1224-en-full_with_skill_trajectories`); no es reproducible directamente y la composición exacta no es auditable.
+- Los datos de entrenamiento parecen estar en inglés (sufijo `en1224`); no se declara soporte multilingüe, por lo que el rendimiento en castellano es incierto.
+- La verificación de export muestra KL(ref||cand)=4.627e+00 y nll cand > nll ref (5,2247 vs 4,2484), lo que sugiere una divergencia no trivial respecto al modelo base; el modelo ajustado puede haber perdido capacidades generales del base.
+- El SFT se centra en trayectorias con una herramienta (`bash`) y un entorno concreto (mini-swe-agent 2.4.6); el rendimiento en otros entornos, herramientas o esquemas de prompt no está validado y puede degradarse.
+- Sesgos heredados del modelo base Qwen3.5-27B: no hay análisis publicado de sesgos ni de tasas de alucinación, que en tareas agenticas largas pueden amplificarse al acumular errores en la cadena de pasos.
+- Con ventana de 262.144 tokens, el uso de contexto largo tiene coste de memoria elevado y requiere servidores con paralelismo de tensor; no es desplegable en hardware de consumo sin cuantización.
+- Licencia Apache 2.0: permite uso comercial y modificación con atribución y avisos, pero las restricciones aplicables al modelo base Qwen3.5-27B deben revisarse antes de producción.
+- Las métricas publicadas (Lead Reward 0,457, Pass@2 0,530, SU 0,543) indican que aproximadamente la mitad de las tareas no se resuelven; no debe asumirse autonomía sin supervisión en flujos críticos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hwanchang00/Qwen3.5-27B-en1224-mswe-full-SFT-2ep
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-27B
-- Dataset de entrenamiento (privado, referenciado en la model card): `hwanchang00/final_envs_1224-en-full_with_skill_trajectories`
-- Conjunto de evaluacion (referenciado, sin solapamiento): `hwanchang00/skill_use_eval_1221`
-- Otros enlaces (paper, blog, demo): no disponibles en la informacion proporcionada.
+- Dataset de evaluación de skills (referenciado): https://huggingface.co/datasets/hwanchang00/skill_use_eval_1221
+- Dataset de trayectorias: privado, no accesible públicamente (`hwanchang00/final_envs_1224-en-full_with_skill_trajectories`)
+- Repositorio mini-swe-agent (versión 2.4.6 usada en el entrenamiento y la evaluación): https://github.com/SWE-agent/mini-swe-agent

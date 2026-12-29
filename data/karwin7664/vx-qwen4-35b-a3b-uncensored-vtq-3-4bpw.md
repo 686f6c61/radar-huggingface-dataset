@@ -2,101 +2,103 @@
 
 ## Resumen
 
-VX-Qwen4-35B-A3B-Uncensored-VTQ-3.4bpw es una cuantización GGUF v3 en formato VTQ 1.0 (trellis quantization) del modelo OpenUncensored/Qwen4-35B-A3B-Uncensored, que a su vez deriva de Qwen/Qwen4-35B-A3B. La publica el usuario karwin7664 y está pensada específicamente para el stack VoltaXceed / CUDAXceed y el runtime VTQ 1.0, orientado a GPUs Volta (sm_70) y Turing (sm_75) con 3.4 bits por peso efectivos.
+VX-Qwen4-35B-A3B-Uncensored-VTQ-3.4bpw es una cuantización de 3,4 bits por peso (bpw) del modelo Qwen4-35B-A3B en su variante sin censura (`OpenUncensored/Qwen4-35B-A3B-Uncensored`), publicada por el usuario karwin7664 en diciembre de 2026. El modelo original es un transformer de arquitectura MoE con 40 capas corporales (30 GDN y 10 QSA), 256 expertos enrutados con 8 activos, tabla PLE n-gram en la capa 1 y una capa MTP embebida (`blk.40`). Los metadatos del Hub declaran 56.376.626.816 parámetros totales y una ventana de contexto de 1M tokens.
 
-El modelo base es un MoE de 56.376.626.816 parámetros totales con 256 expertos enrutados y 8 activos, 40 capas de cuerpo (30 GDN + 10 QSA) más una capa MTP embebida en blk.40, una tabla PLE de n-gramas en la capa 1 y una ventana de contexto de 1M tokens. La cuantización se realiza sin calibración, directamente desde safetensors BF16 mediante GPU (libvtq_enc.so), sin dependencia de llama.cpp.
-
-Su relevancia es doble: por un lado permite ejecutar un MoE de ~56B parámetros con 3.4 bpw en GPUs Volta/Turing, hardware habitualmente excluido de los kernels de cuantización modernos (fuera de línea desde el fin de soporte de driver de arch); por otro, la variante "uncensored" elimina las capas de rechazo del modelo original, lo que la hace útil para investigación sobre seguridad y alineación de modelos, y arriesgada para despliegues de producción sin moderación propia.
+La relevancia de esta ficha reside en el formato: no es un GGUF clásico, sino un GGUF v3 codificado con VTQ 1.0 (trellis vector quantization) sin calibración, generado directamente desde safetensors con codificación GPU BF16 a VTQ mediante `libvtq_enc.so`. El objetivo es ejecutar el MoE en GPUs Volta (`sm_70`) y Turing (`sm_75`) a velocidad nativa de tensor cores con el runtime CUDAXceed/VoltaXceed, algo que los formatos habituales no cubren. El repositorio ocupa 29,2 GB y suma 1.964 descargas sin likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrido: 40 capas de cuerpo (30 GDN + 10 QSA) + 1 capa MTP embebida (blk.40); 256 expertos enrutados, 8 activos; HyperConnection (hc_*); tabla PLE de n-gramas en capa 1 |
-| Parametros totales | 56.376.626.816 (~56,4B) |
-| Parametros activos | ~3B (denominación "A3B"; 8 de 256 expertos activos) |
-| Longitud de contexto | 1M tokens (según la model card) |
-| Tipos de cuantizacion | VTQ 1.0: VTQ_T3 (gate/up) + VTQ_T3P5 (down) en expertos enrutados; Q8_0 en proyecciones densas y output.weight; IQ4_NL en PLE y expertos del MTP; BF16 en token_embd, hc_*, ffn_gate_inp, indexer.{q,k}_proj; F32 en normas, ssm_a, ssm_conv1d, ssm_dt.bias, ssm_{alpha,beta}, ffn_gate_inp_shexp |
-| Idiomas soportados | Inglés, coreano, chino simplificado, japonés |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF v3 en 2 shards (17.636.800.096 B + 11.531.171.728 B), ~29,2 GB totales |
+| Arquitectura | Transformer MoE hibrida: 40 capas corporales (30 GDN + 10 QSA), 256 expertos enrutados con 8 activos, capa MTP embebida `blk.40`, tabla PLE n-gram en capa 1 |
+| Parametros totales | 56.376.626.816 (metadatos del Hub) |
+| Parametros activos | no disponible como cifra explicita; el sufijo A3B sugiere ~3B activos por token |
+| Longitud de contexto | 1M tokens (segun la model card del autor) |
+| Tipos de cuantizacion | VTQ 1.0 sin calibracion: `VTQ_T3` en gate/up y `VTQ_T3P5` en down (3,4 bpw medios); mixta con `Q8_0` (proyecciones densas y `output.weight`), `IQ4_NL` (tabla PLE y expertos MTP), `BF16` (embeddings, HyperConnection, router, `indexer.{q,k}_proj`) y `F32` exacto (norms, `ssm_a`, `ssm_conv1d`, `ssm_dt.bias`, `ssm_{alpha,beta}`, `ffn_gate_inp_shexp`) |
+| Idiomas soportados | en, ko, zh, ja |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF v3 en 2 shards (`-00001-of-00002.gguf` de 17,102 GB / 15,928 GiB y `-00002-of-00002.gguf` de 11,520 GB con `per_layer_token_embd.weight`); biblioteca declarada `cudaxceed` |
 
 ## Arquitectura y entrenamiento
 
-La model card indica que el modelo base es "qwen4exp": un MoE de 40 capas de cuerpo compuestas por 30 capas GDN (probablemente atención lineal/gated deltanet) y 10 capas QSA (atención cuantizada con indexador separado, indexer.{q,k}_proj), más una capa MTP embebida (blk.40) con nextn.eh_proj. El enrutamiento usa ffn_gate_inp en BF16 con 256 expertos enrutados y 8 activos por token, y una tabla PLE (per-layer embeddings) de n-gramas en la capa 1 para reducir el coste de embeddings con vocabularios grandes. Esta estadounidense mezcla de attention lineal, attention cuantizada y MoE disperso es la que permite que un modelo de ~56B parámetros se ejecute con ~3B activos.
+El modelo base es Qwen4-35B-A3B en su variante experimental `qwen4exp`, que combina 30 capas GDN (atención de estado secuencial) con 10 capas QSA en un bloque corporal de 40 capas, más una capa MTP (multi-token prediction) embebida como `blk.40` con `nextn.eh_proj`. El bloque MoE utiliza 256 expertos enrutados por capa con 8 activos por token, lo que da un total de 10.240 expertos enrutados. La tabla PLE (per-layer embedding) se sitúa en la capa 1 y se despliega en un shard GGUF independiente en `IQ4_NL`, señal de que su volumen de parámetros es muy superior al del resto del backbone.
 
-La cuantización VTQ 1.0 es la aportación técnica principal de esta ficha: codifica los 10.240 expertos enrutados en superbloques canónicos de 128 elementos mediante el codificador GPU libvtq_enc.so, con SQNR medido de 16,174 dB en gate/up y 18,929 dB en down frente al BF16 original; las proyecciones densas y output.weight van en Q8_0 con SQNR medio de 43,499 dB. Los parámetros sensibles a la precisión (normas, parámetros de estado del SSM, routers, embeddings) se mantienen en BF16 o F32. La card no proporciona datos sobre el entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO); solo se indica que el modelo original es Qwen/Qwen4-35B-A3B y que la variante Uncensored proviene de OpenUncensored/Qwen4-35B-A3B-Uncensored.
+La cuantización VTQ 1.0 se aplica a los expertos enrutados en superbloques canónicos de 128 elementos mediante `libvtq_enc.so` en GPU, partiendo de los safetensors originales en BF16 sin pasar por `llama.cpp`. El autor reporta SQNR medido de 16,174 dB en gate/up y 18,929 dB en down frente al BF16 de referencia, y 43,499 dB de media para las proyecciones densas en `Q8_0`. Los parámetros críticos para la estabilidad numérica (normas, parámetros de estado del SSM, sesgos de tiempo y router) se mantienen en F32 o BF16. No se detalla composición del dataset de entrenamiento, número de tokens ni si hubo RLHF/DPO en la información disponible; tampoco se especifica el procedimiento de "uncensoring" aplicado por el autor del modelo base.
 
 ## Capacidades
 
-- Generación de texto en inglés, coreano, chino simplificado y japonés.
-- Razonamiento multi-paso: disponibilidad de una capa MTP nativa (blk.40) que habilita decodificación especulativa / draft tokens con el propio modelo.
-- Conversación multiturno con ventana de contexto de hasta 1M tokens (según la card).
-- MoE con 8 expertos activos por token, orientado a inferencia de bajo coste computacional.
-- Capacidad de decodificación especulativa mediante la capa MTP embebida.
-- NO contemplada en la card: tool calling / function calling, capacidades de agente, visión, audio o modo "thinking". No hay evidencia de soporte explícito en la información proporcionada.
-- Variante "uncensored": aislamiento de las capas de rechazo del modelo original (relevante para investigación, ver limitaciones).
+- Generación de texto conversacional multi-turno (`pipeline_tag: text-generation`, tag `conversational`).
+- Razonamiento de múltiples pasos con ventana de contexto de 1M tokens.
+- Predicción multi-token nativa mediante la capa MTP embebida `blk.40`, aprovechable para decodificación especulativa.
+- Capacidad de superbloques VTQ en `sm_70` (Volta) y `sm_75` (Turing), con ejecución nativa también en Ampere, Ada, Hopper y Blackwell mediante los forks de CUDAXceed.
+- Multilingüismo declarado en inglés, coreano, chino y japonés.
+- Variante "uncensored" del modelo base, con el filtrado de alineamiento reducido respecto al Qwen4 original (sin detalle del método).
+- Endpoints compatibles (`endpoints_compatible` en los tags del Hub).
+- No hay mención de capacidades de visión, audio, tool calling ni function calling en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y jailbreaks: al tratarse de una variante uncensored, se usa para evaluar qué comportamientos emergen al eliminar los mecanismos de rechazo, comparando respuestas con el modelo original Qwen4-35B-A3B.
-- Inferencia en GPUs legado (Volta/Turing): el formato VTQ 1.0 permite ejecutar un MoE de ~56B en tarjetas como V100, T4 o RTX 2080 Ti, que no son soportadas por kernels de cuantización modernos.
-- Servicio de chat multilingüe (en/ko/zh/ja): con 1M tokens de contexto la ventana permite procesar documentos largos y conversaciones extensas sin truncado; útil para atención al cliente en mercados asiáticos.
-- Procesado de documentos largos: análisis, resumen y extracción sobre contratos, expedientes o libros completos, aprovechando la ventana de 1M tokens y el coste de ~3B activos.
-- Decodificación especulativa en producción: usar la capa MTP embebida para acelerar generación sin necesitar un draft model externo, siempre que el runtime VoltaXceed/CUDAXceed lo soporte.
-- Prototipado local en estaciones de trabajo con una sola GPU consumer de gama alta: cuantizado a ~29,2 GB, cabe en GPUs de 32 GB o en configuraciones con offload parcial, aceptable para exploración e investigación.
+- Atención al cliente automatizada multilingüe: el modelo declara ventana de 1M tokens, lo que permite mantener historiales de conversación largos y documentación de producto en contexto sin reenvíos, con cobertura de en, ko, zh y ja.
+- Despliegue de bajo coste en GPUs de generación anterior: al estar cuantizado a 3,4 bpw y soportar `sm_70` y `sm_75` de forma nativa, permite servir un MoE de 35B en V100, Titan V, T4 o Quadro RTX con 16-32 GB de VRAM, infraestructura habitual en clústeres legacy.
+- Generación de texto assistida con decodificación especulativa: la capa MTP embebida `blk.40` está presente en el shard y puede aprovecharse para predecir varios tokens por paso, reduciendo la latencia en modo chat.
+- Investigación sobre cuantización trellis: el publicado SQNR por nivel de precisión (gate/up 16,174 dB, down 18,929 dB, densas 43,499 dB) permite estudiar el impacto de VTQ 1.0 sin calibración frente a métodos como GPTQ o AWQ.
+- Redacción y resumen largos en entornos con presupuesto de memoria limitado: la combinación de 3,4 bpw y contexto de 1M facilita procesar contratos, informes o dumps de código en una sola pasada sin fragmentar.
+- Aplicaciones de generación sin filtros editoriales: la variante "uncensored" interesa a proyectos que necesitan respuestas sin rechazos predefinidos (escritura creativa, red teaming, análisis de contenido sensible) siempre que el despliegue cumpla la licencia Apache 2.0.
+- Uso como banco de pruebas para el ecosistema CUDAXceed/VoltaXceed: el checkpoint es un artefacto de referencia para validar kernels de cuantización VTQ y comparar con `.fitq` portables en otras arquitecturas.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Solo se reportan métricas de fidelidad de la cuantización:
+No se han publicado resultados de benchmarks en la información disponible.
 
-| Métrica | Valor |
-|---|---|
-| SQNR gate/up (VTQ_T3 vs BF16) | 16,174 dB |
-| SQNR down (VTQ_T3P5 vs BF16) | 18,929 dB |
-| SQNR medio Q8_0 (proyecciones densas y output.weight) | 43,499 dB |
-| Tamaño del shard core | 17.102 GB / 15,928 GiB (3,9049 bpw efectivos) |
-| Tamaño del shard PLE (IQ4_NL) | 11,520 GB / 10,74 GiB |
-
-No se han publicado resultados de benchmarks estándar en la información disponible.
+El autor solo reporta métricas internas de fidelidad de cuantización (SQNR frente a BF16) descritas en la sección de arquitectura; no hay datos de MMLU, HumanEval, GSM8K ni comparativas cuantitativas con modelos de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~29,2 GB de pesos; sumar KV cache según contexto. Con contexto reducido (8-16K tokens) y activos ~3B, es viable en GPUs de 32 GB (RTX 5090, A6000, etc.). Para contexto 1M el KV cache añade decenas de GB; no hay datos del fabricante al respecto.
-- GPU recomendadas: Volta (V100, T4) y Turing (RTX 2080 Ti, RTX 6000/8000) son el objetivo principal de esta cuantización (sm_70, sm_75 vía CUDAXceed).
-- Cabe en GPU consumer: sí, en RTX 3090/4090 (24 GB) solo con offload de parte del shard PLE a RAM/CPU; en GPUs de 32+ GB cabe completo, siempre que el runtime soporte el formato VTQ.
-- Opciones de despliegue: VoltaXceed / CUDAXceed (vx serve, vx inspect), runtime VTQ 1.0. NO es cargable directamente en llama.cpp ni en motores que no implementen VTQ 1.0. Para hardware moderno (Ampere/Ada/Blackwell/Metal) el autor recomienda la variante karwin7664/Qwen4-35B-A3B-Uncensored-FITQ-*.
-- Latencia y throughput: no disponibles; la card no publica mediciones. La decodificación especulativa vía MTP debería mejorar el throughput, pero no hay cifras.
+- VRAM estimada: el shard principal ocupa 17,102 GB (15,928 GiB) y el shard PLE 11,520 GB, por lo que la inferencia completa requiere en torno a 28-30 GB de VRAM, más overhead de KV cache y buffers de ejecución.
+- GPUs objetivo primarias: Volta (V100 16/32 GB, Titan V) vía VoltaXceed, y Turing (T4 16 GB, RTX 2080 Ti, Quadro RTX 6000/8000) vía TuringXceed.
+- Compatible nativo con Ampere (A100, RTX 30), Ada (RTX 40, L40S), Hopper (H100/H200) y Blackwell (B200, RTX 50) mediante los forks de CUDAXceed.
+- En GPU consumer: las RTX 40 y 50 con 24 GB o más pueden acomodar el checkpoint si se reparten los shards entre VRAM y RAM del sistema; las T4/2080 Ti de 16 GB solo si se ejecuta con offload parcial a memoria de host.
+- Opciones de despliegue: el runtime oficial es CUDAXceed (y el fork VoltaXceed para Volta). La model card no documenta soporte en vLLM, llama.cpp, Ollama o TGI; el proceso de cuantización señala explícitamente "zero `llama.cpp` dependency".
+- Latencia y throughput: no disponible. No se han publicado medidas de tokens por segundo en la información proporcionada.
+- También existen checkpoints `.fitq` portables de hardware para Ampere/Ada/Blackwell/Metal referenciados por el autor (`karwin7664/Qwen4-35...`, enlace incompleto en la model card).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros (total/activo) | Contexto | Cuantización mostrada | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VX-Qwen4-35B-A3B-Uncensored-VTQ-3.4bpw | 56,4B / ~3B | 1M | VTQ 1.0, Q8_0, IQ4_NL, BF16, F32 | Apache-2.0 | Solo Volta/Turing (sm_70/sm_75) |
-| OpenUncensored/Qwen4-35B-A3B-Uncensored | 56,4B / ~3B | 1M | safetensors BF16 (original) | Apache-2.0 | Base sin cuantizar; requiere ~112 GB BF16 |
-| Qwen/Qwen4-35B-A3B | 56,4B / ~3B | 1M | safetensors BF16 | Apache-2.0 | Modelo oficial con alineación de seguridad |
-| karwin7664/Qwen4-35B-A3B-Uncensored-FITQ-* | 56,4B / ~3B | 1M | FITQ (portable) | Apache-2.0 (presumible) | Alternativa para Ampere/Ada/Blackwell/Metal |
+| VX-Qwen4-35B-A3B-Uncensored-VTQ-3.4bpw | 56,38 B totales (MoE) | 1M | VTQ 1.0 a 3,4 bpw + Q8_0/IQ4_NL/BF16 mixto | Apache 2.0 | Hugging Face, runtime CUDAXceed |
+| Qwen4-35B-A3B (base oficial) | no disponible en la informacion | no disponible | safetensors BF16 | no disponible en la informacion | Repositorio Qwen en Hugging Face |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | no disponible en la informacion | no disponible | safetensors | no disponible en la informacion | Hugging Face |
+| Qwen4-35B-A3B en `.fitq` (portable) | no disponible | no disponible | `.fitq` | Apache 2.0 segun la model card | Hugging Face, runtime CUDAXceed |
 
-No hay modelos equivalentes publicados en VTQ 1.0 en la información disponible; la comparativa se limita a variantes del mismo modelo base.
+No se han encontrado en la información proporcionada datos comparables (benchmarks, número de parámetros exactos ni contextos) para los modelos alternativos listados; las filas correspondientes se marcan como no disponibles.
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": las capas de rechazo del Qwen original han sido neutralizadas o eliminadas. Apto para investigación, pero riesgoso en producción sin filtros de contenido propios.
-- Riesgo de alucinación no medido: no hay benchmarks de factualidad en la información disponible.
-- Riesgo de degradación por cuantización: SQNR de 16-19 dB en expertos es bajo en términos absolutos; puede afectar a tareas sensibles (matemáticas, código exacto) frente al BF16. No hay evaluación empírica publicada.
-- Contexto de 1M tokens: la card lo menciona, pero no hay mediciones de perplejidad o recuperación a larga distancia; el KV cache a 1M excede la VRAM de GPUs consumer.
-- Idioma: la card lista solo en, ko, zh, ja; el rendimiento en castellano no está garantizado y no se ha documentado.
-- Restricción de runtime: NO es compatible con llama.cpp, vLLM, Ollama ni TGI en su forma actual; requiere VoltaXceed/CUDAXceed y runtime VTQ 1.0. Esto limita fuertemente el ecosistema de despliegue.
-- Licencia Apache-2.0: uso comercial permitido, pero la licencia no exime de la responsabilidad sobre las salidas de una variante uncensored; revisar términos del modelo base Qwen original por si el cambio de licencia por derivación tiene matices no documentados.
-- Estado del repo: 0 descargas, 0 likes, creado el 2026-12-25; sin evidencia pública de uso en producción, ni informes de terceros, ni discusiones comunitarias.
-- Sin datos sobre determinismo, comportamiento bajo tool calling, agentes, seguridad de prompts o robustez ante inyección de prompts.
+- El proceso de "uncensoring" indefinido en la model card puede producir contenido no apto para audiencias sensibles o para productos expuestos a menores; el desarrollador debe aplicar sus propias salvaguardas.
+- La cuantización VTQ 1.0 sin calibración introduce pérdida medida relevante en los expertos enrutados: SQNR de 16,174 dB en gate/up y 18,929 dB en down, frente a 43,499 dB de las proyecciones densas. Es esperable degradación de calidad frente al BF16 original en tareas sensibles a precisión numérica.
+- La longitud de contexto de 1M tokens está declarada en la model card y no verificada con benchmarks publicados; a 3,4 bpw, el KV cache puede dominar la memoria en secuencias muy largas.
+- Idiomas limitados a en, ko, zh y ja: no se garantiza castellano ni otras lenguas europeas.
+- El rango de hardware soportado de forma nativa es amplio (sm_70 a sm_121a) pero el runtime específico es CUDAXceed/VoltaXceed, no ecosistemas estándar como vLLM, llama.cpp o Ollama; la portabilidad fuera de este runtime no está documentada.
+- El repositorio tiene 0 likes y 1.964 descargas en el momento de la consulta, por lo que no hay validación independiente de calidad ni de compatibilidad con pipelines de producción.
+- La licencia Apache 2.0 no impone restricciones de uso comercial más allá de la atribución y del aviso de cambios; no obstante, la licencia del modelo Qwen4 original no se detalla en la información disponible y debería verificarse antes de explotación comercial.
+- Los enlaces de la model card están parcialmente truncados (por ejemplo, la referencia a checkpoints `.fitq` del autor), lo que puede dificultar la trazabilidad de los artefactos derivados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-Uncensored-VTQ-3.4bpw
-- Modelo base (variante uncensored): https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
-- Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio VoltaXceed: https://github.com/wjsghk7664/VoltaXceed
-- Repositorio CUDAXceed: https://github.com/wjsghk7664/CUDAXceed
-- Repositorio VTQ 1.0: https://github.com/wjsghk7664/VTQ
-- Variante FITQ (Ampere/Ada/Blackwell/Metal): karwin7664/Qwen4-35B-A3B-Uncensored-FITQ-* (buscar en Hugging Face bajo el usuario karwin7664)
+- Hugging Face (este modelo): https://huggingface.co/karwin7664/VX-Qwen4-35B-A3B-Uncensored-VTQ-3.4bpw
+- Modelo base cuantizado: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- CUDAXceed (hub de runtime): https://github.com/wjsghk7664/CUDAXceed
+- VoltaXceed (fork primario, sm_70): https://github.com/wjsghk7664/VoltaXceed
+- TuringXceed (fork compatible, sm_75): https://github.com/wjsghk7664/TuringXceed
+- AmpereXceed (fork compatible, sm_80/86): https://github.com/wjsghk7664/AmpereXceed
+- AdaXceed (fork compatible, sm_89): https://github.com/wjsghk7664/AdaXceed
+- HopperXceed (fork compatible, sm_90a): https://github.com/wjsghk7664/HopperXceed
+- BlackwellXceed (fork compatible, sm_100a/103a/120a/121a): https://github.com/wjsghk7664/BlackwellXceed
+- VTQ (herramienta de cuantizacion): https://github.com/wjsghk7664/VTQ
+- Simulador de configuracion GPU: https://wjsghk7664.github.io/CUDAXceed/
+- Discusiones y benchmarks de CUDAXceed: https://github.com/wjsghk7664/CUDAXceed/discussions
+- Cuenta del autor en X: https://x.com/CudaXceed
+- Patrocinio del autor: https://github.com/sponsors/wjsghk7664
+- Checkpoints `.fitq` portables (referencia truncada en la model card): karwin7664/Qwen4-35

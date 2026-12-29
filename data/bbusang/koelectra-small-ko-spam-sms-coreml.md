@@ -2,95 +2,103 @@
 
 ## Resumen
 
-KoELECTRA-small 한국어 스팸·스미싱 문자 분류기 (Core ML) es un clasificador binario de texto en coreano que distingue mensajes SMS/MMS legítimos de spam y smishing (phishing por SMS). Lo desarrolla el usuario BBuSang y está pensado para ejecutarse dentro de una extensión de filtrado de mensajes de iOS (ILMessageFilterExtension), por lo que se distribuye en formato Core ML `mlprogram` para iOS 16 o superior.
+KoELECTRA-small-ko-spam-sms-coreml es un clasificador binario de mensajes SMS/MMS en coreano que distingue entre mensaje legítimo y spam o smishing (phishing por SMS). Lo desarrolla el usuario de Hugging Face BBuSang a partir del modelo base monologg/koelectra-small-v3-discriminator y lo empaqueta en formato Core ML (`mlprogram`, iOS 16 o superior) para ejecutarse dentro de una extensión de filtrado de mensajes de iPhone (ILMessageFilterExtension).
 
-El modelo parte de `monologg/koelectra-small-v3-discriminator` (KoELECTRA, licencia Apache-2.0 en el repositorio original) y se ha afinado con aproximadamente 29.886 mensajes durante 3 épocas con `max_len` de 128 tokens. Es un modelo pequeño (pesos en fp16, cálculo en fp32, unos 28 MB) que devuelve dos logits por mensaje, donde la probabilidad tras softmax del índice 1 corresponde a spam.
+El modelo recibe un único mensaje normalizado y tokenizado y devuelve dos logits, donde el índice 1 de la softmax corresponde a la probabilidad de spam. Se ha ajustado con 24.465 mensajes durante 3 épocas con longitud máxima de 128 tokens y semilla 1, y pesa unos 28 MB con pesos en fp16 y cálculo en fp32.
 
-Su relevancia práctica reside en el despliegue en dispositivo: al ser un modelo de clasificación compacto y convertido a Core ML, permite filtrar mensajes localmente en el teléfono sin enviar contenido a servidores externos. Existe una versión ONNX int8 del mismo autor entrenada con los mismos datos y configuración.
+Su relevancia es práctica: permite clasificación de spam en local, sin enviar el contenido del mensaje a un servidor, lo que encaja con requisitos de privacidad en dispositivos iOS. La versión del 28 de diciembre de 2026 retiró datos de entrenamiento con licencia no comercial o no especificada y reentrenó el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo ELECTRA (KoELECTRA-small) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer tipo ELECTRA (discriminador KoELECTRA-small), empaquetado en Core ML (`mlprogram`) |
+| Parametros totales | no disponible (tamaño del artefacto: 28 MB, pesos fp16, cálculo fp32) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 128 tokens (max_len de entrenamiento) |
-| Tipos de cuantizacion | pesos en fp16 con cálculo en fp32; existe versión ONNX int8 separada |
+| Longitud de contexto | 128 tokens (entrada de 1 a 128 tokens) |
+| Tipos de cuantizacion | pesos en fp16, cálculo en fp32; no se documentan otras cuantizaciones |
 | Idiomas soportados | coreano (ko) |
-| Licencia | other / unspecified (licencia del modelo base: Apache-2.0) |
-| Formato de pesos | Core ML (`SpamClassifier.mlpackage`), mlprogram, iOS 16+ |
+| Licencia | "other" / "unspecified" (el repositorio base KoELECTRA es Apache-2.0; el modelo derivado indica licencia no especificada) |
+| Formato de pesos | Core ML `SpamClassifier.mlpackage` (mlprogram); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en KoELECTRA-small v3, una arquitectura transformer de tipo ELECTRA (entrenamiento con discriminador que detecta tokens reemplazados en lugar de enmascarados). Sobre ese checkpoint se realizó un ajuste fino de clasificación binaria con unos 29.886 mensajes, 3 épocas y longitud máxima de 128 tokens. Se entrenaron tres semillas (0, 1 y 2) y se seleccionó el mejor modelo únicamente por el conjunto de validación; este repositorio contiene la semilla 1, reentrenada el 2026-12-22 con los mismos datos y configuración que la versión ONNX.
+El modelo parte de monologg/koelectra-small-v3-discriminator, un transformer compacto de la familia ELECTRA orientado a coreano. Sobre él se realizó un ajuste fino de clasificación binaria con 24.465 mensajes, 3 épocas, `max_len` 128 y semilla 1. Posteriormente se convirtió a Core ML `mlprogram` para iOS 16+, con pesos almacenados en fp16 y cómputo en fp32 (28 MB).
 
-El pipeline de entrada exige una normalización específica antes de la tokenización WordPiece: eliminación de `[Web발신]`, sustitución de URL por `<URL>` y eliminación de números de teléfono, correos, códigos de verificación y secuencias numéricas largas. Esta normalización se distribuye como `normalize.py` y debe replicarse en el cliente (el autor indica que existe una implementación en Swift en un repositorio privado). El umbral por defecto es 0,9655, elegido en validación para mantener una tasa de falsos positivos ≤ 1 % sobre 360 mensajes legítimos.
+El preprocesado es parte esencial del pipeline: las entradas deben pasar por `norm_for_model` (script `normalize.py`) antes de la tokenización con el WordPiece de `tokenizer/`. Durante el entrenamiento se eliminó la etiqueta `[Web발신]`, se sustituyeron URL por `<URL>` y se retiraron números de teléfono, correos electrónicos, códigos de verificación y secuencias de dígitos largas. Las entradas no se empaquetan: se usa una sola secuencia `[CLS] … [SEP]` sin padding, con `attention_mask`=1 y `token_type_ids`=0.
+
+Los datos de entrenamiento no se publican. Incluyen mensajes reales recibidos por el equipo (con anonimización), mensajes sintéticos y aumentados, y 4.700 frases de `songys/Chatbot_data` (MIT). En la versión del 28 de diciembre de 2026 se eliminaron `meal-bbang/Korean_message` (sin licencia declarada) y el conjunto de aumento del equipo con frases casi idénticas a `jmjmjm3/kor-smishing-message` (CC BY-NC-SA 4.0).
 
 ## Capacidades
 
-- Clasificación binaria de mensajes SMS/MMS en coreano: spam frente a legítimo.
-- Detección de smishing (phishing por SMS) como subconjunto del spam.
-- Inferencia en dispositivo mediante Core ML, sin dependencia de red.
-- Entrada de una sola frase por inferencia, con `input_ids`, `attention_mask` y `token_type_ids` en int32 de forma (1, longitud entre 1 y 128).
-- Salida de dos logits en float32; la probabilidad de spam es la posición 1 tras softmax.
-- No soporta tool calling, agentes, visión, audio ni generación de texto.
+- Clasificación binaria de texto (spam/smishing frente a legítimo) en mensajes SMS/MMS coreanos.
+- Salida de dos logits; la probabilidad de spam es el índice 1 de la softmax.
+- Umbral por defecto de 0,8605, elegido para mantener falsos positivos ≤1 % sobre un conjunto de validación con 605 mensajes legítimos.
+- Ejecución en dispositivo mediante Core ML `mlprogram` sobre iOS 16 o superior, pensada para extensiones ILMessageFilterExtension.
+- Pipeline de normalización reproducible en Python (`normalize.py`) y tokenizador WordPiece incluido.
+- Verificación de implementación con `reference.json`, que contiene los token ids y las probabilidades de referencia en PyTorch de 34 frases inventadas.
+- No se documenta soporte de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Filtrado de SMS en iOS: integrado en una ILMessageFilterExtension, el modelo clasifica cada mensaje entrante en el dispositivo y permite etiquetarlo como spam antes de mostrarlo al usuario, sin salida de datos a servidores.
-- Detección de smishing en aplicaciones de mensajería: al estar entrenado con mensajes reales etiquetados, puede señalar enlaces sospechosos y mensajes con códigos de verificación, aunque el autor recomienda combinarlo con confirmación del usuario.
-- Moderación de mensajes en plataformas de mensajería empresarial: clasificación previa de mensajes de clientes o proveedores para derivar los sospechosos a revisión humana.
-- Enrutado de bandeja de entrada: separar automáticamente mensajes promocionales o fraudulentos de conversaciones personales en aplicaciones de correo o SMS.
-- Análisis retrospectivo de historiales: procesar lotes de mensajes almacenados (por ejemplo, exportaciones de SMS) para cuantificar la incidencia de spam y smishing por usuario o periodo.
-- Filtro previo en pipelines de atención al cliente: descartar mensajes fraudulentos antes de que lleguen a un sistema de tickets, reduciendo el ruido en la cola de agentes.
-- Prototipado de clasificadores de texto coreano: servir como punto de partida para afinar KoELECTRA-small en otras tareas de clasificación de mensajes cortos.
+- Filtrado de smishing en la app de Mensajes de iPhone: el modelo se ejecuta dentro de ILMessageFilterExtension y clasifica cada SMS entrante sin salir del dispositivo, por lo que no se envían contenidos a servidores y el coste de inferencia es local.
+- Clasificación previa de mensajes por lotes en un backend serverless o MLOps en Python: usando `normalize.py`, el tokenizador y una exportación equivalente a Core ML, se puede triage de SMS para equipos de fraude antes del análisis humano.
+- Alimentación de flujos de revisión y bloqueo con confirmación del usuario: el umbral 0,8605 permite filtrar con falsos positivos contenidos, y el resultado se combina con notificación y reportado del usuario, tal como recomienda la propia model card.
+- Detección de enlaces sospechosos en mensajería: al sustituir URL por `<URL>` en la normalización, el modelo puede centrarse en el contexto textual de mensajes con enlaces enriquecidos sin necesidad de seguir los enlaces.
+- Evaluación y monitorización de deriva de spam: al ser un modelo pequeño (~28 MB), es viable ejecutar inferencias periódicas sobre muestras etiquetadas de tráfico real para detectar caídas de rendimiento cuando los remitentes cambian los textos.
+- Base para clasificadores derivados en coreano: como modelo ajustado con datos propios y licencia declarada, sirve como punto de partida para añadir categorías (promociones legítimas, alertas de envío, etc.) en proyectos con restricciones de licencia no comercial.
+- Filtrado en entornos sin conectividad o con requisitos de privacidad estrictos: la ejecución local en el dispositivo evita almacenar o transmitir mensajes personales, algo relevante cuando el texto del SMS incluye datos sensibles.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre mensajes no usados en el entrenamiento, con cálculo en fp32:
+Los únicos datos de evaluación disponibles son los publicados por el autor, sobre conjuntos de mensajes reales y en un modelo sin reglas heurísticas añadidas:
 
-| Conjunto | Recuperación (recall) | Tasa de falsos positivos |
+| Conjunto de evaluación | Recuperación de spam | Falsos positivos |
 |---|---|---|
-| Validación (val) | 0,990 | 0,83 % |
-| Mensajes reales (500) | 0,955 | 1,00 % |
-| Teléfono de un usuario (592) | 0,974 | 0,90 % |
-| Datos públicos (8.075) | 0,920 | 0,92 % |
+| Test del conjunto común del equipo v0 | 157/165 (95,2 %) | 5/603 (0,83 %) |
+| Mensajes nuevos de 2025-12 a 2026-12 | 16/18 | 3/377 (0,80 %) |
+| Mensajes legítimos anonimizados | no aplica | 0/134 |
+| Evaluación externa de smishing (otra distribución, pública) | 307/647 | 158/3.543 (4,5 %) |
 
-En los mismos conjuntos, la versión ONNX obtiene 0,925 / 0,67 % en mensajes reales y 0,914 / 0,74 % en datos públicos: este modelo detecta más spam a costa de algo más de falsos positivos. El autor informa de una velocidad de aproximadamente 2 ms por frase en CPU de Mac; no hay mediciones en teléfono.
+Comparación con la versión anterior del modelo: en la evaluación externa de smishing la versión anterior obtenía 463/647 con 1,4 % de falsos positivos, mientras que la actual obtiene 307/647 con 4,5 % de falsos positivos. No hay por tanto una tabla de benchmarks académicos (MMLU, HumanEval, GSM8K) publicada para este modelo.
 
 ## Requisitos de hardware
 
-- Tamaño del modelo: unos 28 MB (pesos fp16, cálculo fp32).
-- Inferencia en CPU: aproximadamente 2 ms por frase en CPU de Mac según el autor; no hay datos de latencia en iPhone.
-- Diseñado para ejecutarse en dispositivo en iOS 16 o superior mediante Core ML; no requiere GPU dedicada.
-- Cabe holgadamente en cualquier iPhone compatible con iOS 16; no se han publicado requisitos de memoria específicos.
-- Despliegue: Core ML en iOS; para la variante ONNX, los runtimes habituales de ONNX (no detallados en la información disponible).
-- No se dispone de datos de throughput en lote ni de despliegue en servidor con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: no disponible; el uso previsto es en dispositivo con Core ML (iOS 16 o superior), donde el artefacto ocupa unos 28 MB con pesos fp16 y cómputo fp32.
+- GPU recomendadas: no aplica. El destino es Neural Engine/CPU/GPU del iPhone vía Core ML; el autor no publica especificaciones de GPU ni de Mac concretos más allá de la generación de `reference.json`.
+- Cabida en GPU de consumo: el modelo, por tamaño, cabría en cualquier GPU de consumo en formato PyTorch o similar, pero no se publican instrucciones ni pesos en dicho formato (solo Core ML).
+- Opciones de despliegue: Core ML en iOS (formato `SpamClassifier.mlpackage`). No se publican pesos GGUF, safetensors de ajuste ni scripts para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles. El autor indica literalmente que no hay medición en teléfono.
+- Verificación numérica: en Mac, comparado con PyTorch fp32, la diferencia máxima de probabilidad sobre 34 frases de ejemplo es de 0,0007 y no hay cambios de clasificación entre esas 34 frases.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Datos de rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (KoELECTRA-small Core ML) | no disponible | 128 tokens | Clasificación spam/smishing en coreano | other / unspecified | Core ML |
-| `BBuSang/koelectra-small-ko-spam-sms-int8` (ONNX) | no disponible | 128 tokens | Clasificación spam/smishing en coreano | no disponible | ONNX int8 |
-| `monologg/koelectra-small-v3-discriminator` | no disponible | no disponible | Modelo base (discriminador ELECTRA) | Apache-2.0 | safetensors / PyTorch |
+| BBuSang/koelectra-small-ko-spam-sms-coreml | no disponible (28 MB fp16) | 128 tokens | 95,2 % recuperación, 0,83 % falsos positivos en test del equipo | "other" / "unspecified" | Core ML en Hugging Face, 32 descargas |
+| monologg/koelectra-small-v3-discriminator | no disponible | no disponible | no disponible (discriminador ELECTRA general, no spam) | Apache-2.0 | Hugging Face |
+| jmjmjm3/kor-smishing-message | no disponible | no disponible | no disponible | CC BY-NC-SA 4.0 | Hugging Face (excluido del entrenamiento actual) |
+| meal-bbang/Korean_message | no disponible | no disponible | no disponible | sin licencia declarada | Hugging Face (excluido del entrenamiento actual) |
 
-La comparación con otros clasificadores de spam en coreano no está disponible en la información proporcionada.
+Los dos últimos son conjuntos de datos, no modelos, y se incluyen porque aparecen citados explícitamente en la model card. No se han publicado comparativas con otros clasificadores de spam en coreano.
 
 ## Limitaciones y advertencias
 
-- No se garantiza una tasa de falsos positivos ≤ 1 %: el conjunto de mensajes legítimos de evaluación es pequeño y la estimación es inestable.
-- Alta variabilidad entre ejecuciones: cambiando solo la semilla, la recuperación sobre mensajes reales osciló entre 0,83 y 0,955; este archivo es el seleccionado por validación.
-- Los mensajes de evaluación proceden de los teléfonos de unos pocos usuarios, por lo que el rendimiento puede variar con otros usuarios, operadoras o periodos.
-- Los spammers que cambien sus plantillas de mensaje pueden degradar la detección; el autor desaconseja usar el modelo como única fuente para bloquear mensajes y recomienda combinarlo con confirmación o reporte del usuario.
-- La licencia de parte de los datos de entrenamiento no está verificada, por lo que el uso comercial requiere comprobación; los datos de entrenamiento no son públicos.
-- El umbral por defecto (0,9655) está calibrado sobre el conjunto de validación y debe recalibrarse con datos propios en producción.
-- La normalización de entrada es obligatoria y debe replicarse exactamente en el cliente; una implementación incorrecta degrada la precisión.
-- El modelo solo cubre coreano y mensajes de hasta 128 tokens; no maneja otros idiomas ni tareas generativas.
+- Falsos positivos no garantizados por debajo del 1 %: el conjunto de evaluación de mensajes legítimos es pequeño y la estimación es inestable.
+- La selección de la semilla con menos falsos positivos entre 3 semillas introduce optimismo en las cifras publicadas.
+- Los mensajes de evaluación se recogieron de los teléfonos de pocos usuarios, por lo que el rendimiento puede variar en otros usuarios, operadoras o períodos.
+- En una evaluación externa con otra distribución, los falsos positivos suben al 4,5 % y la recuperación de smishing cae frente a la versión anterior.
+- Los cambios de redacción de los remitentes degradan el rendimiento; la model card recomienda no usar el modelo como única señal de bloqueo y combinarlo con confirmación del usuario y reportados.
+- La licencia del modelo derivado figura como "other"/"unspecified"; antes de uso comercial hay que revisar la del modelo base KoELECTRA (Apache-2.0) y aclarar la del artefacto.
+- El idioma soportado es únicamente coreano; no hay evidencias de comportamiento en otros idiomas.
+- El modelo requiere el paso obligatorio de normalización (`normalize.py`) y la tokenización WordPiece específicos; no incluye implementación en Swift del pipeline de normalización (está en un repositorio privado del equipo).
+- La aplicación de destino es iOS 16 o superior con ILMessageFilterExtension; no hay artefactos para servidor ni formato estándar portable.
+- No se publican datos de latencia en dispositivo ni pruebas en terminal móvil real.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/BBuSang/koelectra-small-ko-spam-sms-coreml
-- Versión ONNX int8: https://huggingface.co/BBuSang/koelectra-small-ko-spam-sms-int8
 - Modelo base: https://huggingface.co/monologg/koelectra-small-v3-discriminator
+- Dataset incluido en entrenamiento: https://github.com/songys/Chatbot_data
+- Dataset excluido en la última versión: jmjmjm3/kor-smishing-message (Hugging Face), meal-bbang/Korean_message (Hugging Face)
+- Archivos del repositorio: `SpamClassifier.mlpackage`, `tokenizer/`, `normalize.py`, `reference.json`

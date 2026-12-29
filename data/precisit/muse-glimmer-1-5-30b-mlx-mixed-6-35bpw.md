@@ -1,106 +1,100 @@
 # precisit/Muse-Glimmer-1.5-30B-MLX-Mixed-6.35bpw
 
 ## Resumen
+Muse-Glimmer-1.5-30B-MLX-Mixed-6.35bpw es una cuantizacion mixta en formato MLX del modelo multimodal denso Muse-Glimmer-1.5-30B de meta-models, preparada por el usuario precisit para ejecucion en Apple Silicon. El modelo original es un transformer denso de 29,78B parametros en BF16 con encoder de vision ViT-G/14 de 50 capas y una ventana de contexto de 1M tokens, orientado a tareas image-text-to-text, razonamiento, conversacional y tool calling.
 
-Muse-Glimmer-1.5-30B-MLX-Mixed-6.35bpw es una cuantización de precisión mixta del modelo multimodal denso Muse-Glimmer-1.5-30B de Meta, publicada por el usuario precisit. El modelo original es un transformer denso de 29,78B parámetros en BF16 con una ventana de contexto de 1M tokens y un codificador visual ViT-G/14 de 50 capas. Esta versión lo comprime a 6,35 bits por peso efectivos (22 GiB en disco frente a los 55,46 GiB del BF16) para ejecutarse en Macs con Apple Silicon de 32 GB o más mediante MLX.
+La cuantizacion emplea el metodo propietario SegKGB v2.5, combinando escalado de canales AWQ absorbido sin sobrecoste y asignacion de sensibilidad minimax en 4 ejes (Winsorized-VJP). El resultado ocupa 22,00 GiB en disco con una media efectiva de 6,35 bits por peso (bpw), lo que permite cargar el modelo en Macs de 32 GB o superiores con `mlx-vlm` estandar.
 
-La cuantización emplea la técnica SegKGB v2.5, que combina escalado de canales AWQ absorbido con asignación de sensibilidad minimax de 4 ejes (Winsorized-VJP). El autor reporta una divergencia KL media a 16K de 0,00336 frente al profesor BF16, lo que se traduce en un rendimiento casi idéntico en GPQA-Diamond (82,8%), MATH-500 nivel 4-5 (87,5%) y HumanEval+ (89,0%), y una aceleración de hasta 2,3 veces con decodificación especulativa DFlash-2.
+Su relevancia actual reside en que acerca un modelo de 30B con vision y 1M de contexto a hardware de consumo Apple, manteniendo una divergencia KL de 0,00336 respecto a BF16 a 16K y un 97,33% de coincidencia Top-1, con licencia Apache 2.0 y sin parches privados.
 
-Es relevante porque permite ejecutar un modelo de 30B con contexto de 1M tokens y capacidades de visión y tool calling en hardware de consumo Apple Silicon, sin parches privados sobre mlx-vlm y con licencia Apache 2.0.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (LLM + codificador visual ViT-G/14 de 50 capas) |
-| Parámetros totales | 29,78B (modelo base) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantización | Precisión mixta 6,35 bpw (SegKGB v2.5: AWQ absorbido + minimax de 4 ejes); visión en 8@64; KV cache Q8 |
-| Idiomas soportados | Inglés y multilingüe (capacidad sueca verificada: ScaLA-sv 80,0%, Belebele-sv 94,5%) |
+| Arquitectura | Transformer denso multimodal con encoder de vision ViT-G/14 (50 capas) |
+| Parametros totales | 29,78B (modelo base); cuantizacion a 6,35 bpw efectivos |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 1M tokens (hasta 64K verificado con vision cargada) |
+| Tipos de cuantizacion | MLX mixed-precision 6,35 bpw (SegKGB v2.5: AWQ absorbido + asignacion minimax 4 ejes); vision en 8@64 |
+| Idiomas soportados | Ingles y multilingue (capacidades verificadas en sueco) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, cuantizado) |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer denso de 29,78B parametros en BF16 con encoder de vision ViT-G/14 de 50 capas, disenado para entrada image-text-to-text y con ventana de contexto de hasta 1M tokens. La cuantizacion de precisit no modifica la arquitectura: redistribuye bits por capa y por eje segun sensibilidad, aplicando escalado de canales AWQ absorbido que no anade latencia en tiempo de ejecucion.
 
-El modelo base es un transformer denso de 29,78B parámetros en BF16 con una ventana de contexto de hasta 1M tokens. Incluye un codificador visual ViT-G/14 de 50 capas para entrada de imágenes. Esta versión cuantizada no modifica la arquitectura: redistribuye la precisión de los pesos mediante SegKGB v2.5, una combinación de escalado AWQ absorbido y asignación de sensibilidad minimax de 4 ejes. Las 303 capas lineales de la visión se cuantizan de forma conservadora con el esquema 8@64.
-
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO en el modelo base. El proceso de cuantización se validó frente al profesor BF16 con una divergencia KL media a 16K de 0,00336 (P99 de 0,0436, P99.9 de 0,1506) y un Top-1 del 97,33%, con identidad exacta 20/20 en el tokenizador cruzado.
+Segun la model card, los detalles de entrenamiento del modelo original (numero de tokens, composicion del dataset, uso de RLHF/DPO) no se especifican en la informacion disponible. La cuantizacion se evalua con `precisit_eval_v3` a 16K tokens frente al modelo BF16 de referencia (55,46 GiB), reportando KL media de 0,00336, P99 de 0,044 y P99.9 de 0,151. Todas las lineales de vision (303) se cuantizan a 8 bits con grupo 64.
 
 ## Capacidades
-
-- Generación de texto multilingüe (inglés y varios idiomas, con capacidad sueca verificada).
-- Razonamiento de múltiples pasos, con ajuste de esfuerzo de razonamiento (reasoning_effort).
-- Comprensión de imágenes mediante el codificador ViT-G/14 (pipeline image-text-to-text).
-- Tool calling y function calling con parser Harmony/JSON (11/12 en la batería Tool-Call).
-- Capacidades de agente y razonamiento iterativo.
-- Manejo de contexto largo de hasta 1M tokens, con recuperación de aguja verificada a 64K con KV Q8.
-- Razonamiento matemático y generación de código.
+- Generacion de texto en ingles y multilingue, con capacidad verificada en sueco (ScaLA-sv 80,0%, Belebele-sv 94,5%).
+- Razonamiento complejo: 83,3% en GPQA-Diamond y 89,2% en MATH-500 nivel 4-5.
+- Generacion de codigo: 89,0% en HumanEval+.
+- Tool calling / function calling: 11/12 en pruebas de llamada a herramientas.
+- Comprension de imagenes mediante encoder ViT-G/14, con 4/4 sondas deterministicas de vision superadas.
+- Contexto largo de hasta 1M tokens (recuperacion needle verificado a 64K con KV en BF16).
 - Modo conversacional multi-turno.
+- Compatibilidad con decodificacion especulativa DFlash-2 mediante el modelo asistente complementario.
+- Carga directa en `mlx-vlm` estandar (PR #3022) sin parches.
 
 ## Casos de uso
-
-- Asistente de programación local en Mac: con HumanEval+ de 89,0% y tool calling, puede integrarse en un flujo de edición de código en local sin GPU dedicada, ejecutándose en MLX con 24,76 GiB de pico a 1K de contexto.
-- Análisis de documentos extensos con imágenes: la ventana de 1M tokens y la visión permiten procesar informes largos con figuras y tablas en una sola pasada, algo útil para auditoría documental.
-- Automatización de atención al cliente con contexto largo: mantiene conversaciones multi-turno con historial extenso gracias al contexto de 1M y al soporte multilingüe, con latencia de hasta 50,50 tok/s en M5 Max con DFlash-2.
-- Razonamiento matemático y científico asistido: con MATH-500 L4-5 de 87,5% y GPQA-Diamond de 82,8%, es adecuado para resolución de problemas técnicos y preguntas de dominio científico en local.
-- Pipelines de agentes en investigación: el soporte de tool calling y razonamiento de múltiples pasos permite orquestar tareas automatizadas como recuperación de información o ejecución de código.
-- Evaluación de modelos y experimentos de cuantización: al ser una referencia de precisión mixta casi sin pérdida (KL de 0,00336 frente a BF16), sirve como base para comparar métodos de cuantización en Apple Silicon.
-- Procesamiento de capturas y documentos escaneados en local: la visión cuantizada a 8@64 aprueba 4/4 sondas deterministas, útil para extracción de información de imágenes sin salida a la nube.
+- Asistente local en Mac de 32 GB: el modelo cabe en 22,00 GiB en disco y pico de 22,7 GiB a 1K en M6, permitiendo un asistente multimodal privado sin conexion a la nube.
+- Analisis de documentos e imagenes con contexto largo: la ventana de 1M tokens permite procesar contratos, manuales o informes extensos junto con capturas o diagramas.
+- Generacion de codigo asistida: soporte de tool calling y 89,0% en HumanEval+ lo hacen adecuado para integrarse en editores locales y flujos de revision de codigo en Apple Silicon.
+- Razonamiento matemático y cientifico: los resultados en MATH-500 y GPQA-Diamond permiten usarlo como tutor o apoyo en resolucion de problemas tecnicos de nivel avanzado.
+- Agentes multi-paso: el tool calling y el contexto largo facilitan cadenas de llamadas a herramientas con historial extenso de conversacion.
+- Atencion al cliente multilingue: el soporte multilingue y conversacional permite gestionar hilos multi-turno con contexto amplio en Mac locales.
+- Prototipado de pipelines VLM en investigacion: la licencia Apache 2.0 y la carga en `mlx-vlm` estandar simplifican experimentos academicos sin dependencias propietarias.
 
 ## Benchmarks y rendimiento
 
-Resultados del conjunto precisit_eval_v3 (greedy, temperature=0.0, reasoning_effort low, max_tokens 2048):
-
-| Modelo | Disco (GiB) | KLD 16K | Top-1 | GPQA-Diamond (198) | MATH-500 L4-5 (120) | HumanEval+ (164) | Tool-Call (12) |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| BF16 (referencia) | 55,46 | 0,00000 | 100,0% | 82,8% | 88,3% | 90,2% | 11/12 |
-| 6.35bpw v2.5 (este modelo) | 22,00 | 0,00336 | 97,33% | 82,8% | 87,5% | 89,0% | 11/12 |
-| 4.67bpw v2.5 | 16,20 | 0,03132 | 93,63% | 83,3% | 90,0% | 89,6% | 11/12 |
-| LM Studio MLX-4bit (QAT-INT4) | 16,18 | 0,05931 | 91,41% | 82,3% | 89,2% | 89,6% | 10/12 |
-
-Velocidad de decodificación: 24,13 tok/s en M5 Max (1K) y 50,50 tok/s con DFlash-2 (2,09×); 6,64 tok/s en M6 base y 15,30 tok/s con DFlash-2 (2,30×).
+| Benchmark | Resultado (6,35 bpw v2.5) | Referencia BF16 | Otros modelos de la familia |
+|---|---|---|---|
+| KL media 16K (`precisit_eval_v3`) | 0,00336 | 0,00000 | 0,03132 (4,67 bpw) / 0,22168 (3,17 bpw) |
+| Top-1 vs BF16 | 97,3% | 100,0% | 93,6% (4,67 bpw) / 87,6% (3,61 bpw) |
+| GPQA-Diamond (198) | 83,3% | 82,3% | 84,3% (4,67 bpw) / 77,8% (3,17 bpw) |
+| MATH-500 L4-5 (120) | 89,2% | 89,2% | 91,7% (4,67 bpw) / 86,7% (3,17 bpw) |
+| HumanEval+ (164) | 89,0% | 90,2% | 89,6% (4,67 bpw) / 92,7% (3,17 bpw) |
+| Tool-Call | 11/12 | No disponible | No disponible |
+| Decodificacion M5 Max 1K (tok/s) | 24,2 | 10,3 | 32,4 (4,67 bpw) / 37,8 (3,61 bpw) |
+| Decodificacion M6 1K (tok/s) | 6,5 | No disponible | 9,6 (4,67 bpw) / 11,7 (3,61 bpw) |
 
 ## Requisitos de hardware
-
-- VRAM estimada: 24,76 GiB de pico a 1K de contexto; 26,55 GiB de pico con decodificación especulativa DFlash-2 activa. El peso en disco ocupa 22,00 GiB.
-- Hardware objetivo: Macs con Apple Silicon de 32 GB o más (nivel de referencia para 32 GB Mac).
-- Cabe en hardware de consumo: sí, en Apple Silicon; los modelos más comprimidos de la familia (4.67bpw y 3.61bpw) apuntan a Macs de 24 GB, y el de 3.17bpw a Macs de 16 GB.
-- Despliegue: MLX y mlx-vlm en stock (PR #3022), sin parches privados; compatible con el modelo auxiliar assistant-MLX-4bit para DFlash-2.
-- Rendimiento observado: hasta 50,50 tok/s en M5 Max y 15,30 tok/s en M6 base con DFlash-2.
-- No hay información sobre GPU NVIDIA ni despliegue en vLLM o llama.cpp para esta versión MLX.
+- VRAM/peso en disco: 22,00 GiB en disco; pico de 22,7 GiB a 1K en Apple M6 (32 GB) y 23,0 GiB a 1K / 24,5 GiB a 64K en Apple M5 Max (128 GB).
+- Objetivo recomendado: Mac de 32 GB o superior con Apple Silicon; en M6 puede requerir elevar el limite de memoria GPU por encima del limite predeterminado de macOS (29 GiB).
+- En M6 32 GB se reportan 302 tok/s en prompt prefill / 6,5 tok/s de decodificacion en modo autonómo; 15,3 tok/s con DFlash-2.
+- En M5 Max se reportan 1.015 tok/s de prefill / 24,2 tok/s de decodificacion; 50,5 tok/s con DFlash-2.
+- Opciones de despliegue: `mlx-vlm` estandar (compatible con esta cuantizacion), con el modelo complementario `assistant-MLX-4bit` para decodificacion especulativa DFlash-2.
+- No se reportan requisitos para GPU NVIDIA ni para despliegues con vLLM, llama.cpp o TGI en esta model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Base de parámetros | Contexto | KLD 16K vs BF16 | Top-1 | GPQA-D | Licencia | Despliegue |
-|---|---|---|---|---|---|---|---|
-| Este modelo (6.35bpw) | 29,78B denso | 1M | 0,00336 | 97,33% | 82,8% | Apache 2.0 | MLX (Apple Silicon) |
-| Muse-Glimmer 4.67bpw | 29,78B denso | 1M | 0,03132 | 93,63% | 83,3% | Apache 2.0 | MLX (24 GB) |
-| Muse-Glimmer 3.17bpw | 29,78B denso | 1M | 0,22168 | 82,73% | 76,8% | Apache 2.0 | MLX (16 GB) |
-| LM Studio MLX-4bit | 29,78B denso | 1M | 0,05931 | 91,41% | 82,3% | No disponible | MLX |
-| BF16 (base) | 29,78B denso | 1M | 0,00000 | 100,0% | 82,8% | Apache 2.0 | MLX (96-128 GB) |
-
-La versión NVFP4 oficial de Meta no se puede cargar en mlx-vlm estándar según la información disponible, por lo que no se incluye en la comparativa directa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Peso en disco |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-MLX-Mixed-6.35bpw (este) | 29,78B denso | 1M | Apache 2.0 | Hugging Face, `mlx-vlm` | 22,00 GiB |
+| Muse-Glimmer-1.5-30B-MLX-Mixed-4.67bpw | 29,78B denso | 1M | Apache 2.0 | Hugging Face | 16,20 GiB |
+| Muse-Glimmer-1.5-30B-MLX-Mixed-3.61bpw | 29,78B denso | 1M | Apache 2.0 | Hugging Face | 12,50 GiB |
+| Muse-Glimmer-1.5-30B BF16 (upstream) | 29,78B denso | 1M | Apache 2.0 | Hugging Face | 55,46 GiB |
+| LM Studio QAT-INT4 | 29,78B denso | 1M | Apache 2.0 | LM Studio | No disponible |
+| Meta Muse-Glimmer-1.5-30B-NVFP4 | 29,78B denso | 1M | Apache 2.0 | Hugging Face (no carga en `mlx-vlm` estandar) | No disponible |
 
 ## Limitaciones y advertencias
-
-- Al ser una cuantización, introduce pérdida frente al BF16: KLD media de 0,00336 y Top-1 del 97,33%, con colas de error (P99.9 de 0,1506).
-- Riesgo de alucinación inherente al modelo base; no se han publicado datos específicos sobre sesgos.
-- En la tabla de la model card coexisten dos cifras de KLD para esta versión (0,00336 y 0,00312 tras la actualización a SegKGB v2.5); conviene verificar cuál aplica a la revisión descargada.
-- Licencia Apache 2.0, sin restricciones adicionales reportadas; se incluyen los ficheros LICENSE y USAGE_POLICY.md originales.
-- Orientado exclusivamente a Apple Silicon MLX; no está pensado para NVIDIA ni para servidores convencionales.
-- El recuento de parámetros figure como no verificado en los metadatos de Hugging Face, por lo que no debe inferirse el tamaño de pesos del número de parámetros por defecto.
-- El codificador de visión se cuantiza a 8@64 y 303 capas lineales pasan por cuantización; puede haber degradación en tareas visuales muy exigentes no cubiertas por las 4 sondas de referencia.
-- Las métricas de velocidad dependen del chip concreto (M5 Max, M6 base) y del contexto; a 1M tokens la memoria crece de forma significativa.
+- Alucinacion: como modelo generativo de 30B, presenta riesgo de afirmaciones incorrectas, especialmente en contextos muy largos o tareas fuera de dominio.
+- Sesgos: no se publican evaluaciones de sesgo en la informacion disponible; el idioma principal de entrenamiento es ingles y las capacidades multilingues se han verificado solo parcialmente (sueco).
+- Contexto: aunque la ventana nominal es de 1M tokens, las pruebas reportadas se limitan a 16K y 64K; en 32 GB con vision cargada y contexto de 64K puede necesitarse ampliar el limite de memoria GPU de macOS.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se incluye `USAGE_POLICY.md` upstream que debe revisarse antes de producción.
+- Compatibilidad: esta cuantizacion depende de `mlx-vlm` (PR #3022) y de Apple Silicon; no es portable a vLLM, llama.cpp ni GPU NVIDIA.
+- Rendimiento en hardware modesto: en M6 32 GB la decodificacion autonoma es de 6,5 tok/s, lo que puede ser insuficiente para aplicaciones interactivas sin DFlash-2.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/precisit/Muse-Glimmer-1.5-30B-MLX-Mixed-6.35bpw
+- Modelo en Hugging Face: https://huggingface.co/precisit/Muse-Glimmer-1.5-30B-MLX-Mixed-6.35bpw
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Versión anterior v2.0: https://huggingface.co/precisit/Muse-Glimmer-1.5-30B-MLX-Mixed-6.35bpw/tree/v2.0
-- Variante 4.67bpw: https://huggingface.co/precisit/Muse-Glimmer-1.5-30B-MLX-Mixed-4.67bpw
-- Variante 3.61bpw: https://huggingface.co/precisit/Muse-Glimmer-1.5-30B-MLX-Mixed-3.61bpw
-- Variante 3.17bpw: https://huggingface.co/precisit/Muse-Glimmer-1.5-30B-MLX-Mixed-3.17bpw
-- Modelo auxiliar DFlash-2: https://huggingface.co/precisit/Muse-Glimmer-1.5-30B-assistant-MLX-4bit
-- Guía visual de asignación de bits: https://tensorlens.dev/precisit/Muse-Glimmer-1.5-30B-MLX-Mixed-6.35bpw
-- Referencias arXiv citadas en los tags: arxiv:2504.13181 y arxiv:2609.19969
+- Version anterior v2.0 (tag git): https://huggingface.co/precisit/Muse-Glimmer-1.5-30B-MLX-Mixed-6.35bpw/tree/v2.0
+- Coleccion completa: https://huggingface.co/collections/precisit/muse-glimmer-15-30b-mlx-segkgb
+- Mapa interactivo de bits en TensorLens: https://tensorlens.dev/precisit/Muse-Glimmer-1.5-30B-MLX-Mixed-6.35bpw
+- Fact Sheet PDF: ./assets/muse-glimmer-1.5-fact-sheet.pdf (relativo al repositorio en Hugging Face)
+- Modelo complementario DFlash-2: https://huggingface.co/precisit/Muse-Glimmer-1.5-30B-assistant-MLX-4bit
+- Variante 4,67 bpw: https://huggingface.co/precisit/Muse-Glimmer-1.5-30B-MLX-Mixed-4.67bpw
+- Variante 3,61 bpw: https://huggingface.co/precisit/Muse-Glimmer-1.5-30B-MLX-Mixed-3.61bpw
+- Variante 3,17 bpw: https://huggingface.co/precisit/Muse-Glimmer-1.5-30B-MLX-Mixed-3.17bpw
+- Articulo arXiv 2504.13181: https://arxiv.org/abs/2504.13181
+- Articulo arXiv 2609.19969: https://arxiv.org/abs/2609.19969

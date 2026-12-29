@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Nami-Kimura/gpt2-xl",
+  "slug": "nami-kimura-gpt2-xl",
+  "author": "Nami-Kimura",
+  "url": "https://huggingface.co/Nami-Kimura/gpt2-xl",
+  "created_at": "2026-12-29T02:00:28.000Z",
+  "updated_at": "2026-12-29T02:00:28.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "tf",
+    "jax",
+    "rust",
+    "safetensors",
+    "gpt2",
+    "en",
+    "arxiv:1910.09700",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1607942848,
+  "parameters_human": "1.61B",
+  "storage_bytes": 32078856154,
+  "storage_human": "32.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

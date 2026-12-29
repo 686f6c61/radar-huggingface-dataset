@@ -1,82 +1,94 @@
 # mradermacher/G4-MeroMero-26B-A4B-it-uncensored-noslop-GGUF
 
 ## Resumen
-G4-MeroMero-26B-A4B-it-uncensored-noslop-GGUF es la version cuantizada en formato GGUF del modelo alazlam/G4-MeroMero-26B-A4B-it-uncensored-noslop, un fine-tuning de tipo Mixture-of-Experts (MoE) con 26.000 millones de parametros totales y aproximadamente 4.000 millones activos por token (de ahi la nomenclatura A4B). El autor de las cuantizaciones es mradermacher, que publica conversiones estaticas listas para su uso en llama.cpp y motores compatibles con GGUF.
 
-El modelo esta orientado a generacion de texto creativo y conversacional, con etiquetas que indican roleplay, creative-writing, heretic y no-slop. La variante "heretic" hace referencia a los metodos de ablation de alineacion (abliteration) para reducir los rechazos del modelo, lo que implica un modelo sin las restricciones habituales de seguridad de los modelos base. La variante "noslop" apunta a un ajuste fino orientado a eliminar respuestas genericas o relleno tipico en tareas creativas.
+G4-MeroMero-26B-A4B-it-uncensored-noslop-GGUF es la version cuantizada en formato GGUF de un modelo de lenguaje de tipo Mixture of Experts (MoE) de aproximadamente 25.233 millones de parametros totales, identificado en los metadatos como A4B (unos 4.000 millones de parametros activos estimados). El modelo base es `alazlam/G4-MeroMero-26B-A4B-it-uncensored-noslop`, un ajuste de la familia Gemma 4 orientado a roleplay y escritura creativa, con las restricciones de censura relajadas ("uncensored") y entrenado o depurado para evitar el estilo repetitivo o formulaico ("noslop").
 
-El modelo se distribuye bajo licencia Apache 2.0, con soporte limitado al ingles segun los metadatos del Hub, y con archivos de proyeccion multimodal (mmproj) disponibles, lo que indica capacidad de vision. Su relevancia practica esta en disponer de un modelo MoE de gran tamano y bajo coste de activacion en cuantizaciones que van de 10,7 GB (Q2_K) a 15,6 GB (Q4_K_S), desplegable en hardware de consumo.
+La publicacion corre a cargo de mradermacher, conocido por generar y mantener cuantizaciones estaticas e imatrix de modelos abiertos. El repositorio ofrece el espectro completo de cuantizaciones KK/IQ desde Q2_K (10,7 GB) hasta Q8_0 (27,0 GB), ademas de ficheros multimodales `mmproj` en f16 y Q8_0, lo que indica que el modelo base soporta entrada multimodal (vision). Esta orientado al despliegue local y a entornos de inferencia en CPU/GPU mixtos mediante llama.cpp, Ollama o vLLM.
+
+Su relevancia actual radica en que combina una arquitectura MoE eficiente en inferencia con un enfoque de contenido sin filtros demasiado restrictivos para generacion creativa, ofreciendo a desarrolladores e investigadores una alternativa abierta (licencia Apache 2.0) para tareas conversacionales y de escritura sin las limitaciones tipicas de los modelos base "aligned".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), familia Gemma 4 (segun tags gemma4 y moe) |
-| Parametros totales | 25.233.142.046 (~26B) |
-| Parametros activos | ~4B (segun nomenclatura A4B) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS; mmproj en Q8_0 y f16 |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Mixture of Experts (MoE) tipo Gemma 4 |
+| Parametros totales | 25.233.142.046 (~25,2 B) |
+| Parametros activos | no disponible (la nomenclatura A4B sugiere ~4 B activos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj f16 y Q8_0 |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 28,0 GB); modelo base en safetensors/transformers |
+| Formato de pesos | GGUF (cuantizaciones de un modelo base en formato transformers/HF safetensors) |
 
 ## Arquitectura y entrenamiento
-El modelo sigue una arquitectura transformer con capas de mezcla de expertos (MoE), identificada en los tags como gemma4 y moe, con aproximadamente 25.233 millones de parametros totales y del orden de 4.000 millones activos por token. Este diseno permite mantener la capacidad de un modelo de 26B con el coste computacional de inferencia propio de un modelo de 4B activos, que es lo que hace viable ejecutar las cuantizaciones Q4_K_S (15,6 GB) o Q2_K (10,7 GB) en GPUs de consumo.
 
-El fine-tuning original fue realizado por alazlam sobre un modelo base de la familia Gemma 4. Las etiquetas "uncensored" y "heretic" indican la aplicacion de tecnicas de abliteration o ablation direccional para reducir la tasa de rechazos del modelo, y "noslop" indica un ajuste orientado a calidad de escritura creativa. No se dispone de datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se empleo RLHF o DPO. mradermacher ha generado cuantizaciones estaticas (sin imatrix), por lo que no hay cuantizaciones ponderadas disponibles en la fecha de publicacion. La disponibilidad de archivos mmproj confirma la incorporacion de un proyector multimodal en la cadena de pesos.
+El modelo sigue una arquitectura Mixture of Experts de la familia Gemma 4, con aproximadamente 25,2 mil millones de parametros totales y un patron de activacion dispersa indicado por el sufijo "A4B" (unos 4 mil millones de parametros activos por token, cifra no confirmada de forma explicita en la informacion disponible). La naturaleza MoE permite mantener capacidad expresiva elevada con un coste computacional por token mucho menor que un modelo denso del mismo tamano total.
+
+El ajuste "it" indica un proceso de instruction tuning, y las etiquetas "uncensored" y "noslop" apuntan a un entrenamiento adicional orientado a reducir rechazos por contenido sensible y a eliminar patrones de estilo repetitivo o formulaico. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF, DPO). La presencia de ficheros `mmproj` confirma capacidad multimodal de imagen a texto en el modelo base, aunque no se detallan los detalles del adaptador de vision.
 
 ## Capacidades
-- Generacion de texto conversacional multi-turno con orientacion a chat.
-- Escritura creativa y roleplay, con ajuste especifico "noslop" para evitar respuestas genericas.
-- Generacion de codigo y tareas de razonamiento general derivadas del modelo base Gemma 4 (no verificables con datos de benchmarks en la informacion disponible).
-- Capacidades multimodales (vision) segun la presencia de archivos mmproj-Q8_0 y mmproj-f16.
-- Funcionamiento sin rechazos frecuentes gracias al ajuste de alineacion tipo heretic.
-- No se indica soporte explicito de tool calling, function calling ni modo razonamiento en la informacion proporcionada.
+
+- Generacion de texto conversacional en ingles, con enfasis declarado en roleplay y escritura creativa.
+- Capacidad multimodal de imagen a texto (via adaptadores `mmproj` en f16 y Q8_0 que acompanan a las cuantizaciones).
+- Respuestas con contenido menos restringido que los modelos alineados por defecto ("uncensored").
+- Reduccion de patrones de estilo repetitivo o formulaicos ("noslop").
+- Generacion de texto multi-turno (etiqueta "conversational").
+- Compatible con el formato GGUF y endpoints de inferencia estandar (llama.cpp, Ollama, TGI con GGUF).
+- No hay informacion disponible sobre soporte de tool calling, agentes, modo thinking ni capacidades adicionales de codigo o matematicas.
 
 ## Casos de uso
-- Escritura creativa y narrativa: el modelo esta ajustado (etiqueta creative-writing y noslop) para generar ficcion, dialogos y narrativa sin el relleno esteril tipico de modelos alineados; sus ~4B parametros activos permiten generacion relativamente rapida en CPU/GPU de consumo con la cuantizacion Q4_K_S.
-- Roleplay y personajes en produccion de juegos de texto: el ajuste heretic elimina rechazos frecuentes en escenarios dramaticos, lo que reduce la friccion en experiencias interactivas; el formato GGUF y el proyecto multimodal permiten enriquecer las respuestas con imagenes de contexto.
-- Asistente creativo multimodal offline: con mmproj-Q8_0 (0,9 GB) se puede describir una imagen y redactar una pieza a partir de ella, ejecutando el modelo de forma local en una RTX 3060/4070 con la cuantizacion Q4_K_S.
-- Prototipado rapido de chatbots sin censura: para pruebas de pesquisa de usuarios o evaluacion interna de conversaciones sensibles, la variante "uncensored" permite medir comportamiento sin la capa de rechazos del modelo base; util en investigacion de seguridad y sesgos.
-- Generacion de guiones y material editorial en ingles: con una ventana de contexto no especificada en la informacion, el modelo es adecuado para piezas de distension media y corta, aunque no se recomienda para documentos de contexto muy largo sin validar la longitud real soportada.
-- Evaluacion comparativa de cuantizaciones: la disponibilidad de Q2_K a Q8_0 en un MoE de 26B con 4B activos permite medir el impacto de la cuantizacion en calidad y latencia para decidir el punto de despliegue.
+
+- Escritura creativa y roleplay local: el modelo esta explicitamente orientado a generacion narrativa y conversaciones de personaje, sin las restricciones de censura que suelen limitar la naturalidad de los dialogos.
+- Prototipado de asistentes conversacionales en ingles con requisitos de contenido flexible, usando cuantizaciones Q4_K_M o Q5_K_M para equilibrar calidad y memoria.
+- Inferencia en hardware de consumo: gracias a las cuantizaciones de 10,7 a 19,2 GB, permite ejecutar un modelo MoE de ~25 B en GPU de gama alta o en configuraciones CPU+GPU via llama.cpp y Ollama.
+- Analisis de imagenes con prompts textuales (via los ficheros mmproj) en tareas de descripcion visual o peritaje informal, siempre que la cuantizacion se acompanie del adaptador correspondiente.
+- Investigacion sobre efectos de fine-tuning "uncensored" y depuracion de estilo: comparar comportamiento frente al modelo Gemma 4 base o frente a variantes alineadas.
+- Generacion de contenido en pipelines offline o entornos con requisitos de soberania de datos, al no depender de APIs de terceros y disponer de licencia Apache 2.0.
+- Evaluacion de cuantizaciones: el repositorio incluye la matriz completa de quantizaciones, util para medir degradacion de perplejidad y calidad en funcion del nivel de compresion.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada solo para pesos segun la cuantizacion: Q2_K ~10,7 GB; Q4_K_S ~15,6 GB; mmproj adicional 0,9 GB (Q8_0) o 1,3 GB (f16). En f16 completa, los 25,2B parametros rondan los 50 GB, por lo que las cuantizaciones son la ruta practica.
-- Recomendacion por cuantizacion: Q4_K_S en RTX 3090/4090 (24 GB) cabe con margen; Q2_K puede ejecutarse en GPUs de 12 GB (RTX 3060/4070) siempre que la ventana de contexto no consuma la totalidad de la VRAM.
-- En CPU: al ser un MoE con ~4B parametros activos, la inferencia en CPU es viable con llama.cpp o Ollama, especialmente con Q4_K_S o Q2_K, aunque no hay datos de throughput en la informacion proporcionada.
-- Motores de despliegue compatibles con GGUF: llama.cpp, Ollama, y en general cualquier runtime con soporte GGUF (el modelo base en safetensors puede servirse con transformers, vLLM o TGI si el soporte de la arquitectura Gemma 4 MoE esta implementado; no confirmado en la informacion).
-- Latencia y throughput: no disponibles en la informacion proporcionada. Mencion del autor: la cuantizacion Q4_K_S esta marcada como "fast, recommended".
+
+- VRAM estimada para inferencia: aproximadamente 11-14 GB con Q2_K/Q3, 15-17 GB con Q4_K_S/Q4_K_M (recomendadas), 19-23 GB con Q5/Q6_K, y ~27 GB con Q8_0. Los ficheros `mmproj` anaden 0,9-1,3 GB si se usa la funcionalidad multimodal.
+- GPU recomendadas: NVIDIA RTX 4090 (24 GB) puede ejecutar Q4_K_M a Q6_K comodamente; A100 40/80 GB y H100 80 GB permiten Q8_0 y batch alto; L40S o RTX A6000 (48 GB) son alternativas solventes.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con cuantizaciones Q4 o Q5; en GPUs de 12-16 GB con Q2_K o Q3_K_S; tambien puede ejecutarse parcialmente en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, TGI (con soporte GGUF), y vLLM solo si se dispone de la version safetensors del modelo base.
+- Latencia y throughput estimados: no disponible. Como referencia estructural, al ser MoE con ~4 B activos, el coste por token es menor que el de un denso de 25 B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| G4-MeroMero-26B-A4B-it-uncensored-noslop-GGUF (este) | ~25,2B totales / ~4B activos | No disponible | Apache 2.0 | GGUF | Fine-tuning creativo sin censura de Gemma 4 MoE |
-| alazlam/G4-MeroMero-26B-A4B-it-uncensored-noslop | ~25,2B totales / ~4B activos | No disponible | Apache 2.0 | safetensors/transformers | Modelo base sin cuantizar |
-| Gemma 4 MoE base (version original de Google) | Segun version base | No disponible | Terminos Gemma (presumibles) | safetensors | Modelo alineado con rechazos, base del que deriva el fine-tuning |
+| Modelo | Parametros totales | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| G4-MeroMero-26B-A4B-it-uncensored-noslop (este) | ~25,2 B (MoE) | no disponible | Apache 2.0 | Enfoque roleplay/creativo sin filtros |
+| Modelo base alazlam/G4-MeroMero-26B-A4B-it-uncensored-noslop | ~25,2 B | no disponible | Apache 2.0 | Version sin cuantizar (safetensors) |
+| Gemma 4 base (sin fine-tuning) | segun variante | no disponible | Gemma Terms | Referencia de rendimiento general y alineacion |
+| Llama-family MoE equivalentes (Mixtral 8x7B, etc.) | 46,7 B (Mixtral) | 32k (Mixtral) | Apache 2.0 | Referencia de mercado, distinto tamano y licencia |
 
-Los datos de rendimiento comparativo no estan disponibles en la informacion proporcionada. La diferencia principal con el modelo base reside en la eliminacion del comportamiento de rechazo y el ajuste creativo; no hay datos que confirmen si esto conlleva degradacion de capacidades generales.
+No se dispone de datos comparativos de rendimiento publicados; la comparacion anterior es estructural y ligada a la disponibilidad de cada modelo.
 
 ## Limitaciones y advertencias
-- Sesgos: el ajuste "uncensored/heretic" reduce las negativas a producir contenido, lo que incrementa el riesgo de generar material sensible, ofensivo o inseguro si no se aplican filtros en la capa de aplicacion. En produccion se recomienda moderacion externa obligatoria.
-- Alucinacion: los fine-tunings creativos sacrifican datos de evaluacion factual; no hay benchmarks en la informacion proporcionada que avalen fiabilidad en tareas de contexto o razonamiento verificable.
-- Idioma: por los metadatos, el soporte se limita a ingles. No se garantiza calidad en castellano ni en otros idiomas.
-- Contexto: no se ha confirmado la ventana real que soporta el modelo; el modelo base Gemma 4 puede tener contexto amplio, pero esta informacion no aparece en la documentacion proporcionada.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base Gemma 4 de Google, que puede imponer terminos adicionales sobre derivados.
-- Cuantizaciones: solo hay cuantizaciones estaticas; el autor indica que las versiones ponderadas con imatrix no estan disponibles y que podrian no solicitarse en una semana. La cuantizacion Q2_K puede degradar notablemente la calidad.
-- El repo no registra descargas ni likes en la fecha de creacion, por lo que no hay evidencia de comunidad que valide su comportamiento en produccion.
-- Es un modelo basado en un formato propietario de familia (Gemma) sobre el que no se ha confirmado el soporte en todos los runtimes; validar el soporte de la arquitectura antes de desplegar.
+
+- Solo soporta ingles de forma declarada; el comportamiento en castellano u otros idiomas no esta verificado y puede degradarse.
+- La relicencia "uncensored" implica ausencia de filtros de seguridad: es responsabilidad del operador aplicar moderacion en produccion, especialmente en escenarios de cara al usuario.
+- Riesgo de alucinacion: no hay datos de evaluacion factual; como todo modelo generativo de 25 B, puede inventar hechos, citas o codigo.
+- Ventana de contexto no documentada: imposible planificar tareas de contexto largo sin mediciones previas.
+- Los cuantizados Q2_K y Q3 (10,7-13,9 GB) producen degradacion de calidad perceptible; solo recomendables en entornos muy restringidos en memoria.
+- Los ficheros `mmproj` requieren coincidencia con la cuantizacion base; usar adaptadores de distinta precision puede afectar a la calidad multimodal.
+- Repositorio de 184,9 GB: la descarga completa del conjunto de cuantizaciones no es practica para la mayoria de usuarios; conviene descargar unicamente la variante deseada.
+- Aunque la licencia es Apache 2.0, las obligaciones del modelo Gemma 4 subyacente deben revisarse si se redistribuye o se usa comercialmente.
+- No se han encontrado documentos adicionales sobre el proceso de fine-tuning (datasets, metodologia), lo que dificulta la auditabilidad del ajuste.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/G4-MeroMero-26B-A4B-it-uncensored-noslop-GGUF
-- Modelo base: https://huggingface.co/alazlam/G4-MeroMero-26B-A4B-it-uncensored-noslop
-- Pagina de resumen de cuantizaciones (enlace del autor): https://hf.tst.eu/model#G4-MeroMero-26B-A4B-it-uncensored-noslop-GGUF
-- Guia de uso de GGUF (referencia del autor): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de comparacion de cuantizaciones por ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Empresa del autor de las cuantizaciones: https://www.nethype.de/
+
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/G4-MeroMero-26B-A4B-it-uncensored-noslop-GGUF
+- Modelo base sin cuantizar: https://huggingface.co/alazlam/G4-MeroMero-26B-A4B-it-uncensored-noslop
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/G4-MeroMero-26B-A4B-it-uncensored-noslop-i1-GGUF
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#G4-MeroMero-26B-A4B-it-uncensored-noslop-GGUF
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones GGUF (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Patrocinador del trabajo: https://www.nethype.de/

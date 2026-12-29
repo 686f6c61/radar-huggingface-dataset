@@ -2,48 +2,49 @@
 
 ## Resumen
 
-Repositorio de cuantizaciones GGUF en formato i1 generadas por mradermacher a partir del modelo `senbonzakura-ai/LFM3-1.7B-Senbonzakura-Abliterated`. Se trata de una reedicion de LFM3-1.7B, un modelo de 1.700 millones de parametros de la familia LFM3 (arquitectura de la linea Liquid AI, aunque la ficha original no detalla la arquitectura en la informacion disponible), sometido a un proceso de "abliteration" para eliminar o reducir rechazos en el comportamiento.
+LFM3-1.7B-Senbonzakura-Abliterated-i1-GGUF es una cuantizacion en formato GGUF realizada por mradermacher sobre el modelo senbonzakura-ai/LFM3-1.7B-Senbonzakura-Abliterated, una variante "abliterada" (sin los mecanismos de rechazo habituales) de un modelo de lenguaje de 1.7B parametros perteneciente a la familia LFM3 de Liquid AI. El modelo base emplea la arquitectura LFM (Liquid Foundation Model) con soporte para razonamiento y conversacion, y ha sido modificado mediante tecnicas de abliteration para eliminar restricciones de contenido.
 
-El valor practico del repositorio reside en que ofrece un abanico amplio de cuantizaciones de baja precision (desde IQ1_S hasta Q6_K) usando cuantizacion ponderada/imatrix, lo que permite ejecutar el modelo en GPU de consumo y CPU con llama.cpp u Ollama. Es relevante para quienes necesitan un modelo de 1.7B desplegable en local con requisitos de VRAM muy reducidos y con el comportamiento "sin censura" que persigue el abliteration.
+La relevancia de esta publicacion reside en que ofrece decenas de variantes cuantizadas con imatrix (desde IQ1_S de 0.6 GB hasta Q6_K), lo que permite ejecutar un modelo de 1.7B parametros en hardware muy modesto, incluidos CPU y GPUs de consumo, con distintos compromisos entre tamano, velocidad y calidad. El repo incluye tambien el fichero imatrix para que otros usuarios puedan generar sus propias cuantizaciones.
 
-El repositorio no tiene descargas ni likes registrados en la informacion disponible, no declara pipeline y no indica licencia ni idiomas soportados en los metadatos del Hub. El tamano del repo figura como 0.0 GB, lo que sugiere que los archivos no estan aun materiales o que los metadatos no estan actualizados.
+El modelo soporta 16 idiomas segun la model card y se distribuye bajo licencia lfm1.0, con la particularidad de que al estar basado en un modelo abliterado, sus salvaguardas de seguridad han sido alteradas respecto al modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LFM3; no se detalla transformer/MoE/hibrida en la informacion) |
-| Parametros totales | 1.7B (según el nombre del modelo; metadatos del Hub: 899.013) |
-| Parametros activos | no disponible |
+| Arquitectura | LFM3 (Liquid Foundation Model), codigo personalizado (custom_code), transformer/liquid |
+| Parametros totales | 1.728.801.600 (~1.7B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizacion i1 / imatrix) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (con imatrix) |
+| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (16 idiomas) |
+| Licencia | lfm1.0 (other, con license_link a LICENSE) |
+| Formato de pesos | GGUF (cuantizaciones) y safetensors (modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base ni el proceso de entrenamiento: no se indica si es un transformer denso, MoE o hibrido, ni el numero de tokens de entrenamiento, composicion del dataset o si hubo RLHF/DPO. Lo unico documentado en la model card son los metadatos de la conversion: `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`, y que las cuantizaciones son "weighted/imatrix quants" generadas a partir de `senbonzakura-ai/LFM3-1.7B-Senbonzakura-Abliterated`.
+El modelo base pertenece a la familia LFM3 (Liquid Foundation Model 3.0) de Liquid AI, identificada en los metadatos con los tags `liquid`, `lfm`, `lfm3` y `custom_code`, lo que indica que requiere codigo personalizado para su carga en transformers. Se trata de un modelo de 1.728.801.600 parametros totales en precision bf16, orientado a generacion de texto, conversacion y razonamiento.
 
-El proceso de abliteration, segun la denominacion del modelo, consiste en proyectar fuera las direcciones de activacion asociadas a los comportamientos de rechazo. La informacion proporcionada no describe la metodologia concreta empleada ni el impacto medido en el modelo. La cuantizacion imatrix (importance matrix) permite asignar mayor precision a los tensores con mayor impacto en la perplejidad, lo que es especialmente relevante en cuantizaciones por debajo de Q4.
+La variante Senbonzakura-Abliterated ha sido modificada mediante abliteration, una tecnica que identifica y anula las direcciones del espacio de activaciones responsables del comportamiento de rechazo, produciendo un modelo "uncensored" o "decensored". Sobre esa variante, mradermacher ha aplicado cuantizacion con imatrix (importancia matrix) en version i1, que mejora la calidad de cuantizaciones de baja precision ponderando los tensores segun su importancia. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto a partir de un modelo de 1.7B de la familia LFM3.
-- Comportamiento orientado a reducir rechazos por abliteration (segun el nombre del modelo).
-- Inferencia en local con llama.cpp, Ollama y otros motores compatibles con GGUF.
-- Seleccion de precision: hay cuantizaciones desde IQ1_S hasta Q6_K para ajustar calidad frente a VRAM.
-- Soporte de tool calling, function calling, agentes, vision, audio o modo thinking: no disponible en la informacion.
-- Capacidades multilingues: no disponible.
+- Generacion de texto y conversacion multi-turno en 16 idiomas (ingles, arabe, chino, frances, aleman, italiano, japones, coreano, portugues, espanol, vietnamita, tailandes, indonesio, hindi, ruso y polaco).
+- Razonamiento segun los tags del modelo (`reasoning`).
+- Comportamiento sin restricciones de contenido derivado de la abliteration (etiquetado como `uncensored` y `decensored`).
+- Formato de chat conversacional (`chat`, `conversational`).
+- Compatible con endpoints de inferencia (`endpoints_compatible`).
+- Soporte de multiple cuantizacion para despliegue ligero en CPU/GPU via llama.cpp.
+- No se documentan tool calling, function calling, vision, audio ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Prototipado en local en portatiles sin GPU: con cuantizaciones IQ1_S, IQ2_M o Q2_K el modelo cabe en unos pocos GB de RAM y permite probar prompts y flujos antes de pasar a un modelo mayor.
-- Aplicaciones de generacion de texto creativo sin filtros: el abliteration reduce los rechazos, adecuado para tareas de escritura creativa donde se busca menor tasa de negativa.
-- Despliegue en edge o Raspberry Pi: las cuantizaciones de menor precision (IQ1/IQ2) permiten ejecutar el modelo en dispositivos con memoria muy limitada usando llama.cpp.
-- Evaluacion comparativa de cuantizaciones: el repositorio cubre 24 variantes, lo que permite medir la perdida de calidad de IQ1 a Q6_K para este modelo concreto.
-- Fine-tuning posterior sobre pesos GGUF de alta precision (Q5_K_M o Q6_K) convertidos a formato compatible, para ajustar el modelo a una tarea concreta de 1.7B.
-- Pipelines de bajo coste en CI o servidores CPU: usar Q4_K_M como punto de equilibrio calidad/tamano en tareas de clasificacion o resumen corto con presupuesto minimo.
+- Ejecucion local en portatiles y equipos sin GPU: las cuantizaciones IQ3-XS, IQ4_XS y Q4_K_M (~1.0-1.2 GB) permiten inferencia en CPU con llama.cpp o Ollama para prototipos y pruebas offline.
+- Generacion de texto en aplicaciones de bajo recurso: el modelo de 1.7B en Q4_K_M cabe en menos de 2 GB de VRAM/RAM, ideal para Raspberry Pi, mini-PC o entornos edge.
+- Chat multi-idioma para aplicaciones internas: al cubrir 16 idiomas, sirve para prototipar asistentes conversacionales en espanol, aleman, japones u otros sin depender de APIs externas.
+- Razonamiento basico en tareas de extraccion o resumen: el tag `reasoning` y el tamano compacto permiten clasificacion, resumen y generacion de respuestas cortas en pipelines locales.
+- Investigacion sobre seguridad y abliteration: util como referencia para estudiar el efecto de anular mecanismos de rechazo en modelos pequenos y evaluar el impacto en calidad.
+- Evaluacion de cuantizaciones imatrix: el fichero imatrix y las 20+ variantes permiten comparar calidad frente a tamano en estudios de cuantizacion de modelos pequenos.
 
 ## Benchmarks y rendimiento
 
@@ -51,39 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q4_K_M: aproximadamente 1.0-1.1 GB solo para pesos (1.7B a ~4.5 bits/parametro), mas overhead de contexto y KV cache.
-- VRAM estimada para Q8_K o Q6_K: aproximadamente 1.7-1.9 GB.
-- VRAM estimada para IQ1_S / IQ2_M: del orden de 0.4-0.7 GB, ejecutable incluso en CPU.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4060 8 GB, RTX 4090, y modelos de 4 GB o menos para cuantizaciones bajas). Tambien apropiado para A100/H100 en despliegues de gran contexto o batch.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 4 GB o mas; en cuantizaciones IQ1/IQ2 incluso en CPU sin GPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores GGUF compatibles. vLLM y TGI no consumen GGUF de forma nativa.
-- Latencia y throughput estimados: no disponible (no hay mediciones publicadas en la informacion).
+- VRAM/RAM estimada segun cuantizacion: IQ1_S ~0.6 GB, IQ2_XS ~0.7 GB, IQ3_XS ~0.9 GB, IQ3_S ~1.0 GB, IQ4_XS ~1.1 GB, Q4_K_S/Q4_K_M ~1.2 GB, Q5_K/Q6_K entre 1.3 y 1.6 GB (valores aproximados segun tamanos de fichero del repo).
+- GPU recomendadas: cualquier GPU con >=2 GB de VRAM (GTX 1050 Ti, GTX 1650, RTX 3050) para cuantizaciones Q4; RTX 3060/4060/4090 o A100/H100 para ejecucion rapida en bf16 o Q6_K.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer actual y tambien en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, servidores compatibles con GGUF; el modelo base en safetensors requiere transformers con custom_code.
+- Latencia y throughput: no disponibles; dependen de la cuantizacion y hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| mradermacher/LFM3-1.7B-Senbonzakura-Abliterated-i1-GGUF | 1.7B | no disponible | no disponible | Hugging Face (0 descargas) |
-| senbonzakura-ai/LFM3-1.7B-Senbonzakura-Abliterated | 1.7B | no disponible | no disponible | Hugging Face |
-| LFM3-1.7B base | 1.7B | no disponible | no disponible | no disponible |
-| Modelos GGUF alternativos de 1-2B (p. ej. Llama 3.2 1B, Qwen 2.5 1.5B) | 1B-1.5B | 8K-32K | varian por modelo | Hugging Face |
-
-La comparativa numerica no es posible: no se dispone de benchmarks ni de los metadatos de contexto/licencia de este repositorio. Las alternativas de la misma categoria (1-2B GGUF) son conocidas y ampliamente cuantizadas, pero no se dispone de datos verificados aqui para afirmar cual rinde mejor.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| LFM3-1.7B-Senbonzakura-Abliterated-i1-GGUF | 1.7B | no disponible | lfm1.0 | GGUF (i1/imatrix) | Variante abliterada cuantizada por mradermacher; 16 idiomas |
+| LFM3-1.7B-Senbonzakura-Abliterated (base) | 1.7B | no disponible | lfm1.0 | safetensors (bf16) | Modelo base sin cuantizar |
+| LFM3-1.7B original (Liquid AI) | 1.7B | no disponible | lfm1.0 | safetensors | Modelo original sin abliteration; salvaguardas intactas |
+| Otros modelos 1.7B abliterados | ~1.7B | variable | variable | GGUF | Existen variantes abliteradas de modelos 1-2B con caracteristicas similares |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: sin declaracion explicita no se puede confirmar el uso comercial; verificar antes de integrar en produccion.
-- Modelo de 1.7B: capacidad de razonamiento, codigo y matematicas muy limitada en comparacion con modelos de 7B o mayores; probablemente no apto para tareas complejas de agentes.
-- Abliteration: eliminar rechazos puede aumentar las salidas indeseadas, sesgos o contenido inapropiado; revisar antes de exponerlo a usuarios finales.
-- Riesgo de alucinacion alto en modelos pequenos; necesita validacion por capa externa.
-- Idiomas soportados no confirmados: la documentacion no indica que tan bien funciona en castellano.
-- Contexto y arquitectura no disponibles: no se puede planificar el presupuesto de tokens sin verificar la ficha del modelo base.
-- Cuantizaciones muy agresivas (IQ1_S, IQ2_M) pierden calidad notablemente; usar Q4_K_M o superior para usos serios.
-- Repo con 0 descargas y 0 likes: no hay evidencia de uso o validacion de la comunidad.
-- Tamano del repo reportado como 0.0 GB: comprobar que los archivos GGUF estan realmente disponibles antes de descargar.
+- Al ser una variante abliterada, se han anulado los mecanismos de rechazo: el modelo puede generar contenido sensible o inapropiado y no es recomendable para produccion orientada al publico sin filtros adicionales.
+- Riesgo de alucinacion elevado por el tamano reducido (1.7B) y por la degradacion tipica que introduce la abliteration.
+- Las cuantizaciones de muy baja precision (IQ1, IQ2, Q2_K) degradan notablemente la calidad; se recomienda usar al menos Q4_K_M o IQ4_XS para uso real.
+- La licencia lfm1.0 y las condiciones aplicables al modelo abliterado deben revisarse antes de uso comercial; no esta claro si la licencia original de Liquid AI permite distribuir variantes modificadas sin autorizacion.
+- El codigo personalizado (`custom_code`) exige versiones especificas de transformers y puede complicar el despliegue fuera de llama.cpp.
+- No se documentan datos de tool calling, agentes, vision ni contexto extendido; no asumir estas capacidades.
+- El rendimiento multilingue en algunos de los 16 idiomas puede ser debil al estar el modelo fuertemente orientado al ingles.
 
 ## Enlaces
 
-- Hugging Face del repositorio: https://huggingface.co/mradermacher/LFM3-1.7B-Senbonzakura-Abliterated-i1-GGUF
-- Modelo base: https://huggingface.co/senbonzakura-ai/LFM3-1.7B-Senbonzakura-Abliterated
-- Paper, blog, repo o demo adicionales: no disponibles en la informacion proporcionada.
+- Modelo cuantizado (este repo): https://huggingface.co/mradermacher/LFM3-1.7B-Senbonzakura-Abliterated-i1-GGUF
+- Modelo base abliterado: https://huggingface.co/senbonzakura-ai/LFM3-1.7B-Senbonzakura-Abliterated
+- Cuantizaciones estaticas (GGUF sin imatrix): https://huggingface.co/mradermacher/LFM3-1.7B-Senbonzakura-Abliterated-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#LFM3-1.7B-Senbonzakura-Abliterated-i1-GGUF
+- Referencia sobre uso de GGUF (TheBloke README): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

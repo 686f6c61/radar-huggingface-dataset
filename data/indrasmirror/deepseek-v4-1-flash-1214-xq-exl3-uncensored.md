@@ -2,93 +2,106 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-XQ-EXL3-Uncensored es una cuantización mixta publicada por IndrasMirror sobre el checkpoint DeepSeek-V4.1-Flash-1214 de DeepSeek. El modelo es un MoE (mixture of experts) con 12.861 expertos enrutados codificados en formato EXL3 (trellis, tipo 254) y 1.512 expertos en XQ (ternario / 2-bit / 3-bit), más el resto en MXFP4 nativo; el bloque denso se sirve como Q8_0 y se recuantiza a q6_K al cargar. El resultado ocupa 126 GiB y está pensado para ejecutarse en un PC de gama alta con una RTX 4090 y una RTX 3060 como tarjeta auxiliar.
+DeepSeek-V4.1-Flash-1214-XQ-EXL3-Uncensored es una cuantización comunitaria de precisión mixta del modelo DeepSeek-V4.1-Flash-1214, publicada por el usuario IndrasMirror. El modelo base es un MoE (mixture of experts) desarrollado por DeepSeek; esta versión lo reempaqueta en 126 GiB combinando expertos en formato EXL3 (trellis de exllamav3, tipo 254), expertos XQ ternarios y de 2/3 bits, y el resto en MXFP4 nativo, más una LoRA de "uncensoring" aplicada encima.
 
-La relevancia de esta ficha radica en que demuestra una estrategia de cuantización guiada por sensibilidad medida (daño por banda de capas y por experto) que reduce el error modelado alrededor de un 23 % frente a un mapa solo EXL3 a 125 GiB. No es un GGUF estándar de llama.cpp: la mayoría de expertos son tensores EXL3 en un sidecar y requieren el motor Xolotl. La variante "uncensored" no modifica los pesos, sino que aplica un adaptador en tiempo de ejecución (ablación o LoRA).
+La relevancia de esta ficha está en que permite ejecutar un MoE de gran tamaño en hardware de consumo: el autor reporta ejecución en una RTX 4090 con una RTX 3060 como GPU auxiliar mediante su motor propio Xolotl, con una versión GGUF alternativa para equipos sin RTX 40/50. La asignación de bits por experto se hizo midiendo sensibilidad al daño de cuantización (Kintsugi), no con un reparto uniforme.
+
+No es un GGUF estándar de llama.cpp/Ollama/LM Studio: la mayoría de expertos enrutados son tensores EXL3 en un archivo sidecar y requieren Xolotl. Los datos de parámetros totales, contexto e idiomas del modelo base no se detallan en la información disponible.
 
 ## Especificaciones técnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con bloque denso y expertos enrutados; incluye drafter DSpark y visión |
-| Parámetros totales | no disponible (el recuento de parámetros del repo no está verificado y no se debe inferir de los pesos) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | hasta 524.288 tokens (según el ejemplo de arranque con `--max-context 524288`) |
-| Tipos de cuantización | EXL3 trellis (tipo 254) con codebook por experto y `mul1`; XQ ternario / 2-bit / 3-bit; MXFP4 nativo; denso Q8_0 servido como q6_K; Engram IQ4NL; drafter 192x2bit |
+| Arquitectura | MoE (mixture of experts) con atención y experto compartido; cuantización trellis EXL3 + XQ |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | EXL3 (trellis, tipo 254, codebook mixto con `mul1`), XQ ternario/2 bits/3 bits, MXFP4 nativo, densa en Q8_0 (servida re-cuantizada a q6_K con `STRATA_DENSE_REQUANT=q6_K`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.xolotl` (un archivo de 155 GB) y GGUF propietario en `DeepSeek-V4.1-Flash-1214-XQ-EXL3-GGUF/`; sidecar EXL3; LoRA de uncensoring en GGUF; adaptador `.abl2` |
+| Formato de pesos | `.xolotl` (155 GB, un archivo), GGUF en `DeepSeek-V4.1-Flash-1214-XQ-EXL3-GGUF/`, sidecar EXL3 `V41-XQ-EXL3-1214.exl3/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es DeepSeek-V4.1-Flash-1214, un MoE de DeepSeek. La cuantización reparte bits por experto según el daño medido con sensibilidad de gradiente sobre el padre 1214: 12.861 expertos enrutados usan EXL3 trellis con profundidad de codebook mixta por experto, 1.512 usan XQ (ternario, 2-bit o 3-bit) ajustados con calibración GPTQ-style sobre el conjunto 1214, y el resto permanece en MXFP4 nativo. El bloque denso se sirve como Q8_0 y se recuantiza a q6_K al cargar (`STRATA_DENSE_REQUANT=q6_K`).
+El modelo base es un DeepSeek V4.1 Flash, checkpoint de diciembre de 2026, de arquitectura MoE. Esta versión cuantizada conserva 12.861 expertos enrutados en EXL3 (formato trellis de exllamav3, con profundidad de codebook variable por experto y codebook `mul1`), 1.512 expertos en XQ (ternario, 2 bits o 3 bits, ajustados con estilo GPTQ sobre la calibración de 1214, no round-to-nearest) y el resto en MXFP4 nativo. La parte densa se distribuye en Q8_0 y se re-cuantiza a q6_K al cargar.
 
-La innovación técnica principal es la asignación de precisión guiada por daño medido: el solve mixto obtiene aproximadamente un 23 % menos de error modelado que un mapa solo EXL3 a 125 GiB. Además, la versión del 20 de diciembre de 2026 ("Kintsugi heal") midió la pérdida por banda de 5 capas, reasignó bits y recodificó 5.087 expertos (4.370 nuevas codificaciones EXL3), mejorando la NLL de 0,7227 a 0,7145 y el top-1 de 0,8100 a 0,8118 en el conjunto api1214. Las capas 5-14 resultaron las más sensibles y recibieron más bits. El modelo incluye un drafter DSpark para decodificación especulativa y una ruta de visión. El "uncensoring" se aplica en tiempo de ejecución mediante ablación (`--ablate`) o LoRA (`--lora`), sin modificar los pesos del padre.
+La asignación de precisión no es uniforme: se hizo por daño medido (sensibilidad de gradiente sobre el padre 1214), y el autor reporta que el reparto mixto quedó un 23 % por debajo en error modelado frente a un mapa solo-EXL3 a 125 GiB. El 20 de diciembre de 2026 se rehizo la asignación con Kintsugi, midiendo la pérdida por bandas de 5 capas y re-codificando 5.087 expertos (4.370 nuevas codificaciones EXL3); sobre el conjunto api1214 (238 casos) el NLL pasó de 0,7227 a 0,7145 y top-1 de 0,8100 a 0,8118, con las capas 5-14 como más sensibles. Se mantienen Engram, MTP/visión, rank y la LoRA de uncensoring. Se indica también que 1214 es una actualización real sobre 1017: todos los expertos enrutados comparados cambiaron, por lo que calibración, sensibilidad, sonda y asignación se rehicieron para 1214.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con ventana de hasta 524.288 tokens.
-- Decodificación especulativa mediante drafter DSpark (192x2bit), con throughput medido de 65 tok/s escribiendo y 1.959 tok/s leyendo a 20K de prompt en RTX 4090 + RTX 3060.
-- Capacidades de visión (modo `--vision dynamic`).
-- Modo de razonamiento con etiquetas think (el modelo base las soporta; la LoRA de uncensoring reporta 0/100 rechazos en chat y 0/100 en think frente a 99/100 y 3/100 del base).
-- Ejecución distribuida en dos GPU con `--gpu-mode peer` y `--route-prior 0.7`.
-- Tablas Engram IQ4NL para memoria externa de contexto largo.
-- No hay información disponible sobre tool calling, function calling ni soporte de agentes en la documentación proporcionada.
+- Generación de texto y razonamiento, con modo de pensamiento ("thinking") visible en los ejemplos de matemáticas y agentes.
+- Capacidad de visión mencionada (se mantiene MTP/visión en la cuantización).
+- Ejecución de tareas de agente multi-paso (el autor evalúa con "Gauntlet v3-small", seis tareas de agente).
+- Matemáticas: 40 problemas de matemáticas y AIME 2025 (problemas 1-30) reportados en la tabla de Focus.
+- Direccionalidad de estilo de razonamiento mediante "Focus" (`XOLOTL_STEER=focus/ds41-1214-focus-v2.str`), que acorta las trazas de pensamiento sin modificar pesos; también acepta `"focus": 0` / `1` por petición.
+- Variante "uncensored" mediante LoRA respecto al padre.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Asistente local de contexto largo: con 524.288 tokens de ventana y 1.959 tok/s de lectura a 20K, el modelo permite cargar documentación extensa, repositorios o transcripciones completas en una sola pasada sin trocear el contexto.
-- Generación de texto creativo sin filtros: la variante uncensored con LoRA o ablación reduce los rechazos a 0/100 en chat y think, adecuada para escritura de ficción, guiones o contenido editorial que los modelos alineados suelen rechazar.
-- Análisis de documentos técnicos y código en local: el modelo corre íntegramente en un PC con RTX 4090 + RTX 3060, sin enviar datos a la nube, lo que encaja en entornos con requisitos de privacidad.
-- Prototipado de agentes con razonamiento extendido: el modo think y la ventana de 524K permiten cadenas de razonamiento largas; el drafter DSpark acelera la generación en esos bucles.
-- Evaluación de cuantizaciones: el repo incluye métricas de NLL, top-1 y KL frente a la API del padre, útil para investigadores que comparan estrategias de cuantización guiada por sensibilidad.
-- Despliegue en estaciones de trabajo con dos GPU: el modo peer con `--route-prior 0.7` reparte el modelo entre una RTX 40 principal y cualquier RTX 30/40 auxiliar (3060, 3090, 4070), lo que permite reutilizar hardware heterogéneo.
-- Investigación sobre uncensoring en tiempo de ejecución: el adaptador `.abl2` y la LoRA permiten activar y desactivar el comportamiento sin recuantizar, útil para estudiar alineación y rechazos.
+- Inferencia local de un MoE grande en un PC de gama alta: con una RTX 4090 (o 5090) como GPU principal y una RTX 30/40 (por ejemplo 3060 o 3090) como auxiliar, el `.xolotl` de 155 GB permite ejecutar el modelo sin clúster; encaja en escenarios de investigación con presupuesto de VRAM limitado.
+- Trabajo de agentes multi-paso: el autor mide seis tareas de agente con puntuación 5,42 (Focus v2) frente a 4,50 de la API de DeepSeek, con 28.000 tokens frente a 62.500; adecuado para pipelines de agente donde el coste por token de pensamiento importa.
+- Resolución de matemáticas de competición: 40 problemas y AIME 2025 evaluados; para problemas difíciles o formato estricto el autor recomienda Focus desactivado o `"focus": 0`.
+- Ajuste del coste de razonamiento en producción: Focus v2 corta los tokens a un tercio respecto a Off y un 24 % respecto a v1 Strong con puntuación superior, lo que reduce latencia y facturación de inferencia (593 s de media frente a 767 s de v1 Strong en el mismo build).
+- Evaluación comparativa de cuantizaciones: la tabla de NLL y top-1 sobre api1214 y la reasignación Kintsugi sirven para reproducir estudios de sensibilidad a la cuantización por capa/expertos en MoE.
+- Experimentación con variantes "uncensored": uso de investigación para comparar comportamiento del modelo con y sin la LoRA de uncensoring.
+- Integración en un servidor de inferencia propio basado en Xolotl (API HTTP con parámetro `focus`), no en vLLM ni llama.cpp, para despliegues controlados por el equipo.
 
 ## Benchmarks y rendimiento
 
-| Métrica (conjunto api1214, 238 casos / 20.372 posiciones, una tarjeta) | XQ-EXL3 1214 |
-|---|---|
-| NLL | 0,7217 |
-| Top-1 de acuerdo con el token de la API | 80,99 % |
-| Solapamiento con el top-20 de la API | 0,8042 |
-| KL (top-20 API ‖ modelo) | 0,42805 |
-| `--ppl` p9k, filas 8000:9000: NLL / top-1 | 2,4171 / 51,70 % |
-| Denso EXL3 K5 vs q6_K: NLL API / KL(api) / KL(ppl) | 0,7188 / 0,00685 / 0,099666 |
-| Denso EXL3 K6 vs q6_K: NLL API / KL(api) / KL(ppl) | 0,7227 / 0,00595 / 0,102513 |
-| Gauntlet v3-small | 4,50 (4/6/6; API 1214: 4,50) |
-| LoRA uncensor, rechazos chat / think (/100) | 0/100 / 0/100 (base: 99/100 / 3/100) |
-| Gauntlet v3-small con LoRA | 4,50 |
+Datos publicados por el autor (no de terceros):
 
-Tras el "Kintsugi heal" del 20 de diciembre de 2026, la NLL en api1214 pasó de 0,7227 a 0,7145 y el top-1 de 0,8100 a 0,8118. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
+| Conjunto | Off | v1 Medium | v1 Strong | v2 | API DeepSeek |
+|---|---:|---:|---:|---:|---:|
+| Seis tareas de agente (Gauntlet v3-small), puntuación | 4,83 | 4,73 | 4,83 | 5,42 | 4,50 |
+| Tareas de agente, tokens | 84,9K | 50,1K | 37,0K | 28,0K | 62,5K |
+| Tareas de agente, tiempo (split 25 Dic / 27 Dic) | 1.251 s / — | 729 s / — | 554 s / 767 s | — / 593 s | — |
+| 40 problemas de matemáticas, tokens frente a la API | 1,37 | 1,11 | 0,98 | no ejecutado | 1 |
+| 40 problemas de matemáticas, aciertos | 39,5 | 40 | 39 | no ejecutado | 40 |
+| AIME 2025, problemas 1-15, aciertos | 15 | 14 | 13 | no ejecutado | 15 |
+| AIME 2025, problemas 16-30, aciertos | 13 | 15 | 15 | no ejecutado | 15 |
+
+Notas del autor: las tareas de agente son media de tres ejecuciones a temperatura 1, salvo la API y v1 Strong en el split del 27; AIME es una sola ejecución, por lo que differencias de 1-2 problemas pueden ser azar. AIME 2025 no se ha ejecutado sobre v2. Sobre 60 problemas de matemáticas no vistos (greedy, esfuerzo alto), v2 usó 0,838x tokens de un empuje simple de fin-de-pensamiento (58/60 frente a 57/60 correctos) y 0,815x de un control de momentos aleatorios (58 frente a 56).
+
+Cuantización (conjunto api1214, 238 casos): NLL 0,7227 → 0,7145 y top-1 0,8100 → 0,8118 tras Kintsugi. No hay MMLU, HumanEval ni GSM8K publicados.
 
 ## Requisitos de hardware
 
-- VRAM: el modelo ocupa 126 GiB en disco; el archivo `.xolotl` mide 155 GB. Se ejecuta en una RTX 4090 con una RTX 3060 como tarjeta auxiliar (o cualquier RTX 30/40 como helper: 3060, 3090, 4070).
-- GPU recomendadas: RTX 40 como tarjeta principal para el `.xolotl`; el GGUF está pensado para RTX 30 (también corre en RTX 40, más lento). RTX 50 no ha sido probada por el autor.
-- No cabe en una sola GPU de consumo: requiere al menos dos tarjetas o una configuración con memoria unificada de 126 GiB.
-- Despliegue: motor Xolotl-Ada para `.xolotl` (`xolotl-ada serve`) o `ds41_generate` para el GGUF. No es compatible con llama.cpp, Ollama ni LM Studio.
-- Rendimiento medido (RTX 4090 + RTX 3060): escritura a 20K de prompt 65 tok/s con `.xolotl` y 27,2 tok/s con GGUF; lectura 1.959 tok/s y 728 tok/s respectivamente; tiempo hasta la primera palabra de unos 2 s (`.xolotl`) y 4,4 s (GGUF).
-- Disco: aproximadamente 268 GB en NVMe para `.xolotl` y 264 GB para GGUF.
+- VRAM: el `.xolotl` principal ocupa 155 GB en un archivo; el GGUF y el sidecar EXL3 suman 126 GiB.
+- Ejecución con RTX 40/50 como tarjeta principal; se puede usar una segunda tarjeta auxiliar (cualquier RTX 30 o 40, por ejemplo 3060 o 3090) para alojar parte del modelo. La medición del autor es 4090 + 3060; existe medición comunitaria en RTX 5090 (enlace en la model card).
+- Equipos sin RTX 40/50: usar el GGUF en `DeepSeek-V4.1-Flash-1214-XQ-EXL3-GGUF/`, también ejecutable en RTX 40 pero más lento.
+- Despliegue: exclusivamente mediante el motor Xolotl (con `XOLOTL_STEER` para Focus y `STRATA_DENSE_REQUANT=q6_K` como configuración normal). No es compatible con llama.cpp, Ollama, LM Studio, vLLM ni TGI según la propia model card.
+- Latencia/throughput: en tareas de agente (25 Dic), 1.251 s con Focus Off, 767 s con v1 Strong y 593 s con v2 en el split del 27 Dic, como referencia de tiempo total por tarea, no de tokens/s.
+- El tamaño de los pesos no se infiere del conteo de parámetros; el recuento no está verificado.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. El modelo base DeepSeek-V4.1-Flash-1214 (API) se usa como referencia en las métricas de la propia ficha: Gauntlet v3-small 4,50 en ambos, y rechazos 99/100 en chat y 3/100 en think frente a 0/100 con la LoRA uncensor.
+| Modelo | Naturaleza | Cuantización | Requisitos | Licencia |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1214 (base) | Modelo original `deepseek-ai/DeepSeek-V4.1-Flash-1214` | Pesos nativos de DeepSeek | Infraestructura de servidor (no disponible el detalle) | no disponible |
+| DeepSeek-V4.1-Flash-1214-XQ-EXL3-Uncensored (esta ficha) | Cuantización comunitaria mixta EXL3/XQ/MXFP4 + LoRA uncensored | EXL3主题党, XQ, MXFP4, densa Q8_0→q6_K | 155 GB `.xolotl` o 126 GiB GGUF + sidecar; Xolotl; 4090 + 3060 | MIT |
+| DeepSeek-V4.1-Flash-1214 versiones GGUF estándar de terceros | Variantes GGUF de llama.cpp | GGUF (habitual en este formato) | llama.cpp/Ollama/LM Studio | Depende del publicador |
+
+No hay datos de benchmarks de modelos comparables en la información proporcionada, por lo que no se puede hacer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- No es un GGUF estándar: la mayoría de expertos son tensores EXL3 en un sidecar y requieren el motor Xolotl; no funciona con llama.cpp, Ollama ni LM Studio.
-- El recuento de parámetros del repo no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
-- Requiere hardware muy específico (RTX 40 principal + RTX 30/40 auxiliar) y unos 268 GB de disco NVMe.
-- La versión uncensored elimina los rechazos (0/100), lo que implica riesgo de generar contenido no filtrado; debe usarse con control editorial y legal.
-- Riesgo de alucinación no cuantificado en la información disponible; las métricas publicadas son de fidelidad frente a la API del padre, no de corrección factual.
-- Idiomas soportados no disponibles; no hay garantía documentada de rendimiento multilingüe.
-- Licencia MIT, pero el modelo base y el motor Xolotl pueden tener condiciones adicionales no detalladas aquí.
-- El GGUF no ha sido probado en RTX 50.
-- Las actualizaciones "in place" (Kintsugi heal) cambian los hashes: si se descargó antes del 20 de diciembre de 2026 hay que volver a descargar el GGUF y las partes `V41-XQ-EXL3-1214.exl3/` y ejecutar `reassemble.sh`.
+- Compatibilidad restringida: no funciona en llama.cpp, Ollama ni LM Studio; requiere Xolotl y, en la variante GGUF, también sidecar EXL3.
+- El modelo piensa más que la API de DeepSeek (1,32 a 1,43 veces los tokens en 40 problemas de matemáticas); Focus está desactivado por defecto porque cambia las respuestas.
+- Historicidad de los archivos: el GGUF y el sidecar EXL3 se actualizaron el 20 de diciembre de 2026 en el mismo nombre; quien descargó antes debe volver a bajar y ejecutar `reassemble.sh`, verificando con `SHA256SUMS`.
+- AIME 2025 no se ha evaluado con Focus v2; las evaluaciones de AIME son de una sola ejecución y con muestra parcial (30 problemas).
+- La variante "uncensored" aplica una LoRA que elimina filtros de seguridad, con el riesgo asociado de salidas no filtradas; el usuario debe valorar el marco legal y de uso aceptable.
+- La licencia MIT figurada en el repositorio no implica que el modelo base comparta la misma licencia; la licencia de DeepSeek-V4.1-Flash-1214 no está indicada en la información proporcionada.
+- Riesgo de alucinación y sesgos: no disponible información específica.
+- Idiomas soportados: no disponible.
+- Los pesos se basan en cuantizaciones de precisión muy baja por experto (ternario, 2/3 bits), lo que introduce degradación medible frente al padre (NLL 0,7145 y top-1 0,8118 sobre api1214); no es equivalente a la versión en BF16/FP16.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/IndrasMirror/DeepSeek-V4.1-Flash-1214-XQ-EXL3-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/IndrasMirror/DeepSeek-V4.1-Flash-1214-XQ-EXL3-Uncensored
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Motor Xolotl: https://github.com/Indras-Mirror/Xolotl
+- Documentación de Focus y DeepSeek-V4.1: https://github.com/Indras-Mirror/Xolotl/blob/main/src/ada/docs/models/deepseek41.md#xolotl-focus-shorter-thinking
+- Benchmark comunitario en RTX 5090: https://github.com/Indras-Mirror/Xolotl/blob/main/bench/results/2026-12-25-community-rtx-5090-ada-1214/README.md
+- Método de programación en espacio de pesos (Concept Country): https://concept.country/research/weight-space-programming

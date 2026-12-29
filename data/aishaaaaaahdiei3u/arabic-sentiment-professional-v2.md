@@ -2,99 +2,92 @@
 
 ## Resumen
 
-Arabic Sentiment Professional V2 es un proyecto completo de clasificación de sentimiento en arabe publicado por el usuario Aishaaaaaahdiei3u en Hugging Face. No es un modelo de lenguaje generativo, sino un clasificador de texto (pipeline `text-classification`) que asigna a cada resena en arabe una de tres etiquetas: positiva, mixta o negativa. El modelo entrenado que se distribuye en el repositorio es un clasico lineal LinearSVC sobre caracteristicas TF-IDF de palabras y caracteres, empaquetado en formato `joblib` (scikit-learn), acompanado de todo el codigo del proyecto: limpieza, preparacion de datos, entrenamiento, evaluacion, despliegue con Gradio y pruebas.
+Arabic Sentiment Professional V2 es un clasificador de sentimiento en arabe para resenas de texto, entrenado sobre el conjunto `ar_reviews_100k.tsv` (99.999 resenas) y distribuido como un proyecto completo que incluye codigo de limpieza, preparacion de datos, entrenamiento, evaluacion y despliegue. No es una red neuronal profunda: el modelo publicado es un pipeline clasico de scikit-learn que combina vectorizacion TF-IDF a nivel de palabra y caracter con un clasificador LinearSVC, serializado en formato joblib.
 
-El proyecto parte del corpus `ar_reviews_100k.tsv` (99.999 resenas) y reporta en su model card un rendimiento verificado en test de Accuracy = 0.6644 y Macro-F1 = 0.6633 sobre 14.997 ejemplos. La clase mas dificil es `Mixed`, con F1 aproximado de 0.5647, frente a F1 aproximado de 0.71 para `Positive` y `Negative`. Es relevante ahora como referencia reproducible y ligera (repo de 0.2 GB) para tareas de analisis de opiniones en arabe con recursos limitados, y como ejemplo de estructura de proyecto de NLP de extremo a extremo con licencia MIT.
+El sistema resuelve una tarea de clasificacion multiclase en tres categorias: positiva, mixta y negativa. Su relevancia practica radica en que ofrece una linea base reproducible y ligera (0,2 GB de repositorio) para procesar resenas en arabe sin requerir GPU, junto con particiones de datos sin fuga y metricas verificadas en un conjunto de test de 14.997 ejemplos. El autor mantiene ademas la variante basada en BERT (MARBERT/AraBERT) en un repositorio separado.
 
-El repositorio incluye scripts para entrenar alternativas basadas en transformers (MARBERT y AraBERT) sobre los mismos splits, aunque el modelo comparativo BERT se distribuye en otro repositorio separado (`Aishaaaaaahdiei3u/arabic-sentiment-bert`).
+El modelo se publica bajo licencia MIT, con soporte exclusivo para arabe y pipeline de `text-classification`. El proyecto incluye aplicacion Gradio y pruebas automaticas con pytest, lo que facilita su evaluacion rapida y su integracion como componente de linea base frente a modelos transformer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Clasificador lineal LinearSVC sobre TF-IDF de palabras y caracteres (scikit-learn) |
-| Parametros totales | No disponible (modelo basado en vocabulario TF-IDF y vector de pesos por clase) |
+| Arquitectura | TF-IDF (palabra + caracter) con clasificador LinearSVC de scikit-learn |
+| Parametros totales | No disponible (modelo no neuronal; pesos y vocabulario en joblib) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es una ventana de contexto; se procesa texto completo mediante bolsa de n-gramas con truncado no especificado) |
-| Tipos de cuantizacion | No aplica (formato `joblib`, no cuantizable como pesos neuronales) |
-| Idiomas soportados | Arabe (`ar`) |
+| Longitud de contexto | No disponible (bag-of-n-grams sin ventana de contexto fija) |
+| Tipos de cuantizacion | No aplica (formato joblib; no se ofrecen pesos GGUF, safetensors ni cuantizados) |
+| Idiomas soportados | Arabe (ar) |
 | Licencia | MIT |
-| Formato de pesos | `joblib` (scikit-learn) |
+| Formato de pesos | joblib (serializacion de scikit-learn) |
 
 ## Arquitectura y entrenamiento
 
-El modelo distribuido es un pipeline classico de procesamiento de lenguaje natural: transformacion TF-IDF combinando n-gramas de palabras y de caracteres, seguida de un clasificador lineal Support Vector Classifier (`LinearSVC`) de scikit-learn. Antes de la vectorizacion se aplica un modulo de limpieza conservadora en arabe (`src/cleaning.py`) que normaliza Unicode, elimina diacriticos (tashkeel) y alargamientos (tatweel), normaliza hamzas y limpia enlaces.
+El pipeline combina dos representaciones TF-IDF, a nivel de palabra y a nivel de caracter, sobre texto preprocesado con un modulo de limpieza arabe conservadora que normaliza Unicode, elimina diacriticos (tashkil) y tatwil, unifica variantes de hamza y retira enlaces. Sobre esas caracteristicas se entrena un LinearSVC para separar las tres clases (positivo, mixto, negativo). El proyecto incluye tambien scripts de entrenamiento de MARBERT y AraBERT sobre las mismas particiones, aunque el peso publicado en este repositorio corresponde al modelo lineal.
 
-Los datos de entrenamiento proceden del corpus `ar_reviews_100k.tsv` con 99.999 resenas. El proyecto prepara splits train/validation/test con una semilla fija de 42 y sin fuga de datos; el conjunto de test contiene 14.997 ejemplos. La model card tambien documenta scripts para entrenar MARBERT y AraBERT sobre esos mismos splits (`models/train_transformer.py`), pero los resultados publicados y verificados corresponden al clasificador lineal. No se indica en la informacion disponible el uso de RLHF, DPO ni tecnicas de ajuste por preferencias (no aplica a un clasificador de este tipo).
+Los datos provienen de `ar_reviews_100k.tsv` (99.999 resenas) y se dividen con una semilla fija de 42 y un esquema sin fuga de informacion entre train, validation y test. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de ajuste por preferencias, algo coherente con un clasificador supervisado clasico. El conjunto de test empleado para las metricas contiene 14.997 ejemplos.
 
 ## Capacidades
 
-- Clasificacion de texto en arabe en tres categorias: `Positive`, `Mixed` y `Negative`.
-- Analisis de resenas de productos o servicios en arabe estandar y dialectal moderado, segun el corpus de origen.
-- Preprocesamiento especifico de arabe incluido en el repositorio (normalizacion Unicode, tashkeel, tatweel, hamzas, URLs).
-- Inferencia por linea de comandos mediante `deployment/inference.py` y aplicacion demo en Gradio (`app.py`).
-- Evaluacion reproducible con comparacion de modelos y analisis de errores (`evaluation/`).
-- Pruebas automatizadas con pytest (`tests/`).
-- Notebook en arabe preparado para Google Colab.
-- No ofrece generacion de texto, razonamiento, codigo, tool calling, agentes, vision ni audio: es un clasificador supervisado de una sola etiqueta por texto.
-- Soporte multilingue limitado al arabe (`ar`).
+- Clasificacion de texto en arabe en tres categorias: positiva, mixta y negativa.
+- Procesamiento de resenas y opiniones de texto libre en arabe estandar.
+- Preprocesamiento integrado de texto arabe (normalizacion Unicode, diacriticos, tatwil, hamzas y enlaces).
+- Inferencia por linea de comandos mediante `deployment/inference.py`.
+- Interfaz web ligera con Gradio (`app.py`) para pruebas interactivas.
+- Evaluacion y analisis de errores incluidos en el repositorio.
+- No dispone de generacion de texto, razonamiento multi-paso, tool calling, vision ni audio.
+- No dispone de modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-- Analisis de resenas de comercio electronico: clasificar opiniones de usuarios en arabe en `Positive`, `Mixed` o `Negative` para alimentar paneles de satisfaccion y alertas por producto, dado que el modelo ha sido entrenado sobre un corpus de resenas.
-- Moderacion de comentarios y redes sociales: filtrar o priorizar mensajes negativos de clientes en arabe para atencion temprana del equipo de soporte.
-- Volcado y monitorizacion de encuestas de satisfaccion (NPS) en arabe: agregar respuestas abiertas mediante TF-IDF + LinearSVC por su bajo coste computacional en entornos sin GPU.
-- Investigacion academica y docencia de NLP en arabe: el proyecto ofrece particiones sin fuga, semilla fija, scripts de entrenamiento y pruebas, lo que facilita replicar resultados y comparar con MARBERT o AraBERT.
-- Clasificacion inicial en pipelines de triaje antes de modelos mas caros: usar el clasificador lineal como primera capa para descartar textos poco informativos y reservar los modelos transformer para los casos dudosos (especialmente la clase `Mixed`).
-- Demostraciones y prototipado rapido con Gradio: el repositorio incluye `deployment/app.py` y `deployment/inference.py` para validar el modelo con textos de ejemplo sin infraestructura GPU.
-- Integracion en aplicaciones de bajo consumo hardware: al ser un modelo scikit-learn serializado en `joblib`, puede desplegarse en una CPU dentro de un servicio HTTP ligero.
+- Analisis de opiniones de comercio electronico: clasificar resenas de producto en arabe en positivas, mixtas y negativas para calcular puntuaciones agregadas por articulo, con inferencia en CPU y latencia baja al no requerir GPU.
+- Monitorizacion de reputacion en redes sociales: procesar en lote menciones y comentarios en arabe y separar senales negativas criticas de las mixtas, usando el modelo como filtro de primera pasada antes de revision humana.
+- Moderacion previa de resenas: detectar automaticamente resenas negativas o mixtas en plataformas de contenidos para priorizar las que requieren atencion del equipo de soporte.
+- Linea base en proyectos de investigacion: servir como referencia reproducible (accuracy 0,6644, macro-F1 0,6633) al comparar modelos transformer como MARBERT o AraBERT sobre el mismo conjunto de datos.
+- Clasificacion de encuestas abiertas: etiquetar respuestas de texto libre en arabe de cuestionarios de satisfaccion y agregar los resultados por segmento o region.
+- Despliegue embebido en servicios internos: integrar el pipeline joblib en una API o en un proceso batch de un servidor sin GPU, dado que el repositorio completo ocupa aproximadamente 0,2 GB y las dependencias son de scikit-learn.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card sobre el conjunto de test de 14.997 ejemplos:
+Resultados publicados por el autor en el conjunto de test (14.997 ejemplos):
 
-| Modelo | Accuracy | Macro-F1 | F1 Positive (aprox.) | F1 Negative (aprox.) | F1 Mixed (aprox.) |
-|---|---|---|---|---|---|
-| TF-IDF (word + char) + LinearSVC | 0.6644 | 0.6633 | ~0.71 | ~0.71 | ~0.5647 |
-| MARBERT / AraBERT (scripts incluidos) | No disponible en la informacion proporcionada | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Accuracy | Macro-F1 | F1 clase Mixed | F1 clases Positive/Negative |
+|---|---|---|---|---|
+| TF-IDF + LinearSVC (este repositorio) | 0,6644 | 0,6633 | ~0,5647 | ~0,71 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; estos benchmarks no son aplicables a un clasificador de sentimiento.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones numericas con los modelos transformer del proyecto en este repositorio.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no requiere GPU; el modelo es un `joblib` de scikit-learn que se ejecuta en CPU.
-- GPU recomendadas: ninguna necesaria. Los scripts de entrenamiento de MARBERT y AraBERT (no evaluados en la informacion disponible) requeririan GPU, pero el modelo distribuido no.
-- Cabe en cualquier equipo consumidor: ordenador portatil o servidor sin GPU.
-- Opciones de despliegue: `deployment/inference.py` (CLI) y `deployment/app.py` (Gradio); no se mencionan vLLM, llama.cpp, Ollama ni TGI porque no son aplicables al formato `joblib`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el tamano del repositorio es de 0.2 GB, lo que sugiere un artefacto TF-IDF manejable en memoria.
-- Tamanos de vocabulario, dimension de caracteristicas y consumo de RAM exactos: no disponibles.
+- Inferencia en CPU: el modelo es un pipeline TF-IDF + LinearSVC serializado en joblib, por lo que no requiere GPU.
+- VRAM estimada: 0 GB; el consumo de memoria es el del proceso de scikit-learn y el vocabulario cargado.
+- GPU recomendadas: no aplica. Cualquier CPU moderna es suficiente.
+- GPU de consumo: no aplica; el modelo cabe en cualquier equipo, incluidos portatiles sin GPU.
+- Opciones de despliegue: script `deployment/inference.py`, aplicacion Gradio `deployment/app.py`, integracion directa en Python con scikit-learn o como servicio batch.
+- Latencia y throughput: no disponible en la informacion proporcionada; por la naturaleza del pipeline (TF-IDF + SVM lineal), se espera una latencia muy baja, pero no se publican mediciones.
+- Entrenamiento: el script `models/train_ml.py` puede ejecutarse en CPU; el entrenamiento de MARBERT/AraBERT mencionado en el proyecto requeriria GPU, aunque no se documentan requisitos concretos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Rendimiento en este dataset | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| Arabic Sentiment Professional V2 (TF-IDF + LinearSVC) | Clasificador lineal clasico | No disponible (bolsa de n-gramas) | No disponible | Accuracy 0.6644, Macro-F1 0.6633 | MIT | Repositorio HF completo |
-| MARBERT (script de entrenamiento incluido) | Transformer BERT para arabe | No disponible en la informacion | No disponible | No disponible | No disponible en la informacion | Requiere entrenamiento por el usuario |
-| AraBERT (script de entrenamiento incluido) | Transformer BERT para arabe | No disponible en la informacion | No disponible | No disponible | No disponible en la informacion | Requiere entrenamiento por el usuario |
-| Arabic Sentiment BERT de la misma autora (`Aishaaaaaahdiei3u/arabic-sentiment-bert`) | Transformer BERT entrenado | No disponible | No disponible | No disponible | No disponible en la informacion | Repositorio separado en HF |
-
-No se dispone de resultados numericos de los modelos transformer en esta ficha, por lo que la comparativa cuantitativa se limita al clasificador lineal.
+| Arabic Sentiment Professional V2 | TF-IDF + LinearSVC | No disponible (no neuronal) | No aplica | Accuracy 0,6644 / macro-F1 0,6633 | MIT | Hugging Face (este repositorio) |
+| Arabic Sentiment BERT (Aishaaaaaahdiei3u/arabic-sentiment-bert) | BERT (MARBERT/AraBERT) | No disponible en la informacion proporcionada | No disponible | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Hugging Face (repositorio separado del mismo autor) |
+| Modelos basados en MARBERT/AraBERT | Transformer | No disponible en la informacion proporcionada | No disponible | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Referenciados en el proyecto, sin metricas publicadas aqui |
 
 ## Limitaciones y advertencias
 
-- El rendimiento es moderado: Accuracy 0.6644 y Macro-F1 0.6633, insuficiente para usos criticos sin revision humana.
-- La clase `Mixed` es la mas debil (F1 aproximado de 0.5647), por lo que los textos con opiniones contradictorias se clasificaran peor.
-- Sesgos conocidos: no se documenta analisis de sesgos en la informacion proporcionada; el modelo hereda los sesgos del corpus `ar_reviews_100k.tsv`.
-- Riesgo de alucinacion: no aplica en sentido generativo, pero si existe riesgo de clasificacion erronea en textos fuera de dominio o dialectos alejados de los datos de entrenamiento.
-- Limitaciones de idioma: solo arabe (`ar`); el texto en otros idiomas o transliterado no esta soportado.
-- Limitaciones de contexto: TF-IDF con truncado interno no documentado; textos muy largos pueden perder informacion.
-- Restricciones de licencia: MIT, uso comercial permitido con atribucion y conservando el aviso de licencia y copyright.
-- El repositorio llama "modelo" a una arquitectura clasica; no esperar capacidades de razonamiento, generacion, tool calling ni agentes.
-- Los modelos BERT mencionados (MARBERT/AraBERT) no se han entrenado ni evaluado en el material proporcionado; no confundir con el clasificador LinearSVC.
-- El repositorio pesa 0.2 GB, por lo que hay que prever espacio en disco al descargarlo completo, incluidos datos y artefactos.
+- El propio autor advierte que deben evaluarse la negacion, el sarcasmo y la variacion dialectal antes de usar el modelo fuera de los datos de entrenamiento.
+- La clase mixta es claramente la mas dificil (F1 aproximado de 0,5647 frente a ~0,71 en positiva y negativa), lo que implica un riesgo alto de confusion en resenas con sentimiento ambiguo o contradictorio.
+- Al ser un modelo TF-IDF sin contexto secuencial, pierde informacion de orden de palabras y puede fallar en negaciones y construcciones complejas.
+- El rendimiento global (accuracy 0,6644) es moderado; para produccion con requisitos altos se recomienda comparar con los modelos transformer del mismo proyecto.
+- Soporte exclusivo de arabe: no se garantiza comportamiento en otros idiomas ni en mezclas de idiomas.
+- No se dispone de informacion sobre sesgos demograficos o de dominio en los datos de entrenamiento.
+- Licencia MIT: permite uso comercial, pero el autor recomienda validar el modelo en el dominio concreto antes de desplegarlo.
+- El repositorio ocupa 0,2 GB porque incluye codigo, datos y artefactos completos; para despliegue en produccion solo seria necesario el artefacto joblib y las dependencias de inferencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Aishaaaaaahdiei3u/arabic-sentiment-professional-v2
-- Repositorio BERT separado citado en la model card: `Aishaaaaaahdiei3u/arabic-sentiment-bert` (no se proporciona URL directa en la informacion disponible)
-- Resultado de busqueda web no relacionado con el modelo: https://en.wikipedia.org/wiki/Dubai_chocolate (se menciona solo como referencia de la busqueda; no aporta informacion sobre el modelo)
+- Repositorio del modelo BERT del mismo autor: https://huggingface.co/Aishaaaaaahdiei3u/arabic-sentiment-bert
+- Conjunto de datos citado en la model card: `ar_reviews_100k.tsv` (incluido en `data/raw/` del repositorio)

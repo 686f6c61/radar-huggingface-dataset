@@ -36,8 +36,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "sauravroy34/Olmo_1b_1000000token_unichem",
+  "renamed_at": "2026-12-29T03:04:36.841Z",
   "benchmarks": [],
   "sources": []
 }

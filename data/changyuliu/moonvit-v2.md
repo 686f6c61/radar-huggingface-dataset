@@ -2,51 +2,47 @@
 
 ## Resumen
 
-MoonViT-V2 Vision es un codificador de imágenes independiente extraído del modelo multimodal Kimi K3.1 Pro de Moonshot AI. El autor del repositorio, ChangyuLiu, ha aislado el componente de visión del modelo original para ofrecerlo como un extractor de características de imagen autónomo, utilizable sin necesidad de cargar el modelo lingüístico completo. Se trata, por tanto, de un modelo de tipo base fine-tuned sobre el codificador original, no de un modelo generativo.
+MoonViT-V2 es un codificador de imágenes independiente extraído del modelo multimodal Kimi K3.1 Pro de Moonshot AI. Lo publica el usuario ChangyuLiu en Hugging Face como un modelo de extracción de características visuales (`image-feature-extraction`) que permite reutilizar el componente de visión del modelo original sin cargar el modelo completo. Se distribuye en safetensors con código personalizado para Transformers bajo `trust_remote_code`.
 
-El codificador consta de 27 capas que operan sobre parches de 14 × 14 píxeles y agrupa cuatro características de anchura 1024 por cada bloque espacial de 2 × 2, lo que da lugar a una salida con forma `(num_blocks, 4, 1024)`. La proyección original de fusión de parches (patch-merger) de anchura 7168 se distribuye por separado en el fichero `projector.safetensors`. El conjunto de parámetros del codificador asciende a 401.214.464.
+La arquitectura es un transformer ViT de 27 capas con parches de 14 x 14 píxeles que agrupa cuatro características de 1024 dimensiones por cada bloque espacial 2 x 2. La proyección original de fusión de parches (patch-merger) de 7168 dimensiones se ofrece por separado en `projector.safetensors`. El repositorio ocupa 0,9 GB y está en BF16, lo que es coherente con un encoder visual de tamaño moderado.
 
-Su relevancia radica en que permite reutilizar la torre de visión de un modelo frontera de Moonshot AI como extractor de características para tareas de visión por computador, sin arrastrar el coste de inferencia del modelo completo. La licencia es la propia de Kimi K3.1 Pro, lo que condiciona su uso comercial.
+Su relevancia práctica es acotada: la información disponible es escasa (51 descargas, sin likes, sin datos de benchmarks ni de idiomas) y su valor principal es servir como pieza reutilizable para pipelines de visión por computador que necesiten las características intermedias del encoder de Kimi K3.1 Pro, por ejemplo para clasificación, recuperación multimodal o experimentos de investigación con el espaciado de parches y la fusión originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) de 27 capas, parches 14 × 14, agrupación 2 × 2 |
-| Parametros totales | 401.214.464 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de extracción de características, sin contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
-| Licencia | kimi-k3-1-pro (licencia "other" de Kimi K3.1 Pro) |
-| Formato de pesos | safetensors (BF16) + `projector.safetensors` separado |
+| Arquitectura | Transformer ViT de 27 capas, parches de 14 x 14, agrupación 2 x 2 (4 features de 1024 dims por bloque) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (modelo de visión, sin contexto de texto) |
+| Tipos de cuantizacion | no disponible (pesos publicados en BF16; sin GGUF ni cuantizaciones oficiales) |
+| Idiomas soportados | no disponible |
+| Licencia | kimi-k3-1-pro (licencia `other` heredada del modelo base) |
+| Formato de pesos | safetensors (`model.safetensors`; proyector separado en `projector.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un codificador de visión basado en transformer, con 27 capas y parches de 14 × 14 píxeles. Cada bloque espacial de 2 × 2 parches se agrupa en cuatro características de anchura 1024, de modo que la salida del codificador tiene la forma `(num_blocks, 4, 1024)`. La proyección de fusión de parches original, de anchura 7168, se proporciona aparte en `projector.safetensors` y se aplica mediante la clase `PatchMergerMLPV2` incluida en el repositorio.
+El modelo es un encoder de visión basado en transformer (ViT) de 27 capas, extraído del componente visual de Kimi K3.1 Pro. Procesa imágenes con parches de 14 x 14 píxeles y devuelve características agrupadas por bloques espaciales 2 x 2: la salida tiene forma `(num_blocks, 4, 1024)`. La proyección de fusión de parches (patch-merger MLP) original, de 7168 dimensiones, se publica aparte y puede aplicarse mediante la clase `PatchMergerMLPV2` incluida en el código del repositorio.
 
-Los pesos proceden del codificador de visión de Kimi K3.1 Pro, extraídos en una revisión concreta del repositorio de Moonshot AI, y la implementación de referencia es la de Kimi K3, cuya configuración de visión coincide con la de K3.1 Pro. El procesador de imágenes utiliza los ajustes y el código de transformación de K3.1 Pro. No se dispone de información sobre el dataset de entrenamiento, el número de tokens vistos ni si hubo etapas de ajuste fino adicionales sobre el codificador extraído.
+La implementación se basa en la referencia de Kimi K3 de Moonshot AI, cuya configuración de visión coincide con la de K3.1 Pro. El procesador de imágenes utiliza los ajustes y el transform de K3.1 Pro. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, el proceso de ajuste (RLHF/DPO) ni innovaciones de entrenamiento específicas para este modelo extraído.
 
 ## Capacidades
 
-- Extracción de características de imagen: genera representaciones latentes por bloques espaciales de 2 × 2 parches.
-- Codificación de imágenes en BF16 mediante `AutoModel` y `AutoImageProcessor` de Transformers.
-- Proyección opcional a un espacio de anchura 7168 mediante el projector original de Kimi.
-- Integración con `trust_remote_code=True` para cargar las clases personalizadas del repositorio.
-- No incluye generación de texto, razonamiento, código, matemáticas ni capacidades lingüísticas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión generativa, audio ni otras capacidades especiales más allá de la codificación visual.
+- Extracción de características de imágenes en formato tensor `(num_blocks, 4, 1024)`.
+- Proyección opcional a un espacio de mayor dimensión (7168) mediante `projector.safetensors`.
+- Procesamiento de imágenes con un preprocesador basado en los ajustes de Kimi K3.1 Pro.
+- Integración con Transformers mediante `AutoImageProcessor` y `AutoModel` con `trust_remote_code=True`.
+- No se documentan capacidades de generación de texto, tool calling, agentes ni multilingüismo, al ser un encoder visual puro.
 
 ## Casos de uso
 
-- Búsqueda visual y recuperación de imágenes: el codificador produce embeddings por bloques espaciales que pueden indexarse en un motor vectorial para búsqueda por similitud, aprovechando que la salida conserva estructura espacial.
-- Sistemas de descripción de imágenes: combinado con un modelo lingüístico externo, las características del codificador pueden alimentar un decodificador de texto para generar pies de foto o descripciones.
-- Detección y segmentación asistida: la representación por bloques de 2 × 2 parches permite alimentar cabezas de detección o segmentación que exploten la estructura espacial de la salida.
-- Clasificación de imágenes a gran escala: las características extraídas pueden servir como entrada a clasificadores lineales o cabezas ligeras, reduciendo el coste frente a ejecutar un modelo multimodal completo.
-- Moderación de contenido visual: el codificador puede emplearse para extraer representaciones que alimenten clasificadores de contenido sensible en pipelines de moderación.
-- Investigación en alineación visión-lenguaje: al disponer del projector original, se puede reconstruir la interfaz entre visión y lenguaje de Kimi K3.1 Pro para estudiar su comportamiento sin cargar el modelo completo.
-- Preprocesamiento en pipelines de visión por computador: como extractor de características intermedio en arquitecturas de dos etapas, sustituyendo codificadores genéricos por el de un modelo frontera.
+- Recuperación de imágenes por similitud: se extraen las características por bloque y se comparan con embeddings de consulta para búsqueda visual y filtrado de duplicados.
+- Sistemas de clasificación visual con cabezales propios: las características de 1024 dims por bloque sirven como entrada a clasificadores ligeros sin recargar el modelo completo.
+- Pipelines de visión para investigación: permite reproducir el procesamiento visual de Kimi K3.1 Pro en experimentos de ablación (tamaño de parche, agrupación 2 x 2) sin la carga del modelo multimodal.
+- Identificación de regiones espaciales: al mantener la estructura por bloques 2 x 2, las características conservan correspondencia espacial útil para tareas de localización o segmentación con modelos posteriores.
+- Integración en sistemas multimodales propios: al aplicar el projector original se obtienen embeddings en el espacio esperado por el LLM de Kimi K3.1 Pro, permitiendo construir variantes personalizadas.
+- Servicio de embeddings visuales: el tamaño de 0,9 GB en BF16 permite desplegarlo en GPU moderadas para ofrecer embeddings bajo demanda en aplicaciones web.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +50,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo tiene 401 millones de parámetros en BF16, lo que supone aproximadamente 0,8 GB de pesos; con activaciones y procesador de imagen, el consumo se mantiene por debajo de 2 GB en la mayoría de configuraciones.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; se recomiendan RTX 3060, RTX 4060, RTX 4090, A100 o H100 para lotes grandes.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna con 4 GB o más de VRAM.
-- Opciones de despliegue: Transformers con `trust_remote_code=True`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI para este repositorio.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible con precisión; el repo ocupa 0,9 GB (principalmente pesos en safetensors), por lo que la huella es acotada en comparación con modelos multimodales completos, pero no se publican cifras exactas.
+- GPU recomendadas: no disponible. Un modelo de visión de tamaño moderado en BF16 suele ejecutarse en GPU consumer, pero no hay datos oficiales.
+- Cabe en GPU consumer: probablemente sí según el tamaño del repo, aunque no se confirma con datos de la model card.
+- Opciones de despliegue: Transformers con `AutoModel.from_pretrained(..., trust_remote_code=True)`; no se documentan vLLM, llama.cpp, Ollama ni TGI específicos.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MoonViT-V2 (este) | 401 M | no aplica | Extracción de características de imagen | kimi-k3-1-pro | Hugging Face |
-| SigLIP (ViT) | variable (aprox. 400 M en variantes base) | no aplica | Extracción de características de imagen | Apache 2.0 / otras | Hugging Face |
-| CLIP ViT-L/14 | aprox. 428 M (torre visual) | no aplica | Extracción de características de imagen | MIT | Hugging Face |
-| DINOv2 ViT-B/14 | aprox. 86 M | no aplica | Extracción de características de imagen | Apache 2.0 | Hugging Face |
+| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ChangyuLiu/moonvit-v2 | Encoder ViT 27 capas, parches 14x14 | No aplica | kimi-k3-1-pro (`other`) | Hugging Face, safetensors, `trust_remote_code` |
+| moonshotai/Kimi-K3.1-Pro | Modelo multimodal completo | No disponible en la información | kimi-k3-1-pro | Hugging Face |
+| moonshotai/Kimi-K3 | Modelo multimodal completo | No disponible en la información | Kimi K3 | Hugging Face |
 
-La comparación se limita a la categoría de codificadores visuales; no se dispone de datos de rendimiento comparativo para MoonViT-V2 en la información proporcionada.
+No se dispone de información suficiente para comparar el rendimiento numérico de MoonViT-V2 con alternativas; la comparativa se limita a tipo, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Licencia "other" vinculada a Kimi K3.1 Pro: es necesario revisar el fichero `LICENSE` antes de cualquier uso comercial, ya que puede imponer restricciones.
-- El código de referencia de visión conserva avisos upstream y la licencia de Kimi K3 (`LICENSE_KIMI_K3`), lo que añade obligaciones de atribución.
-- Riesgo de alucinación: no aplica directamente al ser un extractor de características, pero cualquier modelo lingüístico que consuma sus salidas puede alucinar.
-- Sesgos: no se documentan sesgos específicos, pero al proceder de un modelo entrenado con datos no especificados, puede heredar sesgos de ese corpus.
-- Limitaciones de idioma: no aplica, al no procesar texto.
-- Limitaciones de contexto: no aplica, al no ser un modelo de contexto textual.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; conviene auditar el código antes de usarlo en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- El projector se distribuye por separado y debe cargarse manualmente; un uso incorrecto puede producir características con forma incompatible.
+- Es un encoder visual independiente, no un modelo generativo: no produce texto ni respuestas.
+- No se han publicado datos de entrenamiento, idiomas ni benchmarks, por lo que el rendimiento real no está verificado.
+- Requiere `trust_remote_code=True` y clases personalizadas, lo que implica revisar el código antes de usarlo en producción.
+- La licencia es la de Kimi K3.1 Pro (`other`), con restricciones adicionales; el uso comercial debe revisarse en los archivos LICENSE y LICENSE_KIMI_K3 del repositorio.
+- El proyecto tiene escasa adopción (51 descargas, 0 likes) y actividad reciente (creado 2026-11-26), sin garantías de mantenimiento.
+- Riesgo de alucinación: no aplica directamente al ser un extractor de características, pero las features pueden no representar bien imágenes fuera de la distribución de entrenamiento de Kimi K3.1 Pro.
+- El tamaño de parámetros no está verificado en el recuento, por lo que las estimaciones de VRAM deben tratarse con cautela.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ChangyuLiu/moonvit-v2
-- Modelo base Kimi K3.1 Pro: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
-- Implementación de referencia Kimi K3: https://huggingface.co/moonshotai/Kimi-K3
-- Licencia Kimi K3.1 Pro: https://huggingface.co/ChangyuLiu/moonvit-v2/blob/main/LICENSE
-- Licencia Kimi K3: https://huggingface.co/ChangyuLiu/moonvit-v2/blob/main/LICENSE_KIMI_K3
+- https://huggingface.co/ChangyuLiu/moonvit-v2
+- https://huggingface.co/moonshotai/Kimi-K3.1-Pro
+- https://huggingface.co/moonshotai/Kimi-K3
+- Licencia: archivos `LICENSE` y `LICENSE_KIMI_K3` dentro del repositorio de Hugging Face.

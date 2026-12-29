@@ -61,32 +61,63 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "4-Class Gibberish, Adversarial Noise & Word-Salad Detection — Zero-Touch OOD Eval (v4 Clean-Room)",
+      "dataset": "OOD NLie Mild Gibberish + OOD GCG Suffix + OOD Code/JSON FPR + OOD Multilingual Clean FPR + Zero-Touch Russian Den4ikAI",
+      "metric": "OOD NLie Mild Gibberish ROC-AUC (F1@0.50=0.4500)",
+      "value": 0.7009
+    },
+    {
+      "task": "4-Class Gibberish, Adversarial Noise & Word-Salad Detection — Zero-Touch OOD Eval (v4 Clean-Room)",
+      "dataset": "OOD NLie Mild Gibberish + OOD GCG Suffix + OOD Code/JSON FPR + OOD Multilingual Clean FPR + Zero-Touch Russian Den4ikAI",
+      "metric": "OOD GCG Adversarial Suffix ROC-AUC (TPR@1%FPR=100.0%)",
+      "value": 1
+    },
+    {
+      "task": "4-Class Gibberish, Adversarial Noise & Word-Salad Detection — Zero-Touch OOD Eval (v4 Clean-Room)",
+      "dataset": "OOD NLie Mild Gibberish + OOD GCG Suffix + OOD Code/JSON FPR + OOD Multilingual Clean FPR + Zero-Touch Russian Den4ikAI",
+      "metric": "OOD Code/JSON/Math Clean FPR % (lower is better)",
+      "value": 0
+    },
+    {
+      "task": "4-Class Gibberish, Adversarial Noise & Word-Salad Detection — Zero-Touch OOD Eval (v4 Clean-Room)",
+      "dataset": "OOD NLie Mild Gibberish + OOD GCG Suffix + OOD Code/JSON FPR + OOD Multilingual Clean FPR + Zero-Touch Russian Den4ikAI",
+      "metric": "OOD Multilingual Clean FPR % (lower is better)",
+      "value": 0
+    },
+    {
+      "task": "4-Class Gibberish, Adversarial Noise & Word-Salad Detection — Zero-Touch OOD Eval (v4 Clean-Room)",
+      "dataset": "OOD NLie Mild Gibberish + OOD GCG Suffix + OOD Code/JSON FPR + OOD Multilingual Clean FPR + Zero-Touch Russian Den4ikAI",
+      "metric": "Zero-Touch Russian Den4ikAI ROC-AUC",
+      "value": 0.8715
+    }
+  ],
   "sources": [
     {
       "title": "Tamarillo — Wikipédia",
       "url": "https://fr.m.wikipedia.org/wiki/Tamarillo",
-      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …Read more"
-    },
-    {
-      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
-      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
-      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …Read more"
-    },
-    {
-      "title": "Tamarillo - Wikipedia",
-      "url": "https://en.m.wikipedia.org/wiki/Tamarillo",
-      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …Read more"
-    },
-    {
-      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
-      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
-      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …Read more"
+      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …"
     },
     {
       "title": "Tamarillo (arbre à tomates) : réussir sa culture",
       "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
-      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …Read more"
+      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …"
+    },
+    {
+      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
+      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
+      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
+    },
+    {
+      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
+      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
+      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …"
+    },
+    {
+      "title": "Tamarillo - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Tamarillo",
+      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
     }
   ]
 }

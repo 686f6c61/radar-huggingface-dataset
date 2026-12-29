@@ -2,86 +2,96 @@
 
 ## Resumen
 
-`fmt-stundenleser-geistbert-base` es un modelo de clasificación de texto en alemán desarrollado por JanSchachtschabel que lee una descripción breve de una lección o actividad de aprendizaje y predice 20 rasgos didácticos en una sola pasada: punto de partida, objeto de trabajo, forma principal de actividad, producto de la sesión, función en la unidad, agrupamiento social, nivel educativo, área de conocimiento, nivel de Bloom, enfoque pedagógico, secuencia FMT y otros. Está construido sobre `GeistBERT/GeistBERT_base` y se distribuye con licencia MIT, pesos en safetensors y una versión ONNX para ejecución en CPU.
+FMT Stundenleser (GeistBERT base) es un modelo de clasificación de texto multietiqueta y multi-tarea en alemán desarrollado por Jan Schachtschabel, entrenado a partir del backbone GeistBERT_base. Recibe una descripción corta en alemán de una sesión didáctica o actividad de aprendizaje y predice en una pasada 85 rasgos didácticos de la *Facettierte Methodentaxonomie* (FMT): punto de partida, objeto de trabajo, formato social, secuencia didáctica, materia, nivel educativo, entre otros.
 
-El modelo es el componente de lectura local de la herramienta *Szenariobaukasten*, basada en la Facetted Taxonomy of Teaching Methods (FMT), y resuelve la tarea de anotar automáticamente planificaciones docentes sin depender de un LLM generativo. Su relevancia radica en que combina 20 cabeceras de clasificación (multiclase y multilabel) sobre un transformer base pequeño, lo que permite inferencia en CPU con baja latencia y trazabilidad completa de código, scripts de entrenamiento y predicciones de test en el repositorio del proyecto.
+Su función es actuar como "lector local" del *Szenariobaukasten*, una herramienta de planificación docente, de modo que el modelo se ejecuta en CPU convencional sin necesidad de un LLM grande. La versión 4 es la primera con las 85 cabezas de clasificación completa y la primera de este conjunto evaluada sobre el conjunto de test.
 
-La arquitectura es un transformer encoder BERT derivado de GeistBERT base, con contexto típico de 512 tokens (no confirmado en la información disponible), y soporta alemán como único idioma. El repositorio ocupa 1,3 GB e incluye los pesos en dos formatos.
+Es relevante por su enfoque: en lugar de usar un modelo generativo para la tarea de interpretación pedagógica, resuelve el problema con un encoder compacto (tipo BERT) y 85 cabezas paralelas, lo que da latencia baja, coste de inferencia mínimo y clasificaciones deterministas y auditables.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder tipo BERT (base de GeistBERT/GeistBERT_base) |
-| Parametros totales | no disponible (modelo base de tipo "base", cifra exacta no publicada) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX (optimizado para CPU); no se detallan otras variantes |
-| Idiomas soportados | Alemán (de) |
+| Arquitectura | Transformer encoder (GeistBERT_base) con 85 cabezas de clasificación paralelas |
+| Parametros totales | No disponible en la información proporcionada (backbone base tipo BERT) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Versión cuantizada del backbone (el tag indica `base_model:quantized:GeistBERT/GeistBERT_base`); formatos concretos no disponibles |
+| Idiomas soportados | Alemán (`de`) |
 | Licencia | MIT |
 | Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador multi-cabecera sobre `GeistBERT/GeistBERT_base`, un transformer encoder preentrenado en alemán. Sobre la representación del encoder se añaden 20 cabeceras de clasificación que se entrenan de forma multitarea y, en varios casos, multilabel: cabeceras como `ausgangspunkt`, `arbeitsgegenstand`, `hauptarbeitsform`, `stundenprodukt`, `stundenfunktion`, `sozialform`, `vorlauf`, `zielart`, `handlung` (26 clases `act.*`), `kette` (38 secuencias FMT), `bildungsstufe`, `fachbereich`, `planungsprofil`, `lernzielniveau`, `vorwissen`, `anleitung` devuelven exactamente una clase, mientras que `fach` (60 clases), `weltbezug`, `repraesentation` y `ansatz` pueden devolver varias o ninguna.
+El modelo se construye sobre `GeistBERT/GeistBERT_base`, un encoder tipo BERT en alemán, al que se le añaden 85 cabezas de clasificación que se predicen simultáneamente (multi-task, multi-label). De esas cabezas, la de `fach` (materia) es multietiqueta: puede devolver varias materias o ninguna; el resto devuelve exactamente una clase.
 
-El entrenamiento se realizó en alemán sobre descripciones de lecciones y actividades de aprendizaje; el autor publica scripts de entrenamiento, protocolo y predicciones de test en el repositorio del proyecto. La model card cita como conjunto de evaluación real 470 planificaciones de lección de WirLernen, aunque no se especifica aquí el número total de tokens, la composición completa del dataset ni si se empleó RLHF o DPO (no aplicable habitualmente en clasificación, pero no confirmado). Los resultados publicados corresponden a la semilla 42 y a casos no usados en entrenamiento.
+El entrenamiento de la versión 4 usa todos los casos de entrenamiento, con una ponderación doble en la pérdida de las 20 cabezas procedentes de la versión 1 y un plan de 15 épocas que se detuvo en la época 9 (semilla 42). Según el autor, frente a la versión 2 gana 1,4 puntos en las 20 cabezas originales y 13 puntos en `bildungsstufe`; frente a la versión 1 queda a la par de media, mejora en `bildungsstufe` (+7) y empeora en `fachbereich` (-5). No se indica en la información disponible el número de tokens de entrenamiento, la composición detallada del dataset ni si hubo fases de RLHF o DPO (probablemente no, al ser un modelo discriminativo).
 
 ## Capacidades
 
-- Clasificación simultánea de 20 rasgos didácticos en una sola pasada sobre descripciones breves de lecciones en alemán.
-- Cabeceras multiclase (una etiqueta obligatoria) y multilabel (varias o ninguna): `fach`, `weltbezug`, `repraesentation` y `ansatz` son multilabel.
-- Etiquetado de nivel educativo (`primar`, `sek1`, `sek2`, `berufsbildung`, `hochschule`, `erwachsenenbildung`), área de conocimiento, contexto de planificación y nivel de Bloom.
-- Predicción de la secuencia FMT más adecuada entre 38 opciones (`kette`) y de la acción de aprendizaje principal entre 26 clases `act.*`.
-- Ejecución en CPU sin necesidad de GPU ni de un LLM generativo.
-- Distribución en ONNX para despliegue ligero e inferencia determinista.
-- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso; es un clasificador puro.
+- Clasificación multi-etiqueta y multi-tarea de 85 rasgos didácticos en una sola pasada.
+- Rasgos cubiertos: `ausgangspunkt` (8 clases), `arbeitsgegenstand` (14), `hauptarbeitsform` (13), `stundenprodukt` (6), `stundenfunktion` (7), `sozialform` (6), `vorlauf` (2), `zielart` (12), `handlung` (26 clases `act.*`), `kette` (38 secuencias FMT), `bildungsstufe` (6 niveles), `fachbereich` (8 áreas), `planungsprofil` (5), `fach` (60 clases, múltiple), `lernzielniveau`, y cabeza adicional `lernzielniveau` con su propia escala.
+- Predicción de secuencias didácticas completas de la taxonomía FMT (38 secuencias, como `konzeptaufbau`, `experiment`, `urteilsbildung` o `direkte-instruktion`).
+- Inferencia en CPU, sin GPU ni LLM externo.
+- Exportación a ONNX además de safetensors, lo que facilita despliegue en entornos sin framework de investigación.
+- No ofrece generación de texto, tool calling, razonamiento multi-paso ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- Anotación automática de planificaciones docentes: dado un texto breve en alemán que describe una lección, el modelo asigna en una pasada los 20 rasgos FMT, lo que permite poblar bases de datos curriculares sin intervención manual.
-- Alimentación del *Szenariobaukasten*: el modelo actúa como lector local de la herramienta de planificación, de modo que el usuario describe su idea de lección y el sistema recibe las facetas estructuradas para recomendar secuencias y métodos.
-- Búsqueda y filtrado de materiales didácticos: indexar un catálogo de descripciones de lecciones por nivel educativo, área de conocimiento, nivel de Bloom o enfoque pedagógico y permitir consultas facetadas.
-- Análisis curricular a escala: procesar lotes de planificaciones de centros o administraciones educativas para medir cobertura de competencias, distribución de niveles de Bloom y presencia de enfoques como indagación o trabajo cooperativo.
-- Control de calidad de programaciones: detectar incoherencias (por ejemplo, nivel de Bloom declarado frente al predicho) y marcar revisiones antes de publicar una programación.
-- Investigación en didáctica: etiquetar corpus de planificaciones para estudios cuantitativos sobre métodos de enseñanza, sin coste de API ni dependencia de modelos generativos.
-- Despliegue en entornos con recursos limitados: al ejecutarse en CPU vía ONNX, puede integrarse en servicios escolares internos o aplicaciones de escritorio sin GPU.
+- **Planificación docente asistida en el Szenariobaukasten**: el modelo lee una propuesta de sesión en texto y devuelve automáticamente su perfil didáctico completo, que la herramienta usa para sugerir secuencias compatibles.
+- **Búsqueda y filtrado de escenarios didácticos**: al etiquetar automáticamente cientos de descripciones con las 85 facetas, se pueden construir índices y filtros por nivel educativo, materia, formato social o tipo de actividad.
+- **Control de coherencia curricular**: detectar sesiones cuya secuencia (`kette`) o nivel (`bildungsstufe`) no encaja con el resto de la unidad.
+- **Clasificación masiva de material docente legacy**: el modelo se ejecuta en CPU, por lo que se puede pasar un corpus existente de propuestas didácticas por el pipeline sin coste de GPU.
+- **Trazabilidad y auditoría**: al emitir etiquetas de un vocabulario cerrado con nombre en alemán, los resultados son explicables y verificables frente a una inspección humana, algo difícil con un LLM generativo.
+- **Experimentos de investigación didáctica**: las predicciones y el protocolo están publicados, lo que permite reproducir y comparar el etiquetado automático con anotaciones humanas.
+- **Etiquetado en sistemas sin GPU**: escuelas, administraciones o portátiles con CPU cuantizada, donde un LLM no es viable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona un conjunto de evaluación real de 470 planificaciones de lección de WirLernen y resultados en porcentaje para la semilla 42, pero las cifras concretas no están incluidas en los datos proporcionados.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí reporta comparativas internas entre versiones:
+
+| Comparación | Resultado reportado |
+|---|---|
+| v4 vs v2 (20 cabezas originales) | +1,4 puntos |
+| v4 vs v2 (`bildungsstufe`) | +13 puntos |
+| v4 vs v1 (media general) | a la par |
+| v4 vs v1 (`bildungsstufe`) | +7 puntos |
+| v4 vs v1 (`fachbereich`) | -5 puntos |
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el autor indica explícitamente que el modelo funciona en una CPU normal sin LLM; el repositorio ocupa 1,3 GB con safetensors y ONNX.
-- VRAM estimada: no disponible con cifra oficial; para un transformer de tipo base en fp32 se sitúa en el orden de 1-2 GB, y bastante menos en ONNX o cuantizado (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no se especifican; cualquier GPU consumer es suficiente y probablemente innecesaria dado el diseño para CPU.
-- Cabe en GPU consumer: sí, con amplio margen (RTX 3060 o superior sobran; también en CPU).
-- Opciones de despliegue: `transformers` (clasificación multitarea), `onnxruntime` para la versión ONNX, y despliegue en servidores ligeros; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: no disponible; al tratarse de un backbone tipo BERT base y de ejecución en CPU, la necesidad de VRAM es en la práctica nula y en GPU sería de pocos GB según la versión cuantizada.
+- GPU recomendadas: no se indican; cualquier GPU consumer es suficiente y no es necesaria (el autor indica que funciona en una CPU normal).
+- Cabe en consumer GPU: sí, con holgura (un modelo encoder base, incluso sin cuantizar, ocupa muy poco).
+- Opciones de despliegue: inferencia directa con Transformers (PyTorch), ONNX Runtime, y cualquier entorno que cargue el formato cuantizado; no se indica compatibilidad con vLLM, llama.cpp ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| fmt-stundenleser-geistbert-base | Clasificador multitarea sobre GeistBERT base | Alemán | no disponible | MIT | Hugging Face (repo de 1,3 GB) |
-| GeistBERT/GeistBERT_base | Transformer encoder preentrenado | Alemán | no disponible | no disponible en esta ficha | Hugging Face |
-| Modelos de clasificación de texto alemán basados en BERT (p. ej., GBERT base) | Encoders genéricos, requieren ajuste propio | Alemán | no disponible | variable | Hugging Face |
+| Modelo | Tipo | Idioma | Clasificación | Licencia |
+|---|---|---|---|---|
+| FMT Stundenleser v4 | Encoder GeistBERT_base con 85 cabezas | Alemán | Rasgos didácticos FMT | MIT |
+| GeistBERT_base | Encoder base preentrenado | Alemán | Sin cabezas específicas | No disponible en la información |
+| Modelos de clasificación de texto alemán genéricos | Encoders tipo BERT | Alemán | Clasificación de sentimiento/temas | Variables; no disponible en la información |
 
-La comparativa directa con clasificadores didácticos equivalentes no está disponible; este modelo es específico de la taxonomía FMT y no se conocen alternativas públicas con las mismas 20 cabeceras.
+No se dispone de alternativas directamente comparables en tarea y taxonomía en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no se documentan análisis de sesgo; el modelo se entrena con planificaciones reales, por lo que puede heredar sesgos de los materiales de origen y de las taxonomías utilizadas.
-- Riesgo de alucinación: al ser un clasificador, no genera texto, pero puede asignar etiquetas incorrectas o forzadas cuando la descripción es ambigua; en cabeceras multiclase siempre devuelve una etiqueta aunque no haya evidencia clara.
-- Idioma: solo alemán; no debe esperarse rendimiento en otros idiomas.
-- Contexto: la longitud máxima no está documentada; descripciones largas pueden verse truncadas.
-- Licencia MIT: permite uso comercial y modificación, pero conviene conservar el aviso de copyright y revisar las condiciones del modelo base GeistBERT.
-- Producción: el modelo está orientado a un dominio muy concreto (taxonomía FMT) y las etiquetas de salida son en alemán; requiere mapeo explícito a la taxonomía del proyecto y versionado de `koepfe.json` para interpretar correctamente el orden de las salidas.
-- Sin métricas publicadas en esta ficha: antes de usarlo en producción conviene reproducir la evaluación en el conjunto de 470 planificaciones citado.
+- Entrenado exclusivamente en alemán; no se ha evaluado multilingüismo.
+- La evaluación se hace sobre un conjunto de test propio del proyecto; no hay benchmarks externos independientes.
+- El autor reporta degradación en `fachbereich` (-5 puntos frente a la v1), por lo que esa cabeza debe tratarse con cautela.
+- Diseñado para descripciones cortas de sesiones; entradas largas o fuera del dominio pueden degradar las predicciones.
+- Riesgo de error por vocabulario cerrado: las etiquetas son de una taxonomía fija de 85 facetas, no pueden salir del conjunto predefinido.
+- Es un modelo discriminativo: no razona ni genera justificaciones; sus predicciones requieren revisión humana en contextos decisivos.
+- Licencia MIT, sin restricciones conocidas para uso comercial, pero sin garantías.
+- Modelo recién publicado (descargas y likes a 0 en la información disponible): poca validación comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/JanSchachtschabel/fmt-stundenleser-geistbert-base
 - Repositorio del proyecto: https://github.com/janschachtschabel/Facettierte-Methodentaxonomie
+- Revisión v1: https://huggingface.co/JanSchachtschabel/fmt-stundenleser-geistbert-base/tree/9b33c853f4d9fe1e0b596363c41157c5d8448604
+- Revisión v2: https://huggingface.co/JanSchachtschabel/fmt-stundenleser-geistbert-base/tree/948c6f6a7363fdb97aec8defd2d86b29039fb760
+- Revisión v3: https://huggingface.co/JanSchachtschabel/fmt-stundenleser-geistbert-base/tree/b71a105d5c335051d9579f7ef0fffa5b14c366d5
 - Modelo base: https://huggingface.co/GeistBERT/GeistBERT_base

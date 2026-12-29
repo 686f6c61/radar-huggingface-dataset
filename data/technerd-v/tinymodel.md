@@ -1,70 +1,89 @@
 # TECHNERD-V/tinymodel
 
 ## Resumen
-TECHNERD-V/tinymodel es un repositorio de modelo alojado en Hugging Face por el usuario TECHNERD-V, publicado el 26 de diciembre de 2026 bajo licencia Apache 2.0. La model card asociada se limita a la declaracion de licencia, sin descripcion del modelo, arquitectura, datos de entrenamiento ni capacidades.
 
-No hay informacion sobre el proposito del modelo, su proceso de entrenamiento ni los resultados que cabria esperar. El repositorio aparece con cero descargas y cero likes en el momento de redactar esta ficha.
+TinyLM 10M es un modelo de lenguage de 10,1 millones de parametros con arquitectura Llama, desarrollado por TECHNERD-V y entrenado desde cero sobre el conjunto de datos TinyStories. Su proposito es generar historias infantiles sencillas en ingles, por lo que funciona como modelo base (no ajustado para chat ni instrucciones) y no como asistente conversacional.
 
-Se recomienda precaucion: al no existir documentacion tecnica, no es posible verificar el origen del modelo, el cumplimiento de la licencia ni su idoneidad para ningun caso de uso.
+El modelo resuelve un caso de uso muy acotado: la generacion de texto narrativo simple y gramaticalmente coherente con un presupuesto de computo minimo (300 millones de tokens de entrenamiento en 2 GPU T4). Su relevancia es principalmente educativa y experimental: sirve para estudiar el comportamiento de modelos transformer pequenos, validar pipelines de entrenamiento e inferencia y como punto de partida para experimentos con TinyStories.
+
+Al tratarse de un modelo de 10M de parametros con contexto de 512 tokens y tokenizador de 8.192 tokens, su utilidad practica en produccion es muy limitada fuera de tareas de generacion de cuentos cortos en ingles o como banco de pruebas para tecnicas de cuantizacion y despliegue en hardware muy modesto.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer tipo Llama (decoder-only) con RMSNorm, RoPE, SwiGLU y embeddings atados |
+| Parametros totales | 10.130.688 (10,1 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizacion a GGUF/4-bit no documentada por el autor) |
+| Idiomas soportados | Ingles (segun la model card y el tag `en`; el campo de idiomas del Hub figura como no disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Formato de pesos | safetensors (libreria transformers) |
+
+Detalles adicionales de arquitectura segun la model card: 10 capas, ancho de 256, 4 cabezas de atencion, dimension intermedia SwiGLU de 704 y embeddings atados. Tamano del repositorio en el Hub: 0,2 GB.
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no contiene descripcion del backbone (transformer, MoE, SSM u otro), numero de capas, dimensiones de embeddings, mecanismo de atencion ni cualquier otra especificacion tecnica.
 
-Tampoco existen datos sobre datos de entrenamiento: volumen de tokens, composicion del dataset, metodos de alineacion (RLHF, DPO) o si el modelo ha sido entrenado especificamente por TECHNERD-V o derivado de otro. No hay innovaciones tecnicas declaradas.
+El modelo sigue una arquitectura transformer decoder-only de estilo Llama con 10 capas, dimension de modelo 256, 4 cabezas de atencion, normalizacion RMSNorm pre-norm, codificacion posicional rotatoria (RoPE), activacion SwiGLU con dimension intermedia de 704 y pesos de embedding atados entre la capa de entrada y la de salida. El tokenizador es un BPE a nivel de byte de 8.192 tokens entrenado especificamente sobre TinyStories.
+
+El entrenamiento se realizo desde cero sobre el dataset roneneldan/TinyStories con 300 millones de tokens, en precision fp16 sobre 2 GPU NVIDIA T4, usando el optimizador AdamW y un esquema de learning rate coseno de 1e-3 a 1e-4. La perdida de validacion final reportada es de 1,64. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas de alineacion; la model card indica explicitamente que es un modelo base y no un modelo de chat o instrucciones.
 
 ## Capacidades
-La informacion disponible no permite confirmar ninguna capacidad concreta. Concretamente:
-- Generacion de texto: no disponible
-- Razonamiento y matematicas: no disponible
-- Generacion de codigo: no disponible
-- Vision: no disponible
-- Tool calling / function calling: no disponible
-- Soporte de agentes: no disponible
-- Multilingue: no disponible
-- Capacidades especiales (thinking mode, audio, etc.): no disponible
+
+- Generacion de texto narrativo simple en ingles, orientado a cuentos infantiles al estilo de TinyStories.
+- Continuacion de prompts cortos (por ejemplo, "Once upon a time") con un maximo de 512 tokens de contexto.
+- Generacion con muestreo configurable (temperature, top_k) segun el ejemplo de la model card.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; el entrenamiento y el tokenizador estan orientados al ingles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
-No es posible recomendar casos de uso concretos con base en la informacion disponible. Antes de plantear cualquier aplicacion, seria necesario:
-- Consultar la model card completa en el repositorio de Hugging Face.
-- Verificar la existencia real de pesos descargables y su formato.
-- Revisar el codigo o los scripts de carga incluidos en el repositorio.
-- Comprobar las condiciones exactas de la licencia Apache 2.0 aplicadas por el autor.
 
-Hasta disponer de informacion tecnica verificable, el modelo no deberia integrarse en entornos de produccion.
+- Generacion de cuentos infantiles cortos: el modelo puede continuar prompts sencillos en ingles y producir historias breves y gramaticalmente correctas dentro de su ventana de 512 tokens, gracias a que fue entrenado especificamente sobre TinyStories.
+- Docencia y experimentacion en aprendizaje profundo: sirve como ejemplo reproducible de entrenamiento completo (tokenizador, arquitectura y datos) para cursos de NLP con presupuesto de computo reducido.
+- Banco de pruebas de cuantizacion y despliegue: por su tamano de 0,2 GB en safetensors, permite validar pipelines de conversion a otros formatos y de inferencia en entornos muy limitados.
+- Pruebas de integracion de pipelines de transformers y text-generation-inference: el modelo se puede usar como sustituto ligero para verificar la correctitud de un pipeline de generacion antes de desplegar modelos mayores.
+- Comparacion de efectos de tamano y datos en modelos pequenos: permite reproducir el fenomeno TinyStories y medir la perdida de validacion con un basico conocido (1,64) frente a variantes propias.
+- Generacion de datos sinteticos simples de texto para experimentos auxiliares (por ejemplo, prototipado de datasets de continuacion de texto en ingles).
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+El unico dato de rendimiento reportado es la perdida de validacion final de entrenamiento de 1,64 sobre TinyStories; no se proporcionan resultados de MMLU, HumanEval, GSM8K ni de otras evaluaciones estandar.
+
 ## Requisitos de hardware
-No se dispone de datos suficientes para estimar requisitos:
-- VRAM estimada: no disponible
-- GPU recomendadas: no disponible
-- Idoneidad para GPU consumer: no disponible
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible
-- Latencia y throughput: no disponible
+
+- VRAM estimada para inferencia en fp16: aproximadamente 20 MB para los pesos (10,1 M de parametros) mas memoria para el estado de la cache KV, muy reducida gracias a los 512 tokens de contexto; en la practica cabe con holgura en cualquier GPU consumer, incluso integrada.
+- GPU recomendadas: el propio autor entreno en 2x NVIDIA T4; para inferencia es suficiente cualquier GPU moderna; tambien es viable en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer actual y en GPU integradas, ya que el modelo completo ocupa 0,2 GB en el repositorio.
+- Opciones de despliegue: transformers (metodo documentado en la model card), text-generation-inference (tag `text-generation-inference` en el Hub), endpoints compatible; otras opciones como llama.cpp, Ollama o vLLM no estan documentadas por el autor.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-No disponible. Al desconocerse el tamano, la arquitectura y la tarea objetivo del modelo, no es posible identificar alternativas comparables de forma rigurosa.
+
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| TinyLM 10M (TECHNERD-V) | 10,1 M | 512 tokens | Loss de validacion 1,64 en TinyStories | Apache 2.0 | Hugging Face (49 descargas, 0 likes) |
+| Alternativas comparables de la familia TinyStories | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de datos concretos de modelos directamente comparables (por ejemplo, otros modelos entrenados sobre TinyStories con parametros y contexto conocidos), por lo que la comparativa cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
-- Ausencia total de documentacion tecnica: no se puede verificar que el modelo funcione, su calidad ni su procedencia.
-- Sin datos de entrenamiento publicados, no es posible evaluar sesgos sistematicos ni riesgo de alucinacion.
-- No se ha confirmado cobertura idiomatica; se recomienda no asumir soporte multilingue.
-- Licencia Apache 2.0 declarada en la model card y en los metadatos; su aplicabilidad efectiva depende de que el autor tenga derecho a licenciar los pesos.
-- Repositorio sin descargas ni interaccion publica: riesgo elevado de que los pesos no esten disponibles, esten vacios o no hayan sido probados.
-- Antes de usar en produccion, auditar el contenido del repositorio y comprobar la integridad y origen de los archivos.
+
+- Modelo base, no ajustado para instrucciones ni chat: no debe esperarse que siga ordenes ni mantenga conversaciones.
+- Ventana de contexto muy corta (512 tokens) y tokenizador de 8.192 tokens: inadecuado para tareas que requieran contexto largo o vocabulario amplio.
+- Entrenado exclusivamente sobre TinyStories en ingles: sesgo fuerte hacia vocabulario infantil, estructuras narrativas simples y dominio del ingles; el rendimiento fuera de ese dominio sera muy bajo.
+- Riesgo de alucinacion y de generacion de texto incoherente fuera del estilo de cuentos infantiles, dado el reducido numero de parametros y de tokens de entrenamiento (300 M).
+- Sesgos conocidos: no documentados por el autor; no se han realizado evaluaciones de sesgo en la informacion disponible.
+- Licencia Apache 2.0: permite uso comercial, pero sin garantias; el autor no reporta evaluaciones de seguridad ni de robustez en produccion.
+- Uso en produccion: no recomendado para tareas reales fuera de prototipado, generacion de cuentos infantiles en ingles o docencia.
+- El ejemplo de la model card usa un identificador genérico ("YOUR_USERNAME/tinylm-10m"); debe sustituirse por el ID real `TECHNERD-V/tinymodel`.
 
 ## Enlaces
-- https://huggingface.co/TECHNERD-V/tinymodel
+
+- Modelo en Hugging Face: https://huggingface.co/TECHNERD-V/tinymodel
+- Dataset de entrenamiento: https://huggingface.co/datasets/roneneldan/TinyStories
+- No se han encontrado en la busqueda web otros enlaces relevantes (papers, blogs, repositorios o demos) asociados a este modelo.
